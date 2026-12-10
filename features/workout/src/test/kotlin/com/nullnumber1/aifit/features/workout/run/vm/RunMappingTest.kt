@@ -90,6 +90,15 @@ class RunMappingTest {
   }
 
   @Test
+  fun `first open block is null once every block is completed`() {
+    assertEquals(0, RunMapping.firstOpenBlock(RunVmFixtures.record()))
+    assertEquals(2, RunMapping.firstOpenBlock(RunVmFixtures.record(completedBlocks = setOf(0, 1))))
+    assertNull(
+      RunMapping.firstOpenBlock(RunVmFixtures.record(completedBlocks = setOf(0, 1, 2, 3))),
+    )
+  }
+
+  @Test
   fun `for time ready clock shows the whole cap`() {
     val ui = checkNotNull(RunMapping.timerUi(null, BlockFormat.ForTime, forTimeSpec))
 
