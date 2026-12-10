@@ -592,8 +592,9 @@ class WorkoutRunViewModel(
     val alreadyOffered = savedState.get<Int>(KEY_METCON_OFFERED) == block || sheet != null
     if (finished == null || target == null || alreadyOffered) return
     val (planBlock, mode) = target
-    // A for_time result has no rounds to count, so show the time the timer already measured. A run
-    // that reached its cap shows the cap instead; every other mode keeps its fields untouched.
+    // A for_time result has no rounds to count, so show totalElapsed: the time the timer measured
+    // from the start of the run, including its initial countdown. A run that reached its cap shows
+    // the planned cap (work time) instead; every other mode keeps its fields untouched.
     val timeSec =
       when {
         mode != MetconInputMode.Time -> 0

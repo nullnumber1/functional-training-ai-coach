@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutValidator
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -110,13 +111,13 @@ internal class WorkoutRunMetconOfferTest {
   @Test
   fun `a long for_time result clamps the elapsed time to the clock limit`() =
     runTest(dispatcher) {
-      val longCapSec = MetconResultState.MAX_TIME_SEC + 100
+      val legalCapSec = WorkoutValidator.Limits().maxBlockSeconds
       val plan =
         RunVmFixtures.plan.copy(
           blocks =
             RunVmFixtures.plan.blocks.mapIndexed { index, block ->
               if (index == FOR_TIME) {
-                block.copy(timer = TimerSpec(null, longCapSec, null, null, null, null))
+                block.copy(timer = TimerSpec(null, legalCapSec, null, null, null, null))
               } else {
                 block
               }
@@ -126,13 +127,12 @@ internal class WorkoutRunMetconOfferTest {
         RunVmFixtures.record(completedBlocks = (0 until FOR_TIME).toSet()).copy(plan = plan)
       val timer = FakeTimer()
       val vm = viewModelAt(FOR_TIME, timer, record)
-      // A real run counts the 10 s countdown, so an elapsed time past the display limit is
-      // reachable.
+      // A legal cap plus the start countdown already puts totalElapsed past the display limit.
       timer.emit(
         RunVmFixtures.status(
           FOR_TIME,
           TimerPhase.Work,
-          elapsed = (MetconResultState.MAX_TIME_SEC + 50).seconds,
+          elapsed = (MetconResultState.MAX_TIME_SEC + 1).seconds + 500.milliseconds,
         ),
       )
       advanceUntilIdle()
