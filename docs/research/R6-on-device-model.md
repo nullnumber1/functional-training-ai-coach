@@ -199,3 +199,45 @@ Keep all benchmark code outside the production app modules (a standalone Gradle 
    - *Shared resumable SHA-256 model downloader* (generalize `DownloadingSpeechModelManager` from `:core:speech` for 2.59 GB Wi-Fi-gated downloads and storage cleanup).
    - *`:core:ai-local` module with `LiteRtChatClient : ChatClient`, lazy `Engine` lifecycle (`onTrimMemory`), OpenCL manifest tags, manual R8 keep rules (`LiteRT-LM#3739`), and local/offline-fallback Settings mode.*
    - *On-device 3-scenario golden eval + release-APK R8 smoke test on Pixel 7.*
+
+## 9. Phase 2 measurements (2026-12-10)
+
+Status: **paused**. The on-device matrix below is complete; the head-to-head cloud comparison on the same prompts was not run. The recommendation in section 1 (not now) stands.
+
+### Setup
+
+- Harness: standalone benchmark APK outside this repository (`litertlm-android` 0.20.1 for Gemma, ML Kit GenAI Prompt API for Gemini Nano), debug builds only, results pulled over `adb`.
+- Devices: Pixel 7 (Tensor G2, 8 GB RAM, GrapheneOS, Android 17) and vivo X500 Pro (MediaTek MT6995, 12 GB RAM, Android 17, Gemini Nano 4 via AICore). The vivo was on charger for all runs.
+- Prompts: the three scenarios from section 8. S1 is the full English generation (about 13.7k tokens by the model's own count), S2 the trimmed Russian generation (about 3.1k), S3 the compact Russian adjustment (about 2.7k).
+- Gemma runs use constrained JSON (`ResponseFormat.json` with the workout schema), `maxOutputTokens` 3000, `maxNumTokens` 8192 for S2/S3 and 20480 for S1, CPU with 4 threads unless stated. "Schema-valid" means the output parses as JSON and contains a non-empty `blocks` array after stripping a Markdown code fence.
+
+### Results
+
+| Device | Model / backend | Scenario | Runs ok | Time to first token | Total time | Schema-valid | Peak RSS | Thermal after |
+|---|---|---|---|---|---|---|---|---|
+| Pixel 7 | Gemma 4 E2B, GPU | S3 | 3/3 (default context), 2/2 (8k) | 5-6 s | 1.9-5.2 min | 0 | 2.6 GB | moderate |
+| Pixel 7 | Gemma 4 E2B, CPU | S3 | 2/2 | 36-42 s | 5.2-5.5 min | 2/2 | 2.9 GB | light |
+| Pixel 7 | Gemma 4 E2B, CPU | S2 | 2/2 | 36-54 s | 4.8-5.4 min | 2/2 | 2.9 GB | severe |
+| Pixel 7 | Gemma 4 E2B, CPU | S1 | 2/2 | 4.1-5.5 min | 6.8-8.7 min | 2/2 | 4.4 GB | light |
+| Pixel 7 | Gemma 4 E4B, CPU | S3 | 1/1 | 72 s | 8.9 min | 1/1 | 3.9 GB | moderate |
+| vivo X500 Pro | Gemma 4 E2B, GPU | S3 | 2/2 | 6 s | 4.0-4.1 min | 0 | 2.9 GB | light |
+| vivo X500 Pro | Gemma 4 E2B, CPU | S3 | 2/2 | 18 s | 2.3-2.5 min | 2/2 | 3.1 GB | severe |
+| vivo X500 Pro | Gemma 4 E2B, CPU | S1 | 2/2 | 2.1-2.5 min | 3.6-4.1 min | 2/2 | 4.0 GB | severe |
+| vivo X500 Pro | Gemma 4 E4B, CPU | S3 | 2/2 | 30 s | 5.2-5.5 min | 2/2 | 3.9 GB | critical |
+| vivo X500 Pro | Gemini Nano 4 (`nano-v4-fast`) | S3 | 1/3 | 2.6 s | 50 s | 1/1 | 0.4 GB | severe (inherited) |
+| vivo X500 Pro | Gemini Nano 4 (`nano-v4-fast`) | S2 | 2/2 | 1.2-1.6 s | 34-35 s | 0/2 | 0.4 GB | severe (inherited) |
+| vivo X500 Pro | Gemini Nano 4 (`nano-v4-fast`) | S1 | 1/2 | 4.0 s | 40 s | 0/1 | 0.4 GB | severe (inherited) |
+
+### Findings
+
+1. **GPU path is unusable.** On both devices Gemma 4 E2B on the LiteRT GPU backend starts coherently and then degenerates into repeated characters or empty lines; no run produced parseable JSON. The CPU backend with the same model and prompt is correct.
+2. **Gemma CPU is correct but slow.** Every CPU run produced schema-valid JSON, including Russian text. Full generation takes 3.6-4.1 min on the vivo and 6.8-8.7 min on the Pixel 7; even the small adjustment takes 2.3-5.5 min. Peak memory reaches 4-4.4 GB on S1, and the vivo reaches severe or critical thermal status after a few runs. E4B is slower than E2B with no measured quality gain on S3.
+3. **The context window must be sized explicitly.** With the default context the Pixel 7 S3 output was cut off and failed the schema check; 8192 was enough for S2/S3, S1 needed 20480.
+4. **Gemini Nano is fast but does not follow the schema.** AICore downloaded the model in about 10 s once the phone was charging (it did not start on battery). Nano reports a 16384-token limit and answers in 34-50 s with a first token in 1-4 s. It wraps JSON in a Markdown fence and has no constrained decoding: on S3, where the input already contains the plan, it kept the structure; on S1 and S2 it invented its own structure (`session`, `warmup`, no `blocks`).
+5. **Nano has a per-app quota.** After three requests in a row AICore rejected further calls with `ErrorCode 9` (usage quota or background use). An app cannot rely on Nano for repeated calls without backoff and a fallback.
+
+### Conclusion
+
+On-device generation of a full workout is not practical today: minutes of waiting, about 4 GB of RAM and heavy heating on a flagship, and the GPU path is broken. Gemini Nano could serve quick adjustments on supported devices, but only behind strict validation, fence stripping, retry with backoff and a cloud fallback, and only on devices with Nano 4. The cloud model stays the default; revisit when LiteRT fixes the GPU path or Nano gains constrained JSON output.
+
+Not done before the pause: the same three prompts against the cloud model for a quality and latency baseline, battery drain on battery power, and S1/S2 with Gemma 4 E4B.
