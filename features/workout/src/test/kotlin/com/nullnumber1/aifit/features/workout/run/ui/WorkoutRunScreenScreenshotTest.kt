@@ -549,8 +549,9 @@ class WorkoutRunScreenScreenshotTest {
 
     current = sampleRunState().copy(isLastBlock = true, canFinishEarly = true)
     compose.waitForIdle()
-    // The last block still offers Finish: it routes to the metcon result, not to the summary.
-    compose.onNodeWithText(label(R.string.run_finish)).assertIsDisplayed()
+    // The last block has one finish control: it routes to the metcon result, not to the summary.
+    compose.onNodeWithText(label(R.string.run_finish)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.run_finish_workout)).assertIsDisplayed()
     compose.onNodeWithText(label(R.string.run_finish_workout)).performClick()
 
     current = sampleRunState().copy(timer = sampleRunState().timer!!.copy(paused = true))
