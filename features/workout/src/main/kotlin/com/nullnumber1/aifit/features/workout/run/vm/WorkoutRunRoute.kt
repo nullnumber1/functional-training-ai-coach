@@ -303,6 +303,7 @@ private fun DictationMessagesEffect(
       PreviewMessage.NoSpeech to stringResource(R.string.preview_no_speech),
       PreviewMessage.RecognitionFailed to stringResource(R.string.preview_recognition_failed),
       PreviewMessage.ModelDownloadFailed to stringResource(R.string.preview_model_download_failed),
+      PreviewMessage.EditRejected to stringResource(R.string.preview_edit_rejected),
     )
   val retryText = stringResource(R.string.preview_retry)
   val currentOnRetry by rememberUpdatedState(onRetry)

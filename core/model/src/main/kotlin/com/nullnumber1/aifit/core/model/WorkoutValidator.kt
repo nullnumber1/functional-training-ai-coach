@@ -31,17 +31,30 @@ class WorkoutValidator(
     val minutesTolerance: Int = MINUTES_TOLERANCE,
   )
 
-  /** @param targetMinutes the time the owner chose in the check-in, if any. */
-  fun validate(plan: WorkoutPlan, targetMinutes: Int?): List<String> = buildList {
-    if (plan.title.isBlank()) add("title is blank")
-    if (plan.rationale.isBlank()) add("rationale is blank")
-    if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
+  /**
+   * Checks only what must hold for a stored plan as well: blocks and items are present and the
+   * timer parameters fit their format and bounds. Catalog, equipment, doses, loads, texts and
+   * duration are generation rules and are deliberately not part of this check.
+   */
+  fun validateStructure(plan: WorkoutPlan): List<String> = buildList {
     if (plan.blocks.isEmpty()) add("no blocks")
     plan.blocks.forEachIndexed { b, block ->
       val at = "blocks[$b]"
       if (block.items.isEmpty()) add("$at has no items")
       addAll(timerProblems(block, at))
-      block.items.forEachIndexed { i, item -> addAll(itemProblems(block, item, "$at.items[$i]")) }
+    }
+  }
+
+  /** @param targetMinutes the time the owner chose in the check-in, if any. */
+  fun validate(plan: WorkoutPlan, targetMinutes: Int?): List<String> = buildList {
+    if (plan.title.isBlank()) add("title is blank")
+    if (plan.rationale.isBlank()) add("rationale is blank")
+    if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
+    addAll(validateStructure(plan))
+    plan.blocks.forEachIndexed { b, block ->
+      block.items.forEachIndexed { i, item ->
+        addAll(itemProblems(block, item, "blocks[$b].items[$i]"))
+      }
     }
     if (targetMinutes != null) addAll(durationProblems(plan, targetMinutes))
   }

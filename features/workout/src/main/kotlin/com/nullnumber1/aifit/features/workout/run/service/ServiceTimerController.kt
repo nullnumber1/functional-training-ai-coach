@@ -11,9 +11,9 @@ import kotlinx.coroutines.SupervisorJob
 
 /**
  * UI-facing controller. Every runtime command, including stop, goes to the same dispatcher so their
- * order is preserved. Starting a run also brings up the foreground service; stopping a run asks the
- * service to dismiss itself without touching the runtime, so a late dismiss cannot kill a start
- * queued after the stop.
+ * order is preserved. A run brings up the foreground service only after the engine accepted it, so
+ * a rejected start leaves no notification. Stopping clears the runtime; the service's observer then
+ * dismisses itself, so no service is started from the background.
  */
 class ServiceTimerController(
   private val context: Context,
@@ -28,13 +28,17 @@ class ServiceTimerController(
     format: BlockFormat,
     spec: TimerSpec,
   ) {
-    command { runtime.startBlock(workoutId, blockIndex, format, spec) }
-    show()
+    command {
+      runtime.startBlock(workoutId, blockIndex, format, spec)
+      show()
+    }
   }
 
   override fun startRest(workoutId: String, blockIndex: Int, seconds: Int) {
-    command { runtime.startRest(workoutId, blockIndex, seconds) }
-    show()
+    command {
+      runtime.startRest(workoutId, blockIndex, seconds)
+      show()
+    }
   }
 
   override fun pause() = command { runtime.pause() }
@@ -46,11 +50,9 @@ class ServiceTimerController(
   override fun finish() = command { runtime.finish() }
 
   override fun stop() {
-    command {
-      runtime.stop()
-      // Ask the service to dismiss only after the runtime is stopped, on the same queue as starts.
-      context.startService(intent(WorkoutTimerService.ACTION_DISMISS))
-    }
+    // The service observes the runtime and dismisses itself. Starting it from here would be a
+    // background service start, forbidden on API 35+ and leaving the notification behind.
+    command { runtime.stop() }
   }
 
   override fun clearSnapshot() = command { runtime.clearSnapshot() }

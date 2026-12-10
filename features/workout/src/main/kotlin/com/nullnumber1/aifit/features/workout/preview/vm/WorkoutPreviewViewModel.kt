@@ -56,6 +56,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** One-off navigation from the preview; a status change moves the screen to the run (F7, F9). */
 sealed interface PreviewEvent {
@@ -91,11 +93,15 @@ class WorkoutPreviewViewModel(
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
+  /** Serializes preview edits so a repeated tap never applies the same stale plan snapshot. */
+  private val writes = Mutex()
   private val progress = MutableStateFlow(Progress())
   private val mutableSheet = MutableStateFlow<PreviewSheet?>(null)
   private val navigation = Channel<PreviewEvent>(Channel.BUFFERED)
   private val messages = Channel<PreviewMessage>(Channel.BUFFERED)
   private var confirmationAttempt = 0
+  /** A second tap while a confirmation is in flight is ignored; the first one owns the write. */
+  private var confirming = false
   private val dictationOwner = DictationOwner(dictation)
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
@@ -219,44 +225,78 @@ class WorkoutPreviewViewModel(
   /** Saves the sheet item as a new snapshot; frozen blocks ignore the request (F6, D19). */
   fun saveItem(block: Int, item: Int, value: Item) {
     viewModelScope.launch {
-      // A callback from a sheet that was closed (or reopened at other indices) must never write
-      // the draft into a different position.
-      val open = mutableSheet.value as? ItemEdit ?: return@launch
-      if (open.block != block || open.item != item) return@launch
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      if (editor.saveItem(workoutId, record, block, item, value)) mutableSheet.value = null
+      edit(
+        stillOpen = {
+          val open = mutableSheet.value as? ItemEdit
+          open != null && open.block == block && open.item == item
+        },
+        action = {
+          val record = workouts.observe(workoutId).first()
+          if (record != null) editor.saveItem(workoutId, record, block, item, value) else false
+        },
+      )
     }
   }
 
   /** Removing an item can shift later indices, so only restructurable blocks accept it. */
   fun deleteItem(block: Int, item: Int) {
     viewModelScope.launch {
-      // The delete button lives in the item sheet; a late callback must not remove another item.
-      val open = mutableSheet.value as? ItemEdit ?: return@launch
-      if (open.block != block || open.item != item) return@launch
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      if (editor.deleteItem(workoutId, record, block, item)) mutableSheet.value = null
+      edit(
+        stillOpen = {
+          val open = mutableSheet.value as? ItemEdit
+          open != null && open.block == block && open.item == item
+        },
+        action = {
+          val record = workouts.observe(workoutId).first()
+          if (record != null) editor.deleteItem(workoutId, record, block, item) else false
+        },
+      )
     }
   }
 
   /** A new position carries the standard dose; the rest of the fields stay unset (F5). */
   fun addItem(block: Int, exerciseId: String) {
     viewModelScope.launch {
-      // Only the picker opened for that block and a new item may add a position.
-      val open = mutableSheet.value as? ExercisePicker ?: return@launch
-      if (open.block != block || open.item != null) return@launch
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      if (editor.addItem(workoutId, record, block, exerciseId)) mutableSheet.value = null
+      edit(
+        stillOpen = {
+          val open = mutableSheet.value as? ExercisePicker
+          open != null && open.block == block && open.item == null
+        },
+        action = {
+          val record = workouts.observe(workoutId).first()
+          if (record != null) editor.addItem(workoutId, record, block, exerciseId) else false
+        },
+      )
     }
   }
 
   fun saveTimer(block: Int, timer: TimerSpec) {
     viewModelScope.launch {
-      // A closed or reopened timer sheet must not overwrite another block's timer.
-      val open = mutableSheet.value as? TimerEdit ?: return@launch
-      if (open.block != block) return@launch
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      if (editor.saveTimer(workoutId, record, block, timer)) mutableSheet.value = null
+      edit(
+        stillOpen = { (mutableSheet.value as? TimerEdit)?.block == block },
+        action = {
+          val record = workouts.observe(workoutId).first()
+          if (record != null) editor.saveTimer(workoutId, record, block, timer) else false
+        },
+      )
+    }
+  }
+
+  /**
+   * One write at a time. The sheet is checked again under the lock: a queued tap from a sheet the
+   * first tap already closed must not apply the same draft to the new plan (a second delete would
+   * remove a different item). The record is read under the lock as well, and the sheet closes in
+   * the same critical section as the successful write. A stale edit is reported, not thrown.
+   */
+  private suspend fun edit(stillOpen: () -> Boolean, action: suspend () -> Boolean) {
+    writes.withLock {
+      try {
+        if (stillOpen() && action()) mutableSheet.value = null
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        messages.trySend(PreviewMessage.EditRejected)
+      }
     }
   }
 
@@ -299,6 +339,8 @@ class WorkoutPreviewViewModel(
 
   /** A rejected confirmation stays visible until the next attempt or an explicit dismissal (F5). */
   fun confirmSuggestion(block: Int, item: Int) {
+    if (confirming) return
+    confirming = true
     val attempt = ++confirmationAttempt
     progress.update { it.copy(confirmError = false) }
     viewModelScope.launch {
@@ -311,6 +353,8 @@ class WorkoutPreviewViewModel(
         if (attempt == confirmationAttempt) {
           progress.update { it.copy(confirmError = true) }
         }
+      } finally {
+        confirming = false
       }
     }
   }

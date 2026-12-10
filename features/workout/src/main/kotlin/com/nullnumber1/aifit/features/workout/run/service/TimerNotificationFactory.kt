@@ -26,22 +26,10 @@ class TimerNotificationFactory(private val context: Context) {
   }
 
   fun build(status: TimerStatus?): Notification {
-    val launch =
-      context.packageManager.getLaunchIntentForPackage(context.packageName)
-        ?: Intent(Intent.ACTION_MAIN)
-          .addCategory(Intent.CATEGORY_LAUNCHER)
-          .setPackage(context.packageName)
-    val open =
-      PendingIntent.getActivity(
-        context,
-        OPEN_REQUEST,
-        launch,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
     val builder =
       NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_media_play)
-        .setContentIntent(open)
+        .setContentIntent(openIntent())
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setCategory(Notification.CATEGORY_STOPWATCH)
@@ -49,39 +37,61 @@ class TimerNotificationFactory(private val context: Context) {
       return builder
         .setContentTitle(context.getString(R.string.timer_notification_idle))
         .setContentText(context.getString(R.string.timer_notification_idle_text))
-        .addAction(
-          action(R.string.timer_notification_stop, WorkoutTimerService.ACTION_STOP, STOP_REQUEST),
-        )
+        .addAction(stopAction())
         .build()
     }
     builder.setContentTitle(title(status))
     subText(status)?.let { builder.setSubText(it) }
-    if (status.paused) {
-      builder.setContentText(context.getString(R.string.timer_notification_paused))
-    } else {
-      builder
-        .setContentText(context.getString(R.string.timer_notification_hint))
-        .setUsesChronometer(true)
-        .setChronometerCountDown(true)
-        .setWhen(System.currentTimeMillis() + status.state.phaseRemaining.inWholeMilliseconds)
+    setProgress(builder, status)
+    // A finished run has no remaining time to count and no phase left to pause or skip: a countdown
+    // would keep ticking into negative values in the shade.
+    if (status.state.phase != TimerPhase.Finished) addRunControls(builder, status)
+    return builder.addAction(stopAction()).build()
+  }
+
+  private fun openIntent(): PendingIntent {
+    val launch =
+      context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?: Intent(Intent.ACTION_MAIN)
+          .addCategory(Intent.CATEGORY_LAUNCHER)
+          .setPackage(context.packageName)
+    return PendingIntent.getActivity(
+      context,
+      OPEN_REQUEST,
+      launch,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+  }
+
+  private fun stopAction() =
+    action(R.string.timer_notification_stop, WorkoutTimerService.ACTION_STOP, STOP_REQUEST)
+
+  private fun setProgress(builder: NotificationCompat.Builder, status: TimerStatus) {
+    when {
+      status.paused -> builder.setContentText(context.getString(R.string.timer_notification_paused))
+      status.state.phase == TimerPhase.Finished ->
+        builder.setContentText(context.getString(R.string.timer_notification_hint))
+      else ->
+        builder
+          .setContentText(context.getString(R.string.timer_notification_hint))
+          .setUsesChronometer(true)
+          .setChronometerCountDown(true)
+          .setWhen(System.currentTimeMillis() + status.state.phaseRemaining.inWholeMilliseconds)
     }
-    return builder
-      .addAction(
-        action(
-          if (status.paused) R.string.timer_notification_resume
-          else R.string.timer_notification_pause,
-          if (status.paused) WorkoutTimerService.ACTION_RESUME
-          else WorkoutTimerService.ACTION_PAUSE,
-          PAUSE_REQUEST,
-        ),
-      )
-      .addAction(
-        action(R.string.timer_notification_skip, WorkoutTimerService.ACTION_SKIP, SKIP_REQUEST),
-      )
-      .addAction(
-        action(R.string.timer_notification_stop, WorkoutTimerService.ACTION_STOP, STOP_REQUEST),
-      )
-      .build()
+  }
+
+  private fun addRunControls(builder: NotificationCompat.Builder, status: TimerStatus) {
+    builder.addAction(
+      action(
+        if (status.paused) R.string.timer_notification_resume
+        else R.string.timer_notification_pause,
+        if (status.paused) WorkoutTimerService.ACTION_RESUME else WorkoutTimerService.ACTION_PAUSE,
+        PAUSE_REQUEST,
+      ),
+    )
+    builder.addAction(
+      action(R.string.timer_notification_skip, WorkoutTimerService.ACTION_SKIP, SKIP_REQUEST),
+    )
   }
 
   private fun action(label: Int, name: String, request: Int): NotificationCompat.Action =

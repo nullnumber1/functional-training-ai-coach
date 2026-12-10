@@ -57,6 +57,34 @@ class WorkoutValidatorTest {
   }
 
   @Test
+  fun `structure check covers only blocks items and timer`() {
+    val historical =
+      WorkoutPlan(
+        title = " ",
+        rationale = "",
+        estimatedMinutes = 0,
+        blocks = listOf(amrap10.copy(items = listOf(item(reps = 0)))),
+      )
+    assertEquals(emptyList(), validator.validateStructure(historical))
+    assertEquals(
+      listOf("no blocks"),
+      validator.validateStructure(historical.copy(blocks = emptyList())),
+    )
+    assertEquals(
+      listOf("blocks[0] has no items"),
+      validator.validateStructure(
+        historical.copy(blocks = listOf(amrap10.copy(items = emptyList()))),
+      ),
+    )
+    assertEquals(
+      listOf("blocks[0]: timer.durationSec 0 is outside 1..3600"),
+      validator.validateStructure(
+        historical.copy(blocks = listOf(block(BlockFormat.Amrap, noTimer.copy(durationSec = 0)))),
+      ),
+    )
+  }
+
+  @Test
   fun `blank texts, non positive minutes and empty blocks are reported`() {
     val result = validator.validate(WorkoutPlan(" ", "", 0, emptyList()), null)
     assertEquals(

@@ -57,6 +57,7 @@ fun WorkoutPreviewRoute(
   val noSpeechText = stringResource(R.string.preview_no_speech)
   val recognitionText = stringResource(R.string.preview_recognition_failed)
   val downloadFailedText = stringResource(R.string.preview_model_download_failed)
+  val editRejectedText = stringResource(R.string.preview_edit_rejected)
   val retryText = stringResource(R.string.preview_retry)
   val messageTexts =
     mapOf(
@@ -64,6 +65,7 @@ fun WorkoutPreviewRoute(
       PreviewMessage.NoSpeech to noSpeechText,
       PreviewMessage.RecognitionFailed to recognitionText,
       PreviewMessage.ModelDownloadFailed to downloadFailedText,
+      PreviewMessage.EditRejected to editRejectedText,
     )
   val permissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

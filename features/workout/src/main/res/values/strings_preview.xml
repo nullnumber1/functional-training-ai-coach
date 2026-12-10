@@ -38,5 +38,6 @@
     <item quantity="other">Downloading model %1$d of %2$d MB</item>
   </plurals>
   <string name="preview_model_download_failed">Couldn\'t download the speech model</string>
+  <string name="preview_edit_rejected">The plan changed, so the edit was not saved</string>
   <string name="preview_retry">Retry</string>
 </resources>

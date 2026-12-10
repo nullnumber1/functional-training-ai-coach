@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.WorkoutValidator
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.time.Clock
@@ -129,6 +130,23 @@ class RoomBackupService(
     document.journal.forEach(::checkJournalEntry)
     document.customExercises.forEach(::checkCustomExercise)
     document.workouts.forEach(::checkWorkout)
+    checkImportedPlans(document)
+  }
+
+  /**
+   * A stored plan with an invalid timer breaks a run after import, so each plan goes through the
+   * structure check shared with generation. History is an immutable snapshot: catalog, equipment
+   * availability, doses, loads, texts and duration are generation rules and do not apply here — the
+   * gym and the owner's data may have changed since the workout was performed.
+   */
+  private fun checkImportedPlans(document: BackupDocument) {
+    val validator = WorkoutValidator(catalog = emptyMap(), availableEquipment = emptySet())
+    document.workouts.forEach { record ->
+      val problems = validator.validateStructure(record.plan)
+      if (problems.isNotEmpty()) {
+        invalid("Invalid workout plan ${record.id}: ${problems.joinToString("; ")}")
+      }
+    }
   }
 
   /** Drops the stale stamp written by exports made before restart cleared it (#496). */

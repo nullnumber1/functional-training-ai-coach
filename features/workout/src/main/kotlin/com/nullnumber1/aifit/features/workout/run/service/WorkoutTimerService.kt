@@ -43,6 +43,7 @@ internal constructor(
   private val commands = CoroutineScope(SupervisorJob() + dispatcher)
   private val observer = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var observing: Job? = null
+  private var observedRun = false
   @Volatile private var inForeground = false
   private lateinit var factory: TimerNotificationFactory
   private var audio: AudioManager? = null
@@ -67,7 +68,13 @@ internal constructor(
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
-      ACTION_SHOW -> show(runtime.status.value)
+      ACTION_SHOW -> {
+        show(runtime.status.value)
+        // A SHOW delivered after a stop or a rejected start has no run to display. Dismiss the idle
+        // notification after the required foreground start; the check runs on the runtime queue so
+        // a start queued after SHOW wins and keeps its notification.
+        dispatch { if (runtime.status.value == null) stopTimerService() }
+      }
       ACTION_PAUSE -> dispatch { runtime.pause() }
       ACTION_RESUME -> dispatch { runtime.resume() }
       ACTION_SKIP -> dispatch { runtime.skipPhase() }
@@ -77,8 +84,8 @@ internal constructor(
           stopTimerService()
         }
       ACTION_DISMISS -> {
-        // The controller already stopped the runtime on its dispatcher. A dismiss delivered after
-        // a queued start must not remove the notification of that new run.
+        // A dismiss delivered after a queued start must not remove the notification of that new
+        // run.
         if (runtime.status.value == null) stopTimerService()
       }
     }
@@ -134,6 +141,7 @@ internal constructor(
   }
 
   private fun stopTimerService() {
+    if (!inForeground) return
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
     inForeground = false
@@ -148,10 +156,18 @@ internal constructor(
         // Main can be stale by the time it is applied, so read it inside the dispatched block.
         dispatch { callPauseGate.onStatus(runtime.status.value?.paused) }
         val status = runtime.status.value
-        if (status == null) return@collect
-        // Repeating startForeground updates the ongoing notification. Shutdown is explicit (STOP,
-        // DISMISS or a sticky restart with no snapshot) so a stop queued before a new start cannot
-        // stop the service that is about to show the new run.
+        if (status == null) {
+          // Only a run that actually existed dismisses the service: an idle notification shown
+          // before any run must stay. The check is queued on the runtime dispatcher so a start
+          // queued after the stop wins and keeps its notification.
+          if (observedRun) {
+            observedRun = false
+            dispatch { if (runtime.status.value == null) stopTimerService() }
+          }
+          return@collect
+        }
+        observedRun = true
+        // Repeating startForeground updates the ongoing notification.
         show(status)
       }
   }

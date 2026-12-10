@@ -1,7 +1,10 @@
 package com.nullnumber1.aifit.features.workout.run.service
 
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
+import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
 import com.nullnumber1.aifit.core.timer.runtime.TimerRuntime
 import com.nullnumber1.aifit.core.timer.runtime.TimerSnapshotStore
@@ -11,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private val timerOperationsLogger: Logger =
@@ -77,11 +81,34 @@ object TimerRuntimeHolder {
         TimerTones(app),
         scope,
       )
-    val created = Instance(runtime, store)
+    val created = Instance(runtime, store, scope)
     instance = created
-    scope.launchTimerOperation { restoreTimer(runtime, store) }
+    scope.launchTimerOperation {
+      restoreTimer(runtime, store)
+      // A restored run would otherwise tick without a foreground service or notification when the
+      // holder is first touched from the UI: with the screen locked its signals stop. Bring the
+      // service up as soon as the snapshot has been accepted.
+      val status = runtime.status.value
+      if (status != null && status.state.phase != TimerPhase.Finished) {
+        app.startForegroundService(
+          Intent(app, WorkoutTimerService::class.java).setAction(WorkoutTimerService.ACTION_SHOW),
+        )
+      }
+    }
     return created
   }
 
-  private data class Instance(val runtime: TimerRuntime, val store: TimerSnapshotStore)
+  /** Isolates restore tests: the holder is a process-wide singleton. */
+  @VisibleForTesting
+  internal fun resetForTests() =
+    synchronized(this) {
+      instance?.scope?.cancel()
+      instance = null
+    }
+
+  private data class Instance(
+    val runtime: TimerRuntime,
+    val store: TimerSnapshotStore,
+    val scope: CoroutineScope,
+  )
 }

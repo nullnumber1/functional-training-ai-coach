@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.TimerEditEvent
 import com.nullnumber1.aifit.features.workout.edit.TimerField
+import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.preview.PreviewUiState
 import com.nullnumber1.aifit.features.workout.preview.ReworkErrorKind
 import java.io.IOException
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -321,7 +323,7 @@ class WorkoutPreviewViewModelTest {
     }
 
   @Test
-  fun `a stale confirmation failure does not overwrite a newer attempt`() =
+  fun `a repeated confirmation tap while one is in flight is ignored`() =
     runTest(dispatcher) {
       val confirmer = GatedConfirmer()
       val vm = viewModel(confirmer = confirmer)
@@ -333,12 +335,16 @@ class WorkoutPreviewViewModelTest {
         advanceUntilIdle()
         vm.confirmSuggestion(0, 1)
         advanceUntilIdle()
+        // The second tap never reaches the confirmer, so the first one owns the catalog write.
+        assertEquals(1, confirmer.calls.size)
         assertFalse((vm.state.value as PreviewUiState.Content).confirmError)
 
+        // A dismissal while the first call is in flight must hide its late failure as well.
+        vm.dismissConfirmError()
+        advanceUntilIdle()
         confirmer.first.complete(Unit)
         advanceUntilIdle()
         assertFalse((vm.state.value as PreviewUiState.Content).confirmError)
-        assertEquals(2, confirmer.calls.size)
         cancelAndIgnoreRemainingEvents()
       }
     }
@@ -567,8 +573,125 @@ class WorkoutPreviewViewModelTest {
       assertNull(vm.sheet.value)
     }
 
+  @Test
+  fun `two simultaneous item saves write only one edit`() =
+    runTest(dispatcher) {
+      val original = record()
+      val workouts = GatedWorkouts(original)
+      val vm = viewModel(workouts)
+      advanceUntilIdle()
+      vm.onSheetEvent(PreviewSheetEvent.OpenItem(0, 0))
+      advanceUntilIdle()
+
+      val changed = original.plan.blocks[0].items[0].copy(sets = 5)
+      val first = launch { vm.saveItem(0, 0, changed) }
+      val second = launch { vm.saveItem(0, 0, changed) }
+      advanceUntilIdle()
+      // The first write waits with the old plan still stored; the queued tap must see the sheet
+      // closed when it reaches the lock and must not write a second, no-op edit.
+      workouts.releaseFirst.complete(Unit)
+      advanceUntilIdle()
+      first.join()
+      second.join()
+
+      assertEquals(original.plan, workouts.edits.single().before)
+      assertEquals(changed, workouts.get(id)?.plan?.blocks?.get(0)?.items?.get(0))
+      assertNull(vm.sheet.value)
+    }
+
+  @Test
+  fun `two simultaneous deletes remove only one item`() =
+    runTest(dispatcher) {
+      val original = recordWithFiveItemsInLastBlock()
+      val workouts = GatedWorkouts(original)
+      val vm = viewModel(workouts)
+      advanceUntilIdle()
+      vm.onSheetEvent(PreviewSheetEvent.OpenItem(2, 0))
+      advanceUntilIdle()
+
+      val first = launch { vm.deleteItem(2, 0) }
+      val second = launch { vm.deleteItem(2, 0) }
+      advanceUntilIdle()
+      workouts.releaseFirst.complete(Unit)
+      advanceUntilIdle()
+      first.join()
+      second.join()
+
+      // The second tap must not delete a different item shifted into index 0 by the first one.
+      assertEquals(1, workouts.edits.size)
+      assertEquals(4, workouts.get(id)?.plan?.blocks?.get(2)?.items?.size)
+      assertNull(vm.sheet.value)
+    }
+
+  @Test
+  fun `two simultaneous adds append only one item`() =
+    runTest(dispatcher) {
+      val original = record()
+      val workouts = GatedWorkouts(original)
+      val vm = viewModel(workouts)
+      advanceUntilIdle()
+      vm.onSheetEvent(PreviewSheetEvent.OpenPicker(0))
+      advanceUntilIdle()
+
+      val first = launch { vm.addItem(0, "back-squat") }
+      val second = launch { vm.addItem(0, "back-squat") }
+      advanceUntilIdle()
+      workouts.releaseFirst.complete(Unit)
+      advanceUntilIdle()
+      first.join()
+      second.join()
+
+      assertEquals(1, workouts.edits.size)
+      assertEquals(
+        original.plan.blocks[0].items.size + 1,
+        workouts.get(id)?.plan?.blocks?.get(0)?.items?.size,
+      )
+      assertNull(vm.sheet.value)
+    }
+
+  @Test
+  fun `an item save racing a rework keeps the reworked plan`() =
+    runTest(dispatcher) {
+      val original = record()
+      val workouts = GatedWorkouts(original)
+      val reworked = original.plan.copy(title = "Reworked plan")
+      val reworkGate = CompletableDeferred<Unit>()
+      val reworker = WorkoutReworker { _, feedback ->
+        workouts.replacePlanSilently(reworked)
+        reworkGate.await()
+        ReworkOutcome.Reworked
+      }
+      val vm = viewModel(workouts, reworker = reworker)
+      val messages = mutableListOf<PreviewMessage>()
+      val collector = launch(dispatcher) { vm.messageEvents.collect(messages::add) }
+      advanceUntilIdle()
+      vm.onSheetEvent(PreviewSheetEvent.OpenItem(0, 0))
+      advanceUntilIdle()
+
+      val changed = original.plan.blocks[0].items[0].copy(sets = 5)
+      val save = launch { vm.saveItem(0, 0, changed) }
+      advanceUntilIdle()
+      assertTrue(workouts.firstEntered.isCompleted)
+
+      vm.onFeedbackChange("less pressing")
+      vm.rework()
+      advanceUntilIdle()
+      workouts.releaseFirst.complete(Unit)
+      advanceUntilIdle()
+      save.join()
+      reworkGate.complete(Unit)
+      advanceUntilIdle()
+
+      // A stale edit must be reported, not thrown into the coroutine, and must not replace the
+      // reworked plan.
+      assertEquals(reworked, workouts.get(id)?.plan)
+      assertEquals(emptyList<Edit>(), workouts.edits.filter { it.source == EditSource.Manual })
+      assertEquals(listOf(PreviewMessage.EditRejected), messages)
+      collector.cancel()
+    }
+
   private fun viewModel(
-    workouts: FakeWorkouts = FakeWorkouts(record()),
+    workouts: WorkoutRepository = FakeWorkouts(record()),
     reworker: WorkoutReworker = FakeReworker(),
     confirmer: NewExerciseConfirmer = FakeConfirmer(),
   ) =
@@ -627,6 +750,44 @@ private class FakeWorkouts(initial: WorkoutRecord?) :
   override suspend fun applyEdit(id: String, edit: Edit) {
     edits += edit
     flow.update { current -> current?.copy(plan = edit.after, edits = current.edits + edit) }
+  }
+}
+
+/**
+ * Enforces the Room staleness check and holds the first write at a gate, so two callers can read
+ * the same plan before either applies it. A second write released after the first one is stale.
+ */
+private class GatedWorkouts(initial: WorkoutRecord) :
+  WorkoutRepository by PreviewVmFixtures.workouts {
+  private val flow = MutableStateFlow(initial)
+  val edits = mutableListOf<Edit>()
+  val firstEntered = CompletableDeferred<Unit>()
+  val releaseFirst = CompletableDeferred<Unit>()
+  private var applies = 0
+
+  override fun observe(id: String): Flow<WorkoutRecord?> = flow.map {
+    it.takeIf { record ->
+      record.id == id
+    }
+  }
+
+  override suspend fun get(id: String): WorkoutRecord? = flow.value.takeIf { it.id == id }
+
+  /** A write from outside the preview, like a rework saving its new plan. */
+  fun replacePlanSilently(plan: WorkoutPlan) {
+    flow.value = flow.value.copy(plan = plan)
+  }
+
+  override suspend fun applyEdit(id: String, edit: Edit) {
+    if (++applies == 1) {
+      firstEntered.complete(Unit)
+      releaseFirst.await()
+    }
+    // Room checks the plan after entering the transaction, so the check belongs after the gate.
+    val current = flow.value
+    check(current.plan == edit.before) { "Edit of $id is based on a stale plan" }
+    edits += edit
+    flow.value = current.copy(plan = edit.after, edits = current.edits + edit)
   }
 }
 

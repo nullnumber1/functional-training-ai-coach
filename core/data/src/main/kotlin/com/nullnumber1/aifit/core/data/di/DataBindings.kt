@@ -14,6 +14,8 @@ import com.nullnumber1.aifit.core.data.backup.RoomBackupService
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.catalog.RoomCatalogRepository
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
+import com.nullnumber1.aifit.core.data.db.DbTransaction
+import com.nullnumber1.aifit.core.data.db.RoomDbTransaction
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
@@ -150,10 +152,13 @@ object DataBindings {
     clock: Clock,
   ): BackupService = RoomBackupService(db, workouts, catalog, equipment, profile, journal, clock)
 
+  @Provides fun dbTransaction(db: AifitDatabase): DbTransaction = RoomDbTransaction(db)
+
   @Provides
   fun newExerciseConfirmer(
     workouts: WorkoutRepository,
     catalog: CatalogRepository,
     clock: Clock,
-  ): NewExerciseConfirmer = ConfirmNewExercise(workouts, catalog, clock)
+    transaction: DbTransaction,
+  ): NewExerciseConfirmer = ConfirmNewExercise(workouts, catalog, clock, transaction)
 }

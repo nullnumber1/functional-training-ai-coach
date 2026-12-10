@@ -83,6 +83,22 @@ class TimerNotificationFactoryTest {
   }
 
   @Test
+  fun `finished notification drops the chronometer and pause and skip controls`() {
+    val notification = factory.build(status(TimerPhase.Finished, round = 3))
+
+    assertEquals(
+      context.getString(R.string.timer_notification_finished),
+      notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString(),
+    )
+    assertFalse(NotificationCompat.getUsesChronometer(notification))
+    assertFalse(notification.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+    assertEquals(
+      listOf(context.getString(R.string.timer_notification_stop)),
+      notification.actions.map { it.title.toString() },
+    )
+  }
+
+  @Test
   fun `idle notification has no timer controls beyond Stop`() {
     val notification = factory.build(null)
 

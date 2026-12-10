@@ -42,5 +42,6 @@
     <item quantity="other">Загружено %1$d мегабайта из %2$d</item>
   </plurals>
   <string name="preview_model_download_failed">Не удалось скачать модель распознавания речи</string>
+  <string name="preview_edit_rejected">План изменился, правка не сохранена</string>
   <string name="preview_retry">Повторить</string>
 </resources>

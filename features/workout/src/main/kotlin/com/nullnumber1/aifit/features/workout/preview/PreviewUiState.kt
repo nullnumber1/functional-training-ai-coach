@@ -45,6 +45,8 @@ enum class PreviewMessage {
   NoSpeech,
   RecognitionFailed,
   ModelDownloadFailed,
+  /** The plan changed before an edit was saved, so the edit was rejected without a write. */
+  EditRejected,
 }
 
 /** The preview and the run report rework failures with the same kinds (F6). */

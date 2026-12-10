@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.run.service
 
+import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -193,16 +194,14 @@ class WorkoutTimerServiceTest {
   }
 
   @Test
-  fun `stop from an idle notification stops the service`() {
+  fun `show without a run dismisses the idle notification`() {
     startFixture(withTimer = false)
     service.onStartCommand(intent(WorkoutTimerService.ACTION_SHOW), 0, 1)
     settle()
-    assertNull(runtime.status.value)
-    assertNotNull(Shadows.shadowOf(service).lastForegroundNotification)
-
-    service.onStartCommand(intent(WorkoutTimerService.ACTION_STOP), 0, 1)
+    // The null-status check is queued on the runtime queue and processed on the next settle.
     settle()
 
+    assertNull(runtime.status.value)
     assertTrue(Shadows.shadowOf(service).isStoppedBySelf)
     assertTrue(Shadows.shadowOf(service).isForegroundStopped)
   }
@@ -227,6 +226,69 @@ class WorkoutTimerServiceTest {
   }
 
   @Test
+  fun `a rejected engine start does not show an idle foreground notification`() {
+    startFixture(withTimer = false)
+    val app = context.applicationContext as Application
+    Shadows.shadowOf(app).clearStartedServices()
+    val controller = ServiceTimerController(context, runtime, dispatcher)
+
+    controller.startBlock("w", 0, BlockFormat.Amrap, TimerSpec(0, null, null, null, null, null))
+    settle()
+
+    assertNull(runtime.status.value)
+    assertTrue(Shadows.shadowOf(app).allStartedServices.isEmpty())
+  }
+
+  @Test
+  fun `controller stop dismisses the service without starting it from the background`() {
+    val app = context.applicationContext as Application
+    val controller = ServiceTimerController(context, runtime, dispatcher)
+    Shadows.shadowOf(app).clearStartedServices()
+
+    controller.stop()
+    settle()
+    // The observer sees the cleared status on Main and queues the dismissal on the runtime queue.
+    settle()
+
+    assertNull(runtime.status.value)
+    assertTrue(Shadows.shadowOf(app).allStartedServices.isEmpty())
+    assertTrue(Shadows.shadowOf(service).isStoppedBySelf)
+    assertTrue(Shadows.shadowOf(service).isForegroundStopped)
+  }
+
+  @Test
+  fun `a show delivered after an immediate stop leaves no idle notification`() {
+    startFixture(withTimer = false, show = false)
+    val app = context.applicationContext as Application
+    val shadowApp = Shadows.shadowOf(app)
+    shadowApp.clearStartedServices()
+    val controller = ServiceTimerController(context, runtime, dispatcher)
+
+    controller.startBlock("w", 0, BlockFormat.Intervals, TimerSpec(null, null, null, 10, 5, 2))
+    controller.stop()
+    settle()
+    settle()
+    assertNull(runtime.status.value)
+
+    val delivered = shadowApp.allStartedServices.toList()
+    assertTrue(delivered.any { it.action == WorkoutTimerService.ACTION_SHOW })
+    val fresh = Robolectric.buildService(TestService::class.java).create().get()
+    try {
+      delivered.forEach { fresh.onStartCommand(it, 0, 1) }
+      settle()
+      settle()
+
+      val shadow = Shadows.shadowOf(fresh)
+      assertTrue(
+        shadow.lastForegroundNotification == null || shadow.isForegroundStopped,
+        "an idle foreground notification is left behind",
+      )
+    } finally {
+      fresh.onDestroy()
+    }
+  }
+
+  @Test
   fun `controller stop then startRest keeps the new timer and the service`() {
     val controller = ServiceTimerController(context, runtime, dispatcher)
 
@@ -239,9 +301,10 @@ class WorkoutTimerServiceTest {
     assertTrue(started.restOnly)
     assertEquals(1, started.blockIndex)
 
-    // The main thread delivers the dismiss recorded before the new run's SHOW; neither may kill it.
+    // Dismissal delivered after the queued start must see the new run and leave its service alone.
     service.onStartCommand(intent(WorkoutTimerService.ACTION_DISMISS), 0, 1)
     service.onStartCommand(intent(WorkoutTimerService.ACTION_SHOW), 0, 1)
+    settle()
     settle()
 
     val after = runtime.status.value
@@ -256,11 +319,12 @@ class WorkoutTimerServiceTest {
 
     controller.stop()
     settle()
-    service.onStartCommand(intent(WorkoutTimerService.ACTION_DISMISS), 0, 1)
+    // The observer sees the cleared status on Main and queues the dismissal on the runtime queue.
     settle()
 
     assertNull(runtime.status.value)
     assertTrue(Shadows.shadowOf(service).isStoppedBySelf)
+    assertTrue(Shadows.shadowOf(service).isForegroundStopped)
   }
 
   @Test

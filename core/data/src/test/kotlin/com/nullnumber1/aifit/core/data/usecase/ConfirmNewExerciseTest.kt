@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.data.usecase
 
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.db.DbTransaction
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -30,7 +31,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 private const val WORKOUT_ID = "w1"
@@ -52,7 +56,9 @@ class ConfirmNewExerciseTest {
     val workouts = FakeWorkouts(record(plan))
     val catalog = FakeCatalog()
 
-    val id = ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 1)
+    val id =
+      ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+        .confirm(WORKOUT_ID, 0, 1)
 
     assertEquals(ExerciseId(CUSTOM_ID), id)
     assertEquals(listOf(proposed), catalog.added)
@@ -85,7 +91,8 @@ class ConfirmNewExerciseTest {
     val workouts = FakeWorkouts(record(plan))
     val catalog = FakeCatalog()
 
-    ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+    ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+      .confirm(WORKOUT_ID, 0, 0)
 
     assertEquals(listOf(proposed), catalog.added)
     val edit = workouts.applied.single().second
@@ -106,7 +113,8 @@ class ConfirmNewExerciseTest {
     val catalog = FakeCatalog()
 
     assertFailsWith<IllegalStateException> {
-      ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+      ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+        .confirm(WORKOUT_ID, 0, 0)
     }
 
     assertTrue(catalog.added.isEmpty())
@@ -119,7 +127,8 @@ class ConfirmNewExerciseTest {
     val catalog = FakeCatalog()
 
     assertFailsWith<IllegalArgumentException> {
-      ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+      ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+        .confirm(WORKOUT_ID, 0, 0)
     }
 
     assertTrue(catalog.added.isEmpty())
@@ -134,7 +143,8 @@ class ConfirmNewExerciseTest {
 
     val error =
       assertFailsWith<FrozenBlockEditException> {
-        ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+        ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+          .confirm(WORKOUT_ID, 0, 0)
       }
 
     assertEquals(0, error.blockIndex)
@@ -150,7 +160,9 @@ class ConfirmNewExerciseTest {
     val workouts = FakeWorkouts(record(plan, completedBlocks = setOf(1)))
     val catalog = FakeCatalog()
 
-    val id = ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+    val id =
+      ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+        .confirm(WORKOUT_ID, 0, 0)
 
     assertEquals(ExerciseId(CUSTOM_ID), id)
     assertEquals(listOf(proposed), catalog.added)
@@ -170,7 +182,8 @@ class ConfirmNewExerciseTest {
 
     val error =
       assertFailsWith<IllegalArgumentException> {
-        ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+        ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+          .confirm(WORKOUT_ID, 0, 0)
       }
 
     assertTrue("Cancelled" in error.message.orEmpty())
@@ -187,7 +200,9 @@ class ConfirmNewExerciseTest {
     val catalog = FakeCatalog()
     workouts.beforeSecondGet = { workouts.replacePlan(WORKOUT_ID, freshPlan) }
 
-    val id = ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+    val id =
+      ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+        .confirm(WORKOUT_ID, 0, 0)
 
     assertEquals(ExerciseId(CUSTOM_ID), id)
     assertEquals(listOf(proposed), catalog.added)
@@ -201,7 +216,7 @@ class ConfirmNewExerciseTest {
     val plan = plan(block(item(newExercise = newExercise("Box Jump"))))
     val workouts = FakeWorkouts(record(plan))
     val catalog = FakeCatalog()
-    val confirmer = ConfirmNewExercise(workouts, catalog, FixedClock(AT))
+    val confirmer = ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
 
     assertFailsWith<IllegalArgumentException> { confirmer.confirm(WORKOUT_ID, 1, 0) }
     assertFailsWith<IllegalArgumentException> { confirmer.confirm(WORKOUT_ID, 0, 1) }
@@ -218,13 +233,51 @@ class ConfirmNewExerciseTest {
     val workouts = FakeWorkouts(record(plan))
     val catalog = FakeCatalog()
 
-    val id = ConfirmNewExercise(workouts, catalog, FixedClock(AT)).confirm(WORKOUT_ID, 0, 0)
+    val id =
+      ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+        .confirm(WORKOUT_ID, 0, 0)
 
     assertEquals(ExerciseId("custom_kettlebell_swing"), id)
     assertEquals(
       listOf("custom_kettlebell_swing", "custom_kettlebell_swing"),
       workouts.applied.single().second.after.blocks[0].items.map { it.exerciseId },
     )
+  }
+
+  @Test
+  fun `catalog write and plan edit share one transaction`() = runTest {
+    val plan = plan(block(item(newExercise = newExercise("Box Jump"))))
+    val workouts = FakeWorkouts(record(plan))
+    val catalog = FakeCatalog()
+    val transactions = TrackingTransactions()
+    val depths = mutableListOf<Int>()
+    workouts.onWrite = { depths += transactions.depth }
+    catalog.onWrite = { depths += transactions.depth }
+
+    ConfirmNewExercise(workouts, catalog, FixedClock(AT), transactions).confirm(WORKOUT_ID, 0, 0)
+
+    assertEquals(1, transactions.calls)
+    assertEquals(listOf(1, 1), depths)
+  }
+
+  @Test
+  fun `two simultaneous confirmations add one custom exercise`() = runTest {
+    val proposed = newExercise("Box Jump")
+    val plan = plan(block(item(newExercise = proposed)))
+    val workouts = FakeWorkouts(record(plan))
+    val catalog = GatedCatalog()
+    val confirmer = ConfirmNewExercise(workouts, catalog, FixedClock(AT), DirectTransactions())
+
+    val first = async { runCatching { confirmer.confirm(WORKOUT_ID, 0, 0) } }
+    val second = async { runCatching { confirmer.confirm(WORKOUT_ID, 0, 0) } }
+    advanceUntilIdle()
+    catalog.releaseFirst.complete(Unit)
+    advanceUntilIdle()
+
+    first.await()
+    second.await()
+    assertEquals(listOf(proposed), catalog.added)
+    assertEquals(1, workouts.applied.size)
   }
 
   private fun newExercise(name: String) =
@@ -290,6 +343,29 @@ class ConfirmNewExerciseTest {
     )
 }
 
+/** Runs the block inline; depth lets a test verify that both writes share one transaction. */
+private class DirectTransactions : DbTransaction {
+  override suspend fun <T> run(block: suspend () -> T): T = block()
+}
+
+private class TrackingTransactions : DbTransaction {
+  var depth = 0
+    private set
+
+  var calls = 0
+    private set
+
+  override suspend fun <T> run(block: suspend () -> T): T {
+    calls++
+    depth++
+    return try {
+      block()
+    } finally {
+      depth--
+    }
+  }
+}
+
 /** Deterministic clock: the edit time is asserted exactly, no real time passes in the test. */
 private class FixedClock(private val instant: Instant) : Clock {
   override fun now(): Instant = instant
@@ -306,6 +382,7 @@ private class FakeWorkouts(vararg records: WorkoutRecord) : WorkoutRepository {
   private val byId = records.associateBy { it.id }.toMutableMap()
   val applied = mutableListOf<Pair<String, Edit>>()
   var beforeSecondGet: (suspend () -> Unit)? = null
+  var onWrite: (() -> Unit)? = null
   private var reads = 0
 
   override suspend fun get(id: String): WorkoutRecord? {
@@ -315,6 +392,7 @@ private class FakeWorkouts(vararg records: WorkoutRecord) : WorkoutRepository {
   }
 
   override suspend fun applyEdit(id: String, edit: Edit) {
+    onWrite?.invoke()
     val current = requireNotNull(byId[id]) { "Workout not found: $id" }
     check(current.status == WorkoutStatus.Generated || current.status == WorkoutStatus.InProgress) {
       "Cannot edit a ${current.status} workout: $id"
@@ -376,10 +454,36 @@ private class FakeWorkouts(vararg records: WorkoutRecord) : WorkoutRepository {
 
 private class FakeCatalog : CatalogRepository {
   val added = mutableListOf<NewExercise>()
+  var onWrite: (() -> Unit)? = null
 
   override suspend fun addCustom(newExercise: NewExercise): ExerciseId {
+    onWrite?.invoke()
     added += newExercise
     return ExerciseId("custom_" + newExercise.name.lowercase().replace(' ', '_'))
+  }
+
+  override fun observeAll(): Flow<List<Exercise>> = unused()
+
+  override suspend fun all(): List<Exercise> = unused()
+
+  override suspend fun custom(): List<Exercise> = unused()
+
+  override suspend fun replaceCustom(exercises: List<Exercise>) = unused()
+}
+
+/** Holds the first catalog write so a second confirmation reaches it before the first completes. */
+private class GatedCatalog : CatalogRepository {
+  val added = mutableListOf<NewExercise>()
+  val releaseFirst = CompletableDeferred<Unit>()
+  private var first = true
+
+  override suspend fun addCustom(newExercise: NewExercise): ExerciseId {
+    if (first) {
+      first = false
+      releaseFirst.await()
+    }
+    added += newExercise
+    return ExerciseId(CUSTOM_ID)
   }
 
   override fun observeAll(): Flow<List<Exercise>> = unused()
