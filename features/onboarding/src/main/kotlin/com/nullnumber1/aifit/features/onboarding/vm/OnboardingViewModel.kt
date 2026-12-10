@@ -13,6 +13,8 @@ import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.data.settings.normalizeAiBaseUrl
+import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -209,8 +211,13 @@ class OnboardingViewModel(
   fun finish() {
     val current = mutableState.value
     if (current.loading || saving) return
-    if (current.form.seed.isBlank() || current.form.frequency == null) return
     val form = current.form
+    // Validate before any write: a bad endpoint must not leave a saved profile and inventory.
+    val invalidUrl = form.baseUrl.isNotBlank() && validateAiBaseUrl(form.baseUrl) != null
+    if (form.seed.isBlank() || form.frequency == null || invalidUrl) {
+      if (invalidUrl) mutableState.update { it.copy(saveError = true) }
+      return
+    }
     saving = true
     mutableState.update { it.copy(form = it.form.copy(saving = true), saveError = false) }
     viewModelScope.launch {
@@ -219,7 +226,7 @@ class OnboardingViewModel(
         // Bodyweight is implied (DefaultInventory); the repository rejects it.
         equipment.replaceAll(form.equipment - Equipment.Bodyweight)
         if (form.baseUrl.isNotBlank() && form.model.isNotBlank()) {
-          settings.setAiEndpoint(form.baseUrl.trim(), form.model.trim())
+          settings.setAiEndpoint(normalizeAiBaseUrl(form.baseUrl), form.model.trim())
         }
         if (form.apiKey.isNotBlank()) {
           settings.setApiKey(form.apiKey.trim())

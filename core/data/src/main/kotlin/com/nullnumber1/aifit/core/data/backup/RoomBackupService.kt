@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -59,6 +60,10 @@ class RoomBackupService(
   override suspend fun import(text: String): ImportResult {
     val document =
       try {
+        // Replacing history would remove the running record and silently stop set logging.
+        if (workouts.observeNext().first()?.status == WorkoutStatus.InProgress) {
+          throw RejectedImport(ImportResult.ActiveWorkout)
+        }
         decodeBackup(text)
       } catch (e: RejectedImport) {
         return e.outcome

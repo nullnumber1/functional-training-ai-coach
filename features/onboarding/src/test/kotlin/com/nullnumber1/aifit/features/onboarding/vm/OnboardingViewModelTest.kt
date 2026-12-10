@@ -187,6 +187,44 @@ class OnboardingViewModelTest {
     }
 
   @Test
+  fun `finish rejects an invalid base url before saving anything`() =
+    runTest(dispatcher) {
+      val deps = PreviewDeps(ai = previewAi("http://synthetic.invalid/v1", MODEL))
+      val equipment = PreviewEquipment()
+      val viewModel = viewModel(deps, equipment)
+      advanceUntilIdle()
+      fill(viewModel)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertTrue(viewModel.state.value.saveError)
+      assertFalse(viewModel.state.value.form.saving)
+      assertTrue(deps.saves.isEmpty())
+      assertNull(equipment.replacements)
+      assertNull(deps.endpoint)
+      assertNull(deps.key)
+      assertFalse(deps.completed)
+      viewModel.events.test { expectNoEvents() }
+    }
+
+  @Test
+  fun `finish normalizes an uppercase https scheme before saving`() =
+    runTest(dispatcher) {
+      val deps = PreviewDeps(ai = previewAi("HTTPS://synthetic.invalid/v1", MODEL))
+      val viewModel = viewModel(deps)
+      advanceUntilIdle()
+      fill(viewModel)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertEquals(BASE_URL to MODEL, deps.endpoint)
+      assertFalse(viewModel.state.value.saveError)
+      assertTrue(deps.completed)
+    }
+
+  @Test
   fun `failed save clears saving exposes an error and skips done`() =
     runTest(dispatcher) {
       val deps = PreviewDeps().apply { failSave = true }
