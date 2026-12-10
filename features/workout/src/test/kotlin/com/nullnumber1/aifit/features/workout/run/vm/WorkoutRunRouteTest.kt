@@ -82,6 +82,8 @@ class WorkoutRunRouteTest {
     )
     compose.waitForIdle()
 
+    compose.onAllNodesWithText(app.getString(R.string.run_finish)).assertCountEquals(0)
+    compose.onAllNodesWithText(app.getString(R.string.run_finish_workout)).assertCountEquals(1)
     compose.onNodeWithText(app.getString(R.string.run_finish_workout)).performClick()
     compose.waitForIdle()
 
