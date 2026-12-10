@@ -101,6 +101,29 @@ class ChoiceRowTest {
     assertFittingRow(options)
   }
 
+  /** A checked label must not reach the rounded end of its pill at double font scale. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `checked label keeps end padding from the pill edge at double font scale`() {
+    val options = listOf("Есть", "Нет", "Не проверено")
+    val label = "Не проверено"
+    setRow("Оборудование", options, label)
+
+    val radioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+    val button = compose.onNode(hasText(label) and radioButton).fetchSemanticsNode()
+    val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+    val layout = textLayout(label)
+    val textRight = text.boundsInRoot.left + layout.size.width
+    val margin = button.boundsInRoot.right - textRight
+    val minMargin = with(compose.density) { AppTheme.spacing.s.toPx() }
+    assertTrue(
+      "checked label reaches the pill edge: margin=$margin, required=$minMargin, " +
+        "button=${button.boundsInRoot}, text=${text.boundsInRoot}, " +
+        "layout=${layout.size}, lines=${layout.lineCount}",
+      margin >= minMargin - CLIP_TOLERANCE,
+    )
+  }
+
   /** Shows the layout check really rejects the old single-line label at the same width. */
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)

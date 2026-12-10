@@ -69,6 +69,11 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * Unchecked options use `surfaceContainer`/`onSurface` by default. Island rows pass
  * `surfaceContainerHighest`/`onSurface` so their segments stay distinct from the island's
  * `surfaceContainer` background; the checked option always uses `primary`/`onPrimary`.
+ *
+ * A checked option spends part of its content width on the checkmark. Island rows pass a wider
+ * [checkedContentPadding] so the checked label clears the rounded end of the connected shape at
+ * large font scales; the extra width is reserved for every option, so widths do not jump when the
+ * choice changes.
  */
 @Composable
 fun <T> ChoiceButtonGroup(
@@ -82,6 +87,7 @@ fun <T> ChoiceButtonGroup(
   allowOverflow: Boolean = true,
   unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
   unselectedContentColor: Color = MaterialTheme.colorScheme.onSurface,
+  checkedContentPadding: Dp = AppTheme.spacing.xs,
 ) {
   val labels = options.map { optionLabel(it) }
   val descriptions = options.map { optionDescription(it) }
@@ -91,8 +97,9 @@ fun <T> ChoiceButtonGroup(
   val checkWidth = AppTheme.sizes.choiceCheck + AppTheme.spacing.xxs
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val density = LocalDensity.current
-    // Every option reserves room for the check, so widths do not jump when the choice changes.
-    val overhead = checkWidth + contentPadding * 2
+    // Every option reserves room for the check and the wider checked padding, so widths do not
+    // jump when the choice changes.
+    val overhead = checkWidth + contentPadding + checkedContentPadding
     val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1).coerceAtLeast(0)
     val singleLineWidths = labels.map { label ->
       textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = false) + overhead
@@ -135,7 +142,11 @@ fun <T> ChoiceButtonGroup(
               },
               shapes = choiceShapes(index, options.size),
               colors = choiceColors(unselectedContainerColor, unselectedContentColor),
-              contentPadding = PaddingValues(horizontal = contentPadding),
+              contentPadding =
+                PaddingValues(
+                  start = contentPadding,
+                  end = if (isSelected) checkedContentPadding else contentPadding,
+                ),
               modifier =
                 Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
                   .heightIn(min = AppTheme.sizes.touchTarget)
