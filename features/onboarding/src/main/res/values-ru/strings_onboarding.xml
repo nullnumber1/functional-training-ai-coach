@@ -22,6 +22,9 @@
   <string name="onboarding_equipment_status_unverified">Не знаю</string>
 
   <string name="onboarding_coach_base_url">Базовый адрес</string>
+  <string name="onboarding_coach_base_url_error_empty">Ввести базовый адрес</string>
+  <string name="onboarding_coach_base_url_error_https">Использовать адрес https</string>
+  <string name="onboarding_coach_base_url_error_malformed">Ввести корректный адрес с хостом</string>
   <string name="onboarding_coach_model">Модель</string>
   <string name="onboarding_coach_api_key">Ключ API</string>
   <string name="onboarding_coach_test_connection">Проверить соединение</string>

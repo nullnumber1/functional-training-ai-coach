@@ -574,9 +574,16 @@ class SettingsViewModel(
   /** No public entry point: only [SettingsEvent.ImportConfirm] may replace the stored data. */
   private fun import(uri: String) =
     writeResult(SettingsMessage.ImportInvalid) {
-      when (backup.import(documents.read(uri))) {
+      val text =
+        try {
+          documents.read(uri)
+        } catch (_: ImportDocumentTooLargeException) {
+          return@writeResult SettingsMessage.ImportTooLarge
+        }
+      when (backup.import(text)) {
         is ImportResult.Imported -> SettingsMessage.Imported
         is ImportResult.UnsupportedVersion -> SettingsMessage.ImportUnsupportedVersion
+        is ImportResult.ActiveWorkout -> SettingsMessage.ImportActiveWorkout
         is ImportResult.Invalid -> SettingsMessage.ImportInvalid
       }
     }

@@ -173,6 +173,9 @@ private fun CoachStep(
       value = state.baseUrl,
       onValueChange = { onEvent(OnboardingEvent.BaseUrl(it)) },
       label = { Text(stringResource(R.string.onboarding_coach_base_url)) },
+      supportingText =
+        state.baseUrlError?.let { error -> { Text(stringResource(error.labelRes())) } },
+      isError = state.baseUrlError != null,
       modifier = Modifier.fillMaxWidth(),
       singleLine = true,
     )

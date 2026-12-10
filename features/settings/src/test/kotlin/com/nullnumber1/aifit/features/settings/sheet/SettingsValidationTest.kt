@@ -1,5 +1,7 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
+import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
+import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -8,16 +10,16 @@ class SettingsValidationTest {
 
   @Test
   fun `base url errors are classified before saving`() {
-    assertEquals(BaseUrlError.Empty, validateBaseUrl(""))
-    assertEquals(BaseUrlError.Empty, validateBaseUrl("   "))
-    assertNull(validateBaseUrl("https://api.example.com"))
-    assertNull(validateBaseUrl(" HTTPS://api.example.com/v1 "))
-    assertNull(validateBaseUrl("https://localhost:8443/v1"))
-    assertEquals(BaseUrlError.NotHttps, validateBaseUrl("http://api.example.com"))
-    assertEquals(BaseUrlError.NotHttps, validateBaseUrl("ftp://api.example.com"))
-    assertEquals(BaseUrlError.Malformed, validateBaseUrl("api.example.com"))
-    assertEquals(BaseUrlError.Malformed, validateBaseUrl("https://"))
-    assertEquals(BaseUrlError.Malformed, validateBaseUrl("https://api example.com"))
+    assertEquals(AiBaseUrlError.Empty, validateAiBaseUrl(""))
+    assertEquals(AiBaseUrlError.Empty, validateAiBaseUrl("   "))
+    assertNull(validateAiBaseUrl("https://api.example.com"))
+    assertNull(validateAiBaseUrl(" HTTPS://api.example.com/v1 "))
+    assertNull(validateAiBaseUrl("https://localhost:8443/v1"))
+    assertEquals(AiBaseUrlError.NotHttps, validateAiBaseUrl("http://api.example.com"))
+    assertEquals(AiBaseUrlError.NotHttps, validateAiBaseUrl("ftp://api.example.com"))
+    assertEquals(AiBaseUrlError.Malformed, validateAiBaseUrl("api.example.com"))
+    assertEquals(AiBaseUrlError.Malformed, validateAiBaseUrl("https://"))
+    assertEquals(AiBaseUrlError.Malformed, validateAiBaseUrl("https://api example.com"))
   }
 
   @Test

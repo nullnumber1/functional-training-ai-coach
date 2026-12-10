@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nullnumber1.aifit.core.model.Source
-import java.net.URI
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -31,13 +30,6 @@ private val baseUrlKey = stringPreferencesKey(AI_BASE_URL)
 private val modelKey = stringPreferencesKey(AI_MODEL)
 private val tokenBudgetKey = intPreferencesKey(AI_TOKEN_BUDGET)
 private val onboardingCompletedKey = booleanPreferencesKey(ONBOARDING_COMPLETED)
-
-private fun requireHttpsUrl(value: String) {
-  val uri = runCatching { URI(value) }.getOrNull()
-  require(uri != null && uri.scheme == "https" && !uri.host.isNullOrEmpty()) {
-    "Base URL must be an absolute https URL with a host."
-  }
-}
 
 /** DataStore-backed [SettingsRepository]. The AI key is only ever passed to [keyStore]. */
 class DataStoreSettingsRepository(
@@ -87,13 +79,13 @@ class DataStoreSettingsRepository(
     }
 
   override suspend fun setAiEndpoint(baseUrl: String, model: String) {
-    val trimmedBaseUrl = baseUrl.trim()
-    require(trimmedBaseUrl.isNotEmpty()) { "Base URL must not be blank." }
-    requireHttpsUrl(trimmedBaseUrl)
+    val error = validateAiBaseUrl(baseUrl)
+    if (error != null) throw IllegalArgumentException(error.message())
+    val normalizedBaseUrl = normalizeAiBaseUrl(baseUrl)
     val trimmedModel = model.trim()
     require(trimmedModel.isNotEmpty()) { "Model must not be blank." }
     dataStore.edit { preferences ->
-      preferences[baseUrlKey] = trimmedBaseUrl
+      preferences[baseUrlKey] = normalizedBaseUrl
       preferences[modelKey] = trimmedModel
     }
   }

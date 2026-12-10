@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
+import com.nullnumber1.aifit.features.onboarding.OnboardingBaseUrlError
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
 import java.io.IOException
@@ -184,6 +185,77 @@ class OnboardingViewModelTest {
       assertNull(withoutEndpointDeps.endpoint)
       assertEquals("synthetic-key", withoutEndpointDeps.key)
       assertTrue(withoutEndpointDeps.completed)
+    }
+
+  @Test
+  fun `finish with a base url and no model completes without an endpoint`() =
+    runTest(dispatcher) {
+      // The model is missing, so the endpoint is incomplete: its invalid URL is not validated.
+      val deps = PreviewDeps(ai = previewAi("http://synthetic.invalid/v1", ""))
+      val viewModel = viewModel(deps)
+      advanceUntilIdle()
+      fill(viewModel)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertTrue(deps.completed)
+      assertNull(deps.endpoint)
+      assertNull(viewModel.state.value.form.baseUrlError)
+      assertFalse(viewModel.state.value.saveError)
+      assertFalse(viewModel.state.value.form.saving)
+      viewModel.events.test {
+        assertEquals(OnboardingNavigation.Done, awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `finish rejects an invalid base url before saving anything`() =
+    runTest(dispatcher) {
+      val deps = PreviewDeps(ai = previewAi("http://synthetic.invalid/v1", MODEL))
+      val equipment = PreviewEquipment()
+      val viewModel = viewModel(deps, equipment)
+      advanceUntilIdle()
+      fill(viewModel)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertEquals(OnboardingBaseUrlError.NotHttps, viewModel.state.value.form.baseUrlError)
+      assertFalse(viewModel.state.value.saveError)
+      assertFalse(viewModel.state.value.form.saving)
+      assertTrue(deps.saves.isEmpty())
+      assertNull(equipment.replacements)
+      assertNull(deps.endpoint)
+      assertNull(deps.key)
+      assertFalse(deps.completed)
+      viewModel.events.test { expectNoEvents() }
+
+      viewModel.onEvent(OnboardingEvent.BaseUrl("HTTPS://synthetic.invalid/v1"))
+      assertNull(viewModel.state.value.form.baseUrlError)
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertEquals(BASE_URL to MODEL, deps.endpoint)
+      assertTrue(deps.completed)
+      assertFalse(viewModel.state.value.saveError)
+    }
+
+  @Test
+  fun `finish normalizes an uppercase https scheme before saving`() =
+    runTest(dispatcher) {
+      val deps = PreviewDeps(ai = previewAi("HTTPS://synthetic.invalid/v1", MODEL))
+      val viewModel = viewModel(deps)
+      advanceUntilIdle()
+      fill(viewModel)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertEquals(BASE_URL to MODEL, deps.endpoint)
+      assertFalse(viewModel.state.value.saveError)
+      assertTrue(deps.completed)
     }
 
   @Test

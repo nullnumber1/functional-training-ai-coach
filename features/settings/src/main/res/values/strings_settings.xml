@@ -101,6 +101,8 @@
   <string name="settings_message_exported">Exported</string>
   <string name="settings_message_imported">Imported</string>
   <string name="settings_message_unsupported_version">Unsupported version</string>
+  <string name="settings_message_import_too_large">The file is too large to import. The limit is 20 MB.</string>
+  <string name="settings_message_import_active_workout">Import is unavailable during a workout. Finish or cancel the workout first.</string>
   <string name="settings_message_invalid">Invalid file</string>
   <string name="settings_message_export_failed">Export failed</string>
   <string name="settings_message_save_failed">Could not save the setting. Please try again.</string>

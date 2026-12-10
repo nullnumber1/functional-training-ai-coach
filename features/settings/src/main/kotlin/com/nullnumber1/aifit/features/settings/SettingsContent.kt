@@ -104,17 +104,7 @@ fun SettingsContent(
     remember(state.tokenBudget, locale) {
       NumberFormat.getIntegerInstance(locale).format(state.tokenBudget)
     }
-  val messageText =
-    when (state.message) {
-      null -> null
-      SettingsMessage.Exported -> stringResource(R.string.settings_message_exported)
-      SettingsMessage.Imported -> stringResource(R.string.settings_message_imported)
-      SettingsMessage.ImportUnsupportedVersion ->
-        stringResource(R.string.settings_message_unsupported_version)
-      SettingsMessage.ImportInvalid -> stringResource(R.string.settings_message_invalid)
-      SettingsMessage.ExportFailed -> stringResource(R.string.settings_message_export_failed)
-      SettingsMessage.SaveFailed -> stringResource(R.string.settings_message_save_failed)
-    }
+  val messageText = state.message?.text()
   LaunchedEffect(state.message) {
     if (messageText != null) {
       snackbarHostState.showSnackbar(message = messageText)
@@ -743,3 +733,19 @@ internal fun NoOpSettingsContent(
     onLanguage,
   )
 }
+
+/** Binds one-shot settings messages to their resources, keeping the screen body small. */
+@Composable
+private fun SettingsMessage.text(): String =
+  when (this) {
+    SettingsMessage.Exported -> stringResource(R.string.settings_message_exported)
+    SettingsMessage.Imported -> stringResource(R.string.settings_message_imported)
+    SettingsMessage.ImportUnsupportedVersion ->
+      stringResource(R.string.settings_message_unsupported_version)
+    SettingsMessage.ImportTooLarge -> stringResource(R.string.settings_message_import_too_large)
+    SettingsMessage.ImportActiveWorkout ->
+      stringResource(R.string.settings_message_import_active_workout)
+    SettingsMessage.ImportInvalid -> stringResource(R.string.settings_message_invalid)
+    SettingsMessage.ExportFailed -> stringResource(R.string.settings_message_export_failed)
+    SettingsMessage.SaveFailed -> stringResource(R.string.settings_message_save_failed)
+  }

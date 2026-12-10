@@ -111,6 +111,8 @@
   <string name="settings_message_exported">Экспорт выполнен</string>
   <string name="settings_message_imported">Импорт выполнен</string>
   <string name="settings_message_unsupported_version">Неподдерживаемая версия</string>
+  <string name="settings_message_import_too_large">Файл слишком большой для импорта. Максимальный размер 20 МБ.</string>
+  <string name="settings_message_import_active_workout">Импорт недоступен во время тренировки. Сначала завершить или отменить тренировку.</string>
   <string name="settings_message_invalid">Некорректный файл</string>
   <string name="settings_message_export_failed">Не удалось выполнить экспорт</string>
   <string name="settings_message_save_failed">Не удалось сохранить настройку. Повторить ещё раз.</string>
