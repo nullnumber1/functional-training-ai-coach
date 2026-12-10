@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.preview.ReworkErrorKind
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import com.nullnumber1.aifit.features.workout.run.ui.RunUiState
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.DeleteItem
@@ -510,6 +511,54 @@ class WorkoutRunAdjustViewModelTest {
       assertEquals(AMRAP, content(vm).run.blockIndex)
       assertEquals(AMRAP, timer.status.value?.blockIndex)
       assertTrue("stop" !in timer.calls)
+      assertTrue(timer.calls.none { it.startsWith("startBlock") })
+    }
+
+  @Test
+  fun `deleting a finished block gives the block taking its index a clean timer`() =
+    runTest(dispatcher) {
+      // The AMRAP finished, its result was dismissed and the owner removes the block in Adjust.
+      // The finished status and counted rounds belong to the removed block; the second AMRAP that
+      // shifts into its index has never started and must show a ready clock (#21).
+      val template = RunVmFixtures.plan.blocks
+      val second = template[AMRAP].copy(note = "second")
+      val plan = RunVmFixtures.plan.copy(blocks = template.take(AMRAP + 1) + second)
+      val workouts =
+        EditableRunWorkouts(
+          FakeRunWorkouts(
+            RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)).copy(plan = plan),
+          ),
+        )
+      val timer =
+        FakeTimer(
+          RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Completed),
+        )
+      val saved =
+        SavedStateHandle(
+          mapOf(
+            "run_metcon_offered" to AMRAP,
+            "run_rounds_block" to AMRAP,
+            "run_rounds" to 5,
+          ),
+        )
+      val vm = viewModel(workouts, timer, saved = saved)
+      advanceUntilIdle()
+      assertEquals(RunPhase.Finished, content(vm).run.timer?.phase)
+
+      vm.onAdjustEvent(Open)
+      advanceUntilIdle()
+      send(vm, OpenItem(AMRAP, 0), DeleteItem(AMRAP, 0))
+
+      val blocks = checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks
+      assertEquals(listOf(template[WARMUP], template[STRENGTH], second), blocks)
+      assertNull(timer.status.value, "the finished status of the removed block is still loaded")
+      val run = content(vm).run
+      assertEquals(AMRAP, run.blockIndex)
+      val clock = assertNotNull(run.timer)
+      assertEquals(RunPhase.Ready, clock.phase)
+      assertEquals(300.seconds, clock.remaining)
+      assertEquals(0, run.roundsCounted)
+      assertTrue(vm.sheet.value !is RunSheet.Metcon)
       assertTrue(timer.calls.none { it.startsWith("startBlock") })
     }
 
