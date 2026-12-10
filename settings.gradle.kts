@@ -62,3 +62,5 @@ include(":features:catalog")
 include(":features:settings")
 
 include(":widget")
+
+include(":baselineprofile")
