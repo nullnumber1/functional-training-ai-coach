@@ -22,9 +22,13 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
@@ -165,6 +170,31 @@ class RunAdjustControllerTest {
         Edit(FIXED_NOW, EditSource.AiFeedback, "less pressing", before, after),
         workouts.edits.single(),
       )
+    }
+
+  @Test
+  fun `cancelled rework clears the busy indicator`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val reworker = WorkoutReworker { _, _ ->
+        gate.await()
+        ReworkOutcome.Reworked
+      }
+      val workouts =
+        EditableRunWorkouts(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      val (controller, _) = fixture(workouts, reworker)
+      advanceUntilIdle()
+      controller.onEvent(Open)
+      advanceUntilIdle()
+
+      controller.onEvent(FeedbackChange("less pressing"))
+      controller.onEvent(Rework)
+      runCurrent()
+      assertTrue(assertNotNull(controller.state.value).reworking)
+
+      gate.cancel(CancellationException("synthetic client closed"))
+      advanceUntilIdle()
+      assertFalse(assertNotNull(controller.state.value).reworking)
     }
 
   private fun fixture(

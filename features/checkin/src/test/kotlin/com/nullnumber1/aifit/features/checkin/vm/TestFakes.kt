@@ -154,7 +154,7 @@ internal class FakeGenerator(vararg results: GenerationOutcome) : WorkoutGenerat
   /** Set to hold a response so in-flight progress can be observed deterministically. */
   var gate: CompletableDeferred<Unit>? = null
 
-  /** Set to simulate a repository failure escaping the generator. */
+  /** Set to simulate a repository failure or a cancellation escaping the generator. */
   var failure: Exception? = null
 
   /** Progress snapshots published just before the queued outcome. */
