@@ -49,6 +49,8 @@ data class RunUiState(
   val canCountRounds: Boolean,
   val canFinishEarly: Boolean,
   val isLastBlock: Boolean,
+  /** True when every block is done: the screen only offers Finish and shows no live run data. */
+  val isFinished: Boolean = false,
   /** Zero-based position in [block]'s items; null when the block has no step-by-step position. */
   val itemIndex: Int? = null,
   /** Catalog technique is available for the current exercise (F12); never for a NewExercise. */
