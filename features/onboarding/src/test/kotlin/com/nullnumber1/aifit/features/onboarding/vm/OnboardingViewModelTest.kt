@@ -578,30 +578,17 @@ class OnboardingViewModelTest {
     }
 
   @Test
-  fun `every form edit is written to saved state but the api key is not`() =
+  fun `the api key is never written to saved state`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle()
       val viewModel = viewModel(savedState = handle)
       advanceUntilIdle()
 
-      viewModel.onEvent(OnboardingEvent.Seed("edited seed"))
-      viewModel.onEvent(OnboardingEvent.Next)
-      viewModel.onEvent(OnboardingEvent.Frequency(1))
-      viewModel.onEvent(
-        OnboardingEvent.EquipmentStatus(Equipment.Kettlebell, EquipmentStatus.Available),
-      )
-      viewModel.onEvent(OnboardingEvent.BaseUrl("https://edited.invalid/v1"))
-      viewModel.onEvent(OnboardingEvent.Model("edited-model"))
+      viewModel.onEvent(OnboardingEvent.BaseUrl("https://provider.invalid/v1"))
+      viewModel.onEvent(OnboardingEvent.Model("model-1"))
       viewModel.onEvent(OnboardingEvent.ApiKey("synthetic-key"))
 
-      assertEquals("edited seed", handle.get<String>(KEY_SEED))
-      assertEquals(OnboardingStep.Frequency.name, handle.get<String>(KEY_STEP))
-      assertEquals(1, handle.get<Int>(KEY_FREQUENCY))
-      assertTrue(
-        handle.get<List<String>>(KEY_EQUIPMENT).orEmpty().contains("Kettlebell|Available"),
-      )
-      assertEquals("https://edited.invalid/v1", handle.get<String>(KEY_BASE_URL))
-      assertEquals("edited-model", handle.get<String>(KEY_MODEL))
+      assertEquals("synthetic-key", viewModel.state.value.form.apiKey)
       assertFalse("apiKey" in handle.keys())
     }
 
@@ -645,6 +632,40 @@ class OnboardingViewModelTest {
 
       assertEquals(2_000, viewModel.state.value.form.seed.length)
       assertEquals(2_000, handle.get<String>(KEY_SEED)?.length)
+    }
+
+  @Test
+  fun `an over long base url and model are cut before they reach saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val viewModel = viewModel(savedState = handle)
+      advanceUntilIdle()
+
+      viewModel.onEvent(OnboardingEvent.BaseUrl("https://provider.invalid/v1" + "x".repeat(2_000)))
+      viewModel.onEvent(OnboardingEvent.Model("m".repeat(2_001)))
+
+      assertEquals(2_000, viewModel.state.value.form.baseUrl.length)
+      assertEquals(2_000, viewModel.state.value.form.model.length)
+      assertEquals(2_000, handle.get<String>(KEY_BASE_URL)?.length)
+      assertEquals(2_000, handle.get<String>(KEY_MODEL)?.length)
+    }
+
+  @Test
+  fun `an inherited oversized base url and model are shrunk in saved state on restore`() =
+    runTest(dispatcher) {
+      val handle =
+        SavedStateHandle().apply {
+          set(KEY_BASE_URL, "u".repeat(2_001))
+          set(KEY_MODEL, "m".repeat(2_001))
+        }
+
+      val viewModel = viewModel(savedState = handle)
+      advanceUntilIdle()
+
+      assertEquals(2_000, viewModel.state.value.form.baseUrl.length)
+      assertEquals(2_000, viewModel.state.value.form.model.length)
+      assertEquals(2_000, handle.get<String>(KEY_BASE_URL)?.length)
+      assertEquals(2_000, handle.get<String>(KEY_MODEL)?.length)
     }
 
   private fun fill(

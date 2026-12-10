@@ -172,20 +172,20 @@ class OnboardingViewModel(
       val status = EquipmentStatus.entries.firstOrNull { it.name == parts.getOrNull(1) }
       if (item != null && status != null) equipment[item] = status
     }
-    val savedBaseUrl = savedState.get<String>(KEY_BASE_URL)
+    val savedBaseUrl = savedState.get<String>(KEY_BASE_URL)?.limitFreeText()
     return defaults.copy(
       step =
         savedState.get<String>(KEY_STEP)?.let { name ->
           OnboardingStep.entries.firstOrNull { it.name == name }
         } ?: defaults.step,
-      seed = savedState.get<String>(KEY_SEED)?.limitFreeText() ?: defaults.seed,
+      seed = (savedState.get<String>(KEY_SEED) ?: defaults.seed).limitFreeText(),
       frequency = savedState.get<Int>(KEY_FREQUENCY) ?: defaults.frequency,
       equipment = equipment,
-      baseUrl = savedBaseUrl ?: defaults.baseUrl,
+      baseUrl = savedBaseUrl ?: defaults.baseUrl.limitFreeText(),
       // The field reason is derived, not saved: recompute it so a restored bad URL stays marked.
       baseUrlError =
         savedBaseUrl?.takeIf { it.isNotBlank() }?.let(::validateBaseUrlUi) ?: defaults.baseUrlError,
-      model = savedState.get<String>(KEY_MODEL) ?: defaults.model,
+      model = (savedState.get<String>(KEY_MODEL) ?: defaults.model).limitFreeText(),
     )
   }
 
@@ -197,8 +197,8 @@ class OnboardingViewModel(
     savedState[KEY_SEED] = form.seed.limitFreeText()
     savedState[KEY_FREQUENCY] = form.frequency
     savedState[KEY_EQUIPMENT] = ArrayList(form.equipment.map { "${it.key.name}|${it.value.name}" })
-    savedState[KEY_BASE_URL] = form.baseUrl
-    savedState[KEY_MODEL] = form.model
+    savedState[KEY_BASE_URL] = form.baseUrl.limitFreeText()
+    savedState[KEY_MODEL] = form.model.limitFreeText()
   }
 
   /** Repeats a failed initial read; ignored in any other state. */
@@ -224,7 +224,20 @@ class OnboardingViewModel(
     }
     mutableState.update { state ->
       val form = OnboardingReducer.reduce(state.form, event)
-      state.copy(form = form.copy(seed = form.seed.limitFreeText()), saveError = false)
+      val clamped =
+        form.copy(
+          seed = form.seed.limitFreeText(),
+          baseUrl = form.baseUrl.limitFreeText(),
+          model = form.model.limitFreeText(),
+        )
+      // The reducer derives the URL reason from the untrimmed event, so recompute it after a cap.
+      val limited =
+        if (clamped.baseUrl != form.baseUrl) {
+          clamped.copy(baseUrlError = validateBaseUrlUi(clamped.baseUrl))
+        } else {
+          clamped
+        }
+      state.copy(form = limited, saveError = false)
     }
     persist(mutableState.value.form)
   }
