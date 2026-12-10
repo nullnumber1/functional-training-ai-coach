@@ -11,9 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /**
@@ -79,6 +83,27 @@ internal fun ChoiceRowLongLabelsFontScale2Preview() {
           selected = "2 per week",
           optionLabel = { it },
           onSelect = {},
+        )
+      }
+    }
+  }
+}
+
+/** Design-time sample of the inventory row with its long label checked at double font scale. */
+@Preview(name = "Choice row, checked last label at double font scale")
+@Composable
+internal fun ChoiceRowCheckedLastFontScale2Preview() {
+  val density = LocalDensity.current.density
+  CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+    AppTheme {
+      Surface {
+        ChoiceRow(
+          headline = stringResource(R.string.label_equipment_barbell),
+          options = EquipmentStatus.entries,
+          selected = EquipmentStatus.Unverified,
+          optionLabel = { stringResource(it.labelRes()) },
+          onSelect = {},
+          modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
         )
       }
     }
