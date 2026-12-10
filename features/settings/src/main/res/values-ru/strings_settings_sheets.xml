@@ -21,6 +21,12 @@
   <string name="settings_sheet_token_budget_hint">При длинном контексте старые тренировки удаляются первыми.</string>
   <string name="settings_sheet_seed_title">Сид</string>
   <string name="settings_sheet_seed_label">О себе</string>
+  <plurals name="settings_sheet_seed_length">
+    <item quantity="one">%1$d символ из %2$d</item>
+    <item quantity="few">%1$d символа из %2$d</item>
+    <item quantity="many">%1$d символов из %2$d</item>
+    <item quantity="other">%1$d символа из %2$d</item>
+  </plurals>
   <string name="settings_sheet_dictation_no_microphone">Нет доступа к микрофону</string>
   <string name="settings_sheet_dictation_no_speech">Речь не распознана</string>
   <string name="settings_sheet_dictation_recognition_failed">Не удалось распознать речь</string>

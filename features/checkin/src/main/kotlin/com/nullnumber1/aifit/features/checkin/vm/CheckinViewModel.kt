@@ -90,6 +90,9 @@ class CheckinViewModel(
   init {
     val restored = restoreForm()
     screen.update { it.copy(form = restored) }
+    // The reducer clamps an inherited oversized draft in memory; write it back so the next
+    // process death cannot put the original 600 KB note into the bundle again.
+    if (savedState.get<String>(KEY_NOTE) != restored.note) savedState[KEY_NOTE] = restored.note
     if (restored.canGenerate) lastCheckin = restored.toCheckin()
     dictationOwner?.let { owner ->
       viewModelScope.launch { owner.state.collect(::onDictationState) }

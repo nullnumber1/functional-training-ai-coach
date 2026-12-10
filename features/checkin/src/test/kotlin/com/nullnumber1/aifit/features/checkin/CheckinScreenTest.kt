@@ -65,6 +65,31 @@ class CheckinScreenTest {
   }
 
   @Test
+  fun `note field shows the shared length limit`() {
+    val note = "Rack is busy"
+    compose.setContent {
+      AppTheme {
+        Surface {
+          CheckinScreen(
+            state = CheckinUiState(note = note),
+            onMinutes = {},
+            onEnergy = {},
+            onToggleArea = {},
+            onNote = {},
+            onGenerate = {},
+          )
+        }
+      }
+    }
+
+    val counter =
+      ApplicationProvider.getApplicationContext<Context>()
+        .resources
+        .getQuantityString(R.plurals.checkin_note_length, note.length, note.length, 2_000)
+    compose.onNodeWithText(counter).assertExists()
+  }
+
+  @Test
   fun `tapping the checked energy button clears the selection`() {
     val energies = mutableListOf<Int?>()
     compose.setContent {

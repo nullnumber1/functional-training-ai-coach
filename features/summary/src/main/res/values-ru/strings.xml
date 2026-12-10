@@ -11,6 +11,12 @@
   <string name="summary_rating_hard">Тяжело</string>
   <string name="summary_note_section">Заметка</string>
   <string name="summary_how_it_went">Как прошло?</string>
+  <plurals name="summary_how_it_went_length">
+    <item quantity="one">%1$d символ из %2$d</item>
+    <item quantity="few">%1$d символа из %2$d</item>
+    <item quantity="many">%1$d символов из %2$d</item>
+    <item quantity="other">%1$d символа из %2$d</item>
+  </plurals>
   <string name="summary_no_microphone">Нет доступа к микрофону</string>
   <string name="summary_no_speech">Речь не распознана</string>
   <string name="summary_recognition_failed">Не удалось распознать речь</string>

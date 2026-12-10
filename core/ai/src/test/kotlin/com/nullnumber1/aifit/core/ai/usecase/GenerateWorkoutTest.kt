@@ -419,6 +419,36 @@ class GenerateWorkoutTest {
   }
 
   @Test
+  fun `a long seed keeps the catalog section of the request non empty`() = runTest {
+    val env =
+      Env(
+        athlete = Profile("synthetic seed ".repeat(1_000), 3),
+        settings = ai.copy(tokenBudget = 2_000),
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertTrue(outcome is GenerationOutcome.Generated, "$outcome")
+    val catalog = env.userMessage().substringAfter("## Catalog\n").substringBefore("\n\n## ")
+    assertTrue(catalog.isNotBlank(), "The request went out with an empty catalog")
+    assertTrue(" | " in catalog)
+  }
+
+  @Test
+  fun `an empty catalog fails before a request is sent`() = runTest {
+    val env = Env(exercises = emptyList(), answers = List(3) { success() })
+
+    val outcome = env.generator.generate(checkin)
+
+    assertTrue(outcome is GenerationOutcome.Failed, "$outcome")
+    // A local refusal must not be reported as a bad answer from the coach.
+    assertEquals("CatalogUnavailable", outcome.kind.name)
+    assertTrue(outcome.errors.any { "exercise" in it }, "${outcome.errors}")
+    assertTrue(env.client.calls.isEmpty())
+    assertTrue(env.saved.isEmpty())
+  }
+
+  @Test
   fun `an exercise from history survives a catalog that does not fit the budget`() = runTest {
     val exercises = (0 until 200).map { exercise("ex-$it") }
     val env =

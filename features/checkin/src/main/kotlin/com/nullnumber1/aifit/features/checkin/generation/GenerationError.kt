@@ -18,8 +18,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.R
 
 /**
- * Shared F4 error state. Provider/key problems offer Settings; every other failure offers Retry. A
- * host with an unsaved draft can also offer a way back to that draft.
+ * Shared F4 error state. Provider, key and catalog problems offer Settings; every other failure
+ * offers Retry. A host with an unsaved draft can also offer a way back to that draft.
  */
 @Composable
 fun GenerationError(

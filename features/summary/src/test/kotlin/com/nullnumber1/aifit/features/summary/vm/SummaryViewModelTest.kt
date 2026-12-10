@@ -210,6 +210,37 @@ class SummaryViewModelTest {
     }
 
   @Test
+  fun `an over long how it went is cut before it reaches saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val first = viewModel(FakeWorkouts(inProgress()), savedStateHandle = handle)
+      advanceUntilIdle()
+      first.onEvent(Event.HowItWentChanged("x".repeat(2_001)))
+
+      assertEquals(2_000, (first.state.value as SummaryVmUiState.Ready).summary.howItWent.length)
+      assertEquals(2_000, handle.get<String>(KEY_HOW_IT_WENT)?.length)
+
+      val second = viewModel(FakeWorkouts(inProgress()), savedStateHandle = handle)
+      advanceUntilIdle()
+      assertEquals(2_000, (second.state.value as SummaryVmUiState.Ready).summary.howItWent.length)
+    }
+
+  @Test
+  fun `an inherited oversized how it went is shrunk in saved state on restore`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle().apply { set(KEY_HOW_IT_WENT, "x".repeat(2_001)) }
+
+      val viewModel = viewModel(FakeWorkouts(inProgress()), savedStateHandle = handle)
+      advanceUntilIdle()
+
+      assertEquals(
+        2_000,
+        (viewModel.state.value as SummaryVmUiState.Ready).summary.howItWent.length,
+      )
+      assertEquals(2_000, handle.get<String>(KEY_HOW_IT_WENT)?.length)
+    }
+
+  @Test
   fun `draft is restored from saved state after process death`() =
     runTest(dispatcher) {
       val handle =

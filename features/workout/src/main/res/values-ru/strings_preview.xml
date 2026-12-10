@@ -29,6 +29,7 @@
   <string name="preview_error_rejected">Провайдер отклонил запрос</string>
   <string name="preview_error_server">Проблемы у провайдера ИИ</string>
   <string name="preview_error_invalid_answer">Тренер вернул некорректную тренировку</string>
+  <string name="preview_error_catalog_unavailable">Нет упражнений для выбранного оборудования. Изменить оборудование в настройках</string>
   <string name="preview_error_nothing_to_rework">Все блоки выполнены</string>
   <string name="preview_confirm_error">Не удалось добавить упражнение в каталог</string>
   <string name="preview_dismiss_confirm_error">Закрыть ошибку</string>

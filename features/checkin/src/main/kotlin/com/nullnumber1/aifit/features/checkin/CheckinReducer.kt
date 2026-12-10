@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.checkin
 
 import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINUTES
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
@@ -44,7 +45,7 @@ object CheckinReducer {
             if (event.area in state.soreAreas) state.soreAreas - event.area
             else state.soreAreas + event.area,
         )
-      is Event.NoteChanged -> state.copy(note = event.note)
+      is Event.NoteChanged -> state.copy(note = event.note.limitFreeText())
       Event.Generate -> state
     }
 }

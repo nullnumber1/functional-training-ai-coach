@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
@@ -200,23 +201,33 @@ fun CheckinScreen(
               } else {
                 { DictationButton(state = dictationButton, onClick = onDictate) }
               },
-            supportingText =
-              if (modelDownloadMb == null) {
-                null
-              } else {
-                {
+            supportingText = {
+              Column {
+                Text(
+                  text =
+                    pluralStringResource(
+                      R.plurals.checkin_note_length,
+                      state.note.length,
+                      state.note.length,
+                      FREE_TEXT_MAX_LENGTH,
+                    ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                modelDownloadMb?.let { (downloaded, total) ->
                   Text(
                     text =
                       stringResource(
                         R.string.checkin_model_download_progress,
-                        modelDownloadMb.first,
-                        modelDownloadMb.second,
+                        downloaded,
+                        total,
                       ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
                   )
                 }
-              },
+              }
+            },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
           )

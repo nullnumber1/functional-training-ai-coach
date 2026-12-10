@@ -100,6 +100,14 @@ class CheckinReducerTest {
   }
 
   @Test
+  fun `note is cut at the shared free text limit`() {
+    val typed = reduce(CheckinUiState(), Event.NoteChanged("x".repeat(2_001)))
+
+    assertEquals(2_000, typed.note.length)
+    assertEquals("x".repeat(2_000), typed.note)
+  }
+
+  @Test
   fun `generate does not change the state`() {
     val state = reduce(CheckinUiState(), Event.MinutesSelected(60))
 

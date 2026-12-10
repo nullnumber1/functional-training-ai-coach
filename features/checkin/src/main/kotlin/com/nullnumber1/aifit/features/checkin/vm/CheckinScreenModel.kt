@@ -36,4 +36,5 @@ internal fun AiFailureKind.toGenerationErrorKind(): GenerationErrorKind =
     AiFailureKind.Rejected -> GenerationErrorKind.Rejected
     AiFailureKind.Server -> GenerationErrorKind.Server
     AiFailureKind.InvalidAnswer -> GenerationErrorKind.InvalidAnswer
+    AiFailureKind.CatalogUnavailable -> GenerationErrorKind.CatalogUnavailable
   }

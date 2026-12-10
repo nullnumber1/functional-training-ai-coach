@@ -46,6 +46,9 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.TimerSpec
@@ -142,6 +145,8 @@ private class Env(
   key: String? = KEY,
   athlete: Profile? = profile,
   answers: List<AiResult<ChatCompletion>> = listOf(answer()),
+  exercises: List<Exercise> = catalog,
+  statuses: Map<Equipment, EquipmentStatus> = inventory,
   /** What the repository returns once the model has been asked: a fact recorded meanwhile. */
   raced: WorkoutRecord? = record,
 ) {
@@ -157,8 +162,8 @@ private class Env(
     ReworkWorkout(
       FakeSettings(settings, key),
       FakeProfile(athlete),
-      FakeEquipment(inventory),
-      FakeCatalog(catalog),
+      FakeEquipment(statuses),
+      FakeCatalog(exercises),
       workouts,
       FakeJournal(null),
       ChatClientProvider { client },
@@ -480,6 +485,19 @@ class ReworkWorkoutTest {
         assertTrue(env.client.calls.isEmpty())
         assertTrue(env.edits.isEmpty())
       }
+  }
+
+  @Test
+  fun `an empty catalog fails before a rework request is sent`() = runTest {
+    val env = Env(exercises = emptyList(), answers = List(3) { answer() })
+
+    val outcome = env.reworker.rework(ID, "feedback")
+
+    assertTrue(outcome is ReworkOutcome.Failed, "$outcome")
+    assertEquals("CatalogUnavailable", outcome.kind.name)
+    assertTrue(outcome.errors.any { "exercise" in it }, "${outcome.errors}")
+    assertTrue(env.client.calls.isEmpty())
+    assertTrue(env.edits.isEmpty())
   }
 
   @Test

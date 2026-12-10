@@ -222,6 +222,7 @@ private fun ReworkErrorKind.message(): String =
       ReworkErrorKind.Rejected -> R.string.preview_error_rejected
       ReworkErrorKind.Server -> R.string.preview_error_server
       ReworkErrorKind.InvalidAnswer -> R.string.preview_error_invalid_answer
+      ReworkErrorKind.CatalogUnavailable -> R.string.preview_error_catalog_unavailable
       ReworkErrorKind.NothingToRework -> R.string.preview_error_nothing_to_rework
     },
   )

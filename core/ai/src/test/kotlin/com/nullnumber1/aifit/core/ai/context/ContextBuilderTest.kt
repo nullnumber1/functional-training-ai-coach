@@ -110,13 +110,14 @@ class ContextBuilderTest {
     assertTrue(context.overBudget)
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
     assertEquals("Trimmed to fit the token budget.", context.sections.last().body)
-    // The catalog does not fit the budget, so only the fixed sections remain.
-    assertEquals(91, context.estimatedTokens)
+    // The catalog keeps its one-line floor; history is the layer that gives way.
+    assertEquals(111, context.estimatedTokens)
+    assertTrue(context.sections[2].body.isNotBlank())
   }
 
   @Test
   fun `workout that does not fit leaves the trimmed context within its budget`() {
-    // The fixed sections with the trimming stub cost exactly 91 tokens without the catalog.
+    // The fixed sections, the one-line catalog and the trimming stub cost exactly 111 tokens.
     val budget = 111
 
     val context =
@@ -126,15 +127,15 @@ class ContextBuilderTest {
 
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
     assertEquals("Trimmed to fit the token budget.", context.sections.last().body)
-    assertEquals(91, context.estimatedTokens)
+    assertEquals(111, context.estimatedTokens)
     assertFalse(context.overBudget)
     assertTrue(context.estimatedTokens <= budget)
   }
 
   @Test
   fun `workout that does not fit one token below the boundary sets overBudget`() {
-    // The same trimmed context costs 91 tokens, one more than the budget.
-    val budget = 90
+    // The same trimmed context costs 111 tokens, one more than the budget.
+    val budget = 110
 
     val context =
       ContextBuilder.build(
@@ -143,18 +144,36 @@ class ContextBuilderTest {
 
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
     assertEquals("Trimmed to fit the token budget.", context.sections.last().body)
-    assertEquals(91, context.estimatedTokens)
+    assertEquals(111, context.estimatedTokens)
     assertTrue(context.overBudget)
     assertTrue(context.estimatedTokens > budget)
   }
 
   @Test
   fun `no workouts and fixed sections over budget keep the no-workouts body`() {
-    // Fixed sections without a catalog cost 86 tokens, one more than the budget.
-    val context = ContextBuilder.build(input(budget = 85))
+    // Fixed sections with the one-line catalog cost 106 tokens, one more than the budget.
+    val context = ContextBuilder.build(input(budget = 105))
 
     assertEquals("No workouts yet.", context.sections.last().body)
-    assertEquals(86, context.estimatedTokens)
+    assertEquals(106, context.estimatedTokens)
+    assertTrue(context.overBudget)
+  }
+
+  @Test
+  fun `an empty catalog is marked unavailable for the caller`() {
+    val context = ContextBuilder.build(input(catalog = emptyList()))
+
+    assertTrue(context.catalogUnavailable)
+    assertEquals("", context.sections.first { it.title == "Catalog" }.body)
+  }
+
+  @Test
+  fun `a long seed does not empty the catalog section`() {
+    val context = ContextBuilder.build(input(seed = "synthetic seed".repeat(1_000), budget = 2_000))
+
+    val catalog = context.sections.first { it.title == "Catalog" }
+    assertTrue(catalog.body.isNotBlank(), "The catalog was emptied by a long seed")
+    assertTrue(catalog.body.lines().any { it.contains(" | ") })
     assertTrue(context.overBudget)
   }
 }

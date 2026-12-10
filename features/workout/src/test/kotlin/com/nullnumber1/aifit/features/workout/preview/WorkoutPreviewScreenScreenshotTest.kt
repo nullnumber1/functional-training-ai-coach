@@ -428,6 +428,13 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
+  fun `catalog refusal error is shown under the field`() {
+    setContent(content().copy(reworkError = ReworkErrorKind.CatalogUnavailable))
+
+    compose.onNodeWithText(label(R.string.preview_error_catalog_unavailable)).assertIsDisplayed()
+  }
+
+  @Test
   fun `confirmation error uses the preview error area and can be dismissed`() {
     var dismissed = 0
     setContent(

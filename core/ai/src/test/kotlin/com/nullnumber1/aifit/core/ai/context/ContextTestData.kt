@@ -75,6 +75,7 @@ internal fun input(
   budget: Int = Int.MAX_VALUE,
   journal: String? = null,
   catalog: List<Exercise> = listOf(exercise()),
+  seed: String = "synthetic seed",
   equipment: Map<Equipment, EquipmentStatus> =
     linkedMapOf(
       Equipment.Bodyweight to EquipmentStatus.Missing,
@@ -83,7 +84,7 @@ internal fun input(
     ),
 ): CoachContextInput =
   CoachContextInput(
-    "synthetic seed",
+    seed,
     3,
     equipment,
     catalog,
