@@ -57,30 +57,29 @@ class RoomBackupService(
     return DbJson.encodeToString(BackupDocument.serializer(), document)
   }
 
-  override suspend fun import(text: String): ImportResult {
-    val document =
-      try {
-        // Replacing history would remove the running record and silently stop set logging.
+  override suspend fun import(text: String): ImportResult =
+    try {
+      val document = decodeBackup(text)
+      db.withTransaction {
+        // Checked inside the transaction: replacing history would remove the running record and
+        // silently stop set logging, so no gap may open between this read and the swap.
         if (workouts.observeNext().first()?.status == WorkoutStatus.InProgress) {
           throw RejectedImport(ImportResult.ActiveWorkout)
         }
-        decodeBackup(text)
-      } catch (e: RejectedImport) {
-        return e.outcome
+        document.profile?.let { profile.save(it) }
+        equipment.replaceAll(document.equipment.associate { it.equipment to it.status })
+        catalog.replaceCustom(document.customExercises)
+        workouts.replaceAll(document.workouts)
+        journal.replaceAll(document.journal)
       }
-    db.withTransaction {
-      document.profile?.let { profile.save(it) }
-      equipment.replaceAll(document.equipment.associate { it.equipment to it.status })
-      catalog.replaceCustom(document.customExercises)
-      workouts.replaceAll(document.workouts)
-      journal.replaceAll(document.journal)
+      ImportResult.Imported(
+        workouts = document.workouts.size,
+        customExercises = document.customExercises.size,
+        journalEntries = document.journal.size,
+      )
+    } catch (e: RejectedImport) {
+      e.outcome
     }
-    return ImportResult.Imported(
-      workouts = document.workouts.size,
-      customExercises = document.customExercises.size,
-      journalEntries = document.journal.size,
-    )
-  }
 
   /** Carries the public outcome of a failed check out of the nested parsers. */
   private class RejectedImport(val outcome: ImportResult) : IllegalArgumentException()

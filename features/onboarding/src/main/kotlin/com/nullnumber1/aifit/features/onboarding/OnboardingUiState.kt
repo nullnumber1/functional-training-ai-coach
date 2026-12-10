@@ -44,6 +44,8 @@ data class OnboardingUiState(
   val frequency: Int? = null,
   val equipment: Map<Equipment, EquipmentStatus> = emptyMap(),
   val baseUrl: String = "",
+  /** Set while the value is invalid; the Coach field shows the matching reason. */
+  val baseUrlError: OnboardingBaseUrlError? = null,
   val model: String = "",
   val apiKey: String = "",
   val keyVisible: Boolean = false,
@@ -107,6 +109,8 @@ val OnboardingUiStateSaver: Saver<MutableState<OnboardingUiState>, Bundle> =
             if (bundle.getBoolean(HAS_FREQUENCY, false)) bundle.getInt(FREQUENCY) else null,
           equipment = equipment,
           baseUrl = bundle.getString(BASE_URL).orEmpty(),
+          baseUrlError =
+            bundle.getString(BASE_URL)?.takeIf { it.isNotBlank() }?.let(::validateBaseUrlUi),
           model = bundle.getString(MODEL).orEmpty(),
         ),
       )

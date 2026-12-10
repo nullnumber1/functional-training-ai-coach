@@ -408,7 +408,7 @@ class SettingsViewModelTest {
   }
 
   @Test
-  fun `confirmation maps all three backup outcomes`() =
+  fun `confirmation maps backup outcomes`() =
     runTest(dispatcher) {
       val cases =
         listOf(

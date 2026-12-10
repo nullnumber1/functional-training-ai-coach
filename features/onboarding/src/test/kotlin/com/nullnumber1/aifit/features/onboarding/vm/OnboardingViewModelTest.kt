@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
+import com.nullnumber1.aifit.features.onboarding.OnboardingBaseUrlError
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
 import java.io.IOException
@@ -198,7 +199,8 @@ class OnboardingViewModelTest {
       viewModel.finish()
       advanceUntilIdle()
 
-      assertTrue(viewModel.state.value.saveError)
+      assertEquals(OnboardingBaseUrlError.NotHttps, viewModel.state.value.form.baseUrlError)
+      assertFalse(viewModel.state.value.saveError)
       assertFalse(viewModel.state.value.form.saving)
       assertTrue(deps.saves.isEmpty())
       assertNull(equipment.replacements)
@@ -206,6 +208,15 @@ class OnboardingViewModelTest {
       assertNull(deps.key)
       assertFalse(deps.completed)
       viewModel.events.test { expectNoEvents() }
+
+      viewModel.onEvent(OnboardingEvent.BaseUrl("HTTPS://synthetic.invalid/v1"))
+      assertNull(viewModel.state.value.form.baseUrlError)
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertEquals(BASE_URL to MODEL, deps.endpoint)
+      assertTrue(deps.completed)
+      assertFalse(viewModel.state.value.saveError)
     }
 
   @Test
