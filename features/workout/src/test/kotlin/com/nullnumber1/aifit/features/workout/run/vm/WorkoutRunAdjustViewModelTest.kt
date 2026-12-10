@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.addItem
@@ -41,6 +42,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -398,6 +400,114 @@ class WorkoutRunAdjustViewModelTest {
 
       assertEquals(listOf("startBlock $AMRAP Amrap"), timer.calls)
       assertEquals(edited, timer.lastSpec)
+    }
+
+  @Test
+  fun `deleting the running block stops its timer and selects an uncompleted block`() =
+    runTest(dispatcher) {
+      // A fifth block keeps an uncompleted block in the plan after the running block is removed,
+      // so the run has somewhere to move without falling back to a completed block.
+      val formats =
+        listOf(
+          BlockFormat.Amrap to TimerSpec(300, null, null, null, null, null),
+          BlockFormat.Emom to TimerSpec(null, null, 60, null, null, 4),
+          BlockFormat.ForTime to TimerSpec(null, 600, null, null, null, null),
+        )
+      formats.forEach { (format, spec) ->
+        val template = RunVmFixtures.plan.blocks
+        val plan =
+          RunVmFixtures.plan.copy(
+            blocks =
+              template.take(2) +
+                template[AMRAP].copy(format = format, timer = spec) +
+                template[STRENGTH] +
+                template[STRENGTH],
+          )
+        val workouts =
+          EditableRunWorkouts(
+            FakeRunWorkouts(
+              RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)).copy(plan = plan),
+            ),
+          )
+        val timer = FakeTimer(RunVmFixtures.status(AMRAP, TimerPhase.Work, 60.seconds, 240.seconds))
+        val vm = viewModel(workouts, timer)
+        advanceUntilIdle()
+        assertEquals(AMRAP, content(vm).run.blockIndex)
+
+        vm.onAdjustEvent(Open)
+        advanceUntilIdle()
+        send(vm, OpenItem(AMRAP, 0), DeleteItem(AMRAP, 0))
+
+        val blocks = checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks
+        assertEquals(4, blocks.size)
+        assertTrue("stop" in timer.calls, "$format timer was not stopped")
+        assertNull(timer.status.value, "$format timer is still active")
+        assertEquals(FOR_TIME - 1, content(vm).run.blockIndex)
+        assertTrue(content(vm).run.blockIndex in blocks.indices)
+        assertTrue(timer.calls.none { it.startsWith("startBlock") }, "$format restarted silently")
+      }
+    }
+
+  @Test
+  fun `a rework removing an earlier block stops the timer instead of shifting it silently`() =
+    runTest(dispatcher) {
+      val workouts =
+        EditableRunWorkouts(
+          FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH))),
+        )
+      val timer = FakeTimer(RunVmFixtures.status(AMRAP, TimerPhase.Work, 60.seconds, 240.seconds))
+      val reworker = WorkoutReworker { id, feedback ->
+        val before = checkNotNull(workouts.get(id)).plan
+        val after =
+          before.copy(blocks = before.blocks.filterIndexed { index, _ -> index != STRENGTH })
+        workouts.applyEdit(id, Edit(FIXED_NOW, EditSource.AiFeedback, feedback, before, after))
+        ReworkOutcome.Reworked
+      }
+      val vm = viewModel(workouts, timer, reworker = reworker)
+      advanceUntilIdle()
+      assertEquals(AMRAP, content(vm).run.blockIndex)
+
+      vm.onAdjustEvent(Open)
+      advanceUntilIdle()
+      send(vm, FeedbackChange("shorter"), Rework)
+
+      assertEquals(3, checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks.size)
+      assertNull(timer.status.value)
+      assertEquals(AMRAP - 1, content(vm).run.blockIndex)
+      assertTrue(timer.calls.none { it.startsWith("startBlock") })
+    }
+
+  @Test
+  fun `deleting the last uncompleted block leaves only the finish action`() =
+    runTest(dispatcher) {
+      val base = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1, 2)))
+      val workouts = EditableRunWorkouts(base)
+      val timer =
+        FakeTimer(RunVmFixtures.status(FOR_TIME, TimerPhase.Work, 30.seconds, 570.seconds))
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+      assertEquals(FOR_TIME, content(vm).run.blockIndex)
+
+      vm.onAdjustEvent(Open)
+      advanceUntilIdle()
+      send(vm, OpenItem(FOR_TIME, 0), DeleteItem(FOR_TIME, 0))
+
+      assertNull(timer.status.value)
+      assertNull(vm.currentBlockIndex.value)
+      val run = content(vm).run
+      assertFalse(run.timerAvailable)
+      assertNull(run.timer)
+      assertFalse(run.canCountRounds)
+      assertFalse(run.canFinishEarly)
+      assertTrue(run.isLastBlock)
+
+      val events = mutableListOf<RunEvent>()
+      val collector = launch { vm.events.collect { events += it } }
+      vm.nextBlock()
+      advanceUntilIdle()
+      collector.cancel()
+      assertEquals(listOf<RunEvent>(RunEvent.OpenSummary(RunVmFixtures.ID)), events)
+      assertEquals(emptyList<Int>(), base.completedWrites)
     }
 
   private fun viewModel(

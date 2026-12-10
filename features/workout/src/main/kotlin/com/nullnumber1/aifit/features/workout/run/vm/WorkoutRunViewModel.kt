@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
@@ -34,6 +35,7 @@ import com.nullnumber1.aifit.features.workout.log.metconModeOf
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +104,8 @@ class WorkoutRunViewModel(
 
   private val editor = PlanEditor(workouts, clock)
   private val currentBlock = MutableStateFlow<Int?>(null)
+  /** Null when no block is current, including the state where every block is completed. */
+  internal val currentBlockIndex: StateFlow<Int?> = currentBlock.asStateFlow()
   private val rounds = MutableStateFlow(savedState.get<Int>(KEY_ROUNDS) ?: 0)
   private val mutableSheet = MutableStateFlow<RunSheet?>(null)
   private val navigation = Channel<RunEvent>(Channel.BUFFERED)
@@ -129,6 +133,10 @@ class WorkoutRunViewModel(
     )
   private val pendingSets = mutableSetOf<Pair<Int, Int>>()
   private var advancing = false
+  /** False until the first record has placed the run on a block; then null means all completed. */
+  private var initialized = false
+  /** Previous block list, kept to tell a plan edit from a simple fact or timer update. */
+  private var previousBlocks: List<Block>? = null
 
   /** A fresh pair per subscription: a retry must not reuse a flow that failed on read. */
   private fun catalogData() =
@@ -147,7 +155,15 @@ class WorkoutRunViewModel(
         val (exercises, texts) = catalog
         when {
           record == null || record.plan.blocks.isEmpty() -> errorData()
-          block == null -> RunData(RunScreenState.Loading, emptyList())
+          !initialized -> RunData(RunScreenState.Loading, emptyList())
+          block == null -> {
+            // Every block was completed, or an edit removed the last uncompleted one. Show the
+            // finished plan, but offer neither a timer nor a next block: only Finish workout.
+            val last = record.plan.blocks.lastIndex
+            allCompletedData(
+              buildRunData(record, exercises, texts, null, last, counted, workoutId),
+            )
+          }
           else ->
             buildRunData(
               record,
@@ -209,27 +225,26 @@ class WorkoutRunViewModel(
           null
         } ?: return@launch
       if (record.status == WorkoutStatus.Generated) write { workouts.start(workoutId) }
+      previousBlocks = record.plan.blocks
       if (record.plan.blocks.isNotEmpty()) {
         val block = RunMapping.firstOpenBlock(record)
         if (savedState.get<Int>(KEY_ROUNDS_BLOCK) != block) setRounds(block, 0)
         currentBlock.value = block
       }
+      initialized = true
     }
     viewModelScope.launch {
-      // Adjust and rework can remove the current block. Keep the position inside the new plan so
-      // every run action still addresses a real block (#543).
+      // Adjust, rework and any other plan replacement can remove or shift the current block. The
+      // timer belongs to a block index, so it must be stopped before that index is reused (#21).
       workouts
         .observe(workoutId)
         .catch { emit(null) }
         .collect { current ->
-          val block = currentBlock.value ?: return@collect
           val blocks = current?.plan?.blocks ?: return@collect
           if (blocks.isEmpty()) return@collect
-          val clamped = block.coerceIn(blocks.indices)
-          if (clamped != block) {
-            currentBlock.value = clamped
-            if (savedState.get<Int>(KEY_ROUNDS_BLOCK) != clamped) setRounds(clamped, 0)
-          }
+          val before = previousBlocks
+          previousBlocks = blocks
+          if (before != null) reconcilePlan(before, blocks, current.completedBlocks)
         }
     }
     viewModelScope.launch {
@@ -291,6 +306,37 @@ class WorkoutRunViewModel(
       setRounds(block, 0)
       timer.startBlock(workoutId, block, format, spec)
     }
+  }
+
+  /**
+   * Re-anchors the run after a plan replacement. A dose or timer edit keeps the block count and is
+   * handled where it was made; any change of the count means indices moved. The running timer of
+   * the old position is stopped first: leaving it alive would apply sound, notification and
+   * auto-advance to whichever block now owns that index (#21). A shifted block keeps its position
+   * through its identity but is not restarted; a deleted one hands over to the nearest uncompleted
+   * block, or to the all-completed state when none is left.
+   */
+  private fun reconcilePlan(before: List<Block>, after: List<Block>, completed: Set<Int>) {
+    val previous = currentBlock.value ?: return
+    // A dose or timer edit keeps the block count and is handled where it was made. A different
+    // count means at least one index moved, so the old timer can no longer identify its block.
+    if (before.size == after.size) return
+    val status = RunMapping.relevant(timer.status.value, workoutId, previous)
+    if (status != null && RunMapping.isRunning(status)) timer.stop()
+    savedState.remove<Int>(KEY_METCON_OFFERED)
+    val identity = before.getOrNull(previous)?.identity()
+    // A block before the current one was removed: keep that same block at its new index. A block
+    // with equal content can also exist elsewhere, so prefer the nearest shifted position.
+    val shifted = identity?.let { id ->
+      after.indices
+        .filter { it != previous && after[it].identity() == id }
+        .minByOrNull { abs(it - previous) }
+    }
+    val anchor = previous.coerceAtMost(after.lastIndex).coerceAtLeast(0)
+    val target =
+      shifted ?: after.indices.filter { it !in completed }.minByOrNull { abs(it - anchor) }
+    currentBlock.value = target
+    if (target != null && savedState.get<Int>(KEY_ROUNDS_BLOCK) != target) setRounds(target, 0)
   }
 
   /** Ends a running for_time block before its cap (F7). */
@@ -444,7 +490,13 @@ class WorkoutRunViewModel(
     viewModelScope.launch {
       try {
         val record = record() ?: return@launch
-        val block = currentBlock.value ?: return@launch
+        val block =
+          currentBlock.value
+            ?: run {
+              // An edit removed the last uncompleted block: there is nothing left to mark done.
+              navigation.send(RunEvent.OpenSummary(workoutId))
+              return@launch
+            }
         if (!write { workouts.markBlockCompleted(workoutId, block) }) return@launch
         timer.stop()
         mutableSheet.value = null
@@ -461,6 +513,28 @@ class WorkoutRunViewModel(
   }
 
   private fun errorData() = RunData(RunScreenState.Error(text(R.string.run_error)), emptyList())
+
+  /**
+   * All blocks are done: the plan still feeds the header and the positions, but the run no longer
+   * offers a clock, round counting or a next block. The primary toolbar action finishes the
+   * workout.
+   */
+  private fun allCompletedData(base: RunData): RunData {
+    val run = (base.screen as RunScreenState.Ready).run
+    return RunData(
+      RunScreenState.Ready(
+        run.copy(
+          timer = null,
+          timerAvailable = false,
+          canCountRounds = false,
+          canFinishEarly = false,
+          isLastBlock = true,
+          itemIndex = null,
+        ),
+      ),
+      base.rows,
+    )
+  }
 
   /**
    * Opens the result sheet once per finished metcon run. An already open sheet keeps the offer
@@ -540,6 +614,21 @@ class WorkoutRunViewModel(
     const val KEY_METCON_OFFERED = "run_metcon_offered"
   }
 }
+
+/**
+ * What ties a run position to a block across plan edits: its kind, format, note and exercise order.
+ * Dose and timer edits keep the block, so a running timer is not stopped by them; removing a block
+ * or swapping its exercises breaks the identity and the run re-anchors (#21).
+ */
+private data class BlockIdentity(
+  val kind: BlockKind,
+  val format: BlockFormat,
+  val note: String?,
+  val exercises: List<String?>,
+)
+
+private fun Block.identity(): BlockIdentity =
+  BlockIdentity(kind, format, note, items.map { it.exerciseId ?: it.newExercise?.name })
 
 /** True while at least one planned set of the block is still not marked done. */
 private fun List<Item>.anyOpenSet(done: Set<Pair<Int, Int>>): Boolean = indices.any { itemIndex ->
