@@ -116,22 +116,28 @@ class ChoiceRowTest {
     val layout = textLayout(label)
     val last = layout.lineCount - 1
     val glyphRight = text.boundsInRoot.left + layout.getLineRight(last)
-    val lineCenterY =
-      text.boundsInRoot.top + (layout.getLineTop(last) + layout.getLineBottom(last)) / 2
+    // The cap curves in towards the bottom of the line, so the tightest gap is near the glyphs'
+    // lower edge, just above the baseline, not at the line's centre.
+    val glyphLowerEdgeY =
+      text.boundsInRoot.top + layout.getLineBaseline(last) -
+        with(compose.density) { AppTheme.spacing.xxs.toPx() }
     val pill = button.boundsInRoot
     val capRadius = pill.height / 2
     val capCenterX = pill.right - capRadius
     val capCenterY = (pill.top + pill.bottom) / 2
-    // The connected trailing shape ends in a semicircle: its edge at the last line's height is
-    // left of the pill's rectangular bounds, so the box margin alone would hide the overlap.
+    // The connected trailing shape ends in a semicircle: its edge at the glyph's height is left
+    // of the pill's rectangular bounds, so a box margin alone would hide the overlap.
     val capEdge =
       capCenterX +
-        sqrt(capRadius * capRadius - (lineCenterY - capCenterY) * (lineCenterY - capCenterY))
+        sqrt(
+          capRadius * capRadius - (glyphLowerEdgeY - capCenterY) * (glyphLowerEdgeY - capCenterY),
+        )
     val margin = capEdge - glyphRight
     val minMargin = with(compose.density) { AppTheme.spacing.s.toPx() }
     assertTrue(
       "checked label reaches the rounded pill edge: margin=$margin, required=$minMargin, " +
-        "pill=$pill, glyphRight=$glyphRight, lines=${layout.lineCount}",
+        "pill=$pill, glyphRight=$glyphRight, lowerEdgeY=$glyphLowerEdgeY, " +
+        "lines=${layout.lineCount}",
       margin >= minMargin - CLIP_TOLERANCE,
     )
   }
