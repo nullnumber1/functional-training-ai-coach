@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HistorySummaryCalculatorTest {
@@ -73,6 +74,63 @@ class HistorySummaryCalculatorTest {
     )
     assertEquals(1, summary.metcons.size)
     assertEquals(listOf("w1", "w2"), summary.metcons.single().entries.map { it.workoutId })
+  }
+
+  @Test
+  fun `days since last workout counts whole days from the newest completion`() {
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(completedRecord("w1", "2026-10-23T10:00:00Z")),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    assertEquals(45, summary.daysSinceLastWorkout)
+  }
+
+  @Test
+  fun `unfinished workouts after the last completion do not count as a workout`() {
+    val plan = planOf(exerciseItem("squat"))
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          completedRecord("w1", "2026-10-23T10:00:00Z", plan),
+          unfinishedRecord(WorkoutStatus.InProgress, "w2", plan),
+          unfinishedRecord(WorkoutStatus.Cancelled, "w3", plan),
+        ),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    assertEquals(45, summary.daysSinceLastWorkout)
+  }
+
+  @Test
+  fun `days since last workout is null without a completed workout`() {
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(unfinishedRecord(WorkoutStatus.InProgress)),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    assertNull(summary.daysSinceLastWorkout)
+  }
+
+  @Test
+  fun `completion after today reports no days since last workout`() {
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(completedRecord("w1", "2026-12-09T10:00:00Z")),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    assertEquals(0, summary.daysSinceLastWorkout)
   }
 
   @Test

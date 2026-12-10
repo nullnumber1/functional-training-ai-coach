@@ -31,10 +31,10 @@ class ContextBuilderTest {
       context.sections[2].body,
     )
     assertEquals("No journal yet.", context.sections[3].body)
-    assertEquals("Completed workouts: 0", context.sections[4].body)
+    assertEquals("Completed workouts: 0\nDays since last workout: never", context.sections[4].body)
     assertEquals("No workouts yet.", context.sections[5].body)
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
-    assertEquals(106, context.estimatedTokens)
+    assertEquals(116, context.estimatedTokens)
     assertFalse(context.overBudget)
     assertTrue(
       context
@@ -69,8 +69,8 @@ class ContextBuilderTest {
       )
     val base = ContextBuilder.build(input(journal = "coach note"))
     val digests = workouts.map { WorkoutDigestRenderer.render(it, testZone) }
-    // Two digests cost 417 tokens, one costs 258.
-    val budget = 417
+    // Two digests cost 427 tokens, one costs 268.
+    val budget = 427
 
     val context =
       ContextBuilder.build(input(workouts = workouts, budget = budget, journal = "coach note"))
@@ -78,7 +78,7 @@ class ContextBuilderTest {
     assertEquals(listOf("newest", "middle"), context.includedWorkoutIds)
     assertEquals(listOf(digests[0], digests[1]).joinToString("\n"), context.sections.last().body)
     assertEquals(base.sections.dropLast(1), context.sections.dropLast(1))
-    assertEquals(417, context.estimatedTokens)
+    assertEquals(427, context.estimatedTokens)
     assertFalse(context.overBudget)
   }
 
@@ -92,11 +92,11 @@ class ContextBuilderTest {
       )
 
     val context =
-      ContextBuilder.build(input(workouts = workouts, budget = 416, journal = "coach note"))
+      ContextBuilder.build(input(workouts = workouts, budget = 426, journal = "coach note"))
 
     assertEquals(listOf("newest"), context.includedWorkoutIds)
     assertEquals(1, context.sections.last().body.lines().size)
-    assertEquals(258, context.estimatedTokens)
+    assertEquals(268, context.estimatedTokens)
     assertFalse(context.overBudget)
   }
 
@@ -111,14 +111,14 @@ class ContextBuilderTest {
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
     assertEquals("Trimmed to fit the token budget.", context.sections.last().body)
     // The catalog keeps its one-line floor; history is the layer that gives way.
-    assertEquals(111, context.estimatedTokens)
+    assertEquals(122, context.estimatedTokens)
     assertTrue(context.sections[2].body.isNotBlank())
   }
 
   @Test
   fun `workout that does not fit leaves the trimmed context within its budget`() {
-    // The fixed sections, the one-line catalog and the trimming stub cost exactly 111 tokens.
-    val budget = 111
+    // The fixed sections, the one-line catalog and the trimming stub cost exactly 122 tokens.
+    val budget = 122
 
     val context =
       ContextBuilder.build(
@@ -127,15 +127,15 @@ class ContextBuilderTest {
 
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
     assertEquals("Trimmed to fit the token budget.", context.sections.last().body)
-    assertEquals(111, context.estimatedTokens)
+    assertEquals(122, context.estimatedTokens)
     assertFalse(context.overBudget)
     assertTrue(context.estimatedTokens <= budget)
   }
 
   @Test
   fun `workout that does not fit one token below the boundary sets overBudget`() {
-    // The same trimmed context costs 111 tokens, one more than the budget.
-    val budget = 110
+    // The same trimmed context costs 122 tokens, one more than the budget.
+    val budget = 121
 
     val context =
       ContextBuilder.build(
@@ -144,18 +144,18 @@ class ContextBuilderTest {
 
     assertEquals(emptyList<String>(), context.includedWorkoutIds)
     assertEquals("Trimmed to fit the token budget.", context.sections.last().body)
-    assertEquals(111, context.estimatedTokens)
+    assertEquals(122, context.estimatedTokens)
     assertTrue(context.overBudget)
     assertTrue(context.estimatedTokens > budget)
   }
 
   @Test
   fun `no workouts and fixed sections over budget keep the no-workouts body`() {
-    // Fixed sections with the one-line catalog cost 106 tokens, one more than the budget.
-    val context = ContextBuilder.build(input(budget = 105))
+    // Fixed sections with the one-line catalog cost 116 tokens, one more than the budget.
+    val context = ContextBuilder.build(input(budget = 115))
 
     assertEquals("No workouts yet.", context.sections.last().body)
-    assertEquals(106, context.estimatedTokens)
+    assertEquals(116, context.estimatedTokens)
     assertTrue(context.overBudget)
   }
 

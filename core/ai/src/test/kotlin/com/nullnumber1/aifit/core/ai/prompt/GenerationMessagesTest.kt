@@ -2,13 +2,18 @@ package com.nullnumber1.aifit.core.ai.prompt
 
 import com.nullnumber1.aifit.core.ai.client.ChatRole
 import com.nullnumber1.aifit.core.ai.context.CoachContext
+import com.nullnumber1.aifit.core.ai.context.ContextBuilder
 import com.nullnumber1.aifit.core.ai.context.ContextSection
 import com.nullnumber1.aifit.core.ai.context.TokenEstimator
+import com.nullnumber1.aifit.core.ai.context.input
+import com.nullnumber1.aifit.core.ai.context.record
+import com.nullnumber1.aifit.core.ai.context.testZone
 import com.nullnumber1.aifit.core.model.JsonSchema
 import com.nullnumber1.aifit.core.model.SchemaDialect
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.model.workoutPlanSchema
 import java.time.LocalDate
 import kotlin.test.Test
@@ -43,7 +48,7 @@ class GenerationMessagesTest {
     val messages = GenerationMessages.build(context, fullCheckin, TODAY)
     assertEquals(2, messages.size)
     assertEquals(ChatRole.SYSTEM, messages[0].role)
-    assertEquals(SystemPrompts.generation(3), messages[0].content)
+    assertEquals(SystemPrompts.generation(4), messages[0].content)
     assertEquals(SystemPrompts.generation(), messages[0].content)
     assertEquals(ChatRole.USER, messages[1].role)
   }
@@ -116,11 +121,24 @@ class GenerationMessagesTest {
   }
 
   @Test
+  fun `history summary reports days since the last completed workout`() {
+    val workouts = listOf(record("w1", "2026-10-07T10:00:00Z"))
+    val summary = HistorySummaryCalculator.calculate(workouts, emptyMap(), testZone, TODAY)
+    val context = ContextBuilder.build(input(workouts = workouts, summary = summary))
+
+    val body = context.sections.first { it.title == "History summary" }.body
+    assertTrue(body.lines().take(2).contains("Days since last workout: 60"))
+    assertTrue(
+      "Days since last workout: 60" in GenerationMessages.build(context, null, TODAY)[1].content,
+    )
+  }
+
+  @Test
   fun `context budget subtracts prompt, check-in section and generated schema`() {
     val total = 5_000
     val expected =
       total -
-        TokenEstimator.estimate(SystemPrompts.generation(3)) -
+        TokenEstimator.estimate(SystemPrompts.generation(4)) -
         TokenEstimator.estimate(
           """
           ## Check-in

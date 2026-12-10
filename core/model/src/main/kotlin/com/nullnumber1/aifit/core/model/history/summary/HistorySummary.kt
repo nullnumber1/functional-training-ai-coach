@@ -9,6 +9,8 @@ import java.time.ZoneId
 /** Layer-2 context passed to the AI: exact aggregates over the whole workout history (§5.3). */
 data class HistorySummary(
   val completedCount: Int,
+  /** Whole days from the newest completed workout to today; null when none exists. */
+  val daysSinceLastWorkout: Int?,
   val exercises: List<ExerciseStats>,
   val patterns: List<PatternRecency>,
   val attendance: List<WeeklyAttendance>,
@@ -22,12 +24,20 @@ object HistorySummaryCalculator {
     patternsById: Map<String, MovementPattern>,
     zone: ZoneId,
     today: LocalDate,
-  ): HistorySummary =
-    HistorySummary(
-      completedCount = records.count { it.status == WorkoutStatus.Completed },
+  ): HistorySummary {
+    val completed = records.filter { it.status == WorkoutStatus.Completed }
+    return HistorySummary(
+      completedCount = completed.size,
+      daysSinceLastWorkout =
+        completed
+          .map { completedDate(it, zone) }
+          .maxOrNull()
+          // A completion date after today (clock or zone skew) must not report a negative gap.
+          ?.let { (today.toEpochDay() - it.toEpochDay()).toInt().coerceAtLeast(0) },
       exercises = ExerciseStatsCalculator.exercises(records, zone),
       patterns = ExerciseStatsCalculator.patterns(records, patternsById, zone, today),
       attendance = attendance(records, zone, today),
       metcons = metconHistories(records, zone),
     )
+  }
 }

@@ -574,7 +574,7 @@ class ReworkWorkoutTest {
       )
     assertEquals(2, messages.size)
     assertEquals(ChatRole.SYSTEM, messages[0].role)
-    assertEquals(SystemPrompts.generation(3), messages[0].content)
+    assertEquals(SystemPrompts.generation(4), messages[0].content)
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages[0].content)
     assertEquals(ChatRole.USER, messages[1].role)
     val user = messages[1].content
