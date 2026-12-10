@@ -272,6 +272,59 @@ class TodayViewModelTest {
     }
 
   @Test
+  fun `cancelled generation clears progress shows an error and emits no navigation`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val generator =
+        FakeGenerator(GenerationOutcome.Generated("lost")).apply {
+          this.gate = gate
+          failure = CancellationException("synthetic client closed")
+        }
+      val viewModel = todayViewModel(generator = generator)
+      viewModel.state.test {
+        awaitItem()
+        awaitItem()
+        viewModel.generateWithoutCheckin()
+        runCurrent()
+        assertTrue((awaitItem() as TodayUiState.Ready).generating)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val cancelled = expectMostRecentItem() as TodayUiState.Ready
+        assertFalse(cancelled.generating)
+        assertEquals(GenerationErrorKind.Server, cancelled.error)
+        assertNull(cancelled.generationProgress)
+        assertNull(cancelled.generationElapsedSeconds)
+        cancelAndIgnoreRemainingEvents()
+      }
+      assertTrue(generator.cancelled)
+      viewModel.events.test { expectNoEvents() }
+    }
+
+  @Test
+  fun `completion while today is inactive does not open preview`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val generator =
+        FakeGenerator(GenerationOutcome.Generated("background")).apply { this.gate = gate }
+      val viewModel = todayViewModel(generator = generator)
+      viewModel.state.test {
+        awaitItem()
+        awaitItem()
+        viewModel.generateWithoutCheckin()
+        runCurrent()
+        assertTrue((awaitItem() as TodayUiState.Ready).generating)
+        viewModel.setActive(false)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse((expectMostRecentItem() as TodayUiState.Ready).generating)
+        cancelAndIgnoreRemainingEvents()
+      }
+      // The result is saved by the generator and shown as the ready card when Today is active
+      // again.
+      viewModel.events.test { expectNoEvents() }
+    }
+
+  @Test
   fun `cancel clears progress aborts the request and emits no navigation`() =
     runTest(dispatcher) {
       val gate = CompletableDeferred<Unit>()

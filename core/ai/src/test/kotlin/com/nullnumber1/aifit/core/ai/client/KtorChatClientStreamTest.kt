@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -177,11 +178,6 @@ class KtorChatClientStreamTest {
         ) to AiError.Refused,
         content(frame("""{"choices":[{"delta":{},"finish_reason":"length"}],$USAGE}"""), DONE) to
           AiError.Truncated,
-        content(
-          delta("plan"),
-          frame("""{"choices":[{"delta":{},"finish_reason":"stop"}]}"""),
-          DONE,
-        ) to AiError.InvalidResponse("missing usage"),
         content(delta("plan"), DONE) to AiError.InvalidResponse("missing finish_reason"),
       )
     cases.forEach { (text, expected) ->
@@ -193,6 +189,34 @@ class KtorChatClientStreamTest {
       assertEquals(1, streamEngine.requestHistory.size, text)
       assertTrue(waits.isEmpty(), text)
     }
+  }
+
+  @Test
+  fun `a complete answer without usage succeeds with unknown usage`() = runTest {
+    val waits = mutableListOf<Long>()
+    val streamEngine =
+      engine(content(delta("plan"), frame("""{"choices":[{"delta":{},"finish_reason":"stop"}]}""")))
+    val result =
+      clientWith(streamEngine, waits).completeStream(messages, schema, "workout_plan", 100)
+
+    assertTrue(result is AiResult.Success, result.toString())
+    assertEquals("plan", result.value.content)
+    assertNull(result.value.usage)
+    assertEquals("stop", result.value.finishReason)
+    assertEquals(1, streamEngine.requestHistory.size)
+    assertTrue(waits.isEmpty())
+  }
+
+  @Test
+  fun `a stream cut before the finish reason is a retryable network failure`() = runTest {
+    val waits = mutableListOf<Long>()
+    val streamEngine = engine(content(delta("partial")))
+    val result =
+      clientWith(streamEngine, waits).completeStream(messages, schema, "workout_plan", 100)
+
+    assertTrue((result as AiResult.Failure).error is AiError.Network, result.toString())
+    assertEquals(3, streamEngine.requestHistory.size)
+    assertEquals(listOf(1_000L, 2_000L), waits)
   }
 
   @Test

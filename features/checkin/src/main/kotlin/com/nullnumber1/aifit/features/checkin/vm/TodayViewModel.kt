@@ -107,8 +107,17 @@ class TodayViewModel(
   private var lastRequest: (suspend () -> Unit)? = null
   private var generationJob: Job? = null
   private var captionJob: Job? = null
+  /** The route reports its own visibility: a result is kept even when the tab is not on screen. */
+  @Volatile private var active = true
 
   val events: Flow<TodayEvent> = navigation.receiveAsFlow()
+
+  /**
+   * Called by the route when it enters or leaves composition (a tab switch or a screen above it).
+   */
+  fun setActive(value: Boolean) {
+    active = value
+  }
 
   val state: StateFlow<TodayUiState> =
     retryRead
@@ -216,7 +225,9 @@ class TodayViewModel(
         }
       when (outcome) {
         is GenerationOutcome.Generated -> {
-          navigation.send(TodayEvent.OpenPreview(outcome.workoutId))
+          // The plan is already saved, so leaving the tab never loses it. Only jump to preview when
+          // Today is the screen the user is looking at; otherwise the ready card appears on return.
+          if (active) navigation.send(TodayEvent.OpenPreview(outcome.workoutId))
           generation.value = GenerationState()
         }
         GenerationOutcome.NotConfigured ->
@@ -227,6 +238,11 @@ class TodayViewModel(
     } finally {
       caption.cancel()
       if (captionJob === caption) captionJob = null
+      // A cancellation raised by a closed transport bypasses the outcome branch above. Never leave
+      // the spinner running: report it as a server failure that the user can retry.
+      if (generation.value.generating) {
+        generation.value = GenerationState(error = GenerationErrorKind.Server)
+      }
     }
   }
 

@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.checkin.vm
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -23,6 +24,13 @@ fun TodayRoute(
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
+
+  // The ViewModel lives on after a tab switch, but the screen does not: keep generation running and
+  // let it decide at completion time whether an automatic navigation is still wanted.
+  DisposableEffect(viewModel) {
+    viewModel.setActive(true)
+    onDispose { viewModel.setActive(false) }
+  }
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->

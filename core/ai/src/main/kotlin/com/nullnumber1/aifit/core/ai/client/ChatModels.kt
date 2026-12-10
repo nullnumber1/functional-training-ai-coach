@@ -97,9 +97,11 @@ sealed interface StreamUpdate {
   data class Delta(val text: String, val totalChars: Int) : StreamUpdate
 }
 
-/** Parsed completion returned to callers. */
+/**
+ * Parsed completion returned to callers. Usage is null when a stream ends before its usage chunk.
+ */
 data class ChatCompletion(
   val content: String,
-  val usage: Usage,
+  val usage: Usage?,
   val finishReason: String,
 )
