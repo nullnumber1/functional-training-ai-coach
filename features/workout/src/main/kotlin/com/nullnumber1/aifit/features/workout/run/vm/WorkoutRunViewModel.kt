@@ -133,8 +133,16 @@ class WorkoutRunViewModel(
     )
   private val pendingSets = mutableSetOf<Pair<Int, Int>>()
   private var advancing = false
-  /** False until the first record has placed the run on a block; then null means all completed. */
-  private var initialized = false
+  /** False until the first record places the run; a null block afterwards means all completed. */
+  private val initialized = MutableStateFlow(false)
+  /**
+   * Placement of the run inside the plan. Keeping the flag in a flow matters: on a fresh instance
+   * with every block completed the block stays null, so only the flag change drives the screen out
+   * of Loading.
+   */
+  private val placement: StateFlow<Pair<Int?, Boolean>> =
+    combine(currentBlock, initialized) { block, placed -> block to placed }
+      .stateIn(viewModelScope, SharingStarted.Eagerly, null to false)
   /** Previous block list, kept to tell a plan edit from a simple fact or timer update. */
   private var previousBlocks: List<Block>? = null
 
@@ -149,13 +157,14 @@ class WorkoutRunViewModel(
         workouts.observe(workoutId),
         catalogData(),
         timer.status,
-        currentBlock,
+        placement,
         rounds,
-      ) { record, catalog, status, block, counted ->
+      ) { record, catalog, status, position, counted ->
         val (exercises, texts) = catalog
+        val (block, placed) = position
         when {
           record == null || record.plan.blocks.isEmpty() -> errorData()
-          !initialized -> RunData(RunScreenState.Loading, emptyList())
+          !placed -> RunData(RunScreenState.Loading, emptyList())
           block == null -> {
             // Every block was completed, or an edit removed the last uncompleted one. Show the
             // finished plan, but offer neither a timer nor a next block: only Finish workout.
@@ -227,11 +236,13 @@ class WorkoutRunViewModel(
       if (record.status == WorkoutStatus.Generated) write { workouts.start(workoutId) }
       previousBlocks = record.plan.blocks
       if (record.plan.blocks.isNotEmpty()) {
+        // A completed block is never current: a fresh instance with every block done must show the
+        // finish-only state, not a completed block with a ready clock and Start (#21).
         val block = RunMapping.firstOpenBlock(record)
-        if (savedState.get<Int>(KEY_ROUNDS_BLOCK) != block) setRounds(block, 0)
+        if (block != null && savedState.get<Int>(KEY_ROUNDS_BLOCK) != block) setRounds(block, 0)
         currentBlock.value = block
       }
-      initialized = true
+      initialized.value = true
     }
     viewModelScope.launch {
       // Adjust, rework and any other plan replacement can remove or shift the current block. The
@@ -312,8 +323,9 @@ class WorkoutRunViewModel(
    * Re-anchors the run after a plan replacement. A dose or timer edit keeps the block count and is
    * handled where it was made; any change of the count means indices moved. The running timer of
    * the old position is stopped first: leaving it alive would apply sound, notification and
-   * auto-advance to whichever block now owns that index (#21). A shifted block keeps its position
-   * through its identity but is not restarted; a deleted one hands over to the nearest uncompleted
+   * auto-advance to whichever block now owns that index (#21). An uncompleted block that shifted
+   * keeps its position through its identity but is not restarted; a completed block is never an
+   * anchor, even when its identity matches. A deleted block hands over to the nearest uncompleted
    * block, or to the all-completed state when none is left.
    */
   private fun reconcilePlan(before: List<Block>, after: List<Block>, completed: Set<Int>) {
@@ -323,13 +335,15 @@ class WorkoutRunViewModel(
     if (before.size == after.size) return
     val status = RunMapping.relevant(timer.status.value, workoutId, previous)
     if (status != null && RunMapping.isRunning(status)) timer.stop()
-    savedState.remove<Int>(KEY_METCON_OFFERED)
+    // The metcon offer key is cleared only where a timer actually starts (startPause, timer edit,
+    // restart): an unrelated plan edit must not bring back a result the owner already dismissed.
     val identity = before.getOrNull(previous)?.identity()
-    // A block before the current one was removed: keep that same block at its new index. A block
-    // with equal content can also exist elsewhere, so prefer the nearest shifted position.
+    // An uncompleted block before the current one was removed: keep that same block at its new
+    // index. Equal content can also exist elsewhere, and a completed block with the same identity
+    // must never become current, so match only uncompleted positions and prefer the nearest one.
     val shifted = identity?.let { id ->
       after.indices
-        .filter { it != previous && after[it].identity() == id }
+        .filter { it != previous && it !in completed && after[it].identity() == id }
         .minByOrNull { abs(it - previous) }
     }
     val anchor = previous.coerceAtMost(after.lastIndex).coerceAtLeast(0)

@@ -442,38 +442,75 @@ class WorkoutRunAdjustViewModelTest {
         assertEquals(4, blocks.size)
         assertTrue("stop" in timer.calls, "$format timer was not stopped")
         assertNull(timer.status.value, "$format timer is still active")
-        assertEquals(FOR_TIME - 1, content(vm).run.blockIndex)
-        assertTrue(content(vm).run.blockIndex in blocks.indices)
+        val selected = content(vm).run.blockIndex
+        assertEquals(FOR_TIME - 1, selected)
+        assertTrue(selected in blocks.indices)
+        assertTrue(selected !in setOf(WARMUP, STRENGTH), "$format selected a completed block")
         assertTrue(timer.calls.none { it.startsWith("startBlock") }, "$format restarted silently")
       }
     }
 
   @Test
-  fun `a rework removing an earlier block stops the timer instead of shifting it silently`() =
+  fun `a rework inserting a block before the current one stops the timer and follows the block`() =
     runTest(dispatcher) {
+      // Only the completed warmup is locked, so inserting after it is a rework production accepts.
+      // The current block keeps its identity at the next index; its old timer belongs to the
+      // inserted block now and must be stopped before that index is reused (#21).
       val workouts =
-        EditableRunWorkouts(
-          FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH))),
-        )
-      val timer = FakeTimer(RunVmFixtures.status(AMRAP, TimerPhase.Work, 60.seconds, 240.seconds))
+        EditableRunWorkouts(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      val timer =
+        FakeTimer(RunVmFixtures.status(STRENGTH, TimerPhase.Work, 60.seconds, 240.seconds))
       val reworker = WorkoutReworker { id, feedback ->
         val before = checkNotNull(workouts.get(id)).plan
+        val inserted = before.blocks[STRENGTH].copy(note = "inserted")
         val after =
-          before.copy(blocks = before.blocks.filterIndexed { index, _ -> index != STRENGTH })
+          before.copy(blocks = listOf(before.blocks[WARMUP], inserted) + before.blocks.drop(1))
         workouts.applyEdit(id, Edit(FIXED_NOW, EditSource.AiFeedback, feedback, before, after))
         ReworkOutcome.Reworked
       }
       val vm = viewModel(workouts, timer, reworker = reworker)
       advanceUntilIdle()
-      assertEquals(AMRAP, content(vm).run.blockIndex)
+      assertEquals(STRENGTH, content(vm).run.blockIndex)
 
       vm.onAdjustEvent(Open)
       advanceUntilIdle()
-      send(vm, FeedbackChange("shorter"), Rework)
+      send(vm, FeedbackChange("insert"), Rework)
 
-      assertEquals(3, checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks.size)
+      val after = checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks
+      assertEquals(5, after.size)
       assertNull(timer.status.value)
-      assertEquals(AMRAP - 1, content(vm).run.blockIndex)
+      assertEquals(STRENGTH + 1, content(vm).run.blockIndex)
+      assertEquals(RunVmFixtures.plan.blocks[STRENGTH], after[STRENGTH + 1])
+      assertTrue(timer.calls.none { it.startsWith("startBlock") })
+    }
+
+  @Test
+  fun `deleting a running block never reanchors to a completed block of equal content`() =
+    runTest(dispatcher) {
+      // Two identical AMRAP blocks are legal. The earlier one is done; removing the running one
+      // must not re-anchor by identity to that completed block and offer a ready clock with Start.
+      val amrap = RunVmFixtures.plan.blocks[AMRAP]
+      val plan = RunVmFixtures.plan.copy(blocks = listOf(amrap, amrap))
+      val workouts =
+        EditableRunWorkouts(
+          FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0)).copy(plan = plan)),
+        )
+      val timer = FakeTimer(RunVmFixtures.status(1, TimerPhase.Work, 60.seconds, 240.seconds))
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+      assertEquals(1, content(vm).run.blockIndex)
+
+      vm.onAdjustEvent(Open)
+      advanceUntilIdle()
+      send(vm, OpenItem(1, 0), DeleteItem(1, 0))
+
+      assertNull(timer.status.value)
+      assertNull(vm.currentBlockIndex.value)
+      val run = content(vm).run
+      assertNull(run.timer)
+      assertFalse(run.timerAvailable)
+      assertFalse(run.canCountRounds)
+      assertTrue(run.isLastBlock)
       assertTrue(timer.calls.none { it.startsWith("startBlock") })
     }
 
