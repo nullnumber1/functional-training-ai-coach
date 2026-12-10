@@ -31,7 +31,13 @@ object ContextBuilder {
         listOf(athlete, equipment, ContextSection("Catalog", ""), journal, summary, history)
           .renderSections(),
       )
-    val catalogBudget = minOf(input.tokenBudget - overhead - 1, CATALOG_TOKEN_LIMIT)
+    // The catalog never gives way entirely: a prompt without an exercise id cannot produce a valid
+    // plan. History is the layer that shrinks first (§5.3).
+    val catalogBudget =
+      maxOf(
+        minOf(input.tokenBudget - overhead - 1, CATALOG_TOKEN_LIMIT),
+        minimumCatalogTokens(input),
+      )
     val catalog =
       ContextSection(
         "Catalog",
@@ -61,7 +67,26 @@ object ContextBuilder {
     val body = if (digests.isEmpty()) fallbackBody else digests.joinToString("\n")
     val sections = fixed + ContextSection(RECENT_WORKOUTS, body)
     val tokens = TokenEstimator.estimate(sections.renderSections())
-    return CoachContext(sections, includedIds, tokens, !fitsWithoutWorkouts)
+    return CoachContext(
+      sections,
+      includedIds,
+      tokens,
+      !fitsWithoutWorkouts,
+      catalogUnavailable = input.catalog.isEmpty(),
+    )
+  }
+
+  /**
+   * Cost of the shortest compact line in the group [CatalogTrimmer] starts with, including the
+   * separator before a second line. Keeping the budget at or above it guarantees at least one
+   * exercise survives trimming, however long the seed or the check-in note is.
+   */
+  private fun minimumCatalogTokens(input: CoachContextInput): Int {
+    val candidates =
+      input.catalog.filter { it.id.value in input.usedExerciseIds }.ifEmpty { input.catalog }
+    return candidates.minOfOrNull {
+      TokenEstimator.estimateLength(CatalogTrimmer.render(it).length + 1)
+    } ?: 0
   }
 
   private fun athlete(seed: String, frequency: Int): String =

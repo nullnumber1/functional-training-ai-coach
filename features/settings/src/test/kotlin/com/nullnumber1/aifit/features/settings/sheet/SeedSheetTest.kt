@@ -58,6 +58,25 @@ class SeedSheetTest {
   }
 
   @Test
+  fun `seed field shows the shared length limit`() {
+    val value = "before"
+    compose.setContent {
+      AppTheme { Surface { SeedSheetContent(value, {}, {}) } }
+    }
+
+    val counter =
+      ApplicationProvider.getApplicationContext<Context>()
+        .resources
+        .getQuantityString(
+          SettingsR.plurals.settings_sheet_seed_length,
+          value.length,
+          value.length,
+          2_000,
+        )
+    compose.onNodeWithText(counter).assertExists()
+  }
+
+  @Test
   fun `failed download message is visible on the seed sheet and retry is clickable`() {
     val messages = MutableStateFlow<SettingsDictationMessage?>(null)
     var retries = 0

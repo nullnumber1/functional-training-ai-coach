@@ -41,6 +41,8 @@ data class CoachContext(
   val includedWorkoutIds: List<String>,
   val estimatedTokens: Int,
   val overBudget: Boolean,
+  /** True when no exercise is available at all, so a valid plan cannot be requested. */
+  val catalogUnavailable: Boolean = false,
 ) {
   fun render(): String = sections.renderSections()
 }

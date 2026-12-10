@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -58,6 +59,25 @@ class GenerationErrorScreenshotTest {
   @Test
   fun invalidAnswer() =
     capture(GenerationErrorKind.InvalidAnswer, "generation_error_invalid_answer_light")
+
+  @Test
+  fun `catalog refusal shows its own message and the settings action`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          GenerationError(
+            kind = GenerationErrorKind.CatalogUnavailable,
+            onRetry = {},
+            onOpenSettings = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText(label(R.string.today_error_catalog_unavailable)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.today_settings)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.today_retry)).assertDoesNotExist()
+  }
 
   @Test fun secondaryLight() = captureSecondary(ThemeMode.Light, "generation_error_secondary_light")
 

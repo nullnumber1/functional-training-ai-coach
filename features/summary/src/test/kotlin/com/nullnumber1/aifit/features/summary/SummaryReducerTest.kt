@@ -85,6 +85,14 @@ class SummaryReducerTest {
   }
 
   @Test
+  fun `how it went is cut at the shared free text limit`() {
+    val typed = reduce(state, Event.HowItWentChanged("x".repeat(2_001)))
+
+    assertEquals(2_000, typed.howItWent.length)
+    assertEquals("x".repeat(2_000), typed.howItWent)
+  }
+
+  @Test
   fun `save does not change the state`() {
     val selected = reduce(state, Event.EffortChanged(5))
 

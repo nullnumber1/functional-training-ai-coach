@@ -68,22 +68,35 @@ class GenerateWorkout(
         clock,
         zone,
         checkin,
-      ) ?: return GenerationOutcome.NotConfigured
-    val messages = GenerationMessages.build(setup.context, checkin, setup.today)
-    val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
-    val result =
-      StructuredWorkoutRequest(client, setup.validator, setup.ai.baseUrl, setup.ai.model)(
-        messages = messages,
-        targetMinutes = checkin?.minutes,
-        onProgress = onProgress,
       )
-    return when (result) {
-      is StructuredWorkoutResult.Success -> {
-        val id = workouts.createGenerated(result.plan, checkin, PromptVersion.CURRENT, setup.now)
-        GenerationOutcome.Generated(id)
+    return when {
+      setup == null -> GenerationOutcome.NotConfigured
+      // Without a catalog line the model has no valid exercise id and validation would always
+      // fail. Report it before creating a client or spending a request.
+      setup.context.catalogUnavailable ->
+        GenerationOutcome.Failed(
+          AiFailureKind.CatalogUnavailable,
+          listOf("No exercises are available for a workout; check the catalog and gym inventory"),
+        )
+      else -> {
+        val messages = GenerationMessages.build(setup.context, checkin, setup.today)
+        val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
+        val result =
+          StructuredWorkoutRequest(client, setup.validator, setup.ai.baseUrl, setup.ai.model)(
+            messages = messages,
+            targetMinutes = checkin?.minutes,
+            onProgress = onProgress,
+          )
+        when (result) {
+          is StructuredWorkoutResult.Success -> {
+            val id =
+              workouts.createGenerated(result.plan, checkin, PromptVersion.CURRENT, setup.now)
+            GenerationOutcome.Generated(id)
+          }
+          is StructuredWorkoutResult.Failure ->
+            GenerationOutcome.Failed(result.reason.failureKind(), result.errors)
+        }
       }
-      is StructuredWorkoutResult.Failure ->
-        GenerationOutcome.Failed(result.reason.failureKind(), result.errors)
     }
   }
 }

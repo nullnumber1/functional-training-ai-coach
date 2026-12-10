@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.core.data.settings.ThemeModeSetting
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -278,7 +279,8 @@ class SettingsViewModel(
         local.update { it.copy(draft = it.draft.copy(keyVisible = !it.draft.keyVisible)) }
       is SettingsEvent.Budget ->
         local.update { it.copy(draft = it.draft.copy(budget = event.value)) }
-      is SettingsEvent.Seed -> local.update { it.copy(draft = it.draft.copy(seed = event.value)) }
+      is SettingsEvent.Seed ->
+        local.update { it.copy(draft = it.draft.copy(seed = event.value.limitFreeText())) }
       SettingsEvent.Save -> saveSheet()
       SettingsEvent.ClearKey -> clearKey()
       else -> onSettingEvent(event)
@@ -442,7 +444,7 @@ class SettingsViewModel(
     local.update { current ->
       val existing = current.draft.seed
       val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
-      current.copy(draft = current.draft.copy(seed = appended))
+      current.copy(draft = current.draft.copy(seed = appended.limitFreeText()))
     }
   }
 
@@ -593,7 +595,7 @@ class SettingsViewModel(
             SettingsSheet.Model -> SettingsDraft(model = content.model)
             SettingsSheet.Key -> SettingsDraft()
             SettingsSheet.Budget -> SettingsDraft(budget = content.tokenBudget)
-            SettingsSheet.Seed -> SettingsDraft(seed = content.seedPreview)
+            SettingsSheet.Seed -> SettingsDraft(seed = content.seedPreview.limitFreeText())
             SettingsSheet.Equipment -> SettingsDraft()
             SettingsSheet.Palette -> SettingsDraft()
             SettingsSheet.Sources -> SettingsDraft()
@@ -780,6 +782,8 @@ private fun AiFailureKind.toUi(): ConnectionFailureUi =
     AiFailureKind.Rejected -> ConnectionFailureUi.Rejected
     AiFailureKind.Server -> ConnectionFailureUi.Server
     AiFailureKind.InvalidAnswer -> ConnectionFailureUi.InvalidAnswer
+    // A connection check never assembles a context, so a local catalog refusal cannot occur here.
+    AiFailureKind.CatalogUnavailable -> ConnectionFailureUi.InvalidAnswer
   }
 
 private fun SpeechModelState.toUi(): SpeechModelUi =

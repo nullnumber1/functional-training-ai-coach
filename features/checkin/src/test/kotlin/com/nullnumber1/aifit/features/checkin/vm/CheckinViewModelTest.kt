@@ -244,6 +244,31 @@ class CheckinViewModelTest {
     }
 
   @Test
+  fun `an over long note is cut before it reaches saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val first = CheckinViewModel(FakeGenerator(), savedState = handle)
+      first.onEvent(CheckinReducer.Event.NoteChanged("x".repeat(2_001)))
+
+      assertEquals(2_000, first.state.value.form.note.length)
+      assertEquals(2_000, handle.get<String>("note")?.length)
+
+      val second = CheckinViewModel(FakeGenerator(), savedState = handle)
+      assertEquals(2_000, second.state.value.form.note.length)
+    }
+
+  @Test
+  fun `an inherited oversized note is shrunk in saved state on restore`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle().apply { set("note", "x".repeat(2_001)) }
+
+      val viewModel = CheckinViewModel(FakeGenerator(), savedState = handle)
+
+      assertEquals(2_000, viewModel.state.value.form.note.length)
+      assertEquals(2_000, handle.get<String>("note")?.length)
+    }
+
+  @Test
   fun `form survives a recreated view model with the same saved state`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle()

@@ -47,6 +47,25 @@ class SettingsDictationViewModelTest {
   }
 
   @Test
+  fun `seed draft and dictated text are cut at the shared limit`() =
+    runTest(dispatcher) {
+      val dictation = SettingsPreviewDictation()
+      val vm = viewModel(dictation = dictation, speechModels = SettingsPreviewSpeechModels())
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.Open(SettingsSheet.Seed))
+      vm.onEvent(SettingsEvent.Seed("x".repeat(2_001)))
+      advanceUntilIdle()
+      assertEquals(2_000, vm.ready.draft.seed.length)
+
+      vm.onDictate()
+      advanceUntilIdle()
+      dictation.publish(DictationState.Recognized("more"))
+      advanceUntilIdle()
+
+      assertEquals(2_000, vm.ready.draft.seed.length)
+    }
+
+  @Test
   fun `dictation appends recognized text to the seed draft`() =
     runTest(dispatcher) {
       val dictation = SettingsPreviewDictation()

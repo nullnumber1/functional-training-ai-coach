@@ -63,4 +63,5 @@
   <string name="today_error_rejected">Сервис отклонил запрос</string>
   <string name="today_error_server">Сервис ИИ работает с ошибками</string>
   <string name="today_error_invalid_answer">Тренер вернул некорректную тренировку</string>
+  <string name="today_error_catalog_unavailable">Нет упражнений для выбранного оборудования. Изменить оборудование в настройках</string>
 </resources>

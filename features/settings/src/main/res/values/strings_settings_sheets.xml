@@ -18,6 +18,10 @@
   <string name="settings_sheet_token_budget_hint">Older workouts are dropped first when the context is too long.</string>
   <string name="settings_sheet_seed_title">Seed</string>
   <string name="settings_sheet_seed_label">About you</string>
+  <plurals name="settings_sheet_seed_length">
+    <item quantity="one">%1$d character of %2$d</item>
+    <item quantity="other">%1$d characters of %2$d</item>
+  </plurals>
   <string name="settings_sheet_dictation_no_microphone">No microphone access</string>
   <string name="settings_sheet_dictation_no_speech">No speech recognized</string>
   <string name="settings_sheet_dictation_recognition_failed">Couldn\'t recognize speech</string>
