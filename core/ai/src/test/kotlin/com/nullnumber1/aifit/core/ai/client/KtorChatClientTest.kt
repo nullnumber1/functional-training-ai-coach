@@ -211,8 +211,8 @@ class KtorChatClientTest {
 
     assertTrue(result is AiResult.Success)
     assertEquals("plan", result.value.content)
-    assertEquals(10, result.value.usage.promptTokens)
-    assertEquals(20, result.value.usage.completionTokens)
+    assertEquals(10, checkNotNull(result.value.usage).promptTokens)
+    assertEquals(20, checkNotNull(result.value.usage).completionTokens)
     assertEquals("stop", result.value.finishReason)
   }
 

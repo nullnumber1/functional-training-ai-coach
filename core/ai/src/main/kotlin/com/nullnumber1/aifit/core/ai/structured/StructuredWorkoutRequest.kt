@@ -112,8 +112,10 @@ class StructuredWorkoutRequest(
             result = clientFailure(answer.error, attempt, promptTokens, completionTokens)
           }
         is AiResult.Success -> {
-          promptTokens += answer.value.usage.promptTokens
-          completionTokens += answer.value.usage.completionTokens
+          // A stream that ended before its usage chunk still carries a usable answer; its tokens
+          // are simply unknown and contribute nothing to the request total.
+          promptTokens += answer.value.usage?.promptTokens ?: 0
+          completionTokens += answer.value.usage?.completionTokens ?: 0
           onProgress(
             WorkoutStreamProgress(
               stage = WorkoutStreamStage.Validating,

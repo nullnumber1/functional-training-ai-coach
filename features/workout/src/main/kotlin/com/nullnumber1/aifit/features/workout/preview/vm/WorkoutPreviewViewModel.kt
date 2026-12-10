@@ -309,31 +309,37 @@ class WorkoutPreviewViewModel(
       dictationOwner.release()
       progress.value =
         current.copy(reworking = true, error = null, dictationButton = DictationButtonState.Busy)
-      val outcome =
-        try {
-          reworker.rework(workoutId, current.feedback)
-        } catch (cancellation: CancellationException) {
-          throw cancellation
-        } catch (_: Exception) {
-          // A broken transport must not leave the field stuck in progress (F4, F6).
-          ReworkOutcome.Failed(AiFailureKind.Server, emptyList())
+      try {
+        val outcome =
+          try {
+            reworker.rework(workoutId, current.feedback)
+          } catch (cancellation: CancellationException) {
+            throw cancellation
+          } catch (_: Exception) {
+            // A broken transport must not leave the field stuck in progress (F4, F6).
+            ReworkOutcome.Failed(AiFailureKind.Server, emptyList())
+          }
+        if (outcome == ReworkOutcome.Reworked) {
+          progress.update {
+            it.copy(
+              feedback = "",
+              reworking = false,
+              error = null,
+              confirmError = false,
+              dictationButton = DictationButtonState.Busy,
+            )
+          }
+          // The new plan makes every open draft stale; discarding it is safer than saving it.
+          mutableSheet.value = null
+        } else {
+          progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
         }
-      if (outcome == ReworkOutcome.Reworked) {
-        progress.update {
-          it.copy(
-            feedback = "",
-            reworking = false,
-            error = null,
-            confirmError = false,
-            dictationButton = DictationButtonState.Busy,
-          )
-        }
-        // The new plan makes every open draft stale; discarding it is safer than saving it.
-        mutableSheet.value = null
-      } else {
-        progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
+      } finally {
+        // A cancellation from a closed transport skips the outcome branch; the indicator must still
+        // clear, with the feedback line kept so the attempt can be repeated.
+        progress.update { it.copy(reworking = false) }
+        updateDictationButton()
       }
-      updateDictationButton()
     }
   }
 

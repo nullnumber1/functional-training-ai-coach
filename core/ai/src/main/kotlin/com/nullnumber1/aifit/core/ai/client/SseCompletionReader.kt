@@ -134,7 +134,9 @@ private fun finish(
     reason == "content_filter" || reason == "refusal" -> AiResult.Failure(AiError.Refused)
     reason != "stop" -> invalid("unknown finish_reason: $reason")
     content.isBlank() -> invalid("empty message content")
-    usage == null -> invalid("missing usage")
+    // A provider may disconnect after the final content chunk but before the usage chunk. The
+    // answer is already complete, so keep it and leave usage unknown instead of failing it.
+    usage == null -> AiResult.Success(ChatCompletion(content, null, reason))
     else -> AiResult.Success(ChatCompletion(content, usage, reason))
   }
 }
