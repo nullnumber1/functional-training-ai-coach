@@ -1,0 +1,4 @@
+HSPLcom/nullnumber1/aifit/AifitApp;-><init>()V
+HSPLcom/nullnumber1/aifit/AifitApp;->onCreate()V
+HSPLcom/nullnumber1/aifit/MainActivity;-><init>()V
+HSPLcom/nullnumber1/aifit/MainActivity;->onCreate(Landroid/os/Bundle;)V

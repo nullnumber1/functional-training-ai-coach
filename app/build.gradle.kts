@@ -2,6 +2,7 @@ plugins {
   id("aifit.android.app")
   id("aifit.compose")
   id("aifit.screenshot")
+  alias(libs.plugins.androidx.baselineprofile)
 }
 
 val releaseVersionName: String = providers.gradleProperty("VERSION_NAME").get()
@@ -64,4 +65,6 @@ dependencies {
   implementation(projects.widget)
   implementation(libs.metro.runtime)
   implementation(libs.lifecycle.viewmodel.navigation3)
+  implementation(libs.androidx.profileinstaller)
+  baselineProfile(projects.baselineprofile)
 }
