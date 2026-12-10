@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-  <!-- The seed is a verbatim profile from requirements F1: "1-3" keeps its hyphen. -->
-  <string name="onboarding_seed_default" tools:ignore="TypographyDashes">Former CrossFit athlete, I know the technique. About six months off training; half a year ago I ran a half marathon without preparation. Goals: endurance, functional full-body strength, flexibility. Looks are secondary, no need to lose weight. I train 1-3 times a week, unpredictably. Gym: DDX Fitness.</string>
+<resources>
+  <!-- Generic example profile for the pre-filled, editable seed (F1). -->
+  <string name="onboarding_seed_default">I want to build full-body strength and endurance. I have some strength training experience and can use basic gym equipment. I can train three times a week.</string>
   <string name="onboarding_seed_hint">Tell the coach about yourself: goals, experience, limits</string>
   <string name="onboarding_no_microphone">No microphone access</string>
   <string name="onboarding_no_speech">No speech recognized</string>
