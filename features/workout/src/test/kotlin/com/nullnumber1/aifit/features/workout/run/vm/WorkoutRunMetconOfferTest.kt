@@ -3,8 +3,10 @@ package com.nullnumber1.aifit.features.workout.run.vm
 import androidx.lifecycle.SavedStateHandle
 import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
+import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.log.MetconInputMode
@@ -89,7 +91,7 @@ internal class WorkoutRunMetconOfferTest {
     }
 
   @Test
-  fun `a for_time result rounds elapsed time down and clamps it to the clock limit`() =
+  fun `a for_time result rounds elapsed time down`() =
     runTest(dispatcher) {
       val timer = FakeTimer()
       val vm = viewModelAt(FOR_TIME, timer)
@@ -103,19 +105,44 @@ internal class WorkoutRunMetconOfferTest {
 
       val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
       assertEquals(83, sheet.draft.timeSec)
+    }
 
-      val longTimer = FakeTimer()
-      val longVm = viewModelAt(FOR_TIME, longTimer)
-      longTimer.emit(
-        RunVmFixtures.status(FOR_TIME, TimerPhase.Work, elapsed = 7200.seconds),
+  @Test
+  fun `a long for_time result clamps the elapsed time to the clock limit`() =
+    runTest(dispatcher) {
+      val longCapSec = MetconResultState.MAX_TIME_SEC + 100
+      val plan =
+        RunVmFixtures.plan.copy(
+          blocks =
+            RunVmFixtures.plan.blocks.mapIndexed { index, block ->
+              if (index == FOR_TIME) {
+                block.copy(timer = TimerSpec(null, longCapSec, null, null, null, null))
+              } else {
+                block
+              }
+            },
+        )
+      val record =
+        RunVmFixtures.record(completedBlocks = (0 until FOR_TIME).toSet()).copy(plan = plan)
+      val timer = FakeTimer()
+      val vm = viewModelAt(FOR_TIME, timer, record)
+      // A real run counts the 10 s countdown, so an elapsed time past the display limit is
+      // reachable.
+      timer.emit(
+        RunVmFixtures.status(
+          FOR_TIME,
+          TimerPhase.Work,
+          elapsed = (MetconResultState.MAX_TIME_SEC + 50).seconds,
+        ),
       )
       advanceUntilIdle()
 
-      longVm.finishEarly()
+      vm.finishEarly()
       advanceUntilIdle()
 
-      val longSheet = assertIs<RunSheet.Metcon>(longVm.sheet.value)
-      assertEquals(MetconResultState.MAX_TIME_SEC, longSheet.draft.timeSec)
+      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertEquals(MetconResultState.MAX_TIME_SEC, sheet.draft.timeSec)
+      assertFalse(sheet.draft.cappedOut)
     }
 
   @Test
@@ -123,11 +150,12 @@ internal class WorkoutRunMetconOfferTest {
     runTest(dispatcher) {
       val timer = FakeTimer()
       val vm = viewModelAt(FOR_TIME, timer)
+      // A TimeCap finish measures the cap plus the 10 s countdown, not just the cap.
       timer.emit(
         RunVmFixtures.status(
           FOR_TIME,
           TimerPhase.Finished,
-          elapsed = 600.seconds,
+          elapsed = 610.seconds,
           finishReason = FinishReason.TimeCap,
         ),
       )
@@ -139,6 +167,7 @@ internal class WorkoutRunMetconOfferTest {
       assertTrue(sheet.draft.cappedOut)
     }
 
+  // Regression guard: this case passes both before and after the for_time prefill change.
   @Test
   fun `an amrap finish offers no time and keeps the counted rounds`() =
     runTest(dispatcher) {
@@ -322,12 +351,9 @@ internal class WorkoutRunMetconOfferTest {
   private fun TestScope.viewModelAt(
     block: Int,
     timer: FakeTimer = FakeTimer(),
+    record: WorkoutRecord = RunVmFixtures.record(completedBlocks = (0 until block).toSet()),
   ): WorkoutRunViewModel {
-    val vm =
-      viewModel(
-        FakeRunWorkouts(RunVmFixtures.record(completedBlocks = (0 until block).toSet())),
-        timer,
-      )
+    val vm = viewModel(FakeRunWorkouts(record), timer)
     advanceUntilIdle()
     return vm
   }
