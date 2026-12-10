@@ -20,10 +20,9 @@ import kotlin.time.Duration.Companion.seconds
 /** Pure mapping from the stored workout and the timer status to the run screen (F7, F8). */
 internal object RunMapping {
 
-  /** The first block not marked done; when every block is done, the last one. */
-  fun firstOpenBlock(record: WorkoutRecord): Int =
+  /** The first block not marked done, or null when every block is completed. */
+  fun firstOpenBlock(record: WorkoutRecord): Int? =
     record.plan.blocks.indices.firstOrNull { it !in record.completedBlocks }
-      ?: record.plan.blocks.lastIndex
 
   /** The status only when it belongs to this workout and block; anything else is not ours. */
   fun relevant(status: TimerStatus?, workoutId: String, blockIndex: Int): TimerStatus? =
