@@ -7,6 +7,8 @@ import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerPhase
+import com.nullnumber1.aifit.features.workout.log.MetconInputMode
+import com.nullnumber1.aifit.features.workout.log.MetconResultState
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.AMRAP
 import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.FOR_TIME
@@ -16,8 +18,12 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -60,6 +66,102 @@ internal class WorkoutRunMetconOfferTest {
       advanceUntilIdle()
 
       assertIs<RunSheet.Metcon>(vm.sheet.value)
+    }
+
+  @Test
+  fun `finishing a for_time block early prefills the elapsed time`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModelAt(FOR_TIME, timer)
+      timer.emit(
+        RunVmFixtures.status(FOR_TIME, TimerPhase.Work, elapsed = 83.seconds),
+      )
+      advanceUntilIdle()
+
+      vm.finishEarly()
+      advanceUntilIdle()
+
+      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertEquals(MetconInputMode.Time, sheet.draft.mode)
+      assertEquals(600, sheet.draft.timeCapSec)
+      assertEquals(83, sheet.draft.timeSec)
+      assertFalse(sheet.draft.cappedOut)
+    }
+
+  @Test
+  fun `a for_time result rounds elapsed time down and clamps it to the clock limit`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModelAt(FOR_TIME, timer)
+      timer.emit(
+        RunVmFixtures.status(FOR_TIME, TimerPhase.Work, elapsed = 83.seconds + 900.milliseconds),
+      )
+      advanceUntilIdle()
+
+      vm.finishEarly()
+      advanceUntilIdle()
+
+      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertEquals(83, sheet.draft.timeSec)
+
+      val longTimer = FakeTimer()
+      val longVm = viewModelAt(FOR_TIME, longTimer)
+      longTimer.emit(
+        RunVmFixtures.status(FOR_TIME, TimerPhase.Work, elapsed = 7200.seconds),
+      )
+      advanceUntilIdle()
+
+      longVm.finishEarly()
+      advanceUntilIdle()
+
+      val longSheet = assertIs<RunSheet.Metcon>(longVm.sheet.value)
+      assertEquals(MetconResultState.MAX_TIME_SEC, longSheet.draft.timeSec)
+    }
+
+  @Test
+  fun `a for_time block at its cap prefills the cap and keeps capped out`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModelAt(FOR_TIME, timer)
+      timer.emit(
+        RunVmFixtures.status(
+          FOR_TIME,
+          TimerPhase.Finished,
+          elapsed = 600.seconds,
+          finishReason = FinishReason.TimeCap,
+        ),
+      )
+      advanceUntilIdle()
+
+      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertEquals(MetconInputMode.Time, sheet.draft.mode)
+      assertEquals(600, sheet.draft.timeSec)
+      assertTrue(sheet.draft.cappedOut)
+    }
+
+  @Test
+  fun `an amrap finish offers no time and keeps the counted rounds`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModelAt(AMRAP, timer)
+      repeat(3) {
+        vm.roundTap()
+        advanceUntilIdle()
+      }
+      timer.emit(
+        RunVmFixtures.status(
+          AMRAP,
+          TimerPhase.Finished,
+          elapsed = 83.seconds,
+          finishReason = FinishReason.Completed,
+        ),
+      )
+      advanceUntilIdle()
+
+      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertEquals(MetconInputMode.RoundsAndReps, sheet.draft.mode)
+      assertEquals(0, sheet.draft.timeSec)
+      assertEquals(3, sheet.draft.rounds)
     }
 
   @Test
