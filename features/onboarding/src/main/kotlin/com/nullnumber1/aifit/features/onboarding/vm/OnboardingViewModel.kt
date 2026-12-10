@@ -179,7 +179,11 @@ class OnboardingViewModel(
           OnboardingStep.entries.firstOrNull { it.name == name }
         } ?: defaults.step,
       seed = (savedState.get<String>(KEY_SEED) ?: defaults.seed).limitFreeText(),
-      frequency = savedState.get<Int>(KEY_FREQUENCY) ?: defaults.frequency,
+      // A saved null is a cleared choice, not a missing value: it must not bring the stored one
+      // back.
+      frequency =
+        if (savedState.contains(KEY_FREQUENCY)) savedState.get<Int>(KEY_FREQUENCY)
+        else defaults.frequency,
       equipment = equipment,
       baseUrl = savedBaseUrl ?: defaults.baseUrl.limitFreeText(),
       // The field reason is derived, not saved: recompute it so a restored bad URL stays marked.

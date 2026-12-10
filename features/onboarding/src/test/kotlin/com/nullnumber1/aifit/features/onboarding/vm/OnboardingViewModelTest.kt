@@ -578,6 +578,21 @@ class OnboardingViewModelTest {
     }
 
   @Test
+  fun `a cleared frequency stays cleared after process death`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle().apply { set(KEY_FREQUENCY, null) }
+      val restored =
+        viewModel(
+          PreviewDeps(Profile("stored seed", 3)),
+          PreviewEquipment(mapOf(Equipment.Barbell to EquipmentStatus.Unverified)),
+          savedState = handle,
+        )
+      advanceUntilIdle()
+
+      assertEquals(null, restored.state.value.form.frequency)
+    }
+
+  @Test
   fun `the api key is never written to saved state`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle()
