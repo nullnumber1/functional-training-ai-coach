@@ -338,8 +338,19 @@ class WorkoutRunViewModel(
     if (status != null && !sameBlockAt(before, after, status.blockIndex)) timer.stop()
     // The metcon offer key is cleared only where a timer actually starts (startPause, timer edit,
     // restart): an unrelated plan edit must not bring back a result the owner already dismissed.
-    val previous = currentBlock.value ?: return
-    if (sameBlockAt(before, after, previous)) return
+    val previous = currentBlock.value
+    if (previous != null && !sameBlockAt(before, after, previous)) {
+      reanchor(before, after, completed, previous)
+    }
+  }
+
+  /** Moves the run off a block that moved or disappeared; see [reconcilePlan]. */
+  private fun reanchor(
+    before: List<Block>,
+    after: List<Block>,
+    completed: Set<Int>,
+    previous: Int,
+  ) {
     // An uncompleted block before the current one was removed: keep that same block at its new
     // index. Equal content can also exist elsewhere, and a completed block with the same identity
     // must never become current, so match only uncompleted positions and prefer the nearest one.
