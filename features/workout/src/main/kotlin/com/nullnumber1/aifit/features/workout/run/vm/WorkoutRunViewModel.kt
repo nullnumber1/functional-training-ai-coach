@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import kotlin.math.abs
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -592,19 +593,19 @@ class WorkoutRunViewModel(
     val alreadyOffered = savedState.get<Int>(KEY_METCON_OFFERED) == block || sheet != null
     if (finished == null || target == null || alreadyOffered) return
     val (planBlock, mode) = target
-    // A for_time result has no rounds to count, so show totalElapsed: the time the timer measured
-    // from the start of the run, including its initial countdown. A run that reached its cap shows
-    // the planned cap (work time) instead; every other mode keeps its fields untouched.
+    // A for_time result has no rounds to count, so prefill the work time the timer measured:
+    // totalElapsed minus the start countdown. A run that reached its cap prefills the planned cap;
+    // every other mode keeps its fields untouched.
     val timeSec =
       when {
         mode != MetconInputMode.Time -> 0
         finished.state.finishReason == FinishReason.TimeCap ->
           (planBlock.timer.timeCapSec ?: 0).coerceAtMost(MetconResultState.MAX_TIME_SEC)
         else ->
-          finished.state.totalElapsed.inWholeSeconds
-            .coerceAtMost(
-              MetconResultState.MAX_TIME_SEC.toLong(),
-            )
+          (finished.state.totalElapsed - TimerEngine.COUNTDOWN)
+            .coerceAtLeast(Duration.ZERO)
+            .inWholeSeconds
+            .coerceAtMost(MetconResultState.MAX_TIME_SEC.toLong())
             .toInt()
       }
     savedState[KEY_METCON_OFFERED] = block

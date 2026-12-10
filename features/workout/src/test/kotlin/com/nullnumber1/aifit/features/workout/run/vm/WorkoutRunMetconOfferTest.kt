@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.timer.FinishReason
+import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.log.MetconInputMode
 import com.nullnumber1.aifit.features.workout.log.MetconResultState
@@ -25,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -74,17 +76,9 @@ internal class WorkoutRunMetconOfferTest {
   @Test
   fun `finishing a for_time block early prefills the elapsed time`() =
     runTest(dispatcher) {
-      val timer = FakeTimer()
-      val vm = viewModelAt(FOR_TIME, timer)
-      timer.emit(
-        RunVmFixtures.status(FOR_TIME, TimerPhase.Work, elapsed = 83.seconds),
-      )
-      advanceUntilIdle()
+      // The engine reports totalElapsed from the run start: the countdown plus 83 s of work.
+      val sheet = finishForTimeEarlyAt(TimerEngine.COUNTDOWN + 83.seconds)
 
-      vm.finishEarly()
-      advanceUntilIdle()
-
-      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
       assertEquals(MetconInputMode.Time, sheet.draft.mode)
       assertEquals(600, sheet.draft.timeCapSec)
       assertEquals(83, sheet.draft.timeSec)
@@ -92,24 +86,33 @@ internal class WorkoutRunMetconOfferTest {
     }
 
   @Test
+  fun `finishing a for_time block just before its cap stays below the cap`() =
+    runTest(dispatcher) {
+      val sheet = finishForTimeEarlyAt(TimerEngine.COUNTDOWN + 595.seconds)
+
+      assertEquals(595, sheet.draft.timeSec)
+      assertFalse(sheet.draft.cappedOut)
+    }
+
+  @Test
+  fun `finishing a for_time block during the countdown offers no time`() =
+    runTest(dispatcher) {
+      val sheet = finishForTimeEarlyAt(4.seconds, TimerPhase.Countdown)
+
+      assertEquals(0, sheet.draft.timeSec)
+      assertFalse(sheet.draft.cappedOut)
+    }
+
+  @Test
   fun `a for_time result rounds elapsed time down`() =
     runTest(dispatcher) {
-      val timer = FakeTimer()
-      val vm = viewModelAt(FOR_TIME, timer)
-      timer.emit(
-        RunVmFixtures.status(FOR_TIME, TimerPhase.Work, elapsed = 83.seconds + 900.milliseconds),
-      )
-      advanceUntilIdle()
+      val sheet = finishForTimeEarlyAt(TimerEngine.COUNTDOWN + 83.seconds + 900.milliseconds)
 
-      vm.finishEarly()
-      advanceUntilIdle()
-
-      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
       assertEquals(83, sheet.draft.timeSec)
     }
 
   @Test
-  fun `a long for_time result clamps the elapsed time to the clock limit`() =
+  fun `a for_time finish under the longest legal cap stays within the clock limit`() =
     runTest(dispatcher) {
       val legalCapSec = WorkoutValidator.Limits().maxBlockSeconds
       val plan =
@@ -125,22 +128,11 @@ internal class WorkoutRunMetconOfferTest {
         )
       val record =
         RunVmFixtures.record(completedBlocks = (0 until FOR_TIME).toSet()).copy(plan = plan)
-      val timer = FakeTimer()
-      val vm = viewModelAt(FOR_TIME, timer, record)
-      // A legal cap plus the start countdown already puts totalElapsed past the display limit.
-      timer.emit(
-        RunVmFixtures.status(
-          FOR_TIME,
-          TimerPhase.Work,
-          elapsed = (MetconResultState.MAX_TIME_SEC + 1).seconds + 500.milliseconds,
-        ),
-      )
-      advanceUntilIdle()
+      // Half a second before the cap: the latest moment an early finish can happen.
+      val elapsed = TimerEngine.COUNTDOWN + legalCapSec.seconds - 500.milliseconds
 
-      vm.finishEarly()
-      advanceUntilIdle()
+      val sheet = finishForTimeEarlyAt(elapsed, record = record)
 
-      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
       assertEquals(MetconResultState.MAX_TIME_SEC, sheet.draft.timeSec)
       assertFalse(sheet.draft.cappedOut)
     }
@@ -150,12 +142,12 @@ internal class WorkoutRunMetconOfferTest {
     runTest(dispatcher) {
       val timer = FakeTimer()
       val vm = viewModelAt(FOR_TIME, timer)
-      // A TimeCap finish measures the cap plus the 10 s countdown, not just the cap.
+      // A TimeCap finish measures the cap plus the start countdown, not just the cap.
       timer.emit(
         RunVmFixtures.status(
           FOR_TIME,
           TimerPhase.Finished,
-          elapsed = 610.seconds,
+          elapsed = TimerEngine.COUNTDOWN + 600.seconds,
           finishReason = FinishReason.TimeCap,
         ),
       )
@@ -347,6 +339,22 @@ internal class WorkoutRunMetconOfferTest {
       advanceUntilIdle()
       assertNull(vm.sheet.value)
     }
+
+  private suspend fun TestScope.finishForTimeEarlyAt(
+    elapsed: Duration,
+    phase: TimerPhase = TimerPhase.Work,
+    record: WorkoutRecord = RunVmFixtures.record(completedBlocks = (0 until FOR_TIME).toSet()),
+  ): RunSheet.Metcon {
+    val timer = FakeTimer()
+    val vm = viewModelAt(FOR_TIME, timer, record)
+    timer.emit(RunVmFixtures.status(FOR_TIME, phase, elapsed = elapsed))
+    advanceUntilIdle()
+
+    vm.finishEarly()
+    advanceUntilIdle()
+
+    return assertIs<RunSheet.Metcon>(vm.sheet.value)
+  }
 
   private fun TestScope.viewModelAt(
     block: Int,

@@ -8,7 +8,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-private val COUNTDOWN = 10.seconds
 private val WARNING = 3.seconds
 
 /**
@@ -256,6 +255,12 @@ private constructor(
   }
 
   companion object {
+    /**
+     * Length of the countdown that opens every timed block. [TimerState.totalElapsed] includes it,
+     * so work time is `totalElapsed - COUNTDOWN`.
+     */
+    val COUNTDOWN: Duration = 10.seconds
+
     /** Whether [format] has a timer. Sets and Flow do not; rest between sets uses [forRest]. */
     fun supports(format: BlockFormat): Boolean =
       format != BlockFormat.Sets && format != BlockFormat.Flow
@@ -289,7 +294,7 @@ private class SegmentBuilder {
 private fun timedSegments(format: BlockFormat, spec: TimerSpec): List<Segment> {
   require(TimerEngine.supports(format)) { "$format has no timer" }
   val builder = SegmentBuilder()
-  builder.add(TimerPhase.Countdown, 0, COUNTDOWN)
+  builder.add(TimerPhase.Countdown, 0, TimerEngine.COUNTDOWN)
   when (format) {
     BlockFormat.Amrap ->
       builder.add(TimerPhase.Work, 1, requireSeconds(spec.durationSec, "durationSec", format))
