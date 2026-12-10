@@ -37,6 +37,18 @@ Each request carries your profile, equipment, the check-in and a layered history
 - An API key for an OpenAI-compatible endpoint.
 - About 250 MB of free space for the optional voice recognition model.
 
+## Download
+
+Prebuilt APKs are on the [Releases page](../../releases). Download `wod-coach-<version>.apk` together with the matching `.sha256` file.
+
+- Android 15 (API 35) or newer is required.
+- Android asks to allow installation from unknown sources when the APK is opened. Allow it for the browser or file manager used to install the app.
+- Verify the download before installing: put both files in the same folder and run `shasum -a 256 -c wod-coach-<version>.apk.sha256`, or `sha256sum -c wod-coach-<version>.apk.sha256` on Linux. The `.sha256` file contains the expected hash and the APK name.
+- Open Settings after the first launch and enter the AI endpoint, model and API key. Workouts are generated only after that.
+- Install updates over the existing app. Every release is signed with the same key, so uninstalling is not needed and the data stays.
+
+Builders can produce the same APK locally with `tools/release.sh <version>`; see `CHANGELOG.md` for release notes. The script needs the signing values in `WODCOACH_KEYSTORE`, `WODCOACH_KEYSTORE_PASSWORD`, `WODCOACH_KEY_ALIAS` and `WODCOACH_KEY_PASSWORD`, and publishes a draft only with `--publish`.
+
 ## Build
 
 ```bash

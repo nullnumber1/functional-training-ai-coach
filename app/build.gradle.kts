@@ -4,20 +4,43 @@ plugins {
   id("aifit.screenshot")
 }
 
+val releaseVersionName: String = providers.gradleProperty("VERSION_NAME").get()
+val releaseVersionCode: Int = providers.gradleProperty("VERSION_CODE").get().toInt()
+val releaseSigning =
+  ReleaseSigning.resolve(
+    readProperty = { providers.gradleProperty(it).orNull },
+    readEnvironment = { providers.environmentVariable(it).orNull },
+  )
+
 android {
   namespace = "com.nullnumber1.aifit"
   defaultConfig {
     applicationId = "com.nullnumber1.aifit"
-    versionCode = 1
-    versionName = "0.1.0"
+    versionCode = releaseVersionCode
+    versionName = releaseVersionName
     // sherpa-onnx ships four ABIs (17–33 MB each): keep arm64 devices and the x86_64 emulator.
     ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+  }
+  signingConfigs {
+    releaseSigning?.let { signing ->
+      create(ReleaseSigning.CONFIG_NAME) {
+        // Relative keystore paths are resolved from the repository root, like the release script.
+        storeFile = rootProject.file(signing.keystorePath)
+        storePassword = signing.storePassword
+        keyAlias = signing.keyAlias
+        keyPassword = signing.keyPassword
+      }
+    }
   }
   buildTypes {
     release {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      // No signing values means no config at all: the release APK is unsigned, never debug-signed.
+      ReleaseSigning.attachedConfigName(releaseSigning)?.let { name ->
+        signingConfig = signingConfigs.getByName(name)
+      }
     }
   }
 }
