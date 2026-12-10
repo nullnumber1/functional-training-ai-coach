@@ -142,6 +142,15 @@ class DataStoreSettingsRepositoryTest {
   }
 
   @Test
+  fun `AI endpoint accepts an uppercase https scheme and stores it lowercase`() = runTest {
+    val repository = newRepository().first
+
+    repository.setAiEndpoint("  HTTPS://synthetic.example/v1/  ", "synthetic-model")
+
+    assertEquals("https://synthetic.example/v1/", repository.ai.first().baseUrl)
+  }
+
+  @Test
   fun `token budget accepts both boundaries`() = runTest {
     val repository = newRepository().first
     repository.setTokenBudget(2_000)

@@ -44,6 +44,8 @@ internal class OfflineDictation(
   private var startedAt = 0L
   private var samples = FloatArray(INITIAL_CAPACITY)
   private var sampleCount = 0
+  // True once stop or cancel was requested, so the reader drains its last chunk and exits.
+  private var stopRequested = false
 
   init {
     scope.launch {
@@ -88,6 +90,7 @@ internal class OfflineDictation(
       capture = active
       startedAt = clock()
       sampleCount = 0
+      stopRequested = false
       mutableState.value = DictationState.Recording(0)
       recordJob = scope.launch { record(active, token) }
       tickJob = scope.launch { tick(active, token) }
@@ -104,31 +107,51 @@ internal class OfflineDictation(
     }
   }
 
-  /** Caller holds [lock] and has checked that [token] is still the active session. */
+  /**
+   * Caller holds [lock] and has checked that [token] is still the active session. The reader keeps
+   * ownership of the microphone until its blocked read returns; the recognition job then drains the
+   * last chunks and releases the device, so stopping never truncates a short phrase.
+   */
   private fun stopLocked(token: Int) {
-    val recorded = drainLocked()
-    closeCaptureLocked()
-    recordJob?.cancel()
+    stopRequested = true
+    capture?.stopRecording()
     tickJob?.cancel()
-    recordJob = null
     tickJob = null
+    val reader = recordJob
+    recordJob = null
     mutableState.value = DictationState.Recognizing
-    recognitionJob = scope.launch(recognitionDispatcher) { recognize(recorded, token) }
+    recognitionJob =
+      scope.launch(recognitionDispatcher) {
+        reader?.join()
+        val recorded =
+          synchronized(lock) {
+            if (token != generation) FloatArray(0) else drainLocked()
+          }
+        val active =
+          synchronized(lock) {
+            val current = capture
+            capture = null
+            current
+          }
+        active?.release()
+        recognize(recorded, token)
+      }
   }
 
   override fun cancel() {
     synchronized(lock) {
       generation++
-      closeCaptureLocked()
+      stopRequested = true
+      capture?.stopRecording()
       recordJob?.cancel()
       tickJob?.cancel()
       recognitionJob?.cancel()
-      recordJob = null
       tickJob = null
       recognitionJob = null
       sampleCount = 0
       samples = FloatArray(INITIAL_CAPACITY)
       mutableState.value = DictationState.Idle
+      releaseCaptureAfterReadLocked()
     }
   }
 
@@ -161,7 +184,8 @@ internal class OfflineDictation(
                 true
               } else {
                 appendLocked(chunk)
-                false
+                // After stop, queued chunks are the end of the phrase; drain them all.
+                stopRequested && chunk.isEmpty()
               }
             }
         }
@@ -173,12 +197,12 @@ internal class OfflineDictation(
   private fun failMicrophone(token: Int) {
     synchronized(lock) {
       if (token != generation || mutableState.value !is DictationState.Recording) return
-      closeCaptureLocked()
-      recordJob?.cancel()
+      stopRequested = true
+      capture?.stopRecording()
       tickJob?.cancel()
-      recordJob = null
       tickJob = null
       mutableState.value = DictationState.Failed(DictationFailure.Microphone)
+      releaseCaptureAfterReadLocked()
     }
   }
 
@@ -287,9 +311,16 @@ internal class OfflineDictation(
     return recorded
   }
 
-  private fun closeCaptureLocked() {
-    capture?.close()
+  /** Caller holds [lock]. The device is freed after the reader's blocking call has returned. */
+  private fun releaseCaptureAfterReadLocked() {
+    val active = capture ?: return
+    val reader = recordJob
     capture = null
+    recordJob = null
+    scope.launch {
+      reader?.join()
+      active.release()
+    }
   }
 
   /** Caller holds [recognizerLock] and no recognition is using the recognizer. */

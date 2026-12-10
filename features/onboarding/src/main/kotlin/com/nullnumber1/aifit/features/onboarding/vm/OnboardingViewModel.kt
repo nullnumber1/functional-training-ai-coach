@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.data.settings.normalizeAiBaseUrl
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -20,6 +21,7 @@ import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -28,9 +30,11 @@ import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingReducer
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
+import com.nullnumber1.aifit.features.onboarding.validateBaseUrlUi
 import java.time.ZoneId
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +86,7 @@ class OnboardingViewModel(
   zone: ZoneId,
   private val dictation: Dictation? = null,
   private val speechModels: SpeechModelManager? = null,
+  private val appScope: CoroutineScope = SpeechDownloads.appScope,
 ) : ViewModel() {
 
   private val mutableState = MutableStateFlow(OnboardingVmUiState())
@@ -209,8 +214,17 @@ class OnboardingViewModel(
   fun finish() {
     val current = mutableState.value
     if (current.loading || saving) return
-    if (current.form.seed.isBlank() || current.form.frequency == null) return
     val form = current.form
+    // Validate before any write: a bad endpoint must not leave a saved profile and inventory.
+    // The Coach field carries the reason, so a storage failure stays the only generic saveError.
+    val savesEndpoint = form.baseUrl.isNotBlank() && form.model.isNotBlank()
+    val urlError = if (savesEndpoint) validateBaseUrlUi(form.baseUrl) else null
+    if (form.seed.isBlank() || form.frequency == null || urlError != null) {
+      if (urlError != null) {
+        mutableState.update { it.copy(form = it.form.copy(baseUrlError = urlError)) }
+      }
+      return
+    }
     saving = true
     mutableState.update { it.copy(form = it.form.copy(saving = true), saveError = false) }
     viewModelScope.launch {
@@ -219,7 +233,7 @@ class OnboardingViewModel(
         // Bodyweight is implied (DefaultInventory); the repository rejects it.
         equipment.replaceAll(form.equipment - Equipment.Bodyweight)
         if (form.baseUrl.isNotBlank() && form.model.isNotBlank()) {
-          settings.setAiEndpoint(form.baseUrl.trim(), form.model.trim())
+          settings.setAiEndpoint(normalizeAiBaseUrl(form.baseUrl), form.model.trim())
         }
         if (form.apiKey.isNotBlank()) {
           settings.setApiKey(form.apiKey.trim())
@@ -256,7 +270,7 @@ class OnboardingViewModel(
   fun downloadModel() {
     val models = speechModels ?: return
     mutableState.update { it.copy(modelDownloadDialog = false) }
-    viewModelScope.launch { models.download() }
+    SpeechDownloads.start(models, appScope)
   }
 
   /** Declines the download: the dialog closes and no job is started. */

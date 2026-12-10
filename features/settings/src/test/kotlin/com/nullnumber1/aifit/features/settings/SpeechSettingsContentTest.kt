@@ -91,6 +91,17 @@ class SpeechSettingsContentTest {
     )
   }
 
+  @Test
+  fun `failed state offers deletion with confirmation`() {
+    val events = mutableListOf<String>()
+    setContent(SpeechModelUi.Failed(SpeechFailureUi.Storage, archive), events)
+
+    compose.onNodeWithText("Not enough space on the phone").assertExists()
+    compose.onNodeWithTag(SettingsTags.SPEECH_DELETE).performClick()
+    assertEquals(listOf("delete"), events)
+    compose.onNodeWithText("Delete the speech model?").assertExists()
+  }
+
   private fun downloadLabel(): String =
     ApplicationProvider.getApplicationContext<Context>()
       .getString(CoreUiR.string.speech_model_download)

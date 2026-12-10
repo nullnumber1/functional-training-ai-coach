@@ -367,6 +367,24 @@ class DownloadingSpeechModelManagerTest {
     }
 
   @Test
+  fun `storage failure removes the temporary directory`() =
+    runTest(dispatcher()) {
+      val f = fixture("a.bin" to ByteArray(4096))
+      assertTrue(temporaryDir(f).mkdirs())
+      // A directory at the part path makes opening the output stream fail with a storage error.
+      assertTrue(part(f, "a.bin").mkdirs())
+      val manager = manager(f, fileEngine(f))
+
+      manager.download()
+
+      assertEquals(
+        SpeechModelState.Failed(SpeechModelFailure.Storage, f.model.totalBytes),
+        manager.state.value,
+      )
+      assertFalse(temporaryDir(f).exists())
+    }
+
+  @Test
   fun `unexpected install error is a storage failure and a retry recovers`() =
     runTest(dispatcher()) {
       val f = fixture("a.bin" to ByteArray(16))

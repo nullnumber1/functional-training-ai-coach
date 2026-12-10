@@ -28,7 +28,7 @@ object WidgetStateMapper {
     val days =
       lastCompleted?.completedAt?.let { completedAt ->
         val completedDate = completedAt.toJavaInstant().atZone(zone).toLocalDate()
-        ChronoUnit.DAYS.between(completedDate, today).toInt()
+        ChronoUnit.DAYS.between(completedDate, today).toInt().coerceAtLeast(0)
       }
     return WidgetState.NoNext(days)
   }

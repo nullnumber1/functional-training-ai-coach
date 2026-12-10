@@ -14,7 +14,9 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelFailure
+import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.summary.BlockSummary
@@ -565,6 +567,44 @@ class SummaryViewModelTest {
       viewModel.downloadModel()
       appDispatcher.scheduler.advanceUntilIdle()
       assertEquals(2, speechModels.downloads)
+    }
+
+  @Test
+  fun `download started from summary can be cancelled from settings`() =
+    runTest(dispatcher) {
+      var cancelled = false
+      val models =
+        object : SpeechModelManager by FakeSpeechModels() {
+          override suspend fun download() {
+            try {
+              CompletableDeferred<Unit>().await()
+            } finally {
+              cancelled = true
+            }
+          }
+        }
+      val viewModel =
+        SummaryViewModel(
+          inProgress().id,
+          FakeWorkouts(inProgress()),
+          journal(mutableListOf()),
+          FixedClock(COMPLETED_AT),
+          ZoneId.of("UTC"),
+          SavedStateHandle(),
+          appScope,
+          FakeDictation(),
+          models,
+        )
+      advanceUntilIdle()
+
+      viewModel.downloadModel()
+      appDispatcher.scheduler.advanceUntilIdle()
+      assertFalse(cancelled)
+
+      // Settings owns the same controller, so its cancel reaches the summary's job.
+      SpeechDownloads.cancel(models)
+      appDispatcher.scheduler.advanceUntilIdle()
+      assertTrue(cancelled)
     }
 
   @Test

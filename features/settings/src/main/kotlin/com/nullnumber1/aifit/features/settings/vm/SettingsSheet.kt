@@ -1,13 +1,13 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
+import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import com.nullnumber1.aifit.features.settings.PaletteUi
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
-import com.nullnumber1.aifit.features.settings.sheet.BaseUrlError
-import com.nullnumber1.aifit.features.settings.sheet.validateBaseUrl
 
 /** The secondary choice currently open over the settings screen (F14). */
 enum class SettingsSheet {
@@ -88,7 +88,7 @@ sealed interface SettingsEvent {
   data object ImportDismiss : SettingsEvent
 }
 
-/** Public form of the #83 check: the internal validator type cannot leak from the ViewModel. */
+/** Public form of the shared base URL check: the domain error cannot leak from the ViewModel. */
 enum class BaseUrlErrorUi {
   Empty,
   NotHttps,
@@ -96,14 +96,14 @@ enum class BaseUrlErrorUi {
 }
 
 internal fun validateBaseUrlUi(value: String): BaseUrlErrorUi? =
-  when (validateBaseUrl(value)) {
+  when (validateAiBaseUrl(value)) {
     null -> null
-    BaseUrlError.Empty -> BaseUrlErrorUi.Empty
-    BaseUrlError.NotHttps -> BaseUrlErrorUi.NotHttps
-    BaseUrlError.Malformed -> BaseUrlErrorUi.Malformed
+    AiBaseUrlError.Empty -> BaseUrlErrorUi.Empty
+    AiBaseUrlError.NotHttps -> BaseUrlErrorUi.NotHttps
+    AiBaseUrlError.Malformed -> BaseUrlErrorUi.Malformed
   }
 
-/** Binds the pure base URL check from #83 to the sheet's error strings. */
+/** Binds the shared base URL check to the sheet's error strings. */
 internal fun BaseUrlErrorUi.labelRes(): Int =
   when (this) {
     BaseUrlErrorUi.Empty -> R.string.settings_sheet_base_url_error_empty

@@ -21,7 +21,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -71,12 +73,19 @@ private class FakeCapture(
   var closes = 0
     private set
 
+  var stops = 0
+    private set
+
   override fun read(): FloatArray? {
     readFailure?.let { throw it }
     return remaining.removeFirstOrNull()
   }
 
-  override fun close() {
+  override fun stopRecording() {
+    stops++
+  }
+
+  override fun release() {
     closes++
   }
 }
@@ -233,6 +242,79 @@ class OfflineDictationTest {
     }
 
   @Test
+  fun `short phrase is recognized before a full buffer is read`() =
+    runTest(StandardTestDispatcher()) {
+      val recognizer = FakeRecognizer("Присед")
+      val h = harness(recognizer = recognizer, chunks = listOf(floatArrayOf(0.1f, 0.2f)))
+
+      // Stop before the reader coroutine runs: the pending chunk is the whole recording.
+      h.dictation.start()
+      h.dictation.stop()
+      runCurrent()
+
+      assertEquals(Recognized("Присед"), h.dictation.state.value)
+      assertContentEquals(floatArrayOf(0.1f, 0.2f), recognizer.samples)
+    }
+
+  @Test
+  fun `microphone is released only after a blocked read returns`() =
+    runTest(StandardTestDispatcher()) {
+      val entered = CountDownLatch(1)
+      val resume = CountDownLatch(1)
+      val released = CountDownLatch(1)
+      val recognized = CountDownLatch(1)
+      val delivered = AtomicBoolean(false)
+      val reading = AtomicBoolean(false)
+      var releasedWhileReading = false
+      val audio =
+        object : AudioSource {
+          override fun open(): AudioCapture =
+            object : AudioCapture {
+              override fun read(): FloatArray? {
+                if (!delivered.compareAndSet(false, true)) return null
+                reading.set(true)
+                entered.countDown()
+                resume.await()
+                reading.set(false)
+                return floatArrayOf(0.1f)
+              }
+
+              override fun stopRecording() {
+                resume.countDown()
+              }
+
+              override fun release() {
+                releasedWhileReading = reading.get()
+                released.countDown()
+              }
+            }
+        }
+      val dictation =
+        OfflineDictation(
+          models = FakeModels(Ready(1L)),
+          audio = audio,
+          recognizerFactory = { FakeRecognizer("ok") },
+          modelDir = MODEL_DIR,
+          scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+          clock = { testScheduler.currentTime },
+          recognitionDispatcher = Dispatchers.Default,
+        )
+      backgroundScope.launch(Dispatchers.Default) {
+        dictation.state.first { it is Recognized }
+        recognized.countDown()
+      }
+
+      dictation.start()
+      assertTrue(entered.await(WAIT_SECONDS, SECONDS))
+      dictation.stop()
+      assertTrue(released.await(WAIT_SECONDS, SECONDS))
+      assertTrue(recognized.await(WAIT_SECONDS, SECONDS))
+
+      assertFalse(releasedWhileReading)
+      assertEquals(Recognized("ok"), dictation.state.value)
+    }
+
+  @Test
   fun `blank recognition fails with no speech`() =
     runTest(StandardTestDispatcher()) {
       val h = harness(recognizer = FakeRecognizer(" "))
@@ -320,6 +402,7 @@ class OfflineDictationTest {
       h.dictation.start()
       h.dictation.stop()
       assertEquals(Recognizing, h.dictation.state.value)
+      runCurrent()
       assertTrue(recognizer.entered.await(WAIT_SECONDS, SECONDS))
 
       h.dictation.cancel()
@@ -390,6 +473,7 @@ class OfflineDictationTest {
         )
       dictation.start()
       dictation.stop()
+      runCurrent()
       assertTrue(entered.await(WAIT_SECONDS, SECONDS))
       val cancelled = CountDownLatch(1)
       try {

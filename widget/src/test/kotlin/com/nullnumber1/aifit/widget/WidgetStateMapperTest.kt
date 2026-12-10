@@ -58,6 +58,13 @@ class WidgetStateMapperTest {
   }
 
   @Test
+  fun `a completion in the future never reports a negative day count`() {
+    val future = record(completedAt = "2026-12-07T08:00:00Z")
+
+    assertEquals(WidgetState.NoNext(0), WidgetStateMapper.map(null, future, today(), utc))
+  }
+
+  @Test
   fun `no next workout and no history has no day count`() {
     assertEquals(WidgetState.NoNext(null), WidgetStateMapper.map(null, null, today(), utc))
   }

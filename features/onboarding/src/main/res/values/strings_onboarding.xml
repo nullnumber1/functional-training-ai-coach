@@ -20,6 +20,9 @@
   <string name="onboarding_equipment_status_unverified">Not checked</string>
 
   <string name="onboarding_coach_base_url">Base URL</string>
+  <string name="onboarding_coach_base_url_error_empty">Enter a base URL</string>
+  <string name="onboarding_coach_base_url_error_https">Use an https address</string>
+  <string name="onboarding_coach_base_url_error_malformed">Enter a valid address with a host</string>
   <string name="onboarding_coach_model">Model</string>
   <string name="onboarding_coach_api_key">API key</string>
   <string name="onboarding_coach_test_connection">Test connection</string>
