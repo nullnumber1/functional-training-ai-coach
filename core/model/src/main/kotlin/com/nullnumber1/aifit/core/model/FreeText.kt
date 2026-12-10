@@ -1,6 +1,6 @@
 package com.nullnumber1.aifit.core.model
 
-/** Shared cap on every free-text field kept in SavedStateHandle (issue #541). */
+/** Shared cap on every free-text field kept in SavedStateHandle (issue #14). */
 const val FREE_TEXT_MAX_LENGTH = 2_000
 
 /**
