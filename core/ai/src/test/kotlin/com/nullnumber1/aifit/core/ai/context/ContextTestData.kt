@@ -67,8 +67,8 @@ internal fun record(
     completedBlocks,
   )
 
-internal fun emptySummary(): HistorySummary =
-  HistorySummary(0, emptyList(), emptyList(), emptyList(), emptyList())
+internal fun emptySummary(daysSinceLastWorkout: Int? = null): HistorySummary =
+  HistorySummary(0, daysSinceLastWorkout, emptyList(), emptyList(), emptyList(), emptyList())
 
 internal fun input(
   workouts: List<WorkoutRecord> = emptyList(),
@@ -82,6 +82,7 @@ internal fun input(
       Equipment.Barbell to EquipmentStatus.Available,
       Equipment.Rower to EquipmentStatus.Missing,
     ),
+  summary: HistorySummary = emptySummary(),
 ): CoachContextInput =
   CoachContextInput(
     seed,
@@ -89,7 +90,7 @@ internal fun input(
     equipment,
     catalog,
     workouts,
-    emptySummary(),
+    summary,
     journal,
     testZone,
     budget,

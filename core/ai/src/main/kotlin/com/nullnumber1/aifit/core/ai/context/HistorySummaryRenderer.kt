@@ -10,6 +10,7 @@ import kotlinx.serialization.serializer
 object HistorySummaryRenderer {
   fun render(summary: HistorySummary): String = buildList {
     add("Completed workouts: ${summary.completedCount}")
+    add("Days since last workout: ${summary.daysSinceLastWorkout ?: "never"}")
     summary.exercises.forEach { stats ->
       val last = stats.last
       add(

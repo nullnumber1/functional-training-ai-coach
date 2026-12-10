@@ -34,7 +34,7 @@ private fun summary(
   exercises: List<ExerciseStats> = emptyList(),
   attendance: List<WeeklyAttendance> = emptyList(),
   metcons: List<MetconHistory> = emptyList(),
-) = HistorySummary(10, exercises, emptyList(), attendance, metcons)
+) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons)
 
 private fun liftSummary(vararg stats: ExerciseStats) = summary(exercises = stats.toList())
 

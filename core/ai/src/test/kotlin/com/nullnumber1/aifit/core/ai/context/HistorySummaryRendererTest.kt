@@ -17,8 +17,27 @@ import kotlin.test.assertEquals
 
 class HistorySummaryRendererTest {
   @Test
-  fun `empty summary has only the completed count`() {
-    assertEquals("Completed workouts: 0", HistorySummaryRenderer.render(emptySummary()))
+  fun `empty summary has the completed count and no last workout`() {
+    assertEquals(
+      "Completed workouts: 0\nDays since last workout: never",
+      HistorySummaryRenderer.render(emptySummary()),
+    )
+  }
+
+  @Test
+  fun `days since last workout is the second line with the number`() {
+    val lines = HistorySummaryRenderer.render(summaryWithAllLayers()).lines()
+
+    assertEquals("Completed workouts: 3", lines[0])
+    assertEquals("Days since last workout: 45", lines[1])
+  }
+
+  @Test
+  fun `days since last workout renders never when nothing was completed`() {
+    val lines = HistorySummaryRenderer.render(emptySummary()).lines()
+
+    assertEquals("Completed workouts: 0", lines[0])
+    assertEquals("Days since last workout: never", lines[1])
   }
 
   @Test
@@ -26,6 +45,7 @@ class HistorySummaryRendererTest {
     val expected =
       listOf(
           "Completed workouts: 3",
+          "Days since last workout: 45",
           "squat: last 2026-12-01 top 60 vol 900 reps 15; best 65 on 2026-11-20; trend up",
           "hinge: last 2026-11-28 top - vol 0 reps 0; best - on -; trend -",
           "squat: 5 days ago",
@@ -42,6 +62,7 @@ class HistorySummaryRendererTest {
 private fun summaryWithAllLayers(): HistorySummary =
   HistorySummary(
     completedCount = 3,
+    daysSinceLastWorkout = 45,
     exercises =
       listOf(
         ExerciseStats(

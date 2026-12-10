@@ -345,7 +345,7 @@ class GenerateWorkoutTest {
     assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
     assertEquals(plan(), env.saved.single().plan)
     assertEquals(checkin, env.saved.single().checkin)
-    assertEquals(3, env.saved.single().promptVersion)
+    assertEquals(4, env.saved.single().promptVersion)
     assertEquals(PromptVersion.CURRENT, env.saved.single().promptVersion)
     assertEquals(Instant.fromEpochMilliseconds(fixedClock.millis()), env.saved.single().at)
     assertEquals(Int.MAX_VALUE, env.workouts.recentLimit)
