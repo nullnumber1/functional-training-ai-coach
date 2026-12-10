@@ -17,7 +17,7 @@ android {
 }
 
 baselineProfile {
-  // The fleet has no emulator: profiles are generated on a connected physical device.
+  // Profiles are generated on a connected physical device.
   useConnectedDevices = true
 }
 

@@ -6,6 +6,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +66,11 @@ private val WORKOUT_STATUSES =
   )
 private val DETAIL_SECTIONS = listOf("Blocks", "Блоки")
 private val SEARCH_HINTS = listOf("Search exercises", "Поиск упражнений")
+private val SEARCH_RESULT_TITLES = listOf("Squat", "Приседания")
+private val START_TEXT =
+  Pattern.compile(
+    ".*(?:" + (SEED_HINTS + TODAY_LABELS).joinToString("|") { Pattern.quote(it) } + ").*",
+  )
 
 /** Returns the first matching label, waiting for the screen to settle without a fixed sleep. */
 private fun awaitLabel(device: UiDevice, labels: List<String>): UiObject2 =
@@ -84,7 +90,10 @@ private fun clickLabel(device: UiDevice, labels: List<String>) {
 
 private fun completeOnboardingIfShown(device: UiDevice) {
   // The pre-filled seed and the default inventory make every step valid without an AI provider.
-  if (SEED_HINTS.none { device.findObject(By.textContains(it)) != null }) return
+  val firstScreen =
+    device.wait(Until.findObject(By.text(START_TEXT)), UI_TIMEOUT_MS)
+      ?: error("Neither onboarding nor Today was shown after the cold launch")
+  if (firstScreen.text in TODAY_LABELS) return
   clickLabel(device, NEXT_LABELS)
   clickLabel(device, FREQUENCY_TWO)
   clickLabel(device, NEXT_LABELS)
@@ -105,5 +114,7 @@ private fun openHistoryAndDetail(device: UiDevice) {
 private fun searchExercises(device: UiDevice) {
   clickLabel(device, EXERCISES_LABELS)
   awaitLabel(device, SEARCH_HINTS).text = SEARCH_QUERY
-  awaitContaining(device, listOf("Squat"))
+  checkNotNull(awaitContaining(device, SEARCH_RESULT_TITLES)) {
+    "Search for $SEARCH_QUERY produced no visible exercise"
+  }
 }
