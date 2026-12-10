@@ -93,11 +93,15 @@ class SettingsContentScreenshotTest {
   }
 }
 
+private const val GENERIC_SEED =
+  "I want to build full-body strength and endurance. I have some strength training experience " +
+    "and can use basic gym equipment. I can train three times a week."
+
 private val longSeed =
   previewSettingsUiState.copy(
     baseUrl = "https://coach.example.com/api/v1/assistant/coach",
     model = "gemini-2-5-pro-preview-with-a-long-model-name",
-    seedPreview = "Former CrossFit athlete, I know the technique and I train three times a week",
+    seedPreview = GENERIC_SEED,
   )
 
 private val notConfigured =

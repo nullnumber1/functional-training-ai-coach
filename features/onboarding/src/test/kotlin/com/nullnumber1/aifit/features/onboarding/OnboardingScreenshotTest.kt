@@ -436,7 +436,7 @@ class OnboardingScreenshotTest {
   ) =
     OnboardingUiState(
       step = step,
-      seed = "Former CrossFit athlete, goals: endurance and strength.",
+      seed = label(R.string.onboarding_seed_default),
       frequency = 2,
       equipment = Equipment.entries.associateWith { EquipmentStatus.Unverified },
       baseUrl = if (configured) "https://provider.invalid/v1" else "",

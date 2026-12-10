@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 private const val LONG_SEED =
-  "Former CrossFit athlete, I know the technique and I train three times a week"
+  "I have some strength training experience and can train three times a week"
 private const val SHORT_SEED = "45 minutes"
 private const val UNBREAKABLE_TAIL = "Short words here today averyveryverylongwordthatdoesnotfit"
 
