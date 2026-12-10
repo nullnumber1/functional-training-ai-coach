@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-  <!-- The seed mirrors requirements F1; "1-3" keeps its hyphen like the English source. -->
-  <string name="onboarding_seed_default" tools:ignore="TypographyDashes">Бывший CrossFit-атлет, техника знакома. Около шести месяцев без тренировок, полгода назад пробежал полумарафон без подготовки. Цель — выносливость, функциональная сила всего тела, гибкость. Внешний вид второстепенен, худеть не нужно. Тренируюсь 1-3 раза в неделю, нерегулярно. Занимаюсь в DDX Fitness.</string>
+<resources>
+  <!-- Generic example profile for the pre-filled, editable seed (F1). -->
+  <string name="onboarding_seed_default">Развивать силу всего тела и выносливость. Опыт силовых тренировок есть, базовое оборудование в зале доступно. Три тренировки в неделю.</string>
   <string name="onboarding_seed_hint">Цели, опыт и ограничения</string>
   <string name="onboarding_no_microphone">Нет доступа к микрофону</string>
   <string name="onboarding_no_speech">Речь не распознана</string>
