@@ -453,6 +453,16 @@ internal fun SpeechSection(
             leading = AppIcons.Mic,
             supporting = stringResource(speech.reason.labelRes()),
             onClick = onDownload,
+            trailing = {
+              TextButton(
+                onClick = onDelete,
+                modifier =
+                  Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+                    .testTag(SettingsTags.SPEECH_DELETE),
+              ) {
+                Text(stringResource(R.string.settings_speech_delete))
+              }
+            },
           )
       }
     }

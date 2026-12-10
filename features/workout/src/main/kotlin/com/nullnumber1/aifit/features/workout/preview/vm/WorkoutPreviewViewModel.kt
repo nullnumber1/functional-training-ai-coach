@@ -19,6 +19,7 @@ import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -384,7 +385,7 @@ class WorkoutPreviewViewModel(
     progress.update { it.copy(modelDownloadDialog = false) }
     downloadRequested = true
     // The download outlives this screen: it is tied to the app, not to the preview.
-    appScope.launch { speechModels.download() }
+    SpeechDownloads.start(speechModels, appScope)
   }
 
   private fun dismissModelDownload() {

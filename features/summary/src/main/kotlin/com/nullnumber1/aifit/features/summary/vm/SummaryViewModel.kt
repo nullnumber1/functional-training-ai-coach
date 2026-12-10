@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -148,7 +149,7 @@ class SummaryViewModel(
   fun downloadModel() {
     updateReady { it.copy(modelDownloadDialog = false) }
     downloadRequested = true
-    appScope.launch { speechModels.download() }
+    SpeechDownloads.start(speechModels, appScope)
   }
 
   fun dismissModelDownload() {

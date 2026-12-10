@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -31,6 +32,7 @@ import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
 import java.time.ZoneId
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +84,7 @@ class OnboardingViewModel(
   zone: ZoneId,
   private val dictation: Dictation? = null,
   private val speechModels: SpeechModelManager? = null,
+  private val appScope: CoroutineScope = SpeechDownloads.appScope,
 ) : ViewModel() {
 
   private val mutableState = MutableStateFlow(OnboardingVmUiState())
@@ -256,7 +259,7 @@ class OnboardingViewModel(
   fun downloadModel() {
     val models = speechModels ?: return
     mutableState.update { it.copy(modelDownloadDialog = false) }
-    viewModelScope.launch { models.download() }
+    SpeechDownloads.start(models, appScope)
   }
 
   /** Declines the download: the dialog closes and no job is started. */
