@@ -377,7 +377,6 @@ internal fun AppNavHost(
                               zone = graph.zone(),
                               dictation = graph.dictation,
                               speechModels = graph.speechModels,
-                              savedState = createSavedStateHandle(),
                             )
                           }
                         },
@@ -453,7 +452,6 @@ internal fun AppNavHost(
                               appScope = graph.applicationScope,
                               dictation = graph.dictation,
                               speechModels = graph.speechModels,
-                              savedState = createSavedStateHandle(),
                             )
                           }
                         },

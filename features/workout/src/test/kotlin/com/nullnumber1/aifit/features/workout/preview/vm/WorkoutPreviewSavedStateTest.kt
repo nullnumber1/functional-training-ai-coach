@@ -9,6 +9,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,44 @@ class WorkoutPreviewSavedStateTest {
         assertEquals("less pressing", (awaitItem() as PreviewUiState.Content).feedback)
         cancelAndIgnoreRemainingEvents()
       }
+    }
+
+  @Test
+  fun `a picker replacing an item keeps its intent after process death`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val first = viewModel(handle)
+      advanceUntilIdle()
+      first.onSheetEvent(PreviewSheetEvent.OpenItem(0, 0))
+      advanceUntilIdle()
+      first.onSheetEvent(PreviewSheetEvent.OpenPickerFromItem)
+      advanceUntilIdle()
+      val original = first.sheet.value as? PreviewSheet.ExercisePicker
+      assertNotNull(original)
+      assertNotNull(original.draft)
+      val restoredHandle = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+
+      val second = viewModel(restoredHandle)
+      advanceUntilIdle()
+
+      val restored = second.sheet.value as? PreviewSheet.ExercisePicker
+      assertNotNull(restored)
+      assertEquals(0, restored.block)
+      assertEquals(0, restored.item)
+      assertNotNull(restored.draft)
+      assertEquals(original.draft, restored.draft)
+    }
+
+  @Test
+  fun `a stale sheet descriptor survives a failed restore`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle().apply { set(KEY_SHEET, "ITEM:9:0") }
+
+      val viewModel = viewModel(handle)
+      advanceUntilIdle()
+
+      assertNull(viewModel.sheet.value)
+      assertEquals("ITEM:9:0", handle.get<String>(KEY_SHEET))
     }
 
   @Test

@@ -589,7 +589,10 @@ class OnboardingViewModelTest {
       viewModel.onEvent(OnboardingEvent.ApiKey("synthetic-key"))
 
       assertEquals("synthetic-key", viewModel.state.value.form.apiKey)
-      assertFalse("apiKey" in handle.keys())
+      assertEquals(
+        setOf(KEY_STEP, KEY_SEED, KEY_FREQUENCY, KEY_EQUIPMENT, KEY_BASE_URL, KEY_MODEL),
+        handle.keys(),
+      )
     }
 
   @Test

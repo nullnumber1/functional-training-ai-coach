@@ -43,6 +43,7 @@ import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.Technique
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.TimerEdit
 import com.nullnumber1.aifit.features.workout.technique.techniqueOf
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -176,8 +177,20 @@ class WorkoutPreviewViewModel(
     if (storedFeedback != null && storedFeedback != progress.value.feedback) {
       savedState[KEY_FEEDBACK] = progress.value.feedback
     }
-    viewModelScope.launch { mutableSheet.collect { savedState[KEY_SHEET] = encodeSheet(it) } }
-    if (savedSheet != null) viewModelScope.launch { restoreSheet(savedSheet) }
+    val restoreResolved = AtomicBoolean(savedSheet == null)
+    viewModelScope.launch {
+      mutableSheet.collect { sheet ->
+        if (restoreResolved.get()) savedState[KEY_SHEET] = encodeSheet(sheet)
+      }
+    }
+    if (savedSheet != null) {
+      viewModelScope.launch {
+        restoreSheet(savedSheet)
+        restoreResolved.set(true)
+        // A failed restore keeps its descriptor: another process death may retry with a newer plan.
+        mutableSheet.value?.let { savedState[KEY_SHEET] = encodeSheet(it) }
+      }
+    }
     // A plan replaced outside this screen can invalidate the indices a sheet was opened for.
     viewModelScope.launch {
       workouts.observe(workoutId).collect { record ->
@@ -582,13 +595,29 @@ class WorkoutPreviewViewModel(
 
   private suspend fun restoreSheet(encoded: String) {
     val parts = encoded.split(':')
-    val block = parts.getOrNull(1)?.toIntOrNull() ?: return
-    val item = parts.getOrNull(2)?.toIntOrNull()
-    when (parts[0]) {
-      "ITEM" -> item?.let { openItem(block, it) }
-      "TECHNIQUE" -> item?.let { openTechnique(block, it) }
-      "TIMER" -> openTimer(block)
-      "PICKER" -> openPicker(block, draft = null, item = item?.takeIf { it >= 0 })
+    val block = parts.getOrNull(1)?.toIntOrNull()
+    if (block != null) {
+      val item = parts.getOrNull(2)?.toIntOrNull()
+      when (parts[0]) {
+        "ITEM" -> item?.let { openItem(block, it) }
+        "TECHNIQUE" -> item?.let { openTechnique(block, it) }
+        "TIMER" -> openTimer(block)
+        "PICKER" -> restorePicker(block, item)
+      }
+    }
+  }
+
+  /** A picker from an item sheet replaces that item's exercise, so its draft must be rebuilt. */
+  private suspend fun restorePicker(block: Int, item: Int?) {
+    if (item == null || item < 0) {
+      openPicker(block, draft = null, item = null)
+      return
+    }
+    val source =
+      workouts.observe(workoutId).first()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)
+    val info = source?.exerciseId?.let { exerciseInfo(it) }
+    if (source != null) {
+      openPicker(block, itemEditDraft(source, info?.first.orEmpty(), info?.second), item)
     }
   }
 
