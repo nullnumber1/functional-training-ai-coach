@@ -27,6 +27,7 @@
   <string name="preview_error_rejected">The provider rejected the request</string>
   <string name="preview_error_server">The AI provider is having problems</string>
   <string name="preview_error_invalid_answer">The coach returned an invalid workout</string>
+  <string name="preview_error_catalog_unavailable">No exercises available for the selected equipment. Change the equipment in Settings</string>
   <string name="preview_error_nothing_to_rework">All blocks are done</string>
   <string name="preview_confirm_error">Could not add the exercise to the catalog. Please try again.</string>
   <string name="preview_dismiss_confirm_error">Dismiss error</string>

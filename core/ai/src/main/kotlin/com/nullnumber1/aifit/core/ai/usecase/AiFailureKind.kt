@@ -13,6 +13,8 @@ enum class AiFailureKind {
   Rejected,
   Server,
   InvalidAnswer,
+  /** Local refusal before any request: no exercise is available for a valid plan. */
+  CatalogUnavailable,
 }
 
 private const val HTTP_UNAUTHORIZED = 401

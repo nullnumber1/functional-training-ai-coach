@@ -11,6 +11,10 @@
   <string name="summary_rating_hard">Hard</string>
   <string name="summary_note_section">Note</string>
   <string name="summary_how_it_went">How did it go?</string>
+  <plurals name="summary_how_it_went_length">
+    <item quantity="one">%1$d character of %2$d</item>
+    <item quantity="other">%1$d characters of %2$d</item>
+  </plurals>
   <string name="summary_no_microphone">No microphone access</string>
   <string name="summary_no_speech">No speech recognized</string>
   <string name="summary_recognition_failed">Couldn\'t recognize speech</string>

@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
@@ -297,23 +299,33 @@ private fun HowItWentField(
       onValueChange = onChange,
       label = { Text(text = stringResource(R.string.summary_how_it_went)) },
       trailingIcon = { DictationButton(state = dictationButton, onClick = onDictate) },
-      supportingText =
-        if (modelDownloadMb == null) {
-          null
-        } else {
-          {
+      supportingText = {
+        Column {
+          Text(
+            text =
+              pluralStringResource(
+                R.plurals.summary_how_it_went_length,
+                value.length,
+                value.length,
+                FREE_TEXT_MAX_LENGTH,
+              ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          modelDownloadMb?.let { (downloaded, total) ->
             Text(
               text =
                 stringResource(
                   R.string.summary_model_download_progress,
-                  modelDownloadMb.first,
-                  modelDownloadMb.second,
+                  downloaded,
+                  total,
                 ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurface,
             )
           }
-        },
+        }
+      },
       minLines = 3,
       modifier = Modifier.fillMaxWidth(),
     )

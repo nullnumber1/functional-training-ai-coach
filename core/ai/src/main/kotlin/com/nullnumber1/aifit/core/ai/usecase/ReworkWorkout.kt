@@ -97,8 +97,16 @@ class ReworkWorkout(
         zone,
         record.checkin,
       )
-    return if (setup == null) ReworkOutcome.NotConfigured
-    else requestRework(workoutId, feedback, record, frozen, setup, onProgress)
+    return when {
+      setup == null -> ReworkOutcome.NotConfigured
+      // The same pre-send refusal as generation: an empty catalog cannot yield a valid plan.
+      setup.context.catalogUnavailable ->
+        ReworkOutcome.Failed(
+          AiFailureKind.CatalogUnavailable,
+          listOf("No exercises are available for a workout; check the catalog and gym inventory"),
+        )
+      else -> requestRework(workoutId, feedback, record, frozen, setup, onProgress)
+    }
   }
 
   private suspend fun requestRework(
