@@ -71,9 +71,9 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * `surfaceContainer` background; the checked option always uses `primary`/`onPrimary`.
  *
  * A checked option spends part of its content width on the checkmark. Island rows pass a wider
- * [checkedContentPadding] so the checked label clears the rounded end of the connected shape at
- * large font scales; the extra width is reserved for every option, so widths do not jump when the
- * choice changes.
+ * [checkedContentPadding] and start-align a checked wrapped label, so its last line clears the
+ * rounded end of the connected shape at large font scales; the extra width is reserved for every
+ * option, so widths do not jump when the choice changes.
  */
 @Composable
 fun <T> ChoiceButtonGroup(
@@ -156,14 +156,7 @@ fun <T> ChoiceButtonGroup(
                     this@semantics.selected = isSelected
                   },
             ) {
-              if (isSelected) {
-                Icon(
-                  imageVector = Icons.Default.Check,
-                  contentDescription = null,
-                  modifier = Modifier.size(AppTheme.sizes.choiceCheck),
-                )
-                Spacer(Modifier.width(AppTheme.spacing.xxs))
-              }
+              if (isSelected) ChoiceCheck(withTrailingSpace = allowOverflow)
               var labelOverflowing by remember { mutableStateOf(false) }
               Text(
                 text = labels[index],
@@ -171,7 +164,7 @@ fun <T> ChoiceButtonGroup(
                 maxLines = if (allowOverflow) 1 else Int.MAX_VALUE,
                 softWrap = !allowOverflow,
                 overflow = TextOverflow.Clip,
-                textAlign = if (allowOverflow) TextAlign.Start else TextAlign.Center,
+                textAlign = choiceTextAlign(allowOverflow, isSelected),
                 onTextLayout = { labelOverflowing = it.hasVisualOverflow },
                 modifier = Modifier.fadeOverflow(labelOverflowing, FadeOverflowOrientation.End),
               )
@@ -234,6 +227,23 @@ private fun TextMeasurer.naturalLabelWidth(
 }
 
 private val WHITESPACE = Regex("\\s+")
+
+/**
+ * Checkmark of the checked option. A wrapped island label starts right after it: an extra spacer
+ * would push the last line into the rounded end of the connected shape.
+ */
+@Composable
+private fun ChoiceCheck(withTrailingSpace: Boolean) {
+  Icon(
+    imageVector = Icons.Default.Check,
+    contentDescription = null,
+    modifier = Modifier.size(AppTheme.sizes.choiceCheck),
+  )
+  if (withTrailingSpace) Spacer(Modifier.width(AppTheme.spacing.xxs))
+}
+
+private fun choiceTextAlign(allowOverflow: Boolean, isSelected: Boolean): TextAlign =
+  if (allowOverflow || isSelected) TextAlign.Start else TextAlign.Center
 
 @Composable
 private fun choiceShapes(index: Int, count: Int): ToggleButtonShapes {

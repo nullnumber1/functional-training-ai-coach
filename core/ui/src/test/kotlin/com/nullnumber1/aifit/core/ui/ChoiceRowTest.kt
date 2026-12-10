@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,10 +102,10 @@ class ChoiceRowTest {
     assertFittingRow(options)
   }
 
-  /** A checked label must not reach the rounded end of its pill at double font scale. */
+  /** The checked label's last line must clear the rounded end of its pill at double font scale. */
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `checked label keeps end padding from the pill edge at double font scale`() {
+  fun `checked label clears the rounded pill edge at double font scale`() {
     val options = listOf("Есть", "Нет", "Не проверено")
     val label = "Не проверено"
     setRow("Оборудование", options, label)
@@ -113,13 +114,24 @@ class ChoiceRowTest {
     val button = compose.onNode(hasText(label) and radioButton).fetchSemanticsNode()
     val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
     val layout = textLayout(label)
-    val textRight = text.boundsInRoot.left + layout.size.width
-    val margin = button.boundsInRoot.right - textRight
+    val last = layout.lineCount - 1
+    val glyphRight = text.boundsInRoot.left + layout.getLineRight(last)
+    val lineCenterY =
+      text.boundsInRoot.top + (layout.getLineTop(last) + layout.getLineBottom(last)) / 2
+    val pill = button.boundsInRoot
+    val capRadius = pill.height / 2
+    val capCenterX = pill.right - capRadius
+    val capCenterY = (pill.top + pill.bottom) / 2
+    // The connected trailing shape ends in a semicircle: its edge at the last line's height is
+    // left of the pill's rectangular bounds, so the box margin alone would hide the overlap.
+    val capEdge =
+      capCenterX +
+        sqrt(capRadius * capRadius - (lineCenterY - capCenterY) * (lineCenterY - capCenterY))
+    val margin = capEdge - glyphRight
     val minMargin = with(compose.density) { AppTheme.spacing.s.toPx() }
     assertTrue(
-      "checked label reaches the pill edge: margin=$margin, required=$minMargin, " +
-        "button=${button.boundsInRoot}, text=${text.boundsInRoot}, " +
-        "layout=${layout.size}, lines=${layout.lineCount}",
+      "checked label reaches the rounded pill edge: margin=$margin, required=$minMargin, " +
+        "pill=$pill, glyphRight=$glyphRight, lines=${layout.lineCount}",
       margin >= minMargin - CLIP_TOLERANCE,
     )
   }
