@@ -1,0 +1,271 @@
+package com.nullnumber1.aifit.features.workout.technique
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.workout.R
+import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
+
+private const val IMAGE_WIDTH_TOKENS = 2
+
+/** Test hook: the sheet's vertical scroller, distinct from the image carousel's horizontal one. */
+internal const val TECHNIQUE_SCROLL_TAG = "technique_scroll"
+
+/**
+ * Secondary choice shared by the preview and the run screen: the technique of one position opens as
+ * a modal bottom sheet. [onEdit] is present when the caller can return to its editor.
+ */
+@Composable
+fun TechniqueSheet(
+  name: String,
+  images: List<String>,
+  instructions: List<String>,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+  doseText: String? = null,
+  note: String? = null,
+  onEdit: (() -> Unit)? = null,
+  nameEnglish: String? = null,
+  source: Source? = null,
+  snackbarHostState: SnackbarHostState? = null,
+) {
+  ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+    SheetSnackbarHost(snackbarHostState) {
+      TechniqueSheetContent(
+        name,
+        images,
+        instructions,
+        doseText = doseText,
+        note = note,
+        onEdit = onEdit,
+        nameEnglish = nameEnglish,
+        source = source,
+      )
+    }
+  }
+}
+
+/** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
+@Composable
+internal fun TechniqueSheetContent(
+  name: String,
+  images: List<String>,
+  instructions: List<String>,
+  modifier: Modifier = Modifier,
+  doseText: String? = null,
+  note: String? = null,
+  onEdit: (() -> Unit)? = null,
+  nameEnglish: String? = null,
+  source: Source? = null,
+) {
+  val uriHandler = LocalUriHandler.current
+
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
+        .testTag(TECHNIQUE_SCROLL_TAG)
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+  ) {
+    Text(
+      name,
+      style = MaterialTheme.typography.titleLarge,
+      modifier = Modifier.semantics { heading() },
+    )
+    // The English name is a separate line, not a separator inside the headline. bodySmall uses
+    // onSurface rather than onSurfaceVariant (DESIGN.md, color and contrast).
+    if (!nameEnglish.isNullOrEmpty() && nameEnglish != name) {
+      Text(
+        nameEnglish,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    if (images.isNotEmpty()) {
+      HorizontalMultiBrowseCarousel(
+        state = rememberCarouselState { images.size },
+        preferredItemWidth = AppTheme.sizes.emptyStateIcon * IMAGE_WIDTH_TOKENS,
+        itemSpacing = AppTheme.spacing.s,
+        modifier = Modifier.fillMaxWidth(),
+      ) { index ->
+        val imageLabel = stringResource(R.string.run_technique_image, index + 1)
+        // The placeholder has no painter, so the description lives on the carousel item: it is
+        // announced both before and after the bundled bitmap is decoded.
+        Box(
+          Modifier.height(AppTheme.sizes.emptyStateIcon * IMAGE_WIDTH_TOKENS).semantics(
+            mergeDescendants = true,
+          ) {
+            contentDescription = imageLabel
+          },
+        ) {
+          AssetImage(
+            path = images[index],
+            contentDescription = null,
+            modifier =
+              Modifier.fillMaxWidth().height(AppTheme.sizes.emptyStateIcon * IMAGE_WIDTH_TOKENS),
+          )
+        }
+      }
+    }
+    if (doseText != null) {
+      Text(doseText, style = MaterialTheme.typography.labelLarge)
+    }
+    instructions.forEachIndexed { index, step ->
+      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
+        Text(
+          (index + 1).toString(),
+          style = AppTheme.numerals.metric,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+          step,
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+    // Attribution is only for local steps. Label and value are separate elements; the title is a
+    // link to the source, not text decorated with a colon or other markup symbols.
+    if (source != null) {
+      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Text(
+          stringResource(R.string.workout_technique_source),
+          style = MaterialTheme.typography.bodySmall,
+        )
+        if (source.url.isNotBlank()) {
+          Text(
+            source.title,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier =
+              Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+                .clickable { uriHandler.openUri(source.url) }
+                .semantics { role = Role.Button },
+          )
+        } else {
+          Text(source.title, style = MaterialTheme.typography.bodySmall)
+        }
+      }
+      if (source.mode == TextMode.CC_BY_SA) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+          Text(
+            stringResource(R.string.workout_technique_license),
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            stringResource(R.string.workout_technique_license_cc_by_sa),
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
+      }
+    }
+    if (note != null) {
+      Text(note, style = MaterialTheme.typography.bodyLarge)
+    }
+    if (instructions.isEmpty() && note == null) {
+      Text(
+        stringResource(R.string.workout_technique_empty),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    if (onEdit != null) {
+      Button(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Icon(Icons.Default.Edit, contentDescription = null)
+        Text(stringResource(R.string.workout_technique_edit))
+      }
+    }
+  }
+}
+
+private val sampleTechniqueSteps =
+  listOf("Brace your core before the descent.", "Descend until your hips break parallel.")
+private val sampleTechniqueImages = listOf("missing.png")
+
+@Preview(name = "Technique modal sheet")
+@Composable
+private fun TechniqueModalPreview() {
+  AppTheme {
+    TechniqueSheet(
+      "Back squat",
+      sampleTechniqueImages,
+      sampleTechniqueSteps,
+      doseText = "4 sets, 6 reps",
+      onEdit = {},
+      onDismiss = {},
+    )
+  }
+}
+
+@Preview(name = "Technique sheet with image")
+@Composable
+private fun TechniqueWithImagePreview() {
+  AppTheme {
+    Surface {
+      TechniqueSheetContent("Back squat", sampleTechniqueImages, sampleTechniqueSteps)
+    }
+  }
+}
+
+@Preview(name = "Technique sheet without image but with note")
+@Composable
+private fun TechniqueWithoutImagePreview() {
+  AppTheme {
+    Surface {
+      TechniqueSheetContent(
+        "Air bike",
+        emptyList(),
+        emptyList(),
+        doseText = "12 cal",
+        note = "Minute 2, steady pace",
+        onEdit = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "Technique sheet without description")
+@Composable
+private fun TechniqueEmptyPreview() {
+  AppTheme { Surface { TechniqueSheetContent("New movement", emptyList(), emptyList()) } }
+}

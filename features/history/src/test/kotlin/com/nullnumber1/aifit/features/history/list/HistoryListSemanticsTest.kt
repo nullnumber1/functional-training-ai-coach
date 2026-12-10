@@ -1,0 +1,186 @@
+package com.nullnumber1.aifit.features.history.list
+
+import android.content.Context
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.R
+import java.time.LocalDate
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class HistoryListSemanticsTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun `effort announces its scale while status stays a plain label`() {
+    val rows =
+      listOf(
+        HistoryRowUi(
+          "done",
+          LocalDate.of(2026, 12, 28),
+          "Morning strength",
+          58,
+          listOf(BlockKind.Strength),
+          7,
+          WorkoutStatus.Completed,
+        ),
+        HistoryRowUi(
+          "active",
+          LocalDate.of(2026, 12, 22),
+          "Push day",
+          44,
+          listOf(BlockKind.Strength),
+          null,
+          WorkoutStatus.InProgress,
+        ),
+        HistoryRowUi(
+          "planned",
+          LocalDate.of(2026, 12, 20),
+          "Recovery flow",
+          30,
+          listOf(BlockKind.Mobility),
+          null,
+          WorkoutStatus.Completed,
+        ),
+      )
+    compose.setContent {
+      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+    }
+
+    compose
+      .onNodeWithContentDescription(label(R.string.history_effort_description, 7, EFFORT_MAX))
+      .assertExists()
+    compose
+      .onNodeWithText(label(R.string.history_effort_label), substring = true)
+      .assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.history_status_in_progress)).assertExists()
+    // Every row carries its status badge, effort or not.
+    compose.onAllNodesWithText(label(R.string.history_status_completed)).assertCountEquals(2)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `effort chip is announced once in Russian`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistoryListScreen(HistoryListUiState.Content(listOf(sampleHistoryRows.first())), {}, {})
+        }
+      }
+    }
+    compose
+      .onNodeWithContentDescription(label(R.string.history_effort_description, 7, 10))
+      .assertExists()
+    // DoseChip speaks through a content description, so the duplicate would show up there.
+    val chip = label(R.string.history_effort_label)
+    compose.onAllNodes(hasContentDescription(chip, substring = true)).assertCountEquals(0)
+    compose.onAllNodesWithText(chip, substring = true, useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun `duration is a chip beside effort while supporting keeps only the date`() {
+    val rows =
+      listOf(
+        HistoryRowUi(
+          "done",
+          LocalDate.of(2026, 12, 28),
+          "Morning strength",
+          47,
+          listOf(BlockKind.Strength),
+          7,
+          WorkoutStatus.Completed,
+        ),
+        HistoryRowUi(
+          "planned",
+          LocalDate.of(2026, 12, 27),
+          "Recovery flow",
+          null,
+          listOf(BlockKind.Mobility),
+          3,
+          WorkoutStatus.Generated,
+        ),
+      )
+    compose.setContent {
+      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+    }
+
+    compose.onNodeWithText("Dec 28").assertExists()
+    compose.onNodeWithText("Dec 27").assertExists()
+    compose.onNodeWithText("Dec 28 \u00B7 47 min").assertDoesNotExist()
+    compose.onNodeWithText("\u00B7", substring = true).assertDoesNotExist()
+    compose.onNodeWithContentDescription("47 min").assertExists()
+    compose
+      .onNodeWithContentDescription(label(R.string.history_effort_description, 7, EFFORT_MAX))
+      .assertExists()
+    compose
+      .onNodeWithContentDescription(label(R.string.history_effort_description, 3, EFFORT_MAX))
+      .assertExists()
+  }
+
+  @Test
+  fun `view switch counts rows and opens progress only from the unchecked option`() {
+    val events = mutableListOf<String>()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistoryListScreen(
+            HistoryListUiState.Content(sampleHistoryRows),
+            onOpen = {},
+            onOpenProgress = { events += "progress" },
+          )
+        }
+      }
+    }
+
+    val workouts = label(R.string.history_view_workouts)
+    val progress = label(R.string.history_view_progress)
+    compose.onNodeWithText(workouts, substring = true).assertIsSelected()
+    compose.onNodeWithText(progress, substring = true).assertIsNotSelected()
+    compose
+      .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+      .assertExists()
+    compose.onNodeWithText(sampleHistoryRows.size.toString()).assertExists()
+
+    compose.onNodeWithText(workouts, substring = true).performClick()
+    compose.onNodeWithText(progress, substring = true).performClick()
+    assertEquals(listOf("progress"), events)
+  }
+
+  @Test
+  fun `error state explains the failed read`() {
+    compose.setContent {
+      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Error, {}, {}) } }
+    }
+
+    compose.onNodeWithText(label(R.string.history_list_error_title)).assertExists()
+    compose.onNodeWithText(label(R.string.history_list_error_body)).assertExists()
+  }
+
+  private fun label(resId: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
+
+  private companion object {
+    const val EFFORT_MAX = 10
+  }
+}

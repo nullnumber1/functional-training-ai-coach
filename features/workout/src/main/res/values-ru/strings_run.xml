@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="run_block_position">Блок %1$d из %2$d</string>
+  <plurals name="run_minutes_left">
+    <item quantity="one">%1$d минута до конца</item>
+    <item quantity="few">%1$d минуты до конца</item>
+    <item quantity="many">%1$d минут до конца</item>
+    <item quantity="other">%1$d минуты до конца</item>
+  </plurals>
+  <string name="run_adjust">Изменить тренировку</string>
+  <string name="run_adjust_no_blocks">Нечего изменять</string>
+  <string name="run_menu">Действия с тренировкой</string>
+  <string name="run_restart">Начать заново</string>
+  <string name="run_cancel_workout">Отменить тренировку</string>
+  <string name="run_restart_title">Начать эту тренировку заново?</string>
+  <string name="run_restart_body">Записанные подходы, результаты метконов и выполненные блоки будут удалены. План и правки останутся.</string>
+  <string name="run_cancel_title">Отменить эту тренировку?</string>
+  <string name="run_cancel_body">Тренировка будет отмечена как отменённая и останется в истории. Она не будет считаться выполненной.</string>
+  <string name="run_restart_confirm">Начать заново</string>
+  <string name="run_cancel_confirm">Отменить тренировку</string>
+  <string name="run_keep_workout">Оставить тренировку</string>
+  <string name="run_positions">Позиции</string>
+  <string name="run_current">Текущий блок</string>
+  <string name="run_phase_ready">Готово</string>
+  <string name="run_phase_countdown">Приготовиться</string>
+  <string name="run_phase_work">Работа</string>
+  <string name="run_phase_rest">Отдых</string>
+  <string name="run_phase_finished">Готово</string>
+  <!-- The number is a separate Text next to this label (RoundsCounter), so no %d here. -->
+  <plurals name="run_round_unit" tools:ignore="ImpliedQuantity">
+    <item quantity="one">раунд выполнен</item>
+    <item quantity="few">раунда выполнено</item>
+    <item quantity="many">раундов выполнено</item>
+    <item quantity="other">раунда выполнено</item>
+  </plurals>
+  <string name="run_start">Начать</string>
+  <string name="run_pause">Пауза</string>
+  <string name="run_resume">Продолжить</string>
+  <string name="run_add_round">Добавить раунд</string>
+  <string name="run_finish">Завершить</string>
+  <string name="run_finish_workout">Завершить тренировку</string>
+  <string name="run_next_block">Следующий блок</string>
+  <string name="run_loading">Загрузка тренировки</string>
+  <string name="run_error">Тренировка недоступна</string>
+  <string name="run_back">Назад</string>
+  <string name="run_technique_open">Техника упражнения %1$s</string>
+  <string name="run_technique_image">Изображение %1$d</string>
+</resources>

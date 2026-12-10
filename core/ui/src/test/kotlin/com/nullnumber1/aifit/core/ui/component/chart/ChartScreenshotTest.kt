@@ -1,0 +1,155 @@
+package com.nullnumber1.aifit.core.ui.component.chart
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+private val WEEK_DATES =
+  listOf(
+    "Sep 21",
+    "Sep 28",
+    "Oct 5",
+    "Oct 12",
+    "Oct 19",
+    "Oct 26",
+    "Nov 2",
+    "Nov 9",
+    "Nov 16",
+    "Nov 23",
+    "Nov 30",
+    "Dec 7",
+  )
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ChartScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun weightGainLight() =
+    captureLine(ThemeMode.Light, previewLinePoints(), "line_weight_gain_light")
+
+  @Test
+  fun weightGainDark() = captureLine(ThemeMode.Dark, previewLinePoints(), "line_weight_gain_dark")
+
+  @Test
+  fun flatLineLight() =
+    captureLine(ThemeMode.Light, List(8) { ChartPoint("${it + 1}", 62f) }, "line_flat_light")
+
+  @Test
+  fun flatLineDark() =
+    captureLine(ThemeMode.Dark, List(8) { ChartPoint("${it + 1}", 62f) }, "line_flat_dark")
+
+  @Test
+  fun singlePointLight() =
+    captureLine(ThemeMode.Light, listOf(ChartPoint("1", 62f)), "line_single_light")
+
+  @Test
+  fun singlePointDark() =
+    captureLine(ThemeMode.Dark, listOf(ChartPoint("1", 62f)), "line_single_dark")
+
+  @Test fun weeklyAttendanceLight() = captureBars(ThemeMode.Light, "bars_weekly_light")
+
+  @Test fun weeklyAttendanceDark() = captureBars(ThemeMode.Dark, "bars_weekly_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun weeklyAttendanceLargeFontLight() =
+    captureBars(ThemeMode.Light, "bars_weekly_font_scale_2_light", weeklyDatePoints())
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun weeklyAttendanceLargeFontTallNeighbourLight() =
+    captureBars(
+      ThemeMode.Light,
+      "bars_weekly_font_scale_2_tall_neighbour_light",
+      weeklyDatePoints().mapIndexed { index, point ->
+        if (index == 10) point.copy(value = 9f) else point
+      },
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun weeklyAttendanceLargeFontWideValuesLight() =
+    captureBars(
+      ThemeMode.Light,
+      "bars_weekly_font_scale_2_wide_values_light",
+      weeklyDatePoints().mapIndexed { index, point ->
+        when (index) {
+          5 -> point.copy(value = 120f)
+          11 -> point.copy(value = 95f)
+          else -> point.copy(value = 4f)
+        }
+      },
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun weeklyAttendanceLargeFontAdjacentWideValuesLight() =
+    captureBars(
+      ThemeMode.Light,
+      "bars_weekly_font_scale_2_adjacent_wide_values_light",
+      weeklyDatePoints().mapIndexed { index, point ->
+        when (index) {
+          10 -> point.copy(value = 120f)
+          11 -> point.copy(value = 119f)
+          else -> point.copy(value = 4f)
+        }
+      },
+    )
+
+  private fun weeklyDatePoints(): List<ChartPoint> =
+    previewWeeklyPoints().mapIndexed { index, point ->
+      ChartPoint(WEEK_DATES[index], point.value)
+    }
+
+  private fun captureLine(mode: ThemeMode, points: List<ChartPoint>, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        val kgUnit = stringResource(R.string.dose_unit_kg)
+        Surface {
+          LineChart(
+            points = points,
+            valueLabel = { "${formatChartValue(it)} $kgUnit" },
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureBars(
+    mode: ThemeMode,
+    name: String,
+    bars: List<ChartPoint> = previewWeeklyPoints(),
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        val minutesUnit = stringResource(R.string.dose_unit_minutes)
+        Surface {
+          WeeklyBarChart(
+            bars = bars,
+            valueLabel = { "${formatChartValue(it)} $minutesUnit" },
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

@@ -1,0 +1,102 @@
+package com.nullnumber1.aifit.features.settings.sheet
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.R
+
+/** Free-text setting (base URL, model): a secondary choice, so it opens as a bottom sheet. */
+@Composable
+fun TextValueSheet(
+  title: String,
+  value: String,
+  onValueChange: (String) -> Unit,
+  onSave: () -> Unit,
+  onDismiss: () -> Unit,
+  keyboardType: KeyboardType = KeyboardType.Text,
+  error: String? = null,
+) {
+  ModalBottomSheet(onDismissRequest = onDismiss) {
+    TextValueSheetContent(title, value, onValueChange, onSave, keyboardType, error)
+  }
+}
+
+/** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
+@Composable
+internal fun TextValueSheetContent(
+  title: String,
+  value: String,
+  onValueChange: (String) -> Unit,
+  onSave: () -> Unit,
+  keyboardType: KeyboardType = KeyboardType.Text,
+  error: String? = null,
+) {
+  SheetBody(title) {
+    OutlinedTextField(
+      value = value,
+      onValueChange = onValueChange,
+      isError = error != null,
+      supportingText = error?.let { { Text(it) } },
+      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    SaveButton(onSave, Modifier.fillMaxWidth(), value.isNotBlank())
+  }
+}
+
+/** Shared heading, spacing and scrolling for every settings sheet body. */
+@Composable
+internal fun SheetBody(title: String, content: @Composable ColumnScope.() -> Unit) {
+  Column(
+    modifier =
+      Modifier.fillMaxWidth()
+        .imePadding()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+  ) {
+    Text(text = title, style = MaterialTheme.typography.headlineSmall)
+    content()
+  }
+}
+
+/** Shared primary action; the save button keeps the full width unless a sibling shares the row. */
+@Composable
+internal fun SaveButton(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
+  Button(
+    onClick = onClick,
+    modifier = modifier.height(AppTheme.sizes.primaryAction),
+    enabled = enabled,
+  ) {
+    Text(stringResource(R.string.settings_sheet_save))
+  }
+}
+
+@Preview(name = "Text value sheet")
+@Composable
+private fun TextValueSheetPreview() {
+  AppTheme { TextValueSheet("Model", "gpt-4o-mini", {}, {}, {}) }
+}

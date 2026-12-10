@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="timer_notification_channel">Workout timer</string>
+  <string name="timer_notification_idle">Workout timer</string>
+  <string name="timer_notification_idle_text">Tap to start a timer</string>
+  <string name="timer_notification_countdown">Get ready</string>
+  <string name="timer_notification_work">Work</string>
+  <string name="timer_notification_rest">Rest</string>
+  <string name="timer_notification_round">Round %1$d of %2$d</string>
+  <string name="timer_notification_finished">Finished</string>
+  <string name="timer_notification_paused">Paused</string>
+  <string name="timer_notification_hint">Tap to open the timer</string>
+  <string name="timer_notification_pause">Pause</string>
+  <string name="timer_notification_resume">Resume</string>
+  <string name="timer_notification_skip">Skip</string>
+  <string name="timer_notification_stop">Stop</string>
+</resources>

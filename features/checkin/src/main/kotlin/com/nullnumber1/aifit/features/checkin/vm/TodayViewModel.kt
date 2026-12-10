@@ -1,0 +1,298 @@
+package com.nullnumber1.aifit.features.checkin.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
+import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
+import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
+import com.nullnumber1.aifit.core.data.settings.AiSettings
+import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
+import com.nullnumber1.aifit.features.checkin.today.BlockLine
+import com.nullnumber1.aifit.features.checkin.today.DayPart
+import com.nullnumber1.aifit.features.checkin.today.NextWorkoutUi
+import com.nullnumber1.aifit.features.checkin.today.TodayUiState
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** One-off navigation requests emitted by the Today screen. */
+sealed interface TodayEvent {
+  data class OpenPreview(val id: String) : TodayEvent
+
+  data class OpenRun(val id: String) : TodayEvent
+}
+
+private data class GenerationState(
+  val generating: Boolean = false,
+  val error: GenerationErrorKind? = null,
+  val lateCaption: Boolean = false,
+  val progress: WorkoutStreamProgress? = null,
+  val elapsedSeconds: Int? = null,
+)
+
+/** One repository read, kept as a value so `combine` survives a failed collection. */
+internal sealed interface Read<out T> {
+  data class Success<T>(val value: T) : Read<T>
+
+  /** The read failed after a value was already shown; that value must stay on screen. */
+  data class Stale<T>(val value: T) : Read<T>
+
+  data object Failed : Read<Nothing>
+}
+
+internal fun <T> Read<T>.valueOrNull(): T? =
+  when (this) {
+    is Read.Success -> value
+    is Read.Stale -> value
+    Read.Failed -> null
+  }
+
+internal fun <T> Flow<T>.asRead(): Flow<Read<T>> = flow {
+  var last: Read<T> = Read.Failed
+  try {
+    collect { value ->
+      last = Read.Success(value)
+      emit(last)
+    }
+  } catch (failure: CancellationException) {
+    throw failure
+  } catch (_: Exception) {
+    emit(
+      when (val previous = last) {
+        is Read.Success -> Read.Stale(previous.value)
+        is Read.Stale -> previous
+        Read.Failed -> Read.Failed
+      },
+    )
+  }
+}
+
+/** Hosts Today state and generation; the screen stays stateless (F4, F9). */
+class TodayViewModel(
+  private val workouts: WorkoutRepository,
+  settings: SettingsRepository,
+  private val generator: WorkoutGenerator,
+  private val clock: Clock,
+  private val zone: ZoneId,
+) : ViewModel() {
+
+  private val generation = MutableStateFlow(GenerationState())
+  private val retryRead = MutableStateFlow(0)
+  private val navigation = Channel<TodayEvent>(Channel.BUFFERED)
+  private var lastRequest: (suspend () -> Unit)? = null
+  private var generationJob: Job? = null
+  private var captionJob: Job? = null
+
+  val events: Flow<TodayEvent> = navigation.receiveAsFlow()
+
+  val state: StateFlow<TodayUiState> =
+    retryRead
+      .flatMapLatest {
+        combine(
+          settings.ai.asRead(),
+          workouts.observeNext().asRead(),
+          workouts.observeAll().asRead(),
+          generation,
+        ) { ai, next, all, progress ->
+          todayState(ai, next, all, progress, clock, zone)
+        }
+      }
+      .stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(RETRY_STOP_TIMEOUT_MS),
+        initialValue = TodayUiState.Loading,
+      )
+
+  /** Restarts the repository reads after a failed one; generation retry is [retry]. */
+  fun retryLoad() {
+    retryRead.update { it + 1 }
+  }
+
+  /** Generate ahead of a workout, without a check-in (F9). */
+  fun generateWithoutCheckin() = launchRequest { generate(null) }
+
+  /** Repeat the last generation attempt. */
+  fun retry() {
+    lastRequest?.let(::launchRequest)
+  }
+
+  /** Abort an in-flight request: no error, no navigation, and the saved workout stays put. */
+  fun cancel() {
+    generation.value = GenerationState()
+    captionJob?.cancel()
+    captionJob = null
+    generationJob?.cancel()
+    generationJob = null
+  }
+
+  /** Leave the failure banner and return to the workout that is already on screen. */
+  fun dismissError() {
+    generation.update { it.copy(error = null) }
+  }
+
+  /** Open the next workout as a run when it has started, otherwise as a preview. */
+  fun openNext() {
+    viewModelScope.launch {
+      val next = workouts.observeNext().first() ?: return@launch
+      val event =
+        if (next.status == WorkoutStatus.InProgress) TodayEvent.OpenRun(next.id)
+        else TodayEvent.OpenPreview(next.id)
+      navigation.send(event)
+    }
+  }
+
+  private fun launchRequest(request: suspend () -> Unit) {
+    // Two presses in one frame must not abort the first request and leave the spinner running:
+    // cancel() is the only place that aborts a request.
+    if (generation.value.generating) return
+    lastRequest = request
+    generationJob = viewModelScope.launch { request() }
+  }
+
+  private suspend fun generate(checkin: Checkin?) {
+    if (generation.value.generating) return
+    generation.value =
+      GenerationState(
+        generating = true,
+        progress = WorkoutStreamProgress(WorkoutStreamStage.Connecting),
+        elapsedSeconds = 0,
+      )
+    // One timer drives both the elapsed seconds and the late caption, so a long request does not
+    // look frozen. The screen itself stays stateless and free of repeating effects.
+    val caption = viewModelScope.launch {
+      while (true) {
+        delay(ELAPSED_TICK_MS)
+        generation.update { current ->
+          if (!current.generating) {
+            current
+          } else {
+            val next = (current.elapsedSeconds ?: 0) + 1
+            current.copy(
+              elapsedSeconds = next,
+              lateCaption = current.lateCaption || next >= LATE_CAPTION_SECONDS,
+            )
+          }
+        }
+      }
+    }
+    captionJob = caption
+    try {
+      val outcome = runCatching {
+        generator.generate(checkin) { update ->
+          generation.update { current ->
+            if (current.generating) current.copy(progress = update) else current
+          }
+        }
+      }
+        .getOrElse { failure ->
+          if (failure is CancellationException) throw failure
+          // A broken transport must not leave the screen stuck in progress (F4).
+          GenerationOutcome.Failed(AiFailureKind.Server, listOf(failure.message.orEmpty()))
+        }
+      when (outcome) {
+        is GenerationOutcome.Generated -> {
+          navigation.send(TodayEvent.OpenPreview(outcome.workoutId))
+          generation.value = GenerationState()
+        }
+        GenerationOutcome.NotConfigured ->
+          generation.value = GenerationState(error = GenerationErrorKind.NotConfigured)
+        is GenerationOutcome.Failed ->
+          generation.value = GenerationState(error = outcome.kind.toGenerationErrorKind())
+      }
+    } finally {
+      caption.cancel()
+      if (captionJob === caption) captionJob = null
+    }
+  }
+
+  private companion object {
+    const val RETRY_STOP_TIMEOUT_MS = 5_000L
+    const val ELAPSED_TICK_MS = 1_000L
+    const val LATE_CAPTION_SECONDS = 10
+  }
+}
+
+/**
+ * An error is shown only when there is nothing left to display: a failed first read of settings or
+ * of the next workout. Once a workout (or the settings behind it) has been shown, a later read
+ * failure keeps the last successful value, as generation errors do (#183); only the "days since
+ * last" caption can be dropped.
+ */
+private fun todayState(
+  ai: Read<AiSettings>,
+  next: Read<WorkoutRecord?>,
+  all: Read<List<WorkoutRecord>>,
+  progress: GenerationState,
+  clock: Clock,
+  zone: ZoneId,
+): TodayUiState =
+  if (ai is Read.Failed || next is Read.Failed) {
+    TodayUiState.Error
+  } else {
+    ai.valueOrNull()?.let { aiSettings ->
+      val upcoming = next.valueOrNull()
+      val allRecords = all.valueOrNull()
+      when {
+        aiSettings.baseUrl.isBlank() || aiSettings.model.isBlank() || !aiSettings.hasKey ->
+          TodayUiState.NeedsSetup
+        upcoming == null && allRecords == null -> TodayUiState.Error
+        else ->
+          TodayUiState.Ready(
+            next = upcoming?.let(::toNextWorkout),
+            daysSinceLast = allRecords?.daysSinceLast(clock.now(), zone),
+            generating = progress.generating,
+            error = progress.error,
+            dayPart = DayPart.at(clock.now().toJavaInstant().atZone(zone).hour),
+            lateGenerating = progress.lateCaption,
+            generationProgress = progress.progress,
+            generationElapsedSeconds = progress.elapsedSeconds,
+          )
+      }
+    } ?: TodayUiState.Error
+  }
+
+private fun toNextWorkout(record: WorkoutRecord): NextWorkoutUi =
+  NextWorkoutUi(
+    id = record.id,
+    title = record.plan.title,
+    estimatedMinutes = record.plan.estimatedMinutes,
+    blocks = record.plan.blocks.map { BlockLine(it.kind, it.format, it.items.size) },
+    inProgress = record.status == WorkoutStatus.InProgress,
+  )
+
+/** Whole days between the latest completion and today, never negative. */
+private fun List<WorkoutRecord>.daysSinceLast(now: Instant, zone: ZoneId): Int? {
+  val completed =
+    asSequence()
+      .filter { it.status == WorkoutStatus.Completed }
+      .mapNotNull { it.completedAt }
+      .maxOrNull() ?: return null
+  val today = now.toJavaInstant().atZone(zone).toLocalDate()
+  val lastDay = completed.toJavaInstant().atZone(zone).toLocalDate()
+  return maxOf(0, ChronoUnit.DAYS.between(lastDay, today).toInt())
+}

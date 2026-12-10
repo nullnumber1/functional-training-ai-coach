@@ -1,0 +1,85 @@
+package com.nullnumber1.aifit.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Movement pattern used to balance whole-body sessions. */
+@Serializable
+enum class MovementPattern {
+  @SerialName("squat") Squat,
+  @SerialName("hinge") Hinge,
+  @SerialName("push_horizontal") PushHorizontal,
+  @SerialName("push_vertical") PushVertical,
+  @SerialName("pull_horizontal") PullHorizontal,
+  @SerialName("pull_vertical") PullVertical,
+  @SerialName("carry") Carry,
+  @SerialName("core") Core,
+  @SerialName("locomotion") Locomotion,
+  @SerialName("cardio") Cardio,
+  @SerialName("mobility") Mobility,
+  @SerialName("olympic") Olympic,
+}
+
+/** Gym equipment the AI may plan with. Availability is tracked separately ([EquipmentStatus]). */
+@Serializable
+enum class Equipment {
+  @SerialName("bodyweight") Bodyweight,
+  @SerialName("barbell") Barbell,
+  @SerialName("dumbbell") Dumbbell,
+  @SerialName("kettlebell") Kettlebell,
+  @SerialName("pull_up_bar") PullUpBar,
+  @SerialName("box") Box,
+  @SerialName("medicine_ball") MedicineBall,
+  @SerialName("wall_ball") WallBall,
+  @SerialName("rings") Rings,
+  @SerialName("rower") Rower,
+  @SerialName("ski_erg") SkiErg,
+  @SerialName("air_bike") AirBike,
+  @SerialName("air_runner") AirRunner,
+  @SerialName("jump_rope") JumpRope,
+  @SerialName("bench") Bench,
+  @SerialName("cable") Cable,
+  @SerialName("band") Band,
+}
+
+@Serializable
+enum class EquipmentStatus {
+  @SerialName("available") Available,
+  @SerialName("missing") Missing,
+  @SerialName("unverified") Unverified,
+}
+
+/** Difficulty of a catalog exercise as recorded by its source; absent for handwritten movements. */
+@Serializable
+enum class ExerciseLevel {
+  @SerialName("beginner") Beginner,
+  @SerialName("intermediate") Intermediate,
+  @SerialName("expert") Expert,
+}
+
+/** Stable identifier of a catalog exercise, e.g. `barbell_back_squat`. */
+@JvmInline
+@Serializable
+value class ExerciseId(val value: String) {
+  /** Ids of owner-confirmed exercises always carry the reserved [CUSTOM_PREFIX]. */
+  fun isCustom(): Boolean = value.startsWith(CUSTOM_PREFIX)
+
+  companion object {
+    /** Reserved for owner-confirmed exercises; bundled catalog assets never use it. */
+    const val CUSTOM_PREFIX = "custom_"
+  }
+}
+
+@Serializable
+data class Exercise(
+  val id: ExerciseId,
+  val name: String,
+  val pattern: MovementPattern,
+  val equipment: List<Equipment>,
+  val primaryMuscles: List<String> = emptyList(),
+  val instructions: List<String> = emptyList(),
+  /** Asset paths of technique images; empty for custom movements. */
+  val images: List<String> = emptyList(),
+  /** Difficulty from the source; null for handwritten, custom and legacy entries. */
+  val level: ExerciseLevel? = null,
+)

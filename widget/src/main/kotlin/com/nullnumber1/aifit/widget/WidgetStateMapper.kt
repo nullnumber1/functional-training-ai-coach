@@ -1,0 +1,35 @@
+package com.nullnumber1.aifit.widget
+
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.time.toJavaInstant
+
+/** Turns the two records the widget needs into its renderable state. */
+object WidgetStateMapper {
+
+  fun map(
+    next: WorkoutRecord?,
+    lastCompleted: WorkoutRecord?,
+    today: LocalDate,
+    zone: ZoneId,
+  ): WidgetState {
+    if (next != null) {
+      return WidgetState.Next(
+        workoutId = next.id,
+        title = next.plan.title,
+        blockKinds = next.plan.blocks.map { it.kind },
+        inProgress = next.status == WorkoutStatus.InProgress,
+      )
+    }
+
+    val days =
+      lastCompleted?.completedAt?.let { completedAt ->
+        val completedDate = completedAt.toJavaInstant().atZone(zone).toLocalDate()
+        ChronoUnit.DAYS.between(completedDate, today).toInt()
+      }
+    return WidgetState.NoNext(days)
+  }
+}

@@ -1,0 +1,536 @@
+package com.nullnumber1.aifit.features.checkin.today
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.DoseChip
+import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.ErrorState
+import com.nullnumber1.aifit.core.ui.component.HeroCard
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.StatTileRow
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.workoutStatParts
+import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.checkin.R
+import com.nullnumber1.aifit.features.checkin.generation.GenerationError
+import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
+import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
+import com.nullnumber1.aifit.features.checkin.generation.bodyRes
+import com.nullnumber1.aifit.features.checkin.generation.needsSettings
+
+/**
+ * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
+ * handles every callback; generation failures and progress are shared components (F4).
+ */
+@Composable
+fun TodayScreen(
+  state: TodayUiState,
+  onOpenNext: () -> Unit,
+  onCheckin: () -> Unit,
+  onGenerateWithoutCheckin: () -> Unit,
+  onOpenSettings: () -> Unit,
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+  onCancel: () -> Unit = {},
+  onDismissError: () -> Unit = {},
+  onRetryLoad: () -> Unit = {},
+) {
+  TonalBackground(modifier = modifier.fillMaxSize()) {
+    Box(
+      modifier =
+        Modifier.fillMaxSize()
+          .windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+          ),
+    ) {
+      when (state) {
+        TodayUiState.Loading -> LoadingBody()
+        TodayUiState.Error ->
+          ErrorState(
+            title = stringResource(R.string.today_read_error_title),
+            body = stringResource(R.string.today_read_error_body),
+            onRetry = onRetryLoad,
+          )
+        TodayUiState.NeedsSetup -> NeedsSetupBody(onOpenSettings)
+        is TodayUiState.Ready ->
+          ReadyBody(
+            state = state,
+            onOpenNext = onOpenNext,
+            onCheckin = onCheckin,
+            onGenerateWithoutCheckin = onGenerateWithoutCheckin,
+            onOpenSettings = onOpenSettings,
+            onRetry = onRetry,
+            onCancel = onCancel,
+            onDismissError = onDismissError,
+          )
+      }
+    }
+  }
+}
+
+@Composable
+private fun LoadingBody() {
+  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    LoadingIndicator()
+  }
+}
+
+@Composable
+private fun NeedsSetupBody(onOpenSettings: () -> Unit) {
+  Column(modifier = Modifier.fillMaxSize()) {
+    EmptyState(
+      title = stringResource(R.string.today_setup_title),
+      body = stringResource(R.string.today_setup_body),
+      modifier = Modifier.weight(1f),
+    )
+    TodayActions(
+      primaryLabel = stringResource(R.string.today_open_settings),
+      onPrimary = onOpenSettings,
+    )
+  }
+}
+
+@Composable
+private fun ReadyBody(
+  state: TodayUiState.Ready,
+  onOpenNext: () -> Unit,
+  onCheckin: () -> Unit,
+  onGenerateWithoutCheckin: () -> Unit,
+  onOpenSettings: () -> Unit,
+  onRetry: () -> Unit,
+  onCancel: () -> Unit,
+  onDismissError: () -> Unit,
+) {
+  val error = state.error
+  when {
+    state.generating ->
+      GenerationProgress(
+        late = state.lateGenerating,
+        onCancel = onCancel,
+        progress = state.generationProgress,
+        elapsedSeconds = state.generationElapsedSeconds,
+      )
+    // One call site: switching the error banner must not recreate the animated sections.
+    state.next != null ->
+      NextWorkoutBody(
+        next = state.next,
+        dayPart = state.dayPart,
+        daysSinceLast = state.daysSinceLast,
+        onOpenNext = onOpenNext,
+        onCheckin = onCheckin,
+        error = error,
+        onRetry = onRetry,
+        onOpenSettings = onOpenSettings,
+        onDismissError = onDismissError,
+      )
+    error != null ->
+      GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
+    else -> NoWorkoutBody(state.daysSinceLast, onCheckin, onGenerateWithoutCheckin)
+  }
+}
+
+@Composable
+private fun NextWorkoutBody(
+  next: NextWorkoutUi,
+  dayPart: DayPart,
+  daysSinceLast: Int?,
+  onOpenNext: () -> Unit,
+  onCheckin: () -> Unit,
+  error: GenerationErrorKind? = null,
+  onRetry: () -> Unit = {},
+  onOpenSettings: () -> Unit = {},
+  onDismissError: () -> Unit = {},
+) {
+  Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+      modifier =
+        Modifier.weight(1f)
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xl),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+    ) {
+      // Fixed indices keep the other sections from replaying when an error banner appears.
+      if (error != null) {
+        GenerationErrorBanner(
+          error,
+          onRetry,
+          onOpenSettings,
+          onDismissError,
+          Modifier.entrance(0),
+        )
+      }
+      Greeting(dayPart, daysSinceLast, Modifier.entrance(1))
+      WorkoutHero(next, Modifier.entrance(2))
+      Column(
+        modifier = Modifier.entrance(3),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      ) {
+        SectionHeader(title = stringResource(R.string.today_blocks), count = next.blocks.size)
+        IslandGroup(title = null) {
+          next.blocks.forEachIndexed { index, block -> row(index) { BlockRow(block) } }
+        }
+      }
+    }
+    Column(Modifier.entrance(4)) {
+      TodayActions(
+        primaryLabel =
+          stringResource(
+            if (next.inProgress) R.string.today_continue else R.string.today_start,
+          ),
+        onPrimary = onOpenNext,
+        primaryIcon = Icons.Default.PlayArrow,
+        secondaryLabel = stringResource(R.string.today_generate_new),
+        onSecondary = onCheckin,
+      )
+    }
+  }
+}
+
+/** Failure of a new request must not hide the workout the owner can still open. */
+@Composable
+private fun GenerationErrorBanner(
+  error: GenerationErrorKind,
+  onRetry: () -> Unit,
+  onOpenSettings: () -> Unit,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = MaterialTheme.colorScheme
+  val actionLabel =
+    stringResource(if (error.needsSettings) R.string.today_settings else R.string.today_retry)
+  Surface(
+    modifier = modifier,
+    color = colors.errorContainer,
+    contentColor = colors.onErrorContainer,
+    shape = MaterialTheme.shapes.large,
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ShapedIcon(
+          icon = Icons.Default.Info,
+          containerColor = colors.error,
+          contentColor = colors.onError,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = stringResource(R.string.today_error_title),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(text = stringResource(error.bodyRes()), style = MaterialTheme.typography.bodyMedium)
+        }
+      }
+      Text(
+        text = stringResource(R.string.today_error_with_workout),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        TextButton(
+          onClick = if (error.needsSettings) onOpenSettings else onRetry,
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        ) {
+          Text(text = actionLabel)
+        }
+        TextButton(
+          onClick = onDismiss,
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        ) {
+          Text(text = stringResource(R.string.today_dismiss_error))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Greeting(dayPart: DayPart, daysSinceLast: Int?, modifier: Modifier = Modifier) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Text(
+      text =
+        stringResource(
+          when (dayPart) {
+            DayPart.Morning -> R.string.today_greeting_morning
+            DayPart.Afternoon -> R.string.today_greeting_afternoon
+            DayPart.Evening -> R.string.today_greeting_evening
+          },
+        ),
+      style = MaterialTheme.typography.displaySmall,
+      modifier = Modifier.semantics { heading() },
+    )
+    Text(
+      text =
+        when {
+          daysSinceLast == null -> stringResource(R.string.today_first_workout)
+          daysSinceLast == 0 -> stringResource(R.string.today_last_workout_today)
+          else ->
+            pluralStringResource(R.plurals.today_last_workout_days, daysSinceLast, daysSinceLast)
+        },
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+@Composable
+private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
+  HeroCard(modifier = modifier) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = stringResource(R.string.today_workout_of_the_day),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.weight(1f),
+      )
+      if (next.inProgress) {
+        StatusBadge(label = stringResource(R.string.today_in_progress), tone = BadgeTone.Neutral)
+      }
+    }
+    Text(
+      text = next.title,
+      style = MaterialTheme.typography.headlineSmallEmphasized,
+      modifier = Modifier.sharedTitle(workoutTitleKey(next.id)),
+    )
+    StatTileRow(
+      parts =
+        workoutStatParts(
+          minutes = next.estimatedMinutes,
+          blocks = next.blocks.size,
+          exercises = next.blocks.sumOf { it.itemCount },
+        ),
+      containerColor = MaterialTheme.colorScheme.surfaceBright,
+      contentColor = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.padding(top = AppTheme.spacing.s),
+    )
+  }
+}
+
+@Composable
+private fun BlockRow(block: BlockLine) {
+  IslandRow(
+    headline = stringResource(block.kind.labelRes()),
+    headlineStyle = MaterialTheme.typography.titleMedium,
+    supporting = stringResource(block.format.labelRes()),
+    leadingContent = { BlockKindIcon(block.kind) },
+    trailing = {
+      DoseChip(
+        DosePart(
+          value = block.itemCount.toString(),
+          unit = pluralStringResource(CoreR.plurals.stat_unit_exercises, block.itemCount),
+        ),
+      )
+    },
+  )
+}
+
+@Composable
+private fun NoWorkoutBody(
+  daysSinceLast: Int?,
+  onCheckin: () -> Unit,
+  onGenerateWithoutCheckin: () -> Unit,
+) {
+  Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+      modifier = Modifier.weight(1f).fillMaxWidth().padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        text = stringResource(R.string.today_title),
+        style = MaterialTheme.typography.headlineLarge,
+      )
+      Text(
+        text =
+          when {
+            daysSinceLast == null -> stringResource(R.string.today_no_workouts)
+            daysSinceLast == 0 -> stringResource(R.string.today_last_workout_today)
+            else ->
+              pluralStringResource(
+                R.plurals.today_last_workout_days,
+                daysSinceLast,
+                daysSinceLast,
+              )
+          },
+        style = MaterialTheme.typography.bodyLarge,
+      )
+    }
+    TodayActions(
+      primaryLabel = stringResource(R.string.today_checkin_generate),
+      onPrimary = onCheckin,
+      secondaryLabel = stringResource(R.string.today_generate_without_checkin),
+      onSecondary = onGenerateWithoutCheckin,
+    )
+  }
+}
+
+/** One horizontal inset for every action: the parent supplies no extra padding. */
+@Composable
+private fun TodayActions(
+  primaryLabel: String,
+  onPrimary: () -> Unit,
+  primaryIcon: ImageVector? = null,
+  secondaryLabel: String? = null,
+  onSecondary: () -> Unit = {},
+) {
+  Button(
+    onClick = onPrimary,
+    modifier =
+      Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .fillMaxWidth()
+        .heightIn(min = AppTheme.sizes.primaryAction),
+  ) {
+    if (primaryIcon != null) {
+      Icon(primaryIcon, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+    }
+    Text(text = primaryLabel, style = MaterialTheme.typography.titleMedium)
+  }
+  if (secondaryLabel != null) {
+    TextButton(
+      onClick = onSecondary,
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(horizontal = AppTheme.spacing.l)
+          .heightIn(min = AppTheme.sizes.touchTarget),
+    ) {
+      Text(text = secondaryLabel)
+    }
+  }
+}
+
+private val previewBlocks =
+  listOf(
+    BlockLine(BlockKind.Warmup, BlockFormat.Flow, 3),
+    BlockLine(BlockKind.Strength, BlockFormat.Sets, 2),
+    BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
+  )
+
+@Composable
+private fun StatePreview(state: TodayUiState) {
+  AppTheme { Surface { TodayScreen(state, {}, {}, {}, {}, {}) } }
+}
+
+@Preview
+@Composable
+private fun LoadingTodayPreview() {
+  AppTheme { Surface { TodayScreen(TodayUiState.Loading, {}, {}, {}, {}, {}) } }
+}
+
+@Preview
+@Composable
+private fun ReadErrorTodayPreview() {
+  StatePreview(TodayUiState.Error)
+}
+
+@Preview
+@Composable
+private fun NeedsSetupTodayPreview() {
+  StatePreview(TodayUiState.NeedsSetup)
+}
+
+@Preview
+@Composable
+private fun ReadyTodayPreview() {
+  StatePreview(
+    TodayUiState.Ready(
+      NextWorkoutUi("synthetic-workout", "Air Runner Intervals", 45, previewBlocks, false),
+      3,
+      false,
+      null,
+      DayPart.Evening,
+    ),
+  )
+}
+
+@Preview
+@Composable
+private fun NoWorkoutTodayPreview() {
+  StatePreview(TodayUiState.Ready(null, 5, false, null))
+}
+
+@Preview
+@Composable
+private fun GeneratingTodayPreview() {
+  StatePreview(TodayUiState.Ready(null, 5, true, null))
+}
+
+@Preview
+@Composable
+private fun LateGeneratingTodayPreview() {
+  StatePreview(TodayUiState.Ready(null, 5, true, null, lateGenerating = true))
+}
+
+@Preview
+@Composable
+private fun ErrorTodayPreview() {
+  StatePreview(TodayUiState.Ready(null, 5, false, GenerationErrorKind.Offline))
+}
+
+@Preview
+@Composable
+private fun ErrorWithWorkoutTodayPreview() {
+  StatePreview(
+    TodayUiState.Ready(
+      NextWorkoutUi("synthetic-workout", "Air Runner Intervals", 45, previewBlocks, false),
+      3,
+      false,
+      GenerationErrorKind.Offline,
+      DayPart.Evening,
+    ),
+  )
+}

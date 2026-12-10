@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="workout_technique_edit">Изменить</string>
+  <string name="workout_technique_empty">Описание этого упражнения пока отсутствует</string>
+  <string name="workout_technique_source">Источник</string>
+  <string name="workout_technique_license">Лицензия</string>
+  <string name="workout_technique_license_cc_by_sa">CC BY-SA 4.0</string>
+</resources>

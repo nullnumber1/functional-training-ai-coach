@@ -1,0 +1,199 @@
+package com.nullnumber1.aifit.core.data.workout
+
+import androidx.room.withTransaction
+import com.nullnumber1.aifit.core.data.db.AifitDatabase
+import com.nullnumber1.aifit.core.data.db.WorkoutEntity
+import com.nullnumber1.aifit.core.data.db.WorkoutWithDetails
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.Edit
+import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.requirePlanReplacement
+import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * [WorkoutRepository] backed by Room. Reads live here; writes pass through
+ * [NormalizingWorkoutCommands] to [RoomWorkoutCommands], so both storage classes stay within the
+ * detekt function-count limit. Every multi-row write runs in one database transaction.
+ */
+class RoomWorkoutRepository(
+  db: AifitDatabase,
+  clock: Clock = Clock.System,
+  newId: () -> String = { UUID.randomUUID().toString() },
+) :
+  WorkoutRepository,
+  WorkoutCommands by NormalizingWorkoutCommands(RoomWorkoutCommands(db, newId, clock)),
+  WorkoutInserter by RoomWorkoutImporter(db) {
+  private val workouts = db.workoutDao()
+
+  override fun observeAll(): Flow<List<WorkoutRecord>> =
+    workouts.observeAll().map { rows -> rows.map { it.toRecord() } }
+
+  override fun observe(id: String): Flow<WorkoutRecord?> =
+    workouts.observe(id).map { it?.toRecord() }
+
+  override suspend fun get(id: String): WorkoutRecord? = workouts.get(id)?.toRecord()
+
+  override fun observeNext(): Flow<WorkoutRecord?> = workouts.observeNext().map { it?.toRecord() }
+
+  override suspend fun recent(limit: Int): List<WorkoutRecord> =
+    workouts.recent(limit).map { it.toRecord() }
+
+  override suspend fun completedCount(): Int = workouts.completedCount()
+
+  override suspend fun all(): List<WorkoutRecord> = workouts.all().map { it.toRecord() }
+}
+
+/** All multi-row writes of [WorkoutRepository], in one transaction each. */
+internal class RoomWorkoutCommands(
+  private val db: AifitDatabase,
+  private val newId: () -> String,
+  private val clock: Clock,
+) : WorkoutCommands {
+  private val workouts = db.workoutDao()
+  private val logs = db.workoutLogDao()
+  private val edits = db.workoutEditDao()
+
+  override suspend fun createGenerated(
+    plan: WorkoutPlan,
+    checkin: Checkin?,
+    promptVersion: Int,
+    at: Instant,
+  ): String {
+    val id = newId()
+    db.withTransaction {
+      workouts.cancelGeneratedExcept(id)
+      workouts.insert(
+        WorkoutEntity(
+          id = id,
+          createdAt = at,
+          status = WorkoutStatus.Generated,
+          checkin = checkin,
+          plan = plan,
+          promptVersion = promptVersion,
+          completedAt = null,
+          completedBlocks = emptySet(),
+        ),
+      )
+    }
+    return id
+  }
+
+  override suspend fun applyEdit(id: String, edit: Edit) = db.withTransaction {
+    val current = requireWorkout(id)
+    check(
+      current.workout.status == WorkoutStatus.Generated ||
+        current.workout.status == WorkoutStatus.InProgress,
+    ) {
+      "Cannot edit a ${current.workout.status} workout: $id"
+    }
+    check(current.workout.plan == edit.before) { "Edit of $id is based on a stale plan" }
+    current.toRecord().requirePlanReplacement(edit.after)
+    workouts.update(current.workout.copy(plan = edit.after))
+    edits.insert(edit.toEntity(id))
+  }
+
+  override suspend fun start(id: String) = db.withTransaction {
+    val current = requireWorkout(id).workout
+    when (current.status) {
+      WorkoutStatus.Generated ->
+        workouts.update(
+          current.copy(
+            status = WorkoutStatus.InProgress,
+            startedAt = clock.now().toStoredPrecision(),
+          ),
+        )
+      WorkoutStatus.InProgress -> Unit
+      else -> throw IllegalStateException("Cannot start a ${current.status} workout: $id")
+    }
+  }
+
+  override suspend fun markBlockCompleted(id: String, blockIndex: Int) = db.withTransaction {
+    val current = requireInProgress(id).workout
+    require(blockIndex in current.plan.blocks.indices) {
+      "Block $blockIndex is outside the plan of $id"
+    }
+    workouts.update(current.copy(completedBlocks = current.completedBlocks + blockIndex))
+  }
+
+  override suspend fun logSet(id: String, log: SetLog) = db.withTransaction {
+    val current = requireInProgress(id).workout
+    require(log.blockIndex in current.plan.blocks.indices) {
+      "Block ${log.blockIndex} is outside the plan of $id"
+    }
+    require(log.itemIndex in current.plan.blocks[log.blockIndex].items.indices) {
+      "Item ${log.itemIndex} is outside block ${log.blockIndex} of $id"
+    }
+    logs.upsertSetLog(log.toEntity(id))
+  }
+
+  override suspend fun saveMetconResult(id: String, result: MetconResult) = db.withTransaction {
+    val current = requireInProgress(id).workout
+    require(result.blockIndex in current.plan.blocks.indices) {
+      "Block ${result.blockIndex} is outside the plan of $id"
+    }
+    logs.upsertMetconResult(result.toEntity(id))
+  }
+
+  override suspend fun complete(id: String, feedback: Feedback, at: Instant) = db.withTransaction {
+    val current = requireWorkout(id).workout
+    check(current.status == WorkoutStatus.Generated || current.status == WorkoutStatus.InProgress) {
+      "Cannot complete a ${current.status} workout: $id"
+    }
+    workouts.update(current.copy(status = WorkoutStatus.Completed, completedAt = at))
+    logs.upsertFeedback(feedback.toEntity(id))
+  }
+
+  override suspend fun cancel(id: String) = db.withTransaction {
+    val current = requireWorkout(id).workout
+    check(current.status == WorkoutStatus.Generated || current.status == WorkoutStatus.InProgress) {
+      "Cannot cancel a ${current.status} workout: $id"
+    }
+    workouts.update(current.copy(status = WorkoutStatus.Cancelled))
+  }
+
+  override suspend fun restart(id: String) = db.withTransaction {
+    val current = requireInProgress(id).workout
+    logs.deleteSetLogs(id)
+    logs.deleteMetconResults(id)
+    workouts.update(
+      current.copy(
+        status = WorkoutStatus.Generated,
+        completedBlocks = emptySet(),
+        startedAt = null,
+      ),
+    )
+  }
+
+  override suspend fun delete(id: String) = db.withTransaction { workouts.delete(id) }
+
+  override suspend fun replaceAll(records: List<WorkoutRecord>) = db.withTransaction {
+    workouts.deleteAll()
+    records.forEach { record ->
+      workouts.insert(record.toWorkoutEntity())
+      record.edits.forEach { edits.insert(it.toEntity(record.id)) }
+      record.setLogs.forEach { logs.upsertSetLog(it.toEntity(record.id)) }
+      record.metconResults.forEach { logs.upsertMetconResult(it.toEntity(record.id)) }
+      record.feedback?.let { logs.upsertFeedback(it.toEntity(record.id)) }
+    }
+  }
+
+  private suspend fun requireWorkout(id: String): WorkoutWithDetails =
+    workouts.get(id) ?: throw IllegalStateException("Workout not found: $id")
+
+  private suspend fun requireInProgress(id: String): WorkoutWithDetails {
+    val details = requireWorkout(id)
+    check(details.workout.status == WorkoutStatus.InProgress) {
+      "Workout $id is ${details.workout.status}, expected in progress"
+    }
+    return details
+  }
+}

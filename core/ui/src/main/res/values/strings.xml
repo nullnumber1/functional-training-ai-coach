@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="timer_ring_work">Work</string>
+  <string name="timer_ring_rest">Rest</string>
+  <string name="timer_ring_countdown">Countdown</string>
+  <!-- The caption stands alone; the spoken form is lowercased inside a sentence. -->
+  <string name="timer_ring_round">Round %1$d of %2$d</string>
+  <string name="timer_ring_round_spoken">round %1$d of %2$d</string>
+  <string name="timer_ring_remaining">%1$s %2$s remaining</string>
+  <string name="timer_ring_remaining_seconds">%1$s remaining</string>
+  <string name="timer_ring_elapsed">%1$s %2$s elapsed</string>
+  <string name="timer_ring_elapsed_seconds">%1$s elapsed</string>
+  <string name="timer_ring_description">%1$s, %2$s</string>
+  <string name="timer_ring_description_with_round">%1$s, %2$s, %3$s</string>
+  <string name="timer_unit_seconds">sec</string>
+  <string name="timer_unit_minutes">min</string>
+  <string name="block_header_state_current">Current block</string>
+  <string name="block_header_state_locked">Locked block</string>
+  <string name="block_header_state_completed">Block done</string>
+  <string name="chart_point_spoken">%1$s on %2$s</string>
+  <string name="error_state_retry">Retry</string>
+  <string name="dictation_button_start">Dictate</string>
+  <string name="dictation_button_stop">Stop dictation</string>
+  <string name="dictation_button_busy">Dictation in progress</string>
+  <string name="value_with_unit">%1$s %2$s</string>
+  <!-- Animation labels and preview fixtures are tools, not user-facing text. -->
+  <string name="loading_dots_transition_label" translatable="false">loading-dots</string>
+  <string name="loading_dot_animation_label" translatable="false">loading-dot-%1$d</string>
+  <string name="rolling_character_label" translatable="false">rolling character %1$d</string>
+  <string name="island_preview_session" translatable="false">Session</string>
+  <string name="island_preview_duration" translatable="false">Duration</string>
+  <string name="island_preview_duration_support" translatable="false">45 minutes</string>
+  <string name="island_preview_reminder" translatable="false">Reminder</string>
+  <string name="island_preview_reminder_support" translatable="false">10 minutes before</string>
+  <string name="island_preview_format" translatable="false">Format</string>
+  <string name="island_preview_sets" translatable="false">Sets</string>
+  <string name="island_preview_amrap" translatable="false">AMRAP</string>
+  <string name="island_preview_note" translatable="false">Note</string>
+  <string name="island_preview_add" translatable="false">Add</string>
+  <plurals name="timer_ring_minutes">
+    <item quantity="one">%d minute</item>
+    <item quantity="other">%d minutes</item>
+  </plurals>
+  <plurals name="timer_ring_seconds">
+    <item quantity="one">%d second</item>
+    <item quantity="other">%d seconds</item>
+  </plurals>
+</resources>

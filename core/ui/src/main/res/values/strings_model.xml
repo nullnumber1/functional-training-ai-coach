@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Equipment -->
+  <string name="label_equipment_bodyweight">Bodyweight</string>
+  <string name="label_equipment_barbell">Barbell and plates</string>
+  <string name="label_equipment_dumbbell">Dumbbells</string>
+  <string name="label_equipment_kettlebell">Kettlebells</string>
+  <string name="label_equipment_pull_up_bar">Pull-up bar</string>
+  <string name="label_equipment_box">Plyo box</string>
+  <string name="label_equipment_medicine_ball">Medicine ball</string>
+  <string name="label_equipment_wall_ball">Wall ball</string>
+  <string name="label_equipment_rings">Gymnastic rings</string>
+  <string name="label_equipment_rower">Rower</string>
+  <string name="label_equipment_ski_erg">SkiErg</string>
+  <string name="label_equipment_air_bike">Air bike</string>
+  <string name="label_equipment_air_runner">Air Runner</string>
+  <string name="label_equipment_jump_rope">Jump rope</string>
+  <string name="label_equipment_bench">Bench</string>
+  <string name="label_equipment_cable">Cable machine</string>
+  <string name="label_equipment_band">Resistance band</string>
+
+  <!-- Equipment availability -->
+  <string name="label_equipment_status_available">Available</string>
+  <string name="label_equipment_status_missing">Missing</string>
+  <string name="label_equipment_status_not_checked">Not checked</string>
+
+  <!-- Movement patterns -->
+  <string name="label_pattern_squat">Squat</string>
+  <string name="label_pattern_hinge">Hinge</string>
+  <string name="label_pattern_push_horizontal">Horizontal push</string>
+  <string name="label_pattern_push_vertical">Vertical push</string>
+  <string name="label_pattern_pull_horizontal">Horizontal pull</string>
+  <string name="label_pattern_pull_vertical">Vertical pull</string>
+  <string name="label_pattern_carry">Carry</string>
+  <string name="label_pattern_core">Core</string>
+  <string name="label_pattern_locomotion">Locomotion</string>
+  <string name="label_pattern_cardio">Cardio</string>
+  <string name="label_pattern_mobility">Mobility</string>
+  <string name="label_pattern_olympic">Olympic lifting</string>
+
+  <!-- Exercise levels -->
+  <string name="exercise_level_beginner">Beginner</string>
+  <string name="exercise_level_intermediate">Intermediate</string>
+  <string name="exercise_level_expert">Expert</string>
+
+  <!-- Block kinds -->
+  <string name="label_block_kind_warmup">Warm-up</string>
+  <string name="label_block_kind_strength">Strength</string>
+  <string name="label_block_kind_metcon">Metcon</string>
+  <string name="label_block_kind_mobility">Mobility</string>
+
+  <!-- Block formats -->
+  <string name="label_block_format_sets">Sets</string>
+  <string name="label_block_format_amrap">AMRAP</string>
+  <string name="label_block_format_emom">EMOM</string>
+  <string name="label_block_format_for_time">For time</string>
+  <string name="label_block_format_intervals">Intervals</string>
+  <string name="label_block_format_tabata">Tabata</string>
+  <string name="label_block_format_flow">Flow</string>
+
+  <!-- Body areas -->
+  <string name="label_body_area_shoulders">Shoulders</string>
+  <string name="label_body_area_elbows">Elbows</string>
+  <string name="label_body_area_wrists">Wrists</string>
+  <string name="label_body_area_upper_back">Upper back</string>
+  <string name="label_body_area_lower_back">Lower back</string>
+  <string name="label_body_area_hips">Hips</string>
+  <string name="label_body_area_knees">Knees</string>
+  <string name="label_body_area_ankles">Ankles</string>
+  <string name="label_body_area_neck">Neck</string>
+
+  <!-- Dose units: the number is shown separately (DoseChip, StatTile) -->
+  <plurals name="dose_unit_sets">
+    <item quantity="one">set</item>
+    <item quantity="other">sets</item>
+  </plurals>
+  <plurals name="dose_unit_reps">
+    <item quantity="one">rep</item>
+    <item quantity="other">reps</item>
+  </plurals>
+  <plurals name="dose_unit_rounds">
+    <item quantity="one">round</item>
+    <item quantity="other">rounds</item>
+  </plurals>
+  <plurals name="dose_unit_calories">
+    <item quantity="one">cal</item>
+    <item quantity="other">cal</item>
+  </plurals>
+  <string name="dose_unit_seconds">s</string>
+  <string name="dose_unit_minutes">min</string>
+  <string name="dose_unit_seconds_rest">s rest</string>
+  <string name="dose_unit_minutes_rest">min rest</string>
+  <string name="dose_unit_meters">m</string>
+  <string name="dose_unit_kg">kg</string>
+  <string name="dose_unit_rpe">RPE</string>
+  <string name="dose_unit_percent_1rm">% 1RM</string>
+  <string name="timer_unit_seconds_each">s each</string>
+  <string name="timer_unit_minutes_each">min each</string>
+  <string name="timer_unit_seconds_cap">s cap</string>
+  <string name="timer_unit_minutes_cap">min cap</string>
+  <string name="timer_unit_seconds_work">s work</string>
+  <string name="timer_unit_minutes_work">min work</string>
+
+  <!-- Workout summary units -->
+  <string name="stat_unit_minutes">min</string>
+  <plurals name="stat_unit_blocks">
+    <item quantity="one">block</item>
+    <item quantity="other">blocks</item>
+  </plurals>
+  <plurals name="stat_unit_exercises">
+    <item quantity="one">exercise</item>
+    <item quantity="other">exercises</item>
+  </plurals>
+
+  <!-- Metcon result: doses are chips, the cap is a status badge -->
+  <string name="metcon_result_capped_only">Capped</string>
+</resources>

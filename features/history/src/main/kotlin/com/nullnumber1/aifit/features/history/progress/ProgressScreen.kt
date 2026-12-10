@@ -1,0 +1,502 @@
+package com.nullnumber1.aifit.features.history.progress
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.history.summary.Trend
+import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.ErrorState
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.StatTileRow
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.component.chart.LineChart
+import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
+import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.HistoryViewSwitch
+import com.nullnumber1.aifit.features.history.R
+import kotlin.math.roundToInt
+
+/**
+ * Stateless F13 progress screen: weekly attendance, key lifts and repeated metcons. The host owns
+ * the state and turns both callbacks into events.
+ */
+@Composable
+fun ProgressScreen(
+  state: ProgressUiState,
+  onBack: () -> Unit,
+  onSelectExercise: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  onRetryLoad: () -> Unit = {},
+) {
+  val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  TonalBackground(modifier = modifier.fillMaxSize()) {
+    Scaffold(
+      containerColor = Color.Transparent,
+      topBar = { ProgressTopBar(onBack, scrollBehavior) },
+    ) { padding ->
+      Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        HistoryViewSwitch(
+          selected = HistoryView.Progress,
+          workoutCount = null,
+          onSelect = { view -> if (view == HistoryView.Workouts) onBack() },
+          modifier =
+            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+        )
+        when (state) {
+          ProgressUiState.Loading ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+          ProgressUiState.Empty ->
+            EmptyState(
+              title = stringResource(R.string.progress_empty_title),
+              body = stringResource(R.string.progress_empty_body),
+              modifier = Modifier.fillMaxSize(),
+            )
+          ProgressUiState.Error ->
+            ErrorState(
+              title = stringResource(R.string.progress_error_title),
+              body = stringResource(R.string.progress_error_body),
+              onRetry = onRetryLoad,
+            )
+          is ProgressUiState.Content -> ProgressContent(state, onSelectExercise, scrollBehavior)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ProgressTopBar(onBack: () -> Unit, scrollBehavior: TopAppBarScrollBehavior) {
+  LargeFlexibleTopAppBar(
+    title = { Text(stringResource(R.string.progress_title)) },
+    navigationIcon = {
+      IconButton(onClick = onBack) {
+        Icon(
+          Icons.AutoMirrored.Filled.ArrowBack,
+          contentDescription = stringResource(R.string.progress_back),
+        )
+      }
+    },
+    colors =
+      TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+      ),
+    scrollBehavior = scrollBehavior,
+  )
+}
+
+@Composable
+private fun ProgressContent(
+  state: ProgressUiState.Content,
+  onSelectExercise: (String) -> Unit,
+  scrollBehavior: TopAppBarScrollBehavior,
+) {
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .nestedScroll(scrollBehavior.nestedScrollConnection)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+  ) {
+    AttendanceIsland(state.attendance, Modifier.entrance(0))
+    StrengthIsland(
+      state.exercises,
+      state.selectedExerciseId,
+      onSelectExercise,
+      Modifier.entrance(1),
+    )
+    MetconsIsland(state.metcons, Modifier.entrance(2))
+  }
+}
+
+@Composable
+private fun AttendanceIsland(points: List<ChartPoint>, modifier: Modifier = Modifier) {
+  val weeks = attendanceWindow(points)
+  // A bar holds the number of workouts in its week, so the caption counts workouts, not minutes.
+  val resources = LocalResources.current
+  val workoutsLabel: (Float) -> String = {
+    val count = it.roundToInt()
+    resources.getQuantityString(R.plurals.progress_attendance_workouts, count, count)
+  }
+  val totalWorkouts = weeks.sumOf { it.value.toDouble() }.roundToInt()
+  val activeWeeks = weeks.count { it.value > 0f }
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(title = stringResource(R.string.progress_attendance))
+    StatTileRow(
+      listOf(
+        DosePart(
+          totalWorkouts.toString(),
+          pluralStringResource(R.plurals.progress_stat_workouts, totalWorkouts),
+        ),
+        DosePart(
+          activeWeeks.toString(),
+          pluralStringResource(R.plurals.progress_stat_active_weeks, activeWeeks),
+        ),
+      ),
+    )
+    IslandChart {
+      WeeklyBarChart(
+        bars = weeks,
+        valueLabel = workoutsLabel,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+  }
+}
+
+@Composable
+private fun StrengthIsland(
+  exercises: List<ExerciseProgressUi>,
+  selectedId: String?,
+  onSelectExercise: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(
+      title = stringResource(R.string.progress_strength),
+      count = exercises.size.takeIf { it > 0 },
+    )
+    Row(
+      modifier = Modifier.horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      exercises.forEach { exercise ->
+        val selected = exercise.exerciseId == selectedId
+        FilterChip(
+          selected = selected,
+          onClick = { onSelectExercise(exercise.exerciseId) },
+          label = { Text(exercise.name) },
+          // Single choice: primary fill with an onPrimary check, as required by DESIGN.md.
+          leadingIcon =
+            if (selected) {
+              { Icon(Icons.Filled.Check, contentDescription = null) }
+            } else null,
+          colors =
+            FilterChipDefaults.filterChipColors(
+              selectedContainerColor = MaterialTheme.colorScheme.primary,
+              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+              selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+          border =
+            FilterChipDefaults.filterChipBorder(
+              enabled = true,
+              selected = selected,
+              borderColor = MaterialTheme.colorScheme.outlineVariant,
+              selectedBorderColor = MaterialTheme.colorScheme.primary,
+              borderWidth = AppTheme.spacing.xxs,
+              selectedBorderWidth = AppTheme.spacing.xxs,
+            ),
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        )
+      }
+    }
+    val selected = exercises.firstOrNull { it.exerciseId == selectedId }
+    if (selected != null) {
+      IslandChart {
+        LiftChart(
+          title = stringResource(R.string.progress_top_set),
+          points = selected.topKg,
+          description = stringResource(R.string.progress_top_description, selected.name),
+          hint =
+            stringResource(R.string.progress_trend_hint).takeIf {
+              selected.topKg.size < COUNT_FOR_TREND
+            },
+          trend = selected.trend,
+        )
+      }
+      IslandChart {
+        LiftChart(
+          title = stringResource(R.string.progress_volume),
+          points = selected.volumeKg,
+          description = stringResource(R.string.progress_volume_description, selected.name),
+          hint = null,
+          trend = null,
+        )
+      }
+    } else if (exercises.isNotEmpty()) {
+      Text(
+        text = stringResource(R.string.progress_select_lift),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
+      )
+    }
+  }
+}
+
+@Composable
+private fun LiftChart(
+  title: String,
+  points: List<ChartPoint>,
+  description: String,
+  hint: String?,
+  trend: Trend?,
+) {
+  Column(
+    modifier = Modifier.padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.weight(1f).semantics { heading() },
+      )
+      if (hint != null) {
+        Text(hint, style = MaterialTheme.typography.bodyMedium)
+      } else if (trend != null) {
+        TrendBadge(trend)
+      }
+    }
+    val kgUnit = stringResource(CoreR.string.dose_unit_kg)
+    val pattern = stringResource(CoreR.string.value_with_unit)
+    val kgLabel: (Float) -> String = {
+      formatValueWithUnit(pattern, formatNumber(it.toString().toDouble()), kgUnit)
+    }
+    LineChart(
+      points = points,
+      contentDescription = spokenSummary(description, points, kgLabel),
+      valueLabel = kgLabel,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+}
+
+@Composable
+private fun TrendBadge(trend: Trend) {
+  val (label, icon, tone) =
+    when (trend) {
+      Trend.Up ->
+        Triple(R.string.progress_trend_up, Icons.Filled.KeyboardArrowUp, BadgeTone.Primary)
+      Trend.Flat ->
+        Triple(
+          R.string.progress_trend_flat,
+          Icons.AutoMirrored.Filled.KeyboardArrowRight,
+          BadgeTone.Secondary,
+        )
+      Trend.Down ->
+        Triple(R.string.progress_trend_down, Icons.Filled.KeyboardArrowDown, BadgeTone.Tertiary)
+    }
+  StatusBadge(label = stringResource(label), tone = tone, icon = icon)
+}
+
+@Composable
+private fun MetconsIsland(metcons: List<MetconProgressUi>, modifier: Modifier = Modifier) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(
+      title = stringResource(R.string.progress_metcons),
+      count = metcons.size.takeIf { it > 0 },
+    )
+    if (metcons.isEmpty()) {
+      Text(
+        text = stringResource(R.string.progress_metcons_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
+      )
+    } else {
+      IslandGroup(title = null) {
+        metcons.forEach { metcon -> row(metcon.key) { MetconChart(metcon) } }
+      }
+    }
+  }
+}
+
+@Composable
+private fun MetconChart(metcon: MetconProgressUi) {
+  Column(
+    modifier = Modifier.padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    StatusBadge(label = metcon.formatLabel, tone = BadgeTone.Neutral)
+    Text(
+      text = metcon.exercises,
+      style = MaterialTheme.typography.titleMedium,
+      modifier = Modifier.semantics { heading() },
+    )
+    val minutesUnit = stringResource(CoreR.string.dose_unit_minutes)
+    val secondsUnit = stringResource(CoreR.string.dose_unit_seconds)
+    val roundsWords =
+      UnitWords(
+        pluralStringResource(CoreR.plurals.dose_unit_rounds, 1),
+        pluralStringResource(CoreR.plurals.dose_unit_rounds, 2),
+      )
+    val repsWords =
+      UnitWords(
+        pluralStringResource(CoreR.plurals.dose_unit_reps, 1),
+        pluralStringResource(CoreR.plurals.dose_unit_reps, 2),
+      )
+    val pattern = stringResource(CoreR.string.value_with_unit)
+    val valueLabel: (Float) -> String = {
+      metcon.unit.formatValue(it, minutesUnit, secondsUnit, roundsWords, repsWords, pattern)
+    }
+    LineChart(
+      points = metcon.points,
+      contentDescription =
+        spokenSummary(
+          stringResource(R.string.progress_metcon_description, metcon.exercises),
+          metcon.points,
+          valueLabel,
+        ),
+      valueLabel = valueLabel,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+}
+
+/** Chart title followed by its lowest, highest and latest value, as `LineChart` asks. */
+@Composable
+private fun spokenSummary(
+  title: String,
+  points: List<ChartPoint>,
+  label: (Float) -> String,
+): String {
+  val summary = chartSummary(points, label) ?: return title
+  return stringResource(R.string.progress_chart_summary, title, summary[0], summary[1], summary[2])
+}
+
+/** One segmented island row around a chart; charts never sit on a flat screen background. */
+@Composable
+private fun IslandChart(content: @Composable () -> Unit) {
+  IslandGroup(title = null) { row { content() } }
+}
+
+private const val COUNT_FOR_TREND = 2
+
+private fun series(vararg entries: Pair<String, Float>): List<ChartPoint> =
+  entries.map { (label, value) ->
+    ChartPoint(label, value)
+  }
+
+/** Synthetic full data for previews, screenshots and semantics tests. */
+internal val sampleProgress =
+  ProgressUiState.Content(
+    attendance =
+      listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
+        ChartPoint("${index + 1}", value)
+      },
+    exercises =
+      listOf(
+        ExerciseProgressUi(
+          "back-squat",
+          "Back squat",
+          series("Sep" to 80f, "Oct" to 82.5f, "Nov" to 85f, "Dec" to 87.5f),
+          series("Sep" to 3200f, "Oct" to 3500f, "Nov" to 3900f, "Dec" to 4200f),
+          Trend.Up,
+        ),
+        ExerciseProgressUi(
+          "bench-press",
+          "Bench press",
+          series("Oct" to 60f, "Dec" to 60f),
+          series("Oct" to 1800f, "Dec" to 1800f),
+          Trend.Flat,
+        ),
+      ),
+    selectedExerciseId = "back-squat",
+    metcons =
+      listOf(
+        MetconProgressUi(
+          "cindy",
+          "AMRAP",
+          "Burpee, Row",
+          MetconUnit.RoundsAndReps,
+          series("Sep" to 4.08f, "Oct" to 5.12f, "Dec" to 5.15f),
+        ),
+        MetconProgressUi(
+          "grace",
+          "For time",
+          "Thruster",
+          MetconUnit.Seconds,
+          series("Sep" to 255f, "Nov" to 225f, "Dec" to 198f),
+        ),
+      ),
+  )
+
+/**
+ * One lift logged once and no metcons: the trend hint and the empty-metcons caption are visible.
+ */
+internal val sparseProgress =
+  ProgressUiState.Content(
+    attendance = listOf(ChartPoint("12", 1f)),
+    exercises =
+      listOf(
+        ExerciseProgressUi(
+          "deadlift",
+          "Deadlift",
+          series("Dec" to 100f),
+          series("Dec" to 600f),
+          null,
+        ),
+      ),
+    selectedExerciseId = "deadlift",
+    metcons = emptyList(),
+  )
+
+@Preview(name = "Progress, full, light")
+@Composable
+private fun ProgressFullLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressScreen(sampleProgress, {}, {}) }
+}
+
+@Preview(name = "Progress, full, dark")
+@Composable
+private fun ProgressFullDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(sampleProgress, {}, {}) }
+}
+
+@Preview(name = "Progress, read error")
+@Composable
+private fun ProgressErrorPreview() {
+  AppTheme { ProgressScreen(ProgressUiState.Error, {}, {}) }
+}

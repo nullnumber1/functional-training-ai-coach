@@ -1,0 +1,130 @@
+package com.nullnumber1.aifit.core.ai.context
+
+import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.Edit
+import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+class WorkoutDigestRendererTest {
+  @Test
+  fun `completed workout is one compact json line with facts and sorted blocks`() {
+    val record =
+      record("w1", "2026-12-05T23:30:00Z")
+        .copy(
+          checkin = Checkin(40, 3, listOf(BodyArea.Knees), null),
+          completedBlocks = setOf(3, 1, 2),
+        )
+
+    val line = WorkoutDigestRenderer.render(record, testZone)
+
+    assertFalse(line.contains('\n'))
+    val json = Json.parseToJsonElement(line).jsonObject
+    assertEquals("2026-12-05", json.text("date"))
+    assertEquals("completed", json.text("status"))
+    assertEquals("synthetic session", json.obj("plan").text("title"))
+    assertEquals(40, json.obj("checkin").get("minutes")!!.jsonPrimitive.int)
+    assertFalse(json.obj("checkin").containsKey("note"))
+    assertEquals(1, json.array("set_logs").size)
+    assertEquals(0, json.array("metcon_results").size)
+    assertEquals(listOf(1, 2, 3), json.array("completed_blocks").ints())
+    assertEquals("felt good", json.obj("feedback").text("how_it_went"))
+  }
+
+  @Test
+  fun `a past workout carries its measured duration, not the plan estimate`() {
+    val record =
+      record("w4", "2026-12-05T23:30:00Z")
+        .copy(
+          startedAt = Instant.parse("2026-12-05T23:24:00Z"),
+          completedAt = Instant.parse("2026-12-05T23:30:00Z"),
+        )
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+
+    assertEquals(6, json.getValue("duration_min").jsonPrimitive.int)
+    assertEquals(40, json.obj("plan").getValue("estimatedMinutes").jsonPrimitive.int)
+  }
+
+  @Test
+  fun `a legacy workout omits the measured duration`() {
+    val json =
+      Json.parseToJsonElement(
+          WorkoutDigestRenderer.render(record("w5", "2026-12-05T23:30:00Z"), testZone),
+        )
+        .jsonObject
+
+    assertFalse(json.containsKey("duration_min"))
+  }
+
+  @Test
+  fun `unfinished workout uses created date and omits absent fields`() {
+    val record = record("w2", "2026-12-04T08:15:00Z", status = WorkoutStatus.Generated)
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+
+    assertEquals("2026-12-04", json.text("date"))
+    assertEquals("generated", json.text("status"))
+    assertFalse(json.containsKey("checkin"))
+    assertFalse(json.containsKey("feedback"))
+  }
+
+  @Test
+  fun `edits carry source feedback and plan diff instead of plan snapshots`() {
+    val before = plan("old title")
+    val after = plan("new title")
+    val at = Instant.parse("2026-12-05T21:00:00Z")
+    val record =
+      record(
+        "w3",
+        "2026-12-05T23:30:00Z",
+        edits =
+          listOf(
+            Edit(at, EditSource.AiFeedback, "make it harder", before, after),
+            Edit(at, EditSource.Manual, null, before, after),
+          ),
+      )
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+
+    val edits = json.array("edits")
+    assertEquals(2, edits.size)
+    val ai = edits[0].jsonObject
+    assertEquals("ai_feedback", ai.text("source"))
+    assertEquals("make it harder", ai.text("feedback_text"))
+    assertEquals(
+      listOf(
+        """
+        title: "old title" -> "new title"
+        """
+          .trimIndent(),
+      ),
+      ai.array("changes").map { it.jsonPrimitive.content },
+    )
+    assertFalse(ai.containsKey("at"))
+    assertFalse(ai.containsKey("before"))
+    assertFalse(ai.containsKey("after"))
+    val manual = edits[1].jsonObject
+    assertEquals("manual", manual.text("source"))
+    assertFalse(manual.containsKey("feedback_text"))
+  }
+}
+
+private fun JsonObject.text(key: String): String = get(key)!!.jsonPrimitive.content
+
+private fun JsonObject.obj(key: String): JsonObject = get(key)!!.jsonObject
+
+private fun JsonObject.array(key: String): JsonArray = get(key)!!.jsonArray
+
+private fun JsonArray.ints(): List<Int> = map { it.jsonPrimitive.int }

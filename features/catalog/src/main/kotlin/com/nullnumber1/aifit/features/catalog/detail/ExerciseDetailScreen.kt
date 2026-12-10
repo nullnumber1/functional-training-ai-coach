@@ -1,0 +1,565 @@
+package com.nullnumber1.aifit.features.catalog.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.TwoRowsTopAppBar
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.DoseChipRow
+import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.HeroCard
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.StatTile
+import com.nullnumber1.aifit.core.ui.component.StatTileRow
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.component.chart.LineChart
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.label.setFactParts
+import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
+import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
+import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.catalog.R
+
+private const val IMAGE_WIDTH_TOKENS = 2
+private const val LARGE_FONT_SCALE = 1.5f
+
+/** "62.3", not the binary tail of the float ("62.29999923706055"). */
+internal fun Float.kgLabel(): String = formatNumber(toString().toDouble())
+
+/**
+ * Stateless exercise card (F12/F13): bundled technique images, movement metadata and weight
+ * history. The host owns [state] and reacts to [onBack].
+ */
+@Composable
+fun ExerciseDetailScreen(
+  state: ExerciseDetailUiState,
+  onBack: () -> Unit,
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  val title =
+    if (state is ExerciseDetailUiState.Content) state.exercise.name
+    else stringResource(R.string.catalog_detail_title)
+  val sharedKey = (state as? ExerciseDetailUiState.Content)?.exercise?.id?.let(::exerciseTitleKey)
+  val (titleBottomPadding, titleRowHeight) =
+    with(LocalDensity.current) {
+      (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
+        (TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
+            TopAppBarDefaults.LargeAppBarCollapsedHeight)
+          .roundToPx()
+    }
+  TonalBackground(modifier.fillMaxSize()) {
+    Scaffold(
+      containerColor = Color.Transparent,
+      topBar = {
+        // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
+        // would register two shared elements with the same key and never settle after the
+        // transition.
+        TwoRowsTopAppBar(
+          title = { expanded ->
+            // LargeFlexibleTopAppBar pads the title from its last baseline, not from its bottom.
+            // TwoRowsTopAppBar has no such padding, so move the text up by the same amount without
+            // changing its measured height: the header and its screenshot stay put.
+            val placement =
+              if (expanded) {
+                Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
+              } else {
+                Modifier
+              }
+            var titleOverflowing by remember { mutableStateOf(false) }
+            Text(
+              text = title,
+              style = MaterialTheme.typography.headlineLarge,
+              maxLines = 2,
+              overflow = TextOverflow.Clip,
+              onTextLayout = { titleOverflowing = it.hasVisualOverflow },
+              modifier =
+                placement
+                  .then(
+                    if (expanded && sharedKey != null) Modifier.sharedTitle(sharedKey)
+                    else Modifier,
+                  )
+                  .fadeOverflow(titleOverflowing, FadeOverflowOrientation.Bottom),
+            )
+          },
+          navigationIcon = {
+            IconButton(onClick = onBack) {
+              Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.catalog_detail_back),
+              )
+            }
+          },
+          collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+          expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
+          colors =
+            TopAppBarDefaults.topAppBarColors(
+              containerColor = Color.Transparent,
+              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+          scrollBehavior = scrollBehavior,
+        )
+      },
+    ) { padding ->
+      when (state) {
+        ExerciseDetailUiState.Loading ->
+          Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            LoadingIndicator()
+          }
+        ExerciseDetailUiState.NotFound ->
+          EmptyState(
+            title = stringResource(R.string.catalog_detail_not_found_title),
+            body = stringResource(R.string.catalog_detail_not_found_body),
+            modifier = Modifier.padding(padding),
+          )
+        ExerciseDetailUiState.Error ->
+          ErrorBody(onRetry = onRetry, modifier = Modifier.padding(padding))
+        is ExerciseDetailUiState.Content -> DetailContent(state, padding, scrollBehavior)
+      }
+    }
+  }
+}
+
+@Composable
+private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+  Column(
+    modifier = modifier.fillMaxSize().padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    ShapedIcon(
+      Icons.Default.Warning,
+      size = AppTheme.sizes.emptyStateIcon,
+      containerColor = MaterialTheme.colorScheme.errorContainer,
+      contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    )
+    Text(
+      stringResource(R.string.catalog_detail_error_title),
+      style = MaterialTheme.typography.displaySmall,
+      textAlign = TextAlign.Center,
+    )
+    Text(
+      stringResource(R.string.catalog_detail_error_body),
+      style = MaterialTheme.typography.bodyLarge,
+      textAlign = TextAlign.Center,
+    )
+    Button(
+      onClick = onRetry,
+      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      shape = MaterialTheme.shapes.extraLarge,
+    ) {
+      Icon(Icons.Default.Refresh, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(stringResource(R.string.catalog_retry), style = MaterialTheme.typography.titleMedium)
+    }
+  }
+}
+
+@Composable
+private fun DetailContent(
+  state: ExerciseDetailUiState.Content,
+  padding: PaddingValues,
+  scrollBehavior: TopAppBarScrollBehavior,
+) {
+  val exercise = state.exercise
+  val kgUnit = stringResource(CoreR.string.dose_unit_kg)
+  val weights = state.topKg.map { it.value }.filter { it.isFinite() }
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .padding(padding)
+        .nestedScroll(scrollBehavior.nestedScrollConnection)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+  ) {
+    // A separate caption line, not a separator inside the title. bodySmall uses onSurface
+    // rather than onSurfaceVariant (DESIGN.md, color and contrast).
+    if (exercise.nameEnglish != null) {
+      Text(
+        exercise.nameEnglish.orEmpty(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    ExerciseHero(exercise, weights, state.sessionCount)
+    if (exercise.custom) CustomNotice()
+    else if (exercise.images.isNotEmpty()) ImageCarousel(exercise.images)
+    MetadataIsland(exercise)
+    HistoryIsland(state, weights, kgUnit)
+    if (exercise.instructions.isNotEmpty()) {
+      TechniqueIsland(exercise.instructions, exercise.source)
+    }
+  }
+}
+
+/** The hero carries the key numbers: best and latest load plus the number of logged sessions. */
+@Composable
+private fun ExerciseHero(
+  exercise: ExerciseDetailUi,
+  weights: List<Float>,
+  sessions: Int,
+) {
+  val parts = buildList {
+    if (weights.isNotEmpty()) {
+      // Two bare "65 kg" tiles would not say which is which: the unit names the figure.
+      add(DosePart(weights.max().kgLabel(), stringResource(R.string.catalog_detail_unit_best_kg)))
+      add(DosePart(weights.last().kgLabel(), stringResource(R.string.catalog_detail_unit_last_kg)))
+    }
+    add(
+      DosePart(
+        sessions.toString(),
+        pluralStringResource(R.plurals.catalog_detail_sessions, sessions),
+      ),
+    )
+  }
+  HeroCard {
+    Text(
+      stringResource(R.string.catalog_detail_overview),
+      style = MaterialTheme.typography.labelLarge,
+    )
+    // StatTile keeps its unit on one line: enlarged text gets full-width tiles, never a cut unit.
+    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        parts.forEach { StatTile(it, Modifier.fillMaxWidth()) }
+      }
+    } else {
+      StatTileRow(parts)
+    }
+    if (exercise.custom) {
+      StatusBadge(stringResource(R.string.catalog_detail_custom), BadgeTone.Neutral)
+    }
+  }
+}
+
+@Composable
+private fun CustomNotice() {
+  Surface(
+    color = MaterialTheme.colorScheme.tertiaryContainer,
+    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    shape = MaterialTheme.shapes.extraLarge,
+  ) {
+    Row(
+      Modifier.fillMaxWidth().padding(AppTheme.spacing.l),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      ShapedIcon(Icons.Filled.Info)
+      Text(
+        stringResource(R.string.catalog_detail_custom_no_images),
+        style = MaterialTheme.typography.bodyLarge,
+      )
+    }
+  }
+}
+
+@Composable
+private fun ImageCarousel(paths: List<String>) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.catalog_detail_images), count = paths.size)
+    HorizontalMultiBrowseCarousel(
+      state = rememberCarouselState { paths.size },
+      preferredItemWidth = AppTheme.sizes.emptyStateIcon * IMAGE_WIDTH_TOKENS,
+      itemSpacing = AppTheme.spacing.s,
+      modifier = Modifier.fillMaxWidth(),
+    ) { index ->
+      AssetImage(
+        path = paths[index],
+        contentDescription = stringResource(R.string.catalog_detail_image, index + 1),
+        modifier = Modifier.height(AppTheme.sizes.emptyStateIcon * IMAGE_WIDTH_TOKENS),
+      )
+    }
+  }
+}
+
+@Composable
+private fun MetadataIsland(exercise: ExerciseDetailUi) {
+  // A missing muscles list is not an empty value: the whole row is omitted.
+  val rows = buildList {
+    add(
+      Triple(
+        stringResource(R.string.catalog_detail_pattern),
+        stringResource(exercise.pattern.labelRes()),
+        AppIcons.Bolt,
+      ),
+    )
+    add(
+      Triple(
+        stringResource(R.string.catalog_detail_equipment),
+        exercise.equipment.map { stringResource(it.labelRes()) }.joinToString(", "),
+        AppIcons.Dumbbell,
+      ),
+    )
+    // An absent level is unknown, not beginner: no row rather than an invented value.
+    exercise.level?.let { level ->
+      add(
+        Triple(
+          stringResource(R.string.catalog_detail_level),
+          stringResource(level.labelRes()),
+          AppIcons.SelfImprovement,
+        ),
+      )
+    }
+    if (exercise.muscles.isNotEmpty()) {
+      add(
+        Triple(
+          stringResource(R.string.catalog_detail_muscles),
+          exercise.muscles.joinToString(", "),
+          Icons.Filled.Person,
+        ),
+      )
+    }
+  }
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.catalog_detail_details))
+    IslandGroup(title = null) {
+      rows.forEach { (label, value, icon) ->
+        row(label) { IslandRow(label, supporting = value, leadingContent = { ShapedIcon(icon) }) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HistoryIsland(
+  state: ExerciseDetailUiState.Content,
+  weights: List<Float>,
+  kgUnit: String,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(
+      stringResource(R.string.catalog_detail_history),
+      count = state.sessionCount.takeIf { it > 0 },
+    )
+    IslandGroup(title = null) {
+      if (weights.isEmpty() && state.lastSessions.isEmpty()) {
+        row("empty") {
+          IslandRow(
+            stringResource(R.string.catalog_detail_not_done_yet),
+            leadingContent = { ShapedIcon(Icons.Filled.DateRange) },
+          )
+        }
+      } else {
+        when {
+          weights.size >= 2 -> row("chart") { WeightChart(state.topKg, weights, kgUnit) }
+          weights.size == 1 -> row("single") { SingleWeight(weights.single(), kgUnit) }
+        }
+        state.lastSessions.forEachIndexed { index, session ->
+          row("session:$index") { SessionRow(session) }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun WeightChart(points: List<ChartPoint>, weights: List<Float>, kgUnit: String) {
+  val best = weights.max().kgLabel()
+  val latest = weights.last().kgLabel()
+  Column(
+    Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+  ) {
+    Text(
+      stringResource(R.string.catalog_detail_top_weight),
+      style = MaterialTheme.typography.titleMedium,
+    )
+    val pattern = stringResource(CoreR.string.value_with_unit)
+    LineChart(
+      points,
+      stringResource(R.string.catalog_detail_chart_description, best, kgUnit, latest, kgUnit),
+      Modifier.fillMaxWidth(),
+      valueLabel = { formatValueWithUnit(pattern, it.kgLabel(), kgUnit) },
+    )
+  }
+}
+
+/** One recorded weight is a tile, not an empty island waiting for a second point. */
+@Composable
+private fun SingleWeight(kg: Float, kgUnit: String) {
+  IslandRow(
+    stringResource(R.string.catalog_detail_top_weight),
+    headlineStyle = MaterialTheme.typography.titleMedium,
+    leadingContent = { ShapedIcon(Icons.Filled.DateRange) },
+    trailing = { StatTile(DosePart(kg.kgLabel(), kgUnit)) },
+  )
+}
+
+/** Date above the facts; each done set gets its own chip row in setIndex order. */
+@Composable
+private fun SessionRow(session: SessionFacts) {
+  IslandRow(
+    session.date,
+    headlineStyle = MaterialTheme.typography.titleMedium,
+    supportingContent =
+      if (session.sets.isEmpty()) null
+      else {
+        {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            session.sets.forEach { fact ->
+              DoseChipRow(setFactParts(fact.kg, fact.reps, timeSec = null))
+            }
+          }
+        }
+      },
+    leadingContent = { ShapedIcon(Icons.Filled.DateRange) },
+  )
+}
+
+@Composable
+private fun TechniqueIsland(instructions: List<String>, source: Source?) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.catalog_detail_technique), count = instructions.size)
+    IslandGroup(title = null) {
+      instructions.forEachIndexed { index, step ->
+        row("step:$index") {
+          val stepLabel = stringResource(R.string.catalog_detail_step, index + 1)
+          IslandRow(
+            step,
+            headlineStyle = MaterialTheme.typography.bodyLarge,
+            leadingContent = {
+              Text(
+                (index + 1).toString(),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { contentDescription = stepLabel },
+              )
+            },
+          )
+        }
+      }
+      if (source != null) {
+        row("source") {
+          val uriHandler = LocalUriHandler.current
+          IslandRow(
+            stringResource(R.string.catalog_detail_source),
+            supporting = source.title,
+            leadingContent = { ShapedIcon(Icons.Filled.Info) },
+            onClick =
+              if (source.url.isNotBlank()) {
+                { uriHandler.openUri(source.url) }
+              } else null,
+          )
+          if (source.mode == TextMode.CC_BY_SA) {
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+              modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
+            ) {
+              Text(
+                stringResource(R.string.catalog_detail_license),
+                style = MaterialTheme.typography.bodySmall,
+              )
+              Text(
+                stringResource(R.string.catalog_detail_license_cc_by_sa),
+                style = MaterialTheme.typography.bodySmall,
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+internal val sampleDetailContent =
+  ExerciseDetailUiState.Content(
+    exercise =
+      ExerciseDetailUi(
+        "barbell_back_squat",
+        "Barbell Back Squat",
+        MovementPattern.Squat,
+        listOf(Equipment.Barbell),
+        listOf("Quadriceps", "Glutes"),
+        listOf("Brace your core.", "Descend below your knees.", "Drive through your heels."),
+        emptyList(),
+        false,
+      ),
+    topKg = listOf(ChartPoint("Nov 30", 60f), ChartPoint("Dec 12", 65f)),
+    lastSessions = listOf(SessionFacts("Dec 12", listOf(SetFact(60.0, 5), SetFact(62.5, 3)))),
+    sessionCount = 1,
+  )
+
+internal val sampleCustomContent =
+  ExerciseDetailUiState.Content(
+    sampleDetailContent.exercise.copy(
+      name = "Bear Crawl",
+      pattern = MovementPattern.Locomotion,
+      equipment = listOf(Equipment.Bodyweight),
+      custom = true,
+    ),
+    emptyList(),
+    emptyList(),
+    sessionCount = 0,
+  )
+
+@Preview(name = "Exercise detail with history")
+@Composable
+private fun DetailPreview() {
+  AppTheme { Surface { ExerciseDetailScreen(sampleDetailContent, {}, {}) } }
+}

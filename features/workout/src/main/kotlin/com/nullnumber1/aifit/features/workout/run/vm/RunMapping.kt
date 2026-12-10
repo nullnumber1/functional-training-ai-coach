@@ -1,0 +1,192 @@
+package com.nullnumber1.aifit.features.workout.run.vm
+
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.estimatedSeconds
+import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.timer.TimerEngine
+import com.nullnumber1.aifit.core.timer.TimerPhase
+import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
+import com.nullnumber1.aifit.features.workout.log.SetRowUi
+import com.nullnumber1.aifit.features.workout.model.BlockUi
+import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
+import com.nullnumber1.aifit.features.workout.run.ui.TimerUi
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** Pure mapping from the stored workout and the timer status to the run screen (F7, F8). */
+internal object RunMapping {
+
+  /** The first block not marked done; when every block is done, the last one. */
+  fun firstOpenBlock(record: WorkoutRecord): Int =
+    record.plan.blocks.indices.firstOrNull { it !in record.completedBlocks }
+      ?: record.plan.blocks.lastIndex
+
+  /** The status only when it belongs to this workout and block; anything else is not ours. */
+  fun relevant(status: TimerStatus?, workoutId: String, blockIndex: Int): TimerStatus? =
+    status?.takeIf {
+      it.workoutId == workoutId && it.blockIndex == blockIndex
+    }
+
+  /** True while the status describes a run that has not reached Finished. */
+  fun isRunning(status: TimerStatus?): Boolean =
+    status != null && status.state.phase != TimerPhase.Finished
+
+  /**
+   * Clock of the current block. Without a status a timed block is Ready at its planned length;
+   * untimed formats show a clock only while the rest between sets is counting down.
+   */
+  fun timerUi(status: TimerStatus?, format: BlockFormat, spec: TimerSpec): TimerUi? {
+    val timed = TimerEngine.supports(format)
+    return when {
+      status == null -> if (timed) readyTimer(format, spec) else null
+      !timed && !(status.restOnly && isRunning(status)) -> null
+      else -> runningTimer(status, format)
+    }
+  }
+
+  /**
+   * Whole workout left in minutes, rounding up. Only the work-phase countdown of a single-phase
+   * block is used: a phase clock is the remainder of a phase, not of a block, so the initial
+   * countdown, rest, a count-up clock, a multi-round work phase (EMOM, Intervals, Tabata) and a
+   * finished or absent timer all fall back to the block's estimate. Later blocks always use
+   * estimates. Durations are summed before rounding up. Nothing to show yields null.
+   */
+  fun remainingMinutes(blocks: List<Block>, blockIndex: Int, timer: TimerUi?): Int? {
+    val current: Duration =
+      blockCountdown(timer)
+        ?: blocks.getOrNull(blockIndex)?.estimatedSeconds()?.seconds
+        ?: Duration.ZERO
+    val upcoming =
+      blocks.drop(blockIndex + 1).fold(Duration.ZERO) { sum, block ->
+        sum + block.estimatedSeconds().seconds
+      }
+    val total = current.coerceAtLeast(Duration.ZERO) + upcoming
+    return if (total <= Duration.ZERO) null
+    else ((total.inWholeMilliseconds + MILLIS_PER_MINUTE - 1) / MILLIS_PER_MINUTE).toInt()
+  }
+
+  /**
+   * Remaining time of a single-phase work countdown, or null when the clock cannot describe the
+   * whole block. Multi-round formats have one work phase per round.
+   */
+  private fun blockCountdown(timer: TimerUi?): Duration? {
+    if (timer == null || timer.phase != RunPhase.Work) return null
+    return timer.remaining.takeIf { !timer.countUp && timer.totalRounds == null }
+  }
+
+  /** One row per planned set of a sets block, with the logged fact when there is one (F8). */
+  fun setRows(block: Block, blockUi: BlockUi, blockIndex: Int, logs: List<SetLog>): List<SetRowUi> {
+    if (block.format != BlockFormat.Sets) return emptyList()
+    val byKey =
+      logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
+    return block.items.flatMapIndexed { itemIndex, item ->
+      val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
+      (0 until (item.sets ?: 0)).map { setIndex ->
+        val log = byKey[itemIndex to setIndex]
+        SetRowUi(
+          itemIndex = itemIndex,
+          setIndex = setIndex,
+          exerciseName = name,
+          plannedKg = item.load?.kg,
+          plannedReps = item.reps,
+          loggedKg = log?.kg,
+          loggedReps = log?.reps,
+          done = log?.done == true,
+        )
+      }
+    }
+  }
+
+  /** Formats where the owner counts finished rounds by hand (F7). */
+  fun countsRounds(format: BlockFormat): Boolean =
+    format == BlockFormat.Amrap || format == BlockFormat.ForTime
+
+  /**
+   * Position shown in an EMOM interval (F7): round N, counted from one, shows `(N - 1) % count`.
+   * Before the first interval there is no round yet, so the first position is shown. An empty block
+   * has no position at all.
+   */
+  fun emomItemIndex(itemCount: Int, round: Int?): Int? =
+    when {
+      itemCount <= 0 -> null
+      round == null || round <= 0 -> 0
+      else -> (round - 1) % itemCount
+    }
+
+  /**
+   * The first position with an unmarked planned set; when all are done, the last one. An EMOM
+   * position follows the timer's interval; other timed formats have no step-by-step position.
+   */
+  fun currentItemIndex(block: Block, done: Set<Pair<Int, Int>>, round: Int?): Int? =
+    when (block.format) {
+      BlockFormat.Sets ->
+        block.items.indices.firstOrNull { index ->
+          (0 until (block.items[index].sets ?: 0)).any { (index to it) !in done }
+        } ?: block.items.lastIndex.takeIf { block.items.isNotEmpty() }
+      BlockFormat.Emom -> emomItemIndex(block.items.size, round)
+      else -> null
+    }
+
+  /** The exercise the hero shows: the current position, or the first item of other formats. */
+  fun heroItem(block: Block, done: Set<Pair<Int, Int>>, round: Int?): Item? {
+    val index = currentItemIndex(block, done, round)
+    return index?.let { block.items.getOrNull(it) } ?: block.items.firstOrNull()
+  }
+
+  private fun runningTimer(status: TimerStatus, format: BlockFormat): TimerUi {
+    val state = status.state
+    val total = state.phaseElapsed + state.phaseRemaining
+    val progress =
+      if (total == Duration.ZERO) 1f
+      else (1.0 - state.phaseRemaining / total).toFloat().coerceIn(0f, 1f)
+    val hasRounds = state.totalRounds > 1 && state.phase != TimerPhase.Countdown
+    // For Time runs towards its cap, so the work phase shows elapsed time; the countdown still runs
+    // down, and every other format keeps its countdown (F7).
+    val countUp = format == BlockFormat.ForTime && state.phase == TimerPhase.Work
+    return TimerUi(
+      phase = state.phase.toRunPhase(),
+      remaining = if (countUp) state.phaseElapsed else state.phaseRemaining,
+      progress = progress,
+      round = state.round.takeIf { hasRounds },
+      totalRounds = state.totalRounds.takeIf { hasRounds },
+      paused = status.paused,
+      countUp = countUp,
+    )
+  }
+
+  private fun readyTimer(format: BlockFormat, spec: TimerSpec): TimerUi =
+    TimerUi(
+      phase = RunPhase.Ready,
+      remaining = plannedSeconds(format, spec).seconds,
+      progress = 0f,
+      round = null,
+      totalRounds = spec.rounds?.takeIf { it > 1 },
+      paused = false,
+    )
+
+  /** Planned length of the whole run without the initial countdown. */
+  private fun plannedSeconds(format: BlockFormat, spec: TimerSpec): Int =
+    when (format) {
+      BlockFormat.Amrap -> spec.durationSec ?: 0
+      BlockFormat.ForTime -> spec.timeCapSec ?: 0
+      BlockFormat.Emom -> (spec.intervalSec ?: 0) * (spec.rounds ?: 0)
+      BlockFormat.Intervals,
+      BlockFormat.Tabata -> ((spec.workSec ?: 0) + (spec.restSec ?: 0)) * (spec.rounds ?: 0)
+      BlockFormat.Sets,
+      BlockFormat.Flow -> 0
+    }
+
+  private fun TimerPhase.toRunPhase(): RunPhase =
+    when (this) {
+      TimerPhase.Countdown -> RunPhase.Countdown
+      TimerPhase.Work -> RunPhase.Work
+      TimerPhase.Rest -> RunPhase.Rest
+      TimerPhase.Finished -> RunPhase.Finished
+    }
+}
+
+private const val MILLIS_PER_MINUTE = 60_000L

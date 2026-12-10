@@ -1,0 +1,188 @@
+package com.nullnumber1.aifit.core.model
+
+/**
+ * Checks a parsed [WorkoutPlan] against the rules the JSON Schema cannot express (requirements
+ * §5.2). An invalid plan is never shown; the problems are sent back to the model for a repair
+ * attempt, so every message names the offending path.
+ *
+ * @param catalog exercises the model may reference, by id, with the equipment each one needs.
+ * @param availableEquipment equipment marked available in the gym inventory; bodyweight is implied.
+ */
+class WorkoutValidator(
+  private val catalog: Map<String, List<Equipment>>,
+  availableEquipment: Set<Equipment>,
+  private val limits: Limits = Limits(),
+) {
+
+  private val available = availableEquipment + Equipment.Bodyweight
+
+  /** Dose and timer bounds; item time defaults to the same limit as a whole block. */
+  data class Limits(
+    val maxBlockSeconds: Int = MAX_BLOCK_SECONDS,
+    val maxIntervalSeconds: Int = MAX_INTERVAL_SECONDS,
+    val maxRestSeconds: Int = MAX_REST_SECONDS,
+    val maxRounds: Int = MAX_ROUNDS,
+    val maxSets: Int = MAX_SETS,
+    val maxReps: Int = MAX_REPS,
+    val maxItemSeconds: Int = MAX_BLOCK_SECONDS,
+    val maxDistanceM: Int = MAX_DISTANCE_M,
+    val maxCalories: Int = MAX_CALORIES,
+    val maxKg: Double = MAX_KG,
+    val minutesTolerance: Int = MINUTES_TOLERANCE,
+  )
+
+  /** @param targetMinutes the time the owner chose in the check-in, if any. */
+  fun validate(plan: WorkoutPlan, targetMinutes: Int?): List<String> = buildList {
+    if (plan.title.isBlank()) add("title is blank")
+    if (plan.rationale.isBlank()) add("rationale is blank")
+    if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
+    if (plan.blocks.isEmpty()) add("no blocks")
+    plan.blocks.forEachIndexed { b, block ->
+      val at = "blocks[$b]"
+      if (block.items.isEmpty()) add("$at has no items")
+      addAll(timerProblems(block, at))
+      block.items.forEachIndexed { i, item -> addAll(itemProblems(block, item, "$at.items[$i]")) }
+    }
+    if (targetMinutes != null) addAll(durationProblems(plan, targetMinutes))
+  }
+
+  /**
+   * Checks the declared duration and the sum of block estimates against the check-in target. There
+   * is no lower bound on the sum: the estimate for sets is rough, and
+   * [WorkoutPlan.estimatedMinutes] is already checked within the tolerance.
+   */
+  private fun durationProblems(plan: WorkoutPlan, target: Int): List<String> = buildList {
+    val tolerance = limits.minutesTolerance
+    if (plan.estimatedMinutes !in (target - tolerance)..(target + tolerance)) {
+      add(
+        "estimatedMinutes ${plan.estimatedMinutes} is not within $tolerance of the target $target",
+      )
+    }
+    val totalSeconds = plan.blocks.sumOf { it.estimatedSeconds() }
+    if (totalSeconds > (target + tolerance) * SECONDS_PER_MINUTE) {
+      add("blocks take ${totalSeconds / SECONDS_PER_MINUTE} min, more than the target $target")
+    }
+  }
+
+  private fun timerProblems(block: Block, at: String): List<String> = buildList {
+    val t = block.timer
+    fun need(value: Int?, name: String) {
+      if (value == null) add("$at: ${block.format} needs timer.$name")
+    }
+    when (block.format) {
+      BlockFormat.Amrap -> need(t.durationSec, "durationSec")
+      BlockFormat.Emom -> {
+        need(t.intervalSec, "intervalSec")
+        need(t.rounds, "rounds")
+      }
+      BlockFormat.ForTime -> need(t.timeCapSec, "timeCapSec")
+      BlockFormat.Intervals,
+      BlockFormat.Tabata -> {
+        need(t.workSec, "workSec")
+        need(t.restSec, "restSec")
+        need(t.rounds, "rounds")
+      }
+      BlockFormat.Sets,
+      BlockFormat.Flow -> Unit
+    }
+    fun range(value: Int?, name: String, max: Int, allowZero: Boolean = false) {
+      if (value == null) return
+      val min = if (allowZero) 0 else 1
+      if (value !in min..max) add("$at: timer.$name $value is outside $min..$max")
+    }
+    range(t.durationSec, "durationSec", limits.maxBlockSeconds)
+    range(t.timeCapSec, "timeCapSec", limits.maxBlockSeconds)
+    range(t.intervalSec, "intervalSec", limits.maxIntervalSeconds)
+    range(t.workSec, "workSec", limits.maxIntervalSeconds)
+    range(t.restSec, "restSec", limits.maxRestSeconds, allowZero = true)
+    range(t.rounds, "rounds", limits.maxRounds)
+    timedBlockSeconds(block.format, block.timer)
+      ?.takeIf { it > limits.maxBlockSeconds }
+      ?.let {
+        add("$at: block lasts ${it}s, longer than ${limits.maxBlockSeconds}s")
+      }
+  }
+
+  private fun itemProblems(block: Block, item: Item, at: String): List<String> =
+    referenceProblems(item, at) +
+      doseProblems(block, item, at) +
+      (item.load?.let { loadProblems(it, at) } ?: emptyList())
+
+  private fun referenceProblems(item: Item, at: String): List<String> =
+    when {
+      item.exerciseId != null && item.newExercise != null ->
+        listOf("$at: set either exerciseId or newExercise, not both")
+      item.exerciseId != null -> catalogProblems(item.exerciseId, at)
+      item.newExercise != null -> newExerciseProblems(item.newExercise, at)
+      else -> listOf("$at: exerciseId or newExercise is required")
+    }
+
+  private fun doseProblems(block: Block, item: Item, at: String): List<String> = buildList {
+    val dose = listOfNotNull(item.reps, item.timeSec, item.distanceM, item.calories)
+    if (dose.isEmpty()) add("$at: one of reps, timeSec, distanceM, calories is required")
+    if (dose.any { it <= 0 }) add("$at: reps, timeSec, distanceM and calories must be positive")
+    fun upper(value: Int?, max: Int, name: String) {
+      if (value != null && value > max) add("$at: $name $value is outside 1..$max")
+    }
+    upper(item.reps, limits.maxReps, "reps")
+    upper(item.timeSec, limits.maxItemSeconds, "timeSec")
+    upper(item.distanceM, limits.maxDistanceM, "distanceM")
+    upper(item.calories, limits.maxCalories, "calories")
+    if (block.format == BlockFormat.Sets) {
+      if (item.sets == null) add("$at: format sets needs item.sets")
+      if (item.reps == null && item.timeSec == null) add("$at: format sets needs reps or timeSec")
+    }
+    item.sets?.let {
+      if (it !in 1..limits.maxSets) add("$at: sets $it is outside 1..${limits.maxSets}")
+    }
+    item.restSec?.let {
+      if (it !in 0..limits.maxRestSeconds)
+        add("$at: restSec $it is outside 0..${limits.maxRestSeconds}")
+    }
+  }
+
+  private fun catalogProblems(id: String, at: String): List<String> {
+    val needs = catalog[id] ?: return listOf("$at: unknown exerciseId '$id'")
+    val missing = needs.filterNot { it in available }
+    return if (missing.isEmpty()) emptyList()
+    else listOf("$at: '$id' needs unavailable equipment ${missing.joinToString()}")
+  }
+
+  private fun newExerciseProblems(new: NewExercise, at: String): List<String> = buildList {
+    if (new.name.isBlank()) add("$at: newExercise.name is blank")
+    if (new.description.isBlank()) add("$at: newExercise.description is blank")
+    if (new.equipment.isEmpty()) add("$at: newExercise.equipment is empty (use bodyweight)")
+    val missing = new.equipment.filterNot { it in available }
+    if (missing.isNotEmpty())
+      add("$at: newExercise needs unavailable equipment ${missing.joinToString()}")
+  }
+
+  private fun loadProblems(load: Load, at: String): List<String> = buildList {
+    val set = listOfNotNull(load.kg, load.rpe, load.percent1rm)
+    if (set.size != 1) add("$at: load must set exactly one of kg, rpe, percent1rm")
+    load.kg?.let {
+      if (it <= 0.0 || it > limits.maxKg) add("$at: load.kg $it is outside (0, ${limits.maxKg}]")
+    }
+    load.rpe?.let { if (it !in RPE_RANGE) add("$at: load.rpe $it is outside 1..10") }
+    load.percent1rm?.let {
+      if (it !in PERCENT_RANGE) add("$at: load.percent1rm $it is outside 1..100")
+    }
+  }
+}
+
+/** Kept for existing callers; the estimate itself lives in [Block.estimatedSeconds]. */
+internal fun estimatedSeconds(block: Block): Int = block.estimatedSeconds()
+
+private const val SECONDS_PER_MINUTE = 60
+private const val MAX_BLOCK_SECONDS = 3600
+private const val MAX_REPS = 100
+private const val MAX_INTERVAL_SECONDS = 600
+private const val MAX_REST_SECONDS = 600
+private const val MAX_ROUNDS = 100
+private const val MAX_SETS = 12
+private const val MAX_DISTANCE_M = 10_000
+private const val MAX_CALORIES = 300
+private const val MAX_KG = 400.0
+private const val MINUTES_TOLERANCE = 10
+private val RPE_RANGE = 1.0..10.0
+private val PERCENT_RANGE = 1.0..100.0

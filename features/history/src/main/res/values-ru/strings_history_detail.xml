@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="history_detail_back">Назад</string>
+  <string name="history_detail_not_found_title">Тренировка не найдена</string>
+  <string name="history_detail_not_found_body">Эта тренировка больше недоступна</string>
+  <string name="history_detail_error_title">Не удалось загрузить тренировку</string>
+  <string name="history_detail_error_body">Что-то пошло не так. Повторить попытку.</string>
+
+  <string name="history_detail_delete">Удалить тренировку</string>
+  <string name="history_detail_delete_title">Удалить эту тренировку?</string>
+  <string name="history_detail_delete_body">Тренировка и её результаты будут удалены из истории и из данных тренера. Это действие нельзя отменить.</string>
+  <string name="history_detail_delete_confirm">Удалить</string>
+  <string name="history_detail_delete_cancel">Отмена</string>
+  <string name="history_detail_delete_error">Не удалось удалить тренировку. Повторить попытку.</string>
+
+  <string name="history_detail_why">Почему эта тренировка</string>
+  <string name="history_detail_checkin">Чекин</string>
+  <string name="history_detail_checkin_time">Время</string>
+  <string name="history_detail_energy">Энергия</string>
+  <string name="history_detail_energy_of">из %1$d</string>
+  <string name="history_detail_energy_description">Энергия %1$d из %2$d</string>
+  <string name="history_detail_sore">Что болит</string>
+  <string name="history_detail_none">Нет</string>
+  <string name="history_detail_note">Заметка</string>
+
+  <string name="history_detail_blocks">Блоки</string>
+  <string name="history_detail_plan">План</string>
+  <string name="history_detail_done">Готово</string>
+  <string name="history_detail_not_logged">Не записано</string>
+  <string name="history_detail_logged">Записано</string>
+  <string name="history_detail_result">Результат</string>
+  <string name="history_detail_rating_easy">Легко</string>
+  <string name="history_detail_rating_ok">Нормально</string>
+  <string name="history_detail_rating_hard">Тяжело</string>
+  <string name="history_detail_rating_description">%1$s, оценка %2$s</string>
+
+  <string name="history_detail_edits">Правки</string>
+  <string name="history_detail_edit_manual">Вручную</string>
+  <string name="history_detail_edit_coach">Тренер</string>
+  <string name="history_detail_edit_replaced_with">Заменено на</string>
+  <string name="history_detail_edit_changed_to">Изменено на</string>
+  <string name="history_detail_edit_exercise_changed">Изменено упражнение %1$s</string>
+  <string name="history_detail_edit_exercise_added">Упражнение добавлено</string>
+  <string name="history_detail_edit_exercise_removed">Упражнение удалено</string>
+  <string name="history_detail_edit_block_added">Блок добавлен</string>
+  <string name="history_detail_edit_block_removed">Блок удалён</string>
+  <string name="history_detail_edit_plan_text_changed">Текст плана изменён</string>
+  <plurals name="history_detail_edit_block_changed">
+    <item quantity="one">Изменён %1$d блок</item>
+    <item quantity="few">Изменено %1$d блока</item>
+    <item quantity="many">Изменено %1$d блоков</item>
+    <item quantity="other">Изменено %1$d блока</item>
+  </plurals>
+
+  <string name="history_detail_feedback">Фидбек</string>
+  <string name="history_detail_effort">Усилие</string>
+  <string name="history_detail_effort_of">из %1$d</string>
+  <string name="history_detail_effort_description">Усилие %1$d из %2$d</string>
+  <string name="history_detail_how_it_went">Как прошло</string>
+</resources>

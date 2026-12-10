@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="preview_back">Back</string>
+  <string name="preview_timer">Timer</string>
+  <string name="preview_coach_note">Coach’s note</string>
+  <string name="preview_edit_timer">Edit timer</string>
+  <string name="preview_add_exercise">Add exercise</string>
+  <string name="preview_add_exercise_description">Add exercise to block %1$d</string>
+  <string name="preview_suggested_by_coach">Suggested by the coach</string>
+  <string name="preview_add_to_catalog">Add to catalog</string>
+  <string name="preview_not_found_title">Workout not found</string>
+  <string name="preview_not_found_body">This workout is no longer available.</string>
+  <string name="preview_feedback_label">What should change?</string>
+  <string name="preview_rework">Rework</string>
+  <string name="preview_reworking">Reworking the workout</string>
+  <string name="preview_rework_late">Taking longer than usual</string>
+  <plurals name="preview_rework_elapsed">
+    <item quantity="one">%1$d s</item>
+    <item quantity="other">%1$d s</item>
+  </plurals>
+  <string name="preview_start_workout">Start workout</string>
+  <string name="preview_error_not_configured">Set up the AI provider in Settings</string>
+  <string name="preview_error_offline">No connection to the AI provider</string>
+  <string name="preview_error_timeout">The AI provider is taking too long</string>
+  <string name="preview_error_unauthorized">The API key was rejected</string>
+  <string name="preview_error_rate_limited">Too many requests. Try again in a minute</string>
+  <string name="preview_error_rejected">The provider rejected the request</string>
+  <string name="preview_error_server">The AI provider is having problems</string>
+  <string name="preview_error_invalid_answer">The coach returned an invalid workout</string>
+  <string name="preview_error_nothing_to_rework">All blocks are done</string>
+  <string name="preview_confirm_error">Could not add the exercise to the catalog. Please try again.</string>
+  <string name="preview_dismiss_confirm_error">Dismiss error</string>
+  <string name="preview_no_microphone">No microphone access</string>
+  <string name="preview_no_speech">No speech recognized</string>
+  <string name="preview_recognition_failed">Couldn\'t recognize speech</string>
+  <plurals name="preview_model_download_progress">
+    <item quantity="one">Downloading model %1$d of %2$d MB</item>
+    <item quantity="other">Downloading model %1$d of %2$d MB</item>
+  </plurals>
+  <string name="preview_model_download_failed">Couldn\'t download the speech model</string>
+  <string name="preview_retry">Retry</string>
+</resources>

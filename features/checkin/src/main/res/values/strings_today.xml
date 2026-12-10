@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="today_title">Today</string>
+  <string name="today_greeting_morning">Good morning</string>
+  <string name="today_greeting_afternoon">Good afternoon</string>
+  <string name="today_greeting_evening">Good evening</string>
+  <string name="today_first_workout">Your first workout is ready</string>
+  <string name="today_workout_of_the_day">Workout of the day</string>
+  <string name="today_in_progress">In progress</string>
+  <string name="today_blocks">Blocks</string>
+  <string name="today_start">Start</string>
+  <string name="today_continue">Continue</string>
+  <string name="today_generate_new">Generate a new one</string>
+  <string name="today_checkin_generate">Check in and generate</string>
+  <string name="today_generate_without_checkin">Generate without check-in</string>
+  <string name="today_no_workouts">No workouts yet</string>
+  <string name="today_last_workout_today">Last workout today</string>
+  <plurals name="today_last_workout_days">
+    <item quantity="one">Last workout %d day ago</item>
+    <item quantity="other">Last workout %d days ago</item>
+  </plurals>
+  <string name="today_generating">Building your workout</string>
+  <string name="today_generating_late">Picking exercises</string>
+  <string name="today_generating_receiving">Receiving workout</string>
+  <string name="today_generating_validating">Checking workout</string>
+  <string name="today_generating_repairing">Refining workout</string>
+  <plurals name="today_generating_elapsed">
+    <item quantity="one">%1$d s</item>
+    <item quantity="other">%1$d s</item>
+  </plurals>
+  <plurals name="today_generating_chars">
+    <item quantity="one">Received %1$d character</item>
+    <item quantity="other">Received %1$d characters</item>
+  </plurals>
+  <plurals name="today_generating_blocks">
+    <item quantity="one">%1$d block ready</item>
+    <item quantity="other">%1$d blocks ready</item>
+  </plurals>
+  <string name="today_cancel">Cancel</string>
+  <string name="today_error_with_workout">Generation failed. Your saved workout is still ready.</string>
+  <string name="today_dismiss_error">Dismiss</string>
+  <string name="today_read_error_title">Could not load today</string>
+  <string name="today_read_error_body">Your saved workout is safe. Check the connection and try again.</string>
+  <string name="today_setup_title">Connect the AI coach</string>
+  <string name="today_setup_body">Add your AI provider in settings to get a workout.</string>
+  <string name="today_open_settings">Open settings</string>
+  <string name="today_error_title">Could not generate</string>
+  <string name="today_settings">Settings</string>
+  <string name="today_retry">Retry</string>
+  <string name="today_error_not_configured">Set up the AI provider in Settings</string>
+  <string name="today_error_offline">No connection to the AI provider</string>
+  <string name="today_error_timeout">The AI provider is taking too long</string>
+  <string name="today_error_unauthorized">The API key was rejected</string>
+  <string name="today_error_rate_limited">Too many requests. Try again in a minute</string>
+  <string name="today_error_rejected">The provider rejected the request</string>
+  <string name="today_error_server">The AI provider is having problems</string>
+  <string name="today_error_invalid_answer">The coach returned an invalid workout</string>
+</resources>

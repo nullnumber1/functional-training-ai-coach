@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_block_warmup">Разминка</string>
+  <string name="widget_block_strength">Силовая</string>
+  <string name="widget_block_metcon">Меткон</string>
+  <string name="widget_block_mobility">Мобильность</string>
+  <plurals name="widget_more_blocks">
+    <item quantity="one">ещё %1$d</item>
+    <item quantity="few">ещё %1$d</item>
+    <item quantity="many">ещё %1$d</item>
+    <item quantity="other">ещё %1$d</item>
+  </plurals>
+  <string name="widget_preview_title">Силовая тренировка всего тела</string>
+  <string name="widget_in_progress">В процессе</string>
+  <string name="widget_generate">Создать</string>
+  <string name="widget_no_workouts_yet">Тренировок пока нет</string>
+  <string name="widget_last_workout_today">Последняя тренировка сегодня</string>
+  <plurals name="widget_last_workout_days_ago">
+    <item quantity="one">Последняя тренировка %1$d день назад</item>
+    <item quantity="few">Последняя тренировка %1$d дня назад</item>
+    <item quantity="many">Последняя тренировка %1$d дней назад</item>
+    <item quantity="other">Последняя тренировка %1$d дня назад</item>
+  </plurals>
+</resources>

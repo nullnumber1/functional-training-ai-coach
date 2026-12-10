@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="progress_title">Прогресс</string>
+  <string name="progress_back">Назад</string>
+
+  <string name="progress_attendance">Посещаемость</string>
+  <!-- Unit captions under a separately rendered number; they have no %d by design. -->
+  <plurals name="progress_stat_workouts" tools:ignore="ImpliedQuantity">
+    <item quantity="one">тренировка</item>
+    <item quantity="few">тренировки</item>
+    <item quantity="many">тренировок</item>
+    <item quantity="other">тренировки</item>
+  </plurals>
+  <plurals name="progress_attendance_workouts">
+    <item quantity="one">%1$d тренировка</item>
+    <item quantity="few">%1$d тренировки</item>
+    <item quantity="many">%1$d тренировок</item>
+    <item quantity="other">%1$d тренировки</item>
+  </plurals>
+  <plurals name="progress_stat_active_weeks" tools:ignore="ImpliedQuantity">
+    <item quantity="one">активная неделя</item>
+    <item quantity="few">активные недели</item>
+    <item quantity="many">активных недель</item>
+    <item quantity="other">активные недели</item>
+  </plurals>
+
+  <string name="progress_strength">Сила</string>
+  <string name="progress_top_set">Лучший подход</string>
+  <string name="progress_top_description">Вес в лучшем подходе для %1$s</string>
+  <string name="progress_volume">Объём</string>
+  <string name="progress_volume_description">Объём для %1$s</string>
+  <string name="progress_trend_hint">Записать упражнение дважды, чтобы увидеть динамику</string>
+  <string name="progress_trend_up">Растёт</string>
+  <string name="progress_trend_flat">Без изменений</string>
+  <string name="progress_trend_down">Падает</string>
+  <string name="progress_chart_summary">Для %1$s минимум %2$s, максимум %3$s, последнее %4$s</string>
+  <string name="progress_select_lift">Выбрать упражнение для графика</string>
+
+  <string name="progress_metcons">Метконы</string>
+  <string name="progress_metcon_description">Результаты для %1$s</string>
+  <string name="progress_metcons_hint">Повторить меткон, чтобы сравнить результаты</string>
+
+  <string name="progress_empty_title">Прогресса пока нет</string>
+  <string name="progress_empty_body">Завершить тренировки, чтобы увидеть графики</string>
+  <string name="progress_error_title">Не удалось загрузить прогресс</string>
+  <string name="progress_error_body">Повторить попытку позже</string>
+</resources>

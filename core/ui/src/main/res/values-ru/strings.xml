@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="timer_ring_work">Работа</string>
+  <string name="timer_ring_rest">Отдых</string>
+  <string name="timer_ring_countdown">Отсчёт</string>
+  <!-- The caption stands alone; the spoken form is lowercased inside a sentence. -->
+  <string name="timer_ring_round">Раунд %1$d из %2$d</string>
+  <string name="timer_ring_round_spoken">раунд %1$d из %2$d</string>
+  <string name="timer_ring_remaining">Осталось %1$s %2$s</string>
+  <string name="timer_ring_remaining_seconds">Осталось %1$s</string>
+  <string name="timer_ring_elapsed">Прошло %1$s %2$s</string>
+  <string name="timer_ring_elapsed_seconds">Прошло %1$s</string>
+  <string name="timer_ring_description">%1$s, %2$s</string>
+  <string name="timer_ring_description_with_round">%1$s, %2$s, %3$s</string>
+  <string name="timer_unit_seconds">сек</string>
+  <string name="timer_unit_minutes">мин</string>
+  <string name="block_header_state_current">Текущий блок</string>
+  <string name="block_header_state_locked">Заблокированный блок</string>
+  <string name="block_header_state_completed">Блок завершён</string>
+  <string name="chart_point_spoken">%1$s, %2$s</string>
+  <string name="error_state_retry">Повторить</string>
+  <string name="dictation_button_start">Диктовать</string>
+  <string name="dictation_button_stop">Остановить диктовку</string>
+  <string name="dictation_button_busy">Идёт диктовка</string>
+  <string name="value_with_unit">%1$s %2$s</string>
+  <plurals name="timer_ring_minutes">
+    <item quantity="one">%1$s минута</item>
+    <item quantity="few">%1$s минуты</item>
+    <item quantity="many">%1$s минут</item>
+    <item quantity="other">%1$s минуты</item>
+  </plurals>
+  <plurals name="timer_ring_seconds">
+    <item quantity="one">%1$s секунда</item>
+    <item quantity="few">%1$s секунды</item>
+    <item quantity="many">%1$s секунд</item>
+    <item quantity="other">%1$s секунды</item>
+  </plurals>
+</resources>

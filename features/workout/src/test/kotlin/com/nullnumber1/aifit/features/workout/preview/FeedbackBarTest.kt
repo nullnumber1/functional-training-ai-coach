@@ -1,0 +1,162 @@
+package com.nullnumber1.aifit.features.workout.preview
+
+import android.content.Context
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.workout.R
+import kotlin.test.assertEquals
+import kotlin.time.TimeSource
+import kotlinx.coroutines.test.StandardTestDispatcher
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class FeedbackBarTest {
+  private val dispatcher = StandardTestDispatcher()
+
+  @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
+
+  @Test
+  fun `rework shows a caption and elapsed seconds on virtual time`() {
+    // One clock drives both the ticking effect and the elapsed value: no sleeps, no wall time.
+    val source = ElapsedTimeSource { dispatcher.scheduler.currentTime * 1_000_000 }
+    render(reworking = true, timeSource = source)
+
+    compose.onNodeWithText(label(R.string.preview_reworking)).assertIsDisplayed()
+    compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 0)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_rework_late)).assertDoesNotExist()
+
+    advance(9_000)
+    compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 9)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_reworking)).assertIsDisplayed()
+
+    advance(1_000)
+    compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 10)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_rework_late)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_reworking)).assertDoesNotExist()
+
+    advance(2_000)
+    compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 12)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `a second rework starts from zero with the normal caption`() {
+    // One composition for both requests: a stale elapsed value here is a user-visible bug.
+    val reworking = mutableStateOf(true)
+    val source = ElapsedTimeSource { dispatcher.scheduler.currentTime * 1_000_000 }
+    compose.setContent {
+      AppTheme {
+        Surface {
+          FeedbackBar(
+            feedback = "Make the metcon harder",
+            reworking = reworking.value,
+            error = null,
+            confirmError = false,
+            onFeedbackChange = {},
+            onRework = {},
+            onDismissConfirmError = {},
+            timeSource = source,
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    advance(12_000)
+    compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 12)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_rework_late)).assertIsDisplayed()
+
+    reworking.value = false
+    compose.waitForIdle()
+    reworking.value = true
+    compose.waitForIdle()
+
+    // Synchronously at the second press, before the first one-second tick.
+    compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 0)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_reworking)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_rework_late)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `dictation is inert and labelled Dictate during a rework`() {
+    var dictated = 0
+    // The host can still report Busy while it transitions; a rework must not speak as dictation.
+    render(
+      reworking = true,
+      dictationButton = DictationButtonState.Busy,
+      onDictate = { dictated++ },
+    )
+
+    val dictate = compose.onNodeWithContentDescription(label(CoreUiR.string.dictation_button_start))
+    dictate.assertIsNotEnabled()
+    dictate.performClick()
+    compose
+      .onNodeWithContentDescription(label(CoreUiR.string.dictation_button_busy))
+      .assertDoesNotExist()
+    assertEquals(0, dictated)
+  }
+
+  @Test
+  fun `real dictation keeps its busy label outside a rework`() {
+    render(reworking = false, dictationButton = DictationButtonState.Busy)
+
+    compose
+      .onNodeWithContentDescription(label(CoreUiR.string.dictation_button_busy))
+      .assertIsNotEnabled()
+  }
+
+  private fun render(
+    reworking: Boolean,
+    dictationButton: DictationButtonState = DictationButtonState.Idle,
+    onDictate: () -> Unit = {},
+    timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
+  ) {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          FeedbackBar(
+            feedback = "Make the metcon harder",
+            reworking = reworking,
+            error = null,
+            confirmError = false,
+            onFeedbackChange = {},
+            onRework = {},
+            onDismissConfirmError = {},
+            onDictate = onDictate,
+            dictationButton = dictationButton,
+            timeSource = timeSource,
+          )
+        }
+      }
+    }
+  }
+
+  private fun advance(millis: Long) {
+    dispatcher.scheduler.advanceTimeBy(millis)
+    dispatcher.scheduler.runCurrent()
+    compose.waitForIdle()
+  }
+
+  private fun label(resId: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
+
+  private fun pluralLabel(resId: Int, count: Int): String =
+    ApplicationProvider.getApplicationContext<Context>()
+      .resources
+      .getQuantityString(resId, count, count)
+}

@@ -1,0 +1,275 @@
+package com.nullnumber1.aifit.features.workout.run.vm
+
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.timer.TimerPhase
+import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
+import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
+import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
+import com.nullnumber1.aifit.features.workout.run.ui.TimerUi
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Pure run-screen mapping: For Time counts up to its cap, every other format counts down, and EMOM
+ * positions alternate by interval (F7).
+ */
+class RunMappingTest {
+  private val cap = 600.seconds
+  private val forTimeSpec = TimerSpec(null, cap.inWholeSeconds.toInt(), null, null, null, null)
+  private val amrapSpec = TimerSpec(cap.inWholeSeconds.toInt(), null, null, null, null, null)
+
+  @Test
+  fun `for time work phase shows elapsed time`() {
+    val ui =
+      checkNotNull(
+        RunMapping.timerUi(
+          RunVmFixtures.status(
+            RunVmFixtures.FOR_TIME,
+            TimerPhase.Work,
+            elapsed = 125.seconds,
+            remaining = 475.seconds,
+          ),
+          BlockFormat.ForTime,
+          forTimeSpec,
+        ),
+      )
+
+    assertTrue(ui.countUp)
+    assertEquals(125.seconds, ui.remaining)
+    assertEquals(1f - 475f / 600f, ui.progress, 0.0001f)
+  }
+
+  @Test
+  fun `amrap work phase keeps the countdown for the same numbers`() {
+    val ui =
+      checkNotNull(
+        RunMapping.timerUi(
+          RunVmFixtures.status(
+            RunVmFixtures.AMRAP,
+            TimerPhase.Work,
+            elapsed = 125.seconds,
+            remaining = 475.seconds,
+          ),
+          BlockFormat.Amrap,
+          amrapSpec,
+        ),
+      )
+
+    assertFalse(ui.countUp)
+    assertEquals(475.seconds, ui.remaining)
+    assertEquals(1f - 475f / 600f, ui.progress, 0.0001f)
+  }
+
+  @Test
+  fun `for time initial countdown stays a countdown`() {
+    val ui =
+      checkNotNull(
+        RunMapping.timerUi(
+          RunVmFixtures.status(
+            RunVmFixtures.FOR_TIME,
+            TimerPhase.Countdown,
+            elapsed = 5.seconds,
+            remaining = 5.seconds,
+          ),
+          BlockFormat.ForTime,
+          forTimeSpec,
+        ),
+      )
+
+    assertFalse(ui.countUp)
+    assertEquals(RunPhase.Countdown, ui.phase)
+    assertEquals(5.seconds, ui.remaining)
+  }
+
+  @Test
+  fun `for time ready clock shows the whole cap`() {
+    val ui = checkNotNull(RunMapping.timerUi(null, BlockFormat.ForTime, forTimeSpec))
+
+    assertEquals(RunPhase.Ready, ui.phase)
+    assertFalse(ui.countUp)
+    assertEquals(cap, ui.remaining)
+  }
+
+  @Test
+  fun `emom positions alternate through the planned positions`() {
+    assertEquals(0, RunMapping.emomItemIndex(3, 1))
+    assertEquals(1, RunMapping.emomItemIndex(3, 2))
+    assertEquals(2, RunMapping.emomItemIndex(3, 3))
+    assertEquals(0, RunMapping.emomItemIndex(3, 4))
+  }
+
+  @Test
+  fun `before the first emom interval the first position is shown`() {
+    assertEquals(0, RunMapping.emomItemIndex(3, null))
+    assertEquals(0, RunMapping.emomItemIndex(3, 0))
+  }
+
+  @Test
+  fun `an empty emom block has no position`() {
+    assertNull(RunMapping.emomItemIndex(0, 2))
+    assertNull(RunMapping.emomItemIndex(0, null))
+  }
+
+  @Test
+  fun `a single emom position repeats every interval`() {
+    assertEquals(0, RunMapping.emomItemIndex(1, 5))
+  }
+
+  @Test
+  fun `three estimated blocks without a timer leave fifteen minutes`() {
+    assertEquals(15, RunMapping.remainingMinutes(List(3) { timedBlock(300) }, 0, null))
+  }
+
+  @Test
+  fun `running countdown and the next block round up to seven minutes`() {
+    assertEquals(
+      7,
+      RunMapping.remainingMinutes(listOf(timedBlock(300), timedBlock(300)), 0, clock(61)),
+    )
+  }
+
+  @Test
+  fun `for time uses its estimate instead of elapsed time`() {
+    assertEquals(
+      10,
+      RunMapping.remainingMinutes(
+        listOf(forTimeBlock(300), timedBlock(300)),
+        0,
+        clock(120, countUp = true),
+      ),
+    )
+  }
+
+  @Test
+  fun `a finished last block with nothing left shows no label`() {
+    assertNull(RunMapping.remainingMinutes(listOf(timedBlock(300), timedBlock(0)), 1, clock(0)))
+  }
+
+  @Test
+  fun `countdown and rest clocks do not replace the block estimate`() {
+    val blocks = listOf(timedBlock(300), timedBlock(300))
+    assertEquals(10, RunMapping.remainingMinutes(blocks, 0, clock(10, RunPhase.Countdown)))
+    assertEquals(10, RunMapping.remainingMinutes(blocks, 0, clock(90, RunPhase.Rest)))
+  }
+
+  @Test
+  fun `multi round work phases do not replace the block estimate`() {
+    assertEquals(
+      10,
+      RunMapping.remainingMinutes(
+        listOf(emomBlock(60, 10)),
+        0,
+        clock(60, round = 1, totalRounds = 10),
+      ),
+    )
+    assertEquals(
+      2,
+      RunMapping.remainingMinutes(
+        listOf(intervalsBlock(20, 10, 3)),
+        0,
+        clock(20, round = 1, totalRounds = 3),
+      ),
+    )
+  }
+
+  @Test
+  fun `fractional seconds are summed before rounding up`() {
+    assertEquals(
+      7,
+      RunMapping.remainingMinutes(
+        listOf(timedBlock(300), timedBlock(300)),
+        0,
+        TimerUi(RunPhase.Work, 60.9.seconds, 0f, null, null, false),
+      ),
+    )
+  }
+
+  @Test
+  fun `run data ignores phase clocks outside the work phase`() {
+    val record = RunVmFixtures.record()
+    fun minutes(status: TimerStatus?) =
+      (buildRunData(
+            record,
+            emptyList(),
+            emptyMap(),
+            status,
+            RunVmFixtures.AMRAP,
+            0,
+            RunVmFixtures.ID,
+          )
+          .screen as RunScreenState.Ready)
+        .run
+        .remainingMinutes
+
+    // The AMRAP estimates 300 s and the following For Time block 600 s: both are 15 minutes.
+    assertEquals(15, minutes(null))
+    assertEquals(
+      15,
+      minutes(
+        RunVmFixtures.status(RunVmFixtures.AMRAP, TimerPhase.Countdown, remaining = 10.seconds),
+      ),
+    )
+    assertEquals(
+      15,
+      minutes(RunVmFixtures.status(RunVmFixtures.AMRAP, TimerPhase.Rest, remaining = 90.seconds)),
+    )
+    assertEquals(
+      12,
+      minutes(RunVmFixtures.status(RunVmFixtures.AMRAP, TimerPhase.Work, remaining = 61.seconds)),
+    )
+  }
+
+  private fun timedBlock(seconds: Int) =
+    Block(
+      BlockKind.Strength,
+      BlockFormat.Amrap,
+      TimerSpec(seconds, null, null, null, null, null),
+      listOf(item()),
+      null,
+    )
+
+  private fun forTimeBlock(seconds: Int) =
+    Block(
+      BlockKind.Metcon,
+      BlockFormat.ForTime,
+      TimerSpec(null, seconds, null, null, null, null),
+      listOf(item()),
+      null,
+    )
+
+  private fun emomBlock(interval: Int, rounds: Int) =
+    Block(
+      BlockKind.Metcon,
+      BlockFormat.Emom,
+      TimerSpec(null, null, interval, null, null, rounds),
+      listOf(item()),
+      null,
+    )
+
+  private fun intervalsBlock(work: Int, rest: Int, rounds: Int) =
+    Block(
+      BlockKind.Metcon,
+      BlockFormat.Intervals,
+      TimerSpec(null, null, null, work, rest, rounds),
+      listOf(item()),
+      null,
+    )
+
+  private fun item() = Item("air_squat", null, null, 10, null, null, null, null, null, null)
+
+  private fun clock(
+    seconds: Int,
+    phase: RunPhase = RunPhase.Work,
+    countUp: Boolean = false,
+    round: Int? = null,
+    totalRounds: Int? = null,
+  ) = TimerUi(phase, seconds.seconds, 0f, round, totalRounds, false, countUp)
+}

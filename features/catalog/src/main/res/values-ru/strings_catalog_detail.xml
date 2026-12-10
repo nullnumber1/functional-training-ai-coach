@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="catalog_detail_title">Упражнение</string>
+  <string name="catalog_detail_back">Назад</string>
+  <string name="catalog_detail_overview">Обзор</string>
+  <string name="catalog_detail_not_found_title">Упражнение не найдено</string>
+  <string name="catalog_detail_not_found_body">Этого движения больше нет в каталоге.</string>
+  <string name="catalog_detail_error_title">Не удалось загрузить упражнение</string>
+  <string name="catalog_detail_error_body">Данные упражнения не прочитаны. Повторить попытку.</string>
+  <string name="catalog_detail_images">Изображения техники</string>
+  <string name="catalog_detail_image">Изображение техники %1$d</string>
+  <string name="catalog_detail_custom">Своё упражнение</string>
+  <string name="catalog_detail_custom_no_images">Своё упражнение, изображений нет</string>
+  <string name="catalog_detail_details">Подробности</string>
+  <string name="catalog_detail_pattern">Паттерн движения</string>
+  <string name="catalog_detail_equipment">Оборудование</string>
+  <string name="catalog_detail_level">Уровень</string>
+  <string name="catalog_detail_muscles">Мышцы</string>
+  <string name="catalog_detail_history">История</string>
+  <string name="catalog_detail_top_weight">Лучший вес</string>
+  <string name="catalog_detail_chart_description">Лучший вес %1$s %2$s, последний %3$s %4$s</string>
+  <string name="catalog_detail_not_done_yet">Ещё не выполнялось</string>
+  <string name="catalog_detail_technique">Техника</string>
+  <string name="catalog_detail_step">Шаг %1$d</string>
+  <string name="catalog_detail_source">Источник</string>
+  <string name="catalog_detail_license">Лицензия</string>
+  <string name="catalog_detail_license_cc_by_sa">CC BY-SA 4.0</string>
+  <string name="catalog_detail_unit_best_kg">кг, лучший</string>
+  <string name="catalog_detail_unit_last_kg">кг, последний</string>
+  <!-- Unit caption under a separately rendered number; it has no %d by design. -->
+  <plurals name="catalog_detail_sessions" tools:ignore="ImpliedQuantity">
+    <item quantity="one">тренировка</item>
+    <item quantity="few">тренировки</item>
+    <item quantity="many">тренировок</item>
+    <item quantity="other">тренировки</item>
+  </plurals>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name" translatable="false">WOD Coach</string>
+  <string name="tab_today">Today</string>
+  <string name="tab_history">History</string>
+  <string name="tab_exercises">Exercises</string>
+  <string name="tab_settings">Settings</string>
+</resources>

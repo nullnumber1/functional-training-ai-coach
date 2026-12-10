@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="run_block_position">Block %1$d of %2$d</string>
+  <plurals name="run_minutes_left">
+    <item quantity="one">%d min left</item>
+    <item quantity="other">%d min left</item>
+  </plurals>
+  <string name="run_adjust">Adjust workout</string>
+  <string name="run_adjust_no_blocks">Nothing left to adjust</string>
+  <string name="run_menu">Workout options</string>
+  <string name="run_restart">Start over</string>
+  <string name="run_cancel_workout">Cancel workout</string>
+  <string name="run_restart_title">Start this workout over?</string>
+  <string name="run_restart_body">Logged sets, metcon results and completed blocks are removed. The plan and your edits stay.</string>
+  <string name="run_cancel_title">Cancel this workout?</string>
+  <string name="run_cancel_body">The workout is marked cancelled and stays in your history. It will not count as completed.</string>
+  <string name="run_restart_confirm">Start over</string>
+  <string name="run_cancel_confirm">Cancel workout</string>
+  <string name="run_keep_workout">Keep workout</string>
+  <string name="run_positions">Positions</string>
+  <string name="run_current">Current block</string>
+  <string name="run_phase_ready">Ready</string>
+  <string name="run_phase_countdown">Get ready</string>
+  <string name="run_phase_work">Work</string>
+  <string name="run_phase_rest">Rest</string>
+  <string name="run_phase_finished">Done</string>
+  <string name="run_phase_container_label" translatable="false">run phase container</string>
+  <string name="run_phase_content_label" translatable="false">run phase content</string>
+  <plurals name="run_round_unit">
+    <item quantity="one">round done</item>
+    <item quantity="other">rounds done</item>
+  </plurals>
+  <string name="run_start">Start</string>
+  <string name="run_pause">Pause</string>
+  <string name="run_resume">Resume</string>
+  <string name="run_add_round">+1 round</string>
+  <string name="run_finish">Finish</string>
+  <string name="run_finish_workout">Finish workout</string>
+  <string name="run_next_block">Next block</string>
+  <string name="run_loading">Loading workout</string>
+  <string name="run_error">Workout unavailable</string>
+  <string name="run_back">Back</string>
+  <string name="run_technique_open">Technique for %1$s</string>
+  <string name="run_technique_image">Image %1$d</string>
+</resources>

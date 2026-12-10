@@ -1,0 +1,193 @@
+package com.nullnumber1.aifit.features.workout.run.vm
+
+import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
+import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
+import com.nullnumber1.aifit.core.model.history.Edit
+import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.removeItem
+import com.nullnumber1.aifit.core.model.withItem
+import com.nullnumber1.aifit.features.workout.model.PlanEditor
+import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.DeleteItem
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.FeedbackChange
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.Open
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.OpenItem
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.Rework
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.SaveItem
+import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.AMRAP
+import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.FOR_TIME
+import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.STRENGTH
+import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.WARMUP
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+
+/** Adjust sheet controller: the same sheet checks as the ViewModel tests, without the ViewModel. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RunAdjustControllerTest {
+  private val dispatcher = StandardTestDispatcher()
+  private val scope = CoroutineScope(dispatcher + SupervisorJob())
+
+  @BeforeTest
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+  }
+
+  @AfterTest
+  fun tearDown() {
+    scope.cancel()
+    Dispatchers.resetMain()
+  }
+
+  @Test
+  fun `opening exposes unfinished blocks and dismiss closes the sheet`() =
+    runTest(dispatcher) {
+      val workouts =
+        EditableRunWorkouts(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      val (controller, sheets) = fixture(workouts)
+      advanceUntilIdle()
+      assertNull(controller.state.value)
+
+      controller.onEvent(Open)
+      advanceUntilIdle()
+      assertEquals(
+        listOf(STRENGTH, AMRAP, FOR_TIME),
+        assertNotNull(controller.state.value).blocks.map { it.index },
+      )
+
+      controller.onEvent(RunAdjustEvent.Dismiss)
+      advanceUntilIdle()
+      assertNull(controller.state.value)
+      assertNull(sheets.value)
+    }
+
+  @Test
+  fun `saving an item edit writes one manual edit and closes the sheet`() =
+    runTest(dispatcher) {
+      val original = RunVmFixtures.record(completedBlocks = setOf(WARMUP))
+      val edited = original.plan.blocks[STRENGTH].items[0].copy(sets = 4)
+      val workouts = EditableRunWorkouts(FakeRunWorkouts(original))
+      val (controller, sheets) = fixture(workouts)
+      advanceUntilIdle()
+      controller.onEvent(Open)
+      advanceUntilIdle()
+      controller.onEvent(OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      assertIs<RunSheet.ItemEdit>(sheets.value)
+
+      controller.onEvent(SaveItem(STRENGTH, 0, edited))
+      advanceUntilIdle()
+      assertEquals(
+        Edit(
+          FIXED_NOW,
+          EditSource.Manual,
+          null,
+          original.plan,
+          original.plan.withItem(STRENGTH, 0, edited),
+        ),
+        workouts.edits.single(),
+      )
+      assertNull(sheets.value)
+    }
+
+  @Test
+  fun `deleting an item writes one manual edit and closes the sheet`() =
+    runTest(dispatcher) {
+      val original = RunVmFixtures.record(completedBlocks = setOf(WARMUP))
+      val workouts = EditableRunWorkouts(FakeRunWorkouts(original))
+      val (controller, sheets) = fixture(workouts)
+      advanceUntilIdle()
+      controller.onEvent(Open)
+      advanceUntilIdle()
+      controller.onEvent(OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      assertIs<RunSheet.ItemEdit>(sheets.value)
+
+      controller.onEvent(DeleteItem(STRENGTH, 0))
+      advanceUntilIdle()
+      assertEquals(
+        Edit(
+          FIXED_NOW,
+          EditSource.Manual,
+          null,
+          original.plan,
+          original.plan.removeItem(STRENGTH, 0),
+        ),
+        workouts.edits.single(),
+      )
+      assertNull(sheets.value)
+    }
+
+  @Test
+  fun `feedback rework rewrites the plan and closes the sheet`() =
+    runTest(dispatcher) {
+      val before = RunVmFixtures.plan
+      val after = before.copy(title = "Reworked plan")
+      val workouts =
+        EditableRunWorkouts(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      val calls = mutableListOf<Pair<String, String>>()
+      val reworker = WorkoutReworker { id, feedback ->
+        calls += id to feedback
+        val current = checkNotNull(workouts.get(id)).plan
+        workouts.applyEdit(id, Edit(FIXED_NOW, EditSource.AiFeedback, feedback, current, after))
+        ReworkOutcome.Reworked
+      }
+      val (controller, sheets) = fixture(workouts, reworker)
+      advanceUntilIdle()
+      controller.onEvent(Open)
+      advanceUntilIdle()
+
+      controller.onEvent(FeedbackChange("less pressing"))
+      controller.onEvent(Rework)
+      advanceUntilIdle()
+      assertEquals(listOf(RunVmFixtures.ID to "less pressing"), calls)
+      assertNull(controller.state.value)
+      assertNull(sheets.value)
+      assertEquals(after, checkNotNull(workouts.get(RunVmFixtures.ID)).plan)
+      assertEquals(
+        Edit(FIXED_NOW, EditSource.AiFeedback, "less pressing", before, after),
+        workouts.edits.single(),
+      )
+    }
+
+  private fun fixture(
+    workouts: EditableRunWorkouts,
+    reworker: WorkoutReworker = RecordingReworker(),
+  ): Pair<RunAdjustController, MutableStateFlow<RunSheet?>> {
+    val sheets = MutableStateFlow<RunSheet?>(null)
+    val controller =
+      RunAdjustController(
+        scope = scope,
+        editor = PlanEditor(workouts, FixedClock()),
+        reworker = reworker,
+        workoutId = RunVmFixtures.ID,
+        record = { workouts.get(RunVmFixtures.ID) },
+        records = workouts.observe(RunVmFixtures.ID).catch { emit(null) },
+        catalog = PreviewVmFixtures.catalog,
+        sheets = sheets,
+        dictation = RunDictationController(scope, noOpAppScope, null, null),
+        writes = Mutex(),
+        currentBlock = { STRENGTH },
+        timerStatus = { null },
+        onTimerChanged = { _, _ -> },
+      )
+    return controller to sheets
+  }
+}

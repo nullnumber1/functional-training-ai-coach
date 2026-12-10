@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_block_warmup">Warm-up</string>
+    <string name="widget_block_strength">Strength</string>
+    <string name="widget_block_metcon">Metcon</string>
+    <string name="widget_block_mobility">Mobility</string>
+    <plurals name="widget_more_blocks">
+        <item quantity="one">%1$d more</item>
+        <item quantity="other">%1$d more</item>
+    </plurals>
+    <string name="widget_preview_title">Full-Body Restart</string>
+    <string name="widget_in_progress">In progress</string>
+    <string name="widget_generate">Generate</string>
+    <string name="widget_no_workouts_yet">No workouts yet</string>
+    <string name="widget_last_workout_today">Last workout today</string>
+    <plurals name="widget_last_workout_days_ago">
+        <item quantity="one">Last workout %1$d day ago</item>
+        <item quantity="other">Last workout %1$d days ago</item>
+    </plurals>
+</resources>

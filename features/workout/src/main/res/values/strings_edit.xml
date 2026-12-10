@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="workout_edit_item_title">Edit item</string>
+  <string name="workout_edit_exercise">Exercise</string>
+  <string name="workout_edit_pick_exercise">Choose exercise</string>
+  <string name="workout_edit_sets">Sets</string>
+  <string name="workout_edit_reps">Reps</string>
+  <string name="workout_edit_calories">Calories</string>
+  <string name="workout_edit_distance">Distance</string>
+  <string name="workout_edit_kg">Weight (kg)</string>
+  <string name="workout_edit_time">Time</string>
+  <string name="workout_edit_rest">Rest</string>
+  <plurals name="workout_edit_seconds">
+    <item quantity="one">%1$d s</item>
+    <item quantity="other">%1$d s</item>
+  </plurals>
+  <plurals name="workout_edit_calories_value">
+    <item quantity="one">%1$d cal</item>
+    <item quantity="other">%1$d cal</item>
+  </plurals>
+  <string name="workout_edit_distance_value">%1$d m</string>
+  <string name="workout_edit_unset">Not set</string>
+  <string name="workout_edit_decrease">Decrease %1$s</string>
+  <string name="workout_edit_increase">Increase %1$s</string>
+  <string name="workout_edit_kg_error">Enter a weight above 0 and at most %1$s kg</string>
+  <string name="workout_edit_delete">Delete item</string>
+  <string name="workout_edit_save">Save</string>
+  <string name="workout_edit_timer">Timer</string>
+  <string name="workout_edit_duration">Duration</string>
+  <string name="workout_edit_time_cap">Time cap</string>
+  <string name="workout_edit_interval">Interval</string>
+  <string name="workout_edit_work">Work</string>
+  <string name="workout_edit_rounds">Rounds</string>
+  <string name="workout_edit_picker_title">Choose exercise</string>
+  <string name="workout_edit_search">Search exercises</string>
+  <string name="workout_edit_no_results">No exercises match your search</string>
+</resources>

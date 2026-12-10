@@ -1,0 +1,73 @@
+package com.nullnumber1.aifit.features.checkin.vm
+
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.checkin.today.TodayScreen
+import java.time.ZoneId
+import kotlin.time.Clock
+
+/** Stateful host of [TodayScreen]; navigation is delivered as one-off events. */
+@Composable
+fun TodayRoute(
+  viewModel: TodayViewModel,
+  onOpenPreview: (String) -> Unit,
+  onOpenRun: (String) -> Unit,
+  onCheckin: () -> Unit,
+  onOpenSettings: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val state by viewModel.state.collectAsStateWithLifecycle()
+
+  LaunchedEffect(viewModel) {
+    viewModel.events.collect { event ->
+      when (event) {
+        is TodayEvent.OpenPreview -> onOpenPreview(event.id)
+        is TodayEvent.OpenRun -> onOpenRun(event.id)
+      }
+    }
+  }
+
+  TodayScreen(
+    state = state,
+    onOpenNext = viewModel::openNext,
+    onCheckin = onCheckin,
+    onGenerateWithoutCheckin = viewModel::generateWithoutCheckin,
+    onOpenSettings = onOpenSettings,
+    onRetry = viewModel::retry,
+    onRetryLoad = viewModel::retryLoad,
+    onCancel = viewModel::cancel,
+    onDismissError = viewModel::dismissError,
+    modifier = modifier,
+  )
+}
+
+private val previewTodayViewModel =
+  TodayViewModel(
+    workouts = PreviewWorkouts,
+    settings = PreviewSettings,
+    generator = PreviewGenerator,
+    clock = Clock.System,
+    zone = ZoneId.of("UTC"),
+  )
+
+@Preview
+@Composable
+private fun TodayRoutePreview() {
+  AppTheme {
+    Surface {
+      TodayRoute(
+        viewModel = previewTodayViewModel,
+        onOpenPreview = {},
+        onOpenRun = {},
+        onCheckin = {},
+        onOpenSettings = {},
+      )
+    }
+  }
+}

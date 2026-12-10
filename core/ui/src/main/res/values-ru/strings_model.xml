@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <!-- Equipment -->
+  <string name="label_equipment_bodyweight">Свой вес</string>
+  <string name="label_equipment_barbell">Штанга и диски</string>
+  <string name="label_equipment_dumbbell">Гантели</string>
+  <string name="label_equipment_kettlebell">Гири</string>
+  <string name="label_equipment_pull_up_bar">Перекладина</string>
+  <string name="label_equipment_box">Тумба для прыжков</string>
+  <string name="label_equipment_medicine_ball">Набивной мяч</string>
+  <string name="label_equipment_wall_ball">Мяч для мишени</string>
+  <string name="label_equipment_rings">Гимнастические кольца</string>
+  <string name="label_equipment_rower">Гребной тренажёр</string>
+  <string name="label_equipment_ski_erg">Лыжный тренажёр</string>
+  <string name="label_equipment_air_bike">Аэробайк</string>
+  <string name="label_equipment_air_runner">Беговая дорожка</string>
+  <string name="label_equipment_jump_rope">Скакалка</string>
+  <string name="label_equipment_bench">Скамья</string>
+  <string name="label_equipment_cable">Блочный тренажёр</string>
+  <string name="label_equipment_band">Резиновая лента</string>
+
+  <!-- Equipment availability -->
+  <string name="label_equipment_status_available">Есть</string>
+  <string name="label_equipment_status_missing">Нет</string>
+  <string name="label_equipment_status_not_checked">Не проверено</string>
+
+  <!-- Movement patterns -->
+  <string name="label_pattern_squat">Присед</string>
+  <string name="label_pattern_hinge">Наклон с отведением таза</string>
+  <string name="label_pattern_push_horizontal">Горизонтальный жим</string>
+  <string name="label_pattern_push_vertical">Вертикальный жим</string>
+  <string name="label_pattern_pull_horizontal">Горизонтальная тяга</string>
+  <string name="label_pattern_pull_vertical">Вертикальная тяга</string>
+  <string name="label_pattern_carry">Перенос</string>
+  <string name="label_pattern_core">Кор</string>
+  <string name="label_pattern_locomotion">Перемещение</string>
+  <string name="label_pattern_cardio">Кардио</string>
+  <string name="label_pattern_mobility">Мобильность</string>
+  <string name="label_pattern_olympic">Тяжёлая атлетика</string>
+
+  <!-- Exercise levels -->
+  <string name="exercise_level_beginner">Начальный</string>
+  <string name="exercise_level_intermediate">Средний</string>
+  <string name="exercise_level_expert">Продвинутый</string>
+
+  <!-- Block kinds -->
+  <string name="label_block_kind_warmup">Разминка</string>
+  <string name="label_block_kind_strength">Силовая</string>
+  <string name="label_block_kind_metcon">Меткон</string>
+  <string name="label_block_kind_mobility">Мобильность</string>
+
+  <!-- Block formats -->
+  <string name="label_block_format_sets">Подходы</string>
+  <string name="label_block_format_amrap">AMRAP</string>
+  <string name="label_block_format_emom">EMOM</string>
+  <string name="label_block_format_for_time">На время</string>
+  <string name="label_block_format_intervals">Интервалы</string>
+  <string name="label_block_format_tabata">Табата</string>
+  <string name="label_block_format_flow">Флоу</string>
+
+  <!-- Body areas -->
+  <string name="label_body_area_shoulders">Плечи</string>
+  <string name="label_body_area_elbows">Локти</string>
+  <string name="label_body_area_wrists">Запястья</string>
+  <string name="label_body_area_upper_back">Верхняя часть спины</string>
+  <string name="label_body_area_lower_back">Нижняя часть спины</string>
+  <string name="label_body_area_hips">Бёдра</string>
+  <string name="label_body_area_knees">Колени</string>
+  <string name="label_body_area_ankles">Голеностопы</string>
+  <string name="label_body_area_neck">Шея</string>
+
+  <!-- Dose units: the number is shown separately (DoseChip, StatTile). These items are unit words
+       only, so an embedded count would be printed twice; ImpliedQuantity is suppressed per plural. -->
+  <plurals name="dose_unit_sets" tools:ignore="ImpliedQuantity">
+    <item quantity="one">подход</item>
+    <item quantity="few">подхода</item>
+    <item quantity="many">подходов</item>
+    <item quantity="other">подхода</item>
+  </plurals>
+  <plurals name="dose_unit_reps" tools:ignore="ImpliedQuantity">
+    <item quantity="one">повторение</item>
+    <item quantity="few">повторения</item>
+    <item quantity="many">повторений</item>
+    <item quantity="other">повторения</item>
+  </plurals>
+  <plurals name="dose_unit_rounds" tools:ignore="ImpliedQuantity">
+    <item quantity="one">раунд</item>
+    <item quantity="few">раунда</item>
+    <item quantity="many">раундов</item>
+    <item quantity="other">раунда</item>
+  </plurals>
+  <plurals name="dose_unit_calories" tools:ignore="ImpliedQuantity">
+    <item quantity="one">ккал</item>
+    <item quantity="few">ккал</item>
+    <item quantity="many">ккал</item>
+    <item quantity="other">ккал</item>
+  </plurals>
+  <string name="dose_unit_seconds">с</string>
+  <string name="dose_unit_minutes">мин</string>
+  <string name="dose_unit_seconds_rest">с отдыха</string>
+  <string name="dose_unit_minutes_rest">мин отдыха</string>
+  <string name="dose_unit_meters">м</string>
+  <string name="dose_unit_kg">кг</string>
+  <string name="dose_unit_rpe">RPE</string>
+  <string name="dose_unit_percent_1rm">% 1ПМ</string>
+  <string name="timer_unit_seconds_each">с на сторону</string>
+  <string name="timer_unit_minutes_each">мин на сторону</string>
+  <string name="timer_unit_seconds_cap">с лимит</string>
+  <string name="timer_unit_minutes_cap">мин лимит</string>
+  <string name="timer_unit_seconds_work">с работы</string>
+  <string name="timer_unit_minutes_work">мин работы</string>
+
+  <!-- Workout summary units -->
+  <string name="stat_unit_minutes">мин</string>
+  <plurals name="stat_unit_blocks" tools:ignore="ImpliedQuantity">
+    <item quantity="one">блок</item>
+    <item quantity="few">блока</item>
+    <item quantity="many">блоков</item>
+    <item quantity="other">блока</item>
+  </plurals>
+  <plurals name="stat_unit_exercises" tools:ignore="ImpliedQuantity">
+    <item quantity="one">упражнение</item>
+    <item quantity="few">упражнения</item>
+    <item quantity="many">упражнений</item>
+    <item quantity="other">упражнения</item>
+  </plurals>
+
+  <!-- Metcon result: doses are chips, the cap is a status badge -->
+  <string name="metcon_result_capped_only">Лимит времени</string>
+</resources>

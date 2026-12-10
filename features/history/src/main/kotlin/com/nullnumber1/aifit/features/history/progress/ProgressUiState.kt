@@ -1,0 +1,126 @@
+package com.nullnumber1.aifit.features.history.progress
+
+import com.nullnumber1.aifit.core.model.history.summary.Trend
+import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.label.DEFAULT_VALUE_PATTERN
+import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import kotlin.math.roundToInt
+
+/** Spoken chart summary (lowest, highest, latest) for the `LineChart` content description. */
+internal fun chartSummary(points: List<ChartPoint>, label: (Float) -> String): List<String>? {
+  val values = points.map { it.value }.filter { it.isFinite() }
+  if (values.isEmpty()) return null
+  return listOf(label(values.min()), label(values.max()), label(values.last()))
+}
+
+/** Number of weeks in the attendance window shown by the chart. */
+internal const val ATTENDANCE_WEEKS = 12
+
+/**
+ * Latest weeks in ascending order, always [ATTENDANCE_WEEKS] long. Missing older weeks become zero
+ * bars with no label, so one logged workout never stretches into a single oversized bar.
+ */
+internal fun attendanceWindow(points: List<ChartPoint>): List<ChartPoint> {
+  val recent = points.takeLast(ATTENDANCE_WEEKS)
+  return List(ATTENDANCE_WEEKS - recent.size) { ChartPoint("", 0f) } + recent
+}
+
+private const val REPS_SCALE = 100
+private const val SECONDS_PER_MINUTE = 60
+
+/** One key lift: [topKg] and [volumeKg] points ascend by date, [trend] describes the top set. */
+data class ExerciseProgressUi(
+  val exerciseId: String,
+  val name: String,
+  val topKg: List<ChartPoint>,
+  val volumeKg: List<ChartPoint>,
+  val trend: Trend?,
+)
+
+/**
+ * Scoring of a repeated metcon. A `RoundsAndReps` point encodes rounds and extra reps as `rounds +
+ * extraReps / 100` (5 rounds and 12 reps -> 5.12f); `Seconds` stores whole seconds.
+ */
+enum class MetconUnit {
+  RoundsAndReps,
+  Seconds,
+  Rounds,
+}
+
+/**
+ * Singular and plural forms of a unit word, resolved from `core/ui` plurals in the composable. Zero
+ * uses the plural form, as English `pluralStringResource` does.
+ */
+internal data class UnitWords(val one: String, val other: String) {
+  fun of(count: Int): String = if (count == 1) one else other
+}
+
+/**
+ * Drawn label of one point, e.g. "5 rounds 12 reps", "4 min", "255 s" or "5 rounds"; unit words and
+ * [valuePattern] come from resources. Rounds and extra reps are spoken as words, never as "5+12".
+ */
+internal fun MetconUnit.formatValue(
+  value: Float,
+  minutesUnit: String,
+  secondsUnit: String,
+  roundsWords: UnitWords,
+  repsWords: UnitWords,
+  valuePattern: String = DEFAULT_VALUE_PATTERN,
+): String =
+  when (this) {
+    MetconUnit.RoundsAndReps -> {
+      val rounds = value.toInt()
+      val reps = ((value - rounds) * REPS_SCALE).roundToInt()
+      val roundsText = formatValueWithUnit(valuePattern, rounds.toString(), roundsWords.of(rounds))
+      if (reps == 0) roundsText
+      else
+        formatValueWithUnit(
+          valuePattern,
+          roundsText,
+          formatValueWithUnit(valuePattern, reps.toString(), repsWords.of(reps)),
+        )
+    }
+    // The `duration` rule of core/ui/label/DoseParts: whole minutes as minutes, else seconds.
+    MetconUnit.Seconds -> {
+      val total = value.roundToInt()
+      if (total >= SECONDS_PER_MINUTE && total % SECONDS_PER_MINUTE == 0) {
+        formatValueWithUnit(valuePattern, (total / SECONDS_PER_MINUTE).toString(), minutesUnit)
+      } else {
+        formatValueWithUnit(valuePattern, total.toString(), secondsUnit)
+      }
+    }
+    MetconUnit.Rounds -> {
+      val count = value.roundToInt()
+      formatValueWithUnit(valuePattern, count.toString(), roundsWords.of(count))
+    }
+  }
+
+/**
+ * One repeated metcon: [key] is its stable setup key, [formatLabel] is a status badge above
+ * [exercises], the comma-separated exercise names that headline the chart.
+ */
+data class MetconProgressUi(
+  val key: String,
+  val formatLabel: String,
+  val exercises: String,
+  val unit: MetconUnit,
+  val points: List<ChartPoint>,
+)
+
+/** Immutable state of the progress screen (F13); the host owns the data and the callbacks. */
+sealed interface ProgressUiState {
+  data object Loading : ProgressUiState
+
+  /** No completed workouts yet: there is nothing to chart. */
+  data object Empty : ProgressUiState
+
+  /** Reading the history failed (layout standard: loading, empty and error states). */
+  data object Error : ProgressUiState
+
+  data class Content(
+    val attendance: List<ChartPoint>,
+    val exercises: List<ExerciseProgressUi>,
+    val selectedExerciseId: String?,
+    val metcons: List<MetconProgressUi>,
+  ) : ProgressUiState
+}

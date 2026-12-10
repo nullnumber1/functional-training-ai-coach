@@ -1,0 +1,18 @@
+.gradle/
+build/
+local.properties
+local/
+.idea/
+*.iml
+.DS_Store
+.kotlin/
+captures/
+*.keystore
+*.jks
+keystore.properties
+
+# Local working notes, kept out of the public repository
+AGENTS.md
+CONTEXT.md
+docs/agents/
+docs/history/

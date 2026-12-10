@@ -1,0 +1,298 @@
+package com.nullnumber1.aifit.features.workout.technique
+
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.workout.run.ui.CurrentExercise
+import com.nullnumber1.aifit.features.workout.run.ui.sampleBlock
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class TechniqueSheetTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun `steps are one full-text node each with their own numbers`() {
+    val steps = listOf("Brace your core.", "Descend below your knees.", "Drive through your heels.")
+    setSheet(ThemeMode.Light, images = listOf("missing.png"), steps = steps)
+
+    steps.forEachIndexed { index, step ->
+      compose.onAllNodesWithText(step, substring = false).assertCountEquals(1)
+      compose.onAllNodesWithText((index + 1).toString()).assertCountEquals(1)
+    }
+    compose.onAllNodesWithContentDescription("Image 1").assertCountEquals(1)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `the last step is reachable by scrolling at double font size`() {
+    val steps =
+      listOf(
+        "Brace your core before you unrack the bar.",
+        "Descend slowly until your hips break parallel.",
+        "Pause with the bar tight against your back.",
+        "Drive through your heels and extend your hips.",
+      )
+    setSheet(ThemeMode.Light, images = listOf("missing.png"), steps = steps)
+
+    compose
+      .onNodeWithTag(TECHNIQUE_SCROLL_TAG)
+      .performScrollToNode(hasText(steps.last(), substring = false))
+    compose.onNodeWithText(steps.last(), substring = false).assertIsDisplayed()
+  }
+
+  @Test
+  fun `Russian entry shows local name English caption local steps and attribution`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          TechniqueSheetContent(
+            "Трастеры",
+            emptyList(),
+            listOf("Взять штангу на грудь."),
+            nameEnglish = "Thruster",
+            source =
+              Source(
+                title = "Правила функционального многоборья",
+                url = "https://example.invalid/fm",
+                license = "official-document",
+                mode = TextMode.OFFICIAL,
+              ),
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Трастеры").assertIsDisplayed()
+    compose.onNodeWithText("Thruster").assertIsDisplayed()
+    compose.onNodeWithText("Взять штангу на грудь.").assertIsDisplayed()
+    compose.onNodeWithText("Source").assertIsDisplayed()
+    compose.onNodeWithText("Правила функционального многоборья").assertIsDisplayed()
+    compose.onAllNodesWithText("License").assertCountEquals(0)
+  }
+
+  @Test
+  fun `cc-by-sa entry shows its license next to the source`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          TechniqueSheetContent(
+            "Ёжик",
+            emptyList(),
+            listOf("Шаг."),
+            source =
+              Source(
+                title = "Открытая энциклопедия",
+                url = "https://example.invalid/wiki",
+                license = "CC BY-SA 4.0",
+                mode = TextMode.CC_BY_SA,
+              ),
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("License").assertIsDisplayed()
+    compose.onNodeWithText("CC BY-SA 4.0").assertIsDisplayed()
+  }
+
+  @Test
+  fun `none entry shows English steps and no source line`() {
+    compose.setContent {
+      AppTheme {
+        Surface { TechniqueSheetContent("Приседания", emptyList(), listOf("Squat down.")) }
+      }
+    }
+
+    compose.onNodeWithText("Squat down.").assertIsDisplayed()
+    compose.onAllNodesWithText("Source").assertCountEquals(0)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `local name and English caption wrap instead of clipping at double font size`() {
+    val name = "Растяжка сгибателей бедра стоя на одном колене"
+    val caption = "Kneeling hip flexor stretch with a very long English description"
+    setSheet(ThemeMode.Light, emptyList(), listOf("Шаг."), name = name, nameEnglish = caption)
+
+    compose.onNodeWithText(name).assertIsDisplayed()
+    compose
+      .onNodeWithTag(TECHNIQUE_SCROLL_TAG)
+      .performScrollToNode(hasText(caption, substring = false))
+    compose.onNodeWithText(caption, substring = false).assertIsDisplayed()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/technique_localized_large_font_light.png")
+  }
+
+  @Test
+  fun `modal sheet shows the exercise name`() {
+    compose.setContent {
+      AppTheme {
+        TechniqueSheet(
+          "Back squat",
+          emptyList(),
+          listOf("Brace your core."),
+          onDismiss = {},
+        )
+      }
+    }
+    compose.onNodeWithText("Back squat").assertIsDisplayed()
+  }
+
+  @Test
+  fun `dose and note are shown and edit closes the sheet`() {
+    var edits = 0
+    var dismissals = 0
+    compose.setContent {
+      AppTheme {
+        TechniqueSheet(
+          "Air bike",
+          emptyList(),
+          emptyList(),
+          onDismiss = { dismissals++ },
+          doseText = "12 cal",
+          note = "Minute 2, steady pace",
+          onEdit = { edits++ },
+        )
+      }
+    }
+
+    compose.onNodeWithText("12 cal").assertIsDisplayed()
+    compose.onNodeWithText("Minute 2, steady pace").assertIsDisplayed()
+    compose.onNodeWithText("Edit").assertIsDisplayed().performClick()
+    assertEquals(1, edits)
+    assertEquals(0, dismissals)
+  }
+
+  @Test
+  fun `edit is absent without a callback and the empty line appears without description`() {
+    setSheet(ThemeMode.Light, emptyList(), emptyList())
+    compose.onAllNodesWithText("Edit").assertCountEquals(0)
+    compose.onNodeWithText("No description for this exercise yet").assertIsDisplayed()
+    compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertIsDisplayed()
+  }
+
+  @Test fun withImageLight() = capture(ThemeMode.Light, Content.WithImage, "technique_light")
+
+  @Test fun withImageDark() = capture(ThemeMode.Dark, Content.WithImage, "technique_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun withImageLargeLight() =
+    capture(ThemeMode.Light, Content.WithImage, "technique_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun withImageLargeDark() = capture(ThemeMode.Dark, Content.WithImage, "technique_large_font_dark")
+
+  @Test
+  fun withNoteLight() = capture(ThemeMode.Light, Content.WithNote, "technique_with_note_light")
+
+  @Test fun withNoteDark() = capture(ThemeMode.Dark, Content.WithNote, "technique_with_note_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun withNoteLargeLight() =
+    capture(ThemeMode.Light, Content.WithNote, "technique_with_note_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun withNoteLargeDark() =
+    capture(ThemeMode.Dark, Content.WithNote, "technique_with_note_large_font_dark")
+
+  @Test fun emptyLight() = capture(ThemeMode.Light, Content.Empty, "technique_empty_light")
+
+  @Test fun emptyDark() = capture(ThemeMode.Dark, Content.Empty, "technique_empty_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyLargeLight() =
+    capture(ThemeMode.Light, Content.Empty, "technique_empty_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyLargeDark() = capture(ThemeMode.Dark, Content.Empty, "technique_empty_large_font_dark")
+
+  @Test
+  fun currentExerciseWithTechniqueLight() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface { CurrentExercise(sampleBlock().items[0], true, {}, {}, {}) }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/run_current_technique_light.png")
+  }
+
+  private enum class Content {
+    WithImage,
+    WithNote,
+    Empty,
+  }
+
+  private fun setSheet(
+    mode: ThemeMode,
+    images: List<String>,
+    steps: List<String>,
+    name: String = "Back squat",
+    nameEnglish: String? = null,
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface { TechniqueSheetContent(name, images, steps, nameEnglish = nameEnglish) }
+      }
+    }
+  }
+
+  private fun capture(mode: ThemeMode, content: Content, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface {
+          when (content) {
+            Content.WithImage ->
+              TechniqueSheetContent(
+                "Back squat",
+                listOf("missing.png"),
+                listOf("Brace your core.", "Descend below your knees."),
+                doseText = "4 sets, 6 reps",
+                onEdit = {},
+              )
+            Content.WithNote ->
+              TechniqueSheetContent(
+                "Air bike",
+                emptyList(),
+                emptyList(),
+                doseText = "12 cal",
+                note = "Minute 2, steady pace",
+                onEdit = {},
+              )
+            Content.Empty -> TechniqueSheetContent("New movement", emptyList(), emptyList())
+          }
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

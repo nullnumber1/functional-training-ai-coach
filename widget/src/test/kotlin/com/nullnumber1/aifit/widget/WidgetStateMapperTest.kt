@@ -1,0 +1,117 @@
+package com.nullnumber1.aifit.widget
+
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+
+private val MOSCOW: ZoneId = ZoneId.of("Europe/Moscow")
+
+class WidgetStateMapperTest {
+  private val utc = ZoneId.of("UTC")
+
+  @Test
+  fun `next workout carries id title blocks and progress flag`() {
+    val next =
+      record(
+        id = "next-1",
+        title = "Morning strength",
+        status = WorkoutStatus.InProgress,
+        kinds = listOf(BlockKind.Warmup, BlockKind.Strength),
+      )
+
+    assertEquals(
+      WidgetState.Next(
+        workoutId = "next-1",
+        title = "Morning strength",
+        blockKinds = listOf(BlockKind.Warmup, BlockKind.Strength),
+        inProgress = true,
+      ),
+      WidgetStateMapper.map(next, record(completedAt = "2026-12-01T08:00:00Z"), today(), utc),
+    )
+  }
+
+  @Test
+  fun `generated next workout is not marked as in progress`() {
+    val next = record(id = "next-2", status = WorkoutStatus.Generated)
+
+    assertEquals(
+      WidgetState.Next("next-2", "Morning strength", listOf(BlockKind.Strength), false),
+      WidgetStateMapper.map(next, null, today(), utc),
+    )
+  }
+
+  @Test
+  fun `no next workout reports days since the last completed one`() {
+    val last = record(completedAt = "2026-12-03T08:00:00Z")
+
+    assertEquals(WidgetState.NoNext(3), WidgetStateMapper.map(null, last, today(), utc))
+  }
+
+  @Test
+  fun `no next workout and no history has no day count`() {
+    assertEquals(WidgetState.NoNext(null), WidgetStateMapper.map(null, null, today(), utc))
+  }
+
+  @Test
+  fun `day count uses the completion date in the requested zone`() {
+    val last = record(completedAt = "2026-12-06T23:30:00Z")
+    val nextDay = LocalDate.parse("2026-12-07")
+
+    assertEquals(WidgetState.NoNext(0), WidgetStateMapper.map(null, last, nextDay, MOSCOW))
+    assertEquals(WidgetState.NoNext(1), WidgetStateMapper.map(null, last, nextDay, utc))
+  }
+
+  private fun today(): LocalDate = LocalDate.parse("2026-12-06")
+
+  private fun record(
+    id: String = "workout-1",
+    title: String = "Morning strength",
+    completedAt: String? = null,
+    status: WorkoutStatus =
+      if (completedAt == null) WorkoutStatus.Generated else WorkoutStatus.Completed,
+    kinds: List<BlockKind> = listOf(BlockKind.Strength),
+  ): WorkoutRecord =
+    WorkoutRecord(
+      id = id,
+      createdAt = Instant.parse("2026-11-30T08:00:00Z"),
+      status = status,
+      checkin = null,
+      plan =
+        WorkoutPlan(
+          title = title,
+          rationale = "Synthetic fixture",
+          estimatedMinutes = 30,
+          blocks =
+            kinds.map { kind ->
+              Block(
+                kind = kind,
+                format = BlockFormat.Sets,
+                timer = TimerSpec(null, null, null, null, null, null),
+                items = emptyList(),
+                note = null,
+              )
+            },
+        ),
+      promptVersion = 1,
+      edits = emptyList(),
+      setLogs = emptyList(),
+      metconResults = emptyList(),
+      feedback =
+        if (status == WorkoutStatus.Completed) {
+          Feedback(effort = 5, howItWent = null, blockRatings = emptyMap())
+        } else {
+          null
+        },
+      completedAt = completedAt?.let(Instant::parse),
+    )
+}

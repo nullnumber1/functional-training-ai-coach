@@ -1,0 +1,110 @@
+package com.nullnumber1.aifit.core.ui
+
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ChoiceButtonGroupTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun `tapping the checked option reports deselection`() {
+    val selection = mutableStateOf<String?>("Easy")
+    val events = mutableListOf<String>()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf("Easy", "OK", "Hard"),
+            selected = selection.value,
+            optionLabel = { it },
+            onSelect = {
+              selection.value = it
+              events += "select:$it"
+            },
+            onDeselect = {
+              selection.value = null
+              events += "clear"
+            },
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Easy").performClick()
+
+    assertEquals(listOf("clear"), events)
+    assertEquals(null, selection.value)
+  }
+
+  @Test
+  fun `overflowed options are selectable from the menu at double font scale`() {
+    val options = listOf("Warm-up", "Strength", "Metcon", "Mobility", "Recovery")
+    val selection = mutableStateOf<String?>(null)
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+        AppTheme {
+          Surface {
+            ChoiceButtonGroup(
+              options = options,
+              selected = selection.value,
+              optionLabel = { it },
+              onSelect = { selection.value = it },
+              onDeselect = { selection.value = null },
+            )
+          }
+        }
+      }
+    }
+
+    val inMenu = hasText("Recovery") and hasAnyAncestor(isPopup())
+    compose.onNodeWithText("Recovery").assertIsNotDisplayed()
+    compose.onNodeWithContentDescription(MORE_OPTIONS).performClick()
+    compose.onNode(inMenu).performClick()
+
+    assertEquals("Recovery", selection.value)
+    compose.onNode(inMenu).assertDoesNotExist()
+  }
+
+  @Test
+  fun `labels that fit share the width without an overflow menu`() {
+    val options = listOf("Easy", "OK", "Hard")
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(options = options, selected = null, optionLabel = { it }, onSelect = {})
+        }
+      }
+    }
+
+    options.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    compose.onNodeWithContentDescription(MORE_OPTIONS).assertIsNotDisplayed()
+  }
+
+  private companion object {
+    const val MORE_OPTIONS = "More options"
+  }
+}

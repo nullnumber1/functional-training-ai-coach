@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="catalog_title">Упражнения</string>
+  <string name="catalog_subtitle">Поиск и фильтры каталога упражнений</string>
+  <string name="catalog_search_label">Поиск упражнений</string>
+  <string name="catalog_filters">Фильтры (%1$d)</string>
+  <string name="catalog_filters_title">Фильтры</string>
+  <string name="catalog_filter_patterns">Паттерн движения</string>
+  <string name="catalog_filter_equipment">Оборудование</string>
+  <plurals name="catalog_filter_option_description">
+    <item quantity="one">Фильтр %1$s, %2$d упражнение</item>
+    <item quantity="few">Фильтр %1$s, %2$d упражнения</item>
+    <item quantity="many">Фильтр %1$s, %2$d упражнений</item>
+    <item quantity="other">Фильтр %1$s, %2$d упражнения</item>
+  </plurals>
+  <string name="catalog_clear_filters">Сбросить фильтры</string>
+  <string name="catalog_suggested_by_coach">Предложено тренером</string>
+  <string name="catalog_add_to_catalog">Добавить в каталог</string>
+  <string name="catalog_confirming">Подтверждение</string>
+  <string name="catalog_exercises">Упражнения</string>
+  <string name="catalog_custom">Своё</string>
+  <string name="catalog_not_available">Нет в этом зале</string>
+  <string name="catalog_nothing_matches">Ничего не найдено</string>
+  <string name="catalog_empty_body">Изменить запрос или сбросить фильтры</string>
+  <string name="catalog_error_title">Не удалось загрузить каталог</string>
+  <string name="catalog_error_body">Не удалось прочитать каталог. Повторить попытку.</string>
+</resources>

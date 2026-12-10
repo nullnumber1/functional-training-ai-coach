@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="history_view_workouts">Workouts</string>
+  <string name="history_view_progress">Progress</string>
+  <string name="history_empty_title">No workouts yet</string>
+  <string name="history_empty_body">Finished workouts will appear here</string>
+  <string name="history_list_error_title">Could not load history</string>
+  <string name="history_list_error_body">Please try again.</string>
+  <string name="history_effort_description">Effort %1$d of %2$d</string>
+  <string name="history_effort_label">Effort</string>
+  <string name="history_status_generated">Generated</string>
+  <string name="history_status_in_progress">In progress</string>
+  <string name="history_status_cancelled">Cancelled</string>
+  <string name="history_status_completed">Completed</string>
+</resources>

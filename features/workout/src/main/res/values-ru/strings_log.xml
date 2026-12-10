@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="log_column_set">№</string>
+  <string name="log_column_plan">План</string>
+  <string name="log_column_fact">Факт</string>
+  <string name="log_column_done">Выполнено</string>
+  <string name="log_unknown">Нет</string>
+  <string name="log_set_done">Подход выполнен</string>
+  <string name="log_log_set">Записать подход по плану</string>
+  <string name="log_edit_set">Изменить подход</string>
+  <string name="log_kg">кг</string>
+  <string name="log_reps">повторения</string>
+  <string name="log_decrease">Уменьшить %1$s</string>
+  <string name="log_increase">Увеличить %1$s</string>
+  <string name="log_save">Сохранить</string>
+  <string name="log_metcon_result">Результат меткона</string>
+  <string name="log_rounds">Раунды</string>
+  <string name="log_extra_reps">Лишние повторения</string>
+  <string name="log_minutes">Минуты</string>
+  <string name="log_seconds">Секунды</string>
+  <string name="log_hit_time_cap">Достигнут лимит времени</string>
+  <string name="log_mark_block_done">Отметить блок выполненным</string>
+  <string name="log_block_done">Блок выполнен</string>
+</resources>

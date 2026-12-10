@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="timer_notification_channel">Таймер тренировки</string>
+  <string name="timer_notification_idle">Таймер тренировки</string>
+  <string name="timer_notification_idle_text">Нажатие запускает таймер</string>
+  <string name="timer_notification_countdown">Приготовиться</string>
+  <string name="timer_notification_work">Работа</string>
+  <string name="timer_notification_rest">Отдых</string>
+  <string name="timer_notification_round">Раунд %1$d из %2$d</string>
+  <string name="timer_notification_finished">Завершено</string>
+  <string name="timer_notification_paused">Пауза</string>
+  <string name="timer_notification_hint">Нажатие открывает таймер</string>
+  <string name="timer_notification_pause">Пауза</string>
+  <string name="timer_notification_resume">Продолжить</string>
+  <string name="timer_notification_skip">Пропустить</string>
+  <string name="timer_notification_stop">Остановить</string>
+</resources>

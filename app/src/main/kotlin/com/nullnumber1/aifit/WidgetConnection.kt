@@ -1,0 +1,118 @@
+package com.nullnumber1.aifit
+
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import com.nullnumber1.aifit.core.data.workout.WorkoutQueries
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.navigation.Destination
+import com.nullnumber1.aifit.widget.WidgetDataSource
+import com.nullnumber1.aifit.widget.WidgetIntents
+import com.nullnumber1.aifit.widget.WidgetStateMapper
+import com.nullnumber1.aifit.widget.updateAllNextWorkoutWidgets
+import java.time.ZoneId
+import kotlin.time.Clock
+import kotlin.time.toJavaInstant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+private const val TAG = "WidgetConnection"
+
+/** Pushes fresh state to every pinned next-workout widget instance. */
+internal fun interface WidgetUpdater {
+  suspend fun updateAll()
+}
+
+internal fun glanceWidgetUpdater(context: Context): WidgetUpdater = WidgetUpdater {
+  updateAllNextWorkoutWidgets(context)
+}
+
+/**
+ * Builds the [WidgetDataSource] owned by [AifitApp]. Resolves the current time zone on each load so
+ * device time zone changes take effect immediately.
+ */
+internal fun createWidgetDataSource(
+  workouts: WorkoutQueries,
+  clock: Clock,
+  zone: () -> ZoneId,
+): WidgetDataSource = WidgetDataSource {
+  val currentZone = zone()
+  val today = clock.now().toJavaInstant().atZone(currentZone).toLocalDate()
+  WidgetStateMapper.map(
+    next = workouts.observeNext().first(),
+    lastCompleted = workouts.recent(1).firstOrNull(),
+    today = today,
+    zone = currentZone,
+  )
+}
+
+/**
+ * Observes workout table changes in the application scope and triggers a widget refresh on each
+ * distinct state.
+ *
+ * Refresh strategy:
+ * - Any workout creation, edit, status transition or deletion emits through
+ *   [WorkoutQueries.observeAll] with [distinctUntilChanged] and calls [WidgetUpdater.updateAll].
+ * - Calendar rollovers and clock or time zone changes update "days since last workout" without
+ *   modifying Room; those are handled by [WidgetDateChangeReceiver] on `ACTION_DATE_CHANGED`,
+ *   `ACTION_TIME_CHANGED` (`TIME_SET`) and `ACTION_TIMEZONE_CHANGED`, avoiding a WorkManager
+ *   dependency.
+ */
+internal fun observeWorkoutsForWidget(
+  workouts: WorkoutQueries,
+  scope: CoroutineScope,
+  updater: WidgetUpdater,
+): Job = scope.launch {
+  workouts.observeAll().distinctUntilChanged().collect {
+    runCatching { updater.updateAll() }
+      .onFailure { error ->
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Widget update failed", error)
+      }
+  }
+}
+
+/** Navigation target requested by a tap on the next-workout widget. */
+sealed interface WidgetLaunch {
+  data class OpenWorkout(val workoutId: String) : WidgetLaunch
+
+  data object Generate : WidgetLaunch
+}
+
+/** Monotonically numbered [WidgetLaunch] so repeated taps with the same target still dispatch. */
+data class WidgetLaunchEvent(val id: Long, val launch: WidgetLaunch)
+
+/** Extracts a [WidgetLaunch] from an activity [Intent], or `null` for ordinary app launches. */
+internal fun parseWidgetLaunch(intent: Intent?): WidgetLaunch? {
+  val workoutId = intent?.getStringExtra(WidgetIntents.EXTRA_WORKOUT_ID)?.takeIf { it.isNotBlank() }
+  return when {
+    workoutId != null -> WidgetLaunch.OpenWorkout(workoutId)
+    intent?.getBooleanExtra(WidgetIntents.EXTRA_GENERATE, false) == true -> WidgetLaunch.Generate
+    else -> null
+  }
+}
+
+/**
+ * Maps a [WidgetLaunch] to its [Destination]. Unknown, completed or cancelled workouts resolve to
+ * `null` so a stale widget tap leaves the user safely on Today instead of crashing.
+ */
+internal suspend fun resolveWidgetDestination(
+  launch: WidgetLaunch,
+  workouts: WorkoutQueries,
+): Destination? =
+  when (launch) {
+    WidgetLaunch.Generate -> Destination.Checkin
+    is WidgetLaunch.OpenWorkout -> {
+      val record = workouts.get(launch.workoutId) ?: return null
+      when (record.status) {
+        WorkoutStatus.Generated -> Destination.WorkoutPreview(record.id)
+        WorkoutStatus.InProgress -> Destination.WorkoutRun(record.id)
+        WorkoutStatus.Completed,
+        WorkoutStatus.Cancelled -> null
+      }
+    }
+  }

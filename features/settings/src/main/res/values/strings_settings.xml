@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="settings_coach">Coach</string>
+  <string name="settings_base_url">Base URL</string>
+  <string name="settings_model">Model</string>
+  <string name="settings_api_key">API key</string>
+  <string name="settings_saved">Saved</string>
+  <string name="settings_not_set">Not set</string>
+  <string name="settings_budget">Context budget</string>
+  <plurals name="settings_budget">
+    <item quantity="one">%1$s token</item>
+    <item quantity="other">%1$s tokens</item>
+  </plurals>
+  <string name="settings_test_connection">Test connection</string>
+  <string name="settings_connected">Connected</string>
+  <string name="settings_error_not_configured">Not configured</string>
+  <string name="settings_error_offline">Offline</string>
+  <string name="settings_error_timeout">Provider taking too long</string>
+  <string name="settings_error_unauthorized">Unauthorized</string>
+  <string name="settings_error_rate_limited">Rate limited</string>
+  <string name="settings_error_rejected">Rejected</string>
+  <string name="settings_error_server">Server error</string>
+  <string name="settings_error_invalid_answer">Invalid answer</string>
+  <string name="settings_about_you">About you</string>
+  <string name="settings_seed">Seed</string>
+  <string name="settings_frequency">Training frequency</string>
+  <plurals name="settings_frequency_option">
+    <item quantity="one">%1$d per week</item>
+    <item quantity="other">%1$d per week</item>
+  </plurals>
+  <string name="settings_gym">Gym</string>
+  <string name="settings_equipment">Equipment</string>
+  <string name="settings_equipment_not_set_up">Not set up</string>
+  <plurals name="settings_equipment_available">
+    <item quantity="one">%1$d available</item>
+    <item quantity="other">%1$d available</item>
+  </plurals>
+  <plurals name="settings_equipment_missing">
+    <item quantity="one">%1$d missing</item>
+    <item quantity="other">%1$d missing</item>
+  </plurals>
+  <plurals name="settings_equipment_unverified">
+    <item quantity="one">%1$d not checked</item>
+    <item quantity="other">%1$d not checked</item>
+  </plurals>
+  <string name="settings_appearance">Appearance</string>
+  <string name="settings_theme">Theme</string>
+  <string name="settings_theme_system">System</string>
+  <string name="settings_theme_light">Light</string>
+  <string name="settings_theme_dark">Dark</string>
+  <string name="settings_language">Language</string>
+  <string name="settings_locale_system">System</string>
+  <string name="settings_locale_english" translatable="false">English</string>
+  <string name="settings_locale_russian" translatable="false">Русский</string>
+  <string name="settings_pure_black">Pure black</string>
+  <string name="settings_pure_black_support">Dark theme only</string>
+  <string name="settings_dynamic_color">Dynamic color</string>
+  <string name="settings_color_palette">Color palette</string>
+  <string name="settings_palette_dynamic_support">Wallpaper colors are in use</string>
+  <string name="settings_sheet_palette_title">Color palette</string>
+  <string name="settings_palette_classic">Classic</string>
+  <string name="settings_palette_ember">Ember</string>
+  <string name="settings_palette_ocean">Ocean</string>
+  <string name="settings_palette_teal">Teal</string>
+  <string name="settings_palette_forest">Forest</string>
+  <string name="settings_palette_violet">Violet</string>
+  <string name="settings_palette_rose">Rose</string>
+  <string name="settings_palette_neon">Neon</string>
+  <string name="settings_palette_dynamic">Dynamic</string>
+  <string name="settings_speech">Speech recognition</string>
+  <string name="settings_speech_model">Recognition model</string>
+  <string name="settings_speech_not_installed">Not downloaded</string>
+  <string name="settings_speech_downloading">Downloading</string>
+  <string name="settings_speech_download_progress">%1$d of %2$d MB</string>
+  <string name="settings_speech_installing">Installing</string>
+  <string name="settings_speech_ready">Installed</string>
+  <plurals name="settings_speech_size">
+    <item quantity="one">%1$d MB</item>
+    <item quantity="other">%1$d MB</item>
+  </plurals>
+  <string name="settings_speech_cancel">Cancel</string>
+  <string name="settings_speech_delete">Delete</string>
+  <string name="settings_speech_delete_title">Delete the speech model?</string>
+  <string name="settings_speech_delete_body">Dictation will not work until the model is downloaded again.</string>
+  <string name="settings_speech_failure_network">No connection. Try downloading again</string>
+  <string name="settings_speech_failure_checksum">The file is damaged. Try downloading again</string>
+  <string name="settings_speech_failure_storage">Not enough space on the phone</string>
+  <string name="settings_data">Data</string>
+  <string name="settings_export">Export to file</string>
+  <string name="settings_import">Import from file</string>
+  <string name="settings_import_support">Replaces all workouts, exercises and the journal</string>
+  <string name="settings_import_replace_title">Replace all data?</string>
+  <string name="settings_import_replace_body">All workouts, exercises and the coach journal will be replaced. Your current data will not be saved. Export it first if you want to keep it.</string>
+  <string name="settings_import_replace_confirm">Replace</string>
+  <string name="settings_import_replace_dismiss">Cancel</string>
+  <string name="settings_sources">Sources of exercise texts</string>
+  <string name="settings_sources_title">Sources</string>
+  <string name="settings_sources_empty">No sources are bundled with this catalog</string>
+  <string name="settings_sources_error">The sources list could not be read. Try again.</string>
+  <string name="settings_sources_retry">Retry</string>
+  <string name="settings_message_exported">Exported</string>
+  <string name="settings_message_imported">Imported</string>
+  <string name="settings_message_unsupported_version">Unsupported version</string>
+  <string name="settings_message_invalid">Invalid file</string>
+  <string name="settings_message_export_failed">Export failed</string>
+  <string name="settings_message_save_failed">Could not save the setting. Please try again.</string>
+</resources>

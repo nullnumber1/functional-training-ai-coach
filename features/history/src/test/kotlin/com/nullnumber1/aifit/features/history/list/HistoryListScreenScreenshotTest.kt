@@ -1,0 +1,78 @@
+package com.nullnumber1.aifit.features.history.list
+
+import android.content.Context
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class HistoryListScreenScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun twoMonthsLight() =
+    capture(HistoryListUiState.Content(sampleHistoryRows), ThemeMode.Light, "history_list_light")
+
+  @Test
+  fun twoMonthsDark() =
+    capture(HistoryListUiState.Content(sampleHistoryRows), ThemeMode.Dark, "history_list_dark")
+
+  @Test
+  fun emptyLight() = capture(HistoryListUiState.Empty, ThemeMode.Light, "history_list_empty_light")
+
+  @Test
+  fun emptyDark() = capture(HistoryListUiState.Empty, ThemeMode.Dark, "history_list_empty_dark")
+
+  @Test
+  fun loadingLight() =
+    capture(HistoryListUiState.Loading, ThemeMode.Light, "history_list_loading_light")
+
+  @Test
+  fun loadingDark() =
+    capture(HistoryListUiState.Loading, ThemeMode.Dark, "history_list_loading_dark")
+
+  @Test
+  fun errorLight() = capture(HistoryListUiState.Error, ThemeMode.Light, "history_list_error_light")
+
+  @Test
+  fun errorDark() = capture(HistoryListUiState.Error, ThemeMode.Dark, "history_list_error_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLight() = captureRussian(ThemeMode.Light, "history_list_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "history_list_ru_large_font_light")
+
+  private fun captureRussian(mode: ThemeMode, name: String) {
+    capture(HistoryListUiState.Content(sampleHistoryRows), mode, name)
+    val chip =
+      "${ApplicationProvider.getApplicationContext<Context>().getString(R.string.history_effort_label)} 7"
+    assertTextWithinBounds(compose, chip)
+    compose.onAllNodesWithText(chip, useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  private fun capture(state: HistoryListUiState, mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { HistoryListScreen(state, {}, {}) } }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

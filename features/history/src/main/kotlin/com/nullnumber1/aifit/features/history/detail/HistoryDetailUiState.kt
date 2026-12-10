@@ -1,0 +1,114 @@
+package com.nullnumber1.aifit.features.history.detail
+
+import androidx.compose.runtime.Immutable
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.model.history.DoseField
+import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** One completed set's fact; core:ui turns its fields into dose chips (#236). */
+@Immutable data class SetFact(val kg: Double?, val reps: Int?, val timeSec: Int?)
+
+/** One planned item with its completed set facts, in `setIndex` order (F8, F13). */
+data class DetailItemUi(val name: String, val item: Item, val sets: List<SetFact>)
+
+/** One block of the stored plan together with its fact and outcome (F13). */
+data class DetailBlockUi(
+  val kind: BlockKind,
+  val format: BlockFormat,
+  val timer: TimerSpec,
+  val items: List<DetailItemUi>,
+  /** Result of the block's metcon, captioned by core:ui instead of a pre-glued string. */
+  val metconResult: MetconResult?,
+  val rating: BlockRating?,
+  val completed: Boolean,
+)
+
+/**
+ * One structural part of an edit. Names are resolved from the catalog by the mapper; units are
+ * resolved from core:ui by the screen. No value carries a pre-glued before/after string (F6).
+ */
+sealed interface EditChangeUi {
+  data class ExerciseSwapped(val from: String, val to: String) : EditChangeUi
+
+  data class DoseChanged(
+    val exercise: String,
+    val field: DoseField,
+    val from: Int?,
+    val to: Int?,
+  ) : EditChangeUi
+
+  data class LoadChanged(val exercise: String, val from: Load?, val to: Load?) : EditChangeUi
+
+  data class ItemAdded(val exercise: String) : EditChangeUi
+
+  data class ItemRemoved(val exercise: String) : EditChangeUi
+
+  data class ItemChanged(val exercise: String) : EditChangeUi
+
+  data class BlockAdded(val kind: BlockKind) : EditChangeUi
+
+  data class BlockRemoved(val kind: BlockKind) : EditChangeUi
+
+  /** One-based block number; the screen shows a plain label, not a path or index. */
+  data class BlockChanged(val block: Int) : EditChangeUi
+
+  data object PlanTextChanged : EditChangeUi
+}
+
+/** One saved edit; [changes] are structural parts of the plan diff (F6). */
+data class EditUi(
+  val at: LocalDateTime,
+  val source: EditSource,
+  val feedbackText: String?,
+  val changes: List<EditChangeUi>,
+)
+
+/** Check-in captured before the workout (F3); area names come from core:ui (#73). */
+data class CheckinUi(
+  val minutes: Int,
+  val energy: Int?,
+  val sore: List<BodyArea>,
+  val note: String?,
+)
+
+/** Stateless content of the workout card: plan, fact, edits and feedback (F13). */
+sealed interface HistoryDetailUiState {
+  data object Loading : HistoryDetailUiState
+
+  data object NotFound : HistoryDetailUiState
+
+  /** Loading failed; the host supplies a user-facing explanation. */
+  data class Error(val message: String) : HistoryDetailUiState
+
+  data class Content(
+    /** Workout id; the history row and the card share a title key built from it. */
+    val id: String,
+    val title: String,
+    val date: LocalDate,
+    val status: WorkoutStatus,
+    /** Actual workout duration, computed by the host; distinct from check-in availability. */
+    val durationMin: Int?,
+    /** Total lifted kg of logged strength sets; null when no weight was logged. */
+    val tonnageKg: Double?,
+    val rationale: String,
+    val checkin: CheckinUi?,
+    val blocks: List<DetailBlockUi>,
+    val edits: List<EditUi>,
+    val effort: Int?,
+    val howItWent: String?,
+    /** Confirmation is a screen state, so it survives configuration changes with the ViewModel. */
+    val deleteConfirmation: Boolean = false,
+    /** A failed delete is reported inside the same confirmation dialog. */
+    val deleteError: Boolean = false,
+  ) : HistoryDetailUiState
+}

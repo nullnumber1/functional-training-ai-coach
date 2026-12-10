@@ -1,0 +1,41 @@
+package com.nullnumber1.aifit.features.settings
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ImportReplaceDialogScreenshotTest {
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun light() = capture(ThemeMode.Light, "settings_import_replace_dialog_light")
+
+  @Test fun dark() = capture(ThemeMode.Dark, "settings_import_replace_dialog_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun lightFont2() = capture(ThemeMode.Light, "settings_import_replace_dialog_light_font_2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun darkFont2() = capture(ThemeMode.Dark, "settings_import_replace_dialog_dark_font_2")
+
+  private fun capture(mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        ImportReplaceDialog("content://synthetic/backup", {}, {})
+      }
+    }
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

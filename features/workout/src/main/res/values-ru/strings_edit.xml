@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="workout_edit_item_title">Изменить позицию</string>
+  <string name="workout_edit_exercise">Упражнение</string>
+  <string name="workout_edit_pick_exercise">Выбрать упражнение</string>
+  <string name="workout_edit_sets">Подходы</string>
+  <string name="workout_edit_reps">Повторения</string>
+  <string name="workout_edit_calories">Калории</string>
+  <string name="workout_edit_distance">Метры</string>
+  <string name="workout_edit_kg">Вес, кг</string>
+  <string name="workout_edit_time">Время</string>
+  <string name="workout_edit_rest">Отдых</string>
+  <plurals name="workout_edit_seconds">
+    <item quantity="one">%1$d секунда</item>
+    <item quantity="few">%1$d секунды</item>
+    <item quantity="many">%1$d секунд</item>
+    <item quantity="other">%1$d секунды</item>
+  </plurals>
+  <plurals name="workout_edit_calories_value">
+    <item quantity="one">%1$d ккал</item>
+    <item quantity="few">%1$d ккал</item>
+    <item quantity="many">%1$d ккал</item>
+    <item quantity="other">%1$d ккал</item>
+  </plurals>
+  <string name="workout_edit_distance_value">%1$d м</string>
+  <string name="workout_edit_unset">Не задано</string>
+  <string name="workout_edit_decrease">Уменьшить %1$s</string>
+  <string name="workout_edit_increase">Увеличить %1$s</string>
+  <string name="workout_edit_kg_error">Вес должен быть больше 0 и не более %1$s кг</string>
+  <string name="workout_edit_delete">Удалить</string>
+  <string name="workout_edit_save">Сохранить</string>
+  <string name="workout_edit_timer">Таймер</string>
+  <string name="workout_edit_duration">Длительность</string>
+  <string name="workout_edit_time_cap">Лимит времени</string>
+  <string name="workout_edit_interval">Интервал</string>
+  <string name="workout_edit_work">Работа</string>
+  <string name="workout_edit_rounds">Раунды</string>
+  <string name="workout_edit_picker_title">Выбрать упражнение</string>
+  <string name="workout_edit_search">Поиск упражнений</string>
+  <string name="workout_edit_no_results">По запросу ничего не найдено</string>
+</resources>

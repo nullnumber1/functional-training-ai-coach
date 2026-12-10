@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- F11: a missing recognition model is downloaded only after this confirmation. -->
+  <string name="speech_model_download_title">Download speech model?</string>
+  <string name="speech_model_download_body">It is %1$d MB and is needed only once.</string>
+  <string name="speech_model_download">Download</string>
+  <string name="speech_model_cancel">Cancel</string>
+</resources>

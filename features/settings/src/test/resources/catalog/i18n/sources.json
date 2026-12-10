@@ -1,0 +1,12 @@
+{
+  "fm-2019": {
+    "title": "Functional multifitness rules",
+    "url": "https://example.invalid/fm-2019",
+    "license": "official-document"
+  },
+  "wiki": {
+    "title": "Open encyclopedia article",
+    "url": "https://example.invalid/wiki",
+    "license": "CC BY-SA 4.0"
+  }
+}

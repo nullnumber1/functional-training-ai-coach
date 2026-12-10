@@ -1,0 +1,342 @@
+package com.nullnumber1.aifit.features.checkin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.DictationButton
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINUTES
+import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
+import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
+import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
+
+/** Entry point used by navigation: shows the default state until a host supplies callbacks. */
+@Composable
+fun CheckinScreen(modifier: Modifier = Modifier) {
+  CheckinScreen(
+    state = CheckinUiState(),
+    onMinutes = {},
+    onEnergy = {},
+    onToggleArea = {},
+    onNote = {},
+    onGenerate = {},
+    modifier = modifier,
+  )
+}
+
+/** Stateless check-in screen; the host owns [state] and reacts to the callbacks. */
+@Composable
+fun CheckinScreen(
+  state: CheckinUiState,
+  onMinutes: (Int) -> Unit,
+  onEnergy: (Int?) -> Unit,
+  onToggleArea: (BodyArea) -> Unit,
+  onNote: (String) -> Unit,
+  onGenerate: () -> Unit,
+  modifier: Modifier = Modifier,
+  onDictate: () -> Unit = {},
+  dictationButton: DictationButtonState? = null,
+  modelDownloadMb: Pair<Int, Int>? = null,
+) {
+  TonalBackground(modifier = modifier.fillMaxSize()) {
+    Scaffold(
+      modifier = Modifier.fillMaxSize(),
+      containerColor = Color.Transparent,
+      contentWindowInsets = WindowInsets.safeDrawing,
+      bottomBar = {
+        // No second surface under the action: the pill floats on the tonal screen background.
+        Button(
+          onClick = onGenerate,
+          enabled = state.canGenerate,
+          shape = MaterialTheme.shapes.extraLarge,
+          modifier =
+            Modifier.fillMaxWidth()
+              .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                  WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                ),
+              )
+              .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+              .heightIn(min = AppTheme.sizes.primaryAction),
+        ) {
+          Icon(Icons.Default.PlayArrow, contentDescription = null)
+          Spacer(Modifier.width(AppTheme.spacing.s))
+          Text(
+            text = stringResource(R.string.checkin_generate),
+            style = MaterialTheme.typography.titleMedium,
+          )
+        }
+      },
+    ) { contentPadding ->
+      Column(
+        modifier =
+          Modifier.padding(contentPadding)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+      ) {
+        Text(
+          text = stringResource(R.string.checkin_title),
+          style = MaterialTheme.typography.displaySmall,
+          modifier = Modifier.semantics { heading() },
+        )
+        CheckinSection(
+          stringResource(R.string.checkin_time_label),
+          AppIcons.Stopwatch,
+          Modifier.entrance(0),
+        ) {
+          ChoiceButtonGroup(
+            options = listOf(SHORT_MINUTES, LONG_MINUTES),
+            selected = state.minutes,
+            optionLabel = { pluralStringResource(R.plurals.checkin_minutes_option, it, it) },
+            onSelect = onMinutes,
+            // The island is surfaceContainer; unselected segments must stay one step above it.
+            unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+          )
+        }
+        CheckinSection(
+          stringResource(R.string.checkin_energy_label),
+          AppIcons.Bolt,
+          Modifier.entrance(1),
+        ) {
+          val energyLevels = MIN_ENERGY..MAX_ENERGY
+          ChoiceButtonGroup(
+            options = energyLevels.toList(),
+            selected = state.energy,
+            optionLabel = { stringResource(R.string.checkin_energy_option, it) },
+            optionDescription = {
+              stringResource(R.string.checkin_energy_option_description, it, MAX_ENERGY)
+            },
+            onSelect = onEnergy,
+            onDeselect = { onEnergy(null) },
+            unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+          )
+        }
+        CheckinSection(
+          stringResource(R.string.checkin_sore_label),
+          Icons.Default.Person,
+          Modifier.entrance(2),
+        ) {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          ) {
+            BodyArea.entries.forEach { area ->
+              val selected = area in state.soreAreas
+              FilterChip(
+                selected = selected,
+                onClick = { onToggleArea(area) },
+                label = { Text(bodyAreaLabel(area)) },
+                leadingIcon =
+                  if (selected) {
+                    { Icon(Icons.Default.Check, contentDescription = null) }
+                  } else null,
+                colors = filterChipColors(),
+                border = filterChipBorder(selected),
+                modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+              )
+            }
+          }
+        }
+        CheckinSection(
+          stringResource(R.string.checkin_note_label),
+          Icons.Default.Edit,
+          Modifier.entrance(3),
+        ) {
+          OutlinedTextField(
+            value = state.note,
+            onValueChange = onNote,
+            label = { Text(stringResource(R.string.checkin_note_label)) },
+            trailingIcon =
+              if (dictationButton == null) {
+                null
+              } else {
+                { DictationButton(state = dictationButton, onClick = onDictate) }
+              },
+            supportingText =
+              if (modelDownloadMb == null) {
+                null
+              } else {
+                {
+                  Text(
+                    text =
+                      stringResource(
+                        R.string.checkin_model_download_progress,
+                        modelDownloadMb.first,
+                        modelDownloadMb.second,
+                      ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 3,
+          )
+        }
+      }
+    }
+  }
+}
+
+/** One check-in input: an island with an anchor icon and a section header above its control. */
+@Composable
+private fun CheckinSection(
+  title: String,
+  icon: ImageVector,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = MaterialTheme.shapes.large,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ShapedIcon(icon)
+        SectionHeader(title)
+      }
+      content()
+    }
+  }
+}
+
+/**
+ * Multiple choice: selected chips get the primary fill, an onPrimary check and a visible frame.
+ * Unselected labels use `onSurface`, not the Material 3 default `onSurfaceVariant` of `labelLarge`
+ * (DESIGN.md, "Color and contrast").
+ */
+@Composable
+private fun filterChipColors() =
+  FilterChipDefaults.filterChipColors(
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+  )
+
+@Composable
+private fun filterChipBorder(selected: Boolean) =
+  FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = MaterialTheme.colorScheme.outlineVariant,
+    selectedBorderColor = MaterialTheme.colorScheme.primary,
+    borderWidth = AppTheme.spacing.xxs,
+    selectedBorderWidth = AppTheme.spacing.xxs,
+  )
+
+@Composable
+private fun bodyAreaLabel(area: BodyArea): String =
+  when (area) {
+    BodyArea.Shoulders -> stringResource(R.string.checkin_area_shoulders)
+    BodyArea.Elbows -> stringResource(R.string.checkin_area_elbows)
+    BodyArea.Wrists -> stringResource(R.string.checkin_area_wrists)
+    BodyArea.UpperBack -> stringResource(R.string.checkin_area_upper_back)
+    BodyArea.LowerBack -> stringResource(R.string.checkin_area_lower_back)
+    BodyArea.Hips -> stringResource(R.string.checkin_area_hips)
+    BodyArea.Knees -> stringResource(R.string.checkin_area_knees)
+    BodyArea.Ankles -> stringResource(R.string.checkin_area_ankles)
+    BodyArea.Neck -> stringResource(R.string.checkin_area_neck)
+  }
+
+@Preview
+@Composable
+private fun CheckinScreenPreview() {
+  AppTheme { CheckinScreen() }
+}
+
+@Preview
+@Composable
+private fun FilledCheckinScreenPreview() {
+  AppTheme {
+    CheckinScreen(
+      state =
+        CheckinUiState(
+          minutes = LONG_MINUTES,
+          energy = 4,
+          soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
+          note = "Rack is busy",
+        ),
+      onMinutes = {},
+      onEnergy = {},
+      onToggleArea = {},
+      onNote = {},
+      onGenerate = {},
+    )
+  }
+}
+
+/** Dictation is optional: the microphone appears only when a host supplies its state. */
+@Preview
+@Composable
+private fun DictationCheckinScreenPreview() {
+  AppTheme {
+    CheckinScreen(
+      state = CheckinUiState(note = "Rack is busy"),
+      onMinutes = {},
+      onEnergy = {},
+      onToggleArea = {},
+      onNote = {},
+      onGenerate = {},
+      onDictate = {},
+      dictationButton = DictationButtonState.Idle,
+    )
+  }
+}

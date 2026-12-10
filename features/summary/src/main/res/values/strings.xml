@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="summary_workout_title">Workout summary</string>
+  <string name="summary_effort_label">How hard was it?</string>
+  <string name="summary_effort_value">%1$d of %2$d</string>
+  <string name="summary_effort_scale">of %1$d</string>
+  <string name="summary_effort_unset">Not set</string>
+  <string name="summary_blocks_label">Blocks</string>
+  <string name="summary_rating_easy">Easy</string>
+  <string name="summary_rating_ok">OK</string>
+  <string name="summary_rating_hard">Hard</string>
+  <string name="summary_note_section">Note</string>
+  <string name="summary_how_it_went">How did it go?</string>
+  <string name="summary_no_microphone">No microphone access</string>
+  <string name="summary_no_speech">No speech recognized</string>
+  <string name="summary_recognition_failed">Couldn\'t recognize speech</string>
+  <string name="summary_model_download_progress">Downloading model %1$d of %2$d MB</string>
+  <string name="summary_model_download_failed">Couldn\'t download the speech model</string>
+  <string name="summary_retry">Retry</string>
+  <string name="summary_save">Save</string>
+  <string name="summary_save_error">Feedback was not saved. Tap Save to try again.</string>
+  <string name="summary_load_error_title">Couldn\'t open the workout</string>
+  <string name="summary_load_error_body">Your draft is kept. Try again to load the summary.</string>
+  <string name="summary_preview_workout">Morning strength</string>
+  <string name="summary_preview_block_warmup">Warm-up</string>
+  <string name="summary_preview_block_strength">Strength</string>
+  <string name="summary_preview_note">Felt strong, squats were heavy.</string>
+</resources>

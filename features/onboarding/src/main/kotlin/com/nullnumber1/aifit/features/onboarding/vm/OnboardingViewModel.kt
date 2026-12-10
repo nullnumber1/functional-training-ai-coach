@@ -1,0 +1,360 @@
+package com.nullnumber1.aifit.features.onboarding.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nullnumber1.aifit.core.ai.client.AiConfig
+import com.nullnumber1.aifit.core.ai.client.AiError
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
+import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
+import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
+import com.nullnumber1.aifit.core.ai.usecase.failureKind
+import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.profile.Profile
+import com.nullnumber1.aifit.core.data.profile.ProfileRepository
+import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.speech.Dictation
+import com.nullnumber1.aifit.core.speech.DictationFailure
+import com.nullnumber1.aifit.core.speech.DictationOwner
+import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechModelManager
+import com.nullnumber1.aifit.core.speech.SpeechModelState
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
+import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
+import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
+import com.nullnumber1.aifit.features.onboarding.OnboardingReducer
+import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
+import java.time.ZoneId
+import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** One-shot navigation out of the completed onboarding flow (F1). */
+enum class OnboardingNavigation {
+  Done,
+}
+
+/** One-shot dictation messages the Route shows as a snackbar (F11). */
+enum class OnboardingMessage {
+  Microphone,
+  NoSpeech,
+  RecognitionFailed,
+}
+
+/** Form state from the reducer plus loading, save outcome and the transient load failure. */
+data class OnboardingVmUiState(
+  val loading: Boolean = true,
+  val loadError: Boolean = false,
+  val form: OnboardingUiState = OnboardingUiState(),
+  val saveError: Boolean = false,
+  val dictationButton: DictationButtonState? = null,
+  /** A missing model opens the shared download dialog instead of a snackbar (F11). */
+  val modelDownloadDialog: Boolean = false,
+)
+
+/**
+ * Connected first-run screen: loads initial values from storage, applies reducer events, checks the
+ * provider and persists the profile, inventory and AI settings (F1, F2, F14). [clock] and [zone]
+ * are part of the connected-screen constructor contract; the form has no date to format today.
+ * Dictation is optional: a null [dictation] means the seed field has no microphone button.
+ */
+class OnboardingViewModel(
+  private val defaultSeed: String,
+  private val profile: ProfileRepository,
+  private val equipment: EquipmentRepository,
+  private val settings: SettingsRepository,
+  private val checker: ConnectionChecker,
+  private val clients: ChatClientProvider,
+  clock: Clock,
+  zone: ZoneId,
+  private val dictation: Dictation? = null,
+  private val speechModels: SpeechModelManager? = null,
+) : ViewModel() {
+
+  private val mutableState = MutableStateFlow(OnboardingVmUiState())
+  val state: StateFlow<OnboardingVmUiState> = mutableState.asStateFlow()
+
+  private val navigation = Channel<OnboardingNavigation>(Channel.BUFFERED)
+  val events: Flow<OnboardingNavigation> = navigation.receiveAsFlow()
+
+  private val messages = Channel<OnboardingMessage>(Channel.BUFFERED)
+  val messageEvents: Flow<OnboardingMessage> = messages.receiveAsFlow()
+
+  private var checkJob: Job? = null
+  private var saving = false
+  private val dictationOwner = dictation?.let(::DictationOwner)
+  private var dictationView: DictationView = DictationView.Free
+  private var modelBusy = false
+
+  init {
+    viewModelScope.launch { load() }
+    dictationOwner?.let { owner ->
+      viewModelScope.launch { owner.state.collect(::onDictationState) }
+    }
+    speechModels?.let { models -> viewModelScope.launch { models.state.collect(::onModelState) } }
+  }
+
+  private suspend fun load() {
+    val (stored, ai, inventory) =
+      try {
+        Triple(profile.get(), settings.ai.first(), equipment.current())
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        mutableState.value =
+          OnboardingVmUiState(loading = false, loadError = true, form = defaultForm())
+        return
+      }
+    mutableState.value =
+      OnboardingVmUiState(
+        loading = false,
+        form =
+          OnboardingUiState(
+            seed = stored?.seed ?: defaultSeed,
+            frequency = stored?.frequencyPerWeek,
+            equipment = inventory,
+            baseUrl = ai.baseUrl,
+            model = ai.model,
+          ),
+      )
+    // The dictation and model flows replay before the form is ready; keep their last state.
+    updateDictationButton()
+  }
+
+  private fun defaultForm() =
+    OnboardingUiState(
+      seed = defaultSeed,
+      equipment = Equipment.entries.associateWith { EquipmentStatus.Unverified },
+    )
+
+  /** Repeats a failed initial read; ignored in any other state. */
+  fun retryLoad() {
+    if (!mutableState.value.loadError) return
+    mutableState.value = OnboardingVmUiState(form = mutableState.value.form)
+    viewModelScope.launch { load() }
+  }
+
+  /**
+   * Applies one pure reducer event. Input before loading completes is ignored; editing an AI field
+   * cancels an in-flight check so its answer cannot be applied to the changed configuration.
+   */
+  fun onEvent(event: OnboardingEvent) {
+    if (mutableState.value.loading) return
+    if (
+      event is OnboardingEvent.BaseUrl ||
+        event is OnboardingEvent.Model ||
+        event is OnboardingEvent.ApiKey
+    ) {
+      checkJob?.cancel()
+      checkJob = null
+    }
+    mutableState.update {
+      it.copy(form = OnboardingReducer.reduce(it.form, event), saveError = false)
+    }
+  }
+
+  /** Sends the minimal schema-bound request; ignored unless all three AI fields are filled. */
+  fun checkConnection() {
+    val current = mutableState.value
+    if (current.loading || current.form.saving || checkJob?.isActive == true) return
+    val form = current.form
+    if (!form.aiReady) return
+    val config = AiConfig(form.baseUrl.trim(), form.model.trim(), form.apiKey.trim())
+    mutableState.update { it.copy(form = it.form.copy(connection = ConnectionCheckUi.Checking)) }
+    val job = viewModelScope.launch {
+      val result =
+        try {
+          checker.check(clients.get(config))
+        } catch (cancellation: CancellationException) {
+          throw cancellation
+        } catch (_: Exception) {
+          // A broken client or transport is an offline failure, not an invalid answer.
+          ConnectionResult.Failed(AiError.Network("connection check failed"))
+        }
+      val connection =
+        when (result) {
+          ConnectionResult.Ok -> ConnectionCheckUi.Ok
+          is ConnectionResult.Failed ->
+            ConnectionCheckUi.Failed(result.error.failureKind().toConnectionFailure())
+        }
+      mutableState.update { state ->
+        val active = state.form
+        val activeConfig =
+          AiConfig(active.baseUrl.trim(), active.model.trim(), active.apiKey.trim())
+        if (activeConfig == config) state.copy(form = active.copy(connection = connection))
+        else state
+      }
+      if (checkJob == coroutineContext[Job]) checkJob = null
+    }
+    checkJob = job
+  }
+
+  /**
+   * Writes the profile, inventory and optional AI settings, then reports
+   * [OnboardingNavigation.Done].
+   */
+  fun finish() {
+    val current = mutableState.value
+    if (current.loading || saving) return
+    if (current.form.seed.isBlank() || current.form.frequency == null) return
+    val form = current.form
+    saving = true
+    mutableState.update { it.copy(form = it.form.copy(saving = true), saveError = false) }
+    viewModelScope.launch {
+      try {
+        profile.save(Profile(form.seed.trim(), checkNotNull(form.frequency)))
+        // Bodyweight is implied (DefaultInventory); the repository rejects it.
+        equipment.replaceAll(form.equipment - Equipment.Bodyweight)
+        if (form.baseUrl.isNotBlank() && form.model.isNotBlank()) {
+          settings.setAiEndpoint(form.baseUrl.trim(), form.model.trim())
+        }
+        if (form.apiKey.isNotBlank()) {
+          settings.setApiKey(form.apiKey.trim())
+        }
+        settings.setOnboardingCompleted()
+        navigation.send(OnboardingNavigation.Done)
+        saving = false
+        mutableState.update { it.copy(form = it.form.copy(saving = false)) }
+      } catch (cancellation: CancellationException) {
+        saving = false
+        mutableState.update { it.copy(form = it.form.copy(saving = false)) }
+        throw cancellation
+      } catch (_: Exception) {
+        saving = false
+        mutableState.update { it.copy(form = it.form.copy(saving = false), saveError = true) }
+      }
+    }
+  }
+
+  /** Starts dictation on the first tap and stops it on the second; busy states ignore taps. */
+  fun onDictate() {
+    when (mutableState.value.dictationButton ?: return) {
+      DictationButtonState.Idle -> dictationOwner?.start()
+      DictationButtonState.Recording -> dictationOwner?.stop()
+      DictationButtonState.Busy -> Unit
+    }
+  }
+
+  fun onDictationPermissionDenied() {
+    messages.trySend(OnboardingMessage.Microphone)
+  }
+
+  /** Confirms the shared missing-model dialog. The manager ignores a repeated download. */
+  fun downloadModel() {
+    val models = speechModels ?: return
+    mutableState.update { it.copy(modelDownloadDialog = false) }
+    viewModelScope.launch { models.download() }
+  }
+
+  /** Declines the download: the dialog closes and no job is started. */
+  fun dismissModelDownload() {
+    mutableState.update { it.copy(modelDownloadDialog = false) }
+  }
+
+  /**
+   * Clears the save error after the Route has shown it, so rotation does not repeat the snackbar.
+   */
+  fun onSaveErrorShown() {
+    mutableState.update { it.copy(saveError = false) }
+  }
+
+  override fun onCleared() {
+    dictationOwner?.release()
+  }
+
+  private fun onDictationState(view: DictationView) {
+    dictationView = view
+    when (view) {
+      is DictationView.Own -> {
+        val state = view.state
+        when (state) {
+          is DictationState.Recognized -> {
+            appendRecognized(state.text)
+            dictationOwner?.consume()
+          }
+          is DictationState.Failed -> {
+            reportFailure(state.reason)
+            dictationOwner?.consume()
+          }
+          else -> updateDictationButton()
+        }
+      }
+      DictationView.Free -> updateDictationButton()
+      DictationView.Foreign -> updateDictationButton()
+    }
+  }
+
+  /** Adds the dictated text at the end of the seed, keeping anything the user typed. */
+  private fun appendRecognized(text: String) {
+    val current = mutableState.value
+    if (current.loading) return
+    val existing = current.form.seed
+    val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
+    onEvent(OnboardingEvent.Seed(appended))
+  }
+
+  private fun reportFailure(reason: DictationFailure) {
+    when (reason) {
+      // The shared dialog explains the missing model; a snackbar on top of it would be redundant.
+      DictationFailure.ModelMissing -> mutableState.update { it.copy(modelDownloadDialog = true) }
+      DictationFailure.Microphone -> messages.trySend(OnboardingMessage.Microphone)
+      DictationFailure.NoSpeech -> messages.trySend(OnboardingMessage.NoSpeech)
+      DictationFailure.Recognition -> messages.trySend(OnboardingMessage.RecognitionFailed)
+    }
+  }
+
+  private fun onModelState(value: SpeechModelState) {
+    modelBusy = value is SpeechModelState.Downloading || value is SpeechModelState.Installing
+    updateDictationButton()
+  }
+
+  private fun updateDictationButton() {
+    if (dictationOwner == null) return
+    val button =
+      when {
+        modelBusy -> DictationButtonState.Busy
+        else -> {
+          val current = dictationView
+          when (current) {
+            DictationView.Foreign -> DictationButtonState.Busy
+            DictationView.Free -> DictationButtonState.Idle
+            is DictationView.Own -> {
+              val state = current.state
+              when (state) {
+                is DictationState.Recording -> DictationButtonState.Recording
+                is DictationState.Recognizing -> DictationButtonState.Busy
+                else -> DictationButtonState.Idle
+              }
+            }
+          }
+        }
+      }
+    mutableState.update { it.copy(dictationButton = button) }
+  }
+}
+
+private fun AiFailureKind.toConnectionFailure(): ConnectionFailure =
+  when (this) {
+    // NotConfigured cannot reach the checker: aiReady guards both base URL, model and key.
+    AiFailureKind.NotConfigured -> ConnectionFailure.Rejected
+    AiFailureKind.Offline -> ConnectionFailure.Offline
+    AiFailureKind.Timeout -> ConnectionFailure.Timeout
+    AiFailureKind.Unauthorized -> ConnectionFailure.Unauthorized
+    AiFailureKind.RateLimited -> ConnectionFailure.RateLimited
+    AiFailureKind.Rejected -> ConnectionFailure.Rejected
+    AiFailureKind.Server -> ConnectionFailure.Server
+    AiFailureKind.InvalidAnswer -> ConnectionFailure.InvalidAnswer
+  }

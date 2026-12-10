@@ -1,0 +1,365 @@
+package com.nullnumber1.aifit.features.summary
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.DictationButton
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
+import kotlin.math.roundToInt
+
+/** Entry point used by navigation: shows the default state until a host supplies callbacks. */
+@Composable
+fun SummaryScreen(modifier: Modifier = Modifier) {
+  SummaryScreen(
+    state = SummaryUiState(workoutTitle = stringResource(R.string.summary_workout_title)),
+    onEffort = {},
+    onBlockRating = { _, _ -> },
+    onHowItWent = {},
+    onDictate = {},
+    onSave = {},
+    modifier = modifier,
+  )
+}
+
+/** Stateless summary screen; the host owns [state] and reacts to the callbacks. */
+@Composable
+fun SummaryScreen(
+  state: SummaryUiState,
+  onEffort: (Int) -> Unit,
+  onBlockRating: (Int, BlockRating?) -> Unit,
+  onHowItWent: (String) -> Unit,
+  onDictate: () -> Unit,
+  onSave: () -> Unit,
+  modifier: Modifier = Modifier,
+  dictationButton: DictationButtonState = DictationButtonState.Idle,
+  modelDownloadMb: Pair<Int, Int>? = null,
+) {
+  TonalBackground(modifier = modifier.fillMaxSize()) {
+    Column(
+      modifier =
+        Modifier.fillMaxSize()
+          .windowInsetsPadding(WindowInsets.safeDrawing)
+          .padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+    ) {
+      Column(
+        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+      ) {
+        Text(
+          text = state.workoutTitle,
+          style = MaterialTheme.typography.displaySmall,
+          modifier = Modifier.semantics { heading() },
+        )
+        EffortField(effort = state.effort, onEffort = onEffort, modifier = Modifier.entrance(0))
+        if (state.blocks.isNotEmpty()) {
+          BlocksField(
+            blocks = state.blocks,
+            onBlockRating = onBlockRating,
+            modifier = Modifier.entrance(1),
+          )
+        }
+        HowItWentField(
+          value = state.howItWent,
+          onChange = onHowItWent,
+          onDictate = onDictate,
+          dictationButton = dictationButton,
+          modelDownloadMb = modelDownloadMb,
+          modifier = Modifier.entrance(if (state.blocks.isEmpty()) 1 else 2),
+        )
+      }
+      Button(
+        onClick = onSave,
+        enabled = state.canSave,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
+      ) {
+        Icon(imageVector = Icons.Default.Check, contentDescription = null)
+        Spacer(Modifier.width(AppTheme.spacing.s))
+        Text(
+          text = stringResource(R.string.summary_save),
+          style = MaterialTheme.typography.titleMedium,
+        )
+      }
+    }
+  }
+}
+
+/** One summary island: a tonal surface with an anchor, a section header and a group of controls. */
+@Composable
+private fun SummarySection(
+  title: String,
+  icon: ImageVector,
+  modifier: Modifier = Modifier,
+  count: Int? = null,
+  content: @Composable () -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = MaterialTheme.shapes.large,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ShapedIcon(icon)
+        SectionHeader(
+          title = title,
+          count = count,
+          modifier = Modifier.weight(1f, fill = false),
+        )
+      }
+      content()
+    }
+  }
+}
+
+@Composable
+private fun EffortField(
+  effort: Int?,
+  onEffort: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  SummarySection(
+    title = stringResource(R.string.summary_effort_label),
+    icon = AppIcons.Bolt,
+    modifier = modifier,
+  ) {
+    if (effort == null) {
+      StatusBadge(stringResource(R.string.summary_effort_unset), BadgeTone.Secondary)
+    } else {
+      // One spoken phrase; the number keeps its tabular figures, the scale stays a normal word.
+      val effortDescription = stringResource(R.string.summary_effort_value, effort, MAX_EFFORT)
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = effortDescription },
+      ) {
+        Text(
+          text = effort.toString(),
+          style = AppTheme.numerals.stat,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.alignByBaseline(),
+        )
+        Text(
+          text = stringResource(R.string.summary_effort_scale, MAX_EFFORT),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.alignByBaseline(),
+        )
+      }
+    }
+    val sliderValue = (effort ?: 0).toFloat()
+    val sliderState =
+      rememberSliderState(
+        value = sliderValue,
+        steps = MAX_EFFORT - 1,
+        trackRange = 0f..MAX_EFFORT.toFloat(),
+      )
+    LaunchedEffect(sliderValue) { sliderState.value = sliderValue }
+    Slider(
+      state = sliderState,
+      onValueChange = { value ->
+        sliderState.value = value
+        onEffort(value.roundToInt())
+      },
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+}
+
+@Composable
+private fun BlocksField(
+  blocks: List<BlockSummary>,
+  onBlockRating: (Int, BlockRating?) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  SummarySection(
+    title = stringResource(R.string.summary_blocks_label),
+    icon = AppIcons.Stopwatch,
+    count = blocks.size,
+    modifier = modifier,
+  ) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
+      blocks.forEachIndexed { index, block ->
+        BlockRatingField(index = index, block = block, onBlockRating = onBlockRating)
+      }
+    }
+  }
+}
+
+@Composable
+private fun BlockRatingField(
+  index: Int,
+  block: BlockSummary,
+  onBlockRating: (Int, BlockRating?) -> Unit,
+) {
+  val labels =
+    mapOf(
+      BlockRating.Easy to stringResource(R.string.summary_rating_easy),
+      BlockRating.Ok to stringResource(R.string.summary_rating_ok),
+      BlockRating.Hard to stringResource(R.string.summary_rating_hard),
+    )
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      block.kind?.let {
+        BlockKindIcon(it, modifier = Modifier.testTag(SummaryTags.blockIcon(index)))
+      }
+      Text(
+        text = block.title,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.weight(1f, fill = false),
+      )
+    }
+    ChoiceButtonGroup(
+      options = labels.keys.toList(),
+      selected = block.rating,
+      optionLabel = { labels.getValue(it) },
+      onSelect = { onBlockRating(index, it) },
+      onDeselect = { onBlockRating(index, null) },
+      // The island is surfaceContainer; unselected segments must stay one step above it.
+      unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
+  }
+}
+
+@Composable
+private fun HowItWentField(
+  value: String,
+  onChange: (String) -> Unit,
+  onDictate: () -> Unit,
+  dictationButton: DictationButtonState,
+  modelDownloadMb: Pair<Int, Int>?,
+  modifier: Modifier = Modifier,
+) {
+  SummarySection(
+    title = stringResource(R.string.summary_note_section),
+    icon = Icons.Default.Edit,
+    modifier = modifier,
+  ) {
+    OutlinedTextField(
+      value = value,
+      onValueChange = onChange,
+      label = { Text(text = stringResource(R.string.summary_how_it_went)) },
+      trailingIcon = { DictationButton(state = dictationButton, onClick = onDictate) },
+      supportingText =
+        if (modelDownloadMb == null) {
+          null
+        } else {
+          {
+            Text(
+              text =
+                stringResource(
+                  R.string.summary_model_download_progress,
+                  modelDownloadMb.first,
+                  modelDownloadMb.second,
+                ),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        },
+      minLines = 3,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+}
+
+@Composable
+private fun filledPreviewState(): SummaryUiState =
+  SummaryUiState(
+    workoutTitle = stringResource(R.string.summary_preview_workout),
+    blocks =
+      listOf(
+        BlockSummary(
+          stringResource(R.string.summary_preview_block_warmup),
+          BlockRating.Easy,
+          BlockKind.Warmup,
+        ),
+        BlockSummary(
+          stringResource(R.string.summary_preview_block_strength),
+          BlockRating.Hard,
+          BlockKind.Strength,
+        ),
+      ),
+    effort = 8,
+    howItWent = stringResource(R.string.summary_preview_note),
+  )
+
+@Preview
+@Composable
+private fun SummaryScreenPreview() {
+  AppTheme { Surface { SummaryScreen() } }
+}
+
+@Preview
+@Composable
+private fun FilledSummaryScreenPreview() {
+  AppTheme {
+    Surface {
+      SummaryScreen(
+        state = filledPreviewState(),
+        onEffort = {},
+        onBlockRating = { _, _ -> },
+        onHowItWent = {},
+        onDictate = {},
+        onSave = {},
+      )
+    }
+  }
+}

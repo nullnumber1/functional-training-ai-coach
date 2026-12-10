@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="checkin_title">Чекин</string>
+  <string name="checkin_time_label">Сколько времени?</string>
+  <string name="checkin_energy_label">Энергия сегодня</string>
+  <string name="checkin_sore_label">Что болит?</string>
+  <string name="checkin_note_label">Заметка</string>
+  <plurals name="checkin_minutes_option">
+    <item quantity="one">%1$d минута</item>
+    <item quantity="few">%1$d минуты</item>
+    <item quantity="many">%1$d минут</item>
+    <item quantity="other">%1$d мин</item>
+  </plurals>
+  <string name="checkin_energy_option">%1$d</string>
+  <string name="checkin_energy_option_description">Энергия %1$d из %2$d</string>
+  <string name="checkin_generate">Составить тренировку</string>
+  <string name="checkin_area_shoulders">Плечи</string>
+  <string name="checkin_area_elbows">Локти</string>
+  <string name="checkin_area_wrists">Запястья</string>
+  <string name="checkin_area_upper_back">Верхняя часть спины</string>
+  <string name="checkin_area_lower_back">Нижняя часть спины</string>
+  <string name="checkin_area_hips">Бёдра</string>
+  <string name="checkin_area_knees">Колени</string>
+  <string name="checkin_area_ankles">Голеностопы</string>
+  <string name="checkin_area_neck">Шея</string>
+  <string name="checkin_no_microphone">Нет доступа к микрофону</string>
+  <string name="checkin_no_speech">Речь не распознана</string>
+  <string name="checkin_recognition_failed">Не удалось распознать речь</string>
+  <string name="checkin_model_download_progress">Загружено %1$d из %2$d МБ</string>
+  <string name="checkin_model_download_failed">Не удалось скачать модель распознавания речи</string>
+  <string name="checkin_retry">Повторить</string>
+  <string name="checkin_edit_form">Изменить чекин</string>
+</resources>

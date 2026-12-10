@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="log_column_set">Set</string>
+  <string name="log_column_plan">Plan</string>
+  <string name="log_column_fact">Fact</string>
+  <string name="log_column_done">Done</string>
+  <string name="log_unknown">No data</string>
+  <string name="log_set_done">Set done</string>
+  <string name="log_log_set">Log set as planned</string>
+  <string name="log_edit_set">Edit set</string>
+  <string name="log_kg">kg</string>
+  <string name="log_reps">reps</string>
+  <string name="log_decrease">Decrease %1$s</string>
+  <string name="log_increase">Increase %1$s</string>
+  <string name="log_save">Save</string>
+  <string name="log_metcon_result">Metcon result</string>
+  <string name="log_rounds">Rounds</string>
+  <string name="log_extra_reps">Extra reps</string>
+  <string name="log_minutes">Minutes</string>
+  <string name="log_seconds">Seconds</string>
+  <string name="log_hit_time_cap">Hit the time cap</string>
+  <string name="log_mark_block_done">Mark block done</string>
+  <string name="log_block_done">Block done</string>
+</resources>

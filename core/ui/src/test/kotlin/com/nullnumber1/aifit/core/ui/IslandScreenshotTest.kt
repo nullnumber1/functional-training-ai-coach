@@ -1,0 +1,134 @@
+package com.nullnumber1.aifit.core.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class IslandScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun singleRowLight() = capture(ThemeMode.Light, fourRows = false, "island_single_light")
+
+  @Test fun singleRowDark() = capture(ThemeMode.Dark, fourRows = false, "island_single_dark")
+
+  @Test fun groupLight() = capture(ThemeMode.Light, fourRows = true, "island_group_light")
+
+  @Test fun groupDark() = capture(ThemeMode.Dark, fourRows = true, "island_group_dark")
+
+  @Test
+  fun `switch row toggles from both headline and supporting text`() {
+    val changes = mutableListOf<Boolean>()
+    compose.setContent {
+      AppTheme {
+        SwitchRow(
+          headline = "Reminder",
+          supporting = "10 minutes before",
+          checked = false,
+          onCheckedChange = { changes += it },
+        )
+      }
+    }
+    compose.onNodeWithText("Reminder").performClick()
+    compose.onNodeWithText("10 minutes before").performClick()
+    assertEquals(listOf(true, true), changes)
+  }
+
+  @Test
+  fun `four options stay visible and selectable at double font scale`() {
+    val options = listOf("Sets", "AMRAP", "EMOM", "Tabata")
+    val selected = mutableListOf<String>()
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+        AppTheme {
+          Surface {
+            ChoiceRow(
+              headline = "Format",
+              options = options,
+              selected = "Sets",
+              optionLabel = { it },
+              onSelect = { selected += it },
+            )
+          }
+        }
+      }
+    }
+    options.forEach { compose.onNodeWithText(it).assertIsDisplayed().assertHasClickAction() }
+    compose.onRoot().captureRoboImage("src/test/screenshots/choice_row_large_font_light.png")
+    options.drop(1).forEach { compose.onNodeWithText(it).performClick() }
+    assertEquals(options.drop(1), selected)
+  }
+
+  private fun capture(mode: ThemeMode, fourRows: Boolean, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { IslandContent(fourRows) } }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}
+
+@Composable
+private fun IslandContent(fourRows: Boolean) {
+  Column(Modifier.padding(AppTheme.spacing.l)) {
+    IslandGroup(title = "Session") {
+      row("duration") {
+        IslandRow(
+          headline = "Duration",
+          supporting = "45 minutes",
+          leading = Icons.Default.Settings,
+        )
+      }
+      if (fourRows) {
+        row("reminder") {
+          SwitchRow(
+            headline = "Reminder",
+            supporting = "10 minutes before",
+            checked = true,
+            onCheckedChange = {},
+          )
+        }
+        row("format") {
+          ChoiceRow(
+            headline = "Format",
+            options = listOf("Sets", "AMRAP"),
+            selected = "Sets",
+            optionLabel = { it },
+            onSelect = {},
+          )
+        }
+        row("note") { IslandRow(headline = "Note", trailing = { Text("Add") }, onClick = {}) }
+      }
+    }
+  }
+}

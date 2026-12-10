@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <!-- The seed is a verbatim profile from requirements F1: "1-3" keeps its hyphen. -->
+  <string name="onboarding_seed_default" tools:ignore="TypographyDashes">Former CrossFit athlete, I know the technique. About six months off training; half a year ago I ran a half marathon without preparation. Goals: endurance, functional full-body strength, flexibility. Looks are secondary, no need to lose weight. I train 1-3 times a week, unpredictably. Gym: DDX Fitness.</string>
+  <string name="onboarding_seed_hint">Tell the coach about yourself: goals, experience, limits</string>
+  <string name="onboarding_no_microphone">No microphone access</string>
+  <string name="onboarding_no_speech">No speech recognized</string>
+  <string name="onboarding_recognition_failed">Couldn\'t recognize speech</string>
+
+  <string name="onboarding_frequency_question">How often do you plan to train?</string>
+  <plurals name="onboarding_frequency_option">
+    <item quantity="one">%1$d per week</item>
+    <item quantity="other">%1$d per week</item>
+  </plurals>
+
+  <string name="onboarding_equipment_title">Gym equipment</string>
+  <!-- Onboarding-only availability labels; short ru wording fits the chips at large fonts. -->
+  <string name="onboarding_equipment_status_available">Available</string>
+  <string name="onboarding_equipment_status_missing">Missing</string>
+  <string name="onboarding_equipment_status_unverified">Not checked</string>
+
+  <string name="onboarding_coach_base_url">Base URL</string>
+  <string name="onboarding_coach_model">Model</string>
+  <string name="onboarding_coach_api_key">API key</string>
+  <string name="onboarding_coach_test_connection">Test connection</string>
+  <string name="onboarding_coach_connected">Connected</string>
+  <string name="onboarding_coach_ai_hint">Without these the coach can\'t generate workouts. You can add them later in Settings.</string>
+  <string name="onboarding_coach_show_key">Show API key</string>
+  <string name="onboarding_coach_hide_key">Hide API key</string>
+
+  <string name="onboarding_connection_offline">No internet connection</string>
+  <string name="onboarding_connection_timeout">The AI provider is taking too long</string>
+  <string name="onboarding_connection_unauthorized">Invalid API key</string>
+  <string name="onboarding_connection_rate_limited">Too many requests, try again later</string>
+  <string name="onboarding_connection_rejected">Request rejected by the provider</string>
+  <string name="onboarding_connection_server">Provider is unavailable</string>
+  <string name="onboarding_connection_invalid_answer">Invalid response from the provider</string>
+
+  <string name="onboarding_step_count">%1$d of %2$d</string>
+  <string name="onboarding_back">Back</string>
+  <string name="onboarding_next">Next</string>
+  <string name="onboarding_finish">Finish</string>
+  <string name="onboarding_save_error">Couldn\'t save your profile. Try again.</string>
+  <string name="onboarding_load_error_title">Couldn\'t load your data</string>
+  <string name="onboarding_load_error_body">Saved data could not be read. Try again.</string>
+  <string name="onboarding_retry">Try again</string>
+</resources>

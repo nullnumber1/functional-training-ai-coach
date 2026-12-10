@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="speech_model_download_title">Скачать модель распознавания речи?</string>
+  <string name="speech_model_download_body">Она занимает %1$d МБ и нужна только один раз.</string>
+  <string name="speech_model_download">Скачать</string>
+  <string name="speech_model_cancel">Отмена</string>
+</resources>

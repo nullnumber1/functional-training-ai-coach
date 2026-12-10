@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="progress_title">Progress</string>
+  <string name="progress_back">Back</string>
+
+  <string name="progress_attendance">Attendance</string>
+  <!-- Unit captions under a separately rendered number: no %d by design. English stays unchanged. -->
+  <plurals name="progress_stat_workouts" tools:ignore="ImpliedQuantity">
+    <item quantity="one">workouts</item>
+    <item quantity="other">workouts</item>
+  </plurals>
+  <plurals name="progress_attendance_workouts">
+    <item quantity="one">%d workout</item>
+    <item quantity="other">%d workouts</item>
+  </plurals>
+  <plurals name="progress_stat_active_weeks" tools:ignore="ImpliedQuantity">
+    <item quantity="one">active weeks</item>
+    <item quantity="other">active weeks</item>
+  </plurals>
+
+  <string name="progress_strength">Strength</string>
+  <string name="progress_top_set">Top set</string>
+  <string name="progress_top_description">Top set weight for %1$s</string>
+  <string name="progress_volume">Volume</string>
+  <string name="progress_volume_description">Volume for %1$s</string>
+  <string name="progress_trend_hint">Log this lift twice to see a trend</string>
+  <string name="progress_trend_up">Increasing</string>
+  <string name="progress_trend_flat">Steady</string>
+  <string name="progress_trend_down">Decreasing</string>
+  <string name="progress_chart_summary">%1$s: lowest %2$s, highest %3$s, latest %4$s</string>
+  <string name="progress_select_lift">Select an exercise to see its chart</string>
+
+  <string name="progress_metcons">Metcons</string>
+  <string name="progress_metcon_description">Results for %1$s</string>
+  <string name="progress_metcons_hint">Repeat a metcon to compare results</string>
+
+  <string name="progress_empty_title">No progress yet</string>
+  <string name="progress_empty_body">Finish workouts to see your charts</string>
+  <string name="progress_error_title">Could not load progress</string>
+  <string name="progress_error_body">Try again later</string>
+</resources>

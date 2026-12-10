@@ -1,0 +1,174 @@
+package com.nullnumber1.aifit.core.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Relation
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import kotlin.time.Instant
+
+/*
+ * Schema v1 (decision D17): the plan is one JSON column, facts point into it by index. Every child
+ * table is deleted with its workout (ON DELETE CASCADE).
+ */
+
+@Entity(tableName = "workout", indices = [Index("status"), Index("created_at")])
+data class WorkoutEntity(
+  @PrimaryKey val id: String,
+  @ColumnInfo(name = "created_at") val createdAt: Instant,
+  val status: WorkoutStatus,
+  @ColumnInfo(name = "checkin_json") val checkin: Checkin?,
+  @ColumnInfo(name = "plan_json") val plan: WorkoutPlan,
+  @ColumnInfo(name = "prompt_version") val promptVersion: Int,
+  @ColumnInfo(name = "completed_at") val completedAt: Instant?,
+  @ColumnInfo(name = "completed_blocks_json") val completedBlocks: Set<Int>,
+  @ColumnInfo(name = "started_at") val startedAt: Instant? = null,
+)
+
+@Entity(
+  tableName = "workout_edit",
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = WorkoutEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["workout_id"],
+        onDelete = ForeignKey.CASCADE,
+      ),
+    ],
+  indices = [Index("workout_id")],
+)
+data class WorkoutEditEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  @ColumnInfo(name = "workout_id") val workoutId: String,
+  val at: Instant,
+  val source: EditSource,
+  @ColumnInfo(name = "feedback_text") val feedbackText: String?,
+  @ColumnInfo(name = "before_json") val before: WorkoutPlan,
+  @ColumnInfo(name = "after_json") val after: WorkoutPlan,
+)
+
+@Entity(
+  tableName = "set_log",
+  primaryKeys = ["workout_id", "block_index", "item_index", "set_index"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = WorkoutEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["workout_id"],
+        onDelete = ForeignKey.CASCADE,
+      ),
+    ],
+)
+data class SetLogEntity(
+  @ColumnInfo(name = "workout_id") val workoutId: String,
+  @ColumnInfo(name = "block_index") val blockIndex: Int,
+  @ColumnInfo(name = "item_index") val itemIndex: Int,
+  @ColumnInfo(name = "set_index") val setIndex: Int,
+  val kg: Double?,
+  val reps: Int?,
+  @ColumnInfo(name = "time_sec") val timeSec: Int?,
+  val done: Boolean,
+)
+
+@Entity(
+  tableName = "metcon_result",
+  primaryKeys = ["workout_id", "block_index"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = WorkoutEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["workout_id"],
+        onDelete = ForeignKey.CASCADE,
+      ),
+    ],
+)
+data class MetconResultEntity(
+  @ColumnInfo(name = "workout_id") val workoutId: String,
+  @ColumnInfo(name = "block_index") val blockIndex: Int,
+  val rounds: Int?,
+  @ColumnInfo(name = "extra_reps") val extraReps: Int?,
+  @ColumnInfo(name = "time_sec") val timeSec: Int?,
+  @ColumnInfo(name = "capped_out") val cappedOut: Boolean,
+)
+
+@Entity(
+  tableName = "feedback",
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = WorkoutEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["workout_id"],
+        onDelete = ForeignKey.CASCADE,
+      ),
+    ],
+)
+data class FeedbackEntity(
+  @PrimaryKey @ColumnInfo(name = "workout_id") val workoutId: String,
+  val effort: Int,
+  @ColumnInfo(name = "how_it_went") val howItWent: String?,
+  @ColumnInfo(name = "block_ratings_json") val blockRatings: Map<Int, BlockRating>,
+)
+
+@Entity(tableName = "custom_exercise")
+data class CustomExerciseEntity(
+  @PrimaryKey val id: String,
+  val name: String,
+  val pattern: MovementPattern,
+  @ColumnInfo(name = "equipment_json") val equipment: List<Equipment>,
+  val description: String,
+  @ColumnInfo(name = "created_at") val createdAt: Instant,
+)
+
+@Entity(tableName = "equipment_status")
+data class EquipmentStatusEntity(@PrimaryKey val equipment: Equipment, val status: EquipmentStatus)
+
+/** The single profile row; [id] is always [ProfileEntity.ID]. */
+@Entity(tableName = "profile")
+data class ProfileEntity(
+  @PrimaryKey val id: Int = ID,
+  val seed: String,
+  @ColumnInfo(name = "frequency_per_week") val frequencyPerWeek: Int,
+) {
+  companion object {
+    const val ID = 1
+  }
+}
+
+@Entity(tableName = "coach_journal")
+data class CoachJournalEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val text: String,
+  @ColumnInfo(name = "created_at") val createdAt: Instant,
+  @ColumnInfo(name = "covered_completed_count") val coveredCompletedCount: Int,
+)
+
+/**
+ * A workout row with everything that hangs off it: the whole `WorkoutRecord` in table form.
+ *
+ * Room does not order the rows of an `@Relation`, so callers must sort them: [edits] by the
+ * auto-generated id (insertion order, the edit chain; `at` can go backwards after a clock shift,
+ * D19), [setLogs] by `(block_index, item_index, set_index)` and [metconResults] by `block_index`.
+ * The mapper in `:core:data` (`WorkoutWithDetails.toRecord`) applies this order.
+ */
+data class WorkoutWithDetails(
+  @Embedded val workout: WorkoutEntity,
+  @Relation(parentColumn = "id", entityColumn = "workout_id") val edits: List<WorkoutEditEntity>,
+  @Relation(parentColumn = "id", entityColumn = "workout_id") val setLogs: List<SetLogEntity>,
+  @Relation(parentColumn = "id", entityColumn = "workout_id")
+  val metconResults: List<MetconResultEntity>,
+  @Relation(parentColumn = "id", entityColumn = "workout_id") val feedback: FeedbackEntity?,
+)

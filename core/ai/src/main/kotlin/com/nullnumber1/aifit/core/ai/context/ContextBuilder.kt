@@ -1,0 +1,77 @@
+package com.nullnumber1.aifit.core.ai.context
+
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import kotlinx.serialization.serializer
+
+private const val RECENT_WORKOUTS = "Recent workouts"
+private const val NO_WORKOUTS = "No workouts yet."
+private const val TRIMMED = "Trimmed to fit the token budget."
+/** Hard cap on the catalog section, independent of the total context budget (issue #161). */
+private const val CATALOG_TOKEN_LIMIT = 10_000
+
+/**
+ * Assembles the prompt context in a fixed order: untrimmed profile, inventory, catalog and layers
+ * 2–3, then as many layer-1 digests as the token budget allows, newest first (§5.3). The catalog is
+ * trimmed first, so the history digest always sees what is left of the budget.
+ */
+object ContextBuilder {
+  fun build(input: CoachContextInput): CoachContext {
+    val fallbackBody = if (input.recentWorkouts.isEmpty()) NO_WORKOUTS else TRIMMED
+    val athlete = ContextSection("Athlete", athlete(input.seed, input.frequencyPerWeek))
+    val equipment = ContextSection("Equipment", equipment(input.equipment))
+    val journal = ContextSection("Coach journal", input.journal ?: "No journal yet.")
+    val summary = ContextSection("History summary", HistorySummaryRenderer.render(input.summary))
+    val history = ContextSection(RECENT_WORKOUTS, fallbackBody)
+    // An empty catalog body contributes no characters, so rendering this skeleton measures exactly
+    // the overhead around the catalog. One token absorbs the estimator's ceiling when the body is
+    // appended to the skeleton.
+    val overhead =
+      TokenEstimator.estimate(
+        listOf(athlete, equipment, ContextSection("Catalog", ""), journal, summary, history)
+          .renderSections(),
+      )
+    val catalogBudget = minOf(input.tokenBudget - overhead - 1, CATALOG_TOKEN_LIMIT)
+    val catalog =
+      ContextSection(
+        "Catalog",
+        CatalogTrimmer.render(
+          CatalogTrimmer.select(input.catalog, input.usedExerciseIds, catalogBudget),
+        ),
+      )
+    val fixed = listOf(athlete, equipment, catalog, journal, summary)
+    val prefix = listOf(fixed.renderSections(), "", "## $RECENT_WORKOUTS", "").joinToString("\n")
+    // The budget check must use the same fallback body that render() uses when no digest fits:
+    // an empty history is shorter than the trimming stub. Otherwise a rendered context that
+    // exceeds the budget could be reported as within it.
+    val fitsWithoutWorkouts = TokenEstimator.estimate(prefix + fallbackBody) <= input.tokenBudget
+
+    val digests = mutableListOf<String>()
+    val includedIds = mutableListOf<String>()
+    if (fitsWithoutWorkouts) {
+      for (record in input.recentWorkouts) {
+        val digest = WorkoutDigestRenderer.render(record, input.zone)
+        val candidate = (digests + digest).joinToString("\n")
+        if (TokenEstimator.estimate(prefix + candidate) > input.tokenBudget) break
+        digests += digest
+        includedIds += record.id
+      }
+    }
+
+    val body = if (digests.isEmpty()) fallbackBody else digests.joinToString("\n")
+    val sections = fixed + ContextSection(RECENT_WORKOUTS, body)
+    val tokens = TokenEstimator.estimate(sections.renderSections())
+    return CoachContext(sections, includedIds, tokens, !fitsWithoutWorkouts)
+  }
+
+  private fun athlete(seed: String, frequency: Int): String =
+    "$seed\nTarget frequency: $frequency sessions per week"
+
+  private fun equipment(items: Map<Equipment, EquipmentStatus>): String =
+    items.entries
+      .sortedBy { serialName(it.key) }
+      .joinToString("\n") { "${serialName(it.key)}: ${serialName(it.value)}" }
+}
+
+private inline fun <reified T : Enum<T>> serialName(value: T): String =
+  serializer<T>().descriptor.getElementName(value.ordinal)

@@ -1,0 +1,227 @@
+package com.nullnumber1.aifit.features.history.detail
+
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.history.DoseField
+import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import java.time.LocalDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+private const val LONG_COACH_FEEDBACK =
+  "Shoulder hurts when I press overhead, so swap the press for dumbbell rows " +
+    "and keep the rest short today and finish light"
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class HistoryDetailScreenScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun completedLight() = capture(sampleDetailContent, ThemeMode.Light, "history_detail_light")
+
+  @Test fun completedDark() = capture(sampleDetailContent, ThemeMode.Dark, "history_detail_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+  fun twoSetsLight() = capture(twoSetsDetail(), ThemeMode.Light, "history_detail_two_sets_light")
+
+  @Test
+  fun deleteDialogLight() =
+    capture(
+      sampleDetailContent.copy(deleteConfirmation = true),
+      ThemeMode.Light,
+      "history_detail_delete_dialog_light",
+    )
+
+  @Test
+  fun deleteDialogDark() =
+    capture(
+      sampleDetailContent.copy(deleteConfirmation = true),
+      ThemeMode.Dark,
+      "history_detail_delete_dialog_dark",
+    )
+
+  @Test
+  fun deleteErrorLight() =
+    capture(
+      sampleDetailContent.copy(deleteConfirmation = true, deleteError = true),
+      ThemeMode.Light,
+      "history_detail_delete_error_light",
+    )
+
+  @Test
+  fun cancelledLight() =
+    capture(cancelledDetailContent(), ThemeMode.Light, "history_detail_cancelled_light")
+
+  @Test
+  fun loadingLight() =
+    capture(HistoryDetailUiState.Loading, ThemeMode.Light, "history_detail_loading_light")
+
+  @Test
+  fun notFoundLight() =
+    capture(HistoryDetailUiState.NotFound, ThemeMode.Light, "history_detail_not_found_light")
+
+  @Test
+  fun errorLight() =
+    capture(
+      HistoryDetailUiState.Error("Check your connection and try again."),
+      ThemeMode.Light,
+      "history_detail_error_light",
+    )
+
+  @Test
+  fun errorDark() =
+    capture(
+      HistoryDetailUiState.Error("Check your connection and try again."),
+      ThemeMode.Dark,
+      "history_detail_error_dark",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+  fun longContentLight() =
+    capture(sampleDetailContent, ThemeMode.Light, "history_detail_long_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun longContentDoubleFontLight() =
+    capture(sampleDetailContent, ThemeMode.Light, "history_detail_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun editsLongNamesDoubleFontLight() =
+    capture(longEditsDetail(), ThemeMode.Light, "history_detail_edits_long_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun russianLight() = captureRussian(ThemeMode.Light, "history_detail_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun russianDoubleFontLight() =
+    captureRussian(ThemeMode.Light, "history_detail_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun coachFeedbackDoubleFontLight() {
+    capture(
+      longFeedbackDetail(),
+      ThemeMode.Light,
+      "history_detail_edits_coach_feedback_font_light",
+    )
+
+    val timeLayouts = mutableListOf<TextLayoutResult>()
+    val time = compose.onNodeWithText("09:12").fetchSemanticsNode()
+    assertEquals(
+      true,
+      time.config[SemanticsActions.GetTextLayoutResult].action?.invoke(timeLayouts),
+    )
+    assertEquals(1, timeLayouts.single().lineCount)
+    val feedbackLayouts = mutableListOf<TextLayoutResult>()
+    val feedback = compose.onNodeWithText(LONG_COACH_FEEDBACK).fetchSemanticsNode()
+    assertEquals(
+      true,
+      feedback.config[SemanticsActions.GetTextLayoutResult].action?.invoke(feedbackLayouts),
+    )
+    assertTrue(feedbackLayouts.single().lineCount > 1)
+    assertWordsStayWhole("Overhead press")
+  }
+
+  /** A wrapped name must break only between words, never inside one. */
+  private fun assertWordsStayWhole(text: String) {
+    val layouts = mutableListOf<TextLayoutResult>()
+    val node = compose.onNodeWithText(text).fetchSemanticsNode()
+    assertEquals(true, node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts))
+    val layout = layouts.single()
+    for (line in 0 until layout.lineCount) {
+      val end = layout.getLineEnd(line, visibleEnd = true)
+      assertTrue(end == text.length || text[end] == ' ', "$text breaks inside a word at $end")
+    }
+  }
+
+  /** A coach edit with a long feedback at double font: the label and clock must both stay whole. */
+  private fun longFeedbackDetail(): HistoryDetailUiState.Content =
+    sampleDetailContent.copy(
+      checkin = null,
+      blocks = emptyList(),
+      edits =
+        listOf(
+          EditUi(
+            LocalDateTime.of(2026, 12, 28, 9, 12),
+            EditSource.AiFeedback,
+            LONG_COACH_FEEDBACK,
+            listOf(EditChangeUi.ItemRemoved("Overhead press")),
+          ),
+        ),
+      effort = null,
+      howItWent = null,
+    )
+
+  /** The edits island alone at double font: long names must wrap and keep the arrow visible. */
+  private fun longEditsDetail(): HistoryDetailUiState.Content =
+    sampleDetailContent.copy(
+      checkin = null,
+      blocks = emptyList(),
+      edits =
+        listOf(
+          EditUi(
+            LocalDateTime.of(2026, 12, 28, 9, 12),
+            EditSource.Manual,
+            null,
+            listOf(
+              EditChangeUi.ExerciseSwapped("Romanian deadlift", "Single-leg Romanian deadlift"),
+              EditChangeUi.DoseChanged("Single-leg Romanian deadlift", DoseField.Reps, 5, 3),
+            ),
+          ),
+        ),
+      effort = null,
+      howItWent = null,
+    )
+
+  /** Two completed sets with different doses: weight, reps and a whole-minute duration. */
+  private fun twoSetsDetail(): HistoryDetailUiState.Content {
+    val strength = sampleDetailContent.blocks.first()
+    return sampleDetailContent.copy(
+      blocks =
+        listOf(
+          strength.copy(
+            items =
+              listOf(
+                strength.items
+                  .first()
+                  .copy(
+                    sets = listOf(SetFact(60.0, 5, null), SetFact(62.5, 4, 240)),
+                  ),
+              ),
+          ),
+        ),
+    )
+  }
+
+  private fun captureRussian(mode: ThemeMode, name: String) {
+    capture(sampleDetailContent, mode, name)
+    assertTextWithinBounds(compose)
+  }
+
+  private fun capture(state: HistoryDetailUiState, mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { HistoryDetailScreen(state, {}) } }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

@@ -1,0 +1,53 @@
+package com.nullnumber1.aifit.features.catalog.vm
+
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class CatalogRouteScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun catalogRoute() {
+    val viewModel =
+      CatalogViewModel(
+        FakeCatalog(),
+        FakeEquipment(),
+        FakeWorkouts(listOf(generated())),
+        FakeConfirmer(),
+      )
+    capture("catalog_route_light") { CatalogRoute(viewModel, onOpen = {}) }
+  }
+
+  @Test
+  fun exerciseDetailRoute() {
+    val viewModel =
+      ExerciseDetailViewModel(
+        "squat",
+        FakeCatalog(),
+        FakeWorkouts(
+          listOf(completed("w1", "2026-12-05T12:00:00Z", SetLog(0, 0, 0, 60.0, 5, null, true))),
+        ),
+        catalogZone,
+      )
+    capture("exercise_detail_route_light") { ExerciseDetailRoute(viewModel, onBack = {}) }
+  }
+
+  private fun capture(name: String, content: @Composable () -> Unit) {
+    compose.setContent { AppTheme { Surface(content = content) } }
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

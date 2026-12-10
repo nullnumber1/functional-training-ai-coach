@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="preview_back">Назад</string>
+  <string name="preview_timer">Таймер</string>
+  <string name="preview_coach_note">Заметка тренера</string>
+  <string name="preview_edit_timer">Изменить таймер</string>
+  <string name="preview_add_exercise">Добавить упражнение</string>
+  <string name="preview_add_exercise_description">Добавить упражнение в блок %1$d</string>
+  <string name="preview_suggested_by_coach">Предложено тренером</string>
+  <string name="preview_add_to_catalog">Добавить в каталог</string>
+  <string name="preview_not_found_title">Тренировка не найдена</string>
+  <string name="preview_not_found_body">Эта тренировка больше недоступна.</string>
+  <string name="preview_feedback_label">Что изменить?</string>
+  <string name="preview_rework">Переделать</string>
+  <string name="preview_reworking">Переделываем тренировку</string>
+  <string name="preview_rework_late">Дольше обычного</string>
+  <plurals name="preview_rework_elapsed">
+    <item quantity="one">%1$d секунда</item>
+    <item quantity="few">%1$d секунды</item>
+    <item quantity="many">%1$d секунд</item>
+    <item quantity="other">%1$d секунды</item>
+  </plurals>
+  <string name="preview_start_workout">Начать тренировку</string>
+  <string name="preview_error_not_configured">Провайдер ИИ не настроен. Его можно указать в настройках</string>
+  <string name="preview_error_offline">Нет связи с провайдером ИИ</string>
+  <string name="preview_error_timeout">Провайдер ИИ отвечает слишком долго</string>
+  <string name="preview_error_unauthorized">Ключ API отклонён</string>
+  <string name="preview_error_rate_limited">Слишком много запросов. Повторить через минуту</string>
+  <string name="preview_error_rejected">Провайдер отклонил запрос</string>
+  <string name="preview_error_server">Проблемы у провайдера ИИ</string>
+  <string name="preview_error_invalid_answer">Тренер вернул некорректную тренировку</string>
+  <string name="preview_error_nothing_to_rework">Все блоки выполнены</string>
+  <string name="preview_confirm_error">Не удалось добавить упражнение в каталог</string>
+  <string name="preview_dismiss_confirm_error">Закрыть ошибку</string>
+  <string name="preview_no_microphone">Нет доступа к микрофону</string>
+  <string name="preview_no_speech">Речь не распознана</string>
+  <string name="preview_recognition_failed">Не удалось распознать речь</string>
+  <plurals name="preview_model_download_progress">
+    <item quantity="one">Загружено %1$d мегабайт из %2$d</item>
+    <item quantity="few">Загружено %1$d мегабайта из %2$d</item>
+    <item quantity="many">Загружено %1$d мегабайт из %2$d</item>
+    <item quantity="other">Загружено %1$d мегабайта из %2$d</item>
+  </plurals>
+  <string name="preview_model_download_failed">Не удалось скачать модель распознавания речи</string>
+  <string name="preview_retry">Повторить</string>
+</resources>

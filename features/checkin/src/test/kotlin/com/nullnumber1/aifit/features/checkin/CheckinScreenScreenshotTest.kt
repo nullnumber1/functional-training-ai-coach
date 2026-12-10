@@ -1,0 +1,162 @@
+package com.nullnumber1.aifit.features.checkin
+
+import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class CheckinScreenScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun emptyLight() = capture(ThemeMode.Light, filled = false, "checkin_empty_light")
+
+  @Test fun emptyDark() = capture(ThemeMode.Dark, filled = false, "checkin_empty_dark")
+
+  @Test
+  fun emptyPureBlack() =
+    capture(
+      ThemeSettings(mode = ThemeMode.Dark, pureBlack = true),
+      filled = false,
+      "checkin_empty_pure_black",
+    )
+
+  @Test fun filledLight() = capture(ThemeMode.Light, filled = true, "checkin_filled_light")
+
+  @Test fun filledDark() = capture(ThemeMode.Dark, filled = true, "checkin_filled_dark")
+
+  @Test
+  fun filledPureBlack() =
+    capture(
+      ThemeSettings(mode = ThemeMode.Dark, pureBlack = true),
+      filled = true,
+      "checkin_filled_pure_black",
+    )
+
+  @Test
+  @Config(fontScale = 1.5f)
+  fun filledLargeFontLight() =
+    capture(ThemeMode.Light, filled = true, "checkin_filled_large_font_light")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun filledDoubleFontLight() =
+    capture(ThemeMode.Light, filled = true, "checkin_filled_double_font_light")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun emptyDoubleFontLight() =
+    capture(ThemeMode.Light, filled = false, "checkin_empty_double_font_light")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun filledRussian() = capture(ThemeMode.Light, filled = true, "checkin_filled_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun filledRussianLargeFont() {
+    capture(ThemeMode.Light, filled = true, "checkin_filled_ru_font_2")
+    listOf(
+        R.string.checkin_area_shoulders,
+        R.string.checkin_area_elbows,
+        R.string.checkin_area_wrists,
+        R.string.checkin_area_upper_back,
+        R.string.checkin_area_lower_back,
+        R.string.checkin_area_hips,
+        R.string.checkin_area_knees,
+        R.string.checkin_area_ankles,
+        R.string.checkin_area_neck,
+        R.string.checkin_generate,
+      )
+      .forEach { assertWithinScreen(label(it)) }
+
+    val generate =
+      compose
+        .onNodeWithText(label(R.string.checkin_generate), useUnmergedTree = true)
+        .fetchSemanticsNode()
+    val action = checkNotNull(generate.config[SemanticsActions.GetTextLayoutResult])
+    val layouts = mutableListOf<TextLayoutResult>()
+    assertTrue(checkNotNull(action.action)(layouts))
+    val layout = layouts.single()
+    assertFalse("generate label is clipped vertically", layout.didOverflowHeight)
+    assertFalse("generate label is clipped horizontally", layout.hasVisualOverflow)
+  }
+
+  @Test
+  fun dictationIdle() =
+    capture(ThemeMode.Light, filled = true, "checkin_dictation_idle", DictationButtonState.Idle)
+
+  private fun label(id: Int): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+  private fun assertWithinScreen(text: String) {
+    val bounds =
+      compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    assertTrue(
+      "$text is clipped horizontally: $bounds",
+      bounds.left >= 0f && bounds.right <= screen.width.toFloat(),
+    )
+    assertTrue(
+      "$text is clipped vertically: $bounds",
+      bounds.top >= 0f && bounds.bottom <= screen.height.toFloat(),
+    )
+  }
+
+  private fun capture(
+    mode: ThemeMode,
+    filled: Boolean,
+    name: String,
+    dictationButton: DictationButtonState? = null,
+  ) = capture(ThemeSettings(mode = mode), filled, name, dictationButton)
+
+  private fun capture(
+    settings: ThemeSettings,
+    filled: Boolean,
+    name: String,
+    dictationButton: DictationButtonState? = null,
+  ) {
+    compose.setContent {
+      AppTheme(settings) {
+        if (filled) {
+          CheckinScreen(
+            state =
+              CheckinUiState(
+                minutes = CheckinUiState.LONG_MINUTES,
+                energy = 4,
+                soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
+                note = "Rack is busy",
+              ),
+            onMinutes = {},
+            onEnergy = {},
+            onToggleArea = {},
+            onNote = {},
+            onGenerate = {},
+            dictationButton = dictationButton,
+          )
+        } else {
+          CheckinScreen()
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

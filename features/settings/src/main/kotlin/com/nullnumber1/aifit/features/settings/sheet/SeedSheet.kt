@@ -1,0 +1,160 @@
+package com.nullnumber1.aifit.features.settings.sheet
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.component.DictationButton
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.R
+import com.nullnumber1.aifit.features.settings.vm.SettingsDictationMessage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
+/** Seed edit: a secondary choice, so it opens as a bottom sheet. */
+@Composable
+fun SeedSheet(
+  value: String,
+  onValueChange: (String) -> Unit,
+  onSave: () -> Unit,
+  onDismiss: () -> Unit,
+  onDictate: () -> Unit = {},
+  dictationButton: DictationButtonState? = null,
+  modelDownloadMb: Pair<Int, Int>? = null,
+  messages: Flow<SettingsDictationMessage?> = flowOf(null),
+  canRetryDownload: Boolean = false,
+  onDictationRetry: () -> Unit = {},
+) {
+  // The new sheet state has no skipPartiallyExpanded flag: omitting PartiallyExpanded is the same.
+  val sheetState =
+    rememberBottomSheetState(
+      initialValue = SheetValue.Hidden,
+      enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SeedSheetContent(
+      value,
+      onValueChange,
+      onSave,
+      onDictate,
+      dictationButton,
+      modelDownloadMb,
+      messages,
+      canRetryDownload,
+      onDictationRetry,
+    )
+  }
+}
+
+/** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
+@Composable
+internal fun SeedSheetContent(
+  value: String,
+  onValueChange: (String) -> Unit,
+  onSave: () -> Unit,
+  onDictate: () -> Unit = {},
+  dictationButton: DictationButtonState? = null,
+  modelDownloadMb: Pair<Int, Int>? = null,
+  messages: Flow<SettingsDictationMessage?> = flowOf(null),
+  canRetryDownload: Boolean = false,
+  onDictationRetry: () -> Unit = {},
+) {
+  // The sheet occupies its own dialog window, so dictation messages must be hosted here: a
+  // snackbar in the Route window sits under the scrim and its Retry action is not reachable.
+  val snackbarHostState = remember { SnackbarHostState() }
+  val microphoneText = stringResource(R.string.settings_sheet_dictation_no_microphone)
+  val noSpeechText = stringResource(R.string.settings_sheet_dictation_no_speech)
+  val recognitionText = stringResource(R.string.settings_sheet_dictation_recognition_failed)
+  val downloadFailedText = stringResource(R.string.settings_sheet_dictation_download_failed)
+  val retryText = stringResource(R.string.settings_sheet_dictation_retry)
+  val messageTexts =
+    mapOf(
+      SettingsDictationMessage.Microphone to microphoneText,
+      SettingsDictationMessage.NoSpeech to noSpeechText,
+      SettingsDictationMessage.RecognitionFailed to recognitionText,
+      SettingsDictationMessage.ModelDownloadFailed to downloadFailedText,
+    )
+  LaunchedEffect(messages) {
+    messages.collect { message ->
+      if (message == null) return@collect
+      val retryable = canRetryDownload && message == SettingsDictationMessage.ModelDownloadFailed
+      val result =
+        snackbarHostState.showSnackbar(
+          message = messageTexts.getValue(message),
+          actionLabel = if (retryable) retryText else null,
+          duration = if (retryable) SnackbarDuration.Long else SnackbarDuration.Short,
+        )
+      if (result == SnackbarResult.ActionPerformed) onDictationRetry()
+    }
+  }
+  Box(Modifier.fillMaxWidth()) {
+    SheetBody(stringResource(R.string.settings_sheet_seed_title)) {
+      OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(R.string.settings_sheet_seed_label)) },
+        trailingIcon =
+          dictationButton?.let { state -> { DictationButton(state = state, onClick = onDictate) } },
+        supportingText =
+          modelDownloadMb?.let { (downloaded, total) ->
+            {
+              Text(
+                text =
+                  stringResource(
+                    R.string.settings_sheet_model_download_progress,
+                    downloaded,
+                    total,
+                  ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          },
+        minLines = 4,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      SaveButton(onSave, Modifier.fillMaxWidth(), value.isNotBlank())
+    }
+    SnackbarHost(
+      hostState = snackbarHostState,
+      modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+    )
+  }
+}
+
+@Preview(name = "Seed sheet")
+@Composable
+private fun SeedSheetPreview() {
+  AppTheme { SeedSheet("I train three times a week.", {}, {}, {}) }
+}
+
+@Preview(name = "Seed sheet with dictation")
+@Composable
+private fun SeedSheetDictationPreview() {
+  AppTheme {
+    SeedSheet(
+      "I train three times a week.",
+      {},
+      {},
+      {},
+      dictationButton = DictationButtonState.Idle,
+    )
+  }
+}

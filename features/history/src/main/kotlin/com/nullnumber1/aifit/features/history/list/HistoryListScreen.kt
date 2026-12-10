@@ -1,0 +1,362 @@
+package com.nullnumber1.aifit.features.history.list
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.DoseChip
+import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
+import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
+import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.HistoryViewSwitch
+import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.shortDateFormatter
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal val rowDate: DateTimeFormatter
+  get() = shortDateFormatter()
+private val monthTitle: DateTimeFormatter
+  get() = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())
+
+/** Stand-alone month names are lowercase in Russian; a section title starts with a capital. */
+private fun formatMonthTitle(month: YearMonth): String =
+  monthTitle.format(month).replaceFirstChar { it.uppercase(Locale.getDefault()) }
+
+private const val EFFORT_MAX = 10
+
+/** Test seams for the lazy history list: one tag per rendered row and per month header. */
+internal const val HISTORY_ROW_TAG = "history_row"
+internal const val HISTORY_MONTH_HEADER_TAG = "history_month_header"
+
+/**
+ * Stateless workout history (F13). The host owns the state and handles both callbacks; month
+ * sections and row visuals are derived from the state only.
+ */
+@Composable
+fun HistoryListScreen(
+  state: HistoryListUiState,
+  onOpen: (String) -> Unit,
+  onOpenProgress: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  TonalBackground(modifier = modifier.fillMaxSize()) {
+    Scaffold(
+      containerColor = Color.Transparent,
+      topBar = {
+        LargeFlexibleTopAppBar(
+          title = { Text(text = stringResource(R.string.history_title)) },
+          colors =
+            TopAppBarDefaults.topAppBarColors(
+              containerColor = Color.Transparent,
+              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        )
+      },
+    ) { padding ->
+      Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        HistoryViewSwitch(
+          selected = HistoryView.Workouts,
+          workoutCount = (state as? HistoryListUiState.Content)?.rows?.size,
+          onSelect = { view -> if (view == HistoryView.Progress) onOpenProgress() },
+          modifier =
+            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+        )
+        when (state) {
+          HistoryListUiState.Loading ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+          HistoryListUiState.Empty ->
+            EmptyState(
+              title = stringResource(R.string.history_empty_title),
+              body = stringResource(R.string.history_empty_body),
+              modifier = Modifier.fillMaxSize(),
+            )
+          HistoryListUiState.Error ->
+            EmptyState(
+              title = stringResource(R.string.history_list_error_title),
+              body = stringResource(R.string.history_list_error_body),
+              modifier = Modifier.fillMaxSize(),
+            )
+          is HistoryListUiState.Content -> HistoryContent(state, onOpen, Modifier.fillMaxSize())
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HistoryContent(
+  state: HistoryListUiState.Content,
+  onOpen: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val months = groupByMonth(state.rows)
+  // Created here, not inside a lazy item: scrolling a row away and back must not replay its
+  // entrance. Only the first three months animate; the rest are composed without a reveal.
+  val firstReveal = Modifier.entrance(0)
+  val secondReveal = Modifier.entrance(1)
+  val thirdReveal = Modifier.entrance(2)
+  val reveals = listOf(firstReveal, secondReveal, thirdReveal)
+  LazyColumn(
+    modifier = modifier.fillMaxSize(),
+    contentPadding = PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+  ) {
+    months.forEachIndexed { monthIndex, (month, rows) ->
+      val reveal = reveals.getOrNull(monthIndex) ?: Modifier
+      item(key = "month:$month") {
+        // The between-sections gap sits on the header wrapper, so the header's own bounds stay
+        // at the text position. The first month keeps the list's contentPadding instead.
+        Box(if (monthIndex == 0) Modifier else Modifier.padding(top = AppTheme.spacing.xl)) {
+          SectionHeader(
+            title = formatMonthTitle(month),
+            count = rows.size,
+            modifier = reveal.testTag(HISTORY_MONTH_HEADER_TAG),
+          )
+        }
+      }
+      // IslandGroup's shape and gaps become per-row modifiers in a lazy list (#442).
+      rows.forEachIndexed { rowIndex, entry ->
+        item(key = entry.id) {
+          Box(
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(top = if (rowIndex == 0) AppTheme.spacing.s else AppTheme.spacing.xxs)
+                .then(reveal)
+                .clip(segmentedShape(rowIndex, rows.size))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .testTag(HISTORY_ROW_TAG),
+          ) {
+            HistoryRow(entry, onOpen)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
+  val duration = entry.durationMinutes
+  val effort = entry.effort
+  IslandRow(
+    headline = entry.title,
+    headlineStyle = MaterialTheme.typography.titleMedium,
+    headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
+    supporting = rowSupporting(entry),
+    leadingContent = { RowAnchor(mainKind(entry.blockKinds)) },
+    supportingContent =
+      if (duration != null || effort != null) {
+        { RowChips(duration, effort) }
+      } else null,
+    trailing = { WorkoutStatusBadge(entry.status) },
+    onClick = { onOpen(entry.id) },
+  )
+}
+
+@Composable
+private fun RowAnchor(kind: BlockKind?) {
+  if (kind != null) {
+    BlockKindIcon(kind)
+  } else {
+    ShapedIcon(
+      icon = Icons.Filled.DateRange,
+      containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+      contentColor = MaterialTheme.colorScheme.onSurface,
+    )
+  }
+}
+
+/** The date is the only plain supporting line; measures are separate chips below it. */
+private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
+
+/** Duration reads first, then effort; a missing measure simply leaves no chip. */
+@Composable
+private fun RowChips(durationMinutes: Int?, effort: Int?) {
+  FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    if (durationMinutes != null) {
+      DoseChip(
+        DosePart(durationMinutes.toString(), stringResource(CoreR.string.dose_unit_minutes)),
+      )
+    }
+    if (effort != null) {
+      EffortChip(effort)
+    }
+  }
+}
+
+@Composable
+private fun EffortChip(effort: Int) {
+  val description = stringResource(R.string.history_effort_description, effort, EFFORT_MAX)
+  // The row announces only the full scale. Clearing drops the chip's own description from the
+  // merge, while its text stays in the unmerged tree where the bounds tests look for clipping.
+  Box(Modifier.clearAndSetSemantics { contentDescription = description }) {
+    DoseChip(
+      part =
+        DosePart(
+          value = effort.toString(),
+          unit = stringResource(R.string.history_effort_label),
+          unitFirst = true,
+        ),
+      containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+      contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    )
+  }
+}
+
+@Composable
+private fun WorkoutStatusBadge(status: WorkoutStatus) {
+  // Completed is the normal outcome, so it stays neutral; colour marks only what needs attention
+  // (owner decision on #195).
+  val (tone, icon) =
+    when (status) {
+      WorkoutStatus.Completed -> BadgeTone.Neutral to Icons.Filled.Check
+      WorkoutStatus.InProgress -> BadgeTone.Tertiary to Icons.Filled.PlayArrow
+      WorkoutStatus.Generated -> BadgeTone.Secondary to Icons.Filled.DateRange
+      WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Filled.Close
+    }
+  StatusBadge(label = stringResource(status.labelRes()), tone = tone, icon = icon)
+}
+
+@StringRes
+private fun WorkoutStatus.labelRes(): Int =
+  when (this) {
+    WorkoutStatus.Generated -> R.string.history_status_generated
+    WorkoutStatus.InProgress -> R.string.history_status_in_progress
+    WorkoutStatus.Cancelled -> R.string.history_status_cancelled
+    WorkoutStatus.Completed -> R.string.history_status_completed
+  }
+
+/** Synthetic rows for the standalone screen, previews and screenshots. Newest first. */
+internal val sampleHistoryRows =
+  listOf(
+    HistoryRowUi(
+      "dec-28",
+      LocalDate.of(2026, 12, 28),
+      "Morning strength",
+      58,
+      listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
+      7,
+      WorkoutStatus.Completed,
+    ),
+    HistoryRowUi(
+      "dec-22",
+      LocalDate.of(2026, 12, 22),
+      "Metcon intervals",
+      35,
+      listOf(BlockKind.Warmup, BlockKind.Metcon),
+      null,
+      WorkoutStatus.Cancelled,
+    ),
+    HistoryRowUi(
+      "dec-18",
+      LocalDate.of(2026, 12, 18),
+      "Push day",
+      44,
+      listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Mobility),
+      null,
+      WorkoutStatus.InProgress,
+    ),
+    HistoryRowUi(
+      "nov-30",
+      LocalDate.of(2026, 11, 30),
+      "Full body flow",
+      50,
+      listOf(BlockKind.Warmup, BlockKind.Mobility),
+      8,
+      WorkoutStatus.Completed,
+    ),
+    HistoryRowUi(
+      "nov-25",
+      LocalDate.of(2026, 11, 25),
+      "Scheduled session",
+      null,
+      listOf(BlockKind.Strength),
+      null,
+      WorkoutStatus.Generated,
+    ),
+  )
+
+@Preview(name = "History list, two months, light")
+@Composable
+private fun HistoryListContentLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+    Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+  }
+}
+
+@Preview(name = "History list, two months, dark")
+@Composable
+private fun HistoryListContentDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+    Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+  }
+}
+
+@Preview(name = "History list, empty")
+@Composable
+private fun HistoryListEmptyPreview() {
+  AppTheme { Surface { HistoryListScreen(HistoryListUiState.Empty, {}, {}) } }
+}
+
+@Preview(name = "History list, loading")
+@Composable
+private fun HistoryListLoadingPreview() {
+  AppTheme { Surface { HistoryListScreen(HistoryListUiState.Loading, {}, {}) } }
+}
+
+@Preview(name = "History list, error")
+@Composable
+private fun HistoryListErrorPreview() {
+  AppTheme { Surface { HistoryListScreen(HistoryListUiState.Error, {}, {}) } }
+}

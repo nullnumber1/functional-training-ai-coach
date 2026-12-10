@@ -1,0 +1,217 @@
+package com.nullnumber1.aifit.features.history.vm
+
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.PlanChange
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
+import com.nullnumber1.aifit.core.model.history.planChanges
+import com.nullnumber1.aifit.features.history.detail.CheckinUi
+import com.nullnumber1.aifit.features.history.detail.DetailBlockUi
+import com.nullnumber1.aifit.features.history.detail.DetailItemUi
+import com.nullnumber1.aifit.features.history.detail.EditChangeUi
+import com.nullnumber1.aifit.features.history.detail.EditUi
+import com.nullnumber1.aifit.features.history.detail.HistoryDetailUiState
+import com.nullnumber1.aifit.features.history.detail.SetFact
+import com.nullnumber1.aifit.features.history.list.HistoryRowUi
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.time.toJavaInstant
+
+/** One planned item with its exercise name and logged sets. Skipped logs are not facts. */
+data class DetailItemData(val name: String, val item: Item, val sets: List<SetFact>)
+
+/** One block of the stored plan with its fact and feedback outcome. */
+data class DetailBlockData(
+  val kind: BlockKind,
+  val format: BlockFormat,
+  val timer: TimerSpec,
+  val items: List<DetailItemData>,
+  /** Last logged metcon result for the block; a repeat replaces the earlier one. */
+  val metcon: MetconResult?,
+  val rating: BlockRating?,
+  val completed: Boolean,
+)
+
+/**
+ * Connected detail state. Unit words are resolved in core:ui, so the screen only maps this into
+ * [HistoryDetailUiState] (F13).
+ */
+sealed interface HistoryDetailVmState {
+  data object Loading : HistoryDetailVmState
+
+  data object NotFound : HistoryDetailVmState
+
+  /** A failed read; the Route supplies the resource-backed explanation for the card. */
+  data object Error : HistoryDetailVmState
+
+  data class Content(
+    val id: String,
+    val title: String,
+    val date: LocalDate,
+    val status: WorkoutStatus,
+    val durationMin: Int?,
+    val tonnageKg: Double?,
+    val rationale: String,
+    val checkin: CheckinUi?,
+    val blocks: List<DetailBlockData>,
+    val edits: List<EditUi>,
+    val effort: Int?,
+    val howItWent: String?,
+    val deleteConfirmation: Boolean = false,
+    /** A failed delete keeps the confirmation open so the user can retry or cancel. */
+    val deleteError: Boolean = false,
+  ) : HistoryDetailVmState
+}
+
+/** Generated workouts are future sessions, not history rows; the rest are newest first. */
+internal fun historyRows(records: List<WorkoutRecord>, zone: ZoneId): List<HistoryRowUi> =
+  records
+    .filter { it.status != WorkoutStatus.Generated }
+    .sortedByDescending { it.completedAt ?: it.createdAt }
+    .map { record ->
+      val at = (record.completedAt ?: record.createdAt).toJavaInstant().atZone(zone).toLocalDate()
+      HistoryRowUi(
+        id = record.id,
+        date = at,
+        title = record.plan.title,
+        // Only a measured session has a duration; the plan estimate is not a fact (#341).
+        durationMinutes = record.actualDurationMinutes(),
+        blockKinds = record.plan.blocks.map { it.kind },
+        effort = record.feedback?.effort,
+        status = record.status,
+      )
+    }
+
+/** Pure record-to-state mapping; [names] maps catalog ids to their user-facing names. */
+internal fun detailState(
+  record: WorkoutRecord,
+  names: Map<String, String>,
+  zone: ZoneId,
+): HistoryDetailVmState.Content {
+  val blocks =
+    record.plan.blocks.mapIndexed { index, block ->
+      DetailBlockData(
+        kind = block.kind,
+        format = block.format,
+        timer = block.timer,
+        items =
+          block.items.mapIndexed { itemIndex, item ->
+            DetailItemData(
+              name = itemName(item, names),
+              item = item,
+              sets =
+                record.setLogs
+                  .filter { it.blockIndex == index && it.itemIndex == itemIndex && it.done }
+                  .sortedBy { it.setIndex }
+                  .map { SetFact(it.kg, it.reps, it.timeSec) },
+            )
+          },
+        metcon = record.metconResults.lastOrNull { it.blockIndex == index },
+        rating = record.feedback?.blockRatings?.get(index),
+        completed = index in record.completedBlocks,
+      )
+    }
+  val at = (record.completedAt ?: record.createdAt).toJavaInstant().atZone(zone).toLocalDate()
+  return HistoryDetailVmState.Content(
+    id = record.id,
+    title = record.plan.title,
+    date = at,
+    status = record.status,
+    // Measured duration only; a missing start leaves the chip out, like in the list (#341).
+    durationMin = record.actualDurationMinutes(),
+    // Only completed sets with both weight and reps lift: Σ kg × reps. No pair means no tonnage.
+    tonnageKg =
+      record.setLogs
+        .mapNotNull { log ->
+          if (log.done) log.kg?.let { kg -> log.reps?.let { reps -> kg * reps } } else null
+        }
+        .takeIf { it.isNotEmpty() }
+        ?.sum(),
+    rationale = record.plan.rationale,
+    checkin = record.checkin?.let { CheckinUi(it.minutes, it.energy, it.soreAreas, it.note) },
+    blocks = blocks,
+    edits =
+      record.edits.map {
+        EditUi(
+          it.at.toJavaInstant().atZone(zone).toLocalDateTime(),
+          it.source,
+          it.feedbackText,
+          editChanges(it.before, it.after, names),
+        )
+      },
+    effort = record.feedback?.effort,
+    howItWent = record.feedback?.howItWent,
+  )
+}
+
+/**
+ * Maps the connected state onto the stateless screen; dose words live in core:ui (#236).
+ * [errorText] is a resource string supplied by the Route, never a raw repository failure.
+ */
+internal fun HistoryDetailVmState.toUiState(errorText: String): HistoryDetailUiState =
+  when (this) {
+    HistoryDetailVmState.Loading -> HistoryDetailUiState.Loading
+    HistoryDetailVmState.NotFound -> HistoryDetailUiState.NotFound
+    HistoryDetailVmState.Error -> HistoryDetailUiState.Error(errorText)
+    is HistoryDetailVmState.Content ->
+      HistoryDetailUiState.Content(
+        id = id,
+        title = title,
+        date = date,
+        status = status,
+        durationMin = durationMin,
+        tonnageKg = tonnageKg,
+        rationale = rationale,
+        checkin = checkin,
+        blocks = blocks.map { it.toUi() },
+        edits = edits,
+        effort = effort,
+        howItWent = howItWent,
+        deleteConfirmation = deleteConfirmation,
+        deleteError = deleteError,
+      )
+  }
+
+private fun DetailBlockData.toUi(): DetailBlockUi =
+  DetailBlockUi(
+    kind = kind,
+    format = format,
+    timer = timer,
+    items = items.map { item -> DetailItemUi(item.name, item.item, item.sets) },
+    metconResult = metcon,
+    rating = rating,
+    completed = completed,
+  )
+
+/** Catalog name for a catalog id, or the proposed name; the raw id is the last fallback. */
+private fun itemName(item: Item, names: Map<String, String>): String =
+  item.newExercise?.name ?: item.exerciseId?.let { names[it] ?: it }.orEmpty()
+
+private fun editChanges(
+  before: WorkoutPlan,
+  after: WorkoutPlan,
+  names: Map<String, String>,
+): List<EditChangeUi> = planChanges(before, after).map { it.toChangeUi(names) }
+
+private fun PlanChange.toChangeUi(names: Map<String, String>): EditChangeUi =
+  when (this) {
+    is PlanChange.ExerciseSwapped ->
+      EditChangeUi.ExerciseSwapped(itemName(from, names), itemName(to, names))
+    is PlanChange.ItemAdded -> EditChangeUi.ItemAdded(itemName(added, names))
+    is PlanChange.ItemRemoved -> EditChangeUi.ItemRemoved(itemName(removed, names))
+    is PlanChange.ItemChanged -> EditChangeUi.ItemChanged(itemName(exercise, names))
+    is PlanChange.DoseChanged ->
+      EditChangeUi.DoseChanged(itemName(exercise, names), field, from, to)
+    is PlanChange.LoadChanged -> EditChangeUi.LoadChanged(itemName(exercise, names), from, to)
+    is PlanChange.BlockAdded -> EditChangeUi.BlockAdded(added.kind)
+    is PlanChange.BlockRemoved -> EditChangeUi.BlockRemoved(removed.kind)
+    is PlanChange.BlockChanged -> EditChangeUi.BlockChanged(block + 1)
+    PlanChange.PlanTextChanged -> EditChangeUi.PlanTextChanged
+  }

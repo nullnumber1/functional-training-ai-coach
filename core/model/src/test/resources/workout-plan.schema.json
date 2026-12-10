@@ -1,0 +1,215 @@
+{
+    "type": "object",
+    "properties": {
+        "title": {
+            "type": "string"
+        },
+        "rationale": {
+            "type": "string"
+        },
+        "estimatedMinutes": {
+            "description": "Whole workout, close to the check-in time",
+            "type": "integer"
+        },
+        "blocks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "warmup",
+                            "strength",
+                            "metcon",
+                            "mobility"
+                        ]
+                    },
+                    "format": {
+                        "description": "amrap: durationSec; emom: intervalSec, rounds; for_time: timeCapSec; sets, flow: none",
+                        "type": "string",
+                        "enum": [
+                            "sets",
+                            "amrap",
+                            "emom",
+                            "for_time",
+                            "intervals",
+                            "tabata",
+                            "flow"
+                        ]
+                    },
+                    "timer": {
+                        "description": "Seconds except rounds (a count); intervals and tabata need workSec, restSec, rounds",
+                        "type": "object",
+                        "properties": {
+                            "durationSec": {
+                                "description": "Duration in seconds (amrap)",
+                                "type": "integer"
+                            },
+                            "timeCapSec": {
+                                "description": "Time cap in seconds (for_time)",
+                                "type": "integer"
+                            },
+                            "intervalSec": {
+                                "description": "Interval in seconds (emom)",
+                                "type": "integer"
+                            },
+                            "workSec": {
+                                "description": "Work interval in seconds (intervals, tabata)",
+                                "type": "integer"
+                            },
+                            "restSec": {
+                                "description": "Rest between rounds in seconds; 0 allowed (intervals, tabata)",
+                                "type": "integer"
+                            },
+                            "rounds": {
+                                "description": "Number of rounds (a count, not seconds); emom, intervals, tabata",
+                                "type": "integer"
+                            }
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "description": "Exactly one of exerciseId (from the catalog) or newExercise",
+                            "type": "object",
+                            "properties": {
+                                "exerciseId": {
+                                    "type": "string"
+                                },
+                                "newExercise": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "pattern": {
+                                            "type": "string",
+                                            "enum": [
+                                                "squat",
+                                                "hinge",
+                                                "push_horizontal",
+                                                "push_vertical",
+                                                "pull_horizontal",
+                                                "pull_vertical",
+                                                "carry",
+                                                "core",
+                                                "locomotion",
+                                                "cardio",
+                                                "mobility",
+                                                "olympic"
+                                            ]
+                                        },
+                                        "equipment": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "bodyweight",
+                                                    "barbell",
+                                                    "dumbbell",
+                                                    "kettlebell",
+                                                    "pull_up_bar",
+                                                    "box",
+                                                    "medicine_ball",
+                                                    "wall_ball",
+                                                    "rings",
+                                                    "rower",
+                                                    "ski_erg",
+                                                    "air_bike",
+                                                    "air_runner",
+                                                    "jump_rope",
+                                                    "bench",
+                                                    "cable",
+                                                    "band"
+                                                ]
+                                            }
+                                        },
+                                        "description": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "name",
+                                        "pattern",
+                                        "equipment",
+                                        "description"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                "sets": {
+                                    "description": "Number of sets; required for format sets",
+                                    "type": "integer"
+                                },
+                                "reps": {
+                                    "description": "At least one of reps, timeSec, distanceM, calories",
+                                    "type": "integer"
+                                },
+                                "timeSec": {
+                                    "description": "Duration in seconds",
+                                    "type": "integer"
+                                },
+                                "distanceM": {
+                                    "description": "Distance in meters",
+                                    "type": "integer"
+                                },
+                                "calories": {
+                                    "description": "Calories (kcal)",
+                                    "type": "integer"
+                                },
+                                "load": {
+                                    "description": "Exactly one of kg, rpe, percent1rm",
+                                    "type": "object",
+                                    "properties": {
+                                        "kg": {
+                                            "description": "Total load in kg, up to 400",
+                                            "type": "number"
+                                        },
+                                        "rpe": {
+                                            "description": "Rate of perceived exertion, 1–10",
+                                            "type": "number"
+                                        },
+                                        "percent1rm": {
+                                            "description": "Percent of one-rep max, 1–100",
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [],
+                                    "additionalProperties": false
+                                },
+                                "restSec": {
+                                    "description": "Rest between sets in seconds; 0 allowed",
+                                    "type": "integer"
+                                },
+                                "note": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [],
+                            "additionalProperties": false
+                        }
+                    },
+                    "note": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "format",
+                    "timer",
+                    "items"
+                ],
+                "additionalProperties": false
+            }
+        }
+    },
+    "required": [
+        "title",
+        "rationale",
+        "estimatedMinutes",
+        "blocks"
+    ],
+    "additionalProperties": false
+}

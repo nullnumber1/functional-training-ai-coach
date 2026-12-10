@@ -1,0 +1,171 @@
+package com.nullnumber1.aifit.features.summary
+
+import android.content.Context
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class SummaryScreenScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun light() = capture(ThemeMode.Light, filled = false, "summary_light")
+
+  @Test fun dark() = capture(ThemeMode.Dark, filled = false, "summary_dark")
+
+  @Test fun filledLight() = capture(ThemeMode.Light, filled = true, "summary_filled_light")
+
+  @Test fun filledDark() = capture(ThemeMode.Dark, filled = true, "summary_filled_dark")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun filledLargeFontLight() =
+    capture(ThemeMode.Light, filled = true, "summary_filled_large_font_light")
+
+  @Test
+  fun dictationIdle() =
+    capture(ThemeMode.Light, filled = true, "summary_dictation_idle", DictationButtonState.Idle)
+
+  @Test
+  fun dictationRecording() =
+    capture(
+      ThemeMode.Light,
+      filled = true,
+      "summary_dictation_recording",
+      DictationButtonState.Recording,
+    )
+
+  @Test
+  fun dictationBusy() =
+    capture(ThemeMode.Light, filled = true, "summary_dictation_busy", DictationButtonState.Busy)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLight() = capture(ThemeMode.Light, filled = true, "summary_ru_font_1", ru = true)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLargeFontLight() {
+    capture(ThemeMode.Light, filled = true, "summary_ru_font_2", ru = true)
+    assertWithinScreen(label(R.string.summary_effort_label))
+    // The note sits below the fold at double font; scroll it into view before measuring it.
+    compose
+      .onNodeWithText(label(R.string.summary_how_it_went), useUnmergedTree = true)
+      .performScrollTo()
+    assertWithinScreen(label(R.string.summary_how_it_went))
+    assertWithinScreen(label(R.string.summary_save))
+  }
+
+  @Test
+  fun modelDownloadProgress() =
+    capture(
+      ThemeMode.Light,
+      filled = true,
+      "summary_model_download_progress",
+      modelDownloadMb = 45 to 167,
+    )
+
+  private fun label(id: Int): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+  private fun assertWithinScreen(text: String) {
+    val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+    val bounds = node.boundsInRoot
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    assertTrue(
+      "$text is clipped horizontally: $bounds",
+      bounds.left >= 0f && bounds.right <= screen.width.toFloat(),
+    )
+    assertTrue(
+      "$text is clipped vertically: $bounds",
+      bounds.top >= 0f && bounds.bottom <= screen.height.toFloat(),
+    )
+    val layouts = mutableListOf<TextLayoutResult>()
+    assertEquals(
+      true,
+      node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts),
+    )
+    val layout = layouts.single()
+    assertFalse("$text overflows its height", layout.didOverflowHeight)
+    // A wrapped label needs its longest word to fit; a single line needs the whole phrase to fit.
+    // hasVisualOverflow reports a false positive for text narrower than its layout constraint.
+    assertFalse(
+      "$text is clipped inside its ${layout.size} layout",
+      layout.multiParagraph.intrinsics.minIntrinsicWidth > layout.size.width + 0.5f,
+    )
+  }
+
+  private fun capture(
+    mode: ThemeMode,
+    filled: Boolean,
+    name: String,
+    dictationButton: DictationButtonState = DictationButtonState.Idle,
+    modelDownloadMb: Pair<Int, Int>? = null,
+    ru: Boolean = false,
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface {
+          if (filled) {
+            SummaryScreen(
+              state =
+                SummaryUiState(
+                  workoutTitle =
+                    if (ru) label(R.string.summary_preview_workout) else "Morning strength",
+                  blocks =
+                    listOf(
+                      BlockSummary(
+                        if (ru) label(R.string.summary_preview_block_warmup) else "Warm-up",
+                        BlockRating.Easy,
+                        BlockKind.Warmup,
+                      ),
+                      BlockSummary(
+                        if (ru) label(R.string.summary_preview_block_strength) else "Strength",
+                        BlockRating.Hard,
+                        BlockKind.Strength,
+                      ),
+                    ),
+                  effort = 8,
+                  howItWent =
+                    if (ru) label(R.string.summary_preview_note)
+                    else "Felt strong, squats were heavy.",
+                ),
+              onEffort = {},
+              onBlockRating = { _, _ -> },
+              onHowItWent = {},
+              onDictate = {},
+              onSave = {},
+              dictationButton = dictationButton,
+              modelDownloadMb = modelDownloadMb,
+            )
+          } else {
+            SummaryScreen()
+          }
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

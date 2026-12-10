@@ -1,0 +1,69 @@
+package com.nullnumber1.aifit.features.workout.preview
+
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.features.workout.model.BlockUi
+
+/** Why reworking a plan failed; each kind has an actionable message under the feedback field. */
+enum class ReworkErrorKind {
+  NotConfigured,
+  Offline,
+  Timeout,
+  Unauthorized,
+  RateLimited,
+  Rejected,
+  Server,
+  InvalidAnswer,
+  NothingToRework,
+}
+
+/** Immutable state of the workout preview; every event is handled by the host. */
+sealed interface PreviewUiState {
+  data object Loading : PreviewUiState
+
+  data object NotFound : PreviewUiState
+
+  data class Content(
+    val title: String,
+    val rationale: String,
+    val estimatedMinutes: Int,
+    val blocks: List<BlockUi>,
+    val feedback: String,
+    val reworking: Boolean,
+    val reworkError: ReworkErrorKind?,
+    val confirmError: Boolean = false,
+    val dictationButton: DictationButtonState = DictationButtonState.Idle,
+    val modelDownloadMb: Pair<Int, Int>? = null,
+    val modelDownloadDialog: Boolean = false,
+  ) : PreviewUiState
+}
+
+/** One-shot dictation messages the Route shows as a snackbar (F11). */
+enum class PreviewMessage {
+  Microphone,
+  NoSpeech,
+  RecognitionFailed,
+  ModelDownloadFailed,
+}
+
+/** The preview and the run report rework failures with the same kinds (F6). */
+internal fun ReworkOutcome.toReworkError(): ReworkErrorKind =
+  when (this) {
+    ReworkOutcome.Reworked -> error("no error after a successful rework")
+    ReworkOutcome.NotConfigured -> ReworkErrorKind.NotConfigured
+    ReworkOutcome.NothingToRework -> ReworkErrorKind.NothingToRework
+    is ReworkOutcome.Failed -> kind.toReworkError()
+  }
+
+private fun AiFailureKind.toReworkError(): ReworkErrorKind =
+  when (this) {
+    AiFailureKind.NotConfigured -> ReworkErrorKind.NotConfigured
+    AiFailureKind.Offline -> ReworkErrorKind.Offline
+    AiFailureKind.Timeout -> ReworkErrorKind.Timeout
+    AiFailureKind.Unauthorized -> ReworkErrorKind.Unauthorized
+    AiFailureKind.RateLimited -> ReworkErrorKind.RateLimited
+    AiFailureKind.Rejected -> ReworkErrorKind.Rejected
+    AiFailureKind.Server -> ReworkErrorKind.Server
+    AiFailureKind.InvalidAnswer -> ReworkErrorKind.InvalidAnswer
+  }

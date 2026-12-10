@@ -1,0 +1,837 @@
+package com.nullnumber1.aifit.features.workout.run.ui
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.DoseChip
+import com.nullnumber1.aifit.core.ui.component.DoseChipRow
+import com.nullnumber1.aifit.core.ui.component.HeroCard
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TimerRing
+import com.nullnumber1.aifit.core.ui.component.TimerRingColors
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.doseParts
+import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.TRACK_ALPHA
+import com.nullnumber1.aifit.features.workout.R
+import com.nullnumber1.aifit.features.workout.model.BlockUi
+import com.nullnumber1.aifit.features.workout.model.ItemUi
+import kotlin.time.Duration.Companion.seconds
+
+private const val RING_TRACK_ALPHA = 0.2f
+
+/** Test hook: locates the floating toolbar when asserting bottom clearance. */
+internal const val RUN_TOOLBAR_TAG = "run_toolbar"
+
+/** Test hook: locates the hero ring when checking which rest presentation a block uses. */
+internal const val RUN_TIMER_RING_TAG = "run_timer_ring"
+
+internal const val RUN_BLOCK_SEGMENTS_TAG = "run_block_segments"
+
+/** Stateless F7 screen: loading and error presentations, or the ready workout run. */
+@Composable
+fun WorkoutRunScreen(
+  state: RunScreenState,
+  onStartPause: () -> Unit,
+  onNextBlock: () -> Unit,
+  onRoundTap: () -> Unit,
+  onFinish: () -> Unit,
+  onItemClick: (Int) -> Unit,
+  onAdjust: () -> Unit,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  onPositionClick: (Int) -> Unit = onItemClick,
+  onTechnique: () -> Unit = {},
+  logContent: @Composable () -> Unit = {},
+  onRestart: () -> Unit = {},
+  onCancelWorkout: () -> Unit = {},
+  workoutId: String = "",
+) {
+  when (state) {
+    RunScreenState.Loading -> RunLoading(modifier)
+    is RunScreenState.Error -> RunError(state.message, onBack, modifier)
+    is RunScreenState.Ready ->
+      WorkoutRunScreenContent(
+        state.run,
+        onStartPause,
+        onNextBlock,
+        onRoundTap,
+        onFinish,
+        onItemClick,
+        onAdjust,
+        modifier,
+        onPositionClick,
+        onTechnique,
+        logContent,
+        onRestart = onRestart,
+        onCancelWorkout = onCancelWorkout,
+        workoutId = workoutId,
+      )
+  }
+}
+
+@Composable
+private fun RunLoading(modifier: Modifier = Modifier) {
+  val label = stringResource(R.string.run_loading)
+  TonalBackground(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      LoadingIndicator(Modifier.semantics { contentDescription = label })
+    }
+  }
+}
+
+@Composable
+private fun RunError(message: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+  TonalBackground(modifier.fillMaxSize()) {
+    Column(
+      Modifier.fillMaxSize()
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(message, style = MaterialTheme.typography.bodyLarge)
+      Button(
+        onClick = onBack,
+        modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(stringResource(R.string.run_back))
+      }
+    }
+  }
+}
+
+/** Implementation with test hooks for text clipping. The layout callbacks are no-ops in the app. */
+@Composable
+internal fun WorkoutRunScreenContent(
+  state: RunUiState,
+  onStartPause: () -> Unit,
+  onNextBlock: () -> Unit,
+  onRoundTap: () -> Unit,
+  onFinish: () -> Unit,
+  onItemClick: (Int) -> Unit,
+  onAdjust: () -> Unit,
+  modifier: Modifier = Modifier,
+  onPositionClick: (Int) -> Unit = onItemClick,
+  onTechnique: () -> Unit = {},
+  logContent: @Composable () -> Unit = {},
+  onRestart: () -> Unit = {},
+  onCancelWorkout: () -> Unit = {},
+  onTitleLayout: (TextLayoutResult) -> Unit = {},
+  onExerciseLayout: (TextLayoutResult) -> Unit = {},
+  /** Test hook: owns the scroll position so a test can scroll to a known offset. */
+  scrollState: ScrollState = rememberScrollState(),
+  workoutId: String = "",
+) {
+  KeepScreenOn()
+  // Full bottom space the rest bar and the toolbar occupy together, including their padding and
+  // the navigation inset. It only grows: a shorter bottom area must not pull content from under
+  // the user.
+  var toolbarSpace by remember { mutableStateOf(AppTheme.sizes.primaryAction) }
+  val density = LocalDensity.current
+  PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
+      Column(
+        Modifier.fillMaxSize()
+          .verticalScroll(scrollState)
+          .windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+          )
+          .padding(horizontal = AppTheme.spacing.l)
+          .padding(top = AppTheme.spacing.m)
+          .padding(bottom = toolbarSpace + AppTheme.spacing.l),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+      ) {
+        RunHeader(state, onAdjust, onRestart, onCancelWorkout)
+        BlockProgress(
+          state.blockIndex,
+          state.blockCount,
+          state.timer?.progress,
+          state.remainingMinutes,
+        )
+        CurrentBlockHero(
+          state,
+          onItemClick,
+          onTechnique,
+          onTitleLayout,
+          onExerciseLayout,
+          workoutId,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+          SectionHeader(stringResource(R.string.run_positions), count = state.block.items.size)
+          IslandGroup(title = null) {
+            state.block.items.forEach { item ->
+              row("item:${item.index}") {
+                PositionRow(item, onPositionClick, item.index == state.itemIndex)
+              }
+            }
+          }
+        }
+        logContent()
+      }
+      Column(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { size ->
+          val measured = with(density) { size.height.toDp() }
+          if (measured > toolbarSpace) toolbarSpace = measured
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        RestBar(
+          timer = state.timer,
+          visible = state.timer?.phase == RunPhase.Rest && !blockHasOwnTimer(state.block.format),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+        )
+        RunToolbar(
+          state,
+          onStartPause,
+          onNextBlock,
+          onRoundTap,
+          onFinish,
+          Modifier.testTag(RUN_TOOLBAR_TAG)
+            .padding(horizontal = AppTheme.spacing.l)
+            .navigationBarsPadding()
+            .padding(vertical = AppTheme.spacing.m),
+        )
+      }
+    }
+  }
+}
+
+/** Which destructive action is awaiting confirmation in the run header. */
+private enum class RunConfirmation {
+  Restart,
+  Cancel,
+}
+
+@Composable
+private fun RunHeader(
+  state: RunUiState,
+  onAdjust: () -> Unit,
+  onRestart: () -> Unit,
+  onCancelWorkout: () -> Unit,
+) {
+  var menuExpanded by remember { mutableStateOf(false) }
+  var confirmation by remember { mutableStateOf<RunConfirmation?>(null) }
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(
+      Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+    ) {
+      Text(
+        stringResource(state.block.kind.labelRes()),
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = 2,
+        modifier = Modifier.semantics { heading() },
+      )
+    }
+    IconButton(onAdjust, Modifier.size(AppTheme.sizes.touchTarget)) {
+      Icon(Icons.Default.Edit, stringResource(R.string.run_adjust))
+    }
+    Box {
+      IconButton(
+        onClick = { menuExpanded = true },
+        modifier = Modifier.size(AppTheme.sizes.touchTarget),
+      ) {
+        Icon(Icons.Default.MoreVert, stringResource(R.string.run_menu))
+      }
+      DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.run_restart)) },
+          onClick = {
+            menuExpanded = false
+            confirmation = RunConfirmation.Restart
+          },
+        )
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.run_cancel_workout)) },
+          onClick = {
+            menuExpanded = false
+            confirmation = RunConfirmation.Cancel
+          },
+        )
+      }
+    }
+  }
+  confirmation?.let { chosen ->
+    RunConfirmationDialog(
+      title =
+        stringResource(
+          if (chosen == RunConfirmation.Restart) R.string.run_restart_title
+          else R.string.run_cancel_title,
+        ),
+      body =
+        stringResource(
+          if (chosen == RunConfirmation.Restart) R.string.run_restart_body
+          else R.string.run_cancel_body,
+        ),
+      confirmLabel =
+        stringResource(
+          if (chosen == RunConfirmation.Restart) R.string.run_restart_confirm
+          else R.string.run_cancel_confirm,
+        ),
+      onConfirm = {
+        confirmation = null
+        if (chosen == RunConfirmation.Restart) onRestart() else onCancelWorkout()
+      },
+      onDismiss = { confirmation = null },
+    )
+  }
+}
+
+/** Confirmation for a destructive run action, using the standard M3 dialog button slots. */
+@Composable
+private fun RunConfirmationDialog(
+  title: String,
+  body: String,
+  confirmLabel: String,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(body) },
+    confirmButton = {
+      TextButton(onClick = onConfirm) { Text(confirmLabel) }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.run_keep_workout))
+      }
+    },
+  )
+}
+
+/**
+ * Visual content of [RunConfirmationDialog] with the same slots and end-aligned flow row. Roborazzi
+ * captures one composition root, so a dialog window cannot be screened directly; this mirrors its
+ * layout for the preview and screenshot tests.
+ */
+@Composable
+internal fun RunConfirmationDialogContent(
+  title: String,
+  body: String,
+  confirmLabel: String,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier.fillMaxWidth().padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+  ) {
+    Text(title, style = MaterialTheme.typography.headlineSmall)
+    Text(body, style = MaterialTheme.typography.bodyMedium)
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.End,
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.run_keep_workout))
+      }
+      TextButton(onClick = onConfirm) { Text(confirmLabel) }
+    }
+  }
+}
+
+/**
+ * Segments sit on the phase background, so they follow [LocalContentColor]: done blocks are opaque,
+ * upcoming ones are a [TRACK_ALPHA] track, and the current one fills its track by [progress] (a
+ * block without a timer is filled whole). The captions share that on-color and wrap at large fonts.
+ */
+@Composable
+private fun BlockProgress(index: Int, count: Int, progress: Float?, remainingMinutes: Int?) {
+  val filled = LocalContentColor.current
+  val track = filled.copy(alpha = TRACK_ALPHA)
+  val shape = MaterialTheme.shapes.small
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
+    Row(Modifier.fillMaxWidth()) {
+      Text(
+        stringResource(R.string.run_block_position, index + 1, count),
+        style = MaterialTheme.typography.labelMedium,
+        color = filled,
+        modifier = Modifier.weight(1f),
+      )
+      if (remainingMinutes != null) {
+        Text(
+          pluralStringResource(R.plurals.run_minutes_left, remainingMinutes, remainingMinutes),
+          style = MaterialTheme.typography.labelMedium,
+          color = filled,
+          textAlign = TextAlign.End,
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth().height(AppTheme.spacing.xs).testTag(RUN_BLOCK_SEGMENTS_TAG),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+    ) {
+      repeat(count) { position ->
+        val fraction =
+          when {
+            position < index -> 1f
+            position == index -> (progress ?: 1f).coerceIn(0f, 1f)
+            else -> 0f
+          }
+        Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(track)) {
+          if (fraction > 0f) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(filled))
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CurrentBlockHero(
+  state: RunUiState,
+  onItemClick: (Int) -> Unit,
+  onTechnique: () -> Unit,
+  onTitleLayout: (TextLayoutResult) -> Unit,
+  onExerciseLayout: (TextLayoutResult) -> Unit,
+  workoutId: String,
+) {
+  HeroCard {
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+      StatusBadge(
+        stringResource(R.string.run_current),
+        BadgeTone.Primary,
+        icon = Icons.Default.PlayArrow,
+      )
+      Text(
+        state.title,
+        style = MaterialTheme.typography.headlineSmallEmphasized,
+        onTextLayout = onTitleLayout,
+        modifier = Modifier.sharedTitle(workoutTitleKey(workoutId)),
+      )
+      val timerParameters = timerParts(state.block.format, state.block.timer)
+      if (timerParameters.isNotEmpty()) DoseChipRow(timerParameters)
+    }
+    val timer = state.timer
+    // A block without its own clock only moves rest out of the hero; its other phases keep the
+    // ring.
+    if (timer != null && (blockHasOwnTimer(state.block.format) || timer.phase != RunPhase.Rest)) {
+      val colors = phaseColors(timer.phase)
+      TimerRing(
+        progress = timer.progress,
+        remaining = timer.remaining,
+        countUp = timer.countUp,
+        phaseLabel = phaseLabel(timer.phase),
+        round = timer.round?.let { round -> timer.totalRounds?.let { round to it } },
+        colors =
+          TimerRingColors(
+            colors.container,
+            colors.content,
+            colors.content.copy(alpha = RING_TRACK_ALPHA),
+          ),
+        modifier = Modifier.align(Alignment.CenterHorizontally).testTag(RUN_TIMER_RING_TAG),
+      )
+    }
+    val currentItem =
+      state.itemIndex?.let { state.block.items.getOrNull(it) } ?: state.block.items.firstOrNull()
+    currentItem?.let {
+      CurrentExercise(it, state.techniqueAvailable, onItemClick, onTechnique, onExerciseLayout)
+    }
+    if (state.canCountRounds) RoundsCounter(state.roundsCounted)
+  }
+}
+
+@Composable
+internal fun CurrentExercise(
+  item: ItemUi,
+  techniqueAvailable: Boolean,
+  onClick: (Int) -> Unit,
+  onTechnique: () -> Unit,
+  onNameLayout: (TextLayoutResult) -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    shape = MaterialTheme.shapes.large,
+  ) {
+    Row(
+      Modifier.fillMaxWidth()
+        .heightIn(min = AppTheme.sizes.touchTarget)
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      // The text area keeps the row tap; the technique button is a separate, non-overlapping
+      // target.
+      Column(
+        Modifier.weight(1f).clickable { onClick(item.index) },
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Text(item.name, style = MaterialTheme.typography.titleMedium, onTextLayout = onNameLayout)
+        if (item.nameEnglish != null) {
+          Text(
+            item.nameEnglish.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onPrimary,
+          )
+        }
+        DoseChipRow(doseParts(item.item))
+      }
+      if (techniqueAvailable && !item.suggestion) {
+        // IconButton has a transparent container and inherits the row's onPrimary content color.
+        IconButton(onClick = onTechnique, modifier = Modifier.size(AppTheme.sizes.touchTarget)) {
+          Icon(AppIcons.Info, stringResource(R.string.run_technique_open, item.name))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun RoundsCounter(count: Int) {
+  Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Text(count.toString(), style = AppTheme.numerals.metric)
+    Text(
+      pluralStringResource(R.plurals.run_round_unit, count, count),
+      style = MaterialTheme.typography.labelLarge,
+    )
+  }
+}
+
+/** The current position is a tonal island fill; the others keep the island's transparent row. */
+@Composable
+private fun PositionRow(item: ItemUi, onClick: (Int) -> Unit, current: Boolean) {
+  val container = if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+  val title =
+    MaterialTheme.typography.titleMedium.copy(
+      color =
+        if (current) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurface,
+    )
+  Box(Modifier.fillMaxWidth().background(container)) {
+    IslandRow(
+      headline = item.name,
+      headlineStyle = title,
+      supportingContent = {
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+          if (item.nameEnglish != null) {
+            Text(
+              item.nameEnglish.orEmpty(),
+              style = MaterialTheme.typography.bodySmall,
+              color =
+                if (current) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onSurface,
+            )
+          }
+          PositionDoseChips(doseParts(item.item), current)
+        }
+      },
+      onClick = { onClick(item.index) },
+    )
+  }
+}
+
+/**
+ * On a tinted row the default secondary chips disappear, so the current row uses a light surface.
+ */
+@Composable
+private fun PositionDoseChips(parts: List<DosePart>, current: Boolean) {
+  FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    parts.forEach { part ->
+      DoseChip(
+        part,
+        containerColor =
+          if (current) MaterialTheme.colorScheme.surfaceContainerLowest
+          else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor =
+          if (current) MaterialTheme.colorScheme.onSurface
+          else MaterialTheme.colorScheme.onSecondaryContainer,
+      )
+    }
+  }
+}
+
+@Composable
+internal fun phaseLabel(phase: RunPhase): String =
+  stringResource(
+    when (phase) {
+      RunPhase.Ready -> R.string.run_phase_ready
+      RunPhase.Countdown -> R.string.run_phase_countdown
+      RunPhase.Work -> R.string.run_phase_work
+      RunPhase.Rest -> R.string.run_phase_rest
+      RunPhase.Finished -> R.string.run_phase_finished
+    },
+  )
+
+private const val SAMPLE_BLOCK_INDEX = 1
+private const val SAMPLE_BLOCK_COUNT = 4
+private const val SAMPLE_SETS = 3
+private const val SAMPLE_REPS = 8
+private const val SAMPLE_REPS_MORE = 10
+private const val SAMPLE_KG = 60.0
+private const val SAMPLE_REMAINING = 45
+private const val SAMPLE_REST_REMAINING = 75
+private const val SAMPLE_REMAINING_MINUTES = 18
+private const val SAMPLE_PROGRESS = 0.6f
+private const val SAMPLE_ROUND = 3
+private const val SAMPLE_ROUNDS = 8
+private const val AMRAP_REMAINING = 120
+private const val AMRAP_PROGRESS = 0.5f
+private const val AMRAP_ROUNDS = 5
+
+internal fun sampleBlock(): BlockUi =
+  BlockUi(
+    SAMPLE_BLOCK_INDEX,
+    BlockKind.Strength,
+    BlockFormat.Sets,
+    TimerSpec(null, null, null, null, null, null),
+    listOf(
+      ItemUi(
+        0,
+        "Back squat",
+        Item(
+          "squat",
+          null,
+          SAMPLE_SETS,
+          SAMPLE_REPS,
+          null,
+          null,
+          null,
+          Load(SAMPLE_KG, null, null),
+          null,
+          null,
+        ),
+        false,
+      ),
+      ItemUi(
+        SAMPLE_BLOCK_INDEX,
+        "Romanian deadlift",
+        Item("rdl", null, SAMPLE_SETS, SAMPLE_REPS_MORE, null, null, null, null, null, null),
+        false,
+      ),
+    ),
+    null,
+    false,
+    false,
+  )
+
+internal fun sampleRunState(
+  phase: RunPhase = RunPhase.Work,
+  withTimer: Boolean = true,
+  timerAvailable: Boolean = withTimer,
+): RunUiState =
+  RunUiState(
+    "Full body strength",
+    SAMPLE_BLOCK_INDEX,
+    SAMPLE_BLOCK_COUNT,
+    sampleBlock(),
+    if (withTimer) {
+      TimerUi(phase, SAMPLE_REMAINING.seconds, SAMPLE_PROGRESS, SAMPLE_ROUND, SAMPLE_ROUNDS, false)
+    } else {
+      null
+    },
+    SAMPLE_REMAINING_MINUTES,
+    timerAvailable,
+    0,
+    false,
+    false,
+    false,
+    null,
+  )
+
+/** Strength block (Sets) resting after a set: 75 s left, shown as a bar instead of a ring. */
+internal fun sampleRestState(): RunUiState =
+  sampleRunState(withTimer = false)
+    .copy(
+      timer =
+        TimerUi(RunPhase.Rest, SAMPLE_REST_REMAINING.seconds, SAMPLE_PROGRESS, null, null, false),
+    )
+
+internal fun sampleAmrapState(): RunUiState =
+  sampleRunState()
+    .copy(
+      block = sampleBlock().copy(kind = BlockKind.Metcon, format = BlockFormat.Amrap),
+      timer =
+        TimerUi(RunPhase.Work, AMRAP_REMAINING.seconds, AMRAP_PROGRESS, AMRAP_ROUNDS, null, false),
+      roundsCounted = AMRAP_ROUNDS,
+      canCountRounds = true,
+    )
+
+@Preview(name = "Restart confirmation")
+@Composable
+private fun RestartConfirmationPreview() {
+  AppTheme {
+    Surface(Modifier.fillMaxWidth()) {
+      RunConfirmationDialogContent(
+        title = stringResource(R.string.run_restart_title),
+        body = stringResource(R.string.run_restart_body),
+        confirmLabel = stringResource(R.string.run_restart_confirm),
+        onConfirm = {},
+        onDismiss = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "Current exercise with technique")
+@Composable
+private fun CurrentExerciseTechniquePreview() {
+  AppTheme {
+    Surface { CurrentExercise(sampleBlock().items[0], true, {}, {}, {}) }
+  }
+}
+
+@Preview
+@Composable
+private fun StatePreview(state: RunUiState? = null) {
+  AppTheme {
+    WorkoutRunScreen(
+      RunScreenState.Ready(state ?: sampleRunState()),
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+    )
+  }
+}
+
+@Preview(name = "Loading")
+@Composable
+private fun LoadingRunPreview() {
+  AppTheme {
+    WorkoutRunScreen(RunScreenState.Loading, {}, {}, {}, {}, {}, {}, {})
+  }
+}
+
+@Preview(name = "Error")
+@Composable
+private fun ErrorRunPreview() {
+  AppTheme {
+    WorkoutRunScreen(
+      RunScreenState.Error("Workout could not be loaded"),
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+    )
+  }
+}
+
+@Preview(name = "Ready, current position")
+@Composable
+private fun CurrentPositionRunPreview() {
+  StatePreview(sampleRunState().copy(itemIndex = SAMPLE_BLOCK_INDEX))
+}
+
+@Preview(name = "Countdown")
+@Composable
+private fun CountdownRunPreview() {
+  StatePreview(sampleRunState(RunPhase.Countdown))
+}
+
+@Preview(name = "Work")
+@Composable
+private fun WorkRunPreview() {
+  StatePreview(sampleRunState(RunPhase.Work))
+}
+
+@Preview(name = "Rest")
+@Composable
+private fun RestRunPreview() {
+  StatePreview(sampleRunState(RunPhase.Rest))
+}
+
+@Preview(name = "Finished")
+@Composable
+private fun FinishedRunPreview() {
+  StatePreview(sampleRunState(RunPhase.Finished))
+}
+
+@Preview(name = "Ready, strength block")
+@Composable
+private fun ReadyStrengthRunPreview() {
+  StatePreview(sampleRunState(withTimer = false))
+}
+
+@Preview(name = "AMRAP with round counter")
+@Composable
+private fun AmrapRunPreview() {
+  StatePreview(sampleAmrapState())
+}

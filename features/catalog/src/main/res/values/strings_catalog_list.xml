@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="catalog_title">Exercises</string>
+  <string name="catalog_subtitle">Search and filter your exercise library</string>
+  <string name="catalog_search_label">Search exercises</string>
+  <string name="catalog_filters">Filters (%1$d)</string>
+  <string name="catalog_filters_title">Filters</string>
+  <string name="catalog_filter_patterns">Movement pattern</string>
+  <string name="catalog_filter_equipment">Equipment</string>
+  <plurals name="catalog_filter_option_description">
+    <item quantity="one">Filter by %1$s, %2$d exercise</item>
+    <item quantity="other">Filter by %1$s, %2$d exercises</item>
+  </plurals>
+  <string name="catalog_clear_filters">Clear filters</string>
+  <string name="catalog_suggested_by_coach">Suggested by the coach</string>
+  <string name="catalog_add_to_catalog">Add to catalog</string>
+  <string name="catalog_confirming">Confirming</string>
+  <string name="catalog_exercises">Exercises</string>
+  <string name="catalog_custom">Custom</string>
+  <string name="catalog_not_available">Not available in your gym</string>
+  <string name="catalog_nothing_matches">Nothing matches</string>
+  <string name="catalog_empty_body">Try another search or clear the filters.</string>
+  <string name="catalog_error_title">Could not load the catalog</string>
+  <string name="catalog_error_body">The exercise library could not be read. Try again.</string>
+</resources>

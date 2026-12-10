@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="settings_sheet_save">Сохранить</string>
+  <string name="settings_sheet_clear">Очистить</string>
+  <string name="settings_sheet_decrease">Уменьшить %1$s</string>
+  <string name="settings_sheet_increase">Увеличить %1$s</string>
+  <string name="settings_sheet_api_key_title">Ключ API</string>
+  <string name="settings_sheet_api_key_label">Ключ API</string>
+  <string name="settings_sheet_api_key_stored">Хранится в Android Keystore. Не включается в экспорт и резервные копии.</string>
+  <string name="settings_sheet_api_key_show">Показать ключ API</string>
+  <string name="settings_sheet_api_key_hide">Скрыть ключ API</string>
+  <string name="settings_sheet_token_budget_title">Бюджет токенов контекста</string>
+  <string name="settings_sheet_token_budget">Бюджет токенов</string>
+  <!-- The stepper shows the number separately, so this item is a unit word without a count. -->
+  <plurals name="settings_sheet_tokens" tools:ignore="ImpliedQuantity">
+    <item quantity="one">токен</item>
+    <item quantity="few">токена</item>
+    <item quantity="many">токенов</item>
+    <item quantity="other">токена</item>
+  </plurals>
+  <string name="settings_sheet_token_budget_hint">При длинном контексте старые тренировки удаляются первыми.</string>
+  <string name="settings_sheet_seed_title">Сид</string>
+  <string name="settings_sheet_seed_label">О себе</string>
+  <string name="settings_sheet_dictation_no_microphone">Нет доступа к микрофону</string>
+  <string name="settings_sheet_dictation_no_speech">Речь не распознана</string>
+  <string name="settings_sheet_dictation_recognition_failed">Не удалось распознать речь</string>
+  <string name="settings_sheet_dictation_download_failed">Не удалось загрузить модель распознавания речи</string>
+  <string name="settings_sheet_dictation_retry">Повторить</string>
+  <string name="settings_sheet_model_download_progress">%1$d из %2$d МБ модели</string>
+  <string name="settings_sheet_equipment_title">Оборудование в зале</string>
+  <string name="settings_sheet_base_url_error_empty">Ввести базовый адрес</string>
+  <string name="settings_sheet_base_url_error_https">Использовать адрес https://</string>
+  <string name="settings_sheet_base_url_error_malformed">Ввести корректный адрес с хостом</string>
+</resources>

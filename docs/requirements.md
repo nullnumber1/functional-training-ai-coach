@@ -1,0 +1,306 @@
+# ai-fitness-assistant — requirements
+
+Version 1. Product requirements for a functional-training AI coach.
+
+This document is the source of truth for the product. If a task contradicts the document, the document wins unless explicitly changed.
+
+---
+
+## 1. Purpose
+
+A personal AI coach for the gym. Open the app, see today's workout, perform it with the built-in timers, and record the result. The next workout takes everything that came before it into account.
+
+**The product is built in full, with no MVP stage.** Scope is sections 4–5; what is out of scope is section 12.
+
+---
+
+## 2. Principles
+
+1. **AI is the core.** Workouts are composed by AI. There is no deterministic generator. AI availability is assumed to be constant; protection against poor gym connectivity is pre-generation (F9).
+2. **Nothing about the body or periodization is hardcoded.** Returning after a break, limitations, injuries, progression — this is context for the AI, not rules in code.
+3. **The AI sees everything that matters**, but in a form it can digest (5.3).
+4. **The app is a strict executor of the AI's response.** The response is validated against the schema and the catalog; an invalid response is never shown.
+5. **Nativeness.** Canonical Material 3 Expressive, with the Voice audio player as the visual reference. No "vibecoding" artifacts (section 7).
+6. **Architecture quality matters more than ease of development.**
+
+---
+
+## 3. Terms
+
+| Term | Meaning |
+|---|---|
+| Workout | One gym session: a set of blocks |
+| Block | Part of a workout of one kind and format: warm-up, strength, metcon, mobility |
+| Format | How a block is performed: `sets`, `amrap`, `emom`, `for_time`, `intervals`, `tabata`, `flow` |
+| Item | An exercise inside a block with its dosage |
+| Check-in | Input before generation: time, energy, sore spots, note |
+| Seed | Starting text "about me", entered on first launch |
+| Coach journal | A condensed summary of history written and rewritten by the AI itself |
+| Plan / actual | What the AI prescribed / what was actually done, including edits |
+| Catalog | The app's exercise reference |
+| Inventory | The list of gym equipment available to the AI |
+
+---
+
+## 4. Functional requirements
+
+### F1. First launch
+- Seed entry — free text about yourself, goals and experience. Pre-filled with an example, editable.
+- Target frequency (1–3 times a week) — one structured field.
+- Inventory confirmation (F2).
+- AI settings: base URL, model, key (F14). Without them generation is unavailable; the screen explains why.
+
+Seed is the starting data. After that the AI relies primarily on the workout chain: attendance, feedback, progress (5.3). The seed can be edited in settings.
+
+### F2. Gym inventory
+- Editable equipment list with "available / unavailable / not checked" marks.
+- Starting set: barbell and plates, dumbbells, kettlebells, pull-up bar, plyo box, medicine ball, rowing machine, SkiErg, air bike, Air Runner, jump rope; rings and a wall ball are "not checked".
+- The AI receives the whole list; the catalog exposed to the AI is filtered by it.
+
+### F3. Check-in
+Before generation:
+- time: **60** or **40** minutes — required;
+- energy 1–5 — optional (`ButtonGroup`);
+- sore or painful areas — body parts by tap and/or free text — optional;
+- free note (e.g. "the rack is taken", "I want more cardio") — optional.
+
+### F4. Workout generation
+- Request to the AI: system instructions + context (5.3) + check-in + response JSON Schema (5.2).
+- Default structure: warm-up and mobility ~10 min → strength (1–2 compound movements) 15–20 min → metcon 10–20 min → stretching 8–10 min. For 40 minutes the AI scales this down proportionally. This is a guideline in the AI instructions, not a hard code rule.
+- Every workout is full-body; there are no weekdays or splits. Movement-pattern rotation is driven by history.
+- The response contains `rationale`: 2–3 lines on why the workout is the way it is.
+- During generation — `LoadingIndicator`; an error shows a clear state with a retry.
+
+### F5. Exercises from the catalog
+- The AI selects exercises by `exerciseId` from the catalog filtered by inventory.
+- If a needed exercise is missing, the AI returns `newExercise` (name, pattern, equipment, description). The app shows it as a suggestion; it enters the catalog only after user confirmation.
+- Goal — a comparable history: one movement is one entity.
+
+### F6. Editing a workout
+Available before the start and during the workout:
+1. **Manually**: replace an exercise, change sets, reps, load, timer parameters, delete or add an item.
+2. **Via a feedback line**: "my shoulder hurts, remove overhead presses" → the AI rewrites the workout. During the workout the AI changes only uncompleted blocks; completed ones are fixed.
+
+There is no multi-turn chat with the AI — only one feedback line per rewrite.
+
+Every edit is stored as a "before → after" change with a source (`manual` / `ai_feedback` plus the feedback text). The AI sees these changes in the history.
+
+### F7. Performing a workout and timers
+**Workout screen**: current block, items, dosage, technique cue (F12). Controls — `HorizontalFloatingToolbar` (start / pause / next block).
+
+**Timer formats:**
+| Format | Parameters | Behavior |
+|---|---|---|
+| AMRAP | duration | countdown; round counter by tap |
+| EMOM | interval (60 s by default), number of intervals, alternating items | signal at each interval, current item shown |
+| For Time | time cap | count up to the cap; round counter; "finish" button |
+| Intervals | work, rest, rounds | phase switching |
+| Tabata | 20/10 × 8 by default, configurable | same as Intervals |
+| Rest between sets | duration from the plan | starts after a set is marked |
+
+**Common behavior:**
+- 10-second countdown before start;
+- sound and vibration on phase change and 3 s before it, plus accelerating beeps in the last 5 s (once per second, twice in the last 3 s);
+- screen stays on;
+- works with the screen locked: foreground service with controls in the notification;
+- survives UI process death: timer state is restored from the start time, not from a tick counter;
+- incoming call — pause and correct resume;
+- on phase change the entire background is recolored (colors — section 7), visible from 2–3 meters;
+- progress ring — `CircularWavyProgressIndicator`;
+- digits — tabular (`tnum`), large typography style.
+
+There are no voice prompts from the timer.
+
+### F8. In-workout log
+- Strength block: sets are pre-filled with the AI's values. Tap — "as planned", long press — adjust load and reps.
+- Metcon: when the timer ends, the app immediately offers to enter the result (rounds + reps, or time, or "over the cap" + work done).
+- "Block completed" mark.
+
+### F9. Pre-generation
+- The next workout can be generated at any moment, e.g. at home the day before — with no check-in or with a preliminary one.
+- In the gym it is enough to open it; if needed, adjust it with feedback (F6) or a check-in.
+- A generated workout is stored locally; no connection is needed in the gym to perform it.
+
+### F10. Workout summary
+Screen after completion:
+- overall difficulty 1–10 — required;
+- "how it went" — free text, can be dictated (F11);
+- per block "easy / ok / hard" — optional (`ButtonGroup`).
+
+This is feedback the AI relies on next.
+
+### F11. Dictation
+- Voice input in "how it went" (and in the F6 feedback line) in Russian.
+- Recognition runs in an on-device model. Quality is the criterion.
+- The engine and model are chosen by research R3. The model is downloaded on first use; size and progress are shown.
+
+### F12. Exercise catalog
+- Base: free-exercise-db (Unlicense) + functional movements added manually + confirmed `newExercise` entries.
+- Fields: id, name, movement pattern (`squat`, `hinge`, `push_horizontal`, `push_vertical`, `pull_horizontal`, `pull_vertical`, `carry`, `core`, `locomotion`, `cardio`, `mobility`, `olympic`), equipment, muscles, level, instructions, images.
+- Images and technique cues — only for exercises from free-exercise-db, bundled in the APK and working offline. Custom movements have text only.
+- Russian catalog layer (`catalog/i18n/ru.json`): names of all exercises in Russian (from open sources or the glossary), technique steps — only from open sources (state physical-fitness standards, GTO, Wikipedia, with attribution); other exercises keep their steps in English.
+- Catalog browse screen: search, filters by pattern and equipment, per-exercise history.
+
+### F13. History and charts
+- Workout list: date, duration, blocks, difficulty.
+- Workout card: plan, actual, edits, feedback, `rationale`.
+- Charts for key exercises: working weight and volume over time; results of repeated metcons.
+- Attendance: workouts by week.
+
+### F14. Settings
+- AI: base URL, model, key (stored in Android Keystore; absent from the APK and from export), context token budget, "check connection" button.
+- Seed and target frequency.
+- Inventory.
+- Theme: system / light / dark, "pure black", dynamic color (on/off).
+- Speech recognition model: download / delete.
+- Export / import (F15).
+
+The screen uses `LargeFlexibleTopAppBar` and "island" sections, as in Voice.
+
+### F15. Export and import
+- Full history, catalog, inventory, seed and coach journal — into a single JSON file via the system file picker (SAF). Import reads the same format with a schema version check.
+- Android Auto Backup is enabled; the AI key is excluded.
+- No cloud and no accounts.
+
+### F16. Widget
+- Glance, 2×2, resizable.
+- A generated next workout exists → its name and block list; tap opens it.
+- Otherwise → "Last workout: N days ago" and a "Generate" button.
+
+---
+
+## 5. AI layer (`:core:ai`)
+
+### 5.1. Client
+- Provider-independent, OpenAI-compatible protocol (`/chat/completions`). Base URL, model and key come from settings. Default provider and model selection — research R1.
+- Ktor client. Tests use only `MockEngine`, no real keys or requests.
+- Timeouts, cancellation, retry on network errors with exponential backoff.
+- Prompts are versioned in code; the prompt version is saved with the workout.
+
+### 5.2. Structured response
+- The workout schema is Kotlin `@Serializable` classes; the JSON Schema for the request is generated from them so the schema and the code cannot diverge.
+- Prefer `response_format: json_schema` (verified in R2). Fallback: schema in the prompt → parsing → validation → retry with the error text (up to 2 times).
+- Validation after parsing: all `exerciseId` values exist in the catalog and are available by inventory; timer parameters are within allowed limits; the sum of block times matches the check-in within a tolerance.
+
+Schema sketch:
+```
+Workout   { title, rationale, estimatedMinutes, blocks[] }
+Block     { kind: warmup|strength|metcon|mobility,
+            format: sets|amrap|emom|for_time|intervals|tabata|flow,
+            timer: { durationSec?, timeCapSec?, intervalSec?, workSec?, restSec?, rounds? },
+            items[] , note? }
+Item      { exerciseId? | newExercise?, sets?, reps?, timeSec?, distanceM?, calories?,
+            load: { kg? | rpe? | percent1rm? }, restSec?, note? }
+NewExercise { name, pattern, equipment[], description }
+```
+The exact schema is fixed in the scaffold.
+
+### 5.3. Context
+Every request receives:
+1. system instructions (coach role, workout structure, principles of section 2);
+2. the seed and target frequency;
+3. the inventory;
+4. the check-in;
+5. history in three layers:
+   - **layer 1** — the last ~10 workouts in full: plan, actual, edits, feedback, dates;
+   - **layer 2** — a summary per exercise: last and best result, trend, when each pattern was last trained; attendance by week. Computed by the app — accurately and for free;
+   - **layer 3** — the coach journal: a short summary the AI rewrites every ~5 workouts (a separate request). Old workouts leave layer 1; their meaning stays here.
+
+The token budget is set in settings. Before sending, the app estimates the size and, if it exceeds the budget, trims layer 1 without touching layers 2–3.
+
+---
+
+## 6. Data (`:core:data`)
+
+- Room, schema exports in the repository, a migration test for every schema change.
+- Main entities: `Exercise`, `Equipment`, `Profile` (seed, frequency), `Workout` (plan, prompt version, `rationale`, status: generated / in progress / completed / cancelled), `Block`, `Item`, `SetLog`, `MetconResult`, `Edit` (before/after/source), `Checkin`, `Feedback`, `CoachJournal`.
+- Active timer state survives process death.
+
+---
+
+## 7. Design
+
+Reference: Voice (github.com/PaulWoitaschek/Voice, GPL-3.0: we take approaches, not code).
+
+**Theme**
+- `MaterialExpressiveTheme`, Material 3 ≥ 1.5, standard Expressive tokens; no hand-made palettes or shapes.
+- Palette from a single seed color via MaterialKolor (`TonalSpot`). The seed is a saturated orange-red (to be specified in the scaffold); dynamic color is an option.
+- Modes: system / light / dark + "pure black" (only backgrounds and surfaces turn black). Theme changes are animated.
+- Two font families: interface roles — Roboto; content roles (display*, headline*, titleLarge and their Emphasized variants) and timer digits — Roboto Flex with `opsz` driven by size, timer digits with tabular figures (DESIGN.md).
+- Depth — via `surfaceContainer*` / `primaryContainer` roles, without shadows.
+
+**Timer phase colors** — roles of the same palette: work `primaryContainer`, rest `tertiaryContainer`, countdown `surfaceContainerHighest`. No hardcoded green or red.
+
+**Expressive elements**
+- timer ring — `CircularWavyProgressIndicator`;
+- generation — `LoadingIndicator`;
+- check-in and summary choices — `ButtonGroup` with shape morph;
+- workout controls — `HorizontalFloatingToolbar`, no FAB;
+- empty states — icons in `MaterialShapes`;
+- row groups — segmented shapes;
+- secondary choices — bottom sheet, not dialogs;
+- edge-to-edge, predictive back, shared-element transitions.
+
+**Forbidden** (vibecoding artifacts): purple-blue gradients and gradient text; everything in identical cards with shadows, cards inside cards; equal spacing without hierarchy; neon and glow; emoji instead of icons; glassmorphism; colored strips and dots without meaning; faceless texts; missing empty, loading and error states; the same fade everywhere.
+
+**Rules in code**
+- colors, spacing and typography — only from the theme; color and `dp` literals in `:features:*` are forbidden by a detekt/lint rule;
+- strings — only in resources;
+- every new composable — `@Preview` and a screenshot test;
+- the set log is a dense table, not cards;
+- touch targets ≥ 48 dp, primary actions — in the bottom third of the screen.
+
+All of this is fixed in `DESIGN.md`.
+
+---
+
+## 8. Architecture and stack
+
+| Area | Choice |
+|---|---|
+| Language / UI | Kotlin, Jetpack Compose, M3 Expressive |
+| DI | Metro |
+| State | UDF: immutable `UiState` + events, `StateFlow`, no logic in composables |
+| Navigation | Navigation3 |
+| Data | Room, kotlinx.serialization |
+| Network | Ktor client |
+| Widget | Glance |
+| Build | convention plugins, `checkModuleDependencies` (features do not depend on each other) |
+| Quality | ktfmt, detekt, compose-lint-checks |
+| Tests | unit tests (domain, timer engine, AI validation), Roborazzi (JVM), migration tests; instrumentation — separate track |
+| Performance | baseline profile, R8 in release |
+| SDK | minSdk 35, latest targetSdk |
+
+**Modules**: `:app`, `:navigation`, `:core:ui` (theme, shared components), `:core:data`, `:core:ai`, `:core:timer`, `:core:catalog`, `:core:speech`, `:features:onboarding`, `:features:checkin`, `:features:workout`, `:features:summary`, `:features:history`, `:features:catalog`, `:features:settings`, `:widget`.
+
+---
+
+## 9. Non-functional requirements
+
+- **Offline**: performing an already generated workout, timers, log, history, catalog and dictation work without a network. A connection is needed only for generation, rewrites and the coach journal.
+- **Timer reliability**: ±100 ms accuracy per phase; recovery after process death; correct behavior with the screen locked and during calls.
+- **Privacy**: the AI key is in Keystore; no data leaves the device except requests to the AI provider; the key is absent from export.
+- **Responsiveness**: cold start and transitions use a baseline profile; generation does not block the UI.
+
+---
+
+## 11. Research
+
+| # | Question | Result |
+|---|---|---|
+| R1 | Which model, from which provider and with which payment model to use for a single user; current practices for products with AI integration | recommendation with the price of a typical generation and defaults for F14; a list of practices applicable to section 5 |
+| R2 | Does the chosen provider and model support `response_format: json_schema` | a test request with the workout schema; choice of the primary or fallback path of 5.2 |
+| R3 | Local Russian speech recognition: GigaAM-v3 (sherpa-onnx), Whisper large-v3-turbo (whisper.cpp), T-one + a cloud baseline | word error rate on a representative set of recordings, speed on a mid-range device, model size; choice for F11 |
+
+---
+
+## 12. Out of scope
+
+- Runs outside the gym.
+- Multi-turn chat with the AI.
+- AI analysis of a workout after it finishes.
+- Health Connect and watches.
+- Voice prompts from the timer.
+- Cloud, accounts, multiple users, iOS, Wear OS.
+
+Russian is in scope: exercise names in Russian, steps from open sources; the UI is localized in slices (`values` and `values-ru`).

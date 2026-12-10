@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="workout_technique_edit">Edit</string>
+  <string name="workout_technique_empty">No description for this exercise yet</string>
+  <string name="workout_technique_source">Source</string>
+  <string name="workout_technique_license">License</string>
+  <string name="workout_technique_license_cc_by_sa">CC BY-SA 4.0</string>
+</resources>

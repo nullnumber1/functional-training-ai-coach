@@ -1,0 +1,89 @@
+plugins {
+  alias(libs.plugins.android.application) apply false
+  alias(libs.plugins.android.library) apply false
+  alias(libs.plugins.kotlin.jvm) apply false
+  alias(libs.plugins.ksp) apply false
+  id("aifit.ktfmt")
+}
+
+tasks.wrapper { distributionType = Wrapper.DistributionType.BIN }
+
+// Gate coverage for the included build-logic (it is not a subproject).
+val buildLogic = gradle.includedBuild("build-logic")
+
+tasks.named("ktfmtCheck") { dependsOn(buildLogic.task(":spotlessCheck")) }
+
+tasks.named("ktfmtFormat") { dependsOn(buildLogic.task(":spotlessApply")) }
+
+val repoGuardCheck =
+  tasks.register<RepoGuardCheckTask>("repoGuardCheck") {
+    group = "verification"
+    description = "Secrets and files over 1 MiB in the change; detekt/Lint baselines in the tree."
+    baseRef.set(providers.gradleProperty("aifit.diffBase").orElse("origin/main"))
+    repository.set(layout.projectDirectory)
+  }
+
+val codeRulesCheck =
+  tasks.register<CodeRulesCheckTask>("codeRulesCheck") {
+    group = "verification"
+    description = "Code rules in build-logic sources and root Gradle scripts."
+    productionSources.from(
+      fileTree("build-logic/src/main") { include("**/*.kt") },
+      files(
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "build-logic/settings.gradle.kts",
+        "build-logic/build.gradle.kts",
+      ),
+    )
+    testSources.from(fileTree("build-logic/src/test") { include("**/*.kt") })
+    report.set(layout.buildDirectory.file("reports/codeRules.txt"))
+  }
+
+val unicodeMarkupCheck =
+  tasks.register<UnicodeMarkupCheckTask>("unicodeMarkupCheck") {
+    group = "verification"
+    description = "Unicode markup in visible UI text of production Kotlin and string resources."
+    sources.from(
+      fileTree(".") {
+        include("**/src/main/kotlin/**/*.kt")
+        exclude("build-logic/**", "**/build/**", "**/.gradle/**")
+      },
+    )
+    resources.from(
+      fileTree(".") {
+        include("**/src/main/res/values*/strings*.xml")
+        exclude("build-logic/**", "**/build/**", "**/.gradle/**")
+      },
+    )
+    report.set(layout.buildDirectory.file("reports/unicodeMarkup.txt"))
+  }
+
+val uiLiteralCheck =
+  tasks.register<UiLiteralCheckTask>("uiLiteralCheck") {
+    group = "verification"
+    description = "Literal UI text in production Kotlin; use stringResource."
+    sources.from(
+      fileTree(".") {
+        include("**/src/main/kotlin/**/*.kt")
+        exclude("build-logic/**", "**/build/**", "**/.gradle/**")
+      },
+    )
+    report.set(layout.buildDirectory.file("reports/uiLiterals.txt"))
+  }
+
+tasks.register("detekt") {
+  group = "verification"
+  dependsOn(
+    buildLogic.task(":detekt"),
+    repoGuardCheck,
+    codeRulesCheck,
+    unicodeMarkupCheck,
+    uiLiteralCheck,
+  )
+}
+
+tasks.register("testDebugUnitTest") {
+  group = "verification"
+  dependsOn(buildLogic.task(":test"))
+}

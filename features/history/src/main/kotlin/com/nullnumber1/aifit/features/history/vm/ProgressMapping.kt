@@ -1,0 +1,157 @@
+package com.nullnumber1.aifit.features.history.vm
+
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
+import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
+import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
+import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.features.history.progress.ExerciseProgressUi
+import com.nullnumber1.aifit.features.history.progress.MetconProgressUi
+import com.nullnumber1.aifit.features.history.progress.MetconUnit
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
+import com.nullnumber1.aifit.features.history.shortDateFormatter
+import java.time.format.DateTimeFormatter
+
+private const val MAX_KEY_EXERCISES = 6
+private const val MIN_WEIGHTED_SESSIONS = 2
+private const val REPS_SCALE = 100f
+
+internal val chartDate: DateTimeFormatter
+  get() = shortDateFormatter()
+
+/** A repeated metcon before the Route resolves the resource-backed format name (F13). */
+data class MetconVm(
+  val key: String,
+  val format: BlockFormat,
+  val names: List<String>,
+  val unit: MetconUnit,
+  val points: List<ChartPoint>,
+)
+
+/**
+ * Immutable connected state of the progress screen. Format names live in resources, so the Route
+ * turns this into [ProgressUiState] at the boundary to the stateless screen (as for #97).
+ */
+sealed interface ProgressVmState {
+  data object Loading : ProgressVmState
+
+  data object Empty : ProgressVmState
+
+  /** Reading workouts or the catalog failed; the host's retryLoad restarts both. */
+  data object Error : ProgressVmState
+
+  data class Content(
+    val attendance: List<ChartPoint>,
+    val exercises: List<ExerciseProgressUi>,
+    val selectedExerciseId: String?,
+    val metcons: List<MetconVm>,
+  ) : ProgressVmState
+}
+
+/** Maps the layer-2 summary into charts; [names] resolves catalog ids for exercise captions. */
+internal fun progressState(
+  summary: HistorySummary,
+  names: Map<String, String>,
+  selectedId: String? = null,
+): ProgressVmState {
+  if (summary.completedCount == 0) return ProgressVmState.Empty
+  val exercises = keyExercises(summary, names)
+  return ProgressVmState.Content(
+    attendance =
+      summary.attendance.map { week ->
+        ChartPoint(chartDate.format(week.weekStart), week.count.toFloat())
+      },
+    exercises = exercises,
+    selectedExerciseId =
+      selectedId?.takeIf { id -> exercises.any { it.exerciseId == id } }
+        ?: exercises.firstOrNull()?.exerciseId,
+    metcons = summary.metcons.mapNotNull { metcon -> metconVm(metcon, names) },
+  )
+}
+
+private fun keyExercises(
+  summary: HistorySummary,
+  names: Map<String, String>,
+): List<ExerciseProgressUi> =
+  summary.exercises
+    .map { stats -> stats to stats.sessions.count { it.topKg != null } }
+    .filter { (_, count) -> count >= MIN_WEIGHTED_SESSIONS }
+    .sortedWith(
+      compareByDescending<Pair<ExerciseStats, Int>> { it.second }.thenBy { it.first.exerciseId },
+    )
+    .take(MAX_KEY_EXERCISES)
+    .map { (stats, _) ->
+      ExerciseProgressUi(
+        exerciseId = stats.exerciseId,
+        name = names[stats.exerciseId] ?: stats.exerciseId,
+        topKg =
+          stats.sessions.mapNotNull { session ->
+            session.topKg?.let { ChartPoint(chartDate.format(session.date), it.toFloat()) }
+          },
+        volumeKg =
+          stats.sessions.map { session ->
+            ChartPoint(chartDate.format(session.date), session.volumeKg.toFloat())
+          },
+        trend = stats.trend,
+      )
+    }
+
+/** Unchartable entries (missing result fields, timed out `for_time`) are not plotted. */
+private fun metconVm(history: MetconHistory, names: Map<String, String>): MetconVm? {
+  val unit =
+    when (history.format) {
+      BlockFormat.Amrap -> MetconUnit.RoundsAndReps
+      BlockFormat.ForTime -> MetconUnit.Seconds
+      else -> MetconUnit.Rounds
+    }
+  val points =
+    history.entries.mapNotNull { entry ->
+      val value =
+        when (unit) {
+          MetconUnit.RoundsAndReps -> {
+            val rounds = entry.result.rounds ?: return@mapNotNull null
+            rounds + (entry.result.extraReps ?: 0) / REPS_SCALE
+          }
+          MetconUnit.Seconds -> {
+            if (entry.result.cappedOut) return@mapNotNull null
+            entry.result.timeSec?.toFloat() ?: return@mapNotNull null
+          }
+          MetconUnit.Rounds -> entry.result.rounds?.toFloat() ?: return@mapNotNull null
+        }
+      ChartPoint(chartDate.format(entry.date), value)
+    }
+  if (points.isEmpty()) return null
+  return MetconVm(
+    key = history.key,
+    format = history.format,
+    names = history.exerciseIds.map { names[it] ?: it },
+    unit = unit,
+    points = points,
+  )
+}
+
+/** Resolves the resource-backed format name once, at the screen boundary. */
+internal fun ProgressVmState.toUiState(
+  formatLabels: Map<BlockFormat, String>,
+): ProgressUiState =
+  when (this) {
+    ProgressVmState.Loading -> ProgressUiState.Loading
+    ProgressVmState.Empty -> ProgressUiState.Empty
+    ProgressVmState.Error -> ProgressUiState.Error
+    is ProgressVmState.Content ->
+      ProgressUiState.Content(
+        attendance = attendance,
+        exercises = exercises,
+        selectedExerciseId = selectedExerciseId,
+        metcons =
+          metcons.map { metcon ->
+            MetconProgressUi(
+              key = metcon.key,
+              formatLabel = formatLabels.getValue(metcon.format),
+              exercises = metcon.names.joinToString(", "),
+              unit = metcon.unit,
+              points = metcon.points,
+            )
+          },
+      )
+  }

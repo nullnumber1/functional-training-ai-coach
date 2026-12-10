@@ -1,0 +1,296 @@
+package com.nullnumber1.aifit.core.model.history.summary
+
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class ExerciseStatsCalculatorTest {
+  private val utc = ZoneId.of("UTC")
+  private val today = LocalDate.parse("2026-12-04")
+
+  @Test
+  fun `unfinished workouts are excluded from stats and patterns`() {
+    val records =
+      WorkoutStatus.entries
+        .filter { it != WorkoutStatus.Completed }
+        .map { unfinishedRecord(it, it.name) }
+
+    assertEquals(emptyList<ExerciseStats>(), ExerciseStatsCalculator.exercises(records, utc))
+    assertEquals(
+      MovementPattern.entries.map { PatternRecency(it, null, null) },
+      ExerciseStatsCalculator.patterns(
+        records,
+        mapOf("squat" to MovementPattern.Squat),
+        utc,
+        today,
+      ),
+    )
+  }
+
+  @Test
+  fun `top kg volume and reps use only qualifying done sets`() {
+    val logs =
+      listOf(
+        setLog(setIndex = 0, kg = 60.0, reps = 5),
+        setLog(setIndex = 1, kg = 70.0, reps = 3),
+        setLog(setIndex = 2, kg = 999.0, reps = 99, done = false),
+        setLog(setIndex = 3, kg = 90.0, reps = 0),
+        setLog(setIndex = 4, kg = null, reps = 10),
+        setLog(setIndex = 5, kg = 100.0, reps = null),
+      )
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", logs = logs)
+
+    val stats = ExerciseStatsCalculator.exercises(listOf(record), utc)
+
+    val session = stats.single().last
+    assertEquals(70.0, session.topKg)
+    assertEquals(60.0 * 5 + 70.0 * 3, session.volumeKg)
+    assertEquals(18, session.totalReps)
+  }
+
+  @Test
+  fun `set logs with indices outside the plan are ignored`() {
+    val logs =
+      listOf(
+        setLog(blockIndex = 5, itemIndex = 0, kg = 999.0),
+        setLog(itemIndex = 7, kg = 999.0),
+        setLog(kg = 40.0, reps = 4),
+      )
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", logs = logs)
+
+    val session = ExerciseStatsCalculator.exercises(listOf(record), utc).single().last
+
+    assertEquals(40.0, session.topKg)
+    assertEquals(160.0, session.volumeKg)
+    assertEquals(4, session.totalReps)
+  }
+
+  @Test
+  fun `an exercise in two positions makes one session`() {
+    val plan = planOf(exerciseItem("squat"), exerciseItem("squat"))
+    val logs =
+      listOf(setLog(itemIndex = 0, kg = 60.0, reps = 5), setLog(itemIndex = 1, kg = 80.0, reps = 3))
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", plan, logs)
+
+    val stats = ExerciseStatsCalculator.exercises(listOf(record), utc)
+
+    assertEquals(1, stats.size)
+    assertEquals(1, stats.single().sessions.size)
+    assertEquals(80.0, stats.single().last.topKg)
+    assertEquals(60.0 * 5 + 80.0 * 3, stats.single().last.volumeKg)
+    assertEquals(8, stats.single().last.totalReps)
+  }
+
+  @Test
+  fun `sessions and exercises are sorted and the best result keeps its date`() {
+    val records =
+      listOf(
+        completedRecord("bench", "2026-12-04T10:00:00Z", planOf(exerciseItem("bench"))),
+        completedRecord("deadlift", "2026-12-03T10:00:00Z", planOf(exerciseItem("deadlift"))),
+        completedRecord("squat-3", "2026-12-03T10:00:00Z", logs = listOf(setLog(kg = 50.0))),
+        completedRecord("squat-1", "2026-12-01T10:00:00Z", logs = listOf(setLog(kg = 90.0))),
+        completedRecord("squat-2", "2026-12-02T10:00:00Z", logs = listOf(setLog(kg = 70.0))),
+      )
+
+    val stats = ExerciseStatsCalculator.exercises(records, utc)
+
+    assertEquals(listOf("bench", "deadlift", "squat"), stats.map { it.exerciseId })
+    val squat = stats.single { it.exerciseId == "squat" }
+    assertEquals(
+      listOf(
+        LocalDate.parse("2026-12-01"),
+        LocalDate.parse("2026-12-02"),
+        LocalDate.parse("2026-12-03"),
+      ),
+      squat.sessions.map { it.date },
+    )
+    assertEquals(90.0, squat.bestTopKg)
+    assertEquals(LocalDate.parse("2026-12-01"), squat.bestTopKgDate)
+    assertEquals(50.0, squat.last.topKg)
+    assertEquals("squat-3", squat.last.workoutId)
+  }
+
+  @Test
+  fun `trend is null without two weighed sessions`() {
+    val oneSession = ExerciseStatsCalculator.exercises(recordsWithTops("w1" to 100.0), utc).single()
+    assertNull(oneSession.trend)
+    assertEquals(100.0, oneSession.bestTopKg)
+
+    val noWeight = ExerciseStatsCalculator.exercises(recordsWithTops("w1" to null), utc).single()
+    assertNull(noWeight.trend)
+    assertNull(noWeight.bestTopKg)
+    assertNull(noWeight.bestTopKgDate)
+
+    val oneWeighed =
+      ExerciseStatsCalculator.exercises(recordsWithTops("w1" to 100.0, "w2" to null), utc).single()
+    assertNull(oneWeighed.trend)
+    assertNull(oneWeighed.last.topKg)
+  }
+
+  @Test
+  fun `trend compares the last result with at most three previous sessions`() {
+    // The oldest 200 kg is outside the window: using all sessions would give Down instead of Up.
+    val records =
+      recordsWithTops("w1" to 200.0, "w2" to 10.0, "w3" to 10.0, "w4" to 10.0, "w5" to 11.0)
+
+    assertEquals(Trend.Up, ExerciseStatsCalculator.exercises(records, utc).single().trend)
+  }
+
+  @Test
+  fun `trend is flat at the threshold boundaries`() {
+    val upBoundary = recordsWithTops("w1" to 100.0, "w2" to 100.0, "w3" to 102.5)
+    val downBoundary = recordsWithTops("w1" to 100.0, "w2" to 100.0, "w3" to 97.5)
+
+    assertEquals(Trend.Flat, ExerciseStatsCalculator.exercises(upBoundary, utc).single().trend)
+    assertEquals(Trend.Flat, ExerciseStatsCalculator.exercises(downBoundary, utc).single().trend)
+  }
+
+  @Test
+  fun `trend is down when the last result drops`() {
+    val records = recordsWithTops("w1" to 100.0, "w2" to 100.0, "w3" to 90.0)
+
+    assertEquals(Trend.Down, ExerciseStatsCalculator.exercises(records, utc).single().trend)
+  }
+
+  @Test
+  fun `patterns use new exercises and skip ids absent from the catalog`() {
+    val plan =
+      planOf(
+        exerciseItem("squat"),
+        newExerciseItem(MovementPattern.Hinge),
+        exerciseItem("unknown"),
+      )
+    val record =
+      completedRecord(
+        id = "w1",
+        at = "2026-12-01T10:00:00Z",
+        plan = plan,
+        logs =
+          listOf(
+            setLog(itemIndex = 0, kg = 50.0),
+            setLog(itemIndex = 1, kg = 999.0),
+            setLog(itemIndex = 2, kg = 999.0),
+          ),
+      )
+
+    val stats = ExerciseStatsCalculator.exercises(listOf(record), utc)
+    assertEquals(listOf("squat", "unknown"), stats.map { it.exerciseId })
+    assertEquals(50.0, stats.first { it.exerciseId == "squat" }.last.topKg)
+
+    val recency =
+      ExerciseStatsCalculator.patterns(
+        listOf(record),
+        mapOf("squat" to MovementPattern.Squat),
+        utc,
+        today,
+      )
+    assertEquals(MovementPattern.entries, recency.map { it.pattern })
+    // The unknown id maps to no pattern; only squat and the new exercise have a date.
+    assertEquals(
+      listOf(MovementPattern.Squat, MovementPattern.Hinge),
+      recency.filter { it.lastDate != null }.map { it.pattern },
+    )
+    assertEquals(
+      LocalDate.parse("2026-12-01"),
+      recency.first { it.pattern == MovementPattern.Squat }.lastDate,
+    )
+    assertEquals(3, recency.first { it.pattern == MovementPattern.Squat }.daysSince)
+    assertEquals(
+      LocalDate.parse("2026-12-01"),
+      recency.first { it.pattern == MovementPattern.Hinge }.lastDate,
+    )
+    val never = recency.first { it.pattern == MovementPattern.Cardio }
+    assertNull(never.lastDate)
+    assertNull(never.daysSince)
+  }
+
+  @Test
+  fun `dates use the requested zone and patterns report days since`() {
+    val record = completedRecord("w1", "2026-12-05T23:30:00Z")
+    val moscow = ZoneId.of("Europe/Moscow")
+
+    assertEquals(
+      LocalDate.parse("2026-12-05"),
+      ExerciseStatsCalculator.exercises(listOf(record), utc).single().last.date,
+    )
+    assertEquals(
+      LocalDate.parse("2026-12-06"),
+      ExerciseStatsCalculator.exercises(listOf(record), moscow).single().last.date,
+    )
+    val recency =
+      ExerciseStatsCalculator.patterns(
+        listOf(record),
+        mapOf("squat" to MovementPattern.Squat),
+        moscow,
+        LocalDate.parse("2026-12-07"),
+      )
+    assertEquals(1, recency.first { it.pattern == MovementPattern.Squat }.daysSince)
+  }
+
+  @Test
+  fun `patterns use the latest date regardless of record order`() {
+    val recent = completedRecord("recent", "2026-12-04T10:00:00Z")
+    val old = completedRecord("old", "2026-12-01T10:00:00Z")
+    val patternsById = mapOf("squat" to MovementPattern.Squat)
+
+    listOf(listOf(recent, old), listOf(old, recent)).forEach { records ->
+      val squat =
+        ExerciseStatsCalculator.patterns(records, patternsById, utc, today).first {
+          it.pattern == MovementPattern.Squat
+        }
+
+      assertEquals(LocalDate.parse("2026-12-04"), squat.lastDate)
+      assertEquals(0, squat.daysSince)
+    }
+  }
+
+  @Test
+  fun `days since is clamped to zero when today precedes the last date`() {
+    val record = completedRecord("w1", "2026-12-05T23:30:00Z")
+
+    val squat =
+      ExerciseStatsCalculator.patterns(
+          listOf(record),
+          mapOf("squat" to MovementPattern.Squat),
+          utc,
+          LocalDate.parse("2026-12-04"),
+        )
+        .first { it.pattern == MovementPattern.Squat }
+
+    assertEquals(LocalDate.parse("2026-12-05"), squat.lastDate)
+    assertEquals(0, squat.daysSince)
+  }
+
+  @Test
+  fun `sessions on the same day are ordered by completion time not workout id`() {
+    // "w-a" finishes later but sorts before "w-z" by id: id ordering would make it first.
+    val records =
+      listOf(
+        completedRecord("w-a", "2026-12-02T20:00:00Z", logs = listOf(setLog(kg = 80.0))),
+        completedRecord("w-z", "2026-12-02T08:00:00Z", logs = listOf(setLog(kg = 120.0))),
+      )
+
+    listOf(records, records.reversed()).forEach { orderedRecords ->
+      val stats = ExerciseStatsCalculator.exercises(orderedRecords, utc).single()
+
+      assertEquals(listOf("w-z", "w-a"), stats.sessions.map { it.workoutId })
+      assertEquals("w-a", stats.last.workoutId)
+      assertEquals(80.0, stats.last.topKg)
+      assertEquals(Trend.Down, stats.trend)
+    }
+  }
+
+  private fun recordsWithTops(vararg tops: Pair<String, Double?>): List<WorkoutRecord> =
+    tops.mapIndexed { index, (id, top) ->
+      completedRecord(
+        id = id,
+        at = "2026-12-${(index + 1).toString().padStart(2, '0')}T10:00:00Z",
+        logs = if (top == null) emptyList() else listOf(setLog(kg = top, reps = 5)),
+      )
+    }
+}

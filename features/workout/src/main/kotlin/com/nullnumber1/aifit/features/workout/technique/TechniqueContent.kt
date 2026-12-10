@@ -1,0 +1,69 @@
+package com.nullnumber1.aifit.features.workout.technique
+
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseText
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.TextLanguage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+
+/**
+ * The text a technique sheet shows for one position: a name, an optional English second line, image
+ * paths, ordered steps and the source of local steps. Both previews and the run read it through
+ * [techniqueContent], so an app-language layer (#381, #382) has exactly one place to localize the
+ * name and the steps. Images stay language-independent and keep this order: images, dose, steps,
+ * note.
+ */
+data class TechniqueContent(
+  val name: String,
+  val images: List<String>,
+  val instructions: List<String>,
+  val nameEnglish: String? = null,
+  val source: Source? = null,
+)
+
+/**
+ * Resolves one catalog entry for a position. A position without a catalog entry (a NewExercise or
+ * an unknown id) still opens a sheet, showing the plan's name and no steps or images.
+ */
+internal fun techniqueContent(
+  exercise: Exercise?,
+  fallbackName: String,
+  text: ExerciseText? = null,
+): TechniqueContent {
+  if (exercise == null) return TechniqueContent(fallbackName, emptyList(), emptyList())
+  val resolved = text ?: ExerciseText("", exercise.name, exercise.instructions, TextLanguage.EN)
+  val local = resolved.nameLocal
+  return TechniqueContent(
+    name = local.ifEmpty { resolved.nameEnglish.ifEmpty { exercise.name } },
+    nameEnglish = if (local.isEmpty()) null else resolved.nameEnglish.takeIf { it.isNotEmpty() },
+    images = exercise.images,
+    // A repository with no i18n data still returns an ExerciseText with empty steps: the English
+    // catalog entry remains the source of truth for those steps.
+    instructions = resolved.steps.ifEmpty { exercise.instructions },
+    source = resolved.source,
+  )
+}
+
+/**
+ * Technique of one plan position, read through the catalog in both the preview and the run. Null
+ * when the catalog cannot be read: the sheet simply does not open, and cancellation keeps its
+ * meaning to the coroutine.
+ */
+internal suspend fun CatalogRepository.techniqueOf(source: Item): TechniqueContent? {
+  val exercises =
+    runCatching { observeAll().first() }
+      .onFailure { if (it is CancellationException) throw it }
+      .getOrNull() ?: return null
+  val id = source.exerciseId
+  val text = id?.let { value ->
+    runCatching { text(value) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+  }
+  return techniqueContent(
+    id?.let { value -> exercises.firstOrNull { it.id.value == value } },
+    source.newExercise?.name ?: id.orEmpty(),
+    text,
+  )
+}

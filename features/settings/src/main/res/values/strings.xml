@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="settings_title">Settings</string>
+  <string name="settings_placeholder">Coach, gym equipment, theme and backup.</string>
+  <string name="settings_read_error_title">Could not load settings</string>
+  <string name="settings_read_error_body">Your settings are not lost. Check the storage and try again.</string>
+</resources>

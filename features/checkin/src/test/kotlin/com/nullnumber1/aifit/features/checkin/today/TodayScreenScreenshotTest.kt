@@ -1,0 +1,256 @@
+package com.nullnumber1.aifit.features.checkin.today
+
+import android.content.Context
+import android.provider.Settings
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
+import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
+import com.nullnumber1.aifit.features.checkin.R
+import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
+import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class TodayScreenScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  private val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+  private val originalScale = animatorDurationScale(resolver)
+
+  // Infinite animations would make a golden depend on the captured frame.
+  @Before
+  fun pinMotion() {
+    Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+  }
+
+  @After
+  fun restoreMotion() {
+    Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
+  }
+
+  @Test fun loadingLight() = capture(TodayUiState.Loading, ThemeMode.Light, "today_loading_light")
+
+  @Test fun loadingDark() = capture(TodayUiState.Loading, ThemeMode.Dark, "today_loading_dark")
+
+  @Test
+  fun readErrorLight() = capture(TodayUiState.Error, ThemeMode.Light, "today_read_error_light")
+
+  @Test fun readErrorDark() = capture(TodayUiState.Error, ThemeMode.Dark, "today_read_error_dark")
+
+  @Test
+  fun needsSetupLight() =
+    capture(TodayUiState.NeedsSetup, ThemeMode.Light, "today_needs_setup_light")
+
+  @Test
+  fun needsSetupDark() = capture(TodayUiState.NeedsSetup, ThemeMode.Dark, "today_needs_setup_dark")
+
+  @Test fun readyLight() = capture(ready(nextWorkout), ThemeMode.Light, "today_ready_light")
+
+  @Test fun readyDark() = capture(ready(nextWorkout), ThemeMode.Dark, "today_ready_dark")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun readyLargeFontLight() =
+    capture(ready(nextWorkout), ThemeMode.Light, "today_ready_large_font_light")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun readyLargeFontDark() =
+    capture(ready(nextWorkout), ThemeMode.Dark, "today_ready_large_font_dark")
+
+  @Test fun noWorkoutLight() = capture(ready(), ThemeMode.Light, "today_no_workout_light")
+
+  @Test fun noWorkoutDark() = capture(ready(), ThemeMode.Dark, "today_no_workout_dark")
+
+  @Test
+  fun workoutTodayLight() = capture(ready(days = 0), ThemeMode.Light, "today_workout_today_light")
+
+  @Test
+  fun workoutTodayDark() = capture(ready(days = 0), ThemeMode.Dark, "today_workout_today_dark")
+
+  @Test
+  fun generatingLight() =
+    capture(ready(generating = true), ThemeMode.Light, "today_generating_light")
+
+  @Test
+  fun generatingDark() = capture(ready(generating = true), ThemeMode.Dark, "today_generating_dark")
+
+  @Test
+  fun generatingLateLight() =
+    capture(ready(generating = true, late = true), ThemeMode.Light, "today_generating_late_light")
+
+  @Test
+  fun generatingLateDark() =
+    capture(ready(generating = true, late = true), ThemeMode.Dark, "today_generating_late_dark")
+
+  @Test
+  fun errorLight() =
+    capture(ready(error = GenerationErrorKind.Offline), ThemeMode.Light, "today_error_light")
+
+  @Test
+  fun errorDark() =
+    capture(ready(error = GenerationErrorKind.Offline), ThemeMode.Dark, "today_error_dark")
+
+  @Test
+  fun errorWithWorkoutLight() =
+    capture(
+      ready(next = nextWorkout, error = GenerationErrorKind.Offline),
+      ThemeMode.Light,
+      "today_error_with_workout_light",
+    )
+
+  @Test
+  fun errorWithWorkoutDark() =
+    capture(
+      ready(next = nextWorkout, error = GenerationErrorKind.Offline),
+      ThemeMode.Dark,
+      "today_error_with_workout_dark",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readyRussian() = capture(ready(nextWorkout), ThemeMode.Light, "today_ready_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readyRussianLargeFont() {
+    capture(ready(nextWorkout), ThemeMode.Light, "today_ready_ru_font_2")
+    listOf(
+        label(R.string.today_greeting_evening),
+        quantity(R.plurals.today_last_workout_days, 5),
+        label(R.string.today_workout_of_the_day),
+        label(R.string.today_start),
+        label(R.string.today_generate_new),
+      )
+      .forEach { assertWithinScreen(it) }
+  }
+
+  @Test
+  fun generationProgressLight() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/generation_progress_light.png")
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  fun generationProgressFontScale2Light() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
+    }
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/generation_progress_font_scale_2_light.png")
+  }
+
+  @Test
+  fun generationProgressStreamingLight() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_light")
+
+  @Test
+  fun generationProgressStreamingDark() =
+    captureStreaming(ThemeMode.Dark, "generation_progress_streaming_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressStreamingRuFont1() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressStreamingRuFont2() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_font_2")
+
+  private fun captureStreaming(mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface {
+          GenerationProgress(
+            progress =
+              WorkoutStreamProgress(
+                WorkoutStreamStage.Receiving,
+                receivedChars = 420,
+                completedBlocks = 2,
+              ),
+            elapsedSeconds = 12,
+            onCancel = {},
+          )
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun label(id: Int): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+  private fun quantity(id: Int, count: Int): String =
+    ApplicationProvider.getApplicationContext<Context>()
+      .resources
+      .getQuantityString(id, count, count)
+
+  private fun assertWithinScreen(text: String) {
+    val bounds =
+      compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    assertTrue(
+      "$text is clipped horizontally: $bounds",
+      bounds.left >= 0f && bounds.right <= screen.width.toFloat(),
+    )
+    assertTrue(
+      "$text is clipped vertically: $bounds",
+      bounds.top >= 0f && bounds.bottom <= screen.height.toFloat(),
+    )
+  }
+
+  private val nextWorkout =
+    NextWorkoutUi(
+      "synthetic-workout",
+      "Air Runner Intervals",
+      45,
+      listOf(
+        BlockLine(BlockKind.Warmup, BlockFormat.Flow, 3),
+        BlockLine(BlockKind.Strength, BlockFormat.Sets, 2),
+        BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
+      ),
+      false,
+    )
+
+  private fun ready(
+    next: NextWorkoutUi? = null,
+    days: Int? = 5,
+    generating: Boolean = false,
+    error: GenerationErrorKind? = null,
+    late: Boolean = false,
+  ) = TodayUiState.Ready(next, days, generating, error, DayPart.Evening, late)
+
+  private fun capture(state: TodayUiState, mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

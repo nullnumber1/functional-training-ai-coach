@@ -1,0 +1,340 @@
+package com.nullnumber1.aifit.core.model
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class WorkoutValidatorTest {
+
+  private val catalog =
+    mapOf(
+      "air_squat" to listOf(Equipment.Bodyweight),
+      "row" to listOf(Equipment.Rower),
+      "ring_row" to listOf(Equipment.Rings),
+    )
+  private val availableEquipment = setOf(Equipment.Rower)
+  private val validator = WorkoutValidator(catalog, availableEquipment)
+
+  private val noTimer = TimerSpec(null, null, null, null, null, null)
+
+  private fun item(
+    id: String? = "air_squat",
+    reps: Int? = 10,
+    sets: Int? = null,
+    load: Load? = null,
+    new: NewExercise? = null,
+    timeSec: Int? = null,
+    distanceM: Int? = null,
+    calories: Int? = null,
+    restSec: Int? = null,
+  ) = Item(id, new, sets, reps, timeSec, distanceM, calories, load, restSec, null)
+
+  private fun block(
+    format: BlockFormat,
+    timer: TimerSpec = noTimer,
+    items: List<Item> = listOf(item()),
+  ) = Block(BlockKind.Metcon, format, timer, items, null)
+
+  private fun plan(vararg blocks: Block, minutes: Int = 40) =
+    WorkoutPlan("Session", "Because.", minutes, blocks.toList())
+
+  private fun problems(vararg blocks: Block, minutes: Int = 40, target: Int? = null) =
+    validator.validate(plan(*blocks, minutes = minutes), target)
+
+  private fun problemsWith(
+    limits: WorkoutValidator.Limits,
+    vararg blocks: Block,
+    minutes: Int = 40,
+    target: Int? = null,
+  ) =
+    WorkoutValidator(catalog, availableEquipment, limits)
+      .validate(plan(*blocks, minutes = minutes), target)
+
+  private val amrap10 = block(BlockFormat.Amrap, noTimer.copy(durationSec = 600))
+
+  @Test
+  fun `valid plan has no problems`() {
+    assertEquals(emptyList(), problems(amrap10, target = 40))
+  }
+
+  @Test
+  fun `blank texts, non positive minutes and empty blocks are reported`() {
+    val result = validator.validate(WorkoutPlan(" ", "", 0, emptyList()), null)
+    assertEquals(
+      listOf(
+        "title is blank",
+        "rationale is blank",
+        "estimatedMinutes must be positive",
+        "no blocks",
+      ),
+      result,
+    )
+  }
+
+  @Test
+  fun `format specific timer fields are required`() {
+    assertEquals(
+      listOf("blocks[0]: Emom needs timer.intervalSec", "blocks[0]: Emom needs timer.rounds"),
+      problems(block(BlockFormat.Emom)),
+    )
+    assertEquals(
+      listOf("blocks[0]: ForTime needs timer.timeCapSec"),
+      problems(block(BlockFormat.ForTime)),
+    )
+    assertEquals(
+      listOf(
+        "blocks[0]: Tabata needs timer.workSec",
+        "blocks[0]: Tabata needs timer.restSec",
+        "blocks[0]: Tabata needs timer.rounds",
+      ),
+      problems(block(BlockFormat.Tabata)),
+    )
+  }
+
+  @Test
+  fun `timer values outside limits are reported`() {
+    val emom = block(BlockFormat.Emom, noTimer.copy(intervalSec = 0, rounds = 101))
+    assertEquals(
+      listOf(
+        "blocks[0]: timer.intervalSec 0 is outside 1..600",
+        "blocks[0]: timer.rounds 101 is outside 1..100",
+      ),
+      problems(emom),
+    )
+    val long = block(BlockFormat.Emom, noTimer.copy(intervalSec = 600, rounds = 7))
+    assertEquals(listOf("blocks[0]: block lasts 4200s, longer than 3600s"), problems(long))
+    val negativeRest =
+      block(BlockFormat.Intervals, noTimer.copy(workSec = 30, restSec = -5, rounds = 4))
+    assertEquals(listOf("blocks[0]: timer.restSec -5 is outside 0..600"), problems(negativeRest))
+  }
+
+  @Test
+  fun `exercise reference rules`() {
+    val both = item(new = NewExercise("X", MovementPattern.Core, listOf(Equipment.Bodyweight), "d"))
+    assertEquals(
+      listOf("blocks[0].items[0]: set either exerciseId or newExercise, not both"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(both))),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: exerciseId or newExercise is required"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = null)))),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: unknown exerciseId 'deadlift'"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = "deadlift")))),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: 'ring_row' needs unavailable equipment Rings"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = "ring_row")))),
+    )
+  }
+
+  @Test
+  fun `new exercise must be described and use available equipment`() {
+    val bad =
+      item(id = null, new = NewExercise(" ", MovementPattern.Core, listOf(Equipment.Rings), ""))
+    assertEquals(
+      listOf(
+        "blocks[0].items[0]: newExercise.name is blank",
+        "blocks[0].items[0]: newExercise.description is blank",
+        "blocks[0].items[0]: newExercise needs unavailable equipment Rings",
+      ),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(bad))),
+    )
+    val noEquipment =
+      item(id = null, new = NewExercise("Crawl", MovementPattern.Locomotion, emptyList(), "d"))
+    assertEquals(
+      listOf("blocks[0].items[0]: newExercise.equipment is empty (use bodyweight)"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(noEquipment))),
+    )
+  }
+
+  @Test
+  fun `dose rules`() {
+    assertEquals(
+      listOf("blocks[0].items[0]: one of reps, timeSec, distanceM, calories is required"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(reps = null)))),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: reps, timeSec, distanceM and calories must be positive"),
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(reps = 0)))),
+    )
+  }
+
+  @Test
+  fun `sets format needs sets and reps or time`() {
+    assertEquals(
+      listOf("blocks[0].items[0]: format sets needs item.sets"),
+      problems(block(BlockFormat.Sets)),
+    )
+    val onlyTime = item(reps = null, sets = 3, timeSec = 30)
+    assertEquals(emptyList(), problems(block(BlockFormat.Sets, items = listOf(onlyTime))))
+    assertEquals(
+      listOf("blocks[0].items[0]: sets 13 is outside 1..12"),
+      problems(block(BlockFormat.Sets, items = listOf(item(sets = 13)))),
+    )
+  }
+
+  @Test
+  fun `load must set exactly one valid value`() {
+    fun withLoad(load: Load) =
+      problems(block(BlockFormat.Sets, items = listOf(item(sets = 3, load = load))))
+    assertEquals(
+      listOf("blocks[0].items[0]: load must set exactly one of kg, rpe, percent1rm"),
+      withLoad(Load(null, null, null)),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: load must set exactly one of kg, rpe, percent1rm"),
+      withLoad(Load(60.0, 7.0, null)),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: load.kg -5.0 is outside (0, 400.0]"),
+      withLoad(Load(-5.0, null, null)),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: load.rpe 11.0 is outside 1..10"),
+      withLoad(Load(null, 11.0, null)),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: load.percent1rm 120.0 is outside 1..100"),
+      withLoad(Load(null, null, 120.0)),
+    )
+  }
+
+  @Test
+  fun `duration must match the check-in target`() {
+    assertEquals(
+      listOf("estimatedMinutes 75 is not within 10 of the target 60"),
+      problems(amrap10, minutes = 75, target = 60),
+    )
+    assertEquals(
+      listOf("estimatedMinutes 5 is not within 10 of the target 60"),
+      problems(amrap10, minutes = 5, target = 60),
+    )
+    val fortyMinutes = block(BlockFormat.Amrap, noTimer.copy(durationSec = 2400))
+    assertEquals(
+      listOf("blocks take 80 min, more than the target 40"),
+      problems(fortyMinutes, fortyMinutes, minutes = 40, target = 40),
+    )
+  }
+
+  @Test
+  fun `tabata length excludes the rest after the last round`() {
+    val tabata = block(BlockFormat.Tabata, noTimer.copy(workSec = 600, restSec = 600, rounds = 4))
+    // 4 × 600 work + 3 × 600 rest = 4200 s (not 4800): the rest after the last round is excluded.
+    assertEquals(listOf("blocks[0]: block lasts 4200s, longer than 3600s"), problems(tabata))
+  }
+
+  @Test
+  fun `estimatedSeconds covers untimed sets and flow and timed formats`() {
+    val sets =
+      block(
+        BlockFormat.Sets,
+        items =
+          listOf(item(reps = 10, sets = 4, restSec = 90), item(reps = 8, sets = 4, restSec = 90)),
+      )
+    // 4 × (10 × 3 + 90) + 4 × (8 × 3 + 90) = 936 s; a timer, when set, wins over the estimate.
+    assertEquals(936, estimatedSeconds(sets))
+    assertEquals(900, estimatedSeconds(sets.copy(timer = noTimer.copy(durationSec = 900))))
+
+    val flow =
+      block(
+        BlockFormat.Flow,
+        items =
+          listOf(item(reps = null, timeSec = 120), item(reps = null, timeSec = 60, restSec = 30)),
+      )
+    // An unset sets count is one; work prefers timeSec over reps, and rest is per set.
+    assertEquals(210, estimatedSeconds(flow))
+    assertEquals(0, estimatedSeconds(block(BlockFormat.Amrap)))
+    assertEquals(600, estimatedSeconds(amrap10))
+  }
+
+  @Test
+  fun `untimed sets blocks are counted towards the target`() {
+    val heavy = item(reps = 10, sets = 12, restSec = 90)
+    val lighter = item(reps = 8, sets = 12, restSec = 90)
+    val sets = block(BlockFormat.Sets, items = listOf(heavy, lighter))
+    // 12 × (30 + 90) + 12 × (24 + 90) = 2808 s = 46 min, over the target plus tolerance.
+    assertEquals(
+      listOf("blocks take 46 min, more than the target 20"),
+      problems(sets, minutes = 20, target = 20),
+    )
+    // With a timer the estimate is 900 s, so the same items fit the target.
+    assertEquals(
+      emptyList(),
+      problems(sets.copy(timer = noTimer.copy(durationSec = 900)), minutes = 20, target = 20),
+    )
+  }
+
+  @Test
+  fun `flow without a timer counts item time towards the target`() {
+    val flow =
+      block(
+        BlockFormat.Flow,
+        items = listOf(item(reps = null, timeSec = 180), item(reps = null, timeSec = 120)),
+      )
+    assertEquals(
+      listOf("blocks take 5 min, more than the target 2"),
+      problemsWith(
+        WorkoutValidator.Limits(minutesTolerance = 0),
+        flow,
+        minutes = 2,
+        target = 2,
+      ),
+    )
+  }
+
+  @Test
+  fun `upper dose limits accept the boundary and reject the next value`() {
+    fun problemsFor(item: Item) = problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item)))
+    assertEquals(emptyList(), problemsFor(item(reps = 100)))
+    assertEquals(
+      listOf("blocks[0].items[0]: reps 101 is outside 1..100"),
+      problemsFor(item(reps = 101)),
+    )
+    assertEquals(emptyList(), problemsFor(item(reps = null, timeSec = 3600)))
+    assertEquals(
+      listOf("blocks[0].items[0]: timeSec 3601 is outside 1..3600"),
+      problemsFor(item(reps = null, timeSec = 3601)),
+    )
+    assertEquals(emptyList(), problemsFor(item(reps = null, distanceM = 10_000)))
+    assertEquals(
+      listOf("blocks[0].items[0]: distanceM 10001 is outside 1..10000"),
+      problemsFor(item(reps = null, distanceM = 10_001)),
+    )
+    assertEquals(emptyList(), problemsFor(item(reps = null, calories = 300)))
+    assertEquals(
+      listOf("blocks[0].items[0]: calories 301 is outside 1..300"),
+      problemsFor(item(reps = null, calories = 301)),
+    )
+  }
+
+  @Test
+  fun `intervals with one round exclude the trailing rest`() {
+    val one = block(BlockFormat.Intervals, noTimer.copy(workSec = 600, restSec = 600, rounds = 1))
+    assertEquals(600, estimatedSeconds(one))
+    val two = one.copy(timer = one.timer.copy(rounds = 2))
+    assertEquals(1800, estimatedSeconds(two))
+    assertEquals(emptyList(), problems(one))
+  }
+
+  @Test
+  fun `item rest seconds allow zero and stop at the limit`() {
+    assertEquals(
+      emptyList(),
+      problems(block(BlockFormat.Sets, items = listOf(item(sets = 3, restSec = 0)))),
+    )
+    assertEquals(
+      listOf("blocks[0].items[0]: restSec 601 is outside 0..600"),
+      problems(block(BlockFormat.Sets, items = listOf(item(sets = 3, restSec = 601)))),
+    )
+  }
+
+  @Test
+  fun `estimated sets length does not trigger the single block timer limit`() {
+    val longSets =
+      block(BlockFormat.Sets, items = listOf(item(sets = 12, reps = 100, restSec = 600)))
+    // 12 × (100 × 3 + 600) = 10800 s: a rough estimate, never a per-block rejection.
+    assertEquals(10_800, estimatedSeconds(longSets))
+    assertEquals(emptyList(), problems(longSets))
+  }
+}

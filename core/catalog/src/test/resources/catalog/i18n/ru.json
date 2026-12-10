@@ -1,0 +1,29 @@
+{
+  "thruster": {
+    "name": "Трастеры",
+    "instructions": ["Взять штангу на грудь.", "Выжать до полного выпрямления."],
+    "source": {
+      "name": "fm-2019",
+      "text": "fm-2019",
+      "text_mode": "official"
+    }
+  },
+  "air_squat": {
+    "name": "Приседания без отягощения",
+    "instructions": [],
+    "source": {
+      "name": "fm-2019",
+      "text": "fm-2019",
+      "text_mode": "none"
+    }
+  },
+  "wiki_entry": {
+    "name": "Ёжик",
+    "instructions": ["Шаг из открытой статьи."],
+    "source": {
+      "name": "wiki",
+      "text": "wiki",
+      "text_mode": "cc-by-sa"
+    }
+  }
+}

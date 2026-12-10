@@ -1,0 +1,185 @@
+package com.nullnumber1.aifit.features.history.progress
+
+import android.content.Context
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.R
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Fixed spoken form of `sampleProgress.attendance`: every week counts its workouts. */
+private const val ATTENDANCE_SPOKEN =
+  "2 workouts on 1, 3 workouts on 2, 0 workouts on 3, 4 workouts on 4, 3 workouts on 5, " +
+    "5 workouts on 6, 2 workouts on 7, 4 workouts on 8, 3 workouts on 9, 5 workouts on 10, " +
+    "4 workouts on 11, 3 workouts on 12"
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ProgressScreenSemanticsTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun `chip and back report their events`() {
+    val events = mutableListOf<String>()
+    setContent(sampleProgress, onBack = { events += "back" }, onSelectExercise = { events += it })
+
+    compose.onNodeWithText("Bench press").performClick()
+    compose.onNodeWithContentDescription(label(R.string.progress_back)).performClick()
+    assertEquals(listOf("bench-press", "back"), events)
+    compose.onNodeWithText("Back squat").assertIsSelected()
+    compose.onNodeWithText("Bench press").assertIsNotSelected()
+  }
+
+  @Test
+  fun `view switch returns to workouts and ignores the selected option`() {
+    val events = mutableListOf<String>()
+    setContent(sampleProgress, onBack = { events += "back" })
+
+    val workouts = label(R.string.history_view_workouts)
+    // The screen title reads "Progress" too, so pick the switch by its checkbox role.
+    val progressButton =
+      hasText(label(R.string.history_view_progress)) and
+        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+    compose.onNodeWithText(workouts, substring = true).assertIsNotSelected()
+    compose.onNode(progressButton).assertIsSelected()
+
+    compose.onNode(progressButton).performClick()
+    compose.onNodeWithText(workouts, substring = true).performClick()
+    assertEquals(listOf("back"), events)
+  }
+
+  @Test
+  fun `full data names every chart and shows the trend`() {
+    setContent(sampleProgress)
+
+    compose.onNodeWithText(label(R.string.progress_attendance)).assertExists()
+    chart(ATTENDANCE_SPOKEN, exact = true)
+    compose.onNodeWithText(label(R.string.progress_trend_up)).assertExists()
+    chart(label(R.string.progress_top_description, "Back squat"))
+    chart(label(R.string.progress_volume_description, "Back squat"))
+    chart(label(R.string.progress_metcon_description, "Burpee, Row"))
+    chart(label(R.string.progress_metcon_description, "Thruster"))
+  }
+
+  @Test
+  fun `metcon format is a badge above the exercise names`() {
+    setContent(sampleProgress)
+
+    compose.onNodeWithText("AMRAP").assertExists()
+    compose.onNodeWithText("For time").assertExists()
+    compose.onNodeWithText("Burpee, Row").assertExists()
+    compose.onNodeWithText("AMRAP Burpee, Row", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun `charts announce lowest highest and latest values with units`() {
+    setContent(sampleProgress)
+
+    chart(
+      "Top set weight for Back squat: lowest 80 kg, highest 87.5 kg, latest 87.5 kg",
+      exact = true,
+    )
+    chart("Results for Thruster: lowest 198 s, highest 255 s, latest 198 s", exact = true)
+    chart(
+      "Results for Burpee, Row: lowest 4 rounds 8 reps, highest 5 rounds 15 reps, " +
+        "latest 5 rounds 15 reps",
+      exact = true,
+    )
+  }
+
+  @Test
+  fun `attendance is spoken with the workout unit for every week`() {
+    setContent(sampleProgress)
+
+    val spoken =
+      chart(ATTENDANCE_SPOKEN, exact = true)
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ContentDescription]
+        .single()
+    assertEquals(sampleProgress.attendance.size, Regex("workouts? on").findAll(spoken).count())
+    assertFalse(spoken.contains("min"))
+  }
+
+  @Test
+  fun `a single workout week reads in the singular`() {
+    val attendance = List(ATTENDANCE_WEEKS) { ChartPoint("${it + 1}", if (it == 0) 1f else 3f) }
+    setContent(sampleProgress.copy(attendance = attendance))
+
+    chart("1 workout on 1, 3 workouts on 2")
+  }
+
+  @Test
+  fun `one logged lift shows the hint instead of a trend`() {
+    setContent(sparseProgress)
+
+    compose.onNodeWithText(label(R.string.progress_trend_hint)).assertExists()
+    compose.onNodeWithText(label(R.string.progress_trend_up)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.progress_metcons_hint)).assertExists()
+  }
+
+  @Test
+  fun `no selection asks the host to pick a lift`() {
+    setContent(sampleProgress.copy(selectedExerciseId = null))
+
+    compose.onNodeWithText(label(R.string.progress_select_lift)).assertExists()
+  }
+
+  @Test
+  fun `attendance window always covers twelve weeks`() {
+    val sparse = attendanceWindow(listOf(ChartPoint("12", 1f)))
+
+    assertEquals(ATTENDANCE_WEEKS, sparse.size)
+    assertEquals(0f, sparse.first().value)
+    assertEquals("", sparse.first().label)
+    assertEquals(ChartPoint("12", 1f), sparse.last())
+
+    val recent = attendanceWindow(List(14) { ChartPoint("${it + 1}", 1f) })
+    assertEquals(ATTENDANCE_WEEKS, recent.size)
+    assertEquals("3", recent.first().label)
+  }
+
+  @Test
+  fun `error keeps the top bar and back navigation`() {
+    val events = mutableListOf<String>()
+    setContent(ProgressUiState.Error, onBack = { events += "back" })
+
+    // The title and the selected switch button both read "Progress".
+    compose.onAllNodesWithText(label(R.string.progress_title)).assertCountEquals(2)
+    compose.onNodeWithText(label(R.string.progress_error_title)).assertExists()
+    compose.onNodeWithContentDescription(label(R.string.progress_back)).performClick()
+    assertEquals(listOf("back"), events)
+  }
+
+  private fun chart(description: String, exact: Boolean = false) =
+    compose.onNodeWithContentDescription(description, substring = !exact).assertExists()
+
+  private fun setContent(
+    state: ProgressUiState,
+    onBack: () -> Unit = {},
+    onSelectExercise: (String) -> Unit = {},
+  ) {
+    compose.setContent { AppTheme { ProgressScreen(state, onBack, onSelectExercise) } }
+  }
+
+  private fun label(resId: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
+}

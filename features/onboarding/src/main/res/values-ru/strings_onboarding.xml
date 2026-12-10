@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <!-- The seed mirrors requirements F1; "1-3" keeps its hyphen like the English source. -->
+  <string name="onboarding_seed_default" tools:ignore="TypographyDashes">Бывший CrossFit-атлет, техника знакома. Около шести месяцев без тренировок, полгода назад пробежал полумарафон без подготовки. Цель — выносливость, функциональная сила всего тела, гибкость. Внешний вид второстепенен, худеть не нужно. Тренируюсь 1-3 раза в неделю, нерегулярно. Занимаюсь в DDX Fitness.</string>
+  <string name="onboarding_seed_hint">Цели, опыт и ограничения</string>
+  <string name="onboarding_no_microphone">Нет доступа к микрофону</string>
+  <string name="onboarding_no_speech">Речь не распознана</string>
+  <string name="onboarding_recognition_failed">Не удалось распознать речь</string>
+
+  <string name="onboarding_frequency_question">Сколько тренировок в неделю?</string>
+  <plurals name="onboarding_frequency_option">
+    <item quantity="one">%1$d раз</item>
+    <item quantity="few">%1$d раза</item>
+    <item quantity="many">%1$d раз</item>
+    <item quantity="other">Около %1$d раз</item>
+  </plurals>
+
+  <string name="onboarding_equipment_title">Оборудование в зале</string>
+  <!-- Onboarding-only availability labels; short wording keeps the chips on one line. -->
+  <string name="onboarding_equipment_status_available">Есть</string>
+  <string name="onboarding_equipment_status_missing">Нет</string>
+  <string name="onboarding_equipment_status_unverified">Не знаю</string>
+
+  <string name="onboarding_coach_base_url">Базовый адрес</string>
+  <string name="onboarding_coach_model">Модель</string>
+  <string name="onboarding_coach_api_key">Ключ API</string>
+  <string name="onboarding_coach_test_connection">Проверить соединение</string>
+  <string name="onboarding_coach_connected">Соединение установлено</string>
+  <string name="onboarding_coach_ai_hint">Без них тренер не сможет составлять тренировки. Их можно добавить позже в настройках.</string>
+  <string name="onboarding_coach_show_key">Показать ключ API</string>
+  <string name="onboarding_coach_hide_key">Скрыть ключ API</string>
+
+  <string name="onboarding_connection_offline">Нет подключения к интернету</string>
+  <string name="onboarding_connection_timeout">Сервис ИИ слишком долго отвечает</string>
+  <string name="onboarding_connection_unauthorized">Неверный ключ API</string>
+  <string name="onboarding_connection_rate_limited">Слишком много запросов. Повторить позже</string>
+  <string name="onboarding_connection_rejected">Запрос отклонён сервисом</string>
+  <string name="onboarding_connection_server">Сервис ИИ недоступен</string>
+  <string name="onboarding_connection_invalid_answer">Некорректный ответ сервиса ИИ</string>
+
+  <string name="onboarding_step_count">%1$d&#160;из&#160;%2$d</string>
+  <string name="onboarding_back">Назад</string>
+  <string name="onboarding_next">Далее</string>
+  <string name="onboarding_finish">Готово</string>
+  <string name="onboarding_save_error">Не удалось сохранить профиль. Повторить ещё раз.</string>
+  <string name="onboarding_load_error_title">Не удалось загрузить данные</string>
+  <string name="onboarding_load_error_body">Сохранённые данные не удалось прочитать. Повторить ещё раз.</string>
+  <string name="onboarding_retry">Повторить</string>
+</resources>

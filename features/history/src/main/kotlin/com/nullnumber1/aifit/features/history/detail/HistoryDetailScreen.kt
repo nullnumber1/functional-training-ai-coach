@@ -1,0 +1,1208 @@
+package com.nullnumber1.aifit.features.history.detail
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TwoRowsTopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.model.history.DoseField
+import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.DoseChip
+import com.nullnumber1.aifit.core.ui.component.DoseChipRow
+import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.HeroCard
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.StatTileRow
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.doseParts
+import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.label.metconResultParts
+import com.nullnumber1.aifit.core.ui.label.setFactParts
+import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
+import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.fullDateFormatter
+import com.nullnumber1.aifit.features.history.shortDateFormatter
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+
+// The getter keeps the device locale current even when tests switch qualifiers in one JVM.
+internal val cardDate: DateTimeFormatter
+  get() = fullDateFormatter()
+internal val editDate: DateTimeFormatter
+  get() = shortDateFormatter()
+private val editClock: DateTimeFormatter
+  get() = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+private const val EFFORT_MAX = 10
+private const val ENERGY_MAX = 5
+private const val SAMPLE_DETAIL_TITLE = "Morning strength"
+
+internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
+
+/** Stateless card of one stored workout (F13); dose captions come from core:ui (#73, #195). */
+@Composable
+fun HistoryDetailScreen(
+  state: HistoryDetailUiState,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  onDeleteClick: () -> Unit = {},
+  onDismissDelete: () -> Unit = {},
+  onConfirmDelete: () -> Unit = {},
+) {
+  TonalBackground(modifier.fillMaxSize()) {
+    when (state) {
+      HistoryDetailUiState.Loading ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+      HistoryDetailUiState.NotFound ->
+        BackActionBody(onBack) {
+          EmptyState(
+            title = stringResource(R.string.history_detail_not_found_title),
+            body = stringResource(R.string.history_detail_not_found_body),
+          )
+        }
+      is HistoryDetailUiState.Error -> ErrorBody(state.message, onBack)
+      is HistoryDetailUiState.Content -> ContentBody(state, onBack, onDeleteClick)
+    }
+  }
+  if (state is HistoryDetailUiState.Content && state.deleteConfirmation) {
+    DeleteConfirmationDialog(onDismissDelete, onConfirmDelete, state.deleteError)
+  }
+}
+
+/** Destructive action from the history card, confirmed before anything is deleted (#403). */
+@Composable
+private fun DeleteConfirmationDialog(
+  onDismiss: () -> Unit,
+  onConfirm: () -> Unit,
+  failed: Boolean,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.history_detail_delete_title)) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        Text(stringResource(R.string.history_detail_delete_body))
+        if (failed) {
+          Text(
+            stringResource(R.string.history_detail_delete_error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(
+        onClick = onConfirm,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+      ) {
+        Text(stringResource(R.string.history_detail_delete_confirm))
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text(stringResource(R.string.history_detail_delete_cancel))
+      }
+    },
+  )
+}
+
+@Composable
+private fun ErrorBody(message: String, onBack: () -> Unit) {
+  BackActionBody(onBack) {
+    Column(
+      Modifier.fillMaxSize().padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      ShapedIcon(
+        Icons.Default.Close,
+        shape = MaterialShapes.Cookie9Sided,
+        size = AppTheme.sizes.emptyStateIcon,
+        containerColor = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+      )
+      Text(
+        stringResource(R.string.history_detail_error_title),
+        style = MaterialTheme.typography.displaySmall,
+      )
+      Text(message, style = MaterialTheme.typography.bodyLarge)
+    }
+  }
+}
+
+/** A full-screen message with the full-width "Back" action at the bottom (DESIGN.md). */
+@Composable
+private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) {
+  Column(
+    Modifier.fillMaxSize()
+      .windowInsetsPadding(
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+      ),
+  ) {
+    Box(Modifier.weight(1f).fillMaxWidth()) { message() }
+    Button(
+      onClick = onBack,
+      modifier =
+        Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+          .fillMaxWidth()
+          .height(AppTheme.sizes.primaryAction),
+    ) {
+      Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(
+        stringResource(R.string.history_detail_back),
+        style = MaterialTheme.typography.titleMedium,
+      )
+    }
+  }
+}
+
+/** Height of the expanded title, measured before the date in the same app-bar column. */
+private class HeaderMetrics {
+  var titleHeight: Int = 0
+}
+
+/**
+ * M3's large bar keeps part of its title-bottom reservation below the date, clamped by the room
+ * left in the app bar. The public TwoRowsTopAppBar hardcodes that reservation to zero, so the
+ * expanded date reserves it in layout: 28 dp minus the date's descender, but never more than the
+ * free space in the bar. No draw offset and no font-scale threshold; the bar follows its content.
+ */
+private fun Modifier.headerTitle(metrics: HeaderMetrics): Modifier =
+  layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    metrics.titleHeight = placeable.height
+    layout(
+      placeable.width,
+      placeable.height,
+      alignmentLines = mapOf(LastBaseline to placeable[LastBaseline]),
+    ) {
+      placeable.placeRelative(0, 0)
+    }
+  }
+
+private fun Modifier.headerDate(metrics: HeaderMetrics): Modifier =
+  layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val baseline = placeable[LastBaseline]
+    val descender = if (baseline != AlignmentLine.Unspecified) placeable.height - baseline else 0
+    val reservation = AppTheme.spacing.l + AppTheme.spacing.m
+    val row =
+      TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight -
+        TopAppBarDefaults.LargeAppBarCollapsedHeight
+    val gap =
+      max(
+        0,
+        min(
+          reservation.roundToPx() - descender,
+          row.roundToPx() - metrics.titleHeight - placeable.height,
+        ),
+      )
+    layout(
+      placeable.width,
+      placeable.height + gap,
+      alignmentLines = mapOf(LastBaseline to baseline),
+    ) {
+      placeable.placeRelative(0, 0)
+    }
+  }
+
+@Composable
+private fun ContentBody(
+  state: HistoryDetailUiState.Content,
+  onBack: () -> Unit,
+  onDeleteClick: () -> Unit,
+) {
+  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  val headerMetrics = remember { HeaderMetrics() }
+  Column(Modifier.fillMaxSize()) {
+    TwoRowsTopAppBar(
+      // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
+      // would register two shared elements with the same key and never settle after the transition.
+      title = { expanded ->
+        Text(
+          state.title,
+          style = MaterialTheme.typography.headlineLarge,
+          modifier =
+            if (expanded) {
+              Modifier.headerTitle(headerMetrics).sharedTitle(historyTitleKey(state.id))
+            } else {
+              Modifier
+            },
+        )
+      },
+      subtitle = { expanded ->
+        Text(
+          cardDate.format(state.date),
+          style =
+            if (expanded) MaterialTheme.typography.titleMedium
+            else MaterialTheme.typography.labelMedium,
+          modifier = if (expanded) Modifier.headerDate(headerMetrics) else Modifier,
+        )
+      },
+      navigationIcon = {
+        IconButton(onBack) {
+          Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.history_detail_back),
+          )
+        }
+      },
+      actions = {
+        // Generated and in-progress workouts are sessions, not history rows (#372).
+        if (state.status == WorkoutStatus.Completed || state.status == WorkoutStatus.Cancelled) {
+          IconButton(onClick = onDeleteClick) {
+            Icon(
+              Icons.Outlined.Delete,
+              contentDescription = stringResource(R.string.history_detail_delete),
+            )
+          }
+        }
+      },
+      collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+      expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight,
+      colors =
+        TopAppBarDefaults.topAppBarColors(
+          containerColor = Color.Transparent,
+          scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+      scrollBehavior = scroll,
+    )
+    Column(
+      Modifier.weight(1f)
+        .fillMaxWidth()
+        .nestedScroll(scroll.nestedScrollConnection)
+        .verticalScroll(rememberScrollState())
+        .padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+    ) {
+      StatsHeader(state)
+      CoachNote(state.rationale)
+      state.checkin?.let { CheckinIsland(it) }
+      BlocksSection(state.blocks)
+      if (state.edits.isNotEmpty()) EditsIsland(state.edits)
+      if (state.effort != null || state.howItWent != null) {
+        FeedbackIsland(state.effort, state.howItWent)
+      }
+    }
+  }
+}
+
+@Composable
+private fun StatsHeader(state: HistoryDetailUiState.Content) {
+  HeroCard(Modifier.testTag(HISTORY_SUMMARY_CARD_TAG)) {
+    val (tone, icon) =
+      when (state.status) {
+        WorkoutStatus.Completed -> BadgeTone.Neutral to Icons.Default.Check
+        WorkoutStatus.InProgress -> BadgeTone.Tertiary to Icons.Default.PlayArrow
+        WorkoutStatus.Generated -> BadgeTone.Secondary to Icons.Default.DateRange
+        WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
+      }
+    StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
+    val minutes = state.durationMin
+    val sets =
+      state.blocks
+        .filter { it.kind == BlockKind.Strength }
+        .sumOf { block -> block.items.sumOf { it.sets.size } }
+    val tonnage = state.tonnageKg
+    StatTileRow(
+      buildList {
+        if (minutes != null) {
+          add(DosePart(minutes.toString(), stringResource(CoreR.string.dose_unit_minutes)))
+        }
+        add(DosePart(sets.toString(), pluralStringResource(CoreR.plurals.dose_unit_sets, sets)))
+        if (tonnage != null) {
+          add(DosePart(formatNumber(tonnage), stringResource(CoreR.string.dose_unit_kg)))
+        }
+      },
+      containerColor = MaterialTheme.colorScheme.surfaceBright,
+      contentColor = MaterialTheme.colorScheme.onSurface,
+    )
+  }
+}
+
+@Composable
+private fun CoachNote(rationale: String) {
+  Surface(
+    color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    shape = MaterialTheme.shapes.extraLarge,
+  ) {
+    Row(
+      Modifier.fillMaxWidth().padding(AppTheme.spacing.l),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+    ) {
+      ShapedIcon(
+        Icons.Default.Person,
+        shape = MaterialShapes.Cookie9Sided,
+        size = AppTheme.sizes.shapedIconLarge,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+      )
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Text(
+          stringResource(R.string.history_detail_why),
+          style = MaterialTheme.typography.titleMedium,
+        )
+        Text(rationale, style = MaterialTheme.typography.bodyLarge)
+      }
+    }
+  }
+}
+
+@Composable
+private fun CheckinIsland(checkin: CheckinUi) {
+  val areas = checkin.sore.map { stringResource(it.labelRes()) }
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.history_detail_checkin))
+    IslandGroup(null) {
+      row("minutes") {
+        IslandRow(
+          stringResource(R.string.history_detail_checkin_time),
+          headlineStyle = MaterialTheme.typography.titleMedium,
+          trailing = {
+            DoseChip(
+              DosePart(
+                checkin.minutes.toString(),
+                stringResource(CoreR.string.dose_unit_minutes),
+              ),
+            )
+          },
+        )
+      }
+      if (checkin.energy != null) {
+        row("energy") {
+          IslandRow(
+            stringResource(R.string.history_detail_energy),
+            headlineStyle = MaterialTheme.typography.titleMedium,
+            trailing = {
+              val description =
+                stringResource(
+                  R.string.history_detail_energy_description,
+                  checkin.energy,
+                  ENERGY_MAX,
+                )
+              DoseChip(
+                DosePart(
+                  checkin.energy.toString(),
+                  stringResource(R.string.history_detail_energy_of, ENERGY_MAX),
+                ),
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+              )
+            },
+          )
+        }
+      }
+      row("sore") {
+        IslandRow(
+          stringResource(R.string.history_detail_sore),
+          headlineStyle = MaterialTheme.typography.titleMedium,
+          supportingContent =
+            if (areas.isEmpty()) {
+              { Text(stringResource(R.string.history_detail_none)) }
+            } else {
+              {
+                FlowRow(
+                  horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                  verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                ) {
+                  areas.forEach { area ->
+                    Surface(
+                      color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                      contentColor = MaterialTheme.colorScheme.onSurface,
+                      shape = MaterialTheme.shapes.small,
+                    ) {
+                      Text(
+                        area,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier =
+                          Modifier.padding(
+                            horizontal = AppTheme.spacing.s,
+                            vertical = AppTheme.spacing.xs,
+                          ),
+                      )
+                    }
+                  }
+                }
+              }
+            },
+        )
+      }
+      if (checkin.note != null) {
+        row("note") {
+          IslandRow(
+            stringResource(R.string.history_detail_note),
+            headlineStyle = MaterialTheme.typography.titleMedium,
+            supporting = checkin.note,
+            supportingMaxLines = 2,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun BlocksSection(blocks: List<DetailBlockUi>) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.history_detail_blocks), count = blocks.size)
+    blocks.forEach { block ->
+      val timer = timerParts(block.format, block.timer)
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        BlockHeader(block)
+        IslandGroup(null) {
+          if (timer.isNotEmpty()) {
+            row("timer") {
+              DoseChipRow(timer, Modifier.padding(AppTheme.spacing.l))
+            }
+          }
+          // Names may repeat within a block, so rows are keyed by position.
+          block.items.forEachIndexed { index, item ->
+            row("item:$index") { ItemFactRow(item, block.metconResult != null) }
+          }
+          if (block.metconResult != null) {
+            row("result") {
+              val result = metconResultParts(block.metconResult)
+              IslandRow(
+                stringResource(R.string.history_detail_result),
+                headlineStyle = MaterialTheme.typography.titleMedium,
+                supportingContent = {
+                  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                    if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
+                    if (result.capped) {
+                      StatusBadge(
+                        stringResource(CoreR.string.metcon_result_capped_only),
+                        BadgeTone.Neutral,
+                      )
+                    }
+                  }
+                },
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun BlockHeader(block: DetailBlockUi) {
+  Row(
+    Modifier.padding(horizontal = AppTheme.spacing.xs).semantics(mergeDescendants = true) {
+      heading()
+    },
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge)
+    Column(Modifier.weight(1f)) {
+      Text(stringResource(block.kind.labelRes()), style = MaterialTheme.typography.titleLarge)
+      Text(
+        stringResource(block.format.labelRes()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    val rating = block.rating
+    if (rating != null) {
+      val ratingLabel = stringResource(rating.labelRes())
+      val description =
+        stringResource(
+          R.string.history_detail_rating_description,
+          stringResource(block.kind.labelRes()),
+          ratingLabel,
+        )
+      StatusBadge(
+        ratingLabel,
+        when (rating) {
+          BlockRating.Easy -> BadgeTone.Tertiary
+          BlockRating.Ok -> BadgeTone.Neutral
+          BlockRating.Hard -> BadgeTone.Secondary
+        },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+      )
+    }
+  }
+}
+
+/**
+ * A logged item is filled with `primaryContainer`, so all of its text uses `onPrimaryContainer`.
+ * Items of a metcon with a block result carry no set facts and are not marked "Not logged".
+ */
+@Composable
+private fun ItemFactRow(item: DetailItemUi, hasBlockResult: Boolean) {
+  val logged = item.sets.isNotEmpty()
+  val textColor =
+    if (logged) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.onSurface
+  val factColor =
+    if (logged) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+  // One accessible node per item, as a list item reads.
+  Row(
+    Modifier.fillMaxWidth()
+      .semantics(mergeDescendants = true) {}
+      .then(
+        if (logged) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier,
+      )
+      .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+      Text(item.name, style = MaterialTheme.typography.titleMedium, color = textColor)
+      Text(
+        stringResource(R.string.history_detail_plan),
+        style = MaterialTheme.typography.labelMedium,
+        color = textColor,
+      )
+      val plan = doseParts(item.item)
+      if (plan.isNotEmpty()) DoseChipRow(plan)
+      when {
+        logged ->
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            Text(
+              stringResource(R.string.history_detail_done),
+              style = MaterialTheme.typography.titleSmall,
+              color = factColor,
+            )
+            // One chip row per completed set, in setIndex order from the mapper.
+            item.sets.forEach { fact ->
+              DoseChipRow(setFactParts(fact.kg, fact.reps, fact.timeSec))
+            }
+          }
+        !hasBlockResult ->
+          Text(
+            stringResource(R.string.history_detail_not_logged),
+            style = MaterialTheme.typography.bodyMedium,
+            color = textColor,
+          )
+      }
+    }
+    if (logged) {
+      Icon(
+        Icons.Default.Check,
+        stringResource(R.string.history_detail_logged),
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+      )
+    }
+  }
+}
+
+@Composable
+private fun EditsIsland(edits: List<EditUi>) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.history_detail_edits), count = edits.size)
+    IslandGroup(null) {
+      edits.forEachIndexed { index, edit ->
+        row("edit:$index") {
+          Row(
+            Modifier.fillMaxWidth()
+              .padding(
+                horizontal = AppTheme.spacing.l,
+                vertical = AppTheme.spacing.m,
+              ),
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+          ) {
+            // Date and clock are separate lines: one combined string would squeeze the edit text.
+            Column {
+              Text(
+                editDate.format(edit.at),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+              )
+              Text(
+                editClock.format(edit.at),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+              )
+            }
+            TimelineAnchor()
+            Column(
+              Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            ) {
+              Text(
+                edit.sourceText(),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              if (edit.source == EditSource.AiFeedback && edit.feedbackText != null) {
+                Text(
+                  edit.feedbackText,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              edit.changes.forEach { EditChangeRow(it) }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** One edit part rendered with icons, names and dose chips instead of a pre-glued string. */
+@Composable
+private fun EditChangeRow(change: EditChangeUi) {
+  when (change) {
+    is EditChangeUi.ExerciseSwapped -> ExerciseSwapRow(change)
+    is EditChangeUi.DoseChanged ->
+      ChangeColumn(
+        change.exercise,
+        { ChangeDoseValue(dosePartFor(change.field, change.from), muted = true) },
+        { ChangeDoseValue(dosePartFor(change.field, change.to), muted = false) },
+      )
+    is EditChangeUi.LoadChanged ->
+      ChangeColumn(
+        change.exercise,
+        { ChangeDoseValue(loadPartFor(change.from), muted = true) },
+        { ChangeDoseValue(loadPartFor(change.to), muted = false) },
+      )
+    is EditChangeUi.ItemAdded ->
+      AddRemoveRow(
+        change.exercise,
+        Icons.Default.Add,
+        stringResource(R.string.history_detail_edit_exercise_added),
+      )
+    is EditChangeUi.ItemRemoved ->
+      AddRemoveRow(
+        change.exercise,
+        AppIcons.Remove,
+        stringResource(R.string.history_detail_edit_exercise_removed),
+      )
+    is EditChangeUi.ItemChanged ->
+      Text(
+        stringResource(R.string.history_detail_edit_exercise_changed, change.exercise),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    is EditChangeUi.BlockAdded ->
+      AddRemoveRow(
+        stringResource(change.kind.labelRes()),
+        Icons.Default.Add,
+        stringResource(R.string.history_detail_edit_block_added),
+      )
+    is EditChangeUi.BlockRemoved ->
+      AddRemoveRow(
+        stringResource(change.kind.labelRes()),
+        AppIcons.Remove,
+        stringResource(R.string.history_detail_edit_block_removed),
+      )
+    is EditChangeUi.BlockChanged ->
+      Text(
+        pluralStringResource(
+          R.plurals.history_detail_edit_block_changed,
+          change.block,
+          change.block,
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    EditChangeUi.PlanTextChanged ->
+      Text(
+        stringResource(R.string.history_detail_edit_plan_text_changed),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+  }
+}
+
+@Composable
+private fun ExerciseSwapRow(change: EditChangeUi.ExerciseSwapped) {
+  FlowRow(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+    itemVerticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      change.from,
+      style = MaterialTheme.typography.titleMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textDecoration = TextDecoration.LineThrough,
+    )
+    ChangeArrow(stringResource(R.string.history_detail_edit_replaced_with))
+    Text(
+      change.to,
+      style = MaterialTheme.typography.titleMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+  }
+}
+
+@Composable
+private fun ChangeColumn(
+  title: String,
+  before: @Composable () -> Unit,
+  after: @Composable () -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Text(
+      title,
+      style = MaterialTheme.typography.titleSmall,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+      itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+      before()
+      ChangeArrow(stringResource(R.string.history_detail_edit_changed_to))
+      after()
+    }
+  }
+}
+
+@Composable
+private fun ChangeArrow(description: String) {
+  Icon(
+    Icons.AutoMirrored.Filled.ArrowForward,
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+  )
+}
+
+/** Container and content colours of one dose value in an edit row. */
+internal data class DoseValueColors(val container: Color, val content: Color)
+
+/**
+ * The "was" value recedes into the island row (same surface, variant text); the "now" value gets a
+ * tonal chip with full on-surface text.
+ */
+internal fun ColorScheme.doseValueColors(muted: Boolean): DoseValueColors =
+  if (muted) {
+    DoseValueColors(container = surfaceContainer, content = onSurfaceVariant)
+  } else {
+    DoseValueColors(container = surfaceContainerHighest, content = onSurface)
+  }
+
+@Composable
+private fun ChangeDoseValue(part: DosePart?, muted: Boolean) {
+  val (container, content) = MaterialTheme.colorScheme.doseValueColors(muted)
+  if (part == null) {
+    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
+      Text(
+        stringResource(R.string.history_detail_none),
+        style = MaterialTheme.typography.labelLarge,
+        modifier =
+          Modifier.padding(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
+      )
+    }
+  } else {
+    DoseChip(part, containerColor = container, contentColor = content)
+  }
+}
+
+@Composable
+private fun AddRemoveRow(name: String, icon: ImageVector, description: String) {
+  Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(icon, description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      name,
+      style = MaterialTheme.typography.titleSmall,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 2,
+    )
+  }
+}
+
+@Composable
+private fun dosePartFor(field: DoseField, value: Int?): DosePart? {
+  if (value == null) return null
+  val item =
+    when (field) {
+      DoseField.Sets -> doseItem(sets = value)
+      DoseField.Reps -> doseItem(reps = value)
+      DoseField.TimeSec -> doseItem(timeSec = value)
+      DoseField.DistanceM -> doseItem(distanceM = value)
+      DoseField.Calories -> doseItem(calories = value)
+      DoseField.RestSec -> doseItem(restSec = value)
+    }
+  return doseParts(item).single()
+}
+
+@Composable
+private fun loadPartFor(value: Load?): DosePart? = value?.let {
+  doseParts(doseItem(load = it)).firstOrNull()
+}
+
+private fun doseItem(
+  sets: Int? = null,
+  reps: Int? = null,
+  timeSec: Int? = null,
+  distanceM: Int? = null,
+  calories: Int? = null,
+  restSec: Int? = null,
+  load: Load? = null,
+): Item =
+  Item(
+    exerciseId = null,
+    newExercise = null,
+    sets = sets,
+    reps = reps,
+    timeSec = timeSec,
+    distanceM = distanceM,
+    calories = calories,
+    load = load,
+    restSec = restSec,
+    note = null,
+  )
+
+@Composable
+private fun TimelineAnchor() {
+  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(
+      Modifier.height(AppTheme.spacing.s)
+        .width(AppTheme.spacing.xxs)
+        .background(
+          MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+    )
+    ShapedIcon(
+      Icons.Default.Edit,
+      shape = MaterialShapes.Cookie9Sided,
+      size = AppTheme.sizes.shapedIcon,
+      containerColor = MaterialTheme.colorScheme.secondaryContainer,
+      contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+  }
+}
+
+/** Source label only; the coach feedback is a separate text node beside it. */
+@Composable
+private fun EditUi.sourceText(): String =
+  if (source == EditSource.Manual) {
+    stringResource(R.string.history_detail_edit_manual)
+  } else {
+    stringResource(R.string.history_detail_edit_coach)
+  }
+
+@Composable
+private fun FeedbackIsland(effort: Int?, howItWent: String?) {
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(stringResource(R.string.history_detail_feedback))
+    IslandGroup(null) {
+      if (effort != null) {
+        row("effort") {
+          val description =
+            stringResource(R.string.history_detail_effort_description, effort, EFFORT_MAX)
+          IslandRow(
+            stringResource(R.string.history_detail_effort),
+            headlineStyle = MaterialTheme.typography.titleMedium,
+            trailing = {
+              DoseChip(
+                DosePart(
+                  effort.toString(),
+                  stringResource(R.string.history_detail_effort_of, EFFORT_MAX),
+                ),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+              )
+            },
+          )
+        }
+      }
+      if (howItWent != null) {
+        row("how") {
+          IslandRow(
+            stringResource(R.string.history_detail_how_it_went),
+            headlineStyle = MaterialTheme.typography.titleMedium,
+            supporting = howItWent,
+            supportingMaxLines = Int.MAX_VALUE,
+          )
+        }
+      }
+    }
+  }
+}
+
+@StringRes
+private fun WorkoutStatus.labelRes(): Int =
+  when (this) {
+    WorkoutStatus.Generated -> R.string.history_status_generated
+    WorkoutStatus.InProgress -> R.string.history_status_in_progress
+    WorkoutStatus.Completed -> R.string.history_status_completed
+    WorkoutStatus.Cancelled -> R.string.history_status_cancelled
+  }
+
+@StringRes
+private fun BlockRating.labelRes(): Int =
+  when (this) {
+    BlockRating.Easy -> R.string.history_detail_rating_easy
+    BlockRating.Ok -> R.string.history_detail_rating_ok
+    BlockRating.Hard -> R.string.history_detail_rating_hard
+  }
+
+/** Synthetic card for the standalone host, previews and screenshots. */
+internal val sampleDetailContent =
+  HistoryDetailUiState.Content(
+    id = "dec-28",
+    title = SAMPLE_DETAIL_TITLE,
+    date = LocalDate.of(2026, 12, 28),
+    status = WorkoutStatus.Completed,
+    durationMin = 54,
+    tonnageKg = 830.0,
+    rationale = "Push and pull in balance, with a short interval finisher before stretching.",
+    checkin = CheckinUi(60, 3, listOf(BodyArea.Shoulders), "Rack was busy"),
+    blocks =
+      listOf(
+        DetailBlockUi(
+          BlockKind.Strength,
+          BlockFormat.Sets,
+          TimerSpec(null, null, null, null, null, null),
+          listOf(
+            DetailItemUi(
+              "Back squat",
+              planItem("squat", 5, 5),
+              listOf(
+                SetFact(60.0, 5, null),
+                SetFact(60.0, 5, null),
+                SetFact(57.5, 4, null),
+              ),
+            ),
+            DetailItemUi("Push-up", planItem("pushup"), emptyList()),
+          ),
+          null,
+          BlockRating.Hard,
+          true,
+        ),
+        DetailBlockUi(
+          BlockKind.Metcon,
+          BlockFormat.Intervals,
+          TimerSpec(null, null, null, 40, 20, 8),
+          listOf(DetailItemUi("Burpee", planItem("burpee", null, null), emptyList())),
+          MetconResult(1, 8, 96, null, cappedOut = false),
+          BlockRating.Ok,
+          true,
+        ),
+      ),
+    edits =
+      listOf(
+        EditUi(
+          LocalDateTime.of(2026, 12, 28, 9, 12),
+          EditSource.Manual,
+          null,
+          listOf(
+            EditChangeUi.ExerciseSwapped("Bench press", "Push-up"),
+            EditChangeUi.DoseChanged("Push-up", DoseField.Sets, 3, 2),
+          ),
+        ),
+        EditUi(
+          LocalDateTime.of(2026, 12, 28, 9, 20),
+          EditSource.AiFeedback,
+          "Shoulder hurts",
+          listOf(EditChangeUi.ItemRemoved("Overhead press")),
+        ),
+      ),
+    effort = 7,
+    howItWent = "Heavy squats, finisher felt fast.",
+  )
+
+internal fun cancelledDetailContent(): HistoryDetailUiState.Content =
+  sampleDetailContent.copy(
+    status = WorkoutStatus.Cancelled,
+    durationMin = null,
+    tonnageKg = null,
+    checkin = null,
+    blocks =
+      sampleDetailContent.blocks.map {
+        it.copy(
+          items = it.items.map { item -> item.copy(sets = emptyList()) },
+          metconResult = null,
+          rating = null,
+        )
+      },
+    edits = emptyList(),
+    effort = null,
+    howItWent = null,
+  )
+
+private fun planItem(id: String, sets: Int? = 3, reps: Int? = 8): Item =
+  Item(id, null, sets, reps, null, null, null, null, null, null)
+
+@Preview(name = "History detail, completed, light")
+@Composable
+private fun DetailLightPreview() {
+  AppTheme { Surface { HistoryDetailScreen(sampleDetailContent, {}) } }
+}
+
+@Preview(name = "History detail, completed, dark")
+@Composable
+private fun DetailDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+    Surface { HistoryDetailScreen(sampleDetailContent, {}) }
+  }
+}
+
+@Preview(name = "History detail, cancelled")
+@Composable
+private fun DetailCancelledPreview() {
+  AppTheme { Surface { HistoryDetailScreen(cancelledDetailContent(), {}) } }
+}
+
+@Preview(name = "History detail, delete confirmation, light")
+@Composable
+private fun DetailDeleteLightPreview() {
+  AppTheme {
+    Surface {
+      HistoryDetailScreen(
+        sampleDetailContent.copy(deleteConfirmation = true),
+        {},
+        onDeleteClick = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "History detail, delete confirmation, dark")
+@Composable
+private fun DetailDeleteDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+    Surface {
+      HistoryDetailScreen(
+        sampleDetailContent.copy(deleteConfirmation = true),
+        {},
+        onDeleteClick = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "History detail, delete failed")
+@Composable
+private fun DetailDeleteErrorPreview() {
+  AppTheme {
+    Surface {
+      HistoryDetailScreen(
+        sampleDetailContent.copy(deleteConfirmation = true, deleteError = true),
+        {},
+        onDeleteClick = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "History detail, loading")
+@Composable
+private fun DetailLoadingPreview() {
+  AppTheme { Surface { HistoryDetailScreen(HistoryDetailUiState.Loading, {}) } }
+}
+
+@Preview(name = "History detail, not found")
+@Composable
+private fun DetailNotFoundPreview() {
+  AppTheme { Surface { HistoryDetailScreen(HistoryDetailUiState.NotFound, {}) } }
+}
+
+@Preview(name = "History detail, error")
+@Composable
+private fun DetailErrorPreview() {
+  AppTheme {
+    Surface {
+      HistoryDetailScreen(
+        HistoryDetailUiState.Error(stringResource(R.string.history_detail_error_body)),
+        {},
+      )
+    }
+  }
+}

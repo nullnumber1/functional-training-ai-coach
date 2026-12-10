@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="history_detail_back">Back</string>
+  <string name="history_detail_not_found_title">Workout not found</string>
+  <string name="history_detail_not_found_body">This workout is no longer available</string>
+  <string name="history_detail_error_title">Could not load workout</string>
+  <string name="history_detail_error_body">Something went wrong. Please try again.</string>
+
+  <string name="history_detail_delete">Delete workout</string>
+  <string name="history_detail_delete_title">Delete this workout?</string>
+  <string name="history_detail_delete_body">The workout and its logged results will be removed from history and from what the coach sees. This can\'t be undone.</string>
+  <string name="history_detail_delete_confirm">Delete</string>
+  <string name="history_detail_delete_cancel">Cancel</string>
+  <string name="history_detail_delete_error">Couldn\'t delete the workout. Try again.</string>
+
+  <string name="history_detail_why">Why this workout</string>
+  <string name="history_detail_checkin">Check-in</string>
+  <string name="history_detail_checkin_time">Time</string>
+  <string name="history_detail_energy">Energy</string>
+  <string name="history_detail_energy_of">of %1$d</string>
+  <string name="history_detail_energy_description">Energy %1$d of %2$d</string>
+  <string name="history_detail_sore">Sore</string>
+  <string name="history_detail_none">None</string>
+  <string name="history_detail_note">Note</string>
+
+  <string name="history_detail_blocks">Blocks</string>
+  <string name="history_detail_plan">Plan</string>
+  <string name="history_detail_done">Done</string>
+  <string name="history_detail_not_logged">Not logged</string>
+  <string name="history_detail_logged">Logged</string>
+  <string name="history_detail_result">Result</string>
+  <string name="history_detail_rating_easy">Easy</string>
+  <string name="history_detail_rating_ok">OK</string>
+  <string name="history_detail_rating_hard">Hard</string>
+  <string name="history_detail_rating_description">%1$s block: %2$s</string>
+
+  <string name="history_detail_edits">Edits</string>
+  <string name="history_detail_edit_manual">Manual</string>
+  <string name="history_detail_edit_coach">Coach</string>
+  <string name="history_detail_edit_replaced_with">Replaced with</string>
+  <string name="history_detail_edit_changed_to">Changed to</string>
+  <string name="history_detail_edit_exercise_changed">%1$s changed</string>
+  <string name="history_detail_edit_exercise_added">Exercise added</string>
+  <string name="history_detail_edit_exercise_removed">Exercise removed</string>
+  <string name="history_detail_edit_block_added">Block added</string>
+  <string name="history_detail_edit_block_removed">Block removed</string>
+  <string name="history_detail_edit_plan_text_changed">Plan text changed</string>
+  <plurals name="history_detail_edit_block_changed">
+    <item quantity="one">Block %1$d changed</item>
+    <item quantity="other">Block %1$d changed</item>
+  </plurals>
+
+  <string name="history_detail_feedback">Feedback</string>
+  <string name="history_detail_effort">Effort</string>
+  <string name="history_detail_effort_of">of %1$d</string>
+  <string name="history_detail_effort_description">Effort %1$d of %2$d</string>
+  <string name="history_detail_how_it_went">How it went</string>
+</resources>

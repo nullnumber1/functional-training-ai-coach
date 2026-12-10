@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="settings_sheet_save">Save</string>
+  <string name="settings_sheet_clear">Clear</string>
+  <string name="settings_sheet_decrease">Decrease %1$s</string>
+  <string name="settings_sheet_increase">Increase %1$s</string>
+  <string name="settings_sheet_api_key_title">API key</string>
+  <string name="settings_sheet_api_key_label">API key</string>
+  <string name="settings_sheet_api_key_stored">Stored in Android Keystore. Not included in exports or backups.</string>
+  <string name="settings_sheet_api_key_show">Show API key</string>
+  <string name="settings_sheet_api_key_hide">Hide API key</string>
+  <string name="settings_sheet_token_budget_title">Context token budget</string>
+  <string name="settings_sheet_token_budget">Token budget</string>
+  <plurals name="settings_sheet_tokens">
+    <item quantity="one">token</item>
+    <item quantity="other">tokens</item>
+  </plurals>
+  <string name="settings_sheet_token_budget_hint">Older workouts are dropped first when the context is too long.</string>
+  <string name="settings_sheet_seed_title">Seed</string>
+  <string name="settings_sheet_seed_label">About you</string>
+  <string name="settings_sheet_dictation_no_microphone">No microphone access</string>
+  <string name="settings_sheet_dictation_no_speech">No speech recognized</string>
+  <string name="settings_sheet_dictation_recognition_failed">Couldn\'t recognize speech</string>
+  <string name="settings_sheet_dictation_download_failed">Couldn\'t download the speech model</string>
+  <string name="settings_sheet_dictation_retry">Retry</string>
+  <string name="settings_sheet_model_download_progress">Downloading model %1$d of %2$d MB</string>
+  <string name="settings_sheet_equipment_title">Gym equipment</string>
+  <string name="settings_sheet_base_url_error_empty">Enter a base URL</string>
+  <string name="settings_sheet_base_url_error_https">Use an https:// address</string>
+  <string name="settings_sheet_base_url_error_malformed">Enter a valid address with a host</string>
+</resources>

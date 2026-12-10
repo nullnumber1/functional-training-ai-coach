@@ -1,0 +1,2413 @@
+{
+  "categories": [
+    "equipment",
+    "grip",
+    "position",
+    "movement",
+    "body_part",
+    "modifier",
+    "function_word"
+  ],
+  "abbreviations": [
+    {
+      "term": "V",
+      "forms": [
+        "V"
+      ],
+      "source": "kfu-k-2018",
+      "note": "Общепринятое обозначение V-образной формы рукояти (в КФУ-К также V-складка)"
+    }
+  ],
+  "terms": [
+    {
+      "term": "штанга",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "штанга",
+        "штанги",
+        "штангой",
+        "штангу"
+      ]
+    },
+    {
+      "term": "гриф",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "гриф",
+        "грифа",
+        "грифом"
+      ]
+    },
+    {
+      "term": "диск",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "диск",
+        "диска",
+        "дисками",
+        "дисков",
+        "диском"
+      ]
+    },
+    {
+      "term": "гантель",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "гантелей",
+        "гантели",
+        "гантель",
+        "гантелью",
+        "гантелями"
+      ]
+    },
+    {
+      "term": "гиря",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "гирей",
+        "гири",
+        "гирь",
+        "гирю",
+        "гиря",
+        "гирями"
+      ]
+    },
+    {
+      "term": "набивной мяч",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "набивного",
+        "набивным"
+      ]
+    },
+    {
+      "term": "мяч",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "мяч",
+        "мяча",
+        "мячом"
+      ]
+    },
+    {
+      "term": "отягощение",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "отягощение",
+        "отягощением",
+        "отягощения"
+      ]
+    },
+    {
+      "term": "блок",
+      "category": "equipment",
+      "source": "wp-pullover",
+      "forms": [
+        "блок",
+        "блока",
+        "блоков",
+        "блоком"
+      ]
+    },
+    {
+      "term": "кроссовер",
+      "category": "equipment",
+      "source": "wp-pullover",
+      "forms": [
+        "кроссовер",
+        "кроссовере"
+      ]
+    },
+    {
+      "term": "рукоять",
+      "category": "equipment",
+      "source": "wp-pullover",
+      "forms": [
+        "рукоятей",
+        "рукояти",
+        "рукоять",
+        "рукоятью"
+      ]
+    },
+    {
+      "term": "канатная рукоять",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "канатной"
+      ]
+    },
+    {
+      "term": "жгут",
+      "category": "equipment",
+      "source": "wp-pullover",
+      "forms": [
+        "жгут",
+        "жгута",
+        "жгутами",
+        "жгутах",
+        "жгутом"
+      ]
+    },
+    {
+      "term": "резиновый",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "резинового",
+        "резиновым",
+        "резиновыми"
+      ]
+    },
+    {
+      "term": "лента",
+      "category": "equipment",
+      "source": "wp-sit-up",
+      "forms": [
+        "лента",
+        "лентой"
+      ]
+    },
+    {
+      "term": "скамья",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "скамье",
+        "скамьи",
+        "скамью",
+        "скамья"
+      ]
+    },
+    {
+      "term": "скамья Скотта",
+      "category": "equipment",
+      "source": "wp-bicep-curl",
+      "forms": [
+        "скотта"
+      ]
+    },
+    {
+      "term": "тумба",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "тумба",
+        "тумбу"
+      ]
+    },
+    {
+      "term": "перекладина",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "перекладина",
+        "перекладине"
+      ]
+    },
+    {
+      "term": "кольца",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "кольца",
+        "кольцах"
+      ]
+    },
+    {
+      "term": "петля",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "петле",
+        "петля",
+        "петлях"
+      ]
+    },
+    {
+      "term": "тренажёр",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "тренажёр",
+        "тренажёре"
+      ]
+    },
+    {
+      "term": "лыжный тренажёр",
+      "category": "equipment",
+      "source": "gto-2025",
+      "forms": [
+        "лыжном"
+      ]
+    },
+    {
+      "term": "дорожка",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "дорожка",
+        "дорожке"
+      ]
+    },
+    {
+      "term": "плинт",
+      "category": "equipment",
+      "source": "wp-deadlift",
+      "forms": [
+        "плинт",
+        "плинтов"
+      ]
+    },
+    {
+      "term": "ограничитель",
+      "category": "equipment",
+      "source": "wp-bench-press",
+      "forms": [
+        "ограничителей"
+      ]
+    },
+    {
+      "term": "подставка",
+      "category": "equipment",
+      "source": "kfu-a-2018",
+      "forms": [
+        "подставке",
+        "подставки"
+      ]
+    },
+    {
+      "term": "подвес",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "подвеса",
+        "подвесом"
+      ]
+    },
+    {
+      "term": "стена",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "стена",
+        "стену",
+        "стены"
+      ]
+    },
+    {
+      "term": "пол",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "пол",
+        "пола",
+        "полу"
+      ]
+    },
+    {
+      "term": "опора",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "опора",
+        "опоре",
+        "опорой",
+        "опоры"
+      ]
+    },
+    {
+      "term": "возвышение",
+      "category": "equipment",
+      "source": "wp-push-up",
+      "forms": [
+        "возвышении",
+        "возвышения"
+      ]
+    },
+    {
+      "term": "спинка",
+      "category": "equipment",
+      "source": "wp-squat",
+      "forms": [
+        "спинку"
+      ]
+    },
+    {
+      "term": "препятствие",
+      "category": "equipment",
+      "source": "gto-2025",
+      "forms": [
+        "препятствия"
+      ]
+    },
+    {
+      "term": "отметка",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "отметке"
+      ]
+    },
+    {
+      "term": "V-образная рукоять",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "v-образной"
+      ]
+    },
+    {
+      "term": "хват",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "хват",
+        "хватом"
+      ]
+    },
+    {
+      "term": "прямой хват",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "прямой",
+        "прямым",
+        "прямыми",
+        "прямых"
+      ]
+    },
+    {
+      "term": "обратный хват",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "обратно",
+        "обратные",
+        "обратным"
+      ]
+    },
+    {
+      "term": "нейтральный хват",
+      "category": "grip",
+      "source": "wp-pullover",
+      "forms": [
+        "нейтральным"
+      ]
+    },
+    {
+      "term": "разнохват",
+      "category": "grip",
+      "source": "wp-deadlift",
+      "forms": [
+        "разнохватом"
+      ]
+    },
+    {
+      "term": "узкий хват",
+      "category": "grip",
+      "source": "wp-bench-press",
+      "forms": [
+        "узкие",
+        "узкий",
+        "узким",
+        "узкой"
+      ]
+    },
+    {
+      "term": "средний хват",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "средней",
+        "средним"
+      ]
+    },
+    {
+      "term": "широкий хват",
+      "category": "grip",
+      "source": "wp-bench-press",
+      "forms": [
+        "широкие",
+        "широкий",
+        "широким",
+        "широко",
+        "широкой"
+      ]
+    },
+    {
+      "term": "рывок (рывковый хват)",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "рывковая",
+        "рывковым",
+        "рывком"
+      ]
+    },
+    {
+      "term": "сверху",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "сверху"
+      ]
+    },
+    {
+      "term": "снизу",
+      "category": "grip",
+      "source": "wp-bicep-curl",
+      "forms": [
+        "снизу"
+      ]
+    },
+    {
+      "term": "захват",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "захватом"
+      ]
+    },
+    {
+      "term": "открытая ладонь",
+      "category": "grip",
+      "source": "fm-2019",
+      "forms": [
+        "открытой",
+        "открытом"
+      ]
+    },
+    {
+      "term": "стоя",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "стоя"
+      ]
+    },
+    {
+      "term": "сидя",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "сидя"
+      ]
+    },
+    {
+      "term": "лёжа",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "лёжа"
+      ]
+    },
+    {
+      "term": "вис",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "вис",
+        "виса",
+        "висе"
+      ]
+    },
+    {
+      "term": "упор",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "упор",
+        "упора",
+        "упоре",
+        "упором"
+      ]
+    },
+    {
+      "term": "наклон",
+      "category": "position",
+      "source": "wp-bench-press",
+      "forms": [
+        "наклон",
+        "наклонами",
+        "наклоне",
+        "наклоном",
+        "наклоны"
+      ]
+    },
+    {
+      "term": "наклонная скамья",
+      "category": "position",
+      "source": "wp-bench-press",
+      "forms": [
+        "наклонной"
+      ]
+    },
+    {
+      "term": "горизонтальная скамья",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "горизонтальной",
+        "горизонтальные"
+      ]
+    },
+    {
+      "term": "вертикальный",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "вертикальные"
+      ]
+    },
+    {
+      "term": "положение",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "положения"
+      ]
+    },
+    {
+      "term": "стойка",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "стойке",
+        "стойки",
+        "стойку"
+      ]
+    },
+    {
+      "term": "сед",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "сед"
+      ]
+    },
+    {
+      "term": "подсед",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "подсед",
+        "подседа",
+        "подседом"
+      ]
+    },
+    {
+      "term": "полуподсед",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "полуподсед"
+      ]
+    },
+    {
+      "term": "планка",
+      "category": "position",
+      "source": "wp-plank",
+      "forms": [
+        "планка",
+        "планки",
+        "планку"
+      ]
+    },
+    {
+      "term": "боком",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "боковая",
+        "боковой",
+        "боковую",
+        "боковые",
+        "боком",
+        "боку"
+      ]
+    },
+    {
+      "term": "сбоку",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "сбоку"
+      ]
+    },
+    {
+      "term": "сзади",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "сзади"
+      ]
+    },
+    {
+      "term": "вверх",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "вверх"
+      ]
+    },
+    {
+      "term": "вниз",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "вниз"
+      ]
+    },
+    {
+      "term": "вперёд",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "вперёд"
+      ]
+    },
+    {
+      "term": "назад",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "назад"
+      ]
+    },
+    {
+      "term": "наружу",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "наружное",
+        "наружной",
+        "наружу"
+      ]
+    },
+    {
+      "term": "внутренний",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "внутреннее",
+        "внутренней"
+      ]
+    },
+    {
+      "term": "верхний",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "верхнего",
+        "верхней",
+        "верхним",
+        "верхних"
+      ]
+    },
+    {
+      "term": "нижний",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "нижнего",
+        "нижней",
+        "нижним",
+        "нижних"
+      ]
+    },
+    {
+      "term": "низкий",
+      "category": "position",
+      "source": "gto-2025",
+      "forms": [
+        "низкого",
+        "низкой"
+      ]
+    },
+    {
+      "term": "высокий",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "высоким",
+        "высокой",
+        "высокую"
+      ]
+    },
+    {
+      "term": "передний",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "передней",
+        "передних"
+      ]
+    },
+    {
+      "term": "задний",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "задней",
+        "задние"
+      ]
+    },
+    {
+      "term": "ниже",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "ниже"
+      ]
+    },
+    {
+      "term": "угол",
+      "category": "position",
+      "source": "wp-deadlift",
+      "forms": [
+        "углом"
+      ]
+    },
+    {
+      "term": "край",
+      "category": "position",
+      "source": "kfu-a-2018",
+      "forms": [
+        "краю"
+      ]
+    },
+    {
+      "term": "место",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "места",
+        "месте"
+      ]
+    },
+    {
+      "term": "диагональ",
+      "category": "position",
+      "source": "gto-2025",
+      "forms": [
+        "диагонали"
+      ]
+    },
+    {
+      "term": "сторона",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "сторону",
+        "стороны"
+      ]
+    },
+    {
+      "term": "точка",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "точке"
+      ]
+    },
+    {
+      "term": "дно",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "дном"
+      ]
+    },
+    {
+      "term": "конец",
+      "category": "position",
+      "source": "fm-2019",
+      "forms": [
+        "конца",
+        "концом"
+      ]
+    },
+    {
+      "term": "круг",
+      "category": "position",
+      "source": "gto-2025",
+      "forms": [
+        "круговая",
+        "круговые",
+        "кругу"
+      ]
+    },
+    {
+      "term": "крест-накрест",
+      "category": "position",
+      "source": "wp-sit-up",
+      "forms": [
+        "крест-накрест"
+      ]
+    },
+    {
+      "term": "постановка",
+      "category": "position",
+      "source": "wp-deadlift",
+      "forms": [
+        "постановки",
+        "постановкой"
+      ]
+    },
+    {
+      "term": "жим",
+      "category": "movement",
+      "source": "wp-bench-press",
+      "forms": [
+        "жим",
+        "жимом"
+      ]
+    },
+    {
+      "term": "французский жим",
+      "category": "movement",
+      "source": "wp-pullover",
+      "forms": [
+        "французский"
+      ]
+    },
+    {
+      "term": "тяга",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "тяга",
+        "тяги",
+        "тягой"
+      ]
+    },
+    {
+      "term": "становая тяга",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "становая"
+      ]
+    },
+    {
+      "term": "румынская тяга",
+      "category": "movement",
+      "source": "wp-deadlift",
+      "forms": [
+        "румынская"
+      ]
+    },
+    {
+      "term": "мёртвая тяга",
+      "category": "movement",
+      "source": "wp-deadlift",
+      "forms": [
+        "мёртвая"
+      ]
+    },
+    {
+      "term": "тяга сумо",
+      "category": "movement",
+      "source": "wp-deadlift",
+      "forms": [
+        "сумо"
+      ]
+    },
+    {
+      "term": "приседания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "приседания"
+      ]
+    },
+    {
+      "term": "присед",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "присед",
+        "приседа"
+      ]
+    },
+    {
+      "term": "выпады",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "выпад",
+        "выпада",
+        "выпаде",
+        "выпады"
+      ]
+    },
+    {
+      "term": "отжимания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "отжимания"
+      ]
+    },
+    {
+      "term": "подтягивания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "подтягивание",
+        "подтягиванием",
+        "подтягивания"
+      ]
+    },
+    {
+      "term": "сгибания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "сгибание",
+        "сгибанием",
+        "сгибания"
+      ]
+    },
+    {
+      "term": "разгибания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "разгибание",
+        "разгибания"
+      ]
+    },
+    {
+      "term": "разведение",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "разведение",
+        "разведением",
+        "разведения",
+        "разведёнными"
+      ]
+    },
+    {
+      "term": "сведение",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "сведение",
+        "сведением",
+        "сведения"
+      ]
+    },
+    {
+      "term": "подъём",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "подъём",
+        "подъёмом",
+        "подъёмы"
+      ]
+    },
+    {
+      "term": "опускание",
+      "category": "movement",
+      "source": "gto-2025",
+      "forms": [
+        "опускание",
+        "опусканием",
+        "опускания"
+      ]
+    },
+    {
+      "term": "отведение",
+      "category": "movement",
+      "source": "kfu-a-2018",
+      "forms": [
+        "отведение",
+        "отведением"
+      ]
+    },
+    {
+      "term": "приведение",
+      "category": "movement",
+      "source": "wp-plank",
+      "forms": [
+        "приведение"
+      ]
+    },
+    {
+      "term": "махи",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "махи"
+      ]
+    },
+    {
+      "term": "скручивания",
+      "category": "movement",
+      "source": "wp-sit-up",
+      "forms": [
+        "скручивание",
+        "скручивании",
+        "скручивания"
+      ]
+    },
+    {
+      "term": "повороты",
+      "category": "movement",
+      "source": "kfu-a-2018",
+      "forms": [
+        "поворот",
+        "поворотом",
+        "повороты"
+      ]
+    },
+    {
+      "term": "разворот",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "разворотом"
+      ]
+    },
+    {
+      "term": "вращение",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "вращение",
+        "вращения"
+      ]
+    },
+    {
+      "term": "рывок",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "рывок"
+      ]
+    },
+    {
+      "term": "толчок",
+      "category": "movement",
+      "source": "gto-2025",
+      "forms": [
+        "толчка",
+        "толчки",
+        "толчковый",
+        "толчок"
+      ]
+    },
+    {
+      "term": "швунг",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "швунг"
+      ]
+    },
+    {
+      "term": "взятие",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "взятии",
+        "взятия"
+      ]
+    },
+    {
+      "term": "пуловер",
+      "category": "movement",
+      "source": "wp-pullover",
+      "forms": [
+        "пуловер"
+      ]
+    },
+    {
+      "term": "шраги",
+      "category": "movement",
+      "source": "wp-shrug",
+      "forms": [
+        "шраги"
+      ]
+    },
+    {
+      "term": "берпи",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "берпи"
+      ]
+    },
+    {
+      "term": "мостик",
+      "category": "movement",
+      "source": "kfu-a-2018",
+      "forms": [
+        "мостик"
+      ]
+    },
+    {
+      "term": "растяжка",
+      "category": "movement",
+      "source": "wp-chest-fly",
+      "forms": [
+        "растяжка",
+        "растяжки"
+      ]
+    },
+    {
+      "term": "прыжки",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "прыжки",
+        "прыжок"
+      ]
+    },
+    {
+      "term": "выпрыгивания",
+      "category": "movement",
+      "source": "kfu-k-2018",
+      "forms": [
+        "выпрыгивание",
+        "выпрыгивания"
+      ]
+    },
+    {
+      "term": "запрыгивания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "запрыгивание",
+        "запрыгивания"
+      ]
+    },
+    {
+      "term": "перепрыгивания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "перепрыгиванием",
+        "перепрыгивания"
+      ]
+    },
+    {
+      "term": "зашагивания",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "зашагивания"
+      ]
+    },
+    {
+      "term": "бросок",
+      "category": "movement",
+      "source": "kfu-k-2018",
+      "forms": [
+        "бросок"
+      ]
+    },
+    {
+      "term": "передача",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "передача",
+        "передачей"
+      ]
+    },
+    {
+      "term": "бег",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "бег",
+        "беге",
+        "беговое"
+      ]
+    },
+    {
+      "term": "ходьба",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "ходьба"
+      ]
+    },
+    {
+      "term": "шаг",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "шагами",
+        "шагом"
+      ]
+    },
+    {
+      "term": "ускорение",
+      "category": "movement",
+      "source": "wp-chest-fly",
+      "forms": [
+        "ускорение",
+        "ускорением"
+      ]
+    },
+    {
+      "term": "старт",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "старта",
+        "стартовое"
+      ]
+    },
+    {
+      "term": "удержание",
+      "category": "movement",
+      "source": "wp-bicep-curl",
+      "forms": [
+        "удержание"
+      ]
+    },
+    {
+      "term": "касание",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "касание",
+        "касанием",
+        "касания"
+      ]
+    },
+    {
+      "term": "перемещение",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "перемещение",
+        "перемещением"
+      ]
+    },
+    {
+      "term": "переход",
+      "category": "movement",
+      "source": "wp-squat",
+      "forms": [
+        "переходом"
+      ]
+    },
+    {
+      "term": "выход",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "выход",
+        "выходом"
+      ]
+    },
+    {
+      "term": "уход",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "уход"
+      ]
+    },
+    {
+      "term": "вывод",
+      "category": "movement",
+      "source": "wp-lunge",
+      "forms": [
+        "вывод"
+      ]
+    },
+    {
+      "term": "выпрямление",
+      "category": "movement",
+      "source": "kfu-k-2018",
+      "forms": [
+        "выпрямлением"
+      ]
+    },
+    {
+      "term": "вытягивание",
+      "category": "movement",
+      "source": "wp-sit-up",
+      "forms": [
+        "вытягивание",
+        "вытянутыми",
+        "вытянутых"
+      ]
+    },
+    {
+      "term": "втягивание",
+      "category": "movement",
+      "source": "wp-deadlift",
+      "forms": [
+        "втягивание"
+      ]
+    },
+    {
+      "term": "сжатие",
+      "category": "movement",
+      "source": "gto-2025",
+      "forms": [
+        "сжатие"
+      ]
+    },
+    {
+      "term": "прогиб",
+      "category": "movement",
+      "source": "wp-deadlift",
+      "forms": [
+        "прогибом"
+      ]
+    },
+    {
+      "term": "округление",
+      "category": "movement",
+      "source": "wp-chest-fly",
+      "forms": [
+        "округлением"
+      ]
+    },
+    {
+      "term": "отклонение",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "отклонением"
+      ]
+    },
+    {
+      "term": "смещение",
+      "category": "movement",
+      "source": "wp-deadlift",
+      "forms": [
+        "смещением"
+      ]
+    },
+    {
+      "term": "отталкивание",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "отталкиванием"
+      ]
+    },
+    {
+      "term": "возврат",
+      "category": "movement",
+      "source": "gto-2025",
+      "forms": [
+        "возвратом"
+      ]
+    },
+    {
+      "term": "смена",
+      "category": "movement",
+      "source": "wp-lunge",
+      "forms": [
+        "сменой"
+      ]
+    },
+    {
+      "term": "фиксация",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "фиксацией"
+      ]
+    },
+    {
+      "term": "велосипед",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "велосипед"
+      ]
+    },
+    {
+      "term": "ножницы",
+      "category": "movement",
+      "source": "wp-squat",
+      "forms": [
+        "ножницы"
+      ]
+    },
+    {
+      "term": "разминка",
+      "category": "movement",
+      "source": "fm-2019",
+      "forms": [
+        "разминки",
+        "разминочные"
+      ]
+    },
+    {
+      "term": "рука",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "рук",
+        "рукам",
+        "руками",
+        "руках",
+        "руке",
+        "руки",
+        "рукой"
+      ]
+    },
+    {
+      "term": "нога",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "ног",
+        "ногами",
+        "ногах",
+        "ноге",
+        "ноги",
+        "ногой",
+        "ногу"
+      ]
+    },
+    {
+      "term": "плечо",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "плеч",
+        "плеча",
+        "плечами",
+        "плечах",
+        "плечевых",
+        "плечи",
+        "плечу"
+      ]
+    },
+    {
+      "term": "локоть",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "локоть",
+        "локтевых",
+        "локтей",
+        "локтю",
+        "локтя",
+        "локтями"
+      ]
+    },
+    {
+      "term": "предплечье",
+      "category": "body_part",
+      "source": "wp-bench-press",
+      "forms": [
+        "предплечий",
+        "предплечья",
+        "предплечьях"
+      ]
+    },
+    {
+      "term": "запястье",
+      "category": "body_part",
+      "source": "gto-2025",
+      "forms": [
+        "запястий",
+        "запястья",
+        "запястьями"
+      ]
+    },
+    {
+      "term": "кисть",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "кистей",
+        "кисти",
+        "кистями"
+      ]
+    },
+    {
+      "term": "ладонь",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "ладоней",
+        "ладонью",
+        "ладонями",
+        "ладонях"
+      ]
+    },
+    {
+      "term": "палец",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "пальцами",
+        "пальцев"
+      ]
+    },
+    {
+      "term": "грудь",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "груди",
+        "грудных",
+        "грудь",
+        "грудью"
+      ]
+    },
+    {
+      "term": "спина",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "спине",
+        "спиной",
+        "спину",
+        "спины"
+      ]
+    },
+    {
+      "term": "поясница",
+      "category": "body_part",
+      "source": "wp-overhead-press",
+      "forms": [
+        "поясницы"
+      ]
+    },
+    {
+      "term": "пояс",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "пояса",
+        "поясу"
+      ]
+    },
+    {
+      "term": "позвоночник",
+      "category": "body_part",
+      "source": "wp-overhead-press",
+      "forms": [
+        "позвоночника"
+      ]
+    },
+    {
+      "term": "лопатка",
+      "category": "body_part",
+      "source": "kfu-a-2018",
+      "forms": [
+        "лопаток"
+      ]
+    },
+    {
+      "term": "живот",
+      "category": "body_part",
+      "source": "wp-pullover",
+      "forms": [
+        "живота",
+        "животе"
+      ]
+    },
+    {
+      "term": "корпус",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "корпуса"
+      ]
+    },
+    {
+      "term": "туловище",
+      "category": "body_part",
+      "source": "gto-2025",
+      "forms": [
+        "туловища"
+      ]
+    },
+    {
+      "term": "таз",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "таза",
+        "тазом"
+      ]
+    },
+    {
+      "term": "тазобедренный сустав",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "тазобедренном",
+        "тазобедренных"
+      ]
+    },
+    {
+      "term": "бедро",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "бедра",
+        "бёдер"
+      ]
+    },
+    {
+      "term": "колено",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "колен",
+        "колена",
+        "колене",
+        "коленей",
+        "коленных",
+        "коленом",
+        "колену",
+        "коленями",
+        "коленях"
+      ]
+    },
+    {
+      "term": "голень",
+      "category": "body_part",
+      "source": "gto-2025",
+      "forms": [
+        "голеней",
+        "голени"
+      ]
+    },
+    {
+      "term": "икроножная мышца",
+      "category": "body_part",
+      "source": "kfu-a-2018",
+      "forms": [
+        "икроножной"
+      ]
+    },
+    {
+      "term": "стопа",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "стоп",
+        "стопам",
+        "стопами",
+        "стопой",
+        "стопы"
+      ]
+    },
+    {
+      "term": "пятка",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "пятками",
+        "пяток"
+      ]
+    },
+    {
+      "term": "носок",
+      "category": "body_part",
+      "source": "gto-2025",
+      "forms": [
+        "носков"
+      ]
+    },
+    {
+      "term": "голова",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "головой",
+        "голову",
+        "головы"
+      ]
+    },
+    {
+      "term": "шея",
+      "category": "body_part",
+      "source": "wp-shrug",
+      "forms": [
+        "шее",
+        "шеи"
+      ]
+    },
+    {
+      "term": "лицо",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "лицом",
+        "лицу"
+      ]
+    },
+    {
+      "term": "подбородок",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "подбородку"
+      ]
+    },
+    {
+      "term": "бицепс",
+      "category": "body_part",
+      "source": "wp-bicep-curl",
+      "forms": [
+        "бицепса"
+      ]
+    },
+    {
+      "term": "трицепс",
+      "category": "body_part",
+      "source": "wp-bench-press",
+      "forms": [
+        "трицепс",
+        "трицепса"
+      ]
+    },
+    {
+      "term": "дельтовидная мышца",
+      "category": "body_part",
+      "source": "wp-bench-press",
+      "forms": [
+        "дельтовидных",
+        "дельты"
+      ]
+    },
+    {
+      "term": "широчайшая мышца",
+      "category": "body_part",
+      "source": "wp-pullover",
+      "forms": [
+        "широчайшей",
+        "широчайших"
+      ]
+    },
+    {
+      "term": "ягодичные мышцы",
+      "category": "body_part",
+      "source": "wp-deadlift",
+      "forms": [
+        "ягодиц",
+        "ягодичный",
+        "ягодичных"
+      ]
+    },
+    {
+      "term": "мышца",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "мышц",
+        "мышцы"
+      ]
+    },
+    {
+      "term": "сустав",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "суставах",
+        "суставе",
+        "суставов"
+      ]
+    },
+    {
+      "term": "поверхность",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "поверхности"
+      ]
+    },
+    {
+      "term": "сгиб",
+      "category": "body_part",
+      "source": "fm-2019",
+      "forms": [
+        "сгибах"
+      ]
+    },
+    {
+      "term": "один",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "одного",
+        "одной"
+      ]
+    },
+    {
+      "term": "два",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "двумя",
+        "двух"
+      ]
+    },
+    {
+      "term": "оба",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "обеих"
+      ]
+    },
+    {
+      "term": "попеременный",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "попеременная",
+        "попеременно",
+        "попеременные",
+        "попеременный"
+      ]
+    },
+    {
+      "term": "одновременный",
+      "category": "modifier",
+      "source": "kfu-k-2018",
+      "forms": [
+        "одновременный"
+      ]
+    },
+    {
+      "term": "глубокий",
+      "category": "modifier",
+      "source": "wp-squat",
+      "forms": [
+        "глубокие",
+        "глубокий",
+        "глубоком"
+      ]
+    },
+    {
+      "term": "полный",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "полной",
+        "полные"
+      ]
+    },
+    {
+      "term": "частичный",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "частичная",
+        "частичные",
+        "частичным"
+      ]
+    },
+    {
+      "term": "быстрый",
+      "category": "modifier",
+      "source": "kfu-k-2018",
+      "forms": [
+        "быстрые",
+        "быстрый"
+      ]
+    },
+    {
+      "term": "скоростной",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "скоростные"
+      ]
+    },
+    {
+      "term": "взрывной",
+      "category": "modifier",
+      "source": "kfu-k-2018",
+      "forms": [
+        "взрывные"
+      ]
+    },
+    {
+      "term": "силовой",
+      "category": "modifier",
+      "source": "wp-bench-press",
+      "forms": [
+        "силовой"
+      ]
+    },
+    {
+      "term": "лёгкий",
+      "category": "modifier",
+      "source": "kfu-a-2018",
+      "forms": [
+        "лёгкий"
+      ]
+    },
+    {
+      "term": "большой",
+      "category": "modifier",
+      "source": "wp-pullover",
+      "forms": [
+        "большим"
+      ]
+    },
+    {
+      "term": "короткий",
+      "category": "modifier",
+      "source": "kfu-k-2018",
+      "forms": [
+        "короткие"
+      ]
+    },
+    {
+      "term": "динамический",
+      "category": "modifier",
+      "source": "wp-deadlift",
+      "forms": [
+        "динамическая"
+      ]
+    },
+    {
+      "term": "изометрический",
+      "category": "modifier",
+      "source": "wp-plank",
+      "forms": [
+        "изометрическое"
+      ]
+    },
+    {
+      "term": "концентрированный",
+      "category": "modifier",
+      "source": "wp-overhead-press",
+      "forms": [
+        "концентрированные"
+      ]
+    },
+    {
+      "term": "комплексный",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "комплексная"
+      ]
+    },
+    {
+      "term": "многократный",
+      "category": "modifier",
+      "source": "wp-deadlift",
+      "forms": [
+        "многократные"
+      ]
+    },
+    {
+      "term": "одиночный",
+      "category": "modifier",
+      "source": "gto-2025",
+      "forms": [
+        "одиночный"
+      ]
+    },
+    {
+      "term": "приставной",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "приставной"
+      ]
+    },
+    {
+      "term": "спринтерский",
+      "category": "modifier",
+      "source": "kfu-k-2018",
+      "forms": [
+        "спринтерский"
+      ]
+    },
+    {
+      "term": "изогнутый",
+      "category": "modifier",
+      "source": "kfu-a-2018",
+      "forms": [
+        "изогнутым"
+      ]
+    },
+    {
+      "term": "согнутый",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "согнутого",
+        "согнутой",
+        "согнутым",
+        "согнутыми"
+      ]
+    },
+    {
+      "term": "поднятый",
+      "category": "modifier",
+      "source": "wp-plank",
+      "forms": [
+        "поднятой",
+        "поднятыми"
+      ]
+    },
+    {
+      "term": "увеличенный",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "увеличенной"
+      ]
+    },
+    {
+      "term": "левый",
+      "category": "modifier",
+      "source": "gto-2025",
+      "forms": [
+        "левой"
+      ]
+    },
+    {
+      "term": "правый",
+      "category": "modifier",
+      "source": "gto-2025",
+      "forms": [
+        "правой"
+      ]
+    },
+    {
+      "term": "противоположный",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "противоположной",
+        "противоположному"
+      ]
+    },
+    {
+      "term": "вес",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "весом"
+      ]
+    },
+    {
+      "term": "амплитуда",
+      "category": "modifier",
+      "source": "wp-bicep-curl",
+      "forms": [
+        "амплитудой"
+      ]
+    },
+    {
+      "term": "длина",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "длину"
+      ]
+    },
+    {
+      "term": "дистанция",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "дистанции"
+      ]
+    },
+    {
+      "term": "фаза",
+      "category": "modifier",
+      "source": "wp-sit-up",
+      "forms": [
+        "фазе"
+      ]
+    },
+    {
+      "term": "часть",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "части"
+      ]
+    },
+    {
+      "term": "стиль",
+      "category": "modifier",
+      "source": "wp-hammer-curl",
+      "forms": [
+        "стиле"
+      ]
+    },
+    {
+      "term": "пауэрлифтинг",
+      "category": "modifier",
+      "source": "wp-deadlift",
+      "forms": [
+        "пауэрлифтинга"
+      ]
+    },
+    {
+      "term": "сопротивление",
+      "category": "modifier",
+      "source": "wp-crunch",
+      "forms": [
+        "сопротивлением"
+      ]
+    },
+    {
+      "term": "партнёр",
+      "category": "modifier",
+      "source": "wp-overhead-press",
+      "forms": [
+        "партнёра",
+        "партнёром"
+      ]
+    },
+    {
+      "term": "воздух",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "воздухе"
+      ]
+    },
+    {
+      "term": "упражнение",
+      "category": "modifier",
+      "source": "fm-2019",
+      "forms": [
+        "упражнение"
+      ]
+    },
+    {
+      "term": "в",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "в"
+      ]
+    },
+    {
+      "term": "на",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "на"
+      ]
+    },
+    {
+      "term": "с",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "с",
+        "со"
+      ]
+    },
+    {
+      "term": "к",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "к"
+      ]
+    },
+    {
+      "term": "от",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "от"
+      ]
+    },
+    {
+      "term": "из",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "из"
+      ]
+    },
+    {
+      "term": "из-за",
+      "category": "function_word",
+      "source": "gto-2025",
+      "forms": [
+        "из-за"
+      ]
+    },
+    {
+      "term": "за",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "за"
+      ]
+    },
+    {
+      "term": "по",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "по"
+      ]
+    },
+    {
+      "term": "до",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "до"
+      ]
+    },
+    {
+      "term": "под",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "под"
+      ]
+    },
+    {
+      "term": "над",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "над"
+      ]
+    },
+    {
+      "term": "через",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "через"
+      ]
+    },
+    {
+      "term": "перед",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "перед"
+      ]
+    },
+    {
+      "term": "между",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "между"
+      ]
+    },
+    {
+      "term": "вдоль",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "вдоль"
+      ]
+    },
+    {
+      "term": "у",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "у"
+      ]
+    },
+    {
+      "term": "о",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "о"
+      ]
+    },
+    {
+      "term": "при",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "при"
+      ]
+    },
+    {
+      "term": "для",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "для"
+      ]
+    },
+    {
+      "term": "без",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "без"
+      ]
+    },
+    {
+      "term": "и",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "и"
+      ]
+    },
+    {
+      "term": "как",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "как"
+      ]
+    },
+    {
+      "term": "за счёт",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "счёт"
+      ]
+    },
+    {
+      "term": "друг к другу",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "друг",
+        "другу"
+      ]
+    },
+    {
+      "term": "себя",
+      "category": "function_word",
+      "source": "fm-2019",
+      "forms": [
+        "собой"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+package com.nullnumber1.aifit.features.history.progress
+
+import android.content.Context
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ProgressScreenScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun fullLight() = capture(ThemeMode.Light, sampleProgress, "progress_full_light")
+
+  @Test fun fullDark() = capture(ThemeMode.Dark, sampleProgress, "progress_full_dark")
+
+  @Test fun sparseLight() = capture(ThemeMode.Light, sparseProgress, "progress_sparse_light")
+
+  @Test fun sparseDark() = capture(ThemeMode.Dark, sparseProgress, "progress_sparse_dark")
+
+  @Test fun emptyLight() = capture(ThemeMode.Light, ProgressUiState.Empty, "progress_empty_light")
+
+  @Test fun emptyDark() = capture(ThemeMode.Dark, ProgressUiState.Empty, "progress_empty_dark")
+
+  @Test fun errorLight() = capture(ThemeMode.Light, ProgressUiState.Error, "progress_error_light")
+
+  @Test fun errorDark() = capture(ThemeMode.Dark, ProgressUiState.Error, "progress_error_dark")
+
+  @Test
+  fun loadingLight() = capture(ThemeMode.Light, ProgressUiState.Loading, "progress_loading_light")
+
+  @Test
+  fun loadingDark() = capture(ThemeMode.Dark, ProgressUiState.Loading, "progress_loading_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun largeFontLight() = capture(ThemeMode.Light, sampleProgress, "progress_large_font_light")
+
+  @Test
+  fun metconsLight() =
+    capture(
+      ThemeMode.Light,
+      sampleProgress,
+      "progress_metcons_light",
+      scrollToChart = label(R.string.progress_metcon_description, "Thruster"),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun largeFontMetconsLight() =
+    capture(
+      ThemeMode.Light,
+      sampleProgress,
+      "progress_large_font_metcons_light",
+      scrollToChart = label(R.string.progress_metcon_description, "Thruster"),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLight() = captureRussian(ThemeMode.Light, "progress_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "progress_ru_large_font_light")
+
+  private fun captureRussian(mode: ThemeMode, name: String) {
+    capture(mode, sampleProgress, name)
+    assertTextWithinBounds(compose)
+  }
+
+  private fun capture(
+    mode: ThemeMode,
+    state: ProgressUiState,
+    name: String,
+    scrollToChart: String? = null,
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressScreen(state, {}, {}) } }
+    }
+    if (scrollToChart != null)
+      compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun label(resId: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
+}

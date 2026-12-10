@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="catalog_detail_title">Exercise</string>
+  <string name="catalog_detail_back">Back</string>
+  <string name="catalog_detail_overview">Overview</string>
+  <string name="catalog_detail_not_found_title">Exercise not found</string>
+  <string name="catalog_detail_not_found_body">This movement is no longer in the catalog.</string>
+  <string name="catalog_detail_error_title">Couldn\'t load exercise</string>
+  <string name="catalog_detail_error_body">The exercise data could not be read. Try again later.</string>
+  <string name="catalog_detail_images">Technique images</string>
+  <string name="catalog_detail_image">Technique image %1$d</string>
+  <string name="catalog_detail_custom">Custom movement</string>
+  <string name="catalog_detail_custom_no_images">Custom movement, no images</string>
+  <string name="catalog_detail_details">Details</string>
+  <string name="catalog_detail_pattern">Movement pattern</string>
+  <string name="catalog_detail_equipment">Equipment</string>
+  <string name="catalog_detail_level">Level</string>
+  <string name="catalog_detail_muscles">Muscles</string>
+  <string name="catalog_detail_history">History</string>
+  <string name="catalog_detail_top_weight">Top weight</string>
+  <string name="catalog_detail_chart_description">Weight history, best %1$s %2$s, latest %3$s %4$s</string>
+  <string name="catalog_detail_not_done_yet">Not done yet</string>
+  <string name="catalog_detail_technique">Technique</string>
+  <string name="catalog_detail_step">Step %1$d</string>
+  <string name="catalog_detail_source">Source</string>
+  <string name="catalog_detail_license">License</string>
+  <string name="catalog_detail_license_cc_by_sa">CC BY-SA 4.0</string>
+  <string name="catalog_detail_unit_best_kg">kg best</string>
+  <string name="catalog_detail_unit_last_kg">kg last</string>
+  <!-- Unit caption under a separately rendered number; it has no %d by design. -->
+  <plurals name="catalog_detail_sessions" tools:ignore="ImpliedQuantity">
+    <item quantity="one">session</item>
+    <item quantity="other">sessions</item>
+  </plurals>
+</resources>

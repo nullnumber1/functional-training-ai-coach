@@ -1,0 +1,165 @@
+package com.nullnumber1.aifit.features.workout.run.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.label.clockParts
+import com.nullnumber1.aifit.core.ui.label.remainingSpoken
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+
+/** Test hook: locates the rest bar when asserting bottom clearance. */
+internal const val REST_BAR_TAG = "rest_bar"
+
+/** Colour roles of the rest bar, exposed so a test can compare them with the theme. */
+internal data class RestBarColors(
+  val container: Color,
+  val content: Color,
+  val indicator: Color,
+  val track: Color,
+)
+
+/**
+ * The bar belongs to the same surface family as the toolbar and the list islands. A
+ * `tertiaryContainer` card on the `tertiaryContainer` rest background has no visible edge.
+ */
+@Composable
+internal fun restBarColors(): RestBarColors {
+  val scheme = MaterialTheme.colorScheme
+  return RestBarColors(
+    container = scheme.surfaceContainer,
+    content = scheme.onSurface,
+    indicator = scheme.tertiary,
+    track = scheme.tertiaryContainer,
+  )
+}
+
+/**
+ * Formats with a clock of their own show rest in the hero card. Sets and Flow have no block clock:
+ * their rest is a bar outside the scrolling column so it cannot move the set just tapped.
+ */
+internal fun blockHasOwnTimer(format: BlockFormat): Boolean =
+  when (format) {
+    BlockFormat.Amrap,
+    BlockFormat.Emom,
+    BlockFormat.ForTime,
+    BlockFormat.Intervals,
+    BlockFormat.Tabata -> true
+    BlockFormat.Sets,
+    BlockFormat.Flow -> false
+  }
+
+/**
+ * Rest between sets of a block without its own clock. The last clock is kept while the bar animates
+ * out, so the exit has content to show after the timer leaves the rest phase.
+ */
+@Composable
+internal fun RestBar(
+  timer: TimerUi?,
+  visible: Boolean,
+  modifier: Modifier = Modifier,
+  onClockLayout: (TextLayoutResult) -> Unit = {},
+) {
+  var lastTimer by remember { mutableStateOf(timer) }
+  if (timer != null) lastTimer = timer
+  AnimatedVisibility(
+    visible = visible && lastTimer != null,
+    enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
+    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom),
+    modifier = modifier,
+  ) {
+    lastTimer?.let {
+      Box(Modifier.testTag(REST_BAR_TAG)) { RestBarContent(it, onClockLayout) }
+    }
+  }
+}
+
+@Composable
+private fun RestBarContent(timer: TimerUi, onClockLayout: (TextLayoutResult) -> Unit) {
+  val label = phaseLabel(RunPhase.Rest)
+  val clock = clockParts(timer.remaining)
+  val clockText = "${clock.minutes}:${clock.seconds.toString().padStart(2, '0')}"
+  val description =
+    stringResource(CoreR.string.timer_ring_description, label, remainingSpoken(timer.remaining))
+  val colors = restBarColors()
+  Surface(
+    color = colors.container,
+    contentColor = colors.content,
+    shape = MaterialTheme.shapes.large,
+    modifier =
+      Modifier.fillMaxWidth().padding(bottom = AppTheme.spacing.m).clearAndSetSemantics {
+        contentDescription = description
+      },
+  ) {
+    Column(
+      Modifier.fillMaxWidth()
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(
+          clockText,
+          style = AppTheme.numerals.metric,
+          maxLines = 1,
+          onTextLayout = onClockLayout,
+        )
+      }
+      LinearProgressIndicator(
+        progress = { timer.progress.coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.indicator,
+        trackColor = colors.track,
+      )
+    }
+  }
+}
+
+@Preview(name = "Rest bar, light")
+@Composable
+private fun RestBarLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+    Surface { RestBar(timer = sampleRestState().timer, visible = true) }
+  }
+}
+
+@Preview(name = "Rest bar, dark")
+@Composable
+private fun RestBarDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+    Surface { RestBar(timer = sampleRestState().timer, visible = true) }
+  }
+}

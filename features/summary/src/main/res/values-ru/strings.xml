@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="summary_workout_title">Итоги тренировки</string>
+  <string name="summary_effort_label">Насколько тяжело было?</string>
+  <string name="summary_effort_value">%1$d из %2$d</string>
+  <string name="summary_effort_scale">из %1$d</string>
+  <string name="summary_effort_unset">Не указано</string>
+  <string name="summary_blocks_label">Блоки</string>
+  <string name="summary_rating_easy">Легко</string>
+  <string name="summary_rating_ok">Норм</string>
+  <string name="summary_rating_hard">Тяжело</string>
+  <string name="summary_note_section">Заметка</string>
+  <string name="summary_how_it_went">Как прошло?</string>
+  <string name="summary_no_microphone">Нет доступа к микрофону</string>
+  <string name="summary_no_speech">Речь не распознана</string>
+  <string name="summary_recognition_failed">Не удалось распознать речь</string>
+  <string name="summary_model_download_progress">Загружено %1$d из %2$d МБ</string>
+  <string name="summary_model_download_failed">Не удалось скачать модель распознавания речи</string>
+  <string name="summary_retry">Повторить</string>
+  <string name="summary_save">Сохранить</string>
+  <string name="summary_save_error">Фидбек не сохранён. Нажать «Сохранить», чтобы повторить.</string>
+  <string name="summary_load_error_title">Не удалось открыть тренировку</string>
+  <string name="summary_load_error_body">Черновик сохранён. Повторить попытку.</string>
+  <string name="summary_preview_workout">Утренняя силовая</string>
+  <string name="summary_preview_block_warmup">Разминка</string>
+  <string name="summary_preview_block_strength">Силовая</string>
+  <string name="summary_preview_note">Самочувствие хорошее, приседания были тяжёлыми.</string>
+</resources>

@@ -1,0 +1,97 @@
+package com.nullnumber1.aifit.features.history.vm
+
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import kotlin.time.Instant
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class HistoryRouteScreenshotTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun listRoute() {
+    val viewModel =
+      HistoryListViewModel(
+        FakeWorkouts(
+          listOf(
+            completedWorkout,
+            generatedWorkout("future", Instant.parse("2026-12-01T03:00:00Z")),
+          ),
+        ),
+        historyZone,
+      )
+    compose.setContent { AppTheme { Surface { HistoryListRoute(viewModel, {}, {}) } } }
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("src/test/screenshots/history_list_route_light.png")
+  }
+
+  @Test
+  fun detailRoute() {
+    val viewModel =
+      HistoryDetailViewModel(
+        completedWorkout.id,
+        FakeWorkouts(listOf(completedWorkout)),
+        FakeCatalog(),
+        historyZone,
+      )
+    compose.setContent { AppTheme { Surface { HistoryDetailRoute(viewModel, {}) } } }
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("src/test/screenshots/history_detail_route_light.png")
+  }
+
+  @Test fun progressRoute() = captureProgress(ThemeMode.Light, "progress_route_light")
+
+  @Test fun progressRouteDark() = captureProgress(ThemeMode.Dark, "progress_route_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun progressRouteLargeFontLight() =
+    captureProgress(ThemeMode.Light, "progress_route_large_font_light")
+
+  private fun captureProgress(mode: ThemeMode, name: String) {
+    val viewModel =
+      ProgressViewModel(
+        FakeWorkouts(
+          listOf(
+            weightedWorkout("w1", "2026-10-05T12:00:00Z", "squat", 80.0),
+            weightedWorkout("w2", "2026-11-09T12:00:00Z", "squat", 82.5),
+            weightedWorkout("w3", "2026-12-07T12:00:00Z", "squat", 85.0),
+            metconWorkout(
+              "m1",
+              "2026-10-05T12:00:00Z",
+              BlockFormat.Amrap,
+              MetconResult(0, 5, 12, null, false),
+            ),
+            metconWorkout(
+              "m2",
+              "2026-12-07T12:00:00Z",
+              BlockFormat.Amrap,
+              MetconResult(0, 6, 3, null, false),
+            ),
+          ),
+        ),
+        FakeCatalog(),
+        progressClock,
+        progressZone,
+      )
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressRoute(viewModel, {}) } }
+    }
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="history_view_workouts">Тренировки</string>
+  <string name="history_view_progress">Прогресс</string>
+  <string name="history_empty_title">Тренировок пока нет</string>
+  <string name="history_empty_body">Здесь появятся завершённые тренировки</string>
+  <string name="history_list_error_title">Не удалось загрузить историю</string>
+  <string name="history_list_error_body">Повторить попытку.</string>
+  <string name="history_effort_description">Усилие %1$d из %2$d</string>
+  <string name="history_effort_label">RPE</string>
+  <string name="history_status_generated">Создана</string>
+  <string name="history_status_in_progress">В процессе</string>
+  <string name="history_status_cancelled">Отменена</string>
+  <string name="history_status_completed">Завершена</string>
+</resources>

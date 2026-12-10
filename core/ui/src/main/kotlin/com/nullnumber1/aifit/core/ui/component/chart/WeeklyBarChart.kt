@@ -1,0 +1,360 @@
+package com.nullnumber1.aifit.core.ui.component.chart
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import kotlin.math.roundToInt
+
+private const val ASPECT_RATIO = 16f / 9f
+private const val HALF = 0.5f
+private const val BAR_WIDTH_FRACTION = 0.6f
+private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5f, 4f, 3f)
+
+/**
+ * Weekly attendance as bars: the current (last) week uses `primary`, earlier weeks use
+ * `primaryContainer`. Positive bars carry a whole-number value label above them: only the current
+ * (last) week shows the unit from [valueLabel] unless that would hide a neighbour's number, while
+ * earlier weeks show the number alone and drop it when it cannot fit the slot with the gap. Axis
+ * captions are thinned out by [visibleWeeklyLabelIndices] so they never overlap, and the current
+ * week is always labeled. The whole chart is announced as one semantics node with
+ * [contentDescription]; pass a screen-specific summary, or use the overload without it to announce
+ * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
+ * ignored; an empty result draws nothing.
+ */
+@Composable
+fun WeeklyBarChart(
+  bars: List<ChartPoint>,
+  contentDescription: String,
+  modifier: Modifier = Modifier,
+  valueLabel: (Float) -> String = ::formatChartValue,
+) {
+  WeeklyBarChartContent(bars, contentDescription, modifier, valueLabel)
+}
+
+/** Bar chart whose TalkBack description is built from [bars], [valueLabel] and their captions. */
+@Composable
+fun WeeklyBarChart(
+  bars: List<ChartPoint>,
+  modifier: Modifier = Modifier,
+  valueLabel: (Float) -> String = ::formatChartValue,
+) {
+  val description =
+    chartSpokenDescription(bars, valueLabel, stringResource(R.string.chart_point_spoken))
+  WeeklyBarChartContent(bars, description, modifier, valueLabel)
+}
+
+@Composable
+private fun WeeklyBarChartContent(
+  bars: List<ChartPoint>,
+  description: String,
+  modifier: Modifier = Modifier,
+  valueLabel: (Float) -> String = ::formatChartValue,
+) {
+  val finiteBars = bars.filter { it.value.isFinite() }
+  if (finiteBars.isEmpty()) return
+  val colors = MaterialTheme.colorScheme
+  val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
+  val measurer = rememberTextMeasurer()
+  val gap = with(LocalDensity.current) { AppTheme.spacing.xs.toPx() }
+  val valueCaptions = finiteBars.map { bar ->
+    val number = formatChartValue(bar.value.roundToInt().toFloat())
+    val withUnit = formatBarValue(bar.value, valueLabel)
+    val numberSize = measurer.measure(number, labelStyle, softWrap = false, maxLines = 1).size
+    val withUnitSize = measurer.measure(withUnit, labelStyle, softWrap = false, maxLines = 1).size
+    WeeklyValueCaption(
+      number = number,
+      withUnit = withUnit,
+      numberWidth = numberSize.width.toFloat(),
+      withUnitWidth = withUnitSize.width.toFloat(),
+      height = withUnitSize.height.toFloat(),
+    )
+  }
+  val valueHeight = valueCaptions.maxOf { it.height }
+  val labelMeasurements = finiteBars.map { measurer.measure(it.label, labelStyle) }
+  val bottomInset = labelMeasurements.maxOf { it.size.height } + gap
+  val topInset = valueHeight + gap
+
+  Box(
+    modifier.aspectRatio(ASPECT_RATIO).clearAndSetSemantics {
+      this.contentDescription = description
+    },
+  ) {
+    Canvas(Modifier.fillMaxSize()) {
+      val plotHeight = (size.height - topInset - bottomInset).coerceAtLeast(0f)
+      val heights = barHeights(finiteBars.map { it.value }, plotHeight)
+      val slotWidth = size.width / finiteBars.size
+      val barWidth = slotWidth * BAR_WIDTH_FRACTION
+      // A caption whose box comes within the gap of the unit row shares that row horizontally.
+      val topRowIndices =
+        finiteBars.indices.filter { plotHeight - heights[it] < valueHeight + gap }.toSet()
+      val valueLabels =
+        weeklyValueLabels(valueCaptions, slotWidth, gap, size.width, topRowIndices).associateBy {
+          it.index
+        }
+      val labeledIndices =
+        visibleWeeklyLabelIndices(
+          labelMeasurements.map { it.size.width.toFloat() },
+          slotWidth,
+          gap,
+          size.width,
+        )
+      finiteBars.forEachIndexed { index, bar ->
+        val height = heights[index]
+        val left = index * slotWidth + (slotWidth - barWidth) * HALF
+        val top = topInset + plotHeight - height
+        drawRect(
+          color = if (index == finiteBars.lastIndex) colors.primary else colors.primaryContainer,
+          topLeft = Offset(left, top),
+          size = Size(barWidth, height),
+        )
+        val valueLabelToDraw = valueLabels[index]
+        if (bar.value > 0f && valueLabelToDraw != null) {
+          val labelHeight = valueCaptions[index].height
+          val y = (if (valueLabelToDraw.topRow) topInset else top) - labelHeight - gap * HALF
+          drawText(
+            measurer,
+            valueLabelToDraw.text,
+            topLeft = Offset(valueLabelToDraw.left, y),
+            style = labelStyle,
+            softWrap = false,
+          )
+        }
+        if (index in labeledIndices) {
+          val measuredLabel = labelMeasurements[index]
+          val x = weeklyLabelX(index, measuredLabel.size.width.toFloat(), slotWidth, size.width)
+          drawText(
+            measurer,
+            bar.label,
+            topLeft = Offset(x, size.height - measuredLabel.size.height),
+            style = labelStyle,
+          )
+        }
+      }
+    }
+  }
+}
+
+/** Measured candidates for one value caption above a weekly bar. */
+internal data class WeeklyValueCaption(
+  val number: String,
+  val withUnit: String,
+  val numberWidth: Float,
+  val withUnitWidth: Float,
+  val height: Float = 0f,
+)
+
+/** A value caption ready to draw; [topRow] lifts it above every bar when its unit is too wide. */
+internal data class PlacedWeeklyValueLabel(
+  val index: Int,
+  val text: String,
+  val width: Float,
+  val left: Float,
+  val topRow: Boolean,
+)
+
+/**
+ * Value captions to draw: the [visibleWeeklyValueLabels] layout, except that the current (last)
+ * week drops its unit when keeping it would hide the number of any neighbouring week. A unit
+ * caption standing over a neighbour whose own number is gone reads as that neighbour's value.
+ */
+internal fun weeklyValueLabels(
+  captions: List<WeeklyValueCaption>,
+  slotWidth: Float,
+  minGap: Float,
+  canvasWidth: Float,
+  topRowIndices: Set<Int> = emptySet(),
+): List<PlacedWeeklyValueLabel> {
+  val withUnit = visibleWeeklyValueLabels(captions, slotWidth, minGap, canvasWidth, topRowIndices)
+  if (captions.isEmpty()) return withUnit
+  val current = captions.last()
+  val numberCaptions =
+    captions.dropLast(1) +
+      current.copy(withUnit = current.number, withUnitWidth = current.numberWidth)
+  val numberOnly =
+    visibleWeeklyValueLabels(numberCaptions, slotWidth, minGap, canvasWidth, topRowIndices)
+  val kept = withUnit.map { it.index }.toSet()
+  val hidesNeighbour = numberOnly.any { it.index != captions.lastIndex && it.index !in kept }
+  return if (hidesNeighbour) numberOnly else withUnit
+}
+
+/**
+ * Value captions to draw above the bars. The current (last) bar always keeps its unit; earlier bars
+ * keep only the number when its width fits into [slotWidth] with [minGap] to spare. Boxes are
+ * walked back from the current week and shifted left when clamping leaves less than [minGap] before
+ * the next kept caption; a caption that would leave its own slot is dropped instead. When the unit
+ * itself cannot fit a slot, it moves to its own top row above every bar. Captions listed in
+ * [topRowIndices] reach that row, so their boxes are also kept [minGap] away from the unit. Empty
+ * input produces no captions.
+ */
+internal fun visibleWeeklyValueLabels(
+  captions: List<WeeklyValueCaption>,
+  slotWidth: Float,
+  minGap: Float,
+  canvasWidth: Float,
+  topRowIndices: Set<Int> = emptySet(),
+): List<PlacedWeeklyValueLabel> {
+  if (captions.isEmpty()) return emptyList()
+  val last = captions.lastIndex
+  val lastCaption = captions[last]
+  val topRow = lastCaption.withUnitWidth + minGap > slotWidth
+  val layout =
+    WeeklyValueLayout(
+      slotWidth,
+      minGap,
+      canvasWidth,
+      if (topRow) weeklyLabelX(last, lastCaption.withUnitWidth, slotWidth, canvasWidth) else null,
+    )
+  val placed = mutableListOf<PlacedWeeklyValueLabel>()
+  var nextLeft = Float.POSITIVE_INFINITY
+  for (index in last downTo 0) {
+    val isLast = index == last
+    val caption = captions[index]
+    val text = if (isLast) caption.withUnit else caption.number
+    val width = if (isLast) caption.withUnitWidth else caption.numberWidth
+    val sharesTopRow = !isLast && layout.topRowLeft != null && index in topRowIndices
+    val left = placedValueLeft(index, width, isLast, sharesTopRow, layout, nextLeft)
+    if (left != null) {
+      placed.add(PlacedWeeklyValueLabel(index, text, width, left, isLast && topRow))
+      if (!isLast || !topRow) nextLeft = left
+    }
+  }
+  return placed.asReversed()
+}
+
+private data class WeeklyValueLayout(
+  val slotWidth: Float,
+  val minGap: Float,
+  val canvasWidth: Float,
+  val topRowLeft: Float?,
+)
+
+/**
+ * Horizontal box of one caption: kept in its canvas, with [minGap] before the caption to its right.
+ * A caption on a tallest bar shares the unit's top row, so it is kept clear of [topRowLeft] too.
+ */
+private fun placedValueLeft(
+  index: Int,
+  width: Float,
+  isLast: Boolean,
+  sharesTopRow: Boolean,
+  layout: WeeklyValueLayout,
+  nextLeft: Float,
+): Float? {
+  if (!isLast && width + layout.minGap > layout.slotWidth) return null
+  var left = weeklyLabelX(index, width, layout.slotWidth, layout.canvasWidth)
+  val limit = if (sharesTopRow) minOf(nextLeft, layout.topRowLeft!! - layout.minGap) else nextLeft
+  if (left + width + layout.minGap > limit) left = limit - width - layout.minGap
+  // A number pushed out of its own slot would read as the value of a neighbouring bar.
+  return if (!isLast && left < index * layout.slotWidth) null else left.coerceAtLeast(0f)
+}
+
+/**
+ * Indices of axis captions to draw. The step is the smallest integer at least 1 for which the
+ * widest caption plus [minGap] fits into that many slots; captions are then counted back from the
+ * last (current) week, which is always labeled. An empty input has no captions.
+ */
+internal fun weeklyLabelIndices(
+  labelWidths: List<Float>,
+  slotWidth: Float,
+  minGap: Float,
+): Set<Int> {
+  if (labelWidths.isEmpty()) return emptySet()
+  val last = labelWidths.lastIndex
+  val requiredWidth = labelWidths.max() + minGap
+  var step = 1
+  while (step <= last && requiredWidth > step * slotWidth) step++
+  return (last downTo 0 step step).toSet()
+}
+
+/** Left edge of a caption kept inside a canvas of [canvasWidth] pixels. */
+internal fun weeklyLabelX(
+  index: Int,
+  width: Float,
+  slotWidth: Float,
+  canvasWidth: Float,
+): Float {
+  val maxX = (canvasWidth - width).coerceAtLeast(0f)
+  return (index * slotWidth + (slotWidth - width) * HALF).coerceIn(0f, maxX)
+}
+
+/**
+ * Captions actually drawn: [weeklyLabelIndices] gives the step, then captions are walked back from
+ * the current week and dropped when clamping their box to the canvas leaves less than [minGap]
+ * before the next kept caption. The current week is always kept. Clamping can pull the edge
+ * captions toward their neighbors, so the raw step alone does not guarantee a gap.
+ */
+internal fun visibleWeeklyLabelIndices(
+  labelWidths: List<Float>,
+  slotWidth: Float,
+  minGap: Float,
+  canvasWidth: Float,
+): Set<Int> {
+  val kept = mutableSetOf<Int>()
+  var nextLeft = Float.POSITIVE_INFINITY
+  for (index in weeklyLabelIndices(labelWidths, slotWidth, minGap).sortedDescending()) {
+    val width = labelWidths[index]
+    val left = weeklyLabelX(index, width, slotWidth, canvasWidth)
+    if (left + width + minGap <= nextLeft) {
+      kept.add(index)
+      nextLeft = left
+    }
+  }
+  return kept
+}
+
+internal fun previewWeeklyPoints(): List<ChartPoint> =
+  PREVIEW_WEEKLY_VALUES.mapIndexed { index, value ->
+    ChartPoint("${index + 1}", value)
+  }
+
+@Preview(name = "Weekly attendance, light")
+@Composable
+private fun WeeklyBarChartLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+    val minutesUnit = stringResource(R.string.dose_unit_minutes)
+    val pattern = stringResource(R.string.value_with_unit)
+    Surface {
+      WeeklyBarChart(
+        bars = previewWeeklyPoints(),
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), minutesUnit) },
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+  }
+}
+
+@Preview(name = "Weekly attendance, dark")
+@Composable
+private fun WeeklyBarChartDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+    val minutesUnit = stringResource(R.string.dose_unit_minutes)
+    val pattern = stringResource(R.string.value_with_unit)
+    Surface {
+      WeeklyBarChart(
+        bars = previewWeeklyPoints(),
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), minutesUnit) },
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+  }
+}

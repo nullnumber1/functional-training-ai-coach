@@ -1,0 +1,502 @@
+package com.nullnumber1.aifit.core.ai.usecase
+
+import com.nullnumber1.aifit.core.ai.client.AiConfig
+import com.nullnumber1.aifit.core.ai.client.AiError
+import com.nullnumber1.aifit.core.ai.client.AiResult
+import com.nullnumber1.aifit.core.ai.client.ChatClient
+import com.nullnumber1.aifit.core.ai.client.ChatCompletion
+import com.nullnumber1.aifit.core.ai.client.ChatMessage
+import com.nullnumber1.aifit.core.ai.client.ChatRole
+import com.nullnumber1.aifit.core.ai.client.KtorChatClient
+import com.nullnumber1.aifit.core.ai.client.Usage
+import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
+import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
+import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.journal.CoachJournalEntry
+import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.profile.Profile
+import com.nullnumber1.aifit.core.data.profile.ProfileRepository
+import com.nullnumber1.aifit.core.data.settings.AiSettings
+import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
+import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.NewExercise
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.Edit
+import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteReadChannel
+import java.time.Clock
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+internal val zone = ZoneId.of("UTC")
+internal val fixedClock = Clock.fixed(java.time.Instant.parse("2026-12-06T10:00:00Z"), zone)
+internal const val KEY = "synthetic-key"
+internal val ai = AiSettings("https://synthetic.invalid/v1", "synthetic-model", 16_000, true)
+internal val profile = Profile("synthetic seed", 3)
+internal val checkin = Checkin(40, 4, listOf(BodyArea.Shoulders), "synthetic note")
+
+private fun exercise(id: String, equipment: Equipment = Equipment.Barbell) =
+  Exercise(ExerciseId(id), id, MovementPattern.Squat, listOf(equipment))
+
+internal val catalog = listOf(exercise("squat"), exercise("excluded_lift", Equipment.Rower))
+internal val inventory =
+  mapOf(Equipment.Barbell to EquipmentStatus.Available, Equipment.Rower to EquipmentStatus.Missing)
+
+private fun plan(
+  title: String = "Synthetic session",
+  exerciseId: String = "squat",
+  minutes: Int = 40,
+) =
+  WorkoutPlan(
+    title,
+    "Synthetic rationale.",
+    minutes,
+    listOf(
+      Block(
+        BlockKind.Strength,
+        BlockFormat.Sets,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(Item(exerciseId, null, 3, 8, null, null, null, Load(40.0, null, null), 90, null)),
+        null,
+      ),
+    ),
+  )
+
+private fun planJson(exerciseId: String = "squat", minutes: Int = 40) =
+  Json.encodeToString(plan(exerciseId = exerciseId, minutes = minutes))
+
+internal fun success(json: String = planJson()) =
+  AiResult.Success(ChatCompletion(json, Usage(10, 20), "stop"))
+
+internal fun sseStreamPayload(content: String, chunkSize: Int = 60): String = buildString {
+  content.chunked(chunkSize).forEach { chunk ->
+    append("""data: {"choices":[{"delta":{"content":""")
+    append(Json.encodeToString(chunk))
+    append("}}]}\n\n")
+  }
+  append("""data: {"choices":[{"delta":{},"finish_reason":"stop"}],""")
+  appendLine(""" "usage":{"prompt_tokens":10,"completion_tokens":20}}""")
+  appendLine()
+  appendLine("data: [DONE]")
+  appendLine()
+}
+
+internal fun sseChatClient(content: String, chunkSize: Int = 60): KtorChatClient {
+  val sseHeaders = headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString())
+  val engine = MockEngine {
+    respond(
+      ByteReadChannel(sseStreamPayload(content, chunkSize)),
+      HttpStatusCode.OK,
+      sseHeaders,
+    )
+  }
+  return KtorChatClient(AiConfig(ai.baseUrl, ai.model, KEY), engine) {}
+}
+
+internal fun unused(): Nothing = error("not used by generation")
+
+internal data class Saved(
+  val plan: WorkoutPlan,
+  val checkin: Checkin?,
+  val promptVersion: Int,
+  val at: Instant,
+)
+
+internal class QueuedChatClient(private val answers: List<AiResult<ChatCompletion>>) : ChatClient {
+  val calls = mutableListOf<List<ChatMessage>>()
+  private var next = 0
+
+  override suspend fun complete(
+    messages: List<ChatMessage>,
+    schema: JsonObject,
+    schemaName: String,
+    maxTokens: Int,
+  ): AiResult<ChatCompletion> {
+    calls += messages
+    check(next < answers.size) { "unexpected extra client call" }
+    return answers[next++]
+  }
+
+  override fun errorDetail(text: String): String = text
+
+  override fun close() = Unit
+}
+
+internal class FakeSettings(private val value: AiSettings, private val key: String?) :
+  SettingsRepository {
+  override val appearance: Flow<AppearanceSettings>
+    get() = unused()
+
+  override suspend fun setAppearance(value: AppearanceSettings) = unused()
+
+  override val ai: Flow<AiSettings>
+    get() = flowOf(value)
+
+  override suspend fun setAiEndpoint(baseUrl: String, model: String) = unused()
+
+  override suspend fun setTokenBudget(tokens: Int) = unused()
+
+  override suspend fun apiKey(): String? = key
+
+  override suspend fun setApiKey(key: String) = unused()
+
+  override suspend fun clearApiKey() = unused()
+
+  override val onboardingCompleted: Flow<Boolean>
+    get() = unused()
+
+  override suspend fun setOnboardingCompleted() = unused()
+}
+
+internal class FakeProfile(private val value: Profile?) : ProfileRepository {
+  override fun observe(): Flow<Profile?> = flowOf(value)
+
+  override suspend fun get(): Profile? = value
+
+  override suspend fun save(profile: Profile) = unused()
+}
+
+internal class FakeEquipment(private val statuses: Map<Equipment, EquipmentStatus>) :
+  EquipmentRepository {
+  override fun observe(): Flow<Map<Equipment, EquipmentStatus>> = flowOf(statuses)
+
+  override suspend fun current(): Map<Equipment, EquipmentStatus> = statuses
+
+  override suspend fun setStatus(equipment: Equipment, status: EquipmentStatus) = unused()
+
+  override suspend fun replaceAll(statuses: Map<Equipment, EquipmentStatus>) = unused()
+}
+
+internal class FakeCatalog(private val exercises: List<Exercise>) : CatalogRepository {
+  override fun observeAll(): Flow<List<Exercise>> = flowOf(exercises)
+
+  override suspend fun all(): List<Exercise> = exercises
+
+  override suspend fun custom(): List<Exercise> = emptyList()
+
+  override suspend fun addCustom(newExercise: NewExercise): ExerciseId = unused()
+
+  override suspend fun replaceCustom(exercises: List<Exercise>) = unused()
+}
+
+internal class FakeWorkouts(
+  private val history: List<WorkoutRecord>,
+  private val saved: MutableList<Saved>,
+  private val edits: MutableList<Pair<String, Edit>>? = null,
+) : WorkoutRepository {
+  var recentLimit: Int? = null
+    private set
+
+  override fun observeAll(): Flow<List<WorkoutRecord>> = flowOf(history)
+
+  override fun observe(id: String): Flow<WorkoutRecord?> = flowOf(history.find { it.id == id })
+
+  override fun observeNext(): Flow<WorkoutRecord?> = flowOf(history.firstOrNull())
+
+  override suspend fun get(id: String): WorkoutRecord? = history.find { it.id == id }
+
+  override suspend fun recent(limit: Int): List<WorkoutRecord> = history.also {
+    recentLimit = limit
+  }
+
+  override suspend fun completedCount(): Int = history.count {
+    it.status == WorkoutStatus.Completed
+  }
+
+  override suspend fun all(): List<WorkoutRecord> = history
+
+  override suspend fun createGenerated(
+    plan: WorkoutPlan,
+    checkin: Checkin?,
+    promptVersion: Int,
+    at: Instant,
+  ): String {
+    saved += Saved(plan, checkin, promptVersion, at)
+    return "saved-${saved.size}"
+  }
+
+  override suspend fun applyEdit(id: String, edit: Edit) {
+    if (edits == null) unused() else edits.add(id to edit)
+  }
+
+  override suspend fun start(id: String) = unused()
+
+  override suspend fun markBlockCompleted(id: String, blockIndex: Int) = unused()
+
+  override suspend fun logSet(id: String, log: SetLog) = unused()
+
+  override suspend fun saveMetconResult(id: String, result: MetconResult) = unused()
+
+  override suspend fun complete(id: String, feedback: Feedback, at: Instant) = unused()
+
+  override suspend fun cancel(id: String) = unused()
+
+  override suspend fun restart(id: String) = unused()
+
+  override suspend fun delete(id: String) = unused()
+
+  override suspend fun replaceAll(records: List<WorkoutRecord>) = unused()
+
+  override suspend fun insertIfAbsent(record: WorkoutRecord): Boolean = unused()
+}
+
+internal class FakeJournal(private val text: String?) : CoachJournalRepository {
+  private fun entry() = text?.let { CoachJournalEntry(it, Instant.fromEpochMilliseconds(0), 0) }
+
+  override fun observeLatest(): Flow<CoachJournalEntry?> = flowOf(entry())
+
+  override suspend fun latest(): CoachJournalEntry? = entry()
+
+  override suspend fun save(entry: CoachJournalEntry) = unused()
+
+  override suspend fun all(): List<CoachJournalEntry> = emptyList()
+
+  override suspend fun replaceAll(entries: List<CoachJournalEntry>) = unused()
+}
+
+private class Env(
+  settings: AiSettings = ai,
+  key: String? = KEY,
+  athlete: Profile? = profile,
+  exercises: List<Exercise> = catalog,
+  statuses: Map<Equipment, EquipmentStatus> = inventory,
+  history: List<WorkoutRecord> = emptyList(),
+  journal: String? = null,
+  answers: List<AiResult<ChatCompletion>> = listOf(success()),
+) {
+  val client = QueuedChatClient(answers)
+  val saved = mutableListOf<Saved>()
+  val workouts = FakeWorkouts(history, saved)
+  val generator =
+    GenerateWorkout(
+      FakeSettings(settings, key),
+      FakeProfile(athlete),
+      FakeEquipment(statuses),
+      FakeCatalog(exercises),
+      workouts,
+      FakeJournal(journal),
+      ChatClientProvider { client },
+      fixedClock,
+      zone,
+    )
+
+  fun userMessage(): String = client.calls.first().last { it.role == ChatRole.USER }.content
+}
+
+private fun completed(index: Int, exerciseId: String = "squat"): WorkoutRecord {
+  val at = Instant.fromEpochMilliseconds(1_794_000_000_000L + index * 86_400_000L)
+  return WorkoutRecord(
+    "w$index",
+    at,
+    WorkoutStatus.Completed,
+    null,
+    plan("Workout ${index.toString().padStart(2, '0')}", exerciseId),
+    1,
+    emptyList(),
+    emptyList(),
+    emptyList(),
+    Feedback(6, "ok", emptyMap()),
+    at,
+  )
+}
+
+class GenerateWorkoutTest {
+  @Test
+  fun `success saves the validated plan with the checkin and current prompt version`() = runTest {
+    val env = Env()
+    val outcome = env.generator.generate(checkin)
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    assertEquals(plan(), env.saved.single().plan)
+    assertEquals(checkin, env.saved.single().checkin)
+    assertEquals(3, env.saved.single().promptVersion)
+    assertEquals(PromptVersion.CURRENT, env.saved.single().promptVersion)
+    assertEquals(Instant.fromEpochMilliseconds(fixedClock.millis()), env.saved.single().at)
+    assertEquals(Int.MAX_VALUE, env.workouts.recentLimit)
+    assertEquals(1, env.client.calls.size)
+  }
+
+  @Test
+  fun `without a checkin the validator has no target minutes`() = runTest {
+    val env = Env(answers = listOf(success(planJson(minutes = 25))))
+    val outcome = env.generator.generate(null)
+    assertTrue(outcome is GenerationOutcome.Generated)
+    assertNull(env.saved.single().checkin)
+    assertEquals(25, env.saved.single().plan.estimatedMinutes)
+  }
+
+  @Test
+  fun `incomplete configuration and a missing profile do not call the client`() = runTest {
+    listOf(
+        Env(key = null),
+        Env(key = " "),
+        Env(settings = ai.copy(baseUrl = " ")),
+        Env(settings = ai.copy(model = "")),
+        Env(athlete = null),
+      )
+      .forEach { env ->
+        assertEquals(GenerationOutcome.NotConfigured, env.generator.generate(checkin))
+        assertTrue(env.client.calls.isEmpty())
+        assertTrue(env.saved.isEmpty())
+      }
+  }
+
+  @Test
+  fun `a client network error becomes an Offline failure`() = runTest {
+    val env = Env(answers = listOf(AiResult.Failure(AiError.Network("offline"))))
+    val outcome = env.generator.generate(checkin)
+    assertEquals(GenerationOutcome.Failed(AiFailureKind.Offline, emptyList()), outcome)
+    assertEquals(1, env.client.calls.size)
+    assertTrue(env.saved.isEmpty())
+  }
+
+  @Test
+  fun `an answer using equipment that was filtered out is an InvalidAnswer failure`() = runTest {
+    val rejected = planJson(exerciseId = "excluded_lift")
+    val env =
+      Env(
+        answers = listOf(success(rejected), success(rejected), success(rejected)),
+        history = listOf(completed(0)),
+        journal = "synthetic journal",
+      )
+    val outcome = env.generator.generate(checkin)
+    assertTrue(outcome is GenerationOutcome.Failed, "$outcome")
+    assertEquals(AiFailureKind.InvalidAnswer, outcome.kind)
+    assertEquals(3, env.client.calls.size)
+    assertTrue(outcome.errors.any { "excluded_lift" in it }, "${outcome.errors}")
+    assertTrue(env.saved.isEmpty())
+    val user = env.userMessage()
+    assertFalse("excluded_lift" in user)
+    assertTrue("squat" in user)
+    assertTrue("synthetic note" in user)
+    assertTrue("shoulders" in user)
+    assertTrue("synthetic journal" in user)
+    assertTrue("2026-12-06" in user)
+  }
+
+  @Test
+  fun `an over-budget context is trimmed but still generates`() = runTest {
+    val env = Env(settings = ai.copy(tokenBudget = 0), history = listOf(completed(0)))
+    val outcome = env.generator.generate(checkin)
+    assertTrue(outcome is GenerationOutcome.Generated, "$outcome")
+    assertFalse("Workout 00" in env.userMessage())
+  }
+
+  @Test
+  fun `an exercise from history survives a catalog that does not fit the budget`() = runTest {
+    val exercises = (0 until 200).map { exercise("ex-$it") }
+    val env =
+      Env(
+        settings = ai.copy(tokenBudget = 3_000),
+        exercises = exercises,
+        history = listOf(completed(0, "ex-150")),
+        answers = listOf(success(planJson(exerciseId = "ex-0"))),
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertTrue(outcome is GenerationOutcome.Generated, "$outcome")
+    val catalog = env.userMessage().substringAfter("## Catalog\n").substringBefore("\n\n## ")
+    assertTrue("ex-150" in catalog, "The history exercise is missing from the catalog section")
+    assertFalse("ex-199" in catalog, "The catalog was not trimmed")
+  }
+
+  @Test
+  fun `realistic catalog and history keep the three newest of ten workouts`() = runTest {
+    val exercises = (0 until 300).map { exercise("ex-$it") }
+    val env =
+      Env(
+        exercises = exercises,
+        history = (0 until 12).map { completed(it) }.reversed(),
+        answers = listOf(success(planJson(exerciseId = "ex-0"))),
+      )
+    val outcome = env.generator.generate(null)
+    assertTrue(outcome is GenerationOutcome.Generated, "$outcome")
+    val user = env.userMessage()
+    listOf("Workout 11", "Workout 10", "Workout 09").forEach {
+      assertTrue(it in user, "$it is missing from the context")
+    }
+    assertFalse("Workout 00" in user)
+    assertFalse("Workout 01" in user)
+  }
+
+  @Test
+  fun `generate with onProgress delivers streaming progress events from sse client`() = runTest {
+    val body = planJson()
+    val streamClient = sseChatClient(body)
+    val saved = mutableListOf<Saved>()
+    val generator =
+      GenerateWorkout(
+        FakeSettings(ai, KEY),
+        FakeProfile(profile),
+        FakeEquipment(inventory),
+        FakeCatalog(catalog),
+        FakeWorkouts(emptyList(), saved),
+        FakeJournal(null),
+        ChatClientProvider { streamClient },
+        fixedClock,
+        zone,
+      )
+    val progress = mutableListOf<WorkoutStreamProgress>()
+    try {
+      val outcome = generator.generate(checkin) { progress += it }
+
+      assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+      assertEquals(plan(), saved.single().plan)
+      assertEquals(WorkoutStreamProgress(WorkoutStreamStage.Connecting, 0, 0), progress.first())
+      assertEquals(
+        WorkoutStreamProgress(WorkoutStreamStage.Validating, body.length, 1),
+        progress.last(),
+      )
+      val receiving = progress.drop(1).dropLast(1)
+      assertTrue(receiving.isNotEmpty())
+      assertTrue(receiving.all { it.stage == WorkoutStreamStage.Receiving })
+      assertEquals(1, receiving.last().completedBlocks)
+    } finally {
+      streamClient.close()
+    }
+  }
+
+  @Test
+  fun `workout generator sam lambda supports default progress overload`() = runTest {
+    val sam = WorkoutGenerator { GenerationOutcome.Generated("sam-1") }
+    val outcome = sam.generate(checkin) {}
+    assertEquals(GenerationOutcome.Generated("sam-1"), outcome)
+  }
+}

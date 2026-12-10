@@ -1,0 +1,12 @@
+{
+  "fm-2019": {
+    "title": "Правила функционального многоборья",
+    "url": "https://example.invalid/fm-2019",
+    "license": "official-document"
+  },
+  "wiki": {
+    "title": "Статья в открытой энциклопедии",
+    "url": "https://example.invalid/wiki",
+    "license": "CC BY-SA 4.0"
+  }
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="checkin_title">Check-in</string>
+  <string name="checkin_time_label">How much time?</string>
+  <string name="checkin_energy_label">Energy today</string>
+  <string name="checkin_sore_label">Anything sore?</string>
+  <string name="checkin_note_label">Anything else?</string>
+  <plurals name="checkin_minutes_option">
+    <item quantity="one">%1$d min</item>
+    <item quantity="other">%1$d min</item>
+  </plurals>
+  <string name="checkin_energy_option">%1$d</string>
+  <string name="checkin_energy_option_description">Energy %1$d of %2$d</string>
+  <string name="checkin_generate">Generate workout</string>
+  <string name="checkin_area_shoulders">Shoulders</string>
+  <string name="checkin_area_elbows">Elbows</string>
+  <string name="checkin_area_wrists">Wrists</string>
+  <string name="checkin_area_upper_back">Upper back</string>
+  <string name="checkin_area_lower_back">Lower back</string>
+  <string name="checkin_area_hips">Hips</string>
+  <string name="checkin_area_knees">Knees</string>
+  <string name="checkin_area_ankles">Ankles</string>
+  <string name="checkin_area_neck">Neck</string>
+  <string name="checkin_no_microphone">No microphone access</string>
+  <string name="checkin_no_speech">No speech recognized</string>
+  <string name="checkin_recognition_failed">Couldn\'t recognize speech</string>
+  <string name="checkin_model_download_progress">Downloading model %1$d of %2$d MB</string>
+  <string name="checkin_model_download_failed">Couldn\'t download the speech model</string>
+  <string name="checkin_retry">Retry</string>
+  <string name="checkin_edit_form">Edit check-in</string>
+</resources>

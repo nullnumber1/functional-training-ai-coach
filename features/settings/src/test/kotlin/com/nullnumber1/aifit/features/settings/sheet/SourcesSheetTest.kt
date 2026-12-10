@@ -1,0 +1,116 @@
+package com.nullnumber1.aifit.features.settings.sheet
+
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.settings.vm.SourcesUiState
+import java.io.File
+import kotlin.test.assertEquals
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class SourcesSheetTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  private val fixture = File("src/test/resources/catalog/i18n/sources.json")
+
+  /** Parsed straight from the fixture: the settings feature has no catalog module dependency. */
+  private fun sources(): List<Source> =
+    Json.parseToJsonElement(fixture.readText()).jsonObject.values.map { entry ->
+      val item = entry.jsonObject
+      Source(
+        title = item.getValue("title").jsonPrimitive.content,
+        url = item.getValue("url").jsonPrimitive.content,
+        license = item.getValue("license").jsonPrimitive.content,
+      )
+    }
+
+  private fun setSheet(
+    state: SourcesUiState = SourcesUiState.Ready(sources()),
+    opened: MutableList<String> = mutableListOf(),
+    retries: MutableList<Unit> = mutableListOf(),
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface {
+          SourcesSheetContent(state, onOpen = { opened += it }, onRetry = { retries += Unit })
+        }
+      }
+    }
+  }
+
+  @Test
+  fun `every entry of the fixture is shown with title link and license`() {
+    setSheet()
+
+    sources().forEach { source ->
+      compose.onNodeWithText(source.title).assertIsDisplayed()
+      compose.onNodeWithText(source.url).assertIsDisplayed()
+      compose.onNodeWithText(source.license).assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun `tapping a source opens its link`() {
+    val opened = mutableListOf<String>()
+    setSheet(opened = opened)
+
+    compose.onNodeWithText(sources().first().title).performClick()
+
+    assertEquals(listOf(sources().first().url), opened)
+  }
+
+  @Test
+  fun `empty and error states are shown and error retries`() {
+    val retries = mutableListOf<Unit>()
+    val state = mutableStateOf<SourcesUiState>(SourcesUiState.Empty)
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface {
+          SourcesSheetContent(state.value, onOpen = {}, onRetry = { retries += Unit })
+        }
+      }
+    }
+    compose.onNodeWithText("No sources are bundled with this catalog").assertIsDisplayed()
+
+    state.value = SourcesUiState.Error
+    compose.waitForIdle()
+    compose.onNodeWithText("The sources list could not be read. Try again.").assertIsDisplayed()
+    compose.onNodeWithText("Retry").performClick()
+    assertEquals(1, retries.size)
+  }
+
+  @Test
+  fun light() {
+    setSheet()
+    compose.onRoot().captureRoboImage("src/test/screenshots/sources_sheet_light.png")
+  }
+
+  @Test
+  fun dark() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+        Surface { SourcesSheet(SourcesUiState.Ready(sources()), {}, {}) }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/sources_sheet_dark.png")
+  }
+}

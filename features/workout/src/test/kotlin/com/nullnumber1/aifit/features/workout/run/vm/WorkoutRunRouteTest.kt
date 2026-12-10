@@ -1,0 +1,387 @@
+package com.nullnumber1.aifit.features.workout.run.vm
+
+import android.Manifest
+import android.app.Application
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.speech.DictationFailure
+import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.speech.SpeechModelFailure
+import com.nullnumber1.aifit.core.speech.SpeechModelState
+import com.nullnumber1.aifit.core.timer.FinishReason
+import com.nullnumber1.aifit.core.timer.TimerPhase
+import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadTags
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.workout.R
+import com.nullnumber1.aifit.features.workout.preview.vm.FakeDictation
+import com.nullnumber1.aifit.features.workout.preview.vm.FakeSpeechModels
+import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The first start asks for notifications once; the timer starts whatever the answer is. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class WorkoutRunRouteTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  private val app: Application = ApplicationProvider.getApplicationContext()
+  private val appScope = CoroutineScope(Dispatchers.Unconfined)
+
+  @After
+  fun tearDown() {
+    appScope.cancel()
+  }
+
+  @Test
+  fun `finishing the last for_time block opens the metcon result`() {
+    val timer = FakeTimer()
+    val summaries = mutableListOf<String>()
+    render(
+      timer,
+      RecordingRegistry(answer = true),
+      completedBlocks = setOf(0, 1, 2),
+      onOpenSummary = { summaries += it },
+    )
+    timer.emit(
+      RunVmFixtures.status(RunVmFixtures.FOR_TIME, TimerPhase.Work, 30.seconds, 570.seconds),
+    )
+    compose.waitForIdle()
+
+    compose.onNodeWithText(app.getString(R.string.run_finish_workout)).performClick()
+    compose.waitForIdle()
+
+    assertEquals(listOf("finish"), timer.calls)
+    compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
+    assertEquals(emptyList<String>(), summaries)
+  }
+
+  @Test
+  fun `first start asks for notifications and a refusal still starts the timer`() {
+    val timer = FakeTimer()
+    val registry = RecordingRegistry(answer = false)
+    render(timer, registry)
+
+    tapStart()
+    compose.waitForIdle()
+    tapStart()
+    compose.waitForIdle()
+    tapStart()
+    compose.waitForIdle()
+
+    assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), registry.requests)
+    assertEquals(listOf("startBlock 2 Amrap", "pause", "resume"), timer.calls)
+  }
+
+  @Test
+  fun `a granted permission is not requested again`() {
+    shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val timer = FakeTimer()
+    val registry = RecordingRegistry(answer = true)
+    render(timer, registry)
+
+    tapStart()
+    compose.waitForIdle()
+
+    assertEquals(emptyList<String>(), registry.requests)
+    assertEquals(listOf("startBlock 2 Amrap"), timer.calls)
+  }
+
+  @Test
+  fun `an arriving metcon result hides the adjust sheet but keeps its draft`() {
+    val timer = FakeTimer()
+    render(timer, RecordingRegistry(answer = true))
+
+    compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText(app.getString(R.string.preview_feedback_label)).assertIsDisplayed()
+
+    timer.emit(
+      RunVmFixtures.status(
+        RunVmFixtures.AMRAP,
+        TimerPhase.Finished,
+        finishReason = FinishReason.Completed,
+      ),
+    )
+    compose.waitForIdle()
+
+    compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
+    compose.onAllNodesWithText(app.getString(R.string.preview_feedback_label)).assertCountEquals(0)
+  }
+
+  @Test
+  fun `a model download failure is shown on the run screen with the Adjust sheet closed`() {
+    val speechModels = FakeSpeechModels()
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), speechModels)
+
+    compose.runOnIdle {
+      vm.onAdjustEvent(RunAdjustEvent.Dictation.Download)
+      speechModels.publish(SpeechModelState.Failed(SpeechModelFailure.Network, 167_000_000L))
+    }
+    compose.waitForIdle()
+
+    compose
+      .onNodeWithText(app.getString(R.string.preview_model_download_failed))
+      .assertIsDisplayed()
+    compose.onAllNodesWithText(app.getString(R.string.preview_feedback_label)).assertCountEquals(0)
+  }
+
+  @Test
+  fun `retry from the run screen opens Adjust and retries the download`() {
+    val speechModels = FakeSpeechModels()
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), speechModels)
+    compose.runOnIdle {
+      vm.onAdjustEvent(RunAdjustEvent.Dictation.Download)
+      speechModels.publish(SpeechModelState.Failed(SpeechModelFailure.Network, 167_000_000L))
+    }
+    compose.waitForIdle()
+
+    val downloadsBeforeRetry = speechModels.downloads
+    compose.onNodeWithText(app.getString(R.string.preview_retry)).performClick()
+    compose.waitForIdle()
+
+    compose.onNodeWithText(app.getString(R.string.preview_feedback_label)).assertIsDisplayed()
+    assertEquals(downloadsBeforeRetry + 1, speechModels.downloads)
+  }
+
+  @Test
+  fun `a dictation message is hosted by the Adjust sheet while it is open`() {
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true))
+
+    compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
+    compose.waitForIdle()
+    compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.Dictation.PermissionDenied) }
+    compose.waitForIdle()
+
+    // A modal sheet is a separate window, so assert presence rather than intersection with the
+    // Activity root (the sheet's own screenshot test uses the same check).
+    compose.onNodeWithText(app.getString(R.string.preview_no_microphone)).assertExists()
+  }
+
+  @Test
+  fun `a message arriving in another sheet with Adjust closed is hosted above the scrim`() {
+    val timer = FakeTimer()
+    val speechModels = FakeSpeechModels()
+    val vm = render(timer, RecordingRegistry(answer = true), speechModels)
+
+    compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
+    compose.waitForIdle()
+    compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.Dismiss) }
+    compose.waitForIdle()
+    openMetconSheet(timer)
+
+    failDownload(vm, speechModels)
+    val downloadsBeforeRetry = speechModels.downloads
+
+    val message = app.getString(R.string.preview_model_download_failed)
+    compose.onAllNodesWithText(message).assertCountEquals(1)
+    // The snackbar must belong to the sheet window, not the scrimmed Activity window.
+    assertNotEquals(
+      rootWithDescription(app.getString(R.string.run_start))?.id,
+      rootWithText(message)?.id,
+    )
+    compose.onNodeWithText(app.getString(R.string.preview_retry)).performClick()
+    compose.waitForIdle()
+
+    assertEquals(downloadsBeforeRetry + 1, speechModels.downloads)
+    compose.onNodeWithText(app.getString(R.string.preview_feedback_label)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `a message arriving above an open Adjust sheet is hosted by the top sheet`() {
+    val timer = FakeTimer()
+    val speechModels = FakeSpeechModels()
+    val vm = render(timer, RecordingRegistry(answer = true), speechModels)
+
+    compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
+    compose.waitForIdle()
+    openMetconSheet(timer)
+    failDownload(vm, speechModels)
+    val downloadsBeforeRetry = speechModels.downloads
+
+    val message = app.getString(R.string.preview_model_download_failed)
+    compose.onAllNodesWithText(message).assertCountEquals(1)
+    assertNotEquals(
+      rootWithDescription(app.getString(R.string.run_start))?.id,
+      rootWithText(message)?.id,
+    )
+    compose.onNodeWithText(app.getString(R.string.preview_retry)).performClick()
+    compose.waitForIdle()
+
+    assertEquals(downloadsBeforeRetry + 1, speechModels.downloads)
+    compose.onNodeWithText(app.getString(R.string.preview_feedback_label)).assertIsDisplayed()
+  }
+
+  @Test
+  fun `download button starts the model download from Adjust`() {
+    val dictation = FakeDictation()
+    val models = FakeSpeechModels()
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), models, dictation)
+    showModelDownloadDialog(vm, dictation)
+
+    compose.onNodeWithTag(SpeechModelDownloadTags.DIALOG).assertIsDisplayed()
+    compose.onNodeWithTag(SpeechModelDownloadTags.CONFIRM).performClick()
+    compose.waitForIdle()
+
+    compose.runOnIdle { assertEquals(1, models.downloads) }
+    compose.onNodeWithTag(SpeechModelDownloadTags.DIALOG).assertIsNotDisplayed()
+  }
+
+  @Test
+  fun `cancel only dismisses the dialog without downloading`() {
+    val dictation = FakeDictation()
+    val models = FakeSpeechModels()
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), models, dictation)
+    showModelDownloadDialog(vm, dictation)
+
+    compose.onNodeWithTag(SpeechModelDownloadTags.DIALOG).assertIsDisplayed()
+    compose.onNodeWithTag(SpeechModelDownloadTags.DISMISS).performClick()
+    compose.waitForIdle()
+
+    compose.runOnIdle { assertEquals(0, models.downloads) }
+    compose.onNodeWithTag(SpeechModelDownloadTags.DIALOG).assertIsNotDisplayed()
+  }
+
+  private fun showModelDownloadDialog(vm: WorkoutRunViewModel, dictation: FakeDictation) {
+    compose.runOnIdle {
+      vm.onAdjustEvent(RunAdjustEvent.Open)
+      vm.onAdjustEvent(RunAdjustEvent.Dictation.Toggle)
+      dictation.publish(DictationState.Failed(DictationFailure.ModelMissing))
+    }
+    compose.waitForIdle()
+  }
+
+  /** Dialogs are separate semantics roots, so their snackbar is not in the run screen's window. */
+  private fun rootWithText(text: String): SemanticsNode? = rootWith { node ->
+    node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
+  }
+
+  private fun rootWithDescription(description: String): SemanticsNode? = rootWith { node ->
+    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any {
+      it == description
+    }
+  }
+
+  private fun rootWith(matches: (SemanticsNode) -> Boolean): SemanticsNode? {
+    fun SemanticsNode.contains(): Boolean = matches(this) || children.any { it.contains() }
+    val root = compose.onAllNodes(isRoot()).fetchSemanticsNodes().firstOrNull { it.contains() }
+    assertNotNull(root)
+    return root
+  }
+
+  private fun openMetconSheet(timer: FakeTimer) {
+    timer.emit(
+      RunVmFixtures.status(
+        RunVmFixtures.AMRAP,
+        TimerPhase.Finished,
+        finishReason = FinishReason.Completed,
+      ),
+    )
+    compose.waitForIdle()
+    compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
+  }
+
+  private fun failDownload(vm: WorkoutRunViewModel, speechModels: FakeSpeechModels) {
+    compose.runOnIdle {
+      vm.onAdjustEvent(RunAdjustEvent.Dictation.Download)
+      speechModels.publish(SpeechModelState.Failed(SpeechModelFailure.Network, 167_000_000L))
+    }
+    compose.waitForIdle()
+  }
+
+  private fun tapStart() {
+    compose.onNodeWithContentDescription(app.getString(startLabel())).performClick()
+  }
+
+  /** The start control is labelled by what it does next: start, pause or resume. */
+  private fun startLabel(): Int =
+    listOf(R.string.run_pause, R.string.run_resume).firstOrNull { label ->
+      compose
+        .onAllNodes(hasContentDescription(app.getString(label)))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+    } ?: R.string.run_start
+
+  private fun render(
+    timer: FakeTimer,
+    registry: RecordingRegistry,
+    speechModels: FakeSpeechModels? = null,
+    dictation: FakeDictation? = null,
+    completedBlocks: Set<Int> = setOf(0, 1),
+    onOpenSummary: (String) -> Unit = {},
+  ): WorkoutRunViewModel {
+    val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = completedBlocks))
+    val vm =
+      WorkoutRunViewModel(
+        RunVmFixtures.ID,
+        workouts,
+        PreviewVmFixtures.catalog,
+        timer,
+        SavedStateHandle(),
+        app::getString,
+        dictation = dictation,
+        speechModels = speechModels,
+        appScope = appScope,
+      )
+    val owner =
+      object : ActivityResultRegistryOwner {
+        override val activityResultRegistry: ActivityResultRegistry = registry
+      }
+    compose.setContent {
+      CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+        AppTheme { Surface { WorkoutRunRoute(vm, onOpenSummary = onOpenSummary, onBack = {}) } }
+      }
+    }
+    compose.waitForIdle()
+    return vm
+  }
+}
+
+/** Answers every permission request at once and remembers what was asked. */
+private class RecordingRegistry(private val answer: Boolean) : ActivityResultRegistry() {
+  val requests = mutableListOf<String>()
+
+  override fun <I, O> onLaunch(
+    requestCode: Int,
+    contract: ActivityResultContract<I, O>,
+    input: I,
+    options: ActivityOptionsCompat?,
+  ) {
+    requests += input as String
+    dispatchResult(requestCode, answer)
+  }
+}
