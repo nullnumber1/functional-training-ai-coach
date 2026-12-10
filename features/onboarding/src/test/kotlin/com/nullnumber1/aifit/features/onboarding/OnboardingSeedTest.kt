@@ -22,6 +22,18 @@ class OnboardingSeedTest {
   @Config(qualifiers = "ru")
   fun russianSeedHasNoPersonalDetailsAndFitsLimit() = assertGeneric(seed())
 
+  @Test
+  @Config(qualifiers = "ru")
+  fun russianSeedUsesImpersonalWording() {
+    val value = seed()
+    FIRST_PERSON.forEach { form ->
+      assertFalse(
+        "Seed must use impersonal wording, found '$form': $value",
+        value.contains(form, ignoreCase = true),
+      )
+    }
+  }
+
   private fun seed(): String =
     ApplicationProvider.getApplicationContext<Context>().getString(R.string.onboarding_seed_default)
 
@@ -41,5 +53,7 @@ class OnboardingSeedTest {
   private companion object {
     const val MAX_LENGTH = 220
     val FORBIDDEN = listOf("DDX", "marathon", "марафон")
+    val FIRST_PERSON =
+      listOf("хочу", "могу", "тренируюсь", "занимаюсь", "знаю", "пробежал", "прошёл", "прошла")
   }
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <!-- Generic example profile for the pre-filled, editable seed (F1). -->
-  <string name="onboarding_seed_default">Хочу развить силу всего тела и выносливость. Силовые тренировки знакомы, в зале есть базовое оборудование. Могу тренироваться три раза в неделю.</string>
+  <string name="onboarding_seed_default">Развивать силу всего тела и выносливость. Опыт силовых тренировок есть, базовое оборудование в зале доступно. Три тренировки в неделю.</string>
   <string name="onboarding_seed_hint">Цели, опыт и ограничения</string>
   <string name="onboarding_no_microphone">Нет доступа к микрофону</string>
   <string name="onboarding_no_speech">Речь не распознана</string>
