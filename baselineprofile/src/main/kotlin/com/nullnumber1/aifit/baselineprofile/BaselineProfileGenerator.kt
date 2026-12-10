@@ -39,6 +39,7 @@ class BaselineProfileGenerator {
 internal const val APP_PACKAGE = "com.nullnumber1.aifit"
 private const val UI_TIMEOUT_MS = 5_000L
 private const val SEARCH_QUERY = "squat"
+private const val EDIT_TEXT_CLASS = "android.widget.EditText"
 
 private val TODAY_LABELS = listOf("Today", "Сегодня")
 private val HISTORY_LABELS = listOf("History", "История")
@@ -113,8 +114,16 @@ private fun openHistoryAndDetail(device: UiDevice) {
 
 private fun searchExercises(device: UiDevice) {
   clickLabel(device, EXERCISES_LABELS)
-  awaitLabel(device, SEARCH_HINTS).text = SEARCH_QUERY
+  // The hint is a placeholder Text inside the field; setting text on it is a no-op, so type into
+  // the editable node instead.
+  awaitLabel(device, SEARCH_HINTS).click()
+  val field =
+    device.wait(Until.findObject(By.clazz(EDIT_TEXT_CLASS)), UI_TIMEOUT_MS)
+      ?: error("Exercise search field is not editable")
+  field.text = SEARCH_QUERY
   checkNotNull(awaitContaining(device, SEARCH_RESULT_TITLES)) {
     "Search for $SEARCH_QUERY produced no visible exercise"
   }
+  // The bottom navigation is hidden while the keyboard is open.
+  device.pressBack()
 }
