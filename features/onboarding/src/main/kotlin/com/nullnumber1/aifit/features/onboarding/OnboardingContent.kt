@@ -343,7 +343,7 @@ private fun OnboardingCoachPreview() {
   val state =
     OnboardingUiState(
       step = OnboardingStep.Coach,
-      seed = "Former CrossFit athlete, goals: endurance and strength.",
+      seed = stringResource(R.string.onboarding_seed_default),
       frequency = 2,
       equipment = Equipment.entries.associateWith { EquipmentStatus.Unverified },
     )
