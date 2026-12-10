@@ -1,6 +1,10 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
 import androidx.lifecycle.SavedStateHandle
+import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
+import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
+import com.nullnumber1.aifit.core.model.history.Edit
+import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
@@ -171,6 +175,48 @@ internal class WorkoutRunMetconOfferTest {
       assertNull(vm.sheet.value)
     }
 
+  @Test
+  fun `a dismissed result is not offered again after an unrelated plan edit`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val base = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)))
+      val workouts = EditableRunWorkouts(base)
+      val reworker = WorkoutReworker { id, feedback ->
+        val before = checkNotNull(workouts.get(id)).plan
+        val after = before.copy(blocks = before.blocks + before.blocks.last())
+        workouts.applyEdit(id, Edit(FIXED_NOW, EditSource.AiFeedback, feedback, before, after))
+        ReworkOutcome.Reworked
+      }
+      val vm = viewModel(base, timer, reworker)
+      advanceUntilIdle()
+
+      timer.emit(
+        RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Completed),
+      )
+      advanceUntilIdle()
+      assertIs<RunSheet.Metcon>(vm.sheet.value)
+      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
+      advanceUntilIdle()
+      assertNull(vm.sheet.value)
+
+      // Appending a block changes the count but leaves the current block and its finished timer
+      // alone: the already dismissed result must stay dismissed when the sheet closes.
+      vm.onAdjustEvent(RunAdjustEvent.Open)
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.FeedbackChange("append a block"))
+      vm.onAdjustEvent(RunAdjustEvent.Rework)
+      advanceUntilIdle()
+      assertEquals(5, checkNotNull(base.flow.value).plan.blocks.size)
+      assertNull(vm.sheet.value)
+
+      vm.onAdjustEvent(RunAdjustEvent.OpenTimer(FOR_TIME))
+      advanceUntilIdle()
+      assertIs<RunSheet.TimerEdit>(vm.sheet.value)
+      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
+      advanceUntilIdle()
+      assertNull(vm.sheet.value)
+    }
+
   private fun TestScope.viewModelAt(
     block: Int,
     timer: FakeTimer = FakeTimer(),
@@ -187,6 +233,7 @@ internal class WorkoutRunMetconOfferTest {
   private fun viewModel(
     workouts: FakeRunWorkouts,
     timer: FakeTimer = FakeTimer(),
+    reworker: WorkoutReworker = RecordingReworker(),
   ) =
     WorkoutRunViewModel(
       RunVmFixtures.ID,
@@ -195,7 +242,7 @@ internal class WorkoutRunMetconOfferTest {
       timer,
       SavedStateHandle(),
       text = { OFFER_ERROR_TEXT },
-      reworker = RecordingReworker(),
+      reworker = reworker,
       clock = FixedClock(),
       appScope = noOpAppScope,
     )

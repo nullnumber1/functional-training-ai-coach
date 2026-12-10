@@ -94,12 +94,36 @@ class WorkoutRunViewModelTest {
     }
 
   @Test
-  fun `with every block done the run stays on the last block`() =
+  fun `with every block done a fresh run offers only the finish action`() =
     runTest(dispatcher) {
       val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1, 2, 3))))
       val run = content(vm).run
-      assertEquals(FOR_TIME, run.blockIndex)
+      assertNull(vm.currentBlockIndex.value)
+      assertNull(run.timer)
+      assertFalse(run.timerAvailable)
+      assertFalse(run.canCountRounds)
+      assertFalse(run.canFinishEarly)
+      assertNull(run.remainingMinutes)
+      assertNull(run.itemIndex)
       assertTrue(run.isLastBlock)
+      assertTrue(run.isFinished)
+    }
+
+  @Test
+  fun `a recreated run with every block done never reopens a completed block`() =
+    runTest(dispatcher) {
+      val saved = SavedStateHandle()
+      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1)))
+      val first = viewModel(workouts, saved = saved)
+      advanceUntilIdle()
+      assertEquals(AMRAP, content(first).run.blockIndex)
+
+      workouts.flow.value = RunVmFixtures.record(completedBlocks = setOf(0, 1, 2, 3))
+      val second = viewModel(workouts, saved = saved)
+      assertNull(content(second).run.timer)
+      assertNull(second.currentBlockIndex.value)
+      assertTrue(content(second).run.isLastBlock)
+      assertTrue(content(second).run.isFinished)
     }
 
   @Test

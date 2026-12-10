@@ -67,7 +67,9 @@ fun RunToolbar(
     if (state.canCountRounds) {
       ToolbarAction(label = stringResource(R.string.run_add_round), onClick = onRoundTap)
     }
-    if (state.canFinishEarly) {
+    // On the last block "Finish workout" already calls onFinish, so an early-finish action would
+    // be a second button with the same destination.
+    if (state.canFinishEarly && !state.isLastBlock) {
       ToolbarAction(label = stringResource(R.string.run_finish), onClick = onFinish)
     }
     ToolbarAction(
