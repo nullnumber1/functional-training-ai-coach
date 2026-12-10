@@ -69,14 +69,12 @@ import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
 import com.nullnumber1.aifit.features.history.vm.ProgressRoute
 import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.onboarding.vm.OnboardingRoute
-import com.nullnumber1.aifit.features.onboarding.vm.OnboardingViewModel
 import com.nullnumber1.aifit.features.onboarding.vm.defaultSeed
 import com.nullnumber1.aifit.features.settings.vm.SettingsRoute
 import com.nullnumber1.aifit.features.settings.vm.SettingsViewModel
 import com.nullnumber1.aifit.features.summary.vm.SummaryRoute
 import com.nullnumber1.aifit.features.summary.vm.SummaryViewModel
 import com.nullnumber1.aifit.features.workout.preview.vm.WorkoutPreviewRoute
-import com.nullnumber1.aifit.features.workout.preview.vm.WorkoutPreviewViewModel
 import com.nullnumber1.aifit.features.workout.run.service.ServiceTimerController
 import com.nullnumber1.aifit.features.workout.run.service.TimerRuntimeHolder
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunRoute
@@ -361,26 +359,7 @@ internal fun AppNavHost(
                 val graph = appGraph()
                 val seed = defaultSeed(LocalContext.current)
                 OnboardingRoute(
-                  viewModel =
-                    viewModel(
-                      factory =
-                        viewModelFactory {
-                          initializer {
-                            OnboardingViewModel(
-                              defaultSeed = seed,
-                              profile = graph.profile,
-                              equipment = graph.equipment,
-                              settings = graph.settings,
-                              checker = graph.connectionChecker,
-                              clients = graph.chatClients,
-                              clock = graph.clock(),
-                              zone = graph.zone(),
-                              dictation = graph.dictation,
-                              speechModels = graph.speechModels,
-                            )
-                          }
-                        },
-                    ),
+                  viewModel = viewModel(factory = onboardingViewModelFactory(graph, seed)),
                   onDone = { backToHome(backStack) },
                 )
               }
@@ -436,26 +415,7 @@ internal fun AppNavHost(
                 val graph = appGraph()
                 val workoutId = key.workoutId
                 WorkoutPreviewRoute(
-                  viewModel =
-                    viewModel(
-                      factory =
-                        viewModelFactory {
-                          initializer {
-                            WorkoutPreviewViewModel(
-                              workoutId = workoutId,
-                              workouts = graph.workouts,
-                              catalog = graph.catalog,
-                              reworker = graph.workoutReworker,
-                              confirmer = graph.newExerciseConfirmer,
-                              clock = graph.clock(),
-                              zone = graph.zone(),
-                              appScope = graph.applicationScope,
-                              dictation = graph.dictation,
-                              speechModels = graph.speechModels,
-                            )
-                          }
-                        },
-                    ),
+                  viewModel = viewModel(factory = workoutPreviewViewModelFactory(graph, workoutId)),
                   onBack = { popIfNotRoot(backStack) },
                   onOpenRun = { id -> replaceTop(backStack, Destination.WorkoutRun(id)) },
                   workoutId = workoutId,
