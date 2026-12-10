@@ -31,7 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -70,10 +72,10 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * `surfaceContainerHighest`/`onSurface` so their segments stay distinct from the island's
  * `surfaceContainer` background; the checked option always uses `primary`/`onPrimary`.
  *
- * A checked option spends part of its content width on the checkmark. Island rows pass a wider
- * [checkedContentPadding] and start-align a checked wrapped label, so its last line clears the
- * rounded end of the connected shape at large font scales; the extra width is reserved for every
- * option, so widths do not jump when the choice changes.
+ * A checked inline-only label that wraps keeps an extra [AppTheme.spacing.s] free at its end and
+ * starts its lines right after the checkmark: the check already takes part of the width, and a
+ * centred last line would run into the rounded end of the connected shape. Labels that fit on one
+ * line are laid out as before.
  */
 @Composable
 fun <T> ChoiceButtonGroup(
@@ -87,7 +89,6 @@ fun <T> ChoiceButtonGroup(
   allowOverflow: Boolean = true,
   unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
   unselectedContentColor: Color = MaterialTheme.colorScheme.onSurface,
-  checkedContentPadding: Dp = AppTheme.spacing.xs,
 ) {
   val labels = options.map { optionLabel(it) }
   val descriptions = options.map { optionDescription(it) }
@@ -97,9 +98,8 @@ fun <T> ChoiceButtonGroup(
   val checkWidth = AppTheme.sizes.choiceCheck + AppTheme.spacing.xxs
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val density = LocalDensity.current
-    // Every option reserves room for the check and the wider checked padding, so widths do not
-    // jump when the choice changes.
-    val overhead = checkWidth + contentPadding + checkedContentPadding
+    // Every option reserves room for the check, so widths do not jump when the choice changes.
+    val overhead = checkWidth + contentPadding * 2
     val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1).coerceAtLeast(0)
     val singleLineWidths = labels.map { label ->
       textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = false) + overhead
@@ -142,11 +142,7 @@ fun <T> ChoiceButtonGroup(
               },
               shapes = choiceShapes(index, options.size),
               colors = choiceColors(unselectedContainerColor, unselectedContentColor),
-              contentPadding =
-                PaddingValues(
-                  start = contentPadding,
-                  end = if (isSelected) checkedContentPadding else contentPadding,
-                ),
+              contentPadding = PaddingValues(horizontal = contentPadding),
               modifier =
                 Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
                   .heightIn(min = AppTheme.sizes.touchTarget)
@@ -156,18 +152,16 @@ fun <T> ChoiceButtonGroup(
                     this@semantics.selected = isSelected
                   },
             ) {
-              if (isSelected) ChoiceCheck(withTrailingSpace = allowOverflow)
-              var labelOverflowing by remember { mutableStateOf(false) }
-              Text(
-                text = labels[index],
-                style = textStyle,
-                maxLines = if (allowOverflow) 1 else Int.MAX_VALUE,
-                softWrap = !allowOverflow,
-                overflow = TextOverflow.Clip,
-                textAlign = choiceTextAlign(allowOverflow, isSelected),
-                onTextLayout = { labelOverflowing = it.hasVisualOverflow },
-                modifier = Modifier.fadeOverflow(labelOverflowing, FadeOverflowOrientation.End),
-              )
+              if (isSelected) {
+                Icon(
+                  imageVector = Icons.Default.Check,
+                  contentDescription = null,
+                  modifier =
+                    Modifier.size(AppTheme.sizes.choiceCheck).testTag(ChoiceButtonGroupTags.CHECK),
+                )
+                Spacer(Modifier.width(AppTheme.spacing.xxs))
+              }
+              ChoiceLabel(labels[index], textStyle, textMeasurer, allowOverflow, isSelected)
             }
           },
           menuContent = { menuState ->
@@ -229,21 +223,71 @@ private fun TextMeasurer.naturalLabelWidth(
 private val WHITESPACE = Regex("\\s+")
 
 /**
- * Checkmark of the checked option. A wrapped island label starts right after it: an extra spacer
- * would push the last line into the rounded end of the connected shape.
+ * Label of one option. Overflow groups keep a single clipped line. Inline-only labels are centred
+ * and wrap; a checked one that wraps starts right after the checkmark and keeps
+ * [AppTheme.spacing.s] free at its end, a single line stays where it was.
  */
 @Composable
-private fun ChoiceCheck(withTrailingSpace: Boolean) {
-  Icon(
-    imageVector = Icons.Default.Check,
-    contentDescription = null,
-    modifier = Modifier.size(AppTheme.sizes.choiceCheck),
+private fun ChoiceLabel(
+  label: String,
+  style: TextStyle,
+  measurer: TextMeasurer,
+  allowOverflow: Boolean,
+  isSelected: Boolean,
+) {
+  var overflowing by remember { mutableStateOf(false) }
+  var wrapped by remember { mutableStateOf(false) }
+  val endGap =
+    if (isSelected && !allowOverflow) {
+      Modifier.wrappedEndGap(AppTheme.spacing.s, label, style, measurer)
+    } else {
+      Modifier
+    }
+  Text(
+    text = label,
+    style = style,
+    maxLines = if (allowOverflow) 1 else Int.MAX_VALUE,
+    softWrap = !allowOverflow,
+    overflow = TextOverflow.Clip,
+    textAlign = if (allowOverflow || (isSelected && wrapped)) TextAlign.Start else TextAlign.Center,
+    onTextLayout = {
+      overflowing = it.hasVisualOverflow
+      wrapped = it.lineCount > 1
+    },
+    modifier = endGap.fadeOverflow(overflowing, FadeOverflowOrientation.End),
   )
-  if (withTrailingSpace) Spacer(Modifier.width(AppTheme.spacing.xxs))
 }
 
-private fun choiceTextAlign(allowOverflow: Boolean, isSelected: Boolean): TextAlign =
-  if (allowOverflow || isSelected) TextAlign.Start else TextAlign.Center
+/** Test tags of [ChoiceButtonGroup]. */
+internal object ChoiceButtonGroupTags {
+  /** The checkmark of the checked option. */
+  const val CHECK = "choice_check"
+}
+
+/**
+ * Leaves [gap] free after a label that does not fit on one line, so its wrapped lines are laid out
+ * in the narrower width. A label that fits on one line is measured unchanged.
+ */
+private fun Modifier.wrappedEndGap(
+  gap: Dp,
+  label: String,
+  style: TextStyle,
+  measurer: TextMeasurer,
+): Modifier = layout { measurable, constraints ->
+  val singleLine = measurer.measure(label, style).size.width
+  if (!constraints.hasBoundedWidth || singleLine <= constraints.maxWidth) {
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+  } else {
+    val gapPx = gap.roundToPx()
+    val inner =
+      constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - gapPx).coerceAtLeast(0))
+    val placeable = measurable.measure(inner)
+    // Take the whole width: the button centres its content, and a narrower label would be centred
+    // back towards the rounded end, eating up the gap.
+    layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
+  }
+}
 
 @Composable
 private fun choiceShapes(index: Int, count: Int): ToggleButtonShapes {

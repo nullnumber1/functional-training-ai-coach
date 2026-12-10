@@ -17,11 +17,13 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroupTags
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.sqrt
@@ -140,6 +142,23 @@ class ChoiceRowTest {
         "lines=${layout.lineCount}",
       margin >= minMargin - CLIP_TOLERANCE,
     )
+  }
+
+  /** A short checked label keeps one line and its gap after the checkmark. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun `short checked label keeps the gap after the checkmark`() {
+    val options = listOf("1 per week", "2 per week", "3 per week")
+    val label = "2 per week"
+    setRow("Frequency", options, label)
+
+    val check = compose.onNodeWithTag(ChoiceButtonGroupTags.CHECK, useUnmergedTree = true)
+    val checkRight = check.fetchSemanticsNode().boundsInRoot.right
+    val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+    val gap = text.boundsInRoot.left - checkRight
+    val minGap = with(compose.density) { AppTheme.spacing.xxs.toPx() }
+    assertTrue("gap after the check is $gap, required $minGap", gap >= minGap - CLIP_TOLERANCE)
+    assertEquals(1, textLayout(label).lineCount)
   }
 
   /** Shows the layout check really rejects the old single-line label at the same width. */

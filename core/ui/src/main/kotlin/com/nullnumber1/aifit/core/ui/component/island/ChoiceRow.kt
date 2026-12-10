@@ -49,7 +49,6 @@ fun <T> ChoiceRow(
       allowOverflow = false,
       unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
       unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-      checkedContentPadding = AppTheme.spacing.s,
     )
   }
 }
