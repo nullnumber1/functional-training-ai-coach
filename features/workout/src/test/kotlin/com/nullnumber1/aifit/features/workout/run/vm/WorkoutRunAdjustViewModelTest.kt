@@ -485,6 +485,58 @@ class WorkoutRunAdjustViewModelTest {
     }
 
   @Test
+  fun `appending a block after the current one keeps its timer running`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer(RunVmFixtures.status(AMRAP, TimerPhase.Work, 60.seconds, 240.seconds))
+      val workouts =
+        EditableRunWorkouts(
+          FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH))),
+        )
+      val reworker = WorkoutReworker { id, feedback ->
+        val before = checkNotNull(workouts.get(id)).plan
+        val after = before.copy(blocks = before.blocks + before.blocks.last())
+        workouts.applyEdit(id, Edit(FIXED_NOW, EditSource.AiFeedback, feedback, before, after))
+        ReworkOutcome.Reworked
+      }
+      val vm = viewModel(workouts, timer, reworker = reworker)
+      advanceUntilIdle()
+      assertEquals(AMRAP, content(vm).run.blockIndex)
+
+      vm.onAdjustEvent(Open)
+      advanceUntilIdle()
+      send(vm, FeedbackChange("append"), Rework)
+
+      assertEquals(5, checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks.size)
+      assertEquals(AMRAP, content(vm).run.blockIndex)
+      assertEquals(AMRAP, timer.status.value?.blockIndex)
+      assertTrue("stop" !in timer.calls)
+      assertTrue(timer.calls.none { it.startsWith("startBlock") })
+    }
+
+  @Test
+  fun `deleting a block after the current one keeps its timer running`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer(RunVmFixtures.status(AMRAP, TimerPhase.Work, 60.seconds, 240.seconds))
+      val workouts =
+        EditableRunWorkouts(
+          FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH))),
+        )
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+      assertEquals(AMRAP, content(vm).run.blockIndex)
+
+      vm.onAdjustEvent(Open)
+      advanceUntilIdle()
+      send(vm, OpenItem(FOR_TIME, 0), DeleteItem(FOR_TIME, 0))
+
+      assertEquals(3, checkNotNull(workouts.get(RunVmFixtures.ID)).plan.blocks.size)
+      assertEquals(AMRAP, content(vm).run.blockIndex)
+      assertEquals(AMRAP, timer.status.value?.blockIndex)
+      assertTrue("stop" !in timer.calls)
+      assertTrue(timer.calls.none { it.startsWith("startBlock") })
+    }
+
+  @Test
   fun `deleting a running block never reanchors to a completed block of equal content`() =
     runTest(dispatcher) {
       // Two identical AMRAP blocks are legal. The earlier one is done; removing the running one
@@ -510,7 +562,9 @@ class WorkoutRunAdjustViewModelTest {
       assertNull(run.timer)
       assertFalse(run.timerAvailable)
       assertFalse(run.canCountRounds)
+      assertNull(run.remainingMinutes)
       assertTrue(run.isLastBlock)
+      assertTrue(run.isFinished)
       assertTrue(timer.calls.none { it.startsWith("startBlock") })
     }
 
@@ -536,7 +590,9 @@ class WorkoutRunAdjustViewModelTest {
       assertNull(run.timer)
       assertFalse(run.canCountRounds)
       assertFalse(run.canFinishEarly)
+      assertNull(run.remainingMinutes)
       assertTrue(run.isLastBlock)
+      assertTrue(run.isFinished)
 
       val events = mutableListOf<RunEvent>()
       val collector = launch { vm.events.collect { events += it } }

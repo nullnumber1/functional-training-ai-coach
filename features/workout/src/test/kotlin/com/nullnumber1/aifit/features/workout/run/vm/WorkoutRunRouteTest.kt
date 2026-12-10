@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.preview.vm.FakeDictation
 import com.nullnumber1.aifit.features.workout.preview.vm.FakeSpeechModels
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import com.nullnumber1.aifit.features.workout.run.ui.RUN_START_PAUSE_TAG
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,17 @@ class WorkoutRunRouteTest {
     assertEquals(listOf("finish"), timer.calls)
     compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
     assertEquals(emptyList<String>(), summaries)
+  }
+
+  @Test
+  fun `a finished run renders only the finish action and no start control`() {
+    render(FakeTimer(), RecordingRegistry(answer = true), completedBlocks = setOf(0, 1, 2, 3))
+
+    compose.onNodeWithTag(RUN_START_PAUSE_TAG).assertDoesNotExist()
+    compose.onNodeWithText(app.getString(R.string.run_add_round)).assertDoesNotExist()
+    compose.onNodeWithText(app.getString(R.string.run_finish)).assertDoesNotExist()
+    compose.onNodeWithText(app.getString(R.string.run_finish_workout)).assertIsDisplayed()
+    compose.onNodeWithText(app.getString(R.string.run_current)).assertDoesNotExist()
   }
 
   @Test

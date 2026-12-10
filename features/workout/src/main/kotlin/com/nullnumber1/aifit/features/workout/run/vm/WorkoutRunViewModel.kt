@@ -321,23 +321,28 @@ class WorkoutRunViewModel(
 
   /**
    * Re-anchors the run after a plan replacement. A dose or timer edit keeps the block count and is
-   * handled where it was made; any change of the count means indices moved. The running timer of
-   * the old position is stopped first: leaving it alive would apply sound, notification and
-   * auto-advance to whichever block now owns that index (#21). An uncompleted block that shifted
-   * keeps its position through its identity but is not restarted; a completed block is never an
-   * anchor, even when its identity matches. A deleted block hands over to the nearest uncompleted
-   * block, or to the all-completed state when none is left.
+   * handled where it was made. A count change alone is not a move: appending after the current
+   * block or deleting a later one leaves that block at the same index with the same identity, so
+   * its position and timer are left alone. Only a block that disappears or moves stops its timer
+   * before the index is reused by another block (#21); leaving it alive would apply sound,
+   * notification and auto-advance to whichever block now owns that index. An uncompleted block that
+   * shifted keeps its position through its identity but is not restarted; a completed block is
+   * never an anchor, even when its identity matches. A deleted block hands over to the nearest
+   * uncompleted block, or to the all-completed state when none is left.
    */
   private fun reconcilePlan(before: List<Block>, after: List<Block>, completed: Set<Int>) {
-    val previous = currentBlock.value ?: return
-    // A dose or timer edit keeps the block count and is handled where it was made. A different
-    // count means at least one index moved, so the old timer can no longer identify its block.
-    if (before.size == after.size) return
+    val previous = currentBlock.value
+    // A dose or timer edit keeps the block count and is handled where it was made.
+    if (previous == null || before.size == after.size) return
+    val identity = before.getOrNull(previous)?.identity()
+    // An edit after the current block keeps the same block at the same index: its timer still
+    // belongs to it and must keep running. A changed identity or a missing index means the block
+    // moved or was removed, so the old timer can no longer identify it.
+    if (identity != null && after.getOrNull(previous)?.identity() == identity) return
     val status = RunMapping.relevant(timer.status.value, workoutId, previous)
     if (status != null && RunMapping.isRunning(status)) timer.stop()
     // The metcon offer key is cleared only where a timer actually starts (startPause, timer edit,
     // restart): an unrelated plan edit must not bring back a result the owner already dismissed.
-    val identity = before.getOrNull(previous)?.identity()
     // An uncompleted block before the current one was removed: keep that same block at its new
     // index. Equal content can also exist elsewhere, and a completed block with the same identity
     // must never become current, so match only uncompleted positions and prefer the nearest one.
@@ -543,6 +548,8 @@ class WorkoutRunViewModel(
           canCountRounds = false,
           canFinishEarly = false,
           isLastBlock = true,
+          isFinished = true,
+          remainingMinutes = null,
           itemIndex = null,
         ),
       ),

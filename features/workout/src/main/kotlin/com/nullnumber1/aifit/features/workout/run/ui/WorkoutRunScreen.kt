@@ -466,11 +466,13 @@ private fun CurrentBlockHero(
 ) {
   HeroCard {
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-      StatusBadge(
-        stringResource(R.string.run_current),
-        BadgeTone.Primary,
-        icon = Icons.Default.PlayArrow,
-      )
+      if (!state.isFinished) {
+        StatusBadge(
+          stringResource(R.string.run_current),
+          BadgeTone.Primary,
+          icon = Icons.Default.PlayArrow,
+        )
+      }
       Text(
         state.title,
         style = MaterialTheme.typography.headlineSmallEmphasized,
@@ -704,6 +706,7 @@ internal fun sampleRunState(
     SAMPLE_REMAINING_MINUTES,
     timerAvailable,
     0,
+    false,
     false,
     false,
     false,

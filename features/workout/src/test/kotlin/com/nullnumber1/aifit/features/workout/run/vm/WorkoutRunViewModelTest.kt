@@ -103,8 +103,10 @@ class WorkoutRunViewModelTest {
       assertFalse(run.timerAvailable)
       assertFalse(run.canCountRounds)
       assertFalse(run.canFinishEarly)
+      assertNull(run.remainingMinutes)
       assertNull(run.itemIndex)
       assertTrue(run.isLastBlock)
+      assertTrue(run.isFinished)
     }
 
   @Test
@@ -121,6 +123,7 @@ class WorkoutRunViewModelTest {
       assertNull(content(second).run.timer)
       assertNull(second.currentBlockIndex.value)
       assertTrue(content(second).run.isLastBlock)
+      assertTrue(content(second).run.isFinished)
     }
 
   @Test
