@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.MaterialTheme
@@ -18,8 +19,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -112,9 +115,20 @@ internal fun SeedSheetContent(
         label = { Text(stringResource(R.string.settings_sheet_seed_label)) },
         trailingIcon =
           dictationButton?.let { state -> { DictationButton(state = state, onClick = onDictate) } },
-        supportingText =
-          modelDownloadMb?.let { (downloaded, total) ->
-            {
+        supportingText = {
+          Column {
+            Text(
+              text =
+                pluralStringResource(
+                  R.plurals.settings_sheet_seed_length,
+                  value.length,
+                  value.length,
+                  FREE_TEXT_MAX_LENGTH,
+                ),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            modelDownloadMb?.let { (downloaded, total) ->
               Text(
                 text =
                   stringResource(
@@ -126,7 +140,8 @@ internal fun SeedSheetContent(
                 color = MaterialTheme.colorScheme.onSurface,
               )
             }
-          },
+          }
+        },
         minLines = 4,
         modifier = Modifier.fillMaxWidth(),
       )

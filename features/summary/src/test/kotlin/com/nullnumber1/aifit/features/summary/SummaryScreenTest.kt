@@ -76,6 +76,23 @@ class SummaryScreenTest {
   }
 
   @Test
+  fun `how it went field shows the shared length limit`() {
+    render()
+
+    val note = sampleState().howItWent
+    val counter =
+      ApplicationProvider.getApplicationContext<Context>()
+        .resources
+        .getQuantityString(
+          R.plurals.summary_how_it_went_length,
+          note.length,
+          note.length,
+          2_000,
+        )
+    compose.onNodeWithText(counter).assertExists()
+  }
+
+  @Test
   fun `dictation button is clickable`() {
     var dictations = 0
     render(onDictate = { dictations++ })

@@ -55,4 +55,5 @@
   <string name="today_error_rejected">The provider rejected the request</string>
   <string name="today_error_server">The AI provider is having problems</string>
   <string name="today_error_invalid_answer">The coach returned an invalid workout</string>
+  <string name="today_error_catalog_unavailable">No exercises available for the selected equipment. Change the equipment in Settings</string>
 </resources>

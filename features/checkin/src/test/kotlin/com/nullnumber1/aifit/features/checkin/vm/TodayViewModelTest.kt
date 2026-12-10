@@ -550,6 +550,7 @@ class TodayViewModelTest {
       AiFailureKind.Rejected to GenerationErrorKind.Rejected,
       AiFailureKind.Server to GenerationErrorKind.Server,
       AiFailureKind.InvalidAnswer to GenerationErrorKind.InvalidAnswer,
+      AiFailureKind.CatalogUnavailable to GenerationErrorKind.CatalogUnavailable,
     )
 
   private fun todayViewModel(

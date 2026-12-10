@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.summary
 
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MIN_EFFORT
 
@@ -40,7 +41,7 @@ object SummaryReducer {
         } else {
           state
         }
-      is Event.HowItWentChanged -> state.copy(howItWent = event.howItWent)
+      is Event.HowItWentChanged -> state.copy(howItWent = event.howItWent.limitFreeText())
       Event.Save -> state
     }
 }

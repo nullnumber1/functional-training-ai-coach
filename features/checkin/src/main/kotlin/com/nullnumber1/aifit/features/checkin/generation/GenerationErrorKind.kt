@@ -12,6 +12,7 @@ enum class GenerationErrorKind {
   Rejected,
   Server,
   InvalidAnswer,
+  CatalogUnavailable,
 }
 
 /** One source of the failure copy for the full error state and the in-place banner. */
@@ -25,8 +26,12 @@ internal fun GenerationErrorKind.bodyRes(): Int =
     GenerationErrorKind.Rejected -> R.string.today_error_rejected
     GenerationErrorKind.Server -> R.string.today_error_server
     GenerationErrorKind.InvalidAnswer -> R.string.today_error_invalid_answer
+    GenerationErrorKind.CatalogUnavailable -> R.string.today_error_catalog_unavailable
   }
 
-/** Provider and key problems are fixed in Settings; every other failure can simply be retried. */
+/** Provider, key and catalog problems are fixed in Settings; every other failure can be retried. */
 internal val GenerationErrorKind.needsSettings: Boolean
-  get() = this == GenerationErrorKind.NotConfigured || this == GenerationErrorKind.Unauthorized
+  get() =
+    this == GenerationErrorKind.NotConfigured ||
+      this == GenerationErrorKind.Unauthorized ||
+      this == GenerationErrorKind.CatalogUnavailable

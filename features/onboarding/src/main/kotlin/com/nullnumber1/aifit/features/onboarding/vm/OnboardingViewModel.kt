@@ -364,4 +364,6 @@ private fun AiFailureKind.toConnectionFailure(): ConnectionFailure =
     AiFailureKind.Rejected -> ConnectionFailure.Rejected
     AiFailureKind.Server -> ConnectionFailure.Server
     AiFailureKind.InvalidAnswer -> ConnectionFailure.InvalidAnswer
+    // A connection check never assembles a context, so a local catalog refusal cannot occur here.
+    AiFailureKind.CatalogUnavailable -> ConnectionFailure.InvalidAnswer
   }

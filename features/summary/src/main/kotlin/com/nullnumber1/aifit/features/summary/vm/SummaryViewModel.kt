@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -177,6 +178,13 @@ class SummaryViewModel(
     alreadyCompleted = record.status == WorkoutStatus.Completed
     val blockKinds = record.plan.blocks.map { it.kind }
     val ratings = decodeRatings(savedStateHandle.get<List<String>>(KEY_BLOCK_RATINGS).orEmpty())
+    val savedHowItWent = savedStateHandle.get<String>(KEY_HOW_IT_WENT)
+    val howItWent = savedHowItWent.orEmpty().limitFreeText()
+    // An inherited oversized draft is clamped in memory; write it back so the next process
+    // death cannot put the original text into the bundle again.
+    if (savedHowItWent != null && savedHowItWent != howItWent) {
+      savedStateHandle[KEY_HOW_IT_WENT] = howItWent
+    }
     mutableState.value =
       SummaryVmUiState.Ready(
         summary =
@@ -187,7 +195,7 @@ class SummaryViewModel(
                 BlockSummary(title = "", rating = ratings[index])
               },
             effort = savedStateHandle.get<Int>(KEY_EFFORT)?.takeIf { it in MIN_EFFORT..MAX_EFFORT },
-            howItWent = savedStateHandle.get<String>(KEY_HOW_IT_WENT).orEmpty(),
+            howItWent = howItWent,
           ),
         blockKinds = blockKinds,
         modelDownloadMb = modelDownloadMb,

@@ -15,6 +15,7 @@ enum class ReworkErrorKind {
   Rejected,
   Server,
   InvalidAnswer,
+  CatalogUnavailable,
   NothingToRework,
 }
 
@@ -68,4 +69,5 @@ private fun AiFailureKind.toReworkError(): ReworkErrorKind =
     AiFailureKind.Rejected -> ReworkErrorKind.Rejected
     AiFailureKind.Server -> ReworkErrorKind.Server
     AiFailureKind.InvalidAnswer -> ReworkErrorKind.InvalidAnswer
+    AiFailureKind.CatalogUnavailable -> ReworkErrorKind.CatalogUnavailable
   }
