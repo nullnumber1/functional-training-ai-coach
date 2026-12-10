@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -100,7 +101,7 @@ internal class RunDictationController(
     mutableState.update { it.copy(modelDownloadDialog = false) }
     downloadRequested = true
     // Closing the Adjust sheet or leaving the run screen must not cancel a download under way.
-    appScope.launch { speechModels?.download() }
+    speechModels?.let { SpeechDownloads.start(it, appScope) }
   }
 
   private fun onDictationState(view: DictationView) {

@@ -11,6 +11,9 @@ sealed interface ImportResult {
   data class UnsupportedVersion(val found: Int) : ImportResult
 
   data class Invalid(val message: String) : ImportResult
+
+  /** Refused before any write because replacing history would drop a running workout. */
+  data object ActiveWorkout : ImportResult
 }
 
 /** String ↔ data boundary of F15; choosing the file is the settings screen's job. */

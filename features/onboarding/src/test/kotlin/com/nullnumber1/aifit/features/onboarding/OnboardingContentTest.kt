@@ -46,4 +46,28 @@ class OnboardingContentTest {
 
     assertEquals(1, dictations)
   }
+
+  @Test
+  fun `coach base url field shows the reason it cannot be saved`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          OnboardingContent(
+            state =
+              OnboardingUiState(
+                step = OnboardingStep.Coach,
+                baseUrl = "http://provider.invalid/v1",
+                baseUrlError = OnboardingBaseUrlError.NotHttps,
+              ),
+            onEvent = {},
+            onCheckConnection = {},
+            onFinish = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Base URL").assertExists()
+    compose.onNodeWithText("Use an https address").assertExists()
+  }
 }

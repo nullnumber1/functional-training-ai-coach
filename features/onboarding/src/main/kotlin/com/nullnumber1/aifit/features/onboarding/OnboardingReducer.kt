@@ -33,7 +33,11 @@ object OnboardingReducer {
       is OnboardingEvent.EquipmentStatus ->
         state.copy(equipment = state.equipment + (event.equipment to event.status))
       is OnboardingEvent.BaseUrl ->
-        state.copy(baseUrl = event.value, connection = ConnectionCheckUi.Idle)
+        state.copy(
+          baseUrl = event.value,
+          baseUrlError = validateBaseUrlUi(event.value),
+          connection = ConnectionCheckUi.Idle,
+        )
       is OnboardingEvent.Model ->
         state.copy(model = event.value, connection = ConnectionCheckUi.Idle)
       is OnboardingEvent.ApiKey ->

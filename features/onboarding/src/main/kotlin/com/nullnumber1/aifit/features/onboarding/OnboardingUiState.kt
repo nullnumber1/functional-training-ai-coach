@@ -40,6 +40,8 @@ data class OnboardingUiState(
   val frequency: Int? = null,
   val equipment: Map<Equipment, EquipmentStatus> = emptyMap(),
   val baseUrl: String = "",
+  /** Set while the value is invalid; the Coach field shows the matching reason. */
+  val baseUrlError: OnboardingBaseUrlError? = null,
   val model: String = "",
   val apiKey: String = "",
   val keyVisible: Boolean = false,

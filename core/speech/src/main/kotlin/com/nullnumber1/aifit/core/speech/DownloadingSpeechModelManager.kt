@@ -315,6 +315,11 @@ internal open class DownloadingSpeechModelManager(
     }
 
   private fun fail(reason: SpeechModelFailure) {
+    if (reason == SpeechModelFailure.Storage) {
+      // A full disk leaves up to a whole model in the temporary directory; free it at once.
+      temporaryDir.deleteRecursively()
+      verifiedBytes = 0L
+    }
     mutableState.value = SpeechModelState.Failed(reason, remainingBytes())
   }
 

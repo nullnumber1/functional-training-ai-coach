@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -66,6 +67,27 @@ class OnboardingReducerTest {
     assertTrue(key.aiReady)
     assertFalse(OnboardingUiState(model = "model-1", apiKey = "synthetic-key").aiReady)
     assertFalse(reduce(key, OnboardingEvent.Model(" ")).aiReady)
+  }
+
+  @Test
+  fun `base url field reports the shared validation error while typing`() {
+    assertEquals(
+      OnboardingBaseUrlError.Empty,
+      reduce(OnboardingUiState(), OnboardingEvent.BaseUrl(" ")).baseUrlError,
+    )
+    assertEquals(
+      OnboardingBaseUrlError.NotHttps,
+      reduce(OnboardingUiState(), OnboardingEvent.BaseUrl("http://provider.invalid/v1"))
+        .baseUrlError,
+    )
+    assertEquals(
+      OnboardingBaseUrlError.Malformed,
+      reduce(OnboardingUiState(), OnboardingEvent.BaseUrl("https://")).baseUrlError,
+    )
+    assertNull(
+      reduce(OnboardingUiState(), OnboardingEvent.BaseUrl("HTTPS://provider.invalid/v1"))
+        .baseUrlError,
+    )
   }
 
   @Test

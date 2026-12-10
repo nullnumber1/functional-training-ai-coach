@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.checkin.vm
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
@@ -10,7 +11,9 @@ import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelFailure
+import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
@@ -215,16 +218,48 @@ class CheckinViewModelTest {
     }
 
   @Test
+  fun `leaving the screen does not abort a model download`() =
+    runTest(dispatcher) {
+      val resumed = CompletableDeferred<Unit>()
+      var cancelled = false
+      val models =
+        object : SpeechModelManager by FakeSpeechModels() {
+          override suspend fun download() {
+            try {
+              resumed.await()
+            } finally {
+              cancelled = true
+            }
+          }
+        }
+      val viewModel = CheckinViewModel(FakeGenerator(), null, models, appScope = this)
+      viewModel.downloadModel()
+      advanceUntilIdle()
+      assertFalse(cancelled)
+
+      val store = ViewModelStore().apply { put("checkin", viewModel) }
+      store.clear()
+      advanceUntilIdle()
+      assertFalse(cancelled)
+
+      resumed.complete(Unit)
+      advanceUntilIdle()
+      assertTrue(cancelled)
+      SpeechDownloads.cancel(models)
+    }
+
+  @Test
   fun `download progress is shown and a failed download reports a retryable message`() =
     runTest(dispatcher) {
       val dictation = FakeDictation()
       val models = FakeSpeechModels()
-      val viewModel = CheckinViewModel(FakeGenerator(), dictation, models)
+      val viewModel = CheckinViewModel(FakeGenerator(), dictation, models, appScope = this)
       advanceUntilIdle()
 
       viewModel.downloadModel()
       advanceUntilIdle()
       assertEquals(1, models.downloads)
+      SpeechDownloads.cancel(models)
 
       models.publish(SpeechModelState.Downloading(45_000_000L, 167_000_000L))
       advanceUntilIdle()

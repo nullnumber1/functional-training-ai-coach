@@ -329,6 +329,29 @@ class RoomBackupServiceTest {
   }
 
   @Test
+  fun `import is rejected while a workout is in progress and set logging keeps working`() =
+    runTest {
+      val activeId = workouts.createGenerated(plan("running"), null, 3, at(0))
+      workouts.start(activeId)
+      val exported = service.export()
+      val files =
+        listOf(
+          withArray(exported, "workouts", JsonArray(emptyList())),
+          oldGeneratedExport(exported),
+        )
+      val before = snapshot()
+
+      files.forEach { text ->
+        val result = service.import(text)
+        assertEquals(ImportResult.ActiveWorkout, result)
+        assertEquals(before, snapshot())
+      }
+
+      workouts.logSet(activeId, SetLog(0, 0, 0, 40.0, 8, null, true))
+      assertEquals(1, requireNotNull(workouts.get(activeId)).setLogs.size)
+    }
+
+  @Test
   fun `unsupported version and malformed version field import nothing`() = runTest {
     val before = seedData()
     val exported = service.export()

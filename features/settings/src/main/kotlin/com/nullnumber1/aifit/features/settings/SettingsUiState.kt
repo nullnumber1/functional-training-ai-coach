@@ -96,6 +96,8 @@ enum class SettingsMessage {
   Exported,
   Imported,
   ImportUnsupportedVersion,
+  ImportTooLarge,
+  ImportActiveWorkout,
   ImportInvalid,
   ExportFailed,
   SaveFailed,
