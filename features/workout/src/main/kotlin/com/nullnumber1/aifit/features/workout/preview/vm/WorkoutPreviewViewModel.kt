@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.preview.vm
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
@@ -14,6 +15,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -41,6 +43,7 @@ import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.Technique
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.TimerEdit
 import com.nullnumber1.aifit.features.workout.technique.techniqueOf
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -59,6 +62,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal const val KEY_FEEDBACK = "feedback"
+internal const val KEY_SHEET = "sheet"
 
 /** One-off navigation from the preview; a status change moves the screen to the run (F7, F9). */
 sealed interface PreviewEvent {
@@ -91,12 +97,17 @@ class WorkoutPreviewViewModel(
   private val appScope: CoroutineScope,
   private val dictation: Dictation,
   private val speechModels: SpeechModelManager,
+  // The default serves previews and tests; production passes a registry-backed handle.
+  private val savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
   /** Serializes preview edits so a repeated tap never applies the same stale plan snapshot. */
   private val writes = Mutex()
-  private val progress = MutableStateFlow(Progress())
+  private val progress =
+    MutableStateFlow(
+      Progress(feedback = savedState.get<String>(KEY_FEEDBACK)?.limitFreeText().orEmpty()),
+    )
   private val mutableSheet = MutableStateFlow<PreviewSheet?>(null)
   private val navigation = Channel<PreviewEvent>(Channel.BUFFERED)
   private val messages = Channel<PreviewMessage>(Channel.BUFFERED)
@@ -160,6 +171,26 @@ class WorkoutPreviewViewModel(
   val messageEvents: Flow<PreviewMessage> = messages.receiveAsFlow()
 
   init {
+    // Capture before the persistence collector writes its initial null over the saved descriptor.
+    val savedSheet = savedState.get<String>(KEY_SHEET)
+    val storedFeedback = savedState.get<String>(KEY_FEEDBACK)
+    if (storedFeedback != null && storedFeedback != progress.value.feedback) {
+      savedState[KEY_FEEDBACK] = progress.value.feedback
+    }
+    val restoreResolved = AtomicBoolean(savedSheet == null)
+    viewModelScope.launch {
+      mutableSheet.collect { sheet ->
+        if (restoreResolved.get()) savedState[KEY_SHEET] = encodeSheet(sheet)
+      }
+    }
+    if (savedSheet != null) {
+      viewModelScope.launch {
+        restoreSheet(savedSheet)
+        restoreResolved.set(true)
+        // A failed restore keeps its descriptor: another process death may retry with a newer plan.
+        mutableSheet.value?.let { savedState[KEY_SHEET] = encodeSheet(it) }
+      }
+    }
     // A plan replaced outside this screen can invalidate the indices a sheet was opened for.
     viewModelScope.launch {
       workouts.observe(workoutId).collect { record ->
@@ -173,8 +204,13 @@ class WorkoutPreviewViewModel(
     viewModelScope.launch { speechModels.state.collect(::onModelState) }
   }
 
-  fun onFeedbackChange(text: String) {
-    progress.update { it.copy(feedback = text, error = null) }
+  fun onFeedbackChange(text: String) = setFeedback(text)
+
+  /** The feedback line is free text kept in saved state, so it obeys the shared cap (#14). */
+  private fun setFeedback(text: String) {
+    val limited = text.limitFreeText()
+    progress.update { it.copy(feedback = limited, error = null) }
+    savedState[KEY_FEEDBACK] = limited
   }
 
   /** All preview interactions travel through one event so the Route holds no draft state. */
@@ -330,6 +366,7 @@ class WorkoutPreviewViewModel(
               dictationButton = DictationButtonState.Busy,
             )
           }
+          savedState[KEY_FEEDBACK] = ""
           // The new plan makes every open draft stale; discarding it is safer than saving it.
           mutableSheet.value = null
         } else {
@@ -424,7 +461,7 @@ class WorkoutPreviewViewModel(
   private fun appendRecognized(text: String) {
     val existing = progress.value.feedback
     val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
-    progress.update { it.copy(feedback = appended, error = null) }
+    setFeedback(appended)
   }
 
   private fun reportFailure(reason: DictationFailure) {
@@ -542,6 +579,47 @@ class WorkoutPreviewViewModel(
   private suspend fun exerciseInfo(id: String): Pair<String, MovementPattern?> =
     catalog.observeAll().first().firstOrNull { it.id.value == id }?.let { it.name to it.pattern }
       ?: (id to null)
+
+  /**
+   * Only the sheet identity reaches saved state. Its draft is rebuilt from the current plan and
+   * catalog on restore, so a draft made for an older plan cannot be saved onto a newer one.
+   */
+  private fun encodeSheet(sheet: PreviewSheet?): String? =
+    when (sheet) {
+      null -> null
+      is ItemEdit -> "ITEM:${sheet.block}:${sheet.item}"
+      is Technique -> "TECHNIQUE:${sheet.block}:${sheet.item}"
+      is TimerEdit -> "TIMER:${sheet.block}"
+      is ExercisePicker -> "PICKER:${sheet.block}:${sheet.item ?: -1}"
+    }
+
+  private suspend fun restoreSheet(encoded: String) {
+    val parts = encoded.split(':')
+    val block = parts.getOrNull(1)?.toIntOrNull()
+    if (block != null) {
+      val item = parts.getOrNull(2)?.toIntOrNull()
+      when (parts[0]) {
+        "ITEM" -> item?.let { openItem(block, it) }
+        "TECHNIQUE" -> item?.let { openTechnique(block, it) }
+        "TIMER" -> openTimer(block)
+        "PICKER" -> restorePicker(block, item)
+      }
+    }
+  }
+
+  /** A picker from an item sheet replaces that item's exercise, so its draft must be rebuilt. */
+  private suspend fun restorePicker(block: Int, item: Int?) {
+    if (item == null || item < 0) {
+      openPicker(block, draft = null, item = null)
+      return
+    }
+    val source =
+      workouts.observe(workoutId).first()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)
+    val info = source?.exerciseId?.let { exerciseInfo(it) }
+    if (source != null) {
+      openPicker(block, itemEditDraft(source, info?.first.orEmpty(), info?.second), item)
+    }
+  }
 
   private fun Long.toMb(): Int = (this / BYTES_PER_MB).roundToInt()
 
