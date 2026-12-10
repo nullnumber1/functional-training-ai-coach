@@ -188,6 +188,29 @@ class OnboardingViewModelTest {
     }
 
   @Test
+  fun `finish with a base url and no model completes without an endpoint`() =
+    runTest(dispatcher) {
+      // The model is missing, so the endpoint is incomplete: its invalid URL is not validated.
+      val deps = PreviewDeps(ai = previewAi("http://synthetic.invalid/v1", ""))
+      val viewModel = viewModel(deps)
+      advanceUntilIdle()
+      fill(viewModel)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertTrue(deps.completed)
+      assertNull(deps.endpoint)
+      assertNull(viewModel.state.value.form.baseUrlError)
+      assertFalse(viewModel.state.value.saveError)
+      assertFalse(viewModel.state.value.form.saving)
+      viewModel.events.test {
+        assertEquals(OnboardingNavigation.Done, awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
   fun `finish rejects an invalid base url before saving anything`() =
     runTest(dispatcher) {
       val deps = PreviewDeps(ai = previewAi("http://synthetic.invalid/v1", MODEL))
