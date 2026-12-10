@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -24,6 +25,7 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -62,6 +64,7 @@ class CheckinViewModel(
   private val speechModels: SpeechModelManager? = null,
   // The default serves previews and tests; production passes a registry-backed handle.
   private val savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
+  private val appScope: CoroutineScope = SpeechDownloads.appScope,
 ) : ViewModel() {
 
   private val screen =
@@ -193,7 +196,7 @@ class CheckinViewModel(
     updateScreen { it.copy(modelDownloadDialog = false) }
     val models = speechModels ?: return
     downloadRequested = true
-    viewModelScope.launch { models.download() }
+    SpeechDownloads.start(models, appScope)
   }
 
   fun dismissModelDownload() {

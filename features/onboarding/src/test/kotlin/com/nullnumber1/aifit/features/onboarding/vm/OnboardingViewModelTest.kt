@@ -29,8 +29,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -550,12 +552,13 @@ class OnboardingViewModelTest {
     viewModel.onEvent(OnboardingEvent.Frequency(frequency))
   }
 
-  private fun viewModel(
+  private fun TestScope.viewModel(
     deps: PreviewDeps = PreviewDeps(),
     equipment: PreviewEquipment = PreviewEquipment(),
     ai: PreviewAi = PreviewAi(),
     dictation: Dictation? = null,
     speechModels: SpeechModelManager? = null,
+    appScope: CoroutineScope = this,
   ) =
     OnboardingViewModel(
       defaultSeed = DEFAULT_SEED,
@@ -568,5 +571,6 @@ class OnboardingViewModelTest {
       zone = ZoneId.of("UTC"),
       dictation = dictation,
       speechModels = speechModels,
+      appScope = appScope,
     )
 }

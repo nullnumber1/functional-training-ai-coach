@@ -21,7 +21,11 @@ internal interface AudioSource {
 internal interface AudioCapture {
   fun read(): FloatArray?
 
-  fun close()
+  /** Stops the device so a blocked [read] can return. Does not free the device. */
+  fun stopRecording()
+
+  /** Frees the device. Called only after [read] has finished. */
+  fun release()
 }
 
 /** [AudioSource] backed by `AudioRecord` on the microphone with 16-bit PCM at 16 kHz. */
@@ -48,7 +52,9 @@ internal class AudioRecordAudioSource(private val application: Application) : Au
       throw IllegalStateException("AudioRecord did not initialize")
     }
     runCatching(record::startRecording).onFailure { record.release() }.getOrThrow()
-    return AudioRecordCapture(record, bufferBytes / BYTES_PER_SAMPLE)
+    // AudioRecord needs a large internal buffer, but reading it in whole seconds would drop a
+    // phrase shorter than one second when the user stops. Read in 100 ms chunks instead.
+    return AudioRecordCapture(record, minOf(bufferBytes / BYTES_PER_SAMPLE, CHUNK_FRAMES))
   }
 
   private companion object {
@@ -57,6 +63,7 @@ internal class AudioRecordAudioSource(private val application: Application) : Au
     const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
     const val CHANNEL_COUNT = 1
     const val BYTES_PER_SAMPLE = 2
+    const val CHUNK_FRAMES = SAMPLE_RATE / 10
   }
 }
 
@@ -65,23 +72,28 @@ private class AudioRecordCapture(
   bufferFrames: Int,
 ) : AudioCapture {
   private val buffer = ShortArray(bufferFrames)
-  private val closed = AtomicBoolean(false)
+  private val stopped = AtomicBoolean(false)
+  private val released = AtomicBoolean(false)
 
   override fun read(): FloatArray? {
-    if (closed.get()) return null
+    if (released.get()) return null
     val read = record.read(buffer, 0, buffer.size)
     if (read < 0) throw IllegalStateException("AudioRecord read failed: $read")
     return if (read == 0) FloatArray(0)
     else FloatArray(read) { index -> buffer[index] / SHORT_RANGE }
   }
 
-  override fun close() {
-    if (!closed.compareAndSet(false, true)) return
+  override fun stopRecording() {
+    if (!stopped.compareAndSet(false, true)) return
     try {
       record.stop()
-    } finally {
-      record.release()
+    } catch (_: IllegalStateException) {
+      // An already stopped device cannot be stopped twice; release still frees it.
     }
+  }
+
+  override fun release() {
+    if (released.compareAndSet(false, true)) record.release()
   }
 
   private companion object {
