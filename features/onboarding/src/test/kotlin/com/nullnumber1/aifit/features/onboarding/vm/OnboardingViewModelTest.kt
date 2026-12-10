@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.onboarding.vm
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiError
@@ -17,6 +18,7 @@ import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
 import com.nullnumber1.aifit.features.onboarding.OnboardingBaseUrlError
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
+import com.nullnumber1.aifit.features.onboarding.OnboardingStep
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
 import java.io.IOException
 import java.time.ZoneId
@@ -543,6 +545,147 @@ class OnboardingViewModelTest {
       assertEquals(emptyList<String>(), dictation.commands)
     }
 
+  @Test
+  fun `form is restored from saved state after process death`() =
+    runTest(dispatcher) {
+      val handle =
+        SavedStateHandle().apply {
+          set(KEY_STEP, OnboardingStep.Coach.name)
+          set(KEY_SEED, "entered seed")
+          set(KEY_FREQUENCY, 2)
+          set(KEY_EQUIPMENT, ArrayList(listOf("Barbell|Available", "Dumbbell|Missing")))
+          set(KEY_BASE_URL, "https://entered.invalid/v1")
+          set(KEY_MODEL, "entered-model")
+        }
+      val stored =
+        viewModel(
+          PreviewDeps(Profile("stored seed", 3)),
+          PreviewEquipment(mapOf(Equipment.Barbell to EquipmentStatus.Unverified)),
+          savedState = handle,
+        )
+      advanceUntilIdle()
+
+      val form = stored.state.value.form
+      assertEquals(OnboardingStep.Coach, form.step)
+      assertEquals("entered seed", form.seed)
+      assertEquals(2, form.frequency)
+      assertEquals(EquipmentStatus.Available, form.equipment[Equipment.Barbell])
+      assertEquals(EquipmentStatus.Missing, form.equipment[Equipment.Dumbbell])
+      assertEquals("https://entered.invalid/v1", form.baseUrl)
+      assertEquals("entered-model", form.model)
+      // The key is never put into saved state, so it is empty after a process death.
+      assertEquals("", form.apiKey)
+    }
+
+  @Test
+  fun `a cleared frequency stays cleared after process death`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle().apply { set(KEY_FREQUENCY, null) }
+      val restored =
+        viewModel(
+          PreviewDeps(Profile("stored seed", 3)),
+          PreviewEquipment(mapOf(Equipment.Barbell to EquipmentStatus.Unverified)),
+          savedState = handle,
+        )
+      advanceUntilIdle()
+
+      assertEquals(null, restored.state.value.form.frequency)
+    }
+
+  @Test
+  fun `the api key is never written to saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val viewModel = viewModel(savedState = handle)
+      advanceUntilIdle()
+
+      viewModel.onEvent(OnboardingEvent.BaseUrl("https://provider.invalid/v1"))
+      viewModel.onEvent(OnboardingEvent.Model("model-1"))
+      viewModel.onEvent(OnboardingEvent.ApiKey("synthetic-key"))
+
+      assertEquals("synthetic-key", viewModel.state.value.form.apiKey)
+      assertEquals(
+        setOf(KEY_STEP, KEY_SEED, KEY_FREQUENCY, KEY_EQUIPMENT, KEY_BASE_URL, KEY_MODEL),
+        handle.keys(),
+      )
+    }
+
+  @Test
+  fun `form survives a recreated view model with the same saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val first = viewModel(savedState = handle)
+      advanceUntilIdle()
+      first.onEvent(OnboardingEvent.Seed("typed seed"))
+      first.onEvent(OnboardingEvent.Next)
+      first.onEvent(OnboardingEvent.Frequency(3))
+      first.onEvent(OnboardingEvent.EquipmentStatus(Equipment.Box, EquipmentStatus.Missing))
+      first.onEvent(OnboardingEvent.BaseUrl("https://provider.invalid/v1"))
+      first.onEvent(OnboardingEvent.Model("model-1"))
+      first.onEvent(OnboardingEvent.ApiKey("synthetic-key"))
+      // Process death keeps only the bundle-backed values of the handle.
+      val restoredHandle = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+
+      val second = viewModel(savedState = restoredHandle)
+      advanceUntilIdle()
+
+      val form = second.state.value.form
+      assertEquals(OnboardingStep.Frequency, form.step)
+      assertEquals("typed seed", form.seed)
+      assertEquals(3, form.frequency)
+      assertEquals(EquipmentStatus.Missing, form.equipment[Equipment.Box])
+      assertEquals("https://provider.invalid/v1", form.baseUrl)
+      assertEquals("model-1", form.model)
+      assertEquals("", form.apiKey)
+    }
+
+  @Test
+  fun `an over long seed is cut before it reaches saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val viewModel = viewModel(savedState = handle)
+      advanceUntilIdle()
+
+      viewModel.onEvent(OnboardingEvent.Seed("x".repeat(2_001)))
+
+      assertEquals(2_000, viewModel.state.value.form.seed.length)
+      assertEquals(2_000, handle.get<String>(KEY_SEED)?.length)
+    }
+
+  @Test
+  fun `an over long base url and model are cut before they reach saved state`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val viewModel = viewModel(savedState = handle)
+      advanceUntilIdle()
+
+      viewModel.onEvent(OnboardingEvent.BaseUrl("https://provider.invalid/v1" + "x".repeat(2_000)))
+      viewModel.onEvent(OnboardingEvent.Model("m".repeat(2_001)))
+
+      assertEquals(2_000, viewModel.state.value.form.baseUrl.length)
+      assertEquals(2_000, viewModel.state.value.form.model.length)
+      assertEquals(2_000, handle.get<String>(KEY_BASE_URL)?.length)
+      assertEquals(2_000, handle.get<String>(KEY_MODEL)?.length)
+    }
+
+  @Test
+  fun `an inherited oversized base url and model are shrunk in saved state on restore`() =
+    runTest(dispatcher) {
+      val handle =
+        SavedStateHandle().apply {
+          set(KEY_BASE_URL, "u".repeat(2_001))
+          set(KEY_MODEL, "m".repeat(2_001))
+        }
+
+      val viewModel = viewModel(savedState = handle)
+      advanceUntilIdle()
+
+      assertEquals(2_000, viewModel.state.value.form.baseUrl.length)
+      assertEquals(2_000, viewModel.state.value.form.model.length)
+      assertEquals(2_000, handle.get<String>(KEY_BASE_URL)?.length)
+      assertEquals(2_000, handle.get<String>(KEY_MODEL)?.length)
+    }
+
   private fun fill(
     viewModel: OnboardingViewModel,
     seed: String = "stored seed",
@@ -558,6 +701,7 @@ class OnboardingViewModelTest {
     ai: PreviewAi = PreviewAi(),
     dictation: Dictation? = null,
     speechModels: SpeechModelManager? = null,
+    savedState: SavedStateHandle = SavedStateHandle(),
     appScope: CoroutineScope = this,
   ) =
     OnboardingViewModel(
@@ -571,6 +715,7 @@ class OnboardingViewModelTest {
       zone = ZoneId.of("UTC"),
       dictation = dictation,
       speechModels = speechModels,
+      savedState = savedState,
       appScope = appScope,
     )
 }

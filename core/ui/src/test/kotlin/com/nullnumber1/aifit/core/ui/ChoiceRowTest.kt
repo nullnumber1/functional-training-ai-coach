@@ -17,13 +17,16 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroupTags
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -99,6 +102,63 @@ class ChoiceRowTest {
     setRow("Оборудование", options, "Не проверено")
 
     assertFittingRow(options)
+  }
+
+  /** The checked label's last line must clear the rounded end of its pill at double font scale. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `checked label clears the rounded pill edge at double font scale`() {
+    val options = listOf("Есть", "Нет", "Не проверено")
+    val label = "Не проверено"
+    setRow("Оборудование", options, label)
+
+    val radioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+    val button = compose.onNode(hasText(label) and radioButton).fetchSemanticsNode()
+    val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+    val layout = textLayout(label)
+    val last = layout.lineCount - 1
+    val glyphRight = text.boundsInRoot.left + layout.getLineRight(last)
+    // The cap curves in towards the bottom of the line, so the tightest gap is near the glyphs'
+    // lower edge, just above the baseline, not at the line's centre.
+    val glyphLowerEdgeY =
+      text.boundsInRoot.top + layout.getLineBaseline(last) -
+        with(compose.density) { AppTheme.spacing.xxs.toPx() }
+    val pill = button.boundsInRoot
+    val capRadius = pill.height / 2
+    val capCenterX = pill.right - capRadius
+    val capCenterY = (pill.top + pill.bottom) / 2
+    // The connected trailing shape ends in a semicircle: its edge at the glyph's height is left
+    // of the pill's rectangular bounds, so a box margin alone would hide the overlap.
+    val capEdge =
+      capCenterX +
+        sqrt(
+          capRadius * capRadius - (glyphLowerEdgeY - capCenterY) * (glyphLowerEdgeY - capCenterY),
+        )
+    val margin = capEdge - glyphRight
+    val minMargin = with(compose.density) { AppTheme.spacing.s.toPx() }
+    assertTrue(
+      "checked label reaches the rounded pill edge: margin=$margin, required=$minMargin, " +
+        "pill=$pill, glyphRight=$glyphRight, lowerEdgeY=$glyphLowerEdgeY, " +
+        "lines=${layout.lineCount}",
+      margin >= minMargin - CLIP_TOLERANCE,
+    )
+  }
+
+  /** A short checked label keeps one line and its gap after the checkmark. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun `short checked label keeps the gap after the checkmark`() {
+    val options = listOf("1 per week", "2 per week", "3 per week")
+    val label = "2 per week"
+    setRow("Frequency", options, label)
+
+    val check = compose.onNodeWithTag(ChoiceButtonGroupTags.CHECK, useUnmergedTree = true)
+    val checkRight = check.fetchSemanticsNode().boundsInRoot.right
+    val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+    val gap = text.boundsInRoot.left - checkRight
+    val minGap = with(compose.density) { AppTheme.spacing.xxs.toPx() }
+    assertTrue("gap after the check is $gap, required $minGap", gap >= minGap - CLIP_TOLERANCE)
+    assertEquals(1, textLayout(label).lineCount)
   }
 
   /** Shows the layout check really rejects the old single-line label at the same width. */
