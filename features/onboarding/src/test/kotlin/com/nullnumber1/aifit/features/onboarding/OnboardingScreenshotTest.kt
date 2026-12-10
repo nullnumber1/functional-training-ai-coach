@@ -43,11 +43,6 @@ class OnboardingScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
 
-  @Test
-  fun screenLight() = capture("onboarding_screen_light", ThemeMode.Light) { OnboardingScreen() }
-
-  @Test fun screenDark() = capture("onboarding_screen_dark", ThemeMode.Dark) { OnboardingScreen() }
-
   @Test fun aboutLight() = captureStep(OnboardingStep.About, ThemeMode.Light)
 
   @Test fun aboutDark() = captureStep(OnboardingStep.About, ThemeMode.Dark)

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.onboarding.vm
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.client.AiConfig
@@ -15,6 +16,7 @@ import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -27,6 +29,7 @@ import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingReducer
+import com.nullnumber1.aifit.features.onboarding.OnboardingStep
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
 import java.time.ZoneId
 import kotlin.time.Clock
@@ -46,6 +49,13 @@ import kotlinx.coroutines.launch
 enum class OnboardingNavigation {
   Done,
 }
+
+internal const val KEY_STEP = "step"
+internal const val KEY_SEED = "seed"
+internal const val KEY_FREQUENCY = "frequency"
+internal const val KEY_EQUIPMENT = "equipment"
+internal const val KEY_BASE_URL = "baseUrl"
+internal const val KEY_MODEL = "model"
 
 /** One-shot dictation messages the Route shows as a snackbar (F11). */
 enum class OnboardingMessage {
@@ -82,6 +92,9 @@ class OnboardingViewModel(
   zone: ZoneId,
   private val dictation: Dictation? = null,
   private val speechModels: SpeechModelManager? = null,
+  // The default serves previews and tests; production passes a registry-backed handle. The API key
+  // is deliberately absent from it: saved state reaches task snapshots, the key stays in Keystore.
+  private val savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
 ) : ViewModel() {
 
   private val mutableState = MutableStateFlow(OnboardingVmUiState())
@@ -118,18 +131,19 @@ class OnboardingViewModel(
           OnboardingVmUiState(loading = false, loadError = true, form = defaultForm())
         return
       }
-    mutableState.value =
-      OnboardingVmUiState(
-        loading = false,
-        form =
-          OnboardingUiState(
-            seed = stored?.seed ?: defaultSeed,
-            frequency = stored?.frequencyPerWeek,
-            equipment = inventory,
-            baseUrl = ai.baseUrl,
-            model = ai.model,
-          ),
+    val defaults =
+      OnboardingUiState(
+        seed = stored?.seed ?: defaultSeed,
+        frequency = stored?.frequencyPerWeek,
+        equipment = inventory,
+        baseUrl = ai.baseUrl,
+        model = ai.model,
       )
+    val form = restoredForm(defaults)
+    mutableState.value = OnboardingVmUiState(loading = false, form = form)
+    // Write the clamped inherited draft back so a second process death cannot put an oversized
+    // seed into the bundle again.
+    persist(form)
     // The dictation and model flows replay before the form is ready; keep their last state.
     updateDictationButton()
   }
@@ -139,6 +153,44 @@ class OnboardingViewModel(
       seed = defaultSeed,
       equipment = Equipment.entries.associateWith { EquipmentStatus.Unverified },
     )
+
+  /**
+   * Replays the user's unfinished input on top of the values read from storage. Saved values win:
+   * they are newer than storage and are what the owner last saw on screen. Transient state stays at
+   * its default after process death.
+   */
+  private fun restoredForm(defaults: OnboardingUiState): OnboardingUiState {
+    val equipment = defaults.equipment.toMutableMap()
+    savedState.get<List<String>>(KEY_EQUIPMENT).orEmpty().forEach { entry ->
+      val parts = entry.split('|')
+      val item = Equipment.entries.firstOrNull { it.name == parts.getOrNull(0) }
+      val status = EquipmentStatus.entries.firstOrNull { it.name == parts.getOrNull(1) }
+      if (item != null && status != null) equipment[item] = status
+    }
+    return defaults.copy(
+      step =
+        savedState.get<String>(KEY_STEP)?.let { name ->
+          OnboardingStep.entries.firstOrNull { it.name == name }
+        } ?: defaults.step,
+      seed = savedState.get<String>(KEY_SEED)?.limitFreeText() ?: defaults.seed,
+      frequency = savedState.get<Int>(KEY_FREQUENCY) ?: defaults.frequency,
+      equipment = equipment,
+      baseUrl = savedState.get<String>(KEY_BASE_URL) ?: defaults.baseUrl,
+      model = savedState.get<String>(KEY_MODEL) ?: defaults.model,
+    )
+  }
+
+  /**
+   * Keeps the unfinished draft across process death; the API key and transient state are excluded.
+   */
+  private fun persist(form: OnboardingUiState) {
+    savedState[KEY_STEP] = form.step.name
+    savedState[KEY_SEED] = form.seed.limitFreeText()
+    savedState[KEY_FREQUENCY] = form.frequency
+    savedState[KEY_EQUIPMENT] = ArrayList(form.equipment.map { "${it.key.name}|${it.value.name}" })
+    savedState[KEY_BASE_URL] = form.baseUrl
+    savedState[KEY_MODEL] = form.model
+  }
 
   /** Repeats a failed initial read; ignored in any other state. */
   fun retryLoad() {
@@ -161,9 +213,11 @@ class OnboardingViewModel(
       checkJob?.cancel()
       checkJob = null
     }
-    mutableState.update {
-      it.copy(form = OnboardingReducer.reduce(it.form, event), saveError = false)
+    mutableState.update { state ->
+      val form = OnboardingReducer.reduce(state.form, event)
+      state.copy(form = form.copy(seed = form.seed.limitFreeText()), saveError = false)
     }
+    persist(mutableState.value.form)
   }
 
   /** Sends the minimal schema-bound request; ignored unless all three AI fields are filled. */
