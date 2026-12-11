@@ -231,7 +231,7 @@ private fun AttendanceIsland(
               horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
             ) {
               Box(
-                Modifier.size(AppTheme.spacing.s)
+                Modifier.size(AppTheme.sizes.legendSwatch)
                   .clip(MaterialTheme.shapes.extraSmall)
                   .background(colorByPlace.getValue(place)),
               )
@@ -563,6 +563,19 @@ internal val singlePlaceProgress =
     attendanceByPlace =
       sampleAttendanceValues.mapIndexed { index, value ->
         AttendanceWeekUi("${index + 1}", listOf(AttendancePlaceCountUi("Gym", value)))
+      },
+  )
+
+/** Two places in different weeks: the legend and the bar colors must still agree. */
+internal val separatePlacesProgress =
+  sampleProgress.copy(
+    attendanceByPlace =
+      sampleAttendanceValues.mapIndexed { index, value ->
+        val name = if (index % 2 == 0) "Gym" else "Outdoors"
+        AttendanceWeekUi(
+          "${index + 1}",
+          if (value > 0f) listOf(AttendancePlaceCountUi(name, value)) else emptyList(),
+        )
       },
   )
 

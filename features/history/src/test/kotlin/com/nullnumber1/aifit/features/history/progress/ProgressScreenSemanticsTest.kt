@@ -129,6 +129,16 @@ class ProgressScreenSemanticsTest {
   }
 
   @Test
+  fun `legend is shown when two places occur in different weeks`() {
+    setContent(separatePlacesProgress)
+
+    compose.onAllNodesWithText("Gym").assertCountEquals(1)
+    compose.onAllNodesWithText("Outdoors").assertCountEquals(1)
+    compose.onAllNodesWithText(label(R.string.history_place)).assertCountEquals(1)
+    chart(ATTENDANCE_SPOKEN, exact = true)
+  }
+
+  @Test
   fun `one place shows no legend and keeps the unstacked chart`() {
     setContent(singlePlaceProgress)
 

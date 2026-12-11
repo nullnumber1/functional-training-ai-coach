@@ -110,6 +110,25 @@ class HistorySummaryCalculatorTest {
   }
 
   @Test
+  fun `workouts without a place id count under the default place`() {
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          completedRecord("legacy-1", "2026-12-07T10:00:00Z"),
+          completedRecord("legacy-2", "2026-12-08T10:00:00Z"),
+        ),
+        emptyMap(),
+        utc,
+        today,
+        placeNames = mapOf(DEFAULT_PLACE_ID to "Gym"),
+      )
+
+    val week = summary.attendance.last()
+    assertEquals(2, week.count)
+    assertEquals(mapOf(DEFAULT_PLACE_ID to 2), week.byPlace)
+  }
+
+  @Test
   fun `days since last workout counts whole days from the newest completion`() {
     val summary =
       HistorySummaryCalculator.calculate(

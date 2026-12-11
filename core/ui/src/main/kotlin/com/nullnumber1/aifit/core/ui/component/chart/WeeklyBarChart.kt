@@ -43,9 +43,10 @@ private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5
  * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
  * ignored; an empty result draws nothing.
  *
- * When [segmentsByBar] splits a bar into more than one part, each part is stacked in the given
- * order with its own color and the value caption stays the total. With a single part per bar the
- * chart is drawn exactly as before.
+ * When [segmentsByBar] carries more than one distinct color, every bar is drawn from its segments
+ * in the given order and the value caption stays the total. This covers both several places in one
+ * week and places that occur in different weeks. With one distinct color the chart is drawn as
+ * before.
  */
 @Composable
 fun WeeklyBarChart(
@@ -93,6 +94,10 @@ internal fun alignedStacks(
       .takeIf { stacks -> stacks.all { it != null } }
       ?.map { stack -> stack!! }
 
+/** Whether the bars carry at least two distinct place colors across the whole window. */
+internal fun usesPlaceColors(stacks: List<List<ChartSegment>>): Boolean =
+  stacks.flatten().map { it.color }.distinct().size > 1
+
 private fun stackFor(bar: ChartPoint, segments: List<ChartSegment>): List<ChartSegment>? =
   if (!bar.value.isFinite()) {
     emptyList()
@@ -118,7 +123,7 @@ private fun WeeklyBarChartContent(
   val finiteStacks =
     aligned?.let { stacks -> indexedBars.map { stacks[it.index] } }
       ?: List(finiteBars.size) { emptyList() }
-  val stacked = finiteStacks.any { it.size > 1 }
+  val coloredByPlace = usesPlaceColors(finiteStacks)
   val colors = MaterialTheme.colorScheme
   val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
   val measurer = rememberTextMeasurer()
@@ -169,7 +174,7 @@ private fun WeeklyBarChartContent(
         val height = heights[index]
         val left = index * slotWidth + (slotWidth - barWidth) * HALF
         val top = topInset + plotHeight - height
-        if (stacked) {
+        if (coloredByPlace) {
           val parts = finiteStacks[index]
           var bottom = top + height
           parts.forEach { part ->
