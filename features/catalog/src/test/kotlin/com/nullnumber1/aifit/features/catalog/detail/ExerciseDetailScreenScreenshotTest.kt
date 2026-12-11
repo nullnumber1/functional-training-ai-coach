@@ -5,15 +5,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.ExerciseLevel
+import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.catalog.LONG_RU_SOURCE
+import com.nullnumber1.aifit.features.catalog.LONG_RU_STEP
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
 import org.junit.Rule
 import org.junit.Test
@@ -101,6 +107,43 @@ class ExerciseDetailScreenScreenshotTest {
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(sampleDetailContent, mode, name)
+    assertTextWithinBounds(compose)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianCcBySaSourceLight() =
+    captureRussianCcBySa(ThemeMode.Light, "exercise_detail_ru_cc_by_sa_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianCcBySaSourceDoubleFontLight() =
+    captureRussianCcBySa(ThemeMode.Light, "exercise_detail_ru_cc_by_sa_large_font_light")
+
+  private fun captureRussianCcBySa(mode: ThemeMode, name: String) {
+    val state =
+      sampleDetailContent.copy(
+        exercise =
+          sampleDetailContent.exercise.copy(
+            name = "Сгибания рук со штангой",
+            nameEnglish = "Barbell curl",
+            instructions = listOf(LONG_RU_STEP, LONG_RU_STEP),
+            source =
+              Source(
+                title = LONG_RU_SOURCE,
+                url =
+                  "https://ru.wikipedia.org/wiki/%D0%A1%D0%B3%D0%B8%D0%B1%D0%B0%D0%BD%D0%B8%D1%8F_%D1%80%D1%83%D0%BA",
+                license = "CC BY-SA 4.0",
+                mode = TextMode.CC_BY_SA,
+              ),
+          ),
+      )
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { ExerciseDetailScreen(state, {}, {}) } }
+    }
+    // The technique is at the bottom of a scrollable screen: show the source and its license.
+    compose.onNodeWithText("CC BY-SA 4.0").performScrollTo()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     assertTextWithinBounds(compose)
   }
 
