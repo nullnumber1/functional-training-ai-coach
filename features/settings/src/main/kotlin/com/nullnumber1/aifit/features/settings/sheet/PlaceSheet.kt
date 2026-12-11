@@ -7,6 +7,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -20,7 +21,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
@@ -103,7 +106,9 @@ internal fun PlaceSheetContent(
           val label = ref.labelFor(pool)
           IslandRow(
             headline = label,
-            supporting = stringResource(status.labelRes()),
+            supportingContent = {
+              StatusBadge(label = stringResource(status.labelRes()), tone = status.tone())
+            },
             modifier = Modifier.testTag(PlaceSheetTags.inventoryItem(ref)),
             trailing = {
               IconButton(onClick = { onEvent(SettingsEvent.PlaceItemRemoved(ref)) }) {
@@ -130,7 +135,7 @@ internal fun PlaceSheetContent(
       Text(stringResource(R.string.settings_add_equipment))
     }
     if (showDelete) {
-      Button(
+      OutlinedButton(
         onClick = { onEvent(SettingsEvent.DeletePlace) },
         enabled = canDelete,
         modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.DELETE),
@@ -141,7 +146,11 @@ internal fun PlaceSheetContent(
         Text(stringResource(R.string.settings_delete_place_last))
       }
     }
-    SaveButton(onClick = { onEvent(SettingsEvent.SavePlace) }, enabled = draft.name.isNotBlank())
+    SaveButton(
+      onClick = { onEvent(SettingsEvent.SavePlace) },
+      modifier = Modifier.fillMaxWidth(),
+      enabled = draft.name.isNotBlank(),
+    )
   }
 }
 
@@ -155,6 +164,13 @@ internal object PlaceSheetTags {
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
 }
+
+private fun EquipmentStatus.tone() =
+  when (this) {
+    EquipmentStatus.Available -> BadgeTone.Primary
+    EquipmentStatus.Missing -> BadgeTone.Neutral
+    EquipmentStatus.Unverified -> BadgeTone.Tertiary
+  }
 
 private fun PlaceType.labelRes() =
   when (this) {

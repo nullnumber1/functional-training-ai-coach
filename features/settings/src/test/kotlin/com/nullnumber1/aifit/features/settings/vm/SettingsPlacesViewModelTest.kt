@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -168,6 +169,22 @@ class SettingsPlacesViewModelTest {
       vm.onEvent(SettingsEvent.PlaceName("Garage"))
       advanceUntilIdle()
       assertEquals("Garage", places.get("gym")!!.name)
+    }
+
+  @Test
+  fun `clearing an existing place name keeps the stored name and reports no error`() =
+    runTest(dispatcher) {
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.PlaceName(""))
+      advanceUntilIdle()
+
+      assertEquals("Gym", places.get("gym")!!.name)
+      assertNull((vm.state.value as Ready).content.message)
+      assertEquals("", (vm.state.value as Ready).placeDraft!!.name)
     }
 
   @Test

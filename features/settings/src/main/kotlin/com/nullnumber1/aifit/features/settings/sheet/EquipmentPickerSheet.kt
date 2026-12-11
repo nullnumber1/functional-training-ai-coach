@@ -1,11 +1,17 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -19,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -74,13 +82,38 @@ internal fun EquipmentPickerSheetContent(
       modifier = Modifier.fillMaxWidth().testTag(EquipmentPickerTags.SEARCH),
     )
     if (query.isBlank()) {
-      FlowRow {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
         suggestions.forEach { item ->
+          val checked = target is PickerTarget.Carried && item.ref in selected
           FilterChip(
-            selected = target is PickerTarget.Carried && item.ref in selected,
+            selected = checked,
             onClick = { onEvent(SettingsEvent.PickEquipment(item.ref)) },
             label = { Text(item.label()) },
-            modifier = Modifier.testTag(EquipmentPickerTags.item(item.ref)),
+            leadingIcon =
+              if (checked) {
+                { Icon(Icons.Default.Check, contentDescription = null) }
+              } else null,
+            colors =
+              FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+              ),
+            border =
+              FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = checked,
+                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                selectedBorderColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                borderWidth = AppTheme.spacing.xxs,
+                selectedBorderWidth = AppTheme.spacing.xxs,
+              ),
+            modifier =
+              Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+                .testTag(EquipmentPickerTags.item(item.ref)),
           )
         }
       }
@@ -90,9 +123,15 @@ internal fun EquipmentPickerSheetContent(
           row(item.ref.asText()) {
             IslandRow(
               headline = item.label(),
-              supporting =
-                if (item.ref in selected) stringResource(R.string.settings_equipment_added)
-                else null,
+              supportingContent =
+                if (item.ref in selected) {
+                  {
+                    StatusBadge(
+                      label = stringResource(R.string.settings_equipment_added),
+                      tone = BadgeTone.Tertiary,
+                    )
+                  }
+                } else null,
               modifier = Modifier.testTag(EquipmentPickerTags.item(item.ref)),
               onClick = { onEvent(SettingsEvent.PickEquipment(item.ref)) },
             )

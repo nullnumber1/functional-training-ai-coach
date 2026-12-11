@@ -121,7 +121,8 @@ internal class PlacesController(
     val current = draft.value ?: return
     val updated = current.copy(name = value.limitFreeText())
     draft.value = updated
-    if (!isNew(current.id)) persist(updated)
+    // An empty name is a draft state: storage rejects it and the existing place keeps its name.
+    if (updated.name.isNotBlank() && !isNew(current.id)) persist(updated)
   }
 
   private fun changeType(type: PlaceType) {
