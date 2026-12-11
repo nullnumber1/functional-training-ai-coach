@@ -10,7 +10,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.R
 
-// A table keeps the 17-entry mapping below detekt's cyclomatic limit; ModelLabelsTest iterates
+// A table keeps the 22-entry mapping below detekt's cyclomatic limit; ModelLabelsTest iterates
 // Equipment.entries, so a missing value fails a test rather than waiting for a runtime lookup.
 private val equipmentLabels =
   mapOf(
@@ -31,6 +31,11 @@ private val equipmentLabels =
     Equipment.Bench to R.string.label_equipment_bench,
     Equipment.Cable to R.string.label_equipment_cable,
     Equipment.Band to R.string.label_equipment_band,
+    Equipment.ParallelBars to R.string.label_equipment_parallel_bars,
+    Equipment.MonkeyBars to R.string.label_equipment_monkey_bars,
+    Equipment.LowBar to R.string.label_equipment_low_bar,
+    Equipment.Treadmill to R.string.label_equipment_treadmill,
+    Equipment.RunningRoute to R.string.label_equipment_running_route,
   )
 
 /** Resource id of the user-facing name; resolve it with `stringResource(labelRes())`. */

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.model.history
 
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,6 +25,8 @@ data class Checkin(
   val energy: Int?,
   @SerialName("sore_areas") val soreAreas: List<BodyArea>,
   val note: String?,
+  @SerialName("place_id") val placeId: String? = null,
+  val carried: Set<EquipmentRef> = emptySet(),
 ) {
   init {
     require(minutes == SHORT_MINUTES || minutes == LONG_MINUTES) {

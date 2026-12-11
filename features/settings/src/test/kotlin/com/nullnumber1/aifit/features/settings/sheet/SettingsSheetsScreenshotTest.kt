@@ -207,12 +207,12 @@ class SettingsSheetsScreenshotTest {
         }
       }
     }
-    val band = label(Equipment.Band.labelRes())
+    val lastItem = Equipment.entries.last()
     val available = compose.onAllNodesWithText(label(EquipmentStatus.Available.labelRes()))
     val last = available[available.fetchSemanticsNodes().size - 1]
     last.performScrollTo().assertIsDisplayed().performClick()
-    compose.onNodeWithText(band).assertIsDisplayed()
-    assertEquals(listOf(Equipment.Band to EquipmentStatus.Available), changes)
+    compose.onNodeWithText(label(lastItem.labelRes())).assertIsDisplayed()
+    assertEquals(listOf(lastItem to EquipmentStatus.Available), changes)
   }
 
   @Test

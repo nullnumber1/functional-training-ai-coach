@@ -1,0 +1,95 @@
+package com.nullnumber1.aifit.core.data.db
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import kotlinx.coroutines.flow.Flow
+
+/** Queries behind the place, equipment-pool and carried-equipment repositories (F2, F17). */
+@Dao interface PlaceDao : PlaceRows
+
+interface PlaceRows : PlaceItems {
+  @Query("SELECT * FROM `place` ORDER BY `id`") fun observeAll(): Flow<List<PlaceEntity>>
+
+  @Query("SELECT * FROM `place` ORDER BY `id`") suspend fun all(): List<PlaceEntity>
+
+  @Query("SELECT * FROM `place` WHERE `id` = :id") suspend fun get(id: String): PlaceEntity?
+
+  @Query("SELECT * FROM `place` WHERE `type` = 'gym' ORDER BY `id` LIMIT 1")
+  fun observeFirstGym(): Flow<PlaceEntity?>
+
+  @Query("SELECT * FROM `place` WHERE `type` = 'gym' ORDER BY `id` LIMIT 1")
+  suspend fun firstGym(): PlaceEntity?
+
+  @Query("SELECT COUNT(*) FROM `place`") suspend fun count(): Int
+
+  @Upsert suspend fun upsert(place: PlaceEntity)
+
+  @Query("DELETE FROM `place` WHERE `id` = :id") suspend fun delete(id: String)
+
+  /** Replaces the place and its whole inventory in one transaction. */
+  @Transaction
+  suspend fun replace(place: PlaceEntity, items: List<PlaceEquipmentEntity>) {
+    upsert(place)
+    deleteItems(place.id)
+    if (items.isNotEmpty()) upsertItems(items)
+  }
+}
+
+interface PlaceItems {
+  @Query("SELECT * FROM `place_equipment` ORDER BY `place_id`, `equipment_ref`")
+  fun observeItems(): Flow<List<PlaceEquipmentEntity>>
+
+  @Query("SELECT * FROM `place_equipment` WHERE `place_id` = :placeId")
+  suspend fun items(placeId: String): List<PlaceEquipmentEntity>
+
+  @Upsert suspend fun upsertItems(items: List<PlaceEquipmentEntity>)
+
+  @Upsert suspend fun upsertItem(item: PlaceEquipmentEntity)
+
+  @Query(
+    "DELETE FROM `place_equipment` WHERE `place_id` = :placeId AND `equipment_ref` = :ref",
+  )
+  suspend fun deleteItem(placeId: String, ref: EquipmentRef)
+
+  @Query("DELETE FROM `place_equipment` WHERE `place_id` = :placeId")
+  suspend fun deleteItems(placeId: String)
+}
+
+@Dao
+interface CustomEquipmentDao {
+  @Query("SELECT * FROM `custom_equipment` ORDER BY `id`")
+  fun observe(): Flow<List<CustomEquipmentEntity>>
+
+  @Query("SELECT * FROM `custom_equipment` ORDER BY `id`")
+  suspend fun all(): List<CustomEquipmentEntity>
+
+  @Upsert suspend fun upsert(item: CustomEquipmentEntity)
+}
+
+@Dao
+interface CarriedEquipmentDao {
+  @Query("SELECT * FROM `carried_equipment` ORDER BY `equipment_ref`")
+  fun observe(): Flow<List<CarriedEquipmentEntity>>
+
+  @Query("SELECT * FROM `carried_equipment` ORDER BY `equipment_ref`")
+  suspend fun all(): List<CarriedEquipmentEntity>
+
+  @Upsert suspend fun upsert(item: CarriedEquipmentEntity)
+
+  @Query("DELETE FROM `carried_equipment` WHERE `equipment_ref` = :ref")
+  suspend fun delete(ref: String)
+
+  /** An import replaces the whole selection in one transaction. */
+  @Transaction
+  suspend fun replaceAll(refs: List<CarriedEquipmentEntity>) {
+    deleteAll()
+    if (refs.isNotEmpty()) upsertAll(refs)
+  }
+
+  @Query("DELETE FROM `carried_equipment`") suspend fun deleteAll()
+
+  @Upsert suspend fun upsertAll(items: List<CarriedEquipmentEntity>)
+}

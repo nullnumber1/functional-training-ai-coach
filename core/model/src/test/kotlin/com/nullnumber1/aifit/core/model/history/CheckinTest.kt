@@ -50,6 +50,16 @@ class CheckinTest {
   }
 
   @Test
+  fun `old checkin json decodes with no place and no carried equipment`() {
+    val legacy = """{"minutes":40,"energy":4,"sore_areas":["knees"],"note":null}"""
+
+    val decoded = json.decodeFromString<Checkin>(legacy)
+
+    assertEquals(null, decoded.placeId)
+    assertEquals(emptySet(), decoded.carried)
+  }
+
+  @Test
   fun `energy outside the allowed range is rejected with a clear message`() {
     val tooLow = assertFailsWith<IllegalArgumentException> { Checkin(60, 0, emptyList(), null) }
     assertTrue("energy" in tooLow.message.orEmpty())

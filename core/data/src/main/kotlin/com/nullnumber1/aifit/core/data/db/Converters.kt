@@ -61,13 +61,13 @@ internal class EnumConverters {
   @TypeConverter fun availabilityToText(value: EquipmentStatus): String = enumText(value)
 
   @TypeConverter fun textToAvailability(value: String): EquipmentStatus = textEnum(value)
-
-  private inline fun <reified T : Enum<T>> enumText(value: T): String =
-    DbJson.encodeToJsonElement(serializer<T>(), value).jsonPrimitive.content
-
-  private inline fun <reified T : Enum<T>> textEnum(value: String): T =
-    DbJson.decodeFromJsonElement(serializer<T>(), JsonPrimitive(value))
 }
+
+internal inline fun <reified T : Enum<T>> enumText(value: T): String =
+  DbJson.encodeToJsonElement(serializer<T>(), value).jsonPrimitive.content
+
+internal inline fun <reified T : Enum<T>> textEnum(value: String): T =
+  DbJson.decodeFromJsonElement(serializer<T>(), JsonPrimitive(value))
 
 /** Room column adapters for structured values: JSON text written with [DbJson]. */
 internal class JsonConverters {

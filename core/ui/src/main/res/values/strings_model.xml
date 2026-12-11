@@ -18,6 +18,11 @@
   <string name="label_equipment_bench">Bench</string>
   <string name="label_equipment_cable">Cable machine</string>
   <string name="label_equipment_band">Resistance band</string>
+  <string name="label_equipment_parallel_bars">Parallel bars</string>
+  <string name="label_equipment_monkey_bars">Monkey bars</string>
+  <string name="label_equipment_low_bar">Low bar</string>
+  <string name="label_equipment_treadmill">Treadmill</string>
+  <string name="label_equipment_running_route">Running route</string>
 
   <!-- Equipment availability -->
   <string name="label_equipment_status_available">Available</string>

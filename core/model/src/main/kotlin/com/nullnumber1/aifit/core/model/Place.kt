@@ -1,0 +1,68 @@
+package com.nullnumber1.aifit.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Where a workout happens (F17). The type only suggests equipment and tells the AI about weather.
+ */
+@Serializable
+enum class PlaceType {
+  @SerialName("gym") Gym,
+  @SerialName("home") Home,
+  @SerialName("outdoors") Outdoors,
+  @SerialName("outdoor_park") OutdoorPark,
+}
+
+/** Optional coarse location of a place (F17). */
+@Serializable data class GeoPoint(val lat: Double, val lon: Double)
+
+/** One place with its own inventory (F2). Bodyweight is implied and never part of [inventory]. */
+@Serializable
+data class Place(
+  val id: String,
+  val name: String,
+  val type: PlaceType,
+  val inventory: Map<EquipmentRef, EquipmentStatus> = emptyMap(),
+  val location: GeoPoint? = null,
+  val weatherMatters: Boolean = false,
+)
+
+/** Five starting suggestions per place type from F2; the type never restricts the pool. */
+fun suggestionsFor(type: PlaceType): List<EquipmentRef> {
+  fun builtIn(equipment: Equipment) = EquipmentRef.BuiltIn(equipment)
+  return when (type) {
+    PlaceType.Gym ->
+      listOf(
+        builtIn(Equipment.Barbell),
+        builtIn(Equipment.Dumbbell),
+        builtIn(Equipment.Kettlebell),
+        builtIn(Equipment.PullUpBar),
+        builtIn(Equipment.Rower),
+      )
+    PlaceType.Home ->
+      listOf(
+        builtIn(Equipment.Dumbbell),
+        builtIn(Equipment.Kettlebell),
+        builtIn(Equipment.Band),
+        builtIn(Equipment.PullUpBar),
+        builtIn(Equipment.JumpRope),
+      )
+    PlaceType.Outdoors ->
+      listOf(
+        builtIn(Equipment.RunningRoute),
+        builtIn(Equipment.PullUpBar),
+        builtIn(Equipment.ParallelBars),
+        builtIn(Equipment.Band),
+        builtIn(Equipment.Kettlebell),
+      )
+    PlaceType.OutdoorPark ->
+      listOf(
+        builtIn(Equipment.PullUpBar),
+        builtIn(Equipment.ParallelBars),
+        builtIn(Equipment.MonkeyBars),
+        builtIn(Equipment.LowBar),
+        builtIn(Equipment.Bench),
+      )
+  }
+}

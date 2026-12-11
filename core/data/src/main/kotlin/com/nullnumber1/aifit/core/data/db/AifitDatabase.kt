@@ -5,6 +5,10 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
 
 /**
  * The app database. The schema of every version is exported to `core/data/schemas/` and committed.
@@ -20,14 +24,23 @@ import androidx.sqlite.db.SupportSQLiteDatabase
       MetconResultEntity::class,
       FeedbackEntity::class,
       CustomExerciseEntity::class,
-      EquipmentStatusEntity::class,
+      PlaceEntity::class,
+      PlaceEquipmentEntity::class,
+      CustomEquipmentEntity::class,
+      CarriedEquipmentEntity::class,
       ProfileEntity::class,
       CoachJournalEntity::class,
     ],
   version = AifitDatabase.VERSION,
   exportSchema = true,
 )
-@TypeConverters(TimeConverters::class, EnumConverters::class, JsonConverters::class)
+@TypeConverters(
+  TimeConverters::class,
+  EnumConverters::class,
+  JsonConverters::class,
+  PlaceTypeConverters::class,
+  EquipmentRefConverters::class,
+)
 abstract class AifitDatabase : RoomDatabase() {
   abstract fun workoutDao(): WorkoutDao
 
@@ -37,14 +50,18 @@ abstract class AifitDatabase : RoomDatabase() {
 
   abstract fun catalogDao(): CatalogDao
 
-  abstract fun equipmentDao(): EquipmentDao
+  abstract fun placeDao(): PlaceDao
+
+  abstract fun customEquipmentDao(): CustomEquipmentDao
+
+  abstract fun carriedEquipmentDao(): CarriedEquipmentDao
 
   abstract fun profileDao(): ProfileDao
 
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 2
+    const val VERSION = 3
     const val NAME = "aifit.db"
 
     /** Workouts saved before v2 have no measured start; the new column stays null for them. */
@@ -55,7 +72,70 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
+    /**
+     * F17/F18: the global equipment table becomes one gym place with its own inventory, and facts
+     * gain a place and a measured distance. The place starts from the default gym inventory of this
+     * version, overlaid with stored rows; later changes to the defaults do not rewrite migrated
+     * rows.
+     */
+    val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        private val PLACE_ID = DefaultInventory.GYM_ID
+
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `place` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+              "`type` TEXT NOT NULL, `lat` REAL, `lon` REAL, `weather_matters` INTEGER NOT NULL, " +
+              "PRIMARY KEY(`id`))",
+          )
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `place_equipment` (`place_id` TEXT NOT NULL, " +
+              "`equipment_ref` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+              "PRIMARY KEY(`place_id`, `equipment_ref`), " +
+              "FOREIGN KEY(`place_id`) REFERENCES `place`(`id`) " +
+              "ON UPDATE NO ACTION ON DELETE CASCADE )",
+          )
+          db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_place_equipment_place_id` " +
+              "ON `place_equipment` (`place_id`)",
+          )
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `custom_equipment` (`id` TEXT NOT NULL, " +
+              "`name` TEXT NOT NULL, PRIMARY KEY(`id`))",
+          )
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `carried_equipment` (`equipment_ref` TEXT NOT NULL, " +
+              "PRIMARY KEY(`equipment_ref`))",
+          )
+          db.execSQL("ALTER TABLE `workout` ADD COLUMN `place_id` TEXT")
+          db.execSQL("ALTER TABLE `set_log` ADD COLUMN `distance_m` REAL")
+          db.execSQL(
+            "INSERT INTO `place` (`id`, `name`, `type`, `lat`, `lon`, `weather_matters`) " +
+              "VALUES (?, 'Gym', 'gym', NULL, NULL, 0)",
+            arrayOf(PLACE_ID),
+          )
+          // Stored overrides replace the default row for the same reference.
+          val insert =
+            "INSERT OR REPLACE INTO `place_equipment` (`place_id`, `equipment_ref`, `status`) " +
+              "VALUES (?, ?, ?)"
+          DefaultInventory.statuses.forEach { (equipment, default) ->
+            val ref = EquipmentRef.BuiltIn(equipment).asText()
+            val status = DbJson.encodeToString(EquipmentStatus.serializer(), default).trim('"')
+            db.execSQL(insert, arrayOf(PLACE_ID, ref, status))
+          }
+          db.query("SELECT `equipment`, `status` FROM `equipment_status`").use { cursor ->
+            while (cursor.moveToNext()) {
+              val equipment = DbJson.decodeFromString<Equipment>("\"${cursor.getString(0)}\"")
+              val ref = EquipmentRef.BuiltIn(equipment).asText()
+              db.execSQL(insert, arrayOf(PLACE_ID, ref, cursor.getString(1)))
+            }
+          }
+          db.execSQL("UPDATE `workout` SET `place_id` = ?", arrayOf(PLACE_ID))
+          db.execSQL("DROP TABLE `equipment_status`")
+        }
+      }
+
     /** Every migration, oldest first; the builder must add all of them. */
-    val MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2)
+    val MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3)
   }
 }

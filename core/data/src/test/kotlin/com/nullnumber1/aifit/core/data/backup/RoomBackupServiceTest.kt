@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalEntry
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
 import com.nullnumber1.aifit.core.data.journal.RoomCoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.RoomProfileRepository
 import com.nullnumber1.aifit.core.data.workout.RoomWorkoutRepository
@@ -114,7 +115,9 @@ class RoomBackupServiceTest {
       db.catalogDao(),
       UnconfinedTestDispatcher(),
     )
-  private val equipment = RoomEquipmentRepository(db.equipmentDao())
+  private val equipment =
+    // Backup still writes through the legacy equipment API, which targets the first gym place.
+    @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
   private val journal = RoomCoachJournalRepository(db.coachJournalDao())
   private val capturingJournal = CapturingJournal(journal)

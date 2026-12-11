@@ -8,8 +8,10 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
@@ -215,43 +217,57 @@ class AifitDatabaseTest {
   }
 
   @Test
-  fun `equipment statuses are upserted by equipment`() = runTest {
-    val dao = db.equipmentDao()
-    dao.upsert(listOf(EquipmentStatusEntity(Equipment.Rings, EquipmentStatus.Unverified)))
-    dao.upsert(listOf(EquipmentStatusEntity(Equipment.Rings, EquipmentStatus.Available)))
+  fun `place equipment is upserted by place and reference`() = runTest {
+    val dao = db.placeDao()
+    val place = PlaceEntity(id = "gym", name = "Gym", type = PlaceType.Gym)
+    dao.upsert(place)
+    val item =
+      PlaceEquipmentEntity("gym", EquipmentRef.BuiltIn(Equipment.Rings), EquipmentStatus.Unverified)
+    dao.upsertItem(item)
+    val updated = item.copy(status = EquipmentStatus.Available)
+    dao.upsertItem(updated)
 
-    assertEquals(
-      listOf(EquipmentStatusEntity(Equipment.Rings, EquipmentStatus.Available)),
-      dao.all(),
-    )
-    assertEquals(dao.all(), dao.observe().first())
-    dao.deleteAll()
-    assertEquals(emptyList(), dao.all())
+    assertEquals(listOf(updated), dao.items("gym"))
+    assertEquals(listOf(updated), dao.observeItems().first())
+    dao.deleteItems("gym")
+    assertEquals(emptyList(), dao.items("gym"))
   }
 
   @Test
-  fun `equipment replaceAll rolls back when an insert conflicts`() = runTest {
-    val dao = db.equipmentDao()
-    val old = EquipmentStatusEntity(Equipment.Rings, EquipmentStatus.Available)
-    dao.replaceAll(listOf(old))
+  fun `place replacement rolls back when an insert conflicts`() = runTest {
+    val dao = db.placeDao()
+    val place = PlaceEntity(id = "gym", name = "Gym", type = PlaceType.Gym)
+    val old =
+      PlaceEquipmentEntity("gym", EquipmentRef.BuiltIn(Equipment.Rings), EquipmentStatus.Available)
+    dao.replace(place, listOf(old))
 
     // A duplicate key would be absorbed by upsert; this synthetic trigger fails one insert for
     // real.
     db.openHelper.writableDatabase.execSQL(
-      "CREATE TRIGGER reject_barbell BEFORE INSERT ON equipment_status " +
-        "WHEN NEW.equipment = 'barbell' BEGIN SELECT RAISE(ABORT, 'synthetic conflict'); END",
+      "CREATE TRIGGER reject_barbell BEFORE INSERT ON `place_equipment` " +
+        "WHEN NEW.equipment_ref = 'builtin:barbell' " +
+        "BEGIN SELECT RAISE(ABORT, 'synthetic conflict'); END",
     )
 
     assertFailsWith<SQLiteException> {
-      dao.replaceAll(
+      dao.replace(
+        place,
         listOf(
-          EquipmentStatusEntity(Equipment.Dumbbell, EquipmentStatus.Available),
-          EquipmentStatusEntity(Equipment.Barbell, EquipmentStatus.Missing),
+          PlaceEquipmentEntity(
+            "gym",
+            EquipmentRef.BuiltIn(Equipment.Dumbbell),
+            EquipmentStatus.Available,
+          ),
+          PlaceEquipmentEntity(
+            "gym",
+            EquipmentRef.BuiltIn(Equipment.Barbell),
+            EquipmentStatus.Missing,
+          ),
         ),
       )
     }
 
-    assertEquals(listOf(old), dao.all())
+    assertEquals(listOf(old), dao.items("gym"))
   }
 
   @Test
