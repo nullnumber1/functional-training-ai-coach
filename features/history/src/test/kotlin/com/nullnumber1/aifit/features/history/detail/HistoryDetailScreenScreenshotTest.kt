@@ -8,11 +8,15 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.LONG_RU_ERROR
+import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -117,6 +121,42 @@ class HistoryDetailScreenScreenshotTest {
     captureRussian(ThemeMode.Light, "history_detail_ru_large_font_light")
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun russianLongLight() =
+    captureRussianLong(
+      russianLongDetail(),
+      ThemeMode.Light,
+      "history_detail_ru_long_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun russianLongDoubleFontLight() =
+    captureRussianLong(
+      russianLongDetail(),
+      ThemeMode.Light,
+      "history_detail_ru_long_large_font_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLongErrorLight() =
+    captureRussianLong(
+      HistoryDetailUiState.Error(LONG_RU_ERROR),
+      ThemeMode.Light,
+      "history_detail_ru_long_error_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLongErrorDoubleFontLight() =
+    captureRussianLong(
+      HistoryDetailUiState.Error(LONG_RU_ERROR),
+      ThemeMode.Light,
+      "history_detail_ru_long_error_large_font_light",
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
   fun coachFeedbackDoubleFontLight() {
     capture(
@@ -213,8 +253,52 @@ class HistoryDetailScreenScreenshotTest {
     )
   }
 
+  /** Real Russian chrome and data, with the longest names and feedback. */
+  private fun russianLongDetail(): HistoryDetailUiState.Content =
+    sampleDetailContent.copy(
+      title = LONG_RU_TITLE,
+      rationale =
+        "Толчок и тяга в балансе с коротким интервальным финишем перед растяжкой и дыханием",
+      checkin = CheckinUi(60, 3, listOf(BodyArea.Shoulders), "Штанговая стойка была занята"),
+      blocks =
+        sampleDetailContent.blocks.map { block ->
+          block.copy(
+            items =
+              block.items.map { item ->
+                item.copy(
+                  name =
+                    when (item.name) {
+                      "Back squat" -> "Приседание со штангой в глубоком седе"
+                      "Push-up" -> "Отжимание от пола с узкой постановкой рук"
+                      else -> "Берпи с прыжком вверх"
+                    },
+                )
+              },
+          )
+        },
+      edits =
+        listOf(
+          EditUi(
+            LocalDateTime.of(2026, 12, 28, 9, 12),
+            EditSource.AiFeedback,
+            "Болит плечо при жиме над головой, заменить на тягу гантелей",
+            listOf(
+              EditChangeUi.ExerciseSwapped("Жим лёжа", "Тяга гантелей"),
+              EditChangeUi.DoseChanged("Тяга гантелей", DoseField.Reps, 5, 3),
+            ),
+          ),
+        ),
+      howItWent = "Тяжёлые приседания, финиш прошёл быстро",
+      place = PlaceLabel.Named("Дом"),
+    )
+
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(sampleDetailContent, mode, name)
+    assertTextWithinBounds(compose)
+  }
+
+  private fun captureRussianLong(state: HistoryDetailUiState, mode: ThemeMode, name: String) {
+    capture(state, mode, name)
     assertTextWithinBounds(compose)
   }
 

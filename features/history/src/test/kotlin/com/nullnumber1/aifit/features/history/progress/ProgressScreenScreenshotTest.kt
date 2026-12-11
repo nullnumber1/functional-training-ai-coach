@@ -9,9 +9,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
 import org.junit.Rule
@@ -98,6 +100,80 @@ class ProgressScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "progress_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLongLight() = captureRussianLong(ThemeMode.Light, "progress_ru_long_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLongDoubleFontLight() =
+    captureRussianLong(ThemeMode.Light, "progress_ru_long_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianSparseLight() = captureRussianSparse(ThemeMode.Light, "progress_ru_sparse_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianSparseDoubleFontLight() =
+    captureRussianSparse(ThemeMode.Light, "progress_ru_sparse_large_font_light")
+
+  private fun captureRussianSparse(mode: ThemeMode, name: String) {
+    val state =
+      sparseProgress.copy(
+        exercises = listOf(sparseProgress.exercises.first().copy(name = "Становая тяга")),
+      )
+    capture(mode, state, name)
+    assertTextWithinBounds(compose)
+  }
+
+  private fun captureRussianLong(mode: ThemeMode, name: String) {
+    capture(mode, russianLongProgress(), name)
+    assertTextWithinBounds(compose)
+  }
+
+  /** Real Russian chrome and data, with the longest exercise and metcon names. */
+  private fun russianLongProgress(): ProgressUiState.Content {
+    val outdoors = PlaceLabel.Named("Дом")
+    return sampleProgress.copy(
+      attendanceByPlace =
+        sampleProgress.attendanceByPlace.map { week ->
+          week.copy(
+            byPlace =
+              week.byPlace.map { part ->
+                if (part.place is PlaceLabel.Named) part.copy(place = outdoors, key = outdoors.key)
+                else part
+              },
+          )
+        },
+      exercises =
+        listOf(
+          sampleProgress.exercises
+            .first()
+            .copy(
+              name = "Приседание со штангой в глубоком седе",
+              topKg =
+                listOf(
+                  ChartPoint("Сен", 80f),
+                  ChartPoint("Окт", 82.5f),
+                  ChartPoint("Ноя", 85f),
+                  ChartPoint("Дек", 87.5f),
+                ),
+            ),
+          sampleProgress.exercises.last().copy(name = "Жим лёжа узким хватом"),
+        ),
+      metcons =
+        listOf(
+          sampleProgress.metcons
+            .first()
+            .copy(
+              exercises = "Берпи, гребля на гребном тренажёре",
+            ),
+          sampleProgress.metcons.last().copy(exercises = "Трастер с гантелями"),
+        ),
+    )
+  }
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(mode, sampleProgress, name)
