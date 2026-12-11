@@ -40,6 +40,11 @@ enum class Equipment {
   @SerialName("bench") Bench,
   @SerialName("cable") Cable,
   @SerialName("band") Band,
+  @SerialName("parallel_bars") ParallelBars,
+  @SerialName("monkey_bars") MonkeyBars,
+  @SerialName("low_bar") LowBar,
+  @SerialName("treadmill") Treadmill,
+  @SerialName("running_route") RunningRoute,
 }
 
 @Serializable

@@ -31,6 +31,11 @@ private val equipmentLabels =
     Equipment.Bench to R.string.label_equipment_bench,
     Equipment.Cable to R.string.label_equipment_cable,
     Equipment.Band to R.string.label_equipment_band,
+    Equipment.ParallelBars to R.string.label_equipment_parallel_bars,
+    Equipment.MonkeyBars to R.string.label_equipment_monkey_bars,
+    Equipment.LowBar to R.string.label_equipment_low_bar,
+    Equipment.Treadmill to R.string.label_equipment_treadmill,
+    Equipment.RunningRoute to R.string.label_equipment_running_route,
   )
 
 /** Resource id of the user-facing name; resolve it with `stringResource(labelRes())`. */

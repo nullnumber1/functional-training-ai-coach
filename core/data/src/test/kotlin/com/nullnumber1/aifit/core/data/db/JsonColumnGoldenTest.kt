@@ -152,6 +152,11 @@ class JsonColumnGoldenTest {
         "Bench" to "bench",
         "Cable" to "cable",
         "Band" to "band",
+        "ParallelBars" to "parallel_bars",
+        "MonkeyBars" to "monkey_bars",
+        "LowBar" to "low_bar",
+        "Treadmill" to "treadmill",
+        "RunningRoute" to "running_route",
       ),
     )
 

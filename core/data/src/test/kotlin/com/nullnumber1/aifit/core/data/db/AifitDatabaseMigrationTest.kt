@@ -3,9 +3,11 @@ package com.nullnumber1.aifit.core.data.db
 import android.content.Context
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.data.workout.toRecord
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
@@ -98,6 +100,74 @@ class AifitDatabaseMigrationTest {
       assertNull(record.startedAt)
     } finally {
       db.close()
+    }
+  }
+
+  @Test
+  fun `a version 2 inventory migrates into one gym place with every workout assigned to it`() {
+    val name = "v2-inventory.db"
+    val planJson =
+      DbJson.encodeToString(
+        WorkoutPlan.serializer(),
+        WorkoutPlan("Migrated session", "Synthetic rationale.", 40, emptyList()),
+      )
+    helper.createDatabase(name, 2).use { db ->
+      db.execSQL(
+        "INSERT INTO `equipment_status` (`equipment`, `status`) VALUES ('barbell', 'missing')",
+      )
+      db.execSQL(
+        "INSERT INTO `equipment_status` (`equipment`, `status`) VALUES ('rings', 'available')",
+      )
+      db.execSQL(
+        "INSERT INTO `workout` (`id`, `created_at`, `status`, `checkin_json`, `plan_json`, " +
+          "`prompt_version`, `completed_at`, `completed_blocks_json`, `started_at`) " +
+          "VALUES ('migrated', 1796000000000, 'completed', NULL, ?, 1, 1796003000000, '[]', NULL)",
+        arrayOf(planJson),
+      )
+    }
+    helper.runMigrationsAndValidate(name, 3, true, AifitDatabase.MIGRATION_2_3).close()
+
+    val db =
+      Room.databaseBuilder(context, AifitDatabase::class.java, name)
+        .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
+        .build()
+    try {
+      assertMigratedRows(db.openHelper.writableDatabase)
+    } finally {
+      db.close()
+    }
+  }
+
+  private fun assertMigratedRows(sql: SupportSQLiteDatabase) {
+    sql.query("SELECT `id`, `name`, `type`, `lat`, `lon`, `weather_matters` FROM `place`").use {
+      cursor ->
+      check(cursor.moveToFirst())
+      assertEquals("gym", cursor.getString(0))
+      assertEquals("Gym", cursor.getString(1))
+      assertEquals("gym", cursor.getString(2))
+      assertEquals(null, if (cursor.isNull(3)) null else cursor.getDouble(3))
+      assertEquals(null, if (cursor.isNull(4)) null else cursor.getDouble(4))
+      assertEquals(0, cursor.getInt(5))
+      check(!cursor.moveToNext())
+    }
+    sql
+      .query("SELECT `equipment_ref`, `status` FROM `place_equipment` ORDER BY `equipment_ref`")
+      .use { cursor ->
+        val rows = mutableMapOf<String, String>()
+        while (cursor.moveToNext()) rows[cursor.getString(0)] = cursor.getString(1)
+        assertEquals(DefaultInventory.statuses.size, rows.size)
+        assertEquals("missing", rows["builtin:barbell"])
+        assertEquals("available", rows["builtin:rings"])
+        assertEquals("unverified", rows["builtin:cable"])
+      }
+    sql.query("SELECT `place_id` FROM `workout` WHERE `id` = 'migrated'").use { cursor ->
+      check(cursor.moveToFirst())
+      assertEquals("gym", cursor.getString(0))
+    }
+    sql.query("SELECT COUNT(*) FROM `sqlite_master` WHERE `name` = 'equipment_status'").use { cursor
+      ->
+      check(cursor.moveToFirst())
+      assertEquals(0, cursor.getInt(0))
     }
   }
 

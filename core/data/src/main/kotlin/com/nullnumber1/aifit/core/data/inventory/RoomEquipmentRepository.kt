@@ -1,31 +1,67 @@
 package com.nullnumber1.aifit.core.data.inventory
 
-import com.nullnumber1.aifit.core.data.db.EquipmentDao
-import com.nullnumber1.aifit.core.data.db.EquipmentStatusEntity
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Stored overrides on top of [DefaultInventory]; unlisted rows read as defaults. */
-class RoomEquipmentRepository(private val dao: EquipmentDao) : EquipmentRepository {
+/**
+ * Legacy view of the first gym place (F17). New code must read the inventory of the selected place
+ * from [PlaceRepository] instead; this bridge only keeps the old callers compiling.
+ */
+@Deprecated(
+  "Use PlaceRepository for the selected place; this bridge reads the first gym place only.",
+)
+class RoomEquipmentRepository(private val places: PlaceRepository) : EquipmentRepository {
 
-  override fun observe(): Flow<Map<Equipment, EquipmentStatus>> = dao.observe().map(::withDefaults)
+  override fun observe(): Flow<Map<Equipment, EquipmentStatus>> =
+    places.observeAll().map { rows ->
+      withDefaults(rows.firstOrNull { it.type == PlaceType.Gym })
+    }
 
-  override suspend fun current(): Map<Equipment, EquipmentStatus> = withDefaults(dao.all())
+  override suspend fun current(): Map<Equipment, EquipmentStatus> = withDefaults(places.firstGym())
 
   override suspend fun setStatus(equipment: Equipment, status: EquipmentStatus) {
     require(equipment != Equipment.Bodyweight) { "Bodyweight is always available" }
-    dao.upsert(listOf(EquipmentStatusEntity(equipment, status)))
+    val gym = firstGym()
+    places.setItemStatus(gym.id, EquipmentRef.BuiltIn(equipment), status)
   }
 
   override suspend fun replaceAll(statuses: Map<Equipment, EquipmentStatus>) {
     require(Equipment.Bodyweight !in statuses) { "Bodyweight is always available" }
-    dao.replaceAll(statuses.map { (equipment, status) -> EquipmentStatusEntity(equipment, status) })
+    val gym = firstGym()
+    val inventory = gym.inventory.filterKeys { it is EquipmentRef.Custom }.toMutableMap()
+    DefaultInventory.statuses.forEach { (equipment, default) ->
+      inventory[EquipmentRef.BuiltIn(equipment)] = statuses[equipment] ?: default
+    }
+    places.upsert(gym.copy(inventory = inventory))
   }
 
-  private fun withDefaults(rows: List<EquipmentStatusEntity>): Map<Equipment, EquipmentStatus> {
-    val stored = rows.associate { it.equipment to it.status }
+  /** A fresh install has no place yet; the first write creates the same gym the migration does. */
+  private suspend fun firstGym(): Place =
+    places.firstGym()
+      ?: Place(
+          id = DefaultInventory.GYM_ID,
+          name = "Gym",
+          type = PlaceType.Gym,
+          inventory =
+            DefaultInventory.statuses.mapKeys { (equipment, _) ->
+              EquipmentRef.BuiltIn(equipment)
+            },
+        )
+        .also { places.upsert(it) }
+
+  private fun withDefaults(place: Place?): Map<Equipment, EquipmentStatus> {
+    val stored =
+      place
+        ?.inventory
+        ?.filterKeys { it is EquipmentRef.BuiltIn }
+        ?.mapKeys { (ref, _) -> (ref as EquipmentRef.BuiltIn).equipment }
+        .orEmpty()
     return DefaultInventory.statuses.mapValues { (equipment, default) ->
       stored[equipment] ?: default
     }

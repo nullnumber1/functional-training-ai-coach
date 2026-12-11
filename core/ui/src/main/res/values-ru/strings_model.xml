@@ -13,11 +13,16 @@
   <string name="label_equipment_rower">Гребной тренажёр</string>
   <string name="label_equipment_ski_erg">Лыжный тренажёр</string>
   <string name="label_equipment_air_bike">Аэробайк</string>
-  <string name="label_equipment_air_runner">Беговая дорожка</string>
+  <string name="label_equipment_air_runner">Беговой тренажёр</string>
   <string name="label_equipment_jump_rope">Скакалка</string>
   <string name="label_equipment_bench">Скамья</string>
   <string name="label_equipment_cable">Блочный тренажёр</string>
   <string name="label_equipment_band">Резиновая лента</string>
+  <string name="label_equipment_parallel_bars">Параллельные брусья</string>
+  <string name="label_equipment_monkey_bars">Рукоход</string>
+  <string name="label_equipment_low_bar">Низкая перекладина</string>
+  <string name="label_equipment_treadmill">Беговая дорожка</string>
+  <string name="label_equipment_running_route">Маршрут для бега</string>
 
   <!-- Equipment availability -->
   <string name="label_equipment_status_available">Есть</string>

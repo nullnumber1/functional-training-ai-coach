@@ -8,8 +8,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Checkin
@@ -33,6 +35,7 @@ data class WorkoutEntity(
   @ColumnInfo(name = "completed_at") val completedAt: Instant?,
   @ColumnInfo(name = "completed_blocks_json") val completedBlocks: Set<Int>,
   @ColumnInfo(name = "started_at") val startedAt: Instant? = null,
+  @ColumnInfo(name = "place_id") val placeId: String? = null,
 )
 
 @Entity(
@@ -80,6 +83,7 @@ data class SetLogEntity(
   val reps: Int?,
   @ColumnInfo(name = "time_sec") val timeSec: Int?,
   val done: Boolean,
+  @ColumnInfo(name = "distance_m") val distanceM: Double? = null,
 )
 
 @Entity(
@@ -133,8 +137,47 @@ data class CustomExerciseEntity(
   @ColumnInfo(name = "created_at") val createdAt: Instant,
 )
 
-@Entity(tableName = "equipment_status")
-data class EquipmentStatusEntity(@PrimaryKey val equipment: Equipment, val status: EquipmentStatus)
+/** A place from F17; [lat] and [lon] are a coarse optional point. */
+@Entity(tableName = "place")
+data class PlaceEntity(
+  @PrimaryKey val id: String,
+  val name: String,
+  val type: PlaceType,
+  val lat: Double? = null,
+  val lon: Double? = null,
+  @ColumnInfo(name = "weather_matters") val weatherMatters: Boolean = false,
+)
+
+/** One inventory item of one place; [ref] points into the equipment pool. */
+@Entity(
+  tableName = "place_equipment",
+  primaryKeys = ["place_id", "equipment_ref"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = PlaceEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["place_id"],
+        onDelete = ForeignKey.CASCADE,
+      ),
+    ],
+  indices = [Index("place_id")],
+)
+data class PlaceEquipmentEntity(
+  @ColumnInfo(name = "place_id") val placeId: String,
+  @ColumnInfo(name = "equipment_ref") val ref: EquipmentRef,
+  val status: EquipmentStatus,
+)
+
+/** User-defined pool items (F2). */
+@Entity(tableName = "custom_equipment")
+data class CustomEquipmentEntity(@PrimaryKey val id: String, val name: String)
+
+/** Portable items selected for a check-in (F3). */
+@Entity(tableName = "carried_equipment")
+data class CarriedEquipmentEntity(
+  @PrimaryKey @ColumnInfo(name = "equipment_ref") val ref: EquipmentRef,
+)
 
 /** The single profile row; [id] is always [ProfileEntity.ID]. */
 @Entity(tableName = "profile")

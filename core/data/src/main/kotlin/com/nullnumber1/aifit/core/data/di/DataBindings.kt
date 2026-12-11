@@ -16,10 +16,16 @@ import com.nullnumber1.aifit.core.data.catalog.RoomCatalogRepository
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.DbTransaction
 import com.nullnumber1.aifit.core.data.db.RoomDbTransaction
+import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.RoomCarriedEquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
 import com.nullnumber1.aifit.core.data.journal.RoomCoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
+import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.profile.RoomProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiKeyStore
@@ -127,8 +133,9 @@ object DataBindings {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun equipmentRepository(db: AifitDatabase): EquipmentRepository =
-    RoomEquipmentRepository(db.equipmentDao())
+  fun equipmentRepository(places: PlaceRepository): EquipmentRepository =
+    // Settings, AI and onboarding still inject the legacy equipment API.
+    @Suppress("DEPRECATION") RoomEquipmentRepository(places)
 
   @Provides
   @SingleIn(AppScope::class)
@@ -161,4 +168,23 @@ object DataBindings {
     clock: Clock,
     transaction: DbTransaction,
   ): NewExerciseConfirmer = ConfirmNewExercise(workouts, catalog, clock, transaction)
+}
+
+/** Place, pool and carried-equipment bindings of the app graph (F2, F17). */
+@BindingContainer
+@ContributesTo(AppScope::class)
+object PlaceDataBindings {
+  @Provides
+  @SingleIn(AppScope::class)
+  fun placeRepository(db: AifitDatabase): PlaceRepository = RoomPlaceRepository(db.placeDao())
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun equipmentPoolRepository(db: AifitDatabase): EquipmentPoolRepository =
+    RoomEquipmentPoolRepository(db.customEquipmentDao())
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun carriedEquipmentRepository(db: AifitDatabase): CarriedEquipmentRepository =
+    RoomCarriedEquipmentRepository(db.carriedEquipmentDao())
 }
