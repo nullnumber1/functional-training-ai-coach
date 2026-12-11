@@ -7,7 +7,6 @@ import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.CustomEquipmentEntity
 import com.nullnumber1.aifit.core.data.db.DbJson
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomCarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalEntry
@@ -48,7 +47,6 @@ class RoomBackupService(
   private val db: AifitDatabase,
   private val workouts: WorkoutRepository,
   private val catalog: CatalogRepository,
-  private val equipment: EquipmentRepository,
   private val profile: ProfileRepository,
   private val journal: CoachJournalRepository,
   private val clock: Clock,
@@ -75,8 +73,7 @@ class RoomBackupService(
 
   override suspend fun import(text: String): ImportResult =
     try {
-      val decoded = decodeBackup(text)
-      val document = decoded.document
+      val document = decodeBackup(text).document
       db.withTransaction {
         // Checked inside the transaction: replacing history would remove the running record and
         // silently stop set logging, so no gap may open between this read and the swap.
@@ -85,14 +82,10 @@ class RoomBackupService(
         }
         document.profile?.let { profile.save(it) }
         catalog.replaceCustom(document.customExercises)
-        if (decoded.legacyEquipment != null) {
-          // The old global inventory becomes the gym place with the defaults of the v3 migration.
-          equipment.replaceAll(decoded.legacyEquipment.associate { it.equipment to it.status })
-        } else {
-          replacePlaces(document.places)
-          replacePool(document.customEquipment)
-          carried.replaceAll(document.carriedEquipment)
-        }
+        // Both versions replace every store: an import is a restore, not a merge with current data.
+        replacePlaces(document.places)
+        replacePool(document.customEquipment)
+        carried.replaceAll(document.carriedEquipment)
         workouts.replaceAll(document.workouts)
         journal.replaceAll(document.journal)
       }
@@ -222,12 +215,16 @@ class RoomBackupService(
     )
   }
 
+  /** The v3 migration starts from the default gym set and overlays the file's own overrides. */
   private fun LegacyBackupDocument.gymPlace() =
     Place(
       id = DefaultInventory.GYM_ID,
       name = "Gym",
       type = PlaceType.Gym,
-      inventory = equipment.associate { EquipmentRef.BuiltIn(it.equipment) to it.status },
+      inventory =
+        DefaultInventory.statuses
+          .mapKeys { (item, _) -> EquipmentRef.BuiltIn(item) }
+          .plus(equipment.associate { EquipmentRef.BuiltIn(it.equipment) to it.status }),
     )
 
   /** Repository invariants that JSON decoding alone cannot catch, checked before any write. */

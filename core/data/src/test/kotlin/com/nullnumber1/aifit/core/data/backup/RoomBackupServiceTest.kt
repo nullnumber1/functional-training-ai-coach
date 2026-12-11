@@ -99,7 +99,6 @@ class RoomBackupServiceTest {
         db.catalogDao(),
         UnconfinedTestDispatcher(),
       ),
-      equipment,
       profile,
       journal,
       FixedClock(exportedAt),
@@ -116,19 +115,18 @@ class RoomBackupServiceTest {
       UnconfinedTestDispatcher(),
     )
   private val equipment =
-    // Backup still writes through the legacy equipment API, which targets the first gym place.
+    // Tests still seed the gym inventory through the legacy bridge.
     @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
   private val journal = RoomCoachJournalRepository(db.coachJournalDao())
   private val capturingJournal = CapturingJournal(journal)
   private val service =
-    RoomBackupService(db, workouts, catalog, equipment, profile, journal, FixedClock(exportedAt))
+    RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
   private val capturingService =
     RoomBackupService(
       db,
       workouts,
       catalog,
-      equipment,
       profile,
       capturingJournal,
       FixedClock(exportedAt),

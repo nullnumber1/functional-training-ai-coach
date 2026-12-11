@@ -12,7 +12,6 @@ import com.nullnumber1.aifit.core.data.db.DbJson
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.data.inventory.RoomCarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentPoolRepository
-import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentRepository
 import com.nullnumber1.aifit.core.data.journal.RoomCoachJournalRepository
 import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
 import com.nullnumber1.aifit.core.data.profile.RoomProfileRepository
@@ -61,6 +60,7 @@ import org.robolectric.annotation.Config
 class RoomBackupPlacesTest {
   private val exportedAt = Instant.parse("2026-12-06T10:00:00Z")
   private val gymId = DefaultInventory.GYM_ID
+  private val oldGymId = "old-gym"
   private val parkId = "park"
   private val customItemId = "synthetic_sled"
   private val db =
@@ -98,11 +98,8 @@ class RoomBackupPlacesTest {
       db.catalogDao(),
       UnconfinedTestDispatcher(),
     )
-  private val equipment =
-    // Version 1 files are imported through the legacy gym inventory bridge.
-    @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val service =
-    RoomBackupService(db, workouts, catalog, equipment, profile, journal, FixedClock(exportedAt))
+    RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
   private val barbell = EquipmentRef.BuiltIn(Equipment.Barbell)
   private val pullUpBar = EquipmentRef.BuiltIn(Equipment.PullUpBar)
   private val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
@@ -135,7 +132,7 @@ class RoomBackupPlacesTest {
     db.customEquipmentDao().upsert(CustomEquipmentEntity(customItemId, "Sled"))
     places.upsert(
       Place(
-        gymId,
+        oldGymId,
         "Gym",
         PlaceType.Gym,
         mapOf(barbell to EquipmentStatus.Available, customRef to EquipmentStatus.Unverified),
@@ -240,7 +237,7 @@ class RoomBackupPlacesTest {
       assertEquals("2", root.getValue("schema_version").toString())
       val places = root.getValue("places").jsonArray.map { it.jsonObject }
       assertEquals(
-        setOf(gymId, parkId),
+        setOf(oldGymId, parkId),
         places.map { it.getValue("id").jsonPrimitive.content }.toSet(),
       )
       val park = places.single { it.getValue("id").jsonPrimitive.content == parkId }
@@ -274,7 +271,11 @@ class RoomBackupPlacesTest {
   fun `version one import creates gym from legacy equipment and assigns every workout`() = runTest {
     seed()
     val file = legacyFile()
-    clear()
+    // The device has another gym id, a second place, a custom item and a carried selection.
+    assertEquals(setOf(oldGymId, parkId), places.observeAll().first().map(Place::id).toSet())
+    assertEquals(listOf(customItemId), pool.custom().map(CustomEquipment::id))
+    assertEquals(setOf(customRef, kettlebell), carried.current())
+    assertEquals(listOf(parkId), db.workoutDao().all().map { it.workout.placeId })
 
     assertEquals(
       ImportResult.Imported(workouts = 1, customExercises = 0, journalEntries = 0),
@@ -287,8 +288,13 @@ class RoomBackupPlacesTest {
     assertEquals(EquipmentStatus.Available, gym.inventory[barbell])
     assertEquals(EquipmentStatus.Missing, gym.inventory[kettlebell])
     assertEquals(EquipmentStatus.Available, gym.inventory[EquipmentRef.BuiltIn(Equipment.Rings)])
+    assertEquals(DefaultInventory.statuses.size, gym.inventory.size)
+    assertEquals(
+      EquipmentStatus.Unverified,
+      gym.inventory[EquipmentRef.BuiltIn(Equipment.Cable)],
+    )
     assertEquals(listOf(gymId), db.workoutDao().all().map { it.workout.placeId })
-    assertTrue(db.customEquipmentDao().all().isEmpty())
+    assertTrue(pool.custom().isEmpty())
     assertTrue(carried.current().isEmpty())
   }
 
