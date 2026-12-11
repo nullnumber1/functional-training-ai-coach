@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,6 +9,14 @@ import org.junit.Test
 class WeeklyBarChartTest {
 
   private val delta = 0.0001f
+
+  @Test
+  fun `one place per week keeps the plain bars and two places stack them`() {
+    val onePlace = ChartSegment(3f, Color.Unspecified)
+
+    assertFalse(usesStackedBars(listOf(listOf(onePlace), emptyList())))
+    assertTrue(usesStackedBars(listOf(listOf(onePlace, ChartSegment(2f, Color.Unspecified)))))
+  }
 
   @Test
   fun `twelve narrow slots keep the unit only on the current bar`() {

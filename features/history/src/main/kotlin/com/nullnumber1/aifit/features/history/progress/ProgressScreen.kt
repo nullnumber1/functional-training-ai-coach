@@ -1,14 +1,17 @@
 package com.nullnumber1.aifit.features.history.progress
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,6 +34,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
@@ -49,6 +53,7 @@ import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
 import com.nullnumber1.aifit.core.ui.component.entrance
@@ -147,7 +152,7 @@ private fun ProgressContent(
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
   ) {
-    AttendanceIsland(state.attendance, Modifier.entrance(0))
+    AttendanceIsland(state.attendance, state.attendanceByPlace, Modifier.entrance(0))
     StrengthIsland(
       state.exercises,
       state.selectedExerciseId,
@@ -159,7 +164,11 @@ private fun ProgressContent(
 }
 
 @Composable
-private fun AttendanceIsland(points: List<ChartPoint>, modifier: Modifier = Modifier) {
+private fun AttendanceIsland(
+  points: List<ChartPoint>,
+  byPlace: List<AttendanceWeekUi>,
+  modifier: Modifier = Modifier,
+) {
   val weeks = attendanceWindow(points)
   // A bar holds the number of workouts in its week, so the caption counts workouts, not minutes.
   val resources = LocalResources.current
@@ -169,6 +178,19 @@ private fun AttendanceIsland(points: List<ChartPoint>, modifier: Modifier = Modi
   }
   val totalWorkouts = weeks.sumOf { it.value.toDouble() }.roundToInt()
   val activeWeeks = weeks.count { it.value > 0f }
+  val palette = attendancePalette()
+  val places = byPlace.flatMap { week -> week.byPlace.map { it.place } }.distinct().sorted()
+  val colorByPlace =
+    places.mapIndexed { index, place -> place to palette[index % palette.size] }.toMap()
+  val countsByLabel = byPlace.associateBy { it.label }
+  val segments = weeks.map { week ->
+    countsByLabel[week.label]
+      ?.byPlace
+      .orEmpty()
+      .filter { it.count > 0f }
+      .sortedBy { it.place }
+      .map { ChartSegment(it.count, colorByPlace.getValue(it.place)) }
+  }
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(title = stringResource(R.string.progress_attendance))
     StatTileRow(
@@ -187,11 +209,51 @@ private fun AttendanceIsland(points: List<ChartPoint>, modifier: Modifier = Modi
       WeeklyBarChart(
         bars = weeks,
         valueLabel = workoutsLabel,
+        segmentsByBar = segments,
         modifier = Modifier.fillMaxWidth(),
       )
     }
+    if (places.size > 1) {
+      // Compact legend: a swatch and a place name per stack, never a glued separator string.
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Text(
+          text = stringResource(R.string.history_place),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
+          places.forEach { place ->
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            ) {
+              Box(
+                Modifier.size(AppTheme.spacing.s)
+                  .clip(MaterialTheme.shapes.extraSmall)
+                  .background(colorByPlace.getValue(place)),
+              )
+              Text(
+                text = place,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          }
+        }
+      }
+    }
   }
 }
+
+/** Theme-only swatches for place segments; roles repeat when there are more places than roles. */
+@Composable
+private fun attendancePalette(): List<Color> =
+  with(MaterialTheme.colorScheme) {
+    listOf(primary, secondary, tertiary, primaryContainer, secondaryContainer, tertiaryContainer)
+  }
 
 @Composable
 private fun StrengthIsland(
@@ -419,12 +481,23 @@ private fun series(vararg entries: Pair<String, Float>): List<ChartPoint> =
     ChartPoint(label, value)
   }
 
+private val sampleAttendanceValues = listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f)
+
 /** Synthetic full data for previews, screenshots and semantics tests. */
 internal val sampleProgress =
   ProgressUiState.Content(
     attendance =
-      listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
-        ChartPoint("${index + 1}", value)
+      sampleAttendanceValues.mapIndexed { index, value -> ChartPoint("${index + 1}", value) },
+    attendanceByPlace =
+      sampleAttendanceValues.mapIndexed { index, value ->
+        val gym = (value / 2f).toInt().toFloat()
+        AttendanceWeekUi(
+          "${index + 1}",
+          listOf(
+            AttendancePlaceCountUi("gym", gym),
+            AttendancePlaceCountUi("outdoors", value - gym),
+          ),
+        )
       },
     exercises =
       listOf(
@@ -469,6 +542,7 @@ internal val sampleProgress =
 internal val sparseProgress =
   ProgressUiState.Content(
     attendance = listOf(ChartPoint("12", 1f)),
+    attendanceByPlace = listOf(AttendanceWeekUi("12", listOf(AttendancePlaceCountUi("gym", 1f)))),
     exercises =
       listOf(
         ExerciseProgressUi(

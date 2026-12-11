@@ -67,6 +67,7 @@ sealed interface HistoryDetailVmState {
     val deleteConfirmation: Boolean = false,
     /** A failed delete keeps the confirmation open so the user can retry or cancel. */
     val deleteError: Boolean = false,
+    val place: String? = null,
   ) : HistoryDetailVmState
 }
 
@@ -86,6 +87,7 @@ internal fun historyRows(records: List<WorkoutRecord>, zone: ZoneId): List<Histo
         blockKinds = record.plan.blocks.map { it.kind },
         effort = record.feedback?.effort,
         status = record.status,
+        place = record.checkin?.placeId?.takeIf { it.isNotBlank() },
       )
     }
 
@@ -148,6 +150,7 @@ internal fun detailState(
       },
     effort = record.feedback?.effort,
     howItWent = record.feedback?.howItWent,
+    place = record.checkin?.placeId?.takeIf { it.isNotBlank() },
   )
 }
 
@@ -174,6 +177,7 @@ internal fun HistoryDetailVmState.toUiState(errorText: String): HistoryDetailUiS
         edits = edits,
         effort = effort,
         howItWent = howItWent,
+        place = place,
         deleteConfirmation = deleteConfirmation,
         deleteError = deleteError,
       )

@@ -51,11 +51,44 @@ class HistorySummaryRendererTest {
           "squat: 5 days ago",
           "hinge: never",
           "2026-11-30: 2",
+          "Attendance by place:",
+          "2026-11-30: gym 2",
           "for_time|squatx5: 2026-12-01 5+3; 2026-11-20 420; 2026-11-10 capped",
         )
         .joinToString("\n")
 
     assertEquals(expected, HistorySummaryRenderer.render(summaryWithAllLayers()))
+  }
+
+  @Test
+  fun `attendance by place is rendered for the last four weeks only`() {
+    val weeks =
+      listOf(
+        WeeklyAttendance(LocalDate.of(2026, 11, 9), 3, mapOf("gym" to 2, "outdoors" to 1)),
+        WeeklyAttendance(LocalDate.of(2026, 11, 16), 1, mapOf("gym" to 1)),
+        WeeklyAttendance(LocalDate.of(2026, 11, 23), 0),
+        WeeklyAttendance(LocalDate.of(2026, 11, 30), 4, mapOf("outdoors" to 3, "gym" to 1)),
+        WeeklyAttendance(LocalDate.of(2026, 12, 7), 1, mapOf("gym" to 1)),
+      )
+    val lines = HistorySummaryRenderer.render(emptySummary().copy(attendance = weeks)).lines()
+
+    assertEquals(
+      listOf(
+        "Completed workouts: 0",
+        "Days since last workout: never",
+        "2026-11-09: 3",
+        "2026-11-16: 1",
+        "2026-11-23: 0",
+        "2026-11-30: 4",
+        "2026-12-07: 1",
+        "Attendance by place:",
+        "2026-11-16: gym 1",
+        "2026-11-23: none",
+        "2026-11-30: outdoors 3, gym 1",
+        "2026-12-07: gym 1",
+      ),
+      lines,
+    )
   }
 }
 
@@ -85,7 +118,7 @@ private fun summaryWithAllLayers(): HistorySummary =
         PatternRecency(MovementPattern.Squat, LocalDate.of(2026, 12, 1), 5),
         PatternRecency(MovementPattern.Hinge, null, null),
       ),
-    attendance = listOf(WeeklyAttendance(LocalDate.of(2026, 11, 30), 2)),
+    attendance = listOf(WeeklyAttendance(LocalDate.of(2026, 11, 30), 2, mapOf("gym" to 2))),
     metcons =
       listOf(
         MetconHistory(

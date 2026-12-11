@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import java.time.LocalDate
 import java.time.ZoneId
@@ -67,13 +68,42 @@ class HistorySummaryCalculatorTest {
     assertEquals(12, summary.attendance.size)
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1),
-        WeeklyAttendance(today, 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
+        WeeklyAttendance(today, 1, mapOf(UNKNOWN_PLACE_ID to 1)),
       ),
       summary.attendance.filter { it.count > 0 },
     )
     assertEquals(1, summary.metcons.size)
     assertEquals(listOf("w1", "w2"), summary.metcons.single().entries.map { it.workoutId })
+  }
+
+  @Test
+  fun `attendance splits completed workouts by their check-in place`() {
+    fun at(id: String, time: String, place: String?) =
+      completedRecord(id, time).copy(checkin = Checkin(40, 3, emptyList(), null, place))
+
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          at("g1", "2026-12-07T10:00:00Z", "gym"),
+          at("g2", "2026-12-08T10:00:00Z", "gym"),
+          at("o1", "2026-12-09T10:00:00Z", "outdoors"),
+          at("unknown-1", "2026-12-10T10:00:00Z", null),
+          at("blank", "2026-12-11T10:00:00Z", ""),
+          unfinishedRecord(WorkoutStatus.Generated, "not-completed"),
+        ),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    val current = summary.attendance.last()
+    assertEquals(today, current.weekStart)
+    assertEquals(5, current.count)
+    assertEquals(
+      mapOf("gym" to 2, "outdoors" to 1, UNKNOWN_PLACE_ID to 2),
+      current.byPlace,
+    )
   }
 
   @Test
@@ -179,8 +209,8 @@ class HistorySummaryCalculatorTest {
     assertEquals(zoneDates, summary.metcons.single().entries.map { it.date })
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1),
-        WeeklyAttendance(today, 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
+        WeeklyAttendance(today, 1, mapOf(UNKNOWN_PLACE_ID to 1)),
       ),
       summary.attendance.filter { it.count > 0 },
     )

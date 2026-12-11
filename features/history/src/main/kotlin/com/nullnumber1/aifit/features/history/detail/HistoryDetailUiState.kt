@@ -106,6 +106,8 @@ sealed interface HistoryDetailUiState {
     val edits: List<EditUi>,
     val effort: Int?,
     val howItWent: String?,
+    /** Check-in place of the workout; null for older records with no place. */
+    val place: String? = null,
     /** Confirmation is a screen state, so it survives configuration changes with the ViewModel. */
     val deleteConfirmation: Boolean = false,
     /** A failed delete is reported inside the same confirmation dialog. */

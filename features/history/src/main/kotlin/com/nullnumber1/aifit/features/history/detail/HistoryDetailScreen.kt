@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -38,6 +39,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -386,6 +388,20 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
       }
     StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
+    val place = state.place
+    if (place != null) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Icon(
+          Icons.Default.Place,
+          contentDescription = stringResource(R.string.history_place),
+          tint = LocalContentColor.current,
+        )
+        Text(place, style = MaterialTheme.typography.labelMedium)
+      }
+    }
     val minutes = state.durationMin
     val sets =
       state.blocks
@@ -1096,6 +1112,7 @@ internal val sampleDetailContent =
       ),
     effort = 7,
     howItWent = "Heavy squats, finisher felt fast.",
+    place = "Gym",
   )
 
 internal fun cancelledDetailContent(): HistoryDetailUiState.Content =

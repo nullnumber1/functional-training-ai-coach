@@ -41,8 +41,8 @@ class AttendanceTest {
     assertEquals(
       listOf(
         WeeklyAttendance(LocalDate.parse("2026-11-23"), 0),
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 2),
-        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 2, mapOf(UNKNOWN_PLACE_ID to 2)),
+        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
       ),
       result,
     )
@@ -55,7 +55,7 @@ class AttendanceTest {
 
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
         WeeklyAttendance(LocalDate.parse("2026-12-07"), 0),
       ),
       attendance(records, utc, today, weeks = 2),
@@ -63,7 +63,7 @@ class AttendanceTest {
     assertEquals(
       listOf(
         WeeklyAttendance(LocalDate.parse("2026-11-30"), 0),
-        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1),
+        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
       ),
       attendance(records, ZoneId.of("Europe/Moscow"), today, weeks = 2),
     )

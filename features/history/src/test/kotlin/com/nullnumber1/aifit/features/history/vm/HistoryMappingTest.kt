@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.vm
 
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
@@ -61,6 +62,16 @@ class HistoryMappingTest {
     assertEquals(7, rows.first { it.id == "w1" }.effort)
     assertNull(rows.first { it.id == "in-progress" }.durationMinutes)
     assertNull(rows.first { it.id == "in-progress" }.effort)
+  }
+
+  @Test
+  fun `check-in place reaches both the row and the card`() {
+    val record = completedWorkout.copy(checkin = Checkin(60, 3, emptyList(), null, "outdoors"))
+
+    assertEquals("outdoors", historyRows(listOf(record), historyZone).single().place)
+    assertEquals("outdoors", detail(record).place)
+    assertNull(historyRows(listOf(completedWorkout), historyZone).single().place)
+    assertNull(detail(completedWorkout).place)
   }
 
   @Test

@@ -6,6 +6,9 @@ import com.nullnumber1.aifit.core.model.history.summary.Trend
 import java.math.BigDecimal
 import kotlinx.serialization.serializer
 
+/** Number of recent weeks broken down by place in the layer-2 summary. */
+private const val ATTENDANCE_BY_PLACE_WEEKS = 4
+
 /** Renders exact layer-2 aggregates as compact lines (requirements §5.3). */
 object HistorySummaryRenderer {
   fun render(summary: HistorySummary): String = buildList {
@@ -25,6 +28,19 @@ object HistorySummaryRenderer {
       add("${serialName(pattern.pattern)}: $recency")
     }
     summary.attendance.forEach { week -> add("${week.weekStart}: ${week.count}") }
+    val recentWeeks = summary.attendance.takeLast(ATTENDANCE_BY_PLACE_WEEKS)
+    if (recentWeeks.isNotEmpty()) {
+      add("Attendance by place:")
+      recentWeeks.forEach { week ->
+        val places =
+          week.byPlace.entries
+            .filter { it.value > 0 }
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        val breakdown =
+          if (places.isEmpty()) "none" else places.joinToString(", ") { "${it.key} ${it.value}" }
+        add("${week.weekStart}: $breakdown")
+      }
+    }
     summary.metcons.forEach { history ->
       val results = history.entries.joinToString("; ") { "${it.date} ${result(it.result)}" }
       add("${history.key}: $results")

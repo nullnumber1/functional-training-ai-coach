@@ -5,6 +5,8 @@ import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
+import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
 import com.nullnumber1.aifit.features.history.progress.ExerciseProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
@@ -42,6 +44,7 @@ sealed interface ProgressVmState {
 
   data class Content(
     val attendance: List<ChartPoint>,
+    val attendanceByPlace: List<AttendanceWeekUi> = emptyList(),
     val exercises: List<ExerciseProgressUi>,
     val selectedExerciseId: String?,
     val metcons: List<MetconVm>,
@@ -60,6 +63,16 @@ internal fun progressState(
     attendance =
       summary.attendance.map { week ->
         ChartPoint(chartDate.format(week.weekStart), week.count.toFloat())
+      },
+    attendanceByPlace =
+      summary.attendance.map { week ->
+        AttendanceWeekUi(
+          label = chartDate.format(week.weekStart),
+          byPlace =
+            week.byPlace.entries
+              .sortedBy { it.key }
+              .map { AttendancePlaceCountUi(it.key, it.value.toFloat()) },
+        )
       },
     exercises = exercises,
     selectedExerciseId =
@@ -141,6 +154,7 @@ internal fun ProgressVmState.toUiState(
     is ProgressVmState.Content ->
       ProgressUiState.Content(
         attendance = attendance,
+        attendanceByPlace = attendanceByPlace,
         exercises = exercises,
         selectedExerciseId = selectedExerciseId,
         metcons =

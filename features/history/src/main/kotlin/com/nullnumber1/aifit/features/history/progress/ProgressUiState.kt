@@ -28,6 +28,12 @@ internal fun attendanceWindow(points: List<ChartPoint>): List<ChartPoint> {
 private const val REPS_SCALE = 100
 private const val SECONDS_PER_MINUTE = 60
 
+/** Count of completed workouts at one place in a week shown by the attendance chart. */
+data class AttendancePlaceCountUi(val place: String, val count: Float)
+
+/** Attendance of one week split by place; [label] matches the corresponding chart point. */
+data class AttendanceWeekUi(val label: String, val byPlace: List<AttendancePlaceCountUi>)
+
 /** One key lift: [topKg] and [volumeKg] points ascend by date, [trend] describes the top set. */
 data class ExerciseProgressUi(
   val exerciseId: String,
@@ -119,6 +125,8 @@ sealed interface ProgressUiState {
 
   data class Content(
     val attendance: List<ChartPoint>,
+    /** Per-week place breakdown aligned with [attendance] by week caption. */
+    val attendanceByPlace: List<AttendanceWeekUi> = emptyList(),
     val exercises: List<ExerciseProgressUi>,
     val selectedExerciseId: String?,
     val metcons: List<MetconProgressUi>,

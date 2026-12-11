@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,6 +41,10 @@ private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5
  * [contentDescription]; pass a screen-specific summary, or use the overload without it to announce
  * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
  * ignored; an empty result draws nothing.
+ *
+ * When [segmentsByBar] splits a bar into more than one part, each part is stacked in the given
+ * order with its own color and the value caption stays the total. With a single part per bar the
+ * chart is drawn exactly as before.
  */
 @Composable
 fun WeeklyBarChart(
@@ -47,8 +52,9 @@ fun WeeklyBarChart(
   contentDescription: String,
   modifier: Modifier = Modifier,
   valueLabel: (Float) -> String = ::formatChartValue,
+  segmentsByBar: List<List<ChartSegment>> = emptyList(),
 ) {
-  WeeklyBarChartContent(bars, contentDescription, modifier, valueLabel)
+  WeeklyBarChartContent(bars, contentDescription, modifier, valueLabel, segmentsByBar)
 }
 
 /** Bar chart whose TalkBack description is built from [bars], [valueLabel] and their captions. */
@@ -57,10 +63,19 @@ fun WeeklyBarChart(
   bars: List<ChartPoint>,
   modifier: Modifier = Modifier,
   valueLabel: (Float) -> String = ::formatChartValue,
+  segmentsByBar: List<List<ChartSegment>> = emptyList(),
 ) {
   val description =
     chartSpokenDescription(bars, valueLabel, stringResource(R.string.chart_point_spoken))
-  WeeklyBarChartContent(bars, description, modifier, valueLabel)
+  WeeklyBarChartContent(bars, description, modifier, valueLabel, segmentsByBar)
+}
+
+/** One colored part of a stacked bar; the caller supplies a theme color and a positive value. */
+data class ChartSegment(val value: Float, val color: Color)
+
+/** A single place per week keeps the original one-color bars. */
+internal fun usesStackedBars(segmentsByBar: List<List<ChartSegment>>): Boolean = segmentsByBar.any {
+  it.size > 1
 }
 
 @Composable
@@ -69,9 +84,11 @@ private fun WeeklyBarChartContent(
   description: String,
   modifier: Modifier = Modifier,
   valueLabel: (Float) -> String = ::formatChartValue,
+  segmentsByBar: List<List<ChartSegment>> = emptyList(),
 ) {
   val finiteBars = bars.filter { it.value.isFinite() }
   if (finiteBars.isEmpty()) return
+  val stacked = usesStackedBars(segmentsByBar)
   val colors = MaterialTheme.colorScheme
   val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
   val measurer = rememberTextMeasurer()
@@ -122,11 +139,27 @@ private fun WeeklyBarChartContent(
         val height = heights[index]
         val left = index * slotWidth + (slotWidth - barWidth) * HALF
         val top = topInset + plotHeight - height
-        drawRect(
-          color = if (index == finiteBars.lastIndex) colors.primary else colors.primaryContainer,
-          topLeft = Offset(left, top),
-          size = Size(barWidth, height),
-        )
+        if (stacked) {
+          val parts =
+            segmentsByBar.getOrNull(index).orEmpty().filter { it.value > 0f && it.value.isFinite() }
+          val total = parts.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(1f)
+          var bottom = top + height
+          parts.forEach { part ->
+            val partHeight = height * (part.value / total)
+            drawRect(
+              color = part.color,
+              topLeft = Offset(left, bottom - partHeight),
+              size = Size(barWidth, partHeight),
+            )
+            bottom -= partHeight
+          }
+        } else {
+          drawRect(
+            color = if (index == finiteBars.lastIndex) colors.primary else colors.primaryContainer,
+            topLeft = Offset(left, top),
+            size = Size(barWidth, height),
+          )
+        }
         val valueLabelToDraw = valueLabels[index]
         if (bar.value > 0f && valueLabelToDraw != null) {
           val labelHeight = valueCaptions[index].height

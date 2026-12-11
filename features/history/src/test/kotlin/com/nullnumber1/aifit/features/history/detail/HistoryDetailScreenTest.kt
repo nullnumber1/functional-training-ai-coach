@@ -72,6 +72,17 @@ class HistoryDetailScreenTest {
   }
 
   @Test
+  fun `card shows the place of the workout`() {
+    setContent(sampleDetailContent.copy(place = "Outdoors"))
+
+    text("Outdoors")
+    compose
+      .onAllNodesWithContentDescription(label(R.string.history_place), useUnmergedTree = true)
+      .assertCountEquals(1)
+    text("${label(R.string.history_place)}: Outdoors", 0)
+  }
+
+  @Test
   fun `capped metcon and multiple sore areas are structural with no glued text`() {
     val metcon = sampleDetailContent.blocks.last()
     setContent(
