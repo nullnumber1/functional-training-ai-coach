@@ -24,6 +24,9 @@ object CheckinReducer {
 
     data class NoteChanged(val note: String) : Event
 
+    /** The options read started: generation stays disabled until it ends. */
+    data object OptionsRequested : Event
+
     /** The options read failed: the screen shows a retry and generation stays disabled. */
     data object OptionsFailed : Event
 
@@ -53,7 +56,8 @@ object CheckinReducer {
       is Event.EnergySelected -> energySelected(state, event.energy)
       is Event.AreaToggled -> areaToggled(state, event.area)
       is Event.NoteChanged -> state.copy(note = event.note.limitFreeText())
-      Event.OptionsFailed -> state.copy(optionsFailed = true)
+      Event.OptionsRequested -> state.copy(optionsLoading = true)
+      Event.OptionsFailed -> state.copy(optionsFailed = true, optionsLoading = false)
       is Event.OptionsLoaded -> optionsLoaded(state, event)
       is Event.PlaceSelected -> placeSelected(state, event.placeId)
       is Event.CarriedToggled -> carriedToggled(state, event.item)
@@ -93,6 +97,7 @@ object CheckinReducer {
         lastCarried = event.lastCarried,
         selectedPlaceId = placeId,
         optionsFailed = false,
+        optionsLoading = false,
       )
     val carried =
       if (restored == null) {
@@ -105,8 +110,13 @@ object CheckinReducer {
     return loaded.copy(carried = carried)
   }
 
+  /** Tapping the selected place again keeps the items the user has already ticked. */
   private fun placeSelected(state: CheckinUiState, placeId: String): CheckinUiState =
-    state.copy(selectedPlaceId = placeId, carried = carriedFor(state, placeId))
+    if (placeId == state.selectedPlaceId) {
+      state
+    } else {
+      state.copy(selectedPlaceId = placeId, carried = carriedFor(state, placeId))
+    }
 
   private fun carriedToggled(state: CheckinUiState, item: EquipmentRef): CheckinUiState =
     when {

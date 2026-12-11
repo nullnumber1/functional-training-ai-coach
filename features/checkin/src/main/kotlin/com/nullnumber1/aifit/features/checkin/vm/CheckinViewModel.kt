@@ -92,6 +92,7 @@ class CheckinViewModel(
   private var downloadRequested = false
   private var generationJob: Job? = null
   private var captionJob: Job? = null
+  private var optionsJob: Job? = null
 
   val state: StateFlow<CheckinScreenModel> = screen.asStateFlow()
 
@@ -101,16 +102,18 @@ class CheckinViewModel(
 
   init {
     val restored = restoreForm()
-    screen.update { it.copy(form = restored) }
+    // The restored place is validated only when the options arrive; nothing is sent before that.
+    screen.update {
+      it.copy(form = CheckinReducer.reduce(restored, CheckinReducer.Event.OptionsRequested))
+    }
     // The reducer clamps an inherited oversized draft in memory; write it back so the next
     // process death cannot put the original 600 KB note into the bundle again.
     if (savedState.get<String>(KEY_NOTE) != restored.note) savedState[KEY_NOTE] = restored.note
-    if (restored.canGenerate) lastCheckin = restored.toCheckin()
     dictationOwner?.let { owner ->
       viewModelScope.launch { owner.state.collect(::onDictationState) }
     }
     speechModels?.let { models -> viewModelScope.launch { models.state.collect(::onModelState) } }
-    viewModelScope.launch { loadOptions() }
+    optionsJob = viewModelScope.launch { loadOptions() }
   }
 
   /** One snapshot of places, carried items and the history used to pre-select them (F3). */
@@ -152,8 +155,11 @@ class CheckinViewModel(
 
   /** Retries a failed options read; the draft is kept behind the error state. */
   fun retryOptions() {
-    if (!screen.value.optionsError) return
-    viewModelScope.launch { loadOptions() }
+    if (!screen.value.optionsError || optionsJob?.isActive == true) return
+    screen.update {
+      it.copy(form = CheckinReducer.reduce(it.form, CheckinReducer.Event.OptionsRequested))
+    }
+    optionsJob = viewModelScope.launch { loadOptions() }
   }
 
   fun onEvent(event: CheckinReducer.Event) {

@@ -114,6 +114,18 @@ class PlaceDefaultsTest {
     assertEquals(setOf(bands), lastCarriedAt(workouts, "park"))
   }
 
+  @Test
+  fun `a newer workout without a checkin or a cancelled one keeps the carried default`() {
+    val bands = EquipmentRef.BuiltIn(Equipment.Band)
+    val workouts =
+      listOf(
+        record("checked-in", "2026-12-10T10:00:00Z", "park", setOf(bands)),
+        record("no-checkin", "2026-12-12T10:00:00Z", "park", omitCheckin = true),
+        record("cancelled", "2026-12-13T10:00:00Z", "park", status = WorkoutStatus.Cancelled),
+      )
+    assertEquals(setOf(bands), lastCarriedAt(workouts, "park"))
+  }
+
   private fun record(
     id: String,
     at: String,
@@ -122,12 +134,13 @@ class PlaceDefaultsTest {
     completed: Boolean = false,
     columnPlaceId: String? = null,
     omitCheckin: Boolean = false,
+    status: WorkoutStatus? = null,
   ): WorkoutRecord {
     val instant = Instant.parse(at)
     return WorkoutRecord(
       id = id,
       createdAt = instant,
-      status = if (completed) WorkoutStatus.Completed else WorkoutStatus.Generated,
+      status = status ?: if (completed) WorkoutStatus.Completed else WorkoutStatus.Generated,
       checkin = if (omitCheckin) null else Checkin(60, null, emptyList(), null, placeId, carried),
       plan = samplePlan("Synthetic session"),
       promptVersion = 1,

@@ -20,10 +20,16 @@ data class CheckinUiState(
   val lastCarried: Map<String, Set<EquipmentRef>> = emptyMap(),
   /** No generation without a place once reading the options has failed. */
   val optionsFailed: Boolean = false,
+  /** No generation while the options are being read: the place is not known yet. */
+  val optionsLoading: Boolean = false,
 ) {
-  /** A workout can be generated as soon as a duration and (when configured) a place are chosen. */
+  /** A workout can be generated once a duration and (when configured) a known place are chosen. */
   val canGenerate: Boolean
-    get() = minutes != null && !optionsFailed && (places.isEmpty() || selectedPlaceId != null)
+    get() =
+      minutes != null &&
+        !optionsLoading &&
+        !optionsFailed &&
+        (places.isEmpty() || selectedPlace != null)
 
   val selectedPlace: Place?
     get() = places.firstOrNull { it.id == selectedPlaceId }

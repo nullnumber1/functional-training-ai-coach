@@ -46,11 +46,16 @@ private fun completedOnWeekday(
 /** The place column is authoritative; older records only carry it inside the check-in. */
 private fun WorkoutRecord.effectivePlaceId(): String? = placeId ?: checkin?.placeId
 
-/** Portable items carried to [placeId] the last time the owner trained there (F3). */
+/**
+ * Portable items carried to [placeId] the last time the owner trained there (F3). Only check-ins
+ * count: a workout generated without a check-in or a cancelled one says nothing about what was
+ * carried.
+ */
 fun lastCarriedAt(workouts: List<WorkoutRecord>, placeId: String?): Set<EquipmentRef> {
   if (placeId == null) return emptySet()
   return workouts
     .asSequence()
+    .filter { it.checkin != null && it.status != WorkoutStatus.Cancelled }
     .filter { it.effectivePlaceId() == placeId }
     .maxByOrNull { it.createdAt }
     ?.checkin

@@ -65,15 +65,28 @@ class CheckinPlaceCarriedTest {
   fun `saved place and carried choices survive recreation but a deleted place does not`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle()
-      val first = CheckinViewModel(optionsGenerator(), savedState = handle)
+      val first =
+        CheckinViewModel(
+          FakeGenerator().apply { options = options().copy(places = options().places + park()) },
+          savedState = handle,
+        )
       advanceUntilIdle()
-      first.onEvent(CheckinReducer.Event.PlaceSelected("home"))
+      assertEquals("home", first.state.value.form.selectedPlaceId)
+      // A non-default place, so only the saved key can bring it back.
+      first.onEvent(CheckinReducer.Event.PlaceSelected("park"))
       first.onEvent(CheckinReducer.Event.CarriedToggled(kettlebell))
 
-      val restored = CheckinViewModel(optionsGenerator(), savedState = handle)
+      val restored =
+        CheckinViewModel(
+          FakeGenerator().apply { options = options().copy(places = options().places + park()) },
+          savedState = handle.copied(),
+        )
       advanceUntilIdle()
-      assertEquals("home", restored.state.value.form.selectedPlaceId)
-      assertEquals(setOf(bands, kettlebell), restored.state.value.form.carried)
+      assertEquals("park", restored.state.value.form.selectedPlaceId)
+      assertEquals(setOf(kettlebell), restored.state.value.form.carried)
+
+      first.onEvent(CheckinReducer.Event.PlaceSelected("home"))
+      first.onEvent(CheckinReducer.Event.CarriedToggled(kettlebell))
 
       val deleted =
         CheckinViewModel(
@@ -83,6 +96,39 @@ class CheckinPlaceCarriedTest {
       advanceUntilIdle()
       assertEquals("gym", deleted.state.value.form.selectedPlaceId)
       assertEquals(emptySet(), deleted.state.value.form.carried)
+    }
+
+  @Test
+  fun `generate before the options arrive sends nothing`() =
+    runTest(dispatcher) {
+      val generator = optionsGenerator()
+      val viewModel = CheckinViewModel(generator)
+      viewModel.onEvent(CheckinReducer.Event.MinutesSelected(40))
+      assertFalse(viewModel.state.value.form.canGenerate)
+      viewModel.generate()
+      viewModel.generate()
+      advanceUntilIdle()
+      assertTrue(generator.calls.isEmpty())
+
+      viewModel.generate()
+      advanceUntilIdle()
+      assertEquals("home", generator.calls.single()?.placeId)
+    }
+
+  @Test
+  fun `a restored deleted place is never sent by retry`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle(mapOf("minutes" to 40, "place" to "deleted"))
+      val generator = optionsGenerator()
+      val viewModel = CheckinViewModel(generator, savedState = handle)
+      viewModel.retry()
+      advanceUntilIdle()
+      assertTrue(generator.calls.isEmpty())
+      assertEquals("home", viewModel.state.value.form.selectedPlaceId)
+
+      viewModel.retry()
+      advanceUntilIdle()
+      assertEquals("home", generator.calls.single()?.placeId)
     }
 
   @Test
@@ -127,4 +173,10 @@ class CheckinPlaceCarriedTest {
     )
 
   private fun gym() = Place("gym", "Gym", PlaceType.Gym)
+
+  private fun park() = Place("park", "Park", PlaceType.OutdoorPark)
+
+  /** A fresh handle from the saved entries, as after process death. */
+  private fun SavedStateHandle.copied(): SavedStateHandle =
+    SavedStateHandle(keys().associateWith { get<Any?>(it) })
 }
