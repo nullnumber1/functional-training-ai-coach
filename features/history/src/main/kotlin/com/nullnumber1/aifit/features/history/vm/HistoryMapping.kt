@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.vm
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_NAME
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -13,6 +14,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
 import com.nullnumber1.aifit.core.model.history.planChanges
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.CheckinUi
 import com.nullnumber1.aifit.features.history.detail.DetailBlockUi
 import com.nullnumber1.aifit.features.history.detail.DetailItemUi
@@ -68,15 +70,26 @@ sealed interface HistoryDetailVmState {
     val deleteConfirmation: Boolean = false,
     /** A failed delete keeps the confirmation open so the user can retry or cancel. */
     val deleteError: Boolean = false,
-    val place: String = DEFAULT_PLACE_ID,
+    val place: PlaceLabel? = null,
   ) : HistoryDetailVmState
 }
 
-/** Display name of a workout's place; legacy records belong to the default place (F17). */
-internal fun placeNameOf(record: WorkoutRecord, placeNames: Map<String, String>): String {
-  val id = record.checkin?.placeId?.takeIf { it.isNotBlank() } ?: DEFAULT_PLACE_ID
-  return placeNames[id] ?: id
+/**
+ * Resolves a stored place id into a display label. A missing, blank or unknown id is no place at
+ * all; the default place is localized by the screen only while its stored name is untouched.
+ */
+internal fun placeLabelOf(id: String?, placeNames: Map<String, String>): PlaceLabel? {
+  val name = id?.takeIf { it.isNotBlank() }?.let { placeNames[it] } ?: return null
+  return if (id == DEFAULT_PLACE_ID && name == DEFAULT_PLACE_NAME) {
+    PlaceLabel.DefaultPlace
+  } else {
+    PlaceLabel.Named(name)
+  }
 }
+
+/** Place of a workout, taken from the record, never from its check-in. */
+internal fun placeLabelOf(record: WorkoutRecord, placeNames: Map<String, String>): PlaceLabel? =
+  placeLabelOf(record.placeId, placeNames)
 
 /** Generated workouts are future sessions, not history rows; the rest are newest first. */
 internal fun historyRows(
@@ -98,7 +111,7 @@ internal fun historyRows(
         blockKinds = record.plan.blocks.map { it.kind },
         effort = record.feedback?.effort,
         status = record.status,
-        place = placeNameOf(record, placeNames),
+        place = placeLabelOf(record, placeNames),
       )
     }
 
@@ -162,7 +175,7 @@ internal fun detailState(
       },
     effort = record.feedback?.effort,
     howItWent = record.feedback?.howItWent,
-    place = placeNameOf(record, placeNames),
+    place = placeLabelOf(record, placeNames),
   )
 }
 

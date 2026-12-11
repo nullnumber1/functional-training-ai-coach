@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -151,7 +152,7 @@ class HistoryListSemanticsTest {
           blockKinds = listOf(BlockKind.Strength),
           effort = null,
           status = WorkoutStatus.Completed,
-          place = "Gym",
+          place = PlaceLabel.DefaultPlace,
         ),
         HistoryRowUi(
           id = "run",
@@ -161,7 +162,7 @@ class HistoryListSemanticsTest {
           blockKinds = emptyList(),
           effort = null,
           status = WorkoutStatus.Completed,
-          place = "Outdoors",
+          place = PlaceLabel.Named("Outdoors"),
         ),
       )
     compose.setContent {
@@ -173,6 +174,30 @@ class HistoryListSemanticsTest {
     compose
       .onAllNodesWithContentDescription(label(R.string.history_place), useUnmergedTree = true)
       .assertCountEquals(2)
+  }
+
+  @Test
+  fun `a row without a place shows no place label`() {
+    val row =
+      HistoryRowUi(
+        id = "unknown",
+        date = LocalDate.of(2026, 12, 28),
+        title = "Morning strength",
+        durationMinutes = 58,
+        blockKinds = listOf(BlockKind.Strength),
+        effort = null,
+        status = WorkoutStatus.Completed,
+        place = null,
+      )
+    compose.setContent {
+      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(listOf(row)), {}, {}) } }
+    }
+
+    compose
+      .onAllNodesWithContentDescription(label(R.string.history_place), useUnmergedTree = true)
+      .assertCountEquals(0)
+    compose.onNodeWithText("Gym").assertDoesNotExist()
+    compose.onNodeWithText("Outdoors").assertDoesNotExist()
   }
 
   @Test

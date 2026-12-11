@@ -66,7 +66,9 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.HistoryViewSwitch
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.text
 import kotlin.math.roundToInt
 
 /**
@@ -178,19 +180,8 @@ private fun AttendanceIsland(
   }
   val totalWorkouts = weeks.sumOf { it.value.toDouble() }.roundToInt()
   val activeWeeks = weeks.count { it.value > 0f }
-  val palette = attendancePalette()
-  val places = byPlace.flatMap { week -> week.byPlace.map { it.place } }.distinct().sorted()
-  val colorByPlace =
-    places.mapIndexed { index, place -> place to palette[index % palette.size] }.toMap()
-  val countsByLabel = byPlace.associateBy { it.label }
-  val segments = weeks.map { week ->
-    countsByLabel[week.label]
-      ?.byPlace
-      .orEmpty()
-      .filter { it.count > 0f }
-      .sortedBy { it.place }
-      .map { ChartSegment(it.count, colorByPlace.getValue(it.place)) }
-  }
+  val stacks =
+    placeStacks(weeks, byPlace, attendancePalette(), MaterialTheme.colorScheme.primaryContainer)
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(title = stringResource(R.string.progress_attendance))
     StatTileRow(
@@ -209,11 +200,11 @@ private fun AttendanceIsland(
       WeeklyBarChart(
         bars = weeks,
         valueLabel = workoutsLabel,
-        segmentsByBar = segments,
+        segmentsByBar = stacks.segments,
         modifier = Modifier.fillMaxWidth(),
       )
     }
-    if (places.size > 1) {
+    if (stacks.places.isNotEmpty()) {
       // Compact legend: a swatch and a place name per stack, never a glued separator string.
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
         Text(
@@ -225,7 +216,7 @@ private fun AttendanceIsland(
           horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
           verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
         ) {
-          places.forEach { place ->
+          stacks.places.forEach { place ->
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -233,10 +224,10 @@ private fun AttendanceIsland(
               Box(
                 Modifier.size(AppTheme.sizes.legendSwatch)
                   .clip(MaterialTheme.shapes.extraSmall)
-                  .background(colorByPlace.getValue(place)),
+                  .background(stacks.colorByPlace.getValue(place)),
               )
               Text(
-                text = place,
+                text = place.text(),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
               )
@@ -248,12 +239,54 @@ private fun AttendanceIsland(
   }
 }
 
-/** Theme-only swatches for place segments; roles repeat when there are more places than roles. */
+/** Theme-only swatches for named places; `primaryContainer` stays reserved for no place. */
 @Composable
 private fun attendancePalette(): List<Color> =
   with(MaterialTheme.colorScheme) {
-    listOf(primary, secondary, tertiary, primaryContainer, secondaryContainer, tertiaryContainer)
+    listOf(primary, secondary, tertiary, secondaryContainer, tertiaryContainer)
   }
+
+/** Legend entries, their colors and the bar segments, all from one rule. */
+internal data class PlaceStacks(
+  val places: List<PlaceLabel>,
+  val colorByPlace: Map<PlaceLabel, Color>,
+  val segments: List<List<ChartSegment>>,
+)
+
+/**
+ * Stacks and legend exist only when the visible weeks contain at least two distinct named places.
+ * Below that threshold no segments are passed, so the chart keeps its plain bars. A no-place part
+ * is drawn in [noPlaceColor] but never becomes a legend entry.
+ */
+internal fun placeStacks(
+  weeks: List<ChartPoint>,
+  byPlace: List<AttendanceWeekUi>,
+  palette: List<Color>,
+  noPlaceColor: Color,
+): PlaceStacks {
+  val countsByLabel = byPlace.associateBy { it.label }
+  val visible = weeks.mapNotNull { countsByLabel[it.label] }
+  val places = visible.flatMap { it.byPlace }.map { it.place }.distinct().sortedBy { it.key }
+  if (places.size < 2) {
+    return PlaceStacks(emptyList(), emptyMap(), List(weeks.size) { emptyList() })
+  }
+  val colorByPlace =
+    places.mapIndexed { index, place -> place to palette[index % palette.size] }.toMap()
+  val segments = weeks.map { week ->
+    val counts = countsByLabel[week.label]
+    buildList {
+      counts
+        ?.byPlace
+        .orEmpty()
+        .filter { it.count > 0f }
+        .sortedBy { it.key }
+        .forEach { add(ChartSegment(it.count, colorByPlace.getValue(it.place))) }
+      val none = counts?.noPlace ?: 0
+      if (none > 0) add(ChartSegment(none.toFloat(), noPlaceColor))
+    }
+  }
+  return PlaceStacks(places, colorByPlace, segments)
+}
 
 @Composable
 private fun StrengthIsland(
@@ -491,11 +524,12 @@ internal val sampleProgress =
     attendanceByPlace =
       sampleAttendanceValues.mapIndexed { index, value ->
         val gym = (value / 2f).toInt().toFloat()
+        val outdoors = PlaceLabel.Named("Outdoors")
         AttendanceWeekUi(
           "${index + 1}",
           listOf(
-            AttendancePlaceCountUi("Gym", gym),
-            AttendancePlaceCountUi("Outdoors", value - gym),
+            AttendancePlaceCountUi(PlaceLabel.DefaultPlace, PlaceLabel.DefaultPlace.key, gym),
+            AttendancePlaceCountUi(outdoors, outdoors.key, value - gym),
           ),
         )
       },
@@ -542,7 +576,13 @@ internal val sampleProgress =
 internal val sparseProgress =
   ProgressUiState.Content(
     attendance = listOf(ChartPoint("12", 1f)),
-    attendanceByPlace = listOf(AttendanceWeekUi("12", listOf(AttendancePlaceCountUi("Gym", 1f)))),
+    attendanceByPlace =
+      listOf(
+        AttendanceWeekUi(
+          "12",
+          listOf(AttendancePlaceCountUi(PlaceLabel.DefaultPlace, PlaceLabel.DefaultPlace.key, 1f)),
+        ),
+      ),
     exercises =
       listOf(
         ExerciseProgressUi(
@@ -562,7 +602,12 @@ internal val singlePlaceProgress =
   sampleProgress.copy(
     attendanceByPlace =
       sampleAttendanceValues.mapIndexed { index, value ->
-        AttendanceWeekUi("${index + 1}", listOf(AttendancePlaceCountUi("Gym", value)))
+        AttendanceWeekUi(
+          "${index + 1}",
+          listOf(
+            AttendancePlaceCountUi(PlaceLabel.DefaultPlace, PlaceLabel.DefaultPlace.key, value),
+          ),
+        )
       },
   )
 
@@ -571,10 +616,38 @@ internal val separatePlacesProgress =
   sampleProgress.copy(
     attendanceByPlace =
       sampleAttendanceValues.mapIndexed { index, value ->
-        val name = if (index % 2 == 0) "Gym" else "Outdoors"
+        val place = if (index % 2 == 0) PlaceLabel.DefaultPlace else PlaceLabel.Named("Outdoors")
         AttendanceWeekUi(
           "${index + 1}",
-          if (value > 0f) listOf(AttendancePlaceCountUi(name, value)) else emptyList(),
+          if (value > 0f) listOf(AttendancePlaceCountUi(place, place.key, value)) else emptyList(),
+        )
+      },
+  )
+
+/** Only workouts without a place: the bars stay plain and no legend is shown. */
+internal val noPlaceProgress =
+  sampleProgress.copy(
+    attendanceByPlace =
+      sampleAttendanceValues.mapIndexed { index, value ->
+        AttendanceWeekUi("${index + 1}", emptyList(), value.toInt())
+      },
+  )
+
+/** Two named places together with no-place workouts: only the names get legend entries. */
+internal val twoPlacesAndNoPlaceProgress =
+  sampleProgress.copy(
+    attendanceByPlace =
+      sampleAttendanceValues.mapIndexed { index, value ->
+        val none = if (value > 1f) 1 else 0
+        val named = ((value - none) / 2f).toInt().toFloat()
+        val outdoors = PlaceLabel.Named("Outdoors")
+        AttendanceWeekUi(
+          "${index + 1}",
+          listOf(
+            AttendancePlaceCountUi(PlaceLabel.DefaultPlace, PlaceLabel.DefaultPlace.key, named),
+            AttendancePlaceCountUi(outdoors, outdoors.key, value - none - named),
+          ),
+          noPlace = none,
         )
       },
   )

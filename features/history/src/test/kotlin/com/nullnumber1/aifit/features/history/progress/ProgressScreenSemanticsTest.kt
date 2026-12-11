@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.progress
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,10 +17,13 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -145,6 +149,71 @@ class ProgressScreenSemanticsTest {
     compose.onAllNodesWithText(label(R.string.history_place)).assertCountEquals(0)
     compose.onAllNodesWithText("Outdoors").assertCountEquals(0)
     chart(ATTENDANCE_SPOKEN, exact = true)
+  }
+
+  @Test
+  fun `two places and no place show only the named places in the legend`() {
+    setContent(twoPlacesAndNoPlaceProgress)
+
+    compose.onAllNodesWithText("Gym").assertCountEquals(1)
+    compose.onAllNodesWithText("Outdoors").assertCountEquals(1)
+    compose.onAllNodesWithText("no place").assertCountEquals(0)
+    compose.onAllNodesWithText(label(R.string.history_place)).assertCountEquals(1)
+    chart(ATTENDANCE_SPOKEN, exact = true)
+  }
+
+  @Test
+  fun `only no place workouts keep the plain chart and show no legend`() {
+    setContent(noPlaceProgress)
+
+    compose.onAllNodesWithText(label(R.string.history_place)).assertCountEquals(0)
+    chart(ATTENDANCE_SPOKEN, exact = true)
+  }
+
+  @Test
+  fun `one place or only no place passes no segments to the chart`() {
+    val palette = List(5) { Color(it + 1, it + 2, it + 3) }
+    val noneColor = Color(9, 9, 9)
+    val empty =
+      PlaceStacks(emptyList(), emptyMap(), List(ATTENDANCE_WEEKS) { emptyList<ChartSegment>() })
+
+    assertEquals(
+      empty,
+      placeStacks(
+        attendanceWindow(singlePlaceProgress.attendance),
+        singlePlaceProgress.attendanceByPlace,
+        palette,
+        noneColor,
+      ),
+    )
+    assertEquals(
+      empty,
+      placeStacks(
+        attendanceWindow(noPlaceProgress.attendance),
+        noPlaceProgress.attendanceByPlace,
+        palette,
+        noneColor,
+      ),
+    )
+  }
+
+  @Test
+  fun `stacking shares one color rule and never puts no place in the legend`() {
+    val palette = List(5) { Color(it + 1, it + 2, it + 3) }
+    val noneColor = Color(9, 9, 9)
+
+    val stacks =
+      placeStacks(
+        attendanceWindow(twoPlacesAndNoPlaceProgress.attendance),
+        twoPlacesAndNoPlaceProgress.attendanceByPlace,
+        palette,
+        noneColor,
+      )
+
+    assertEquals(listOf(PlaceLabel.DefaultPlace, PlaceLabel.Named("Outdoors")), stacks.places)
+    assertEquals(palette[0], stacks.colorByPlace.getValue(PlaceLabel.DefaultPlace))
+    assertEquals(palette[1], stacks.colorByPlace.getValue(PlaceLabel.Named("Outdoors")))
+    assertTrue(stacks.segments.any { stack -> stack.any { it.color == noneColor } })
   }
 
   @Test

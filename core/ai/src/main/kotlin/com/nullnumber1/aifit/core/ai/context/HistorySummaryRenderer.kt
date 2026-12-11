@@ -1,8 +1,10 @@
 package com.nullnumber1.aifit.core.ai.context
 
 import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.summary.AttendanceBucket
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.Trend
+import com.nullnumber1.aifit.core.model.history.summary.placeBuckets
 import java.math.BigDecimal
 import kotlinx.serialization.serializer
 
@@ -29,22 +31,25 @@ object HistorySummaryRenderer {
     }
     summary.attendance.forEach { week -> add("${week.weekStart}: ${week.count}") }
     val recentWeeks = summary.attendance.takeLast(ATTENDANCE_BY_PLACE_WEEKS)
-    if (recentWeeks.isNotEmpty()) {
+    val buckets = recentWeeks.flatMap { it.placeBuckets(summary.placeNames) }
+    // One bucket in the whole window carries no information: the block is omitted entirely.
+    if (buckets.map { it.placeId }.toSet().size > 1) {
       add("Attendance by place:")
       recentWeeks.forEach { week ->
-        val places =
-          week.byPlace.entries
-            .filter { it.value > 0 }
+        val weekBuckets = week.placeBuckets(summary.placeNames)
+        val named =
+          weekBuckets
+            .filterNot { it.placeId == null }
             .sortedWith(
-              compareByDescending<Map.Entry<String, Int>> { it.value }
-                .thenBy { summary.placeNames[it.key] ?: it.key },
+              compareByDescending<AttendanceBucket> { it.count }
+                .thenBy { summary.placeNames.getValue(it.placeId!!) },
             )
+        val none = weekBuckets.singleOrNull { it.placeId == null }
         val breakdown =
-          if (places.isEmpty()) "none"
-          else
-            places.joinToString(", ") {
-              "${summary.placeNames[it.key] ?: it.key} ${it.value}"
-            }
+          (named.map { "${summary.placeNames.getValue(it.placeId!!)} ${it.count}" } +
+              none?.let { listOf("no place ${it.count}") }.orEmpty())
+            .joinToString(", ")
+            .ifEmpty { "none" }
         add("${week.weekStart}: $breakdown")
       }
     }

@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.EditChangeUi
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailUiState
 import com.nullnumber1.aifit.features.history.detail.SetFact
@@ -65,26 +66,54 @@ class HistoryMappingTest {
   }
 
   @Test
-  fun `check-in place name reaches both the row and the card`() {
-    val record = completedWorkout.copy(checkin = Checkin(60, 3, emptyList(), null, "outdoors"))
+  fun `stored place id reaches both the row and the card, not the check-in place`() {
+    val record =
+      completedWorkout.copy(
+        placeId = "outdoors",
+        checkin = Checkin(60, 3, emptyList(), null, "gym"),
+      )
     val placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors")
 
     assertEquals(
-      "Outdoors",
+      PlaceLabel.Named("Outdoors"),
       historyRows(listOf(record), historyZone, placeNames).single().place,
     )
     assertEquals(
-      "Outdoors",
+      PlaceLabel.Named("Outdoors"),
       detailState(record, emptyMap(), historyZone, placeNames).place,
     )
-    // Legacy records belong to the default place (F17), not to a synthetic unknown bucket.
+  }
+
+  @Test
+  fun `missing blank and unknown place ids are no place`() {
+    val placeNames = mapOf("gym" to "Gym")
+
+    for (id in listOf(null, "", "  ", "ghost")) {
+      val record = completedWorkout.copy(placeId = id)
+      assertEquals(null, historyRows(listOf(record), historyZone, placeNames).single().place)
+      assertEquals(null, detailState(record, emptyMap(), historyZone, placeNames).place)
+    }
+  }
+
+  @Test
+  fun `default place keeps its special label until the stored name changes`() {
+    val record = completedWorkout.copy(placeId = "gym", checkin = null)
+
     assertEquals(
-      "Gym",
-      historyRows(listOf(completedWorkout), historyZone, placeNames).single().place,
+      PlaceLabel.DefaultPlace,
+      historyRows(listOf(record), historyZone, mapOf("gym" to "Gym")).single().place,
     )
     assertEquals(
-      "Gym",
-      detailState(completedWorkout, emptyMap(), historyZone, placeNames).place,
+      PlaceLabel.DefaultPlace,
+      detailState(record, emptyMap(), historyZone, mapOf("gym" to "Gym")).place,
+    )
+    assertEquals(
+      PlaceLabel.Named("Home gym"),
+      historyRows(listOf(record), historyZone, mapOf("gym" to "Home gym")).single().place,
+    )
+    assertEquals(
+      PlaceLabel.Named("Home gym"),
+      detailState(record, emptyMap(), historyZone, mapOf("gym" to "Home gym")).place,
     )
   }
 

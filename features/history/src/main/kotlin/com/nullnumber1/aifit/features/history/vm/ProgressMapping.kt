@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
+import com.nullnumber1.aifit.core.model.history.summary.placeBuckets
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
@@ -66,17 +67,16 @@ internal fun progressState(
       },
     attendanceByPlace =
       summary.attendance.map { week ->
+        val buckets = week.placeBuckets(summary.placeNames)
         AttendanceWeekUi(
           label = chartDate.format(week.weekStart),
           byPlace =
-            week.byPlace.entries
-              .sortedBy { summary.placeNames[it.key] ?: it.key }
-              .map {
-                AttendancePlaceCountUi(
-                  summary.placeNames[it.key] ?: it.key,
-                  it.value.toFloat(),
-                )
-              },
+            buckets.mapNotNull { bucket ->
+              val id = bucket.placeId ?: return@mapNotNull null
+              val place = placeLabelOf(id, summary.placeNames) ?: return@mapNotNull null
+              AttendancePlaceCountUi(place, place.key, bucket.count.toFloat())
+            },
+          noPlace = buckets.singleOrNull { it.placeId == null }?.count ?: 0,
         )
       },
     exercises = exercises,

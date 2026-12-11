@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
@@ -100,6 +101,7 @@ internal val completedWorkout =
     Instant.fromEpochMilliseconds(1_796_003_240_000L),
     setOf(0, 1),
     startedAt = Instant.fromEpochMilliseconds(1_796_000_000_000L),
+    placeId = DEFAULT_PLACE_ID,
   )
 
 internal fun generatedWorkout(id: String, at: Instant) =

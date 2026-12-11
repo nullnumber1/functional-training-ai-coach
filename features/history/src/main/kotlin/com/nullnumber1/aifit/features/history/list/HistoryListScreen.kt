@@ -58,8 +58,10 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.HistoryViewSwitch
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.shortDateFormatter
+import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -219,25 +221,27 @@ private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
 
 /** Place reads first, then duration and effort; a missing value simply leaves no chip. */
 @Composable
-private fun RowChips(durationMinutes: Int?, effort: Int?, place: String) {
+private fun RowChips(durationMinutes: Int?, effort: Int?, place: PlaceLabel?) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    ) {
-      Icon(
-        Icons.Default.Place,
-        contentDescription = stringResource(R.string.history_place),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Text(
-        text = place,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
+    if (place != null) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Icon(
+          Icons.Default.Place,
+          contentDescription = stringResource(R.string.history_place),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = place.text(),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
     }
     if (durationMinutes != null) {
       DoseChip(
@@ -303,7 +307,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
       7,
       WorkoutStatus.Completed,
-      "Gym",
+      PlaceLabel.DefaultPlace,
     ),
     HistoryRowUi(
       "dec-22",
@@ -313,7 +317,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Metcon),
       null,
       WorkoutStatus.Cancelled,
-      "Outdoors",
+      PlaceLabel.Named("Outdoors"),
     ),
     HistoryRowUi(
       "dec-18",
@@ -323,7 +327,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Mobility),
       null,
       WorkoutStatus.InProgress,
-      "Gym",
+      PlaceLabel.DefaultPlace,
     ),
     HistoryRowUi(
       "nov-30",
@@ -333,7 +337,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Mobility),
       8,
       WorkoutStatus.Completed,
-      "Home",
+      PlaceLabel.Named("Home"),
     ),
     HistoryRowUi(
       "nov-25",

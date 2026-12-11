@@ -104,9 +104,11 @@ import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.fullDateFormatter
 import com.nullnumber1.aifit.features.history.shortDateFormatter
+import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -388,16 +390,19 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
       }
     StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    ) {
-      Icon(
-        Icons.Default.Place,
-        contentDescription = stringResource(R.string.history_place),
-        tint = LocalContentColor.current,
-      )
-      Text(state.place, style = MaterialTheme.typography.labelMedium)
+    val place = state.place
+    if (place != null) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Icon(
+          Icons.Default.Place,
+          contentDescription = stringResource(R.string.history_place),
+          tint = LocalContentColor.current,
+        )
+        Text(place.text(), style = MaterialTheme.typography.labelMedium)
+      }
     }
     val minutes = state.durationMin
     val sets =
@@ -1109,7 +1114,7 @@ internal val sampleDetailContent =
       ),
     effort = 7,
     howItWent = "Heavy squats, finisher felt fast.",
-    place = "Gym",
+    place = PlaceLabel.DefaultPlace,
   )
 
 internal fun cancelledDetailContent(): HistoryDetailUiState.Content =
