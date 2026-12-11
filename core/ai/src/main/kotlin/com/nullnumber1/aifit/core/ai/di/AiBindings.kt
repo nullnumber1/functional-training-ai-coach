@@ -12,8 +12,9 @@ import com.nullnumber1.aifit.core.ai.usecase.UpdateCoachJournal
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
@@ -47,7 +48,8 @@ object AiBindings {
   fun workoutGenerator(
     settings: SettingsRepository,
     profile: ProfileRepository,
-    equipment: EquipmentRepository,
+    places: PlaceRepository,
+    equipmentPool: EquipmentPoolRepository,
     catalog: CatalogRepository,
     workouts: WorkoutRepository,
     journal: CoachJournalRepository,
@@ -59,7 +61,8 @@ object AiBindings {
     GenerateWorkout(
       settings,
       profile,
-      equipment,
+      places,
+      equipmentPool,
       catalog,
       workouts,
       journal,
@@ -73,7 +76,8 @@ object AiBindings {
   fun workoutReworker(
     settings: SettingsRepository,
     profile: ProfileRepository,
-    equipment: EquipmentRepository,
+    places: PlaceRepository,
+    equipmentPool: EquipmentPoolRepository,
     catalog: CatalogRepository,
     workouts: WorkoutRepository,
     journal: CoachJournalRepository,
@@ -81,7 +85,18 @@ object AiBindings {
     clock: Clock,
     zone: ZoneId,
   ): WorkoutReworker =
-    ReworkWorkout(settings, profile, equipment, catalog, workouts, journal, clients, clock, zone)
+    ReworkWorkout(
+      settings,
+      profile,
+      places,
+      equipmentPool,
+      catalog,
+      workouts,
+      journal,
+      clients,
+      clock,
+      zone,
+    )
 
   @Provides
   fun coachJournalUpdater(
@@ -89,11 +104,12 @@ object AiBindings {
     workouts: WorkoutRepository,
     journal: CoachJournalRepository,
     catalog: CatalogRepository,
+    equipmentPool: EquipmentPoolRepository,
     clients: ChatClientProvider,
     clock: Clock,
     zone: ZoneId,
   ): CoachJournalUpdater =
-    UpdateCoachJournal(settings, workouts, journal, catalog, clients, clock, zone)
+    UpdateCoachJournal(settings, workouts, journal, catalog, equipmentPool, clients, clock, zone)
 
   @Provides fun connectionChecker(): ConnectionChecker = CheckConnection()
 }

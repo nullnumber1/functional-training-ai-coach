@@ -1,20 +1,31 @@
 package com.nullnumber1.aifit.core.ai.context
 
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import java.time.ZoneId
 
 /**
- * Raw material for one AI request: profile, inventory, catalog and the three history layers (§5.3).
+ * Raw material for one AI request: profile, the chosen place, catalog and the three history layers
+ * (§5.3). The available equipment is the place inventory plus carried items; custom items are
+ * resolved by name and never become equipment options for a catalog exercise.
  */
 data class CoachContextInput(
   val seed: String,
   val frequencyPerWeek: Int,
-  val equipment: Map<Equipment, EquipmentStatus>,
-  /** Already filtered by the owner's inventory. */
+  /** The resolved place of this request, never a fabricated check-in. */
+  val place: Place,
+  /** Every place of the user, including [place]; the others are listed with their types. */
+  val places: List<Place>,
+  /** Names of custom pool items by id; an id missing here is dropped from the context. */
+  val customNames: Map<String, String> = emptyMap(),
+  /** Portable items brought to this place; a carried item overrides the place status. */
+  val carried: Set<EquipmentRef> = emptySet(),
+  /** Display names of places by id, used to label each layer-1 workout. */
+  val placeNames: Map<String, String> = emptyMap(),
+  /** Already filtered by the place inventory and carried items. */
   val catalog: List<Exercise>,
   /** Layer 1, newest first. */
   val recentWorkouts: List<WorkoutRecord>,
