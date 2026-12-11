@@ -94,15 +94,19 @@ fun <T> ChoiceButtonGroup(
   val descriptions = options.map { optionDescription(it) }
   val textStyle = MaterialTheme.typography.labelLarge
   val textMeasurer = rememberTextMeasurer()
-  val contentPadding = AppTheme.spacing.xs
+  val horizontalPadding = AppTheme.spacing.s
+  val verticalPadding = AppTheme.spacing.xs
   val checkWidth = AppTheme.sizes.choiceCheck + AppTheme.spacing.xxs
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val density = LocalDensity.current
-    // Every option reserves room for the check, so widths do not jump when the choice changes.
-    val overhead = checkWidth + contentPadding * 2
+    // Only the checked option carries a checkmark. Reserving its width for every option would
+    // starve short labels once the content padding grows at a large font scale.
     val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1).coerceAtLeast(0)
-    val singleLineWidths = labels.map { label ->
-      textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = false) + overhead
+    val singleLineWidths = labels.mapIndexed { index, label ->
+      val check = if (options[index] == selected) checkWidth else 0.dp
+      textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = false) +
+        horizontalPadding * 2 +
+        check
     }
     // Keep the single-line allocation while it fits. Only a row whose labels cannot all stay on
     // one line switches to the widest-word widths, so a wrapped label keeps every line instead
@@ -114,8 +118,11 @@ fun <T> ChoiceButtonGroup(
       ) {
         singleLineWidths
       } else {
-        labels.map { label ->
-          textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = true) + overhead
+        labels.mapIndexed { index, label ->
+          val check = if (options[index] == selected) checkWidth else 0.dp
+          textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = true) +
+            horizontalPadding * 2 +
+            check
         }
       }
     val weights = choiceWeights(naturalWidths, gaps, maxWidth, allowOverflow)
@@ -142,7 +149,8 @@ fun <T> ChoiceButtonGroup(
               },
               shapes = choiceShapes(index, options.size),
               colors = choiceColors(unselectedContainerColor, unselectedContentColor),
-              contentPadding = PaddingValues(horizontal = contentPadding),
+              contentPadding =
+                PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
               modifier =
                 Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
                   .heightIn(min = AppTheme.sizes.touchTarget)
@@ -162,6 +170,7 @@ fun <T> ChoiceButtonGroup(
                 Spacer(Modifier.width(AppTheme.spacing.xxs))
               }
               ChoiceLabel(labels[index], textStyle, textMeasurer, allowOverflow, isSelected)
+              CheckedEndGap(isSelected && !allowOverflow)
             }
           },
           menuContent = { menuState ->
@@ -185,8 +194,7 @@ fun <T> ChoiceButtonGroup(
 /**
  * Width weights for the options, or null when they keep their natural width (overflow allowed and
  * equal shares do not fit). Equal shares come first; an inline-only row whose labels fit side by
- * side but not in equal shares (one long label at a large font) splits the width by natural label
- * width so every line of a wrapped label fits.
+ * side splits the width by natural label width so a short word keeps one line.
  */
 private fun choiceWeights(
   naturalWidths: List<Dp>,
@@ -199,8 +207,7 @@ private fun choiceWeights(
   return when {
     widest * naturalWidths.size + gaps <= maxWidth -> naturalWidths.map { 1f }
     allowOverflow -> null
-    total <= maxWidth -> naturalWidths.map { it.value }
-    else -> naturalWidths.map { 1f }
+    else -> naturalWidths.map { it.value }
   }
 }
 
@@ -256,6 +263,12 @@ private fun ChoiceLabel(
     },
     modifier = endGap.fadeOverflow(overflowing, FadeOverflowOrientation.End),
   )
+}
+
+/** A last line meets a rounded cap, which cuts into the pill's rectangular padding. */
+@Composable
+private fun CheckedEndGap(visible: Boolean) {
+  if (visible) Spacer(Modifier.width(AppTheme.spacing.xs))
 }
 
 /** Test tags of [ChoiceButtonGroup]. */

@@ -197,12 +197,15 @@ private fun AttendanceIsland(
       ),
     )
     IslandChart {
-      WeeklyBarChart(
-        bars = weeks,
-        valueLabel = workoutsLabel,
-        segmentsByBar = stacks.segments,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      // Same inner padding as the lift and metcon charts: the top caption clears the rounded edge.
+      Box(Modifier.padding(AppTheme.spacing.l)) {
+        WeeklyBarChart(
+          bars = weeks,
+          valueLabel = workoutsLabel,
+          segmentsByBar = stacks.segments,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
     }
     if (stacks.places.isNotEmpty()) {
       // Compact legend: a swatch and a place name per stack, never a glued separator string.
@@ -379,15 +382,17 @@ private fun LiftChart(
     modifier = Modifier.padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
-    Row(
+    // The hint drops below the title instead of squeezing it at double font, as in DESIGN.md.
+    FlowRow(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      verticalAlignment = Alignment.CenterVertically,
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      itemVerticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.weight(1f).semantics { heading() },
+        modifier = Modifier.semantics { heading() },
       )
       if (hint != null) {
         Text(hint, style = MaterialTheme.typography.bodyMedium)

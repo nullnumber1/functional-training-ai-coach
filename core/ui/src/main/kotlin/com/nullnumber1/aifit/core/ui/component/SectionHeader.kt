@@ -22,7 +22,11 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, count: Int? = nu
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(text = title, style = MaterialTheme.typography.titleLarge)
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleLarge,
+      modifier = Modifier.weight(1f, fill = false),
+    )
     if (count != null) {
       Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
