@@ -6,13 +6,18 @@ import com.nullnumber1.aifit.core.model.Exercise
 import java.util.Locale
 
 /**
- * An exercise is usable when all of its equipment is available. Bodyweight never needs inventory;
- * missing, unverified or unlisted equipment makes the exercise unusable.
+ * An exercise is usable when every item of any one of its equipment options is available. A flat
+ * entry has one option; an empty option needs no equipment. Bodyweight never needs inventory;
+ * missing, unverified or unlisted equipment makes an option unusable.
  */
 fun Exercise.available(equipmentStatus: Map<Equipment, EquipmentStatus>): Boolean =
-  equipment.all { item ->
-    item == Equipment.Bodyweight || equipmentStatus[item] == EquipmentStatus.Available
-  }
+  equipmentOptions
+    .ifEmpty { listOf(equipment) }
+    .any { option ->
+      option.all { item ->
+        item == Equipment.Bodyweight || equipmentStatus[item] == EquipmentStatus.Available
+      }
+    }
 
 /** Keeps only the exercises that can be performed with the given inventory. */
 fun List<Exercise>.available(equipmentStatus: Map<Equipment, EquipmentStatus>): List<Exercise> =

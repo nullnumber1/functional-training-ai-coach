@@ -84,7 +84,8 @@ internal suspend fun assembleAiRequest(
     )
   val validator =
     WorkoutValidator(
-      catalog = available.associate { it.id.value to it.equipment },
+      catalog =
+        available.associate { it.id.value to it.equipmentOptions.ifEmpty { listOf(it.equipment) } },
       availableEquipment = inventory.filterValues { it == EquipmentStatus.Available }.keys,
     )
   return AiRequestSetup(

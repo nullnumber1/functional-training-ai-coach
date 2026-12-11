@@ -76,6 +76,12 @@ data class Exercise(
   val name: String,
   val pattern: MovementPattern,
   val equipment: List<Equipment>,
+  /**
+   * Alternative equipment sets: the exercise is usable when every item of any one set is available.
+   * A flat asset entry has no field and decodes as one set containing [equipment]; an explicit
+   * field wins over the flat list, which is kept for storage and `newExercise`.
+   */
+  val equipmentOptions: List<List<Equipment>> = listOf(equipment),
   val primaryMuscles: List<String> = emptyList(),
   val instructions: List<String> = emptyList(),
   /** Asset paths of technique images; empty for custom movements. */

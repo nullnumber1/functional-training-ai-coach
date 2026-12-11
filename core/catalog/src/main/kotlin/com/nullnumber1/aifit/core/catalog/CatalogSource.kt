@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.catalog
 
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
 import java.io.IOException
@@ -7,6 +8,24 @@ import java.io.InputStream
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
+
+/**
+ * free-exercise-db is generated, so its alternative sets are added on load: a dumbbell-only
+ * movement that is normally also done with a kettlebell gains that second option.
+ */
+private fun withAlternativeKettlebell(exercise: Exercise): Exercise {
+  if (
+    exercise.equipment.singleOrNull() != Equipment.Dumbbell ||
+      ALTERNATIVE_KEYWORDS.none { exercise.name.contains(it, ignoreCase = true) }
+  ) {
+    return exercise
+  }
+  return exercise.copy(
+    equipmentOptions = listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+  )
+}
+
+private val ALTERNATIVE_KEYWORDS = listOf("goblet", "swing", "farmer", "carry", "row", "lunge")
 
 /** Opens a catalog asset by path. Android supplies AssetManager; tests supply plain files. */
 fun interface AssetOpener {
@@ -26,7 +45,10 @@ class CatalogSource(
 
   /** Decodes the asset and rejects duplicate ids, which would break history comparisons. */
   fun load(): List<Exercise> {
-    val exercises = decodeAsset()
+    val exercises =
+      decodeAsset().let { decoded ->
+        if (path == FREE_EXERCISE_DB_PATH) decoded.map(::withAlternativeKettlebell) else decoded
+      }
     val seen = HashSet<ExerciseId>()
     exercises.forEach { exercise ->
       if (!seen.add(exercise.id)) {

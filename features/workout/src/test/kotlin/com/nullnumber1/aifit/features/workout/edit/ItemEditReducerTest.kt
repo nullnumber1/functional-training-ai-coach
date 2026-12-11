@@ -316,7 +316,8 @@ class ItemEditReducerTest {
         null,
       )
     val plan = WorkoutPlan("Plan", "Because", 60, listOf(block))
-    val validator = WorkoutValidator(mapOf("old" to listOf(Equipment.Bodyweight)), emptySet())
+    val validator =
+      WorkoutValidator(mapOf("old" to listOf(listOf(Equipment.Bodyweight))), emptySet())
     assertEquals(emptyList<String>(), validator.validate(plan, null))
   }
 
@@ -363,7 +364,7 @@ class ItemEditReducerTest {
         null,
       )
     val plan = WorkoutPlan("Plan", "Because", 60, listOf(block))
-    return WorkoutValidator(mapOf("old" to listOf(Equipment.Bodyweight)), emptySet())
+    return WorkoutValidator(mapOf("old" to listOf(listOf(Equipment.Bodyweight))), emptySet())
       .validate(plan, null)
   }
 }

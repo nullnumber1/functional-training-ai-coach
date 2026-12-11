@@ -353,7 +353,7 @@ class TimerEditReducerTest {
       )
     val block = Block(BlockKind.Metcon, format, timer, listOf(item), null)
     val plan = WorkoutPlan("Plan", "Because", 60, listOf(block))
-    return WorkoutValidator(mapOf("run" to listOf(Equipment.Bodyweight)), emptySet())
+    return WorkoutValidator(mapOf("run" to listOf(listOf(Equipment.Bodyweight))), emptySet())
       .validate(plan, null)
   }
 }

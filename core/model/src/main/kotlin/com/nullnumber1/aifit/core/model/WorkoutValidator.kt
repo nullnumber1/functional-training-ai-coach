@@ -5,11 +5,12 @@ package com.nullnumber1.aifit.core.model
  * §5.2). An invalid plan is never shown; the problems are sent back to the model for a repair
  * attempt, so every message names the offending path.
  *
- * @param catalog exercises the model may reference, by id, with the equipment each one needs.
+ * @param catalog exercises the model may reference, by id, with the alternative equipment sets each
+ *   one needs.
  * @param availableEquipment equipment marked available in the gym inventory; bodyweight is implied.
  */
 class WorkoutValidator(
-  private val catalog: Map<String, List<Equipment>>,
+  private val catalog: Map<String, List<List<Equipment>>>,
   availableEquipment: Set<Equipment>,
   private val limits: Limits = Limits(),
 ) {
@@ -155,10 +156,18 @@ class WorkoutValidator(
   }
 
   private fun catalogProblems(id: String, at: String): List<String> {
-    val needs = catalog[id] ?: return listOf("$at: unknown exerciseId '$id'")
-    val missing = needs.filterNot { it in available }
-    return if (missing.isEmpty()) emptyList()
-    else listOf("$at: '$id' needs unavailable equipment ${missing.joinToString()}")
+    val options = catalog[id] ?: return listOf("$at: unknown exerciseId '$id'")
+    val missingByOption =
+      options
+        .ifEmpty { listOf(emptyList()) }
+        .map { option ->
+          option.filterNot { it in available }
+        }
+    return if (missingByOption.any { it.isEmpty() }) emptyList()
+    else {
+      val missing = missingByOption.minBy { it.size }
+      listOf("$at: '$id' needs unavailable equipment ${missing.joinToString()}")
+    }
   }
 
   private fun newExerciseProblems(new: NewExercise, at: String): List<String> = buildList {
