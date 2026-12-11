@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.Feedback
@@ -73,6 +74,21 @@ class RoomWorkoutRepositoryInsertTest {
 
     assertFalse(repo.insertIfAbsent(record.copy(plan = plan("overwrite"))))
     assertEquals(storedRecord, repo.get("legacy"))
+  }
+
+  @Test
+  fun `generated workout stores the checkin place in its own row`() = runTest {
+    val checkin = Checkin(60, null, emptyList(), null, "home")
+    val id =
+      repo.createGenerated(
+        plan("generated"),
+        checkin,
+        1,
+        Instant.parse("2026-12-14T10:00:00Z"),
+      )
+
+    assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
+    assertEquals("home", repo.get(id)!!.checkin!!.placeId)
   }
 
   private fun plan(title: String) =

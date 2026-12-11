@@ -7,7 +7,10 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.CheckinOptions
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
@@ -152,6 +155,28 @@ class TodayViewModelTest {
       viewModel.events.test {
         assertEquals(TodayEvent.OpenPreview("new-w"), awaitItem())
       }
+    }
+
+  @Test
+  fun `generate without checkin uses the default place and carries nothing`() =
+    runTest(dispatcher) {
+      val generator =
+        FakeGenerator(GenerationOutcome.Generated("with-place")).apply {
+          options =
+            CheckinOptions(
+              places = listOf(Place("home", "Home", PlaceType.Home)),
+              workouts = listOf(workout("w1")),
+            )
+        }
+      val viewModel = todayViewModel(generator = generator)
+
+      viewModel.generateWithoutCheckin()
+      advanceUntilIdle()
+
+      assertEquals(
+        listOf<Checkin?>(Checkin(60, null, emptyList(), null, "home", emptySet())),
+        generator.calls,
+      )
     }
 
   @Test

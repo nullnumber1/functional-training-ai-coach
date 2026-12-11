@@ -81,6 +81,7 @@ internal class RoomWorkoutCommands(
           promptVersion = promptVersion,
           completedAt = null,
           completedBlocks = emptySet(),
+          placeId = checkin?.placeId,
         ),
       )
     }

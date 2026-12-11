@@ -13,6 +13,8 @@ import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.CheckinOptionsSource
+import com.nullnumber1.aifit.core.model.history.EmptyCheckinOptionsSource
 import java.time.Clock
 import java.time.ZoneId
 
@@ -26,7 +28,7 @@ sealed interface GenerationOutcome {
 }
 
 /** Generates a workout with or without a check-in (F4, F9). */
-fun interface WorkoutGenerator {
+fun interface WorkoutGenerator : CheckinOptionsSource {
   suspend fun generate(checkin: Checkin?): GenerationOutcome
 
   suspend fun generate(
@@ -50,7 +52,10 @@ class GenerateWorkout(
   private val clients: ChatClientProvider,
   private val clock: Clock,
   private val zone: ZoneId,
+  private val checkinSource: CheckinOptionsSource = EmptyCheckinOptionsSource,
 ) : WorkoutGenerator {
+  override suspend fun checkinOptions() = checkinSource.checkinOptions()
+
   override suspend fun generate(checkin: Checkin?): GenerationOutcome = generate(checkin) {}
 
   override suspend fun generate(

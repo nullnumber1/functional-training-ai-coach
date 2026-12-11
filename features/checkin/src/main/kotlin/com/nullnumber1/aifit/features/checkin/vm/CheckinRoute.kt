@@ -117,6 +117,8 @@ fun CheckinRoute(
           onToggleArea = { viewModel.onEvent(CheckinReducer.Event.AreaToggled(it)) },
           onNote = { viewModel.onEvent(CheckinReducer.Event.NoteChanged(it)) },
           onGenerate = viewModel::generate,
+          onPlace = { viewModel.onEvent(CheckinReducer.Event.PlaceSelected(it)) },
+          onToggleCarried = { viewModel.onEvent(CheckinReducer.Event.CarriedToggled(it)) },
           onDictate = {
             if (
               context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==

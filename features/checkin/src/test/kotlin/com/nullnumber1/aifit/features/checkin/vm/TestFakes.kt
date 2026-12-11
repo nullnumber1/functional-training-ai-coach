@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.CheckinOptions
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.MetconResult
@@ -150,6 +151,9 @@ internal class FakeWorkouts(
 internal class FakeGenerator(vararg results: GenerationOutcome) : WorkoutGenerator {
   val calls = mutableListOf<Checkin?>()
   private val queued = ArrayDeque(results.toList())
+  var options: CheckinOptions = CheckinOptions()
+
+  override suspend fun checkinOptions(): CheckinOptions = options
 
   /** Set to hold a response so in-flight progress can be observed deterministically. */
   var gate: CompletableDeferred<Unit>? = null

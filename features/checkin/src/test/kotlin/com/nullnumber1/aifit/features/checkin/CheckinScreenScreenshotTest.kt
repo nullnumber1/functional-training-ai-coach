@@ -9,6 +9,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -104,6 +108,12 @@ class CheckinScreenScreenshotTest {
   fun dictationIdle() =
     capture(ThemeMode.Light, filled = true, "checkin_dictation_idle", DictationButtonState.Idle)
 
+  @Test fun placesAndCarriedLight() = capturePlaces("checkin_places_light")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun placesAndCarriedRussian() = capturePlaces("checkin_places_ru_font_1")
+
   private fun label(id: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id)
 
@@ -119,6 +129,34 @@ class CheckinScreenScreenshotTest {
       "$text is clipped vertically: $bounds",
       bounds.top >= 0f && bounds.bottom <= screen.height.toFloat(),
     )
+  }
+
+  private fun capturePlaces(name: String) {
+    val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        CheckinScreen(
+          state =
+            CheckinUiState(
+              minutes = CheckinUiState.LONG_MINUTES,
+              places =
+                listOf(
+                  Place("gym", "Gym", PlaceType.Gym),
+                  Place("home", "Home", PlaceType.Home),
+                ),
+              selectedPlaceId = "home",
+              carriedPool = setOf(kettlebell, EquipmentRef.BuiltIn(Equipment.Band)),
+              carried = setOf(kettlebell),
+            ),
+          onMinutes = {},
+          onEnergy = {},
+          onToggleArea = {},
+          onNote = {},
+          onGenerate = {},
+        )
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
   private fun capture(

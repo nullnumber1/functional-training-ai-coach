@@ -1,5 +1,8 @@
 package com.nullnumber1.aifit.features.checkin
 
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINUTES
@@ -21,24 +24,27 @@ object CheckinReducer {
 
     data class NoteChanged(val note: String) : Event
 
+    /** One read of places, portable items and the history behind their defaults (F3). */
+    data class OptionsLoaded(
+      val places: List<Place>,
+      val carriedPool: Set<EquipmentRef>,
+      val customNames: Map<String, String>,
+      val lastCarried: Map<String, Set<EquipmentRef>>,
+      val defaultPlaceId: String?,
+    ) : Event
+
+    data class PlaceSelected(val placeId: String) : Event
+
+    data class CarriedToggled(val item: EquipmentRef) : Event
+
     data object Generate : Event
   }
 
   /** Invalid durations and energy levels leave the state untouched. */
   fun reduce(state: CheckinUiState, event: Event): CheckinUiState =
     when (event) {
-      is Event.MinutesSelected ->
-        when (event.minutes) {
-          SHORT_MINUTES,
-          LONG_MINUTES -> state.copy(minutes = event.minutes)
-          else -> state
-        }
-      is Event.EnergySelected ->
-        when (val energy = event.energy) {
-          null -> if (state.energy == null) state else state.copy(energy = null)
-          in MIN_ENERGY..MAX_ENERGY -> state.copy(energy = energy)
-          else -> state
-        }
+      is Event.MinutesSelected -> minutesSelected(state, event.minutes)
+      is Event.EnergySelected -> energySelected(state, event.energy)
       is Event.AreaToggled ->
         state.copy(
           soreAreas =
@@ -46,6 +52,54 @@ object CheckinReducer {
             else state.soreAreas + event.area,
         )
       is Event.NoteChanged -> state.copy(note = event.note.limitFreeText())
+      is Event.OptionsLoaded -> optionsLoaded(state, event)
+      is Event.PlaceSelected -> placeSelected(state, event.placeId)
+      is Event.CarriedToggled -> carriedToggled(state, event.item)
       Event.Generate -> state
     }
+
+  private fun minutesSelected(state: CheckinUiState, minutes: Int): CheckinUiState =
+    when (minutes) {
+      SHORT_MINUTES,
+      LONG_MINUTES -> state.copy(minutes = minutes)
+      else -> state
+    }
+
+  private fun energySelected(state: CheckinUiState, energy: Int?): CheckinUiState =
+    when (energy) {
+      null -> if (state.energy == null) state else state.copy(energy = null)
+      in MIN_ENERGY..MAX_ENERGY -> state.copy(energy = energy)
+      else -> state
+    }
+
+  private fun optionsLoaded(state: CheckinUiState, event: Event.OptionsLoaded): CheckinUiState {
+    val placeId = state.selectedPlaceId ?: event.defaultPlaceId
+    val loaded =
+      state.copy(
+        places = event.places,
+        carriedPool = event.carriedPool,
+        customNames = event.customNames,
+        lastCarried = event.lastCarried,
+        selectedPlaceId = placeId,
+      )
+    return loaded.copy(carried = carriedFor(loaded, placeId))
+  }
+
+  private fun placeSelected(state: CheckinUiState, placeId: String): CheckinUiState =
+    state.copy(selectedPlaceId = placeId, carried = carriedFor(state, placeId))
+
+  private fun carriedToggled(state: CheckinUiState, item: EquipmentRef): CheckinUiState =
+    when {
+      !state.carriedVisible || item !in state.carriedPool -> state
+      item in state.carried -> state.copy(carried = state.carried - item)
+      else -> state.copy(carried = state.carried + item)
+    }
+
+  /** The default is what was carried to this place last time, except in the gym. */
+  private fun carriedFor(state: CheckinUiState, placeId: String?): Set<EquipmentRef> =
+    state.places
+      .firstOrNull { it.id == placeId }
+      ?.takeIf { it.type != PlaceType.Gym }
+      ?.let { state.lastCarried[placeId].orEmpty().filter { it in state.carriedPool }.toSet() }
+      ?: emptySet()
 }

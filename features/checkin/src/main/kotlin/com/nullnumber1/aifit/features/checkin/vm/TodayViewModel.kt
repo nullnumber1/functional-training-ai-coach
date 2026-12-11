@@ -13,6 +13,8 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.defaultPlaceId
+import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINUTES
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.today.BlockLine
 import com.nullnumber1.aifit.features.checkin.today.DayPart
@@ -142,8 +144,29 @@ class TodayViewModel(
     retryRead.update { it + 1 }
   }
 
-  /** Generate ahead of a workout, without a check-in (F9). */
-  fun generateWithoutCheckin() = launchRequest { generate(null) }
+  /**
+   * Generate ahead of a workout, without a check-in (F9). The default place still goes into the
+   * request and the saved workout; no portable items are carried. With no places configured the
+   * request stays fully implicit, as before.
+   */
+  fun generateWithoutCheckin() = launchRequest {
+    val options = generator.checkinOptions()
+    val placeId = defaultPlaceId(options, clock.now(), zone)
+    if (placeId == null) {
+      generate(null)
+    } else {
+      generate(
+        Checkin(
+          minutes = LONG_MINUTES,
+          energy = null,
+          soreAreas = emptyList(),
+          note = null,
+          placeId = placeId,
+          carried = emptySet(),
+        ),
+      )
+    }
+  }
 
   /** Repeat the last generation attempt. */
   fun retry() {

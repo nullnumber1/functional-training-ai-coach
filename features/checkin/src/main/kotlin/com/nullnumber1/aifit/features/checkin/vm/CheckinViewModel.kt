@@ -10,6 +10,8 @@ import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.defaultPlaceId
+import com.nullnumber1.aifit.core.model.history.lastCarriedAt
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -22,8 +24,10 @@ import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
 import com.nullnumber1.aifit.features.checkin.CheckinUiState
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
+import java.time.ZoneId
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -65,6 +69,8 @@ class CheckinViewModel(
   // The default serves previews and tests; production passes a registry-backed handle.
   private val savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
   private val appScope: CoroutineScope = SpeechDownloads.appScope,
+  private val clock: Clock = Clock.System,
+  private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
   private val screen =
@@ -101,6 +107,31 @@ class CheckinViewModel(
       viewModelScope.launch { owner.state.collect(::onDictationState) }
     }
     speechModels?.let { models -> viewModelScope.launch { models.state.collect(::onModelState) } }
+    viewModelScope.launch { loadOptions() }
+  }
+
+  /** One snapshot of places, carried items and the history used to pre-select them (F3). */
+  private suspend fun loadOptions() {
+    val options = generator.checkinOptions()
+    val placeId = defaultPlaceId(options, clock.now(), zone)
+    screen.update { current ->
+      val loaded =
+        CheckinReducer.reduce(
+          current.form,
+          CheckinReducer.Event.OptionsLoaded(
+            places = options.places,
+            carriedPool = options.carriedPool,
+            customNames = options.customNames,
+            lastCarried =
+              options.places.associate { place ->
+                place.id to lastCarriedAt(options.workouts, place.id)
+              },
+            defaultPlaceId = placeId,
+          ),
+        )
+      current.copy(form = loaded)
+    }
+    if (screen.value.form.canGenerate) lastCheckin = screen.value.form.toCheckin()
   }
 
   fun onEvent(event: CheckinReducer.Event) {
@@ -138,6 +169,8 @@ class CheckinViewModel(
       energy = energy,
       soreAreas = soreAreas.toList(),
       note = note.ifBlank { null },
+      placeId = selectedPlaceId,
+      carried = carried,
     )
 
   /** Nothing is sent while the duration is missing or a request is in flight. */
