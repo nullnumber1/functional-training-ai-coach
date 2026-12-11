@@ -8,12 +8,15 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
 import com.nullnumber1.aifit.features.checkin.R
+import java.io.IOException
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +30,20 @@ class CheckinSnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
   @Test fun snackbarAboveGenerateEnFont1() = checkClearance()
+
+  @Test
+  fun snackbarAboveRetryWhenOptionsFail() {
+    render(withLongNote = false, optionsFailure = true)
+    val retry = compose.onNodeWithText(label(CoreUiR.string.error_state_retry))
+    val retryBounds = retry.getBoundsInRoot()
+    val snackbar = compose.onNodeWithText(label(R.string.checkin_no_microphone)).getBoundsInRoot()
+    assertTrue(
+      "snackbar has no size: $snackbar",
+      snackbar.right - snackbar.left > 0.dp && snackbar.bottom - snackbar.top > 0.dp,
+    )
+    assertGap(retryBounds, snackbar, adjacent = false)
+    retry.assertHasClickAction().performClick()
+  }
 
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -57,8 +74,15 @@ class CheckinSnackbarClearanceTest {
     generate.assertHasClickAction().performClick()
   }
 
-  private fun render(withLongNote: Boolean): CheckinViewModel {
-    val vm = CheckinViewModel(FakeGenerator(), dictation = FakeDictation())
+  private fun render(
+    withLongNote: Boolean,
+    optionsFailure: Boolean = false,
+  ): CheckinViewModel {
+    val generator =
+      FakeGenerator().apply {
+        if (optionsFailure) this.optionsFailure = IOException("synthetic options failure")
+      }
+    val vm = CheckinViewModel(generator, dictation = FakeDictation())
     compose.setContent {
       AppTheme { Surface { CheckinRoute(vm, {}, {}, {}) } }
     }
@@ -82,15 +106,18 @@ class CheckinSnackbarClearanceTest {
   private fun assertGap(
     action: androidx.compose.ui.unit.DpRect,
     snackbar: androidx.compose.ui.unit.DpRect,
+    adjacent: Boolean = true,
   ) {
     val minGap = AppTheme.spacing.xs
     val clear = snackbar.bottom <= action.top || action.bottom <= snackbar.top
-    assertTrue("snackbar covers the Generate button: $snackbar and $action", clear)
+    assertTrue("snackbar covers the action: $snackbar and $action", clear)
     val gap =
       if (snackbar.bottom <= action.top) action.top - snackbar.bottom
       else snackbar.top - action.bottom
     assertTrue("snackbar is closer than the spacing gap: $gap", gap >= minGap)
-    assertTrue("snackbar is not adjacent to the action: $gap", gap <= AppTheme.spacing.section)
+    if (adjacent) {
+      assertTrue("snackbar is not adjacent to the action: $gap", gap <= AppTheme.spacing.section)
+    }
   }
 
   private companion object {

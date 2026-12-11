@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
@@ -92,10 +94,22 @@ class SummarySnackbarClearanceTest {
   }
 
   private fun capture(name: String) {
+    val record =
+      SummaryPreviewFixtures.record.copy(
+        plan =
+          SummaryPreviewFixtures.record.plan.copy(
+            title = "Силовая тренировка на все группы мышц",
+            rationale = RUSSIAN_RATIONALE,
+          ),
+      )
+    val workouts =
+      object : WorkoutRepository by SummaryPreviewFixtures.failingWorkouts {
+        override suspend fun get(id: String): WorkoutRecord? = record.takeIf { it.id == id }
+      }
     val vm =
       SummaryViewModel(
-        workoutId = SummaryPreviewFixtures.record.id,
-        workouts = SummaryPreviewFixtures.failingWorkouts,
+        workoutId = record.id,
+        workouts = workouts,
         journal = SummaryPreviewFixtures.journal,
         clock = Clock.System,
         zone = ZoneId.of("UTC"),
@@ -138,5 +152,8 @@ class SummarySnackbarClearanceTest {
     const val LONG_RUSSIAN_FEEDBACK =
       "Тренировка прошла тяжело: в последних подходах на приседаниях появилась сильная " +
         "одышка, поэтому вес снижен, а отдых между подходами увеличен."
+    const val RUSSIAN_RATIONALE =
+      "Силовая тренировка на приседания и тягу с длинным обоснованием: сначала суставная " +
+        "разминка, затем основные подходы и интервальная работа в конце."
   }
 }

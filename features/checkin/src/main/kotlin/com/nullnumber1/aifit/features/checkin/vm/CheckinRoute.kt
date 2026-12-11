@@ -115,7 +115,7 @@ fun CheckinRoute(
           )
         }
       state.optionsError ->
-        TonalBackground(modifier = Modifier.fillMaxSize()) {
+        TonalBackground(modifier = Modifier.weight(1f).fillMaxWidth()) {
           ErrorState(
             title = stringResource(R.string.checkin_options_error_title),
             body = stringResource(R.string.checkin_options_error_body),
