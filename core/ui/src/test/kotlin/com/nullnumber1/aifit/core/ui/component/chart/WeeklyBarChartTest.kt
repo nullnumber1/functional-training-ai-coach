@@ -12,10 +12,31 @@ class WeeklyBarChartTest {
 
   @Test
   fun `one place per week keeps the plain bars and two places stack them`() {
-    val onePlace = ChartSegment(3f, Color.Unspecified)
+    val bars = listOf(ChartPoint("1", 3f), ChartPoint("2", 2f))
+    val onePlace =
+      listOf(
+        listOf(ChartSegment(3f, Color.Unspecified)),
+        listOf(ChartSegment(2f, Color.Unspecified)),
+      )
+    val twoPlaces =
+      listOf(
+        listOf(ChartSegment(2f, Color.Unspecified), ChartSegment(1f, Color.Unspecified)),
+        listOf(ChartSegment(2f, Color.Unspecified)),
+      )
 
-    assertFalse(usesStackedBars(listOf(listOf(onePlace), emptyList())))
-    assertTrue(usesStackedBars(listOf(listOf(onePlace, ChartSegment(2f, Color.Unspecified)))))
+    assertEquals(onePlace, alignedStacks(bars, onePlace))
+    assertTrue(alignedStacks(bars, twoPlaces).orEmpty().any { it.size > 1 })
+  }
+
+  @Test
+  fun `stacks that do not sum to their bar fall back to plain bars`() {
+    val bars = listOf(ChartPoint("1", 3f))
+
+    assertEquals(
+      null,
+      alignedStacks(bars, listOf(listOf(ChartSegment(2f, Color.Unspecified)))),
+    )
+    assertEquals(null, alignedStacks(bars, emptyList()))
   }
 
   @Test

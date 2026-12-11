@@ -388,19 +388,16 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
       }
     StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
-    val place = state.place
-    if (place != null) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-      ) {
-        Icon(
-          Icons.Default.Place,
-          contentDescription = stringResource(R.string.history_place),
-          tint = LocalContentColor.current,
-        )
-        Text(place, style = MaterialTheme.typography.labelMedium)
-      }
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
+      Icon(
+        Icons.Default.Place,
+        contentDescription = stringResource(R.string.history_place),
+        tint = LocalContentColor.current,
+      )
+      Text(state.place, style = MaterialTheme.typography.labelMedium)
     }
     val minutes = state.durationMin
     val sets =

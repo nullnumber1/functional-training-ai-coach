@@ -123,9 +123,18 @@ class ProgressScreenSemanticsTest {
   fun `attendance legend names every place once when the bars are split`() {
     setContent(sampleProgress)
 
-    compose.onNodeWithText("gym").assertExists()
-    compose.onNodeWithText("outdoors").assertExists()
+    compose.onAllNodesWithText("Gym").assertCountEquals(1)
+    compose.onAllNodesWithText("Outdoors").assertCountEquals(1)
     compose.onAllNodesWithText(label(R.string.history_place)).assertCountEquals(1)
+  }
+
+  @Test
+  fun `one place shows no legend and keeps the unstacked chart`() {
+    setContent(singlePlaceProgress)
+
+    compose.onAllNodesWithText(label(R.string.history_place)).assertCountEquals(0)
+    compose.onAllNodesWithText("Outdoors").assertCountEquals(0)
+    chart(ATTENDANCE_SPOKEN, exact = true)
   }
 
   @Test

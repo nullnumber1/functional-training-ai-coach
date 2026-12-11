@@ -4,6 +4,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
+ * Id of the place created by the v3 migration. F17: all legacy workouts belong to this place, so a
+ * record with no check-in place is reported under it.
+ */
+const val DEFAULT_PLACE_ID = "gym"
+
+/**
  * Where a workout happens (F17). The type only suggests equipment and tells the AI about weather.
  */
 @Serializable

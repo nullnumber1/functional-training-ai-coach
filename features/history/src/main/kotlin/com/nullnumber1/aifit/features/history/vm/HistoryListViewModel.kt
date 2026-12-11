@@ -10,7 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 private const val STOP_TIMEOUT_MS = 5_000L
@@ -30,10 +30,8 @@ class HistoryListViewModel(
 ) : ViewModel() {
 
   val state: StateFlow<HistoryListUiState> =
-    workouts
-      .observeAll()
-      .map { records ->
-        val rows = historyRows(records, zone)
+    combine(workouts.observeAll(), workouts.observePlaceNames()) { records, placeNames ->
+        val rows = historyRows(records, zone, placeNames)
         if (rows.isEmpty()) HistoryListUiState.Empty else HistoryListUiState.Content(rows)
       }
       .catch { failure ->

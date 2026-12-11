@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.model.history.summary
 
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import java.time.DayOfWeek
@@ -8,12 +9,9 @@ import java.time.ZoneId
 
 private const val DEFAULT_WEEKS = 12
 
-/** Place label for a completed workout with no usable check-in place (legacy data). */
-const val UNKNOWN_PLACE_ID = "unknown"
-
 /**
- * Number of completed workouts in a Monday-based week, split by place. [byPlace] keys are the
- * check-in place ids; a workout without one is counted under [UNKNOWN_PLACE_ID].
+ * Number of completed workouts in a Monday-based week, split by place. [byPlace] keys are place
+ * ids; a workout without a check-in place is counted under [DEFAULT_PLACE_ID] (F17).
  */
 data class WeeklyAttendance(
   val weekStart: LocalDate,
@@ -44,7 +42,7 @@ fun attendance(
       val weekStart = mondayOf(date)
       if (weekStart >= firstWeekStart) {
         counts.merge(weekStart, 1, Int::plus)
-        val place = record.checkin?.placeId?.takeIf { it.isNotBlank() } ?: UNKNOWN_PLACE_ID
+        val place = record.checkin?.placeId?.takeIf { it.isNotBlank() } ?: DEFAULT_PLACE_ID
         byPlace.getOrPut(weekStart) { mutableMapOf() }.merge(place, 1, Int::plus)
       }
     }

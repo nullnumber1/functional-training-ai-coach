@@ -103,7 +103,14 @@ class UpdateCoachJournal(
     val patternsById = catalog.all().associate { it.id.value to it.pattern }
     val now = clock.instant()
     val today = now.atZone(zone).toLocalDate()
-    val summary = HistorySummaryCalculator.calculate(completed, patternsById, zone, today)
+    val summary =
+      HistorySummaryCalculator.calculate(
+        completed,
+        patternsById,
+        zone,
+        today,
+        placeNames = workouts.observePlaceNames().first(),
+      )
     val summaryText = HistorySummaryRenderer.render(summary)
     val digests =
       completed.take(newCount).asReversed().map { WorkoutDigestRenderer.render(it, zone) }

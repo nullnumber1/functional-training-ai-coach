@@ -90,6 +90,29 @@ class HistorySummaryRendererTest {
       lines,
     )
   }
+
+  @Test
+  fun `attendance by place renders display names instead of ids`() {
+    val weeks =
+      listOf(
+        WeeklyAttendance(
+          LocalDate.of(2026, 12, 7),
+          3,
+          mapOf("gym" to 2, "park-1" to 1),
+        ),
+      )
+    val summary =
+      emptySummary()
+        .copy(
+          attendance = weeks,
+          placeNames = mapOf("gym" to "Gym", "park-1" to "Outdoor park"),
+        )
+
+    val lines = HistorySummaryRenderer.render(summary).lines()
+
+    assertEquals("Attendance by place:", lines[3])
+    assertEquals("2026-12-07: Gym 2, Outdoor park 1", lines[4])
+  }
 }
 
 private fun summaryWithAllLayers(): HistorySummary =

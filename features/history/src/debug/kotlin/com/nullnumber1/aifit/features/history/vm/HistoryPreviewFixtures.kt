@@ -120,6 +120,8 @@ internal fun generatedWorkout(id: String, at: Instant) =
 internal class FakeWorkouts(
   records: List<WorkoutRecord> = emptyList(),
   var failure: Throwable? = null,
+  private val placeNames: Map<String, String> =
+    mapOf("gym" to "Gym", "outdoors" to "Outdoors", "home" to "Home"),
 ) : WorkoutRepository {
   private val all = MutableStateFlow(records)
 
@@ -143,6 +145,8 @@ internal class FakeWorkouts(
   override suspend fun completedCount() = all.value.count { it.status == WorkoutStatus.Completed }
 
   override suspend fun all() = all.value
+
+  override fun observePlaceNames(): Flow<Map<String, String>> = flowOf(placeNames)
 
   override suspend fun createGenerated(
     plan: WorkoutPlan,

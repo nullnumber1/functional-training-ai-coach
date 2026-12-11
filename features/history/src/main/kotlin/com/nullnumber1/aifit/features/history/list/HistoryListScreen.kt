@@ -195,10 +195,7 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry),
     leadingContent = { RowAnchor(mainKind(entry.blockKinds)) },
-    supportingContent =
-      if (duration != null || effort != null || entry.place != null) {
-        { RowChips(duration, effort, entry.place) }
-      } else null,
+    supportingContent = { RowChips(duration, effort, entry.place) },
     trailing = { WorkoutStatusBadge(entry.status) },
     onClick = { onOpen(entry.id) },
   )
@@ -222,27 +219,25 @@ private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
 
 /** Place reads first, then duration and effort; a missing value simply leaves no chip. */
 @Composable
-private fun RowChips(durationMinutes: Int?, effort: Int?, place: String?) {
+private fun RowChips(durationMinutes: Int?, effort: Int?, place: String) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
-    if (place != null) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-      ) {
-        Icon(
-          Icons.Default.Place,
-          contentDescription = stringResource(R.string.history_place),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-          text = place,
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-      }
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
+      Icon(
+        Icons.Default.Place,
+        contentDescription = stringResource(R.string.history_place),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(
+        text = place,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
     }
     if (durationMinutes != null) {
       DoseChip(

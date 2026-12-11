@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.model.history.summary
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
@@ -68,8 +69,8 @@ class HistorySummaryCalculatorTest {
     assertEquals(12, summary.attendance.size)
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
-        WeeklyAttendance(today, 1, mapOf(UNKNOWN_PLACE_ID to 1)),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(DEFAULT_PLACE_ID to 1)),
+        WeeklyAttendance(today, 1, mapOf(DEFAULT_PLACE_ID to 1)),
       ),
       summary.attendance.filter { it.count > 0 },
     )
@@ -95,15 +96,17 @@ class HistorySummaryCalculatorTest {
         emptyMap(),
         utc,
         today,
+        placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
       )
 
     val current = summary.attendance.last()
     assertEquals(today, current.weekStart)
     assertEquals(5, current.count)
     assertEquals(
-      mapOf("gym" to 2, "outdoors" to 1, UNKNOWN_PLACE_ID to 2),
+      mapOf(DEFAULT_PLACE_ID to 4, "outdoors" to 1),
       current.byPlace,
     )
+    assertEquals(mapOf("gym" to "Gym", "outdoors" to "Outdoors"), summary.placeNames)
   }
 
   @Test
@@ -209,8 +212,8 @@ class HistorySummaryCalculatorTest {
     assertEquals(zoneDates, summary.metcons.single().entries.map { it.date })
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(UNKNOWN_PLACE_ID to 1)),
-        WeeklyAttendance(today, 1, mapOf(UNKNOWN_PLACE_ID to 1)),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, mapOf(DEFAULT_PLACE_ID to 1)),
+        WeeklyAttendance(today, 1, mapOf(DEFAULT_PLACE_ID to 1)),
       ),
       summary.attendance.filter { it.count > 0 },
     )

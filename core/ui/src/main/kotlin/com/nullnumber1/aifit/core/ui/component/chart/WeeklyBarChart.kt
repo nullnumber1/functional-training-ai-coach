@@ -24,6 +24,7 @@ import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val ASPECT_RATIO = 16f / 9f
@@ -73,10 +74,34 @@ fun WeeklyBarChart(
 /** One colored part of a stacked bar; the caller supplies a theme color and a positive value. */
 data class ChartSegment(val value: Float, val color: Color)
 
-/** A single place per week keeps the original one-color bars. */
-internal fun usesStackedBars(segmentsByBar: List<List<ChartSegment>>): Boolean = segmentsByBar.any {
-  it.size > 1
-}
+/** Tolerance when comparing a stack's total with the value of its bar. */
+private const val STACK_EPSILON = 0.0001f
+
+/**
+ * Segments aligned with [bars] by index, or null when the caller's data is inconsistent: every
+ * stack must sum to its bar value. Non-finite bars get no segments and are skipped by the chart. A
+ * single segment per bar keeps the original one-color bars.
+ */
+internal fun alignedStacks(
+  bars: List<ChartPoint>,
+  segmentsByBar: List<List<ChartSegment>>,
+): List<List<ChartSegment>>? =
+  if (segmentsByBar.size != bars.size) null
+  else
+    bars.indices
+      .map { index -> stackFor(bars[index], segmentsByBar[index]) }
+      .takeIf { stacks -> stacks.all { it != null } }
+      ?.map { stack -> stack!! }
+
+private fun stackFor(bar: ChartPoint, segments: List<ChartSegment>): List<ChartSegment>? =
+  if (!bar.value.isFinite()) {
+    emptyList()
+  } else {
+    segments
+      .takeIf { parts -> parts.all { it.value.isFinite() && it.value >= 0f } }
+      ?.filter { it.value > 0f }
+      ?.takeIf { parts -> abs(parts.sumOf { it.value.toDouble() } - bar.value) <= STACK_EPSILON }
+  }
 
 @Composable
 private fun WeeklyBarChartContent(
@@ -86,9 +111,14 @@ private fun WeeklyBarChartContent(
   valueLabel: (Float) -> String = ::formatChartValue,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
 ) {
-  val finiteBars = bars.filter { it.value.isFinite() }
+  val aligned = alignedStacks(bars, segmentsByBar)
+  val indexedBars = bars.withIndex().filter { it.value.value.isFinite() }.toList()
+  val finiteBars = indexedBars.map { it.value }
   if (finiteBars.isEmpty()) return
-  val stacked = usesStackedBars(segmentsByBar)
+  val finiteStacks =
+    aligned?.let { stacks -> indexedBars.map { stacks[it.index] } }
+      ?: List(finiteBars.size) { emptyList() }
+  val stacked = finiteStacks.any { it.size > 1 }
   val colors = MaterialTheme.colorScheme
   val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
   val measurer = rememberTextMeasurer()
@@ -140,12 +170,10 @@ private fun WeeklyBarChartContent(
         val left = index * slotWidth + (slotWidth - barWidth) * HALF
         val top = topInset + plotHeight - height
         if (stacked) {
-          val parts =
-            segmentsByBar.getOrNull(index).orEmpty().filter { it.value > 0f && it.value.isFinite() }
-          val total = parts.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(1f)
+          val parts = finiteStacks[index]
           var bottom = top + height
           parts.forEach { part ->
-            val partHeight = height * (part.value / total)
+            val partHeight = height * (part.value / bar.value)
             drawRect(
               color = part.color,
               topLeft = Offset(left, bottom - partHeight),

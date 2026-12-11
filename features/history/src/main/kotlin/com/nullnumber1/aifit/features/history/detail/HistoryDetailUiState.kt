@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.detail
 import androidx.compose.runtime.Immutable
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.TimerSpec
@@ -106,8 +107,8 @@ sealed interface HistoryDetailUiState {
     val edits: List<EditUi>,
     val effort: Int?,
     val howItWent: String?,
-    /** Check-in place of the workout; null for older records with no place. */
-    val place: String? = null,
+    /** Display name of the workout's place; legacy records use the default place (F17). */
+    val place: String = DEFAULT_PLACE_ID,
     /** Confirmation is a screen state, so it survives configuration changes with the ViewModel. */
     val deleteConfirmation: Boolean = false,
     /** A failed delete is reported inside the same confirmation dialog. */

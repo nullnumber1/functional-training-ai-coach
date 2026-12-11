@@ -1,12 +1,13 @@
 package com.nullnumber1.aifit.core.data.inventory
 
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 
 /** Starting inventory (F2): only named equipment is available, the rest is not verified yet. */
 object DefaultInventory {
   /** Id of the gym place created by the v3 migration and the legacy equipment bridge. */
-  const val GYM_ID = "gym"
+  const val GYM_ID = DEFAULT_PLACE_ID
 
   /** In the pool and suggested for other places, but absent from a new gym set (F2). */
   private val NOT_IN_GYM =

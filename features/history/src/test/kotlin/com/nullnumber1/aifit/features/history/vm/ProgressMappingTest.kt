@@ -36,7 +36,8 @@ private fun summary(
   exercises: List<ExerciseStats> = emptyList(),
   attendance: List<WeeklyAttendance> = emptyList(),
   metcons: List<MetconHistory> = emptyList(),
-) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons)
+  placeNames: Map<String, String> = emptyMap(),
+) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons, placeNames)
 
 private fun liftSummary(vararg stats: ExerciseStats) = summary(exercises = stats.toList())
 
@@ -159,6 +160,7 @@ class ProgressMappingTest {
               mapOf("outdoors" to 2, "gym" to 1),
             ),
           ),
+        placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
       )
 
     val vm = progressState(summary, names) as ProgressVmState.Content
@@ -166,7 +168,7 @@ class ProgressMappingTest {
       listOf(
         AttendanceWeekUi(
           "Nov 30",
-          listOf(AttendancePlaceCountUi("gym", 1f), AttendancePlaceCountUi("outdoors", 2f)),
+          listOf(AttendancePlaceCountUi("Gym", 1f), AttendancePlaceCountUi("Outdoors", 2f)),
         ),
       )
     assertEquals(expected, vm.attendanceByPlace)

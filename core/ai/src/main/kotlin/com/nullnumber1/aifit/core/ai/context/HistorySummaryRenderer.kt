@@ -35,9 +35,16 @@ object HistorySummaryRenderer {
         val places =
           week.byPlace.entries
             .filter { it.value > 0 }
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .sortedWith(
+              compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenBy { summary.placeNames[it.key] ?: it.key },
+            )
         val breakdown =
-          if (places.isEmpty()) "none" else places.joinToString(", ") { "${it.key} ${it.value}" }
+          if (places.isEmpty()) "none"
+          else
+            places.joinToString(", ") {
+              "${summary.placeNames[it.key] ?: it.key} ${it.value}"
+            }
         add("${week.weekStart}: $breakdown")
       }
     }

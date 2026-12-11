@@ -70,8 +70,13 @@ internal fun progressState(
           label = chartDate.format(week.weekStart),
           byPlace =
             week.byPlace.entries
-              .sortedBy { it.key }
-              .map { AttendancePlaceCountUi(it.key, it.value.toFloat()) },
+              .sortedBy { summary.placeNames[it.key] ?: it.key }
+              .map {
+                AttendancePlaceCountUi(
+                  summary.placeNames[it.key] ?: it.key,
+                  it.value.toFloat(),
+                )
+              },
         )
       },
     exercises = exercises,

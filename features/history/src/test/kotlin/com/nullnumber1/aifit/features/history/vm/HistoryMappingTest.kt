@@ -65,13 +65,27 @@ class HistoryMappingTest {
   }
 
   @Test
-  fun `check-in place reaches both the row and the card`() {
+  fun `check-in place name reaches both the row and the card`() {
     val record = completedWorkout.copy(checkin = Checkin(60, 3, emptyList(), null, "outdoors"))
+    val placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors")
 
-    assertEquals("outdoors", historyRows(listOf(record), historyZone).single().place)
-    assertEquals("outdoors", detail(record).place)
-    assertNull(historyRows(listOf(completedWorkout), historyZone).single().place)
-    assertNull(detail(completedWorkout).place)
+    assertEquals(
+      "Outdoors",
+      historyRows(listOf(record), historyZone, placeNames).single().place,
+    )
+    assertEquals(
+      "Outdoors",
+      detailState(record, emptyMap(), historyZone, placeNames).place,
+    )
+    // Legacy records belong to the default place (F17), not to a synthetic unknown bucket.
+    assertEquals(
+      "Gym",
+      historyRows(listOf(completedWorkout), historyZone, placeNames).single().place,
+    )
+    assertEquals(
+      "Gym",
+      detailState(completedWorkout, emptyMap(), historyZone, placeNames).place,
+    )
   }
 
   @Test

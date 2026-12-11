@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.vm
 
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -67,12 +68,22 @@ sealed interface HistoryDetailVmState {
     val deleteConfirmation: Boolean = false,
     /** A failed delete keeps the confirmation open so the user can retry or cancel. */
     val deleteError: Boolean = false,
-    val place: String? = null,
+    val place: String = DEFAULT_PLACE_ID,
   ) : HistoryDetailVmState
 }
 
+/** Display name of a workout's place; legacy records belong to the default place (F17). */
+internal fun placeNameOf(record: WorkoutRecord, placeNames: Map<String, String>): String {
+  val id = record.checkin?.placeId?.takeIf { it.isNotBlank() } ?: DEFAULT_PLACE_ID
+  return placeNames[id] ?: id
+}
+
 /** Generated workouts are future sessions, not history rows; the rest are newest first. */
-internal fun historyRows(records: List<WorkoutRecord>, zone: ZoneId): List<HistoryRowUi> =
+internal fun historyRows(
+  records: List<WorkoutRecord>,
+  zone: ZoneId,
+  placeNames: Map<String, String> = emptyMap(),
+): List<HistoryRowUi> =
   records
     .filter { it.status != WorkoutStatus.Generated }
     .sortedByDescending { it.completedAt ?: it.createdAt }
@@ -87,7 +98,7 @@ internal fun historyRows(records: List<WorkoutRecord>, zone: ZoneId): List<Histo
         blockKinds = record.plan.blocks.map { it.kind },
         effort = record.feedback?.effort,
         status = record.status,
-        place = record.checkin?.placeId?.takeIf { it.isNotBlank() },
+        place = placeNameOf(record, placeNames),
       )
     }
 
@@ -96,6 +107,7 @@ internal fun detailState(
   record: WorkoutRecord,
   names: Map<String, String>,
   zone: ZoneId,
+  placeNames: Map<String, String> = emptyMap(),
 ): HistoryDetailVmState.Content {
   val blocks =
     record.plan.blocks.mapIndexed { index, block ->
@@ -150,7 +162,7 @@ internal fun detailState(
       },
     effort = record.feedback?.effort,
     howItWent = record.feedback?.howItWent,
-    place = record.checkin?.placeId?.takeIf { it.isNotBlank() },
+    place = placeNameOf(record, placeNames),
   )
 }
 

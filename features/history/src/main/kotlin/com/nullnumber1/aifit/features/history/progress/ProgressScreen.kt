@@ -494,8 +494,8 @@ internal val sampleProgress =
         AttendanceWeekUi(
           "${index + 1}",
           listOf(
-            AttendancePlaceCountUi("gym", gym),
-            AttendancePlaceCountUi("outdoors", value - gym),
+            AttendancePlaceCountUi("Gym", gym),
+            AttendancePlaceCountUi("Outdoors", value - gym),
           ),
         )
       },
@@ -542,7 +542,7 @@ internal val sampleProgress =
 internal val sparseProgress =
   ProgressUiState.Content(
     attendance = listOf(ChartPoint("12", 1f)),
-    attendanceByPlace = listOf(AttendanceWeekUi("12", listOf(AttendancePlaceCountUi("gym", 1f)))),
+    attendanceByPlace = listOf(AttendanceWeekUi("12", listOf(AttendancePlaceCountUi("Gym", 1f)))),
     exercises =
       listOf(
         ExerciseProgressUi(
@@ -555,6 +555,15 @@ internal val sparseProgress =
       ),
     selectedExerciseId = "deadlift",
     metcons = emptyList(),
+  )
+
+/** One place in every week: the chart keeps its original bars and shows no legend. */
+internal val singlePlaceProgress =
+  sampleProgress.copy(
+    attendanceByPlace =
+      sampleAttendanceValues.mapIndexed { index, value ->
+        AttendanceWeekUi("${index + 1}", listOf(AttendancePlaceCountUi("Gym", value)))
+      },
   )
 
 @Preview(name = "Progress, full, light")
