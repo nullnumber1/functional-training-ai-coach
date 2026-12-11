@@ -3,6 +3,12 @@ package com.nullnumber1.aifit.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Id of the place created by the v3 migration. */
+const val DEFAULT_PLACE_ID = "gym"
+
+/** Stored name of the default place; a renamed place keeps its own name instead. */
+const val DEFAULT_PLACE_NAME = "Gym"
+
 /**
  * Where a workout happens (F17). The type only suggests equipment and tells the AI about weather.
  */

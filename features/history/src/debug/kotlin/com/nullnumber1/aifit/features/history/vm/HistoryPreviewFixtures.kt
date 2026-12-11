@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
@@ -100,6 +101,7 @@ internal val completedWorkout =
     Instant.fromEpochMilliseconds(1_796_003_240_000L),
     setOf(0, 1),
     startedAt = Instant.fromEpochMilliseconds(1_796_000_000_000L),
+    placeId = DEFAULT_PLACE_ID,
   )
 
 internal fun generatedWorkout(id: String, at: Instant) =
@@ -120,6 +122,8 @@ internal fun generatedWorkout(id: String, at: Instant) =
 internal class FakeWorkouts(
   records: List<WorkoutRecord> = emptyList(),
   var failure: Throwable? = null,
+  private val placeNames: Map<String, String> =
+    mapOf("gym" to "Gym", "outdoors" to "Outdoors", "home" to "Home"),
 ) : WorkoutRepository {
   private val all = MutableStateFlow(records)
 
@@ -144,11 +148,14 @@ internal class FakeWorkouts(
 
   override suspend fun all() = all.value
 
+  override fun observePlaceNames(): Flow<Map<String, String>> = flowOf(placeNames)
+
   override suspend fun createGenerated(
     plan: WorkoutPlan,
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = error("history tests only read workouts")
 
   override suspend fun applyEdit(id: String, edit: Edit) = Unit

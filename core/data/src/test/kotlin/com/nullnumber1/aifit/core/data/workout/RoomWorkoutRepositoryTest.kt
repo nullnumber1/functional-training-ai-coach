@@ -8,10 +8,13 @@ import com.nullnumber1.aifit.core.data.db.DbJson
 import com.nullnumber1.aifit.core.data.db.MetconResultEntity
 import com.nullnumber1.aifit.core.data.db.SetLogEntity
 import com.nullnumber1.aifit.core.data.db.WorkoutEditEntity
+import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
@@ -55,6 +58,20 @@ class RoomWorkoutRepositoryTest {
   private val repo = RoomWorkoutRepository(db, clock = clock) { "w${++idCounter}" }
 
   @After fun close() = db.close()
+
+  @Test
+  fun `place names come from the place repository`() = runTest {
+    val places = RoomPlaceRepository(db.placeDao())
+    places.upsert(Place("gym", "Gym", PlaceType.Gym))
+    places.upsert(Place("park-1", "Outdoor park", PlaceType.OutdoorPark))
+    val withPlaces = RoomWorkoutRepository(db, clock = clock, places = places)
+
+    assertEquals(
+      mapOf("gym" to "Gym", "park-1" to "Outdoor park"),
+      withPlaces.observePlaceNames().first(),
+    )
+    assertEquals(emptyMap(), repo.observePlaceNames().first())
+  }
 
   private class TestClock(var now: Instant) : Clock {
     override fun now(): Instant = now

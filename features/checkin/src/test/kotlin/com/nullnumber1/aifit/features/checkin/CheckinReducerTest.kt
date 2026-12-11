@@ -1,5 +1,9 @@
 package com.nullnumber1.aifit.features.checkin
 
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.features.checkin.CheckinReducer.Event
 import com.nullnumber1.aifit.features.checkin.CheckinReducer.reduce
@@ -112,5 +116,57 @@ class CheckinReducerTest {
     val state = reduce(CheckinUiState(), Event.MinutesSelected(60))
 
     assertSame(state, reduce(state, Event.Generate))
+  }
+
+  @Test
+  fun `no generation while the options are loading`() {
+    val loading = reduce(CheckinUiState(minutes = 40), Event.OptionsRequested)
+    assertFalse(loading.canGenerate)
+
+    val loaded =
+      reduce(
+        loading,
+        Event.OptionsLoaded(
+          places = listOf(Place("home", "Home", PlaceType.Home)),
+          carriedPool = emptySet(),
+          customNames = emptyMap(),
+          lastCarried = emptyMap(),
+          defaultPlaceId = "home",
+        ),
+      )
+    assertTrue(loaded.canGenerate)
+  }
+
+  @Test
+  fun `a place id that is not configured cannot generate`() {
+    val state =
+      CheckinUiState(
+        minutes = 40,
+        places = listOf(Place("home", "Home", PlaceType.Home)),
+        selectedPlaceId = "deleted",
+      )
+    assertFalse(state.canGenerate)
+  }
+
+  @Test
+  fun `tapping the selected place again keeps the ticked items`() {
+    val band = EquipmentRef.BuiltIn(Equipment.Band)
+    val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+    val loaded =
+      reduce(
+        CheckinUiState(),
+        Event.OptionsLoaded(
+          places = listOf(Place("park", "Park", PlaceType.OutdoorPark)),
+          carriedPool = setOf(band, kettlebell),
+          customNames = emptyMap(),
+          lastCarried = mapOf("park" to setOf(band)),
+          defaultPlaceId = "park",
+        ),
+      )
+    val ticked = reduce(loaded, Event.CarriedToggled(kettlebell))
+    assertEquals(setOf(band, kettlebell), ticked.carried)
+
+    val tappedAgain = reduce(ticked, Event.PlaceSelected("park"))
+    assertEquals(setOf(band, kettlebell), tappedAgain.carried)
   }
 }

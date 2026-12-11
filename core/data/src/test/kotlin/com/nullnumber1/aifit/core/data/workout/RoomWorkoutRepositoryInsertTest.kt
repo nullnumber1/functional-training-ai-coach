@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.Feedback
@@ -19,6 +20,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
@@ -73,6 +75,55 @@ class RoomWorkoutRepositoryInsertTest {
 
     assertFalse(repo.insertIfAbsent(record.copy(plan = plan("overwrite"))))
     assertEquals(storedRecord, repo.get("legacy"))
+  }
+
+  @Test
+  fun `generated workout stores the checkin place in its own row`() = runTest {
+    val checkin = Checkin(60, null, emptyList(), null, "home")
+    val id =
+      repo.createGenerated(
+        plan("generated"),
+        checkin,
+        1,
+        Instant.parse("2026-12-14T10:00:00Z"),
+      )
+
+    assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
+    assertEquals("home", repo.get(id)!!.checkin!!.placeId)
+  }
+
+  @Test
+  fun `implicit generation stores the place without inventing a checkin`() = runTest {
+    val id =
+      repo.createGenerated(
+        plan("implicit"),
+        null,
+        1,
+        Instant.parse("2026-12-14T10:00:00Z"),
+        placeId = "home",
+      )
+
+    assertNull(repo.get(id)!!.checkin)
+    assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
+  }
+
+  @Test
+  fun `an implicit place survives an export import round trip`() = runTest {
+    val id =
+      repo.createGenerated(
+        plan("implicit"),
+        null,
+        1,
+        Instant.parse("2026-12-14T10:00:00Z"),
+        placeId = "home",
+      )
+    val exported = repo.all()
+
+    repo.replaceAll(exported)
+
+    assertEquals("home", repo.get(id)!!.placeId)
+    assertNull(repo.get(id)!!.checkin)
+    assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
   }
 
   private fun plan(title: String) =

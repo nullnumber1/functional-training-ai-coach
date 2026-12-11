@@ -235,6 +235,7 @@ private class JournalWorkoutsFake(private val journalHistory: List<WorkoutRecord
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = journalUnused()
 
   override suspend fun applyEdit(id: String, edit: Edit) = journalUnused()

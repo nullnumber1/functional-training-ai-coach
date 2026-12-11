@@ -41,8 +41,8 @@ class AttendanceTest {
     assertEquals(
       listOf(
         WeeklyAttendance(LocalDate.parse("2026-11-23"), 0),
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 2),
-        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 2, noPlace = 2),
+        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1, noPlace = 1),
       ),
       result,
     )
@@ -55,7 +55,7 @@ class AttendanceTest {
 
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, noPlace = 1),
         WeeklyAttendance(LocalDate.parse("2026-12-07"), 0),
       ),
       attendance(records, utc, today, weeks = 2),
@@ -63,7 +63,7 @@ class AttendanceTest {
     assertEquals(
       listOf(
         WeeklyAttendance(LocalDate.parse("2026-11-30"), 0),
-        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1),
+        WeeklyAttendance(LocalDate.parse("2026-12-07"), 1, noPlace = 1),
       ),
       attendance(records, ZoneId.of("Europe/Moscow"), today, weeks = 2),
     )
@@ -78,5 +78,43 @@ class AttendanceTest {
       attendance(emptyList(), utc, today, weeks = 1),
     )
     assertFailsWith<IllegalArgumentException> { attendance(emptyList(), utc, today, weeks = 0) }
+  }
+
+  @Test
+  fun `attendance splits by place id and counts missing places as no place`() {
+    val records =
+      listOf(
+        completedRecord("g1", "2026-12-07T10:00:00Z").copy(placeId = "gym"),
+        completedRecord("g2", "2026-12-08T10:00:00Z").copy(placeId = "gym"),
+        completedRecord("o1", "2026-12-09T10:00:00Z").copy(placeId = "outdoors"),
+        completedRecord("blank", "2026-12-10T10:00:00Z").copy(placeId = "  "),
+        completedRecord("none", "2026-12-11T10:00:00Z"),
+      )
+
+    val week = attendance(records, utc, LocalDate.parse("2026-12-07"), weeks = 1).single()
+
+    assertEquals(5, week.count)
+    assertEquals(mapOf("gym" to 2, "outdoors" to 1), week.byPlace)
+    assertEquals(2, week.noPlace)
+  }
+
+  @Test
+  fun `place buckets fold unknown ids into no place and sort named buckets by display name`() {
+    val week =
+      WeeklyAttendance(
+        LocalDate.parse("2026-12-07"),
+        7,
+        mapOf("gym" to 2, "outdoors" to 1, "ghost" to 3),
+        noPlace = 1,
+      )
+
+    assertEquals(
+      listOf(
+        AttendanceBucket("gym", 2),
+        AttendanceBucket("outdoors", 1),
+        AttendanceBucket(null, 4),
+      ),
+      week.placeBuckets(mapOf("gym" to "Gym", "outdoors" to "Outdoors")),
+    )
   }
 }

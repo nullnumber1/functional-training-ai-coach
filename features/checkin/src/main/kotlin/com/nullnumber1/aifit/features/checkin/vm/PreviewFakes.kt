@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutCommands
 import com.nullnumber1.aifit.core.data.workout.WorkoutQueries
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
@@ -49,6 +50,7 @@ internal object PreviewWorkoutCommands : WorkoutCommands {
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = previewUnsupported()
 
   override suspend fun applyEdit(id: String, edit: Edit) = previewUnsupported()
@@ -100,6 +102,9 @@ internal object PreviewSettings : SettingsRepository {
 internal object PreviewGenerator : WorkoutGenerator {
   override suspend fun generate(checkin: Checkin?): GenerationOutcome =
     GenerationOutcome.Generated("preview")
+
+  override suspend fun generate(checkin: Checkin?, place: Place?): GenerationOutcome =
+    generate(checkin)
 }
 
 private fun previewUnsupported(): Nothing = error("Not used by previews")
