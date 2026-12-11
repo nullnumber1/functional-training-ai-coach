@@ -214,6 +214,25 @@
       ]
     },
     {
+      "term": "брусья",
+      "category": "equipment",
+      "source": "fm-2019",
+      "forms": [
+        "брусья",
+        "брусьев",
+        "брусьях"
+      ]
+    },
+    {
+      "term": "рукоход",
+      "category": "equipment",
+      "source": "kfu-k-2018",
+      "forms": [
+        "рукоход",
+        "рукоходу"
+      ]
+    },
+    {
       "term": "кольца",
       "category": "equipment",
       "source": "fm-2019",
@@ -1298,6 +1317,14 @@
       "forms": [
         "перемещение",
         "перемещением"
+      ]
+    },
+    {
+      "term": "передвижение",
+      "category": "movement",
+      "source": "kfu-k-2018",
+      "forms": [
+        "передвижение"
       ]
     },
     {

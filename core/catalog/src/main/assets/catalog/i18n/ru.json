@@ -6841,5 +6841,86 @@
       "text": null,
       "text_mode": "none"
     }
+  },
+  "outdoor_run": {
+    "name": "Бег на открытом воздухе",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "treadmill_run": {
+    "name": "Бег на дорожке",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "parallel_bar_dip": {
+    "name": "Отжимания на брусьях",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "parallel_bar_support_hold": {
+    "name": "Удержание упора на брусьях",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "monkey_bar_traverse": {
+    "name": "Передвижение по рукоходу",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "low_bar_row": {
+    "name": "Тяга к низкой перекладине",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "bench_step_up": {
+    "name": "Зашагивания на скамью",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "bench_box_jump": {
+    "name": "Прыжки на скамью",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "knees_to_elbows_bar": {
+    "name": "Подтягивание коленей до локтей на перекладине",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
   }
 }
