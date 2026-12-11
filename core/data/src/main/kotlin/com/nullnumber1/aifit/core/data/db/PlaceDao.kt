@@ -67,6 +67,9 @@ interface CustomEquipmentDao {
   suspend fun all(): List<CustomEquipmentEntity>
 
   @Upsert suspend fun upsert(item: CustomEquipmentEntity)
+
+  /** An import replaces the whole custom pool, including items no longer in the file. */
+  @Query("DELETE FROM `custom_equipment`") suspend fun deleteAll()
 }
 
 @Dao
