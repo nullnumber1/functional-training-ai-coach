@@ -89,10 +89,7 @@ class RunToolbarLayoutTest {
       assertTrue(bounds.left >= root.left && bounds.right <= root.right, "$text is off screen")
       val layout = textLayout(node)
       val naturalWidth =
-        checkNotNull(measurer)
-          .measure(AnnotatedString(text), layout.layoutInput.style)
-          .size
-          .width
+        checkNotNull(measurer).measure(AnnotatedString(text), layout.layoutInput.style).size.width
       assertTrue(
         naturalWidth <= layout.layoutInput.constraints.maxWidth + 1f,
         "$text is clipped: needs $naturalWidth px, has ${layout.layoutInput.constraints.maxWidth} px",

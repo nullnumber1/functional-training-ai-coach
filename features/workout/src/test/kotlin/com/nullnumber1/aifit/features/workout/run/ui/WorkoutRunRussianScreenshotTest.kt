@@ -1,18 +1,18 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
-import android.content.Context
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import com.nullnumber1.aifit.features.workout.R
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -39,19 +39,23 @@ class WorkoutRunRussianScreenshotTest {
 
   @Test
   fun `ru amrap with round counter light`() =
-    capture(longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS)), "run_ru_amrap_light")
+    capture(
+      longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS)),
+      "run_ru_amrap_light",
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru amrap with round counter large font light`() {
     val state = longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS))
-    capture(state, "run_ru_amrap_large_font_light")
+    render(state)
+    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Позиции"))
     assertLongNames(state)
     compose.onNodeWithText("раундов выполнено", useUnmergedTree = true).assertExists()
+    compose.onRoot().captureRoboImage("src/test/screenshots/run_ru_amrap_large_font_light.png")
   }
 
-  @Test
-  fun `ru for time last block light`() = capture(forTimeLast(), "run_ru_for_time_last_light")
+  @Test fun `ru for time last block light`() = capture(forTimeLast(), "run_ru_for_time_last_light")
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -92,9 +96,10 @@ class WorkoutRunRussianScreenshotTest {
 
   private fun longRussianData(state: RunUiState): RunUiState {
     val names = listOf(EXERCISE_LONG, EXERCISE_SECOND)
-    val items = state.block.items.mapIndexed { index, item ->
-      item.copy(name = names[index % names.size], nameEnglish = null)
-    }
+    val items =
+      state.block.items.mapIndexed { index, item ->
+        item.copy(name = names[index % names.size], nameEnglish = null)
+      }
     return state.copy(title = TITLE_LONG, block = state.block.copy(items = items))
   }
 
@@ -116,9 +121,6 @@ class WorkoutRunRussianScreenshotTest {
     }
     compose.waitForIdle()
   }
-
-  private fun label(resId: Int, vararg args: Any): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
 }
 
 private const val TITLE_LONG = "Тренировка всего тела с длинным названием блока"

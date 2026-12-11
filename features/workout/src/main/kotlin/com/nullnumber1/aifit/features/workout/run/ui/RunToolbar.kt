@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -61,9 +64,9 @@ private data class RunAction(val label: String, val onClick: () -> Unit)
 /**
  * Run controls at the bottom of the screen: no FAB (DESIGN.md, "Expressive elements"). The
  * start/pause icon follows the timer and exists only for formats with a clock; round, finish and
- * block actions appear only when the format offers them. Adjacent controls keep a `spacing.xs`
- * gap. Secondary actions that cannot fit on one line move into the toolbar overflow menu rather
- * than being shrunk or clipped (Material 3 floating toolbar pattern).
+ * block actions appear only when the format offers them. Adjacent controls keep a `spacing.xs` gap.
+ * Secondary actions that cannot fit on one line move into the toolbar overflow menu rather than
+ * being shrunk or clipped (Material 3 floating toolbar pattern).
  */
 @Composable
 fun RunToolbar(
@@ -76,105 +79,150 @@ fun RunToolbar(
 ) {
   val (labelRes, running) = startControl(state.timer)
   val startLabel = stringResource(labelRes)
-  val overflowLabel = stringResource(R.string.run_menu)
-  val actions =
-    buildList {
-      if (state.canCountRounds) {
-        add(RunAction(stringResource(R.string.run_add_round), onRoundTap))
-      }
-      // On the last block "Finish workout" already calls onFinish, so an early-finish action
-      // would be a second button with the same destination.
-      if (state.canFinishEarly && !state.isLastBlock) {
-        add(RunAction(stringResource(R.string.run_finish), onFinish))
-      }
-      add(
-        RunAction(
-          stringResource(
-            if (state.isLastBlock) R.string.run_finish_workout else R.string.run_next_block,
-          ),
-          if (state.isLastBlock) onFinish else onNextBlock,
-        ),
-      )
-    }
+  val actions = runActions(state, onRoundTap, onFinish, onNextBlock)
   val density = LocalDensity.current
-  val direction = LocalLayoutDirection.current
-  val textMeasurer = rememberTextMeasurer()
   var menuExpanded by remember { mutableStateOf(false) }
   BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    val padding = FloatingToolbarDefaults.ContentPadding
     val innerWidth =
-      maxWidth -
-        with(density) {
-          padding.calculateStartPadding(direction) + padding.calculateEndPadding(direction)
-        } -
-        // The toolbar balances interactive targets with extra padding around its content.
-        AppTheme.spacing.m * 2
-    val reserved =
-      if (state.timerAvailable) AppTheme.sizes.touchTarget + AppTheme.spacing.xs else 0.dp
-    val actionWidths =
-      actions.map { action ->
-        val textWidth =
-          with(density) {
-            textMeasurer.measure(AnnotatedString(action.label), MaterialTheme.typography.labelLarge)
-              .size
-              .width
-              .toDp()
-          }
-        (textWidth + AppTheme.spacing.s * 2).coerceAtLeast(AppTheme.sizes.primaryAction) +
-          AppTheme.spacing.xs
-      }
-    var used = 0.dp
-    var visible = 0
-    while (visible < actions.size) {
-      val addition = actionWidths[visible] + if (visible == 0) 0.dp else AppTheme.spacing.xs
-      if (used + addition > innerWidth - reserved) break
-      used += addition
-      visible += 1
-    }
+      innerToolbarWidth(maxWidth, density, LocalLayoutDirection.current) -
+        if (state.timerAvailable) AppTheme.sizes.touchTarget + AppTheme.spacing.xs else 0.dp
+    val widths = actionWidths(actions, density)
+    val visible = fittingActionCount(widths, innerWidth)
     HorizontalFloatingToolbar(
       expanded = true,
       colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+      RunToolbarControls(
+        timerAvailable = state.timerAvailable,
+        startLabel = startLabel,
+        running = running,
+        onStartPause = onStartPause,
+        visibleActions = actions.take(visible),
+        hiddenActions = actions.drop(visible),
+        menuExpanded = menuExpanded,
+        onMenuChange = { menuExpanded = it },
+      )
+    }
+  }
+}
+
+/** Labels and click handlers of the secondary actions, in toolbar order. */
+@Composable
+private fun runActions(
+  state: RunUiState,
+  onRoundTap: () -> Unit,
+  onFinish: () -> Unit,
+  onNextBlock: () -> Unit,
+): List<RunAction> = buildList {
+  if (state.canCountRounds) {
+    add(RunAction(stringResource(R.string.run_add_round), onRoundTap))
+  }
+  // On the last block "Finish workout" already calls onFinish, so an early-finish action
+  // would be a second button with the same destination.
+  if (state.canFinishEarly && !state.isLastBlock) {
+    add(RunAction(stringResource(R.string.run_finish), onFinish))
+  }
+  add(
+    RunAction(
+      stringResource(
+        if (state.isLastBlock) R.string.run_finish_workout else R.string.run_next_block,
+      ),
+      if (state.isLastBlock) onFinish else onNextBlock,
+    ),
+  )
+}
+
+/** Space left for secondary actions after the toolbar padding and its balanced target padding. */
+private fun innerToolbarWidth(maxWidth: Dp, density: Density, direction: LayoutDirection): Dp {
+  val padding = FloatingToolbarDefaults.ContentPadding
+  return maxWidth -
+    with(density) {
+      padding.calculateStartPadding(direction) + padding.calculateEndPadding(direction)
+    } -
+    // The toolbar balances interactive targets with extra padding around its content.
+    AppTheme.spacing.m * 2
+}
+
+/** Width each action needs: the button's label plus its content padding and a safety gap. */
+@Composable
+private fun actionWidths(actions: List<RunAction>, density: Density): List<Dp> {
+  val measurer = rememberTextMeasurer()
+  return actions.map { action ->
+    val textWidth =
+      with(density) {
+        measurer
+          .measure(AnnotatedString(action.label), MaterialTheme.typography.labelLarge)
+          .size
+          .width
+          .toDp()
+      }
+    (textWidth + AppTheme.spacing.s * 2).coerceAtLeast(AppTheme.sizes.primaryAction) +
+      AppTheme.spacing.xs
+  }
+}
+
+/** How many leading actions fit on one line at the measured width, with a token gap between. */
+private fun fittingActionCount(widths: List<Dp>, available: Dp): Int {
+  var used = 0.dp
+  var count = 0
+  while (count < widths.size) {
+    val addition = widths[count] + if (count == 0) 0.dp else AppTheme.spacing.xs
+    if (used + addition > available) break
+    used += addition
+    count += 1
+  }
+  return count
+}
+
+@Composable
+private fun RunToolbarControls(
+  timerAvailable: Boolean,
+  startLabel: String,
+  running: Boolean,
+  onStartPause: () -> Unit,
+  visibleActions: List<RunAction>,
+  hiddenActions: List<RunAction>,
+  menuExpanded: Boolean,
+  onMenuChange: (Boolean) -> Unit,
+) {
+  val overflowLabel = stringResource(R.string.run_menu)
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (timerAvailable) {
+      IconButton(
+        onClick = onStartPause,
+        modifier =
+          Modifier.size(AppTheme.sizes.touchTarget).testTag(RUN_START_PAUSE_TAG).semantics {
+            contentDescription = startLabel
+          },
       ) {
-        if (state.timerAvailable) {
-          IconButton(
-            onClick = onStartPause,
-            modifier =
-              Modifier.size(AppTheme.sizes.touchTarget).testTag(RUN_START_PAUSE_TAG).semantics {
-                contentDescription = startLabel
-              },
-          ) {
-            if (running) PauseIcon() else Icon(Icons.Default.PlayArrow, contentDescription = null)
-          }
+        if (running) PauseIcon() else Icon(Icons.Default.PlayArrow, contentDescription = null)
+      }
+    }
+    visibleActions.forEach { ToolbarAction(it) }
+    if (hiddenActions.isNotEmpty()) {
+      Box {
+        IconButton(
+          onClick = { onMenuChange(true) },
+          modifier =
+            Modifier.size(AppTheme.sizes.touchTarget).testTag(RUN_TOOLBAR_OVERFLOW_TAG).semantics {
+              contentDescription = overflowLabel
+            },
+        ) {
+          Icon(Icons.Default.MoreVert, contentDescription = null)
         }
-        actions.take(visible).forEach { action -> ToolbarAction(action) }
-        if (visible < actions.size) {
-          Box {
-            IconButton(
-              onClick = { menuExpanded = true },
-              modifier =
-                Modifier
-                  .size(AppTheme.sizes.touchTarget)
-                  .testTag(RUN_TOOLBAR_OVERFLOW_TAG)
-                  .semantics { contentDescription = overflowLabel },
-            ) {
-              Icon(Icons.Default.MoreVert, contentDescription = null)
-            }
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-              actions.drop(visible).forEach { action ->
-                DropdownMenuItem(
-                  text = { Text(action.label) },
-                  onClick = {
-                    menuExpanded = false
-                    action.onClick()
-                  },
-                  modifier = Modifier.testTag(RUN_TOOLBAR_OVERFLOW_ITEM_TAG),
-                )
-              }
-            }
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { onMenuChange(false) }) {
+          hiddenActions.forEach { action ->
+            DropdownMenuItem(
+              text = { Text(action.label) },
+              onClick = {
+                onMenuChange(false)
+                action.onClick()
+              },
+              modifier = Modifier.testTag(RUN_TOOLBAR_OVERFLOW_ITEM_TAG),
+            )
           }
         }
       }

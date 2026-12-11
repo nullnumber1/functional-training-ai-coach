@@ -16,8 +16,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
-import kotlin.test.assertTrue
 import kotlin.math.abs
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,7 +85,9 @@ class RunAlignmentTest {
       checkNotNull(caption.parent)
         .children
         .first { node ->
-          node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == count.toString() }
+          node.config.getOrNull(SemanticsProperties.Text).orEmpty().any {
+            it.text == count.toString()
+          }
         }
         .boundsInRoot
     val tolerance = with(compose.density) { 1.dp.toPx() }
@@ -102,7 +104,10 @@ class RunAlignmentTest {
     val minGap = with(compose.density) { AppTheme.spacing.s.toPx() }
     val tolerance = with(compose.density) { 1.dp.toPx() }
     assertTrue(right.left - left.right >= minGap - 1f, "block captions are too close")
-    assertTrue(abs(left.bottom - right.bottom) <= tolerance, "block captions are not bottom aligned")
+    assertTrue(
+      abs(left.bottom - right.bottom) <= tolerance,
+      "block captions are not bottom aligned",
+    )
   }
 
   private fun checkDialogButtons() {
