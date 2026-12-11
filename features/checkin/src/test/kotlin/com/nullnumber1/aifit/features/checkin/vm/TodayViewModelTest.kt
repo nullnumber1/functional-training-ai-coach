@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -175,6 +176,37 @@ class TodayViewModelTest {
 
       assertNull(generator.calls.single())
       assertEquals("home", generator.places.single()?.id)
+    }
+
+  @Test
+  fun `failed options read on pre-generation reports an error and retry reloads the place`() =
+    runTest(dispatcher) {
+      val generator =
+        FakeGenerator(GenerationOutcome.Generated("with-place")).apply {
+          failOptionsOnce = true
+          options =
+            CheckinOptions(
+              places = listOf(Place("home", "Home", PlaceType.Home)),
+              workouts = listOf(workout("w1")),
+            )
+        }
+      val viewModel = todayViewModel(generator = generator)
+      val collector = launch { viewModel.state.collect {} }
+
+      viewModel.generateWithoutCheckin()
+      advanceUntilIdle()
+      assertEquals(
+        GenerationErrorKind.Server,
+        (viewModel.state.value as TodayUiState.Ready).error,
+      )
+      assertTrue(generator.calls.isEmpty())
+
+      viewModel.retry()
+      advanceUntilIdle()
+      assertNull((viewModel.state.value as TodayUiState.Ready).error)
+      assertNull(generator.calls.single())
+      assertEquals("home", generator.places.single()?.id)
+      collector.cancel()
     }
 
   @Test

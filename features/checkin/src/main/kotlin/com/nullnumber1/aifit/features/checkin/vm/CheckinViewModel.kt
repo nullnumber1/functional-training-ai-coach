@@ -121,7 +121,12 @@ class CheckinViewModel(
       } catch (failure: CancellationException) {
         throw failure
       } catch (_: Exception) {
-        // A failed read leaves the draft usable: it simply shows no place section.
+        screen.update { current ->
+          current.copy(
+            form = CheckinReducer.reduce(current.form, CheckinReducer.Event.OptionsFailed),
+            optionsError = true,
+          )
+        }
         return
       }
     val placeId = defaultPlaceId(options, clock.now(), zone)
@@ -140,9 +145,15 @@ class CheckinViewModel(
             defaultPlaceId = placeId,
           ),
         )
-      current.copy(form = loaded)
+      current.copy(form = loaded, optionsError = false)
     }
     if (screen.value.form.canGenerate) lastCheckin = screen.value.form.toCheckin()
+  }
+
+  /** Retries a failed options read; the draft is kept behind the error state. */
+  fun retryOptions() {
+    if (!screen.value.optionsError) return
+    viewModelScope.launch { loadOptions() }
   }
 
   fun onEvent(event: CheckinReducer.Event) {

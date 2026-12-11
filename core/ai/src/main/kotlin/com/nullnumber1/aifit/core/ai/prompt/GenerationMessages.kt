@@ -36,10 +36,15 @@ object GenerationMessages {
    * actually goes into `response_format`, chosen from the provider's base URL. The date header and
    * section separators are deliberately not counted.
    */
-  fun contextBudget(totalBudget: Int, checkin: Checkin?, dialect: SchemaDialect): Int {
+  fun contextBudget(
+    totalBudget: Int,
+    checkin: Checkin?,
+    dialect: SchemaDialect,
+    place: Place? = null,
+  ): Int {
     val fixedTokens =
       TokenEstimator.estimate(SystemPrompts.generation()) +
-        TokenEstimator.estimate(checkinSection(checkin)) +
+        TokenEstimator.estimate(checkinSection(checkin, place)) +
         TokenEstimator.estimate(workoutPlanSchemaJson(dialect))
     return (totalBudget - fixedTokens).coerceAtLeast(0)
   }
@@ -64,7 +69,8 @@ object GenerationMessages {
     )
 }
 
-private fun checkinSection(checkin: Checkin?): String = "## $CHECKIN_TITLE\n${checkinBody(checkin)}"
+private fun checkinSection(checkin: Checkin?, place: Place?): String =
+  "## $CHECKIN_TITLE\n${checkinBody(checkin, place)}"
 
 internal fun checkinBody(checkin: Checkin?, place: Place? = null): String = buildList {
   if (checkin == null) {

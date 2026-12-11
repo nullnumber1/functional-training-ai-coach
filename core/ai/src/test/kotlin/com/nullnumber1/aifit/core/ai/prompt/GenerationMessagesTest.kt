@@ -134,6 +134,14 @@ class GenerationMessagesTest {
         .content
     assertTrue(content.contains("Not given. Plan for 60 minutes and say so in the rationale."))
     assertTrue(content.endsWith("Place: Home"))
+    assertTrue(
+      GenerationMessages.contextBudget(
+        16_000,
+        null,
+        SchemaDialect.Anthropic,
+        Place("home", "Home", PlaceType.Home),
+      ) < GenerationMessages.contextBudget(16_000, null, SchemaDialect.Anthropic),
+    )
   }
 
   @Test

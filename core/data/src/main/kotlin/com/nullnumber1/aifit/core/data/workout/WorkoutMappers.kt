@@ -65,6 +65,7 @@ internal fun WorkoutWithDetails.toRecord(): WorkoutRecord =
     completedAt = workout.completedAt,
     completedBlocks = workout.completedBlocks,
     startedAt = workout.startedAt,
+    placeId = workout.placeId ?: workout.checkin?.placeId,
   )
 
 internal fun WorkoutRecord.toWorkoutEntity(): WorkoutEntity =
@@ -78,7 +79,7 @@ internal fun WorkoutRecord.toWorkoutEntity(): WorkoutEntity =
     completedAt = completedAt,
     completedBlocks = completedBlocks,
     startedAt = startedAt,
-    placeId = checkin?.placeId,
+    placeId = placeId ?: checkin?.placeId,
   )
 
 internal fun Edit.toEntity(workoutId: String): WorkoutEditEntity =

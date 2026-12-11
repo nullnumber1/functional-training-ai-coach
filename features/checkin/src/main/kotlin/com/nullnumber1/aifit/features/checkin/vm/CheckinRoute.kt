@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
@@ -107,6 +108,15 @@ fun CheckinRoute(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             secondaryLabel = stringResource(R.string.checkin_edit_form),
             onSecondaryAction = viewModel::dismissError,
+          )
+        }
+      state.optionsError ->
+        TonalBackground(modifier = Modifier.fillMaxSize()) {
+          ErrorState(
+            title = stringResource(R.string.checkin_options_error_title),
+            body = stringResource(R.string.checkin_options_error_body),
+            onRetry = viewModel::retryOptions,
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
           )
         }
       else ->

@@ -85,19 +85,50 @@ class PlaceDefaultsTest {
     assertEquals(emptySet(), lastCarriedAt(workouts, null))
   }
 
+  @Test
+  fun `pre generated workouts contribute their place column`() {
+    val options =
+      CheckinOptions(
+        places = places,
+        workouts =
+          listOf(
+            record(
+              "implicit",
+              "2026-12-13T10:00:00Z",
+              null,
+              columnPlaceId = "home",
+              omitCheckin = true,
+            ),
+          ),
+      )
+    assertEquals("home", defaultPlaceId(options, monday, zone))
+  }
+
+  @Test
+  fun `carried items use the place column when the checkin has no place`() {
+    val bands = EquipmentRef.BuiltIn(Equipment.Band)
+    val workouts =
+      listOf(
+        record("implicit", "2026-12-13T10:00:00Z", null, setOf(bands), columnPlaceId = "park"),
+      )
+    assertEquals(setOf(bands), lastCarriedAt(workouts, "park"))
+  }
+
   private fun record(
     id: String,
     at: String,
     placeId: String?,
     carried: Set<EquipmentRef> = emptySet(),
     completed: Boolean = false,
+    columnPlaceId: String? = null,
+    omitCheckin: Boolean = false,
   ): WorkoutRecord {
     val instant = Instant.parse(at)
     return WorkoutRecord(
       id = id,
       createdAt = instant,
       status = if (completed) WorkoutStatus.Completed else WorkoutStatus.Generated,
-      checkin = Checkin(60, null, emptyList(), null, placeId, carried),
+      checkin = if (omitCheckin) null else Checkin(60, null, emptyList(), null, placeId, carried),
       plan = samplePlan("Synthetic session"),
       promptVersion = 1,
       edits = emptyList(),
@@ -105,6 +136,7 @@ class PlaceDefaultsTest {
       metconResults = emptyList(),
       feedback = if (completed) Feedback(5, null, emptyMap()) else null,
       completedAt = if (completed) instant else null,
+      placeId = columnPlaceId ?: placeId,
     )
   }
 }

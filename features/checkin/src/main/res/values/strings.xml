@@ -4,6 +4,8 @@
   <string name="checkin_place_label">Where?</string>
   <string name="checkin_default_gym_name">Gym</string>
   <string name="checkin_carried_label">What to bring?</string>
+  <string name="checkin_options_error_title">Could not load places</string>
+  <string name="checkin_options_error_body">Places and equipment are unavailable right now.</string>
   <string name="checkin_time_label">How much time?</string>
   <string name="checkin_energy_label">Energy today</string>
   <string name="checkin_sore_label">Anything sore?</string>

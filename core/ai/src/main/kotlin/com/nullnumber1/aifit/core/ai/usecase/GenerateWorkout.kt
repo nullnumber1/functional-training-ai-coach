@@ -83,6 +83,7 @@ class GenerateWorkout(
         clock,
         zone,
         checkin,
+        place,
       )
     return when {
       setup == null -> GenerationOutcome.NotConfigured

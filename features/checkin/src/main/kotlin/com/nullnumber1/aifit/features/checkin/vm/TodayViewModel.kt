@@ -149,12 +149,7 @@ class TodayViewModel(
    * absent check-in: the request keeps its implicit duration and the saved workout still records
    * the place. No portable items are carried.
    */
-  fun generateWithoutCheckin() = launchRequest {
-    val options = generator.checkinOptions()
-    val placeId = defaultPlaceId(options, clock.now(), zone)
-    val place = options.places.firstOrNull { it.id == placeId }
-    generate(null, place)
-  }
+  fun generateWithoutCheckin() = launchRequest { generate(null, resolvePlace = true) }
 
   /** Repeat the last generation attempt. */
   fun retry() {
@@ -194,7 +189,19 @@ class TodayViewModel(
     generationJob = viewModelScope.launch { request() }
   }
 
-  private suspend fun generate(checkin: Checkin?, place: Place? = null) {
+  /** A failed options read is a generation failure, so retry() repeats the whole request. */
+  private suspend fun resolvedPlace(place: Place?, resolvePlace: Boolean): Place? {
+    if (!resolvePlace) return place
+    val options = generator.checkinOptions()
+    val placeId = defaultPlaceId(options, clock.now(), zone)
+    return options.places.firstOrNull { it.id == placeId }
+  }
+
+  private suspend fun generate(
+    checkin: Checkin?,
+    place: Place? = null,
+    resolvePlace: Boolean = false,
+  ) {
     if (generation.value.generating) return
     generation.value =
       GenerationState(
@@ -223,6 +230,7 @@ class TodayViewModel(
     captionJob = caption
     try {
       val outcome = runCatching {
+        val targetPlace = resolvedPlace(place, resolvePlace)
         generator.generate(
           checkin,
           onProgress = { update ->
@@ -230,7 +238,7 @@ class TodayViewModel(
               if (current.generating) current.copy(progress = update) else current
             }
           },
-          place = place,
+          place = targetPlace,
         )
       }
         .getOrElse { failure ->

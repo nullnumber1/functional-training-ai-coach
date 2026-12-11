@@ -86,18 +86,28 @@ class CheckinPlaceCarriedTest {
     }
 
   @Test
-  fun `failed options read keeps the draft usable`() =
+  fun `failed options read shows an error and retry reloads options`() =
     runTest(dispatcher) {
-      val generator =
-        optionsGenerator().apply { optionsFailure = java.io.IOException("synthetic read failure") }
+      val generator = optionsGenerator().apply { failOptionsOnce = true }
       val viewModel = CheckinViewModel(generator)
       advanceUntilIdle()
-      assertEquals(emptyList(), viewModel.state.value.form.places)
+      assertTrue(viewModel.state.value.optionsError)
+      assertTrue(viewModel.state.value.form.optionsFailed)
 
       viewModel.onEvent(CheckinReducer.Event.MinutesSelected(40))
       viewModel.generate()
       advanceUntilIdle()
-      assertEquals(40, generator.calls.single()?.minutes)
+      assertTrue(generator.calls.isEmpty())
+
+      viewModel.retryOptions()
+      advanceUntilIdle()
+      assertFalse(viewModel.state.value.optionsError)
+      assertFalse(viewModel.state.value.form.optionsFailed)
+      assertEquals("home", viewModel.state.value.form.selectedPlaceId)
+
+      viewModel.generate()
+      advanceUntilIdle()
+      assertEquals(1, generator.calls.size)
     }
 
   private fun optionsGenerator(): FakeGenerator =

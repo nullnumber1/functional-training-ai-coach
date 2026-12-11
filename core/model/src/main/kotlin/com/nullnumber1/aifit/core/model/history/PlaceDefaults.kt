@@ -25,7 +25,7 @@ fun defaultPlaceId(options: CheckinOptions, now: Instant, zone: ZoneId): String?
   return options.workouts
     .asSequence()
     .mapNotNull { record ->
-      val id = record.checkin?.placeId
+      val id = record.effectivePlaceId()
       if (id != null && id in configured) record.createdAt to id else null
     }
     .maxByOrNull { it.first }
@@ -41,14 +41,17 @@ private fun completedOnWeekday(
   record.completedAt
     ?.takeIf { record.status == WorkoutStatus.Completed }
     ?.takeIf { it.toJavaInstant().atZone(zone).toLocalDate().dayOfWeek == weekday }
-    ?.let { at -> record.checkin?.placeId?.takeIf { it in configured }?.let { at to it } }
+    ?.let { at -> record.effectivePlaceId()?.takeIf { it in configured }?.let { at to it } }
+
+/** The place column is authoritative; older records only carry it inside the check-in. */
+private fun WorkoutRecord.effectivePlaceId(): String? = placeId ?: checkin?.placeId
 
 /** Portable items carried to [placeId] the last time the owner trained there (F3). */
 fun lastCarriedAt(workouts: List<WorkoutRecord>, placeId: String?): Set<EquipmentRef> {
   if (placeId == null) return emptySet()
   return workouts
     .asSequence()
-    .filter { it.checkin?.placeId == placeId }
+    .filter { it.effectivePlaceId() == placeId }
     .maxByOrNull { it.createdAt }
     ?.checkin
     ?.carried ?: emptySet()

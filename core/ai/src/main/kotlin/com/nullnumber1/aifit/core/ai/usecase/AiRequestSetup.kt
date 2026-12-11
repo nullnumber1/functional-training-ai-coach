@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.WorkoutValidator
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
@@ -46,6 +47,7 @@ internal suspend fun assembleAiRequest(
   clock: Clock,
   zone: ZoneId,
   checkin: Checkin?,
+  place: Place? = null,
 ): AiRequestSetup? {
   val ai = settings.ai.first()
   val key = settings.apiKey()?.takeIf { it.isNotBlank() }
@@ -78,7 +80,12 @@ internal suspend fun assembleAiRequest(
         journal = journal.latest()?.text,
         zone = zone,
         tokenBudget =
-          GenerationMessages.contextBudget(ai.tokenBudget, checkin, schemaDialectFor(ai.baseUrl)),
+          GenerationMessages.contextBudget(
+            ai.tokenBudget,
+            checkin,
+            schemaDialectFor(ai.baseUrl),
+            place,
+          ),
         usedExerciseIds = usedExerciseIds,
       ),
     )

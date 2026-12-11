@@ -107,6 +107,25 @@ class RoomWorkoutRepositoryInsertTest {
     assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
   }
 
+  @Test
+  fun `an implicit place survives an export import round trip`() = runTest {
+    val id =
+      repo.createGenerated(
+        plan("implicit"),
+        null,
+        1,
+        Instant.parse("2026-12-14T10:00:00Z"),
+        placeId = "home",
+      )
+    val exported = repo.all()
+
+    repo.replaceAll(exported)
+
+    assertEquals("home", repo.get(id)!!.placeId)
+    assertNull(repo.get(id)!!.checkin)
+    assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
+  }
+
   private fun plan(title: String) =
     WorkoutPlan(
       title = title,

@@ -24,6 +24,9 @@ object CheckinReducer {
 
     data class NoteChanged(val note: String) : Event
 
+    /** The options read failed: the screen shows a retry and generation stays disabled. */
+    data object OptionsFailed : Event
+
     /** One read of places, portable items and the history behind their defaults (F3). */
     data class OptionsLoaded(
       val places: List<Place>,
@@ -50,6 +53,7 @@ object CheckinReducer {
       is Event.EnergySelected -> energySelected(state, event.energy)
       is Event.AreaToggled -> areaToggled(state, event.area)
       is Event.NoteChanged -> state.copy(note = event.note.limitFreeText())
+      Event.OptionsFailed -> state.copy(optionsFailed = true)
       is Event.OptionsLoaded -> optionsLoaded(state, event)
       is Event.PlaceSelected -> placeSelected(state, event.placeId)
       is Event.CarriedToggled -> carriedToggled(state, event.item)
@@ -88,6 +92,7 @@ object CheckinReducer {
         customNames = event.customNames,
         lastCarried = event.lastCarried,
         selectedPlaceId = placeId,
+        optionsFailed = false,
       )
     val carried =
       if (restored == null) {

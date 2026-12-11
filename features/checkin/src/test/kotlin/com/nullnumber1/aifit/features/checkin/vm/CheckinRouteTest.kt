@@ -67,6 +67,23 @@ class CheckinRouteTest {
   }
 
   @Test
+  fun `failed options read shows a retry banner and retry restores place chips`() {
+    val generator =
+      FakeGenerator(GenerationOutcome.Generated("w1")).apply {
+        failOptionsOnce = true
+        options = CheckinOptions(places = listOf(Place("home", "Home", PlaceType.Home)))
+      }
+    val viewModel = CheckinViewModel(generator)
+    render(viewModel)
+
+    compose.onNodeWithText(label(R.string.checkin_options_error_title)).assertIsDisplayed()
+    compose.onNodeWithText(label(CoreR.string.error_state_retry)).performClick()
+    drain()
+
+    compose.onNodeWithText("Home").assertIsDisplayed()
+  }
+
+  @Test
   fun `switching place and ticking carried items reaches the generated checkin`() {
     val bands = EquipmentRef.BuiltIn(Equipment.Band)
     val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)

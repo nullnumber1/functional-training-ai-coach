@@ -156,9 +156,14 @@ internal class FakeGenerator(vararg results: GenerationOutcome) : WorkoutGenerat
   private val queued = ArrayDeque(results.toList())
   var options: CheckinOptions = CheckinOptions()
   var optionsFailure: Throwable? = null
+  var failOptionsOnce = false
 
   override suspend fun checkinOptions(): CheckinOptions {
     optionsFailure?.let { throw it }
+    if (failOptionsOnce) {
+      failOptionsOnce = false
+      throw java.io.IOException("synthetic read failure")
+    }
     return options
   }
 

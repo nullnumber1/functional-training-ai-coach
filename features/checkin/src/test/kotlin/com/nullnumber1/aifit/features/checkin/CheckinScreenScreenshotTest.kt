@@ -109,11 +109,25 @@ class CheckinScreenScreenshotTest {
   fun dictationIdle() =
     capture(ThemeMode.Light, filled = true, "checkin_dictation_idle", DictationButtonState.Idle)
 
-  @Test fun placesAndCarriedLight() = capturePlaces("checkin_places_light")
+  @Test
+  fun placesAndCarriedLight() =
+    capturePlaces(ThemeSettings(mode = ThemeMode.Light), "checkin_places_light")
+
+  @Test
+  fun placesAndCarriedDark() =
+    capturePlaces(ThemeSettings(mode = ThemeMode.Dark), "checkin_places_dark")
+
+  @Test
+  fun placesAndCarriedPureBlack() =
+    capturePlaces(
+      ThemeSettings(mode = ThemeMode.Dark, pureBlack = true),
+      "checkin_places_pure_black",
+    )
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun placesAndCarriedRussian() = capturePlaces("checkin_places_ru_font_1")
+  fun placesAndCarriedRussian() =
+    capturePlaces(ThemeSettings(mode = ThemeMode.Light), "checkin_places_ru_font_1")
 
   private fun label(id: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id)
@@ -132,10 +146,10 @@ class CheckinScreenScreenshotTest {
     )
   }
 
-  private fun capturePlaces(name: String) {
+  private fun capturePlaces(settings: ThemeSettings, name: String) {
     val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(settings) {
         CheckinScreen(
           state =
             CheckinUiState(
