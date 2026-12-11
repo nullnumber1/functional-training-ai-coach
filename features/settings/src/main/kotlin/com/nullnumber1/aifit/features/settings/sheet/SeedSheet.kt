@@ -109,7 +109,7 @@ internal fun SeedSheetContent(
   // The host is a sibling below the body: a snackbar takes its own height and lifts the Save
   // button instead of covering it. Empty hosts measure to zero.
   Column(Modifier.fillMaxWidth()) {
-    Column(Modifier.weight(1f).fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
       SheetBody(stringResource(R.string.settings_sheet_seed_title)) {
         OutlinedTextField(
           value = value,

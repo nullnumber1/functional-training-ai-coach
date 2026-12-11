@@ -25,9 +25,9 @@ internal fun SheetSnackbarHost(
     content()
   } else {
     // The host is a sibling below the sheet body: a snackbar takes its own height and lifts the
-    // bottom action instead of covering it.
+    // bottom action instead of covering it. The body keeps its wrap-content size.
     Column(Modifier.fillMaxWidth()) {
-      Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+      Box(Modifier.fillMaxWidth()) { content() }
       SnackbarHost(
         hostState = snackbarHostState,
         modifier =

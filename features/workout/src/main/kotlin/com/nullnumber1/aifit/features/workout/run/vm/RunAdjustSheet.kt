@@ -79,13 +79,12 @@ internal fun RunAdjustSheetContent(
   snackbarHostState: SnackbarHostState,
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
-  // The host is a sibling below the scrollable body: a snackbar takes its own height instead of
-  // covering the bottom of the sheet. Empty hosts measure to zero.
+  // The host is a sibling below the body: a snackbar takes its own height instead of covering the
+  // bottom of the sheet. The body keeps its wrap-content size so a compact sheet stays compact.
   Column(Modifier.fillMaxWidth()) {
     Column(
       modifier =
-        Modifier.weight(1f)
-          .fillMaxWidth()
+        Modifier.fillMaxWidth()
           .imePadding()
           .verticalScroll(rememberScrollState())
           .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),

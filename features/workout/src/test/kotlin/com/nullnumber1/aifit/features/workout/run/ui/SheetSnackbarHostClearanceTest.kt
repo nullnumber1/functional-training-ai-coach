@@ -103,6 +103,7 @@ class SheetSnackbarHostClearanceTest {
       if (snackbar.bottom <= action.top) action.top - snackbar.bottom
       else snackbar.top - action.bottom
     assertTrue("snackbar is closer than the spacing gap: $gap", gap >= minGap)
+    assertTrue("snackbar is not adjacent to the action: $gap", gap <= AppTheme.spacing.section)
   }
 
   private companion object {
