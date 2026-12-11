@@ -165,6 +165,24 @@ class WorkoutRecordTest {
   }
 
   @Test
+  fun `place id uses a snake case key and survives a round trip`() {
+    val withPlace = record().copy(placeId = "park")
+    val encoded = Json.parseToJsonElement(json.encodeToString(withPlace)).jsonObject
+
+    assertEquals("park", encoded.getValue("place_id").jsonPrimitive.content)
+    assertEquals(withPlace, json.decodeFromString<WorkoutRecord>(encoded.toString()))
+    assertNull(json.decodeFromString<WorkoutRecord>(json.encodeToString(record())).placeId)
+  }
+
+  @Test
+  fun `older records without a place id decode to null`() {
+    val legacy =
+      JsonObject(Json.parseToJsonElement(json.encodeToString(record())).jsonObject - "place_id")
+
+    assertNull(json.decodeFromString<WorkoutRecord>(legacy.toString()).placeId)
+  }
+
+  @Test
   fun `measured duration rounds to minutes with a floor of one`() {
     val started = record().copy(startedAt = Instant.parse("2026-12-05T09:00:00Z"))
 

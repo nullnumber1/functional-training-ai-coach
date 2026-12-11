@@ -33,6 +33,8 @@ data class WorkoutRecord(
   @SerialName("completed_blocks") val completedBlocks: Set<Int> = emptySet(),
   /** Wall-clock start of the session, stamped once when it goes in progress. Absent in old data. */
   @SerialName("started_at") val startedAt: Instant? = null,
+  /** Place of the session (F17). Absent in records written before places were added. */
+  @SerialName("place_id") val placeId: String? = null,
 ) {
   init {
     require(completedBlocks.all { it >= 0 }) {
