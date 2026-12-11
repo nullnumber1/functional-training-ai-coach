@@ -93,12 +93,14 @@ class RunToolbarLayoutTest {
 
   private fun checkGaps() {
     render()
+    // Button bounds, not text bounds: padding inside a button must not hide overlapping controls.
     val bounds =
-      mutableListOf(compose.onNodeWithTag(RUN_START_PAUSE_TAG).fetchSemanticsNode().boundsInRoot)
-    secondaryLabels().forEach { text ->
-      val nodes = compose.onAllNodesWithText(text).fetchSemanticsNodes()
-      if (nodes.isNotEmpty()) bounds += nodes.first().boundsInRoot
-    }
+      compose
+        .onAllNodesWithTag(RUN_TOOLBAR_ACTION_TAG)
+        .fetchSemanticsNodes()
+        .map { it.boundsInRoot }
+        .toMutableList()
+    bounds += compose.onNodeWithTag(RUN_START_PAUSE_TAG).fetchSemanticsNode().boundsInRoot
     assertTrue(bounds.size >= 2, "fewer than two adjacent run controls")
     bounds.sortBy { it.left }
     val minGap = with(compose.density) { AppTheme.spacing.xs.toPx() }
@@ -138,17 +140,22 @@ class RunToolbarLayoutTest {
   private fun checkFinishWorkoutOnBar() {
     render { lastBlockWithRounds() }
     val text = label(R.string.run_finish_workout)
-    val node = compose.onNodeWithText(text)
-    val bounds = node.fetchSemanticsNode().boundsInRoot
+    val button = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+    val textNode = compose.onNodeWithText(text, useUnmergedTree = true)
+    val textBounds = textNode.fetchSemanticsNode().boundsInRoot
     val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-    assertTrue(bounds.left >= root.left && bounds.right <= root.right, "$text is off screen")
-    val layout = textLayout(node)
+    assertTrue(button.left >= root.left && button.right <= root.right, "$text is off screen")
+    assertTrue(
+      textBounds.left >= button.left - 1f && textBounds.right <= button.right + 1f,
+      "$text is wider than its button",
+    )
+    assertTrue(
+      textBounds.top >= button.top - 1f && textBounds.bottom <= button.bottom + 1f,
+      "$text is taller than its button",
+    )
+    val layout = textLayout(textNode)
     assertEquals(text, layout.layoutInput.text.toString())
     assertTrue(layout.lineCount <= 2, "$text takes ${layout.lineCount} lines")
-    assertTrue(
-      layout.size.height <= layout.layoutInput.constraints.maxHeight,
-      "$text is cut vertically",
-    )
   }
 
   private fun assertUnclipped(text: String) {

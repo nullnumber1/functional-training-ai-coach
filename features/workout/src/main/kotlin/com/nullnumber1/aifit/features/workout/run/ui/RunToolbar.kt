@@ -59,13 +59,16 @@ internal const val RUN_TOOLBAR_OVERFLOW_TAG = "run_toolbar_overflow"
 /** Test hook: locates the toolbar overflow menu items after opening the menu. */
 internal const val RUN_TOOLBAR_OVERFLOW_ITEM_TAG = "run_toolbar_overflow_item"
 
-/** Lower value means the action is moved to the overflow menu earlier. */
-private const val PRIORITY_EARLY_FINISH = 0
-private const val PRIORITY_NEXT_BLOCK = 1
-private const val PRIORITY_ADD_ROUND = 2
-private const val PRIORITY_FINISH_WORKOUT = 3
+/** Test hook: locates each action button in the toolbar. */
+internal const val RUN_TOOLBAR_ACTION_TAG = "run_toolbar_action"
 
-private data class RunAction(
+/** Lower value means the action is moved to the overflow menu earlier. */
+internal const val PRIORITY_EARLY_FINISH = 0
+internal const val PRIORITY_NEXT_BLOCK = 1
+internal const val PRIORITY_ADD_ROUND = 2
+internal const val PRIORITY_FINISH_WORKOUT = 3
+
+internal data class RunAction(
   val label: String,
   val onClick: () -> Unit,
   val keepPriority: Int,
@@ -175,14 +178,14 @@ private fun actionWidths(actions: List<RunAction>, density: Density): List<Dp> {
   }
 }
 
-private data class ActionSplit(val visible: List<RunAction>, val hidden: List<RunAction>)
+internal data class ActionSplit(val visible: List<RunAction>, val hidden: List<RunAction>)
 
 /**
  * Keeps the highest-priority actions on the bar: finishing the workout is never hidden, the early
  * finish goes first, and adding a round is preferred to the next block. Visible buttons keep the
  * original order; menu items are ordered by how early they are moved out.
  */
-private fun splitActions(actions: List<RunAction>, widths: List<Dp>, available: Dp): ActionSplit {
+internal fun splitActions(actions: List<RunAction>, widths: List<Dp>, available: Dp): ActionSplit {
   val allWidth =
     widths.fold(0.dp) { total, width -> total + width } +
       AppTheme.spacing.xs * (widths.size - 1).coerceAtLeast(0)
@@ -301,7 +304,7 @@ private fun ToolbarAction(action: RunAction) {
   FilledTonalButton(
     onClick = action.onClick,
     contentPadding = PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
-    modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+    modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(RUN_TOOLBAR_ACTION_TAG),
   ) {
     Text(
       text = action.label,
