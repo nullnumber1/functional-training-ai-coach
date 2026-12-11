@@ -40,6 +40,16 @@ class HistoryViewSwitchScreenshotTest {
   fun largeFontLight() =
     capture(ThemeMode.Light, HistoryView.Workouts, 12, "history_view_switch_large_font_light")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLight() =
+    capture(ThemeMode.Light, HistoryView.Workouts, 12, "history_view_switch_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianDoubleFontLight() =
+    capture(ThemeMode.Light, HistoryView.Workouts, 12, "history_view_switch_ru_large_font_light")
+
   private fun capture(mode: ThemeMode, selected: HistoryView, count: Int?, name: String) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
