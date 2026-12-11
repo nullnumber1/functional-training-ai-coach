@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -123,7 +122,10 @@ fun FilterSheetContent(
       stringResource(R.string.catalog_filter_patterns),
       style = MaterialTheme.typography.titleMedium,
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
       MovementPattern.entries.forEach { pattern ->
         option(
           stringResource(pattern.labelRes()),
@@ -138,7 +140,10 @@ fun FilterSheetContent(
       stringResource(R.string.catalog_filter_equipment),
       style = MaterialTheme.typography.titleMedium,
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
       Equipment.entries.forEach { item ->
         option(
           stringResource(item.labelRes()),
@@ -151,7 +156,7 @@ fun FilterSheetContent(
     }
     Button(
       onClick = onClear,
-      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
       Text(
