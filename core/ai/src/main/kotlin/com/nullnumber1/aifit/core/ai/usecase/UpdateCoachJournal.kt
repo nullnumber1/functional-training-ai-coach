@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.ai.structured.extractJsonObject
 import com.nullnumber1.aifit.core.ai.structured.isSchemaUnsupported
 import com.nullnumber1.aifit.core.ai.structured.withSchemaInPrompt
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalEntry
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
@@ -68,6 +69,7 @@ class UpdateCoachJournal(
   private val workouts: WorkoutRepository,
   private val journal: CoachJournalRepository,
   private val catalog: CatalogRepository,
+  private val equipmentPool: EquipmentPoolRepository,
   private val clients: ChatClientProvider,
   private val clock: Clock,
   private val zone: ZoneId,
@@ -104,12 +106,13 @@ class UpdateCoachJournal(
     val now = clock.instant()
     val today = now.atZone(zone).toLocalDate()
     val placeNames = workouts.observePlaceNames().first()
+    val customNames = equipmentPool.custom().associate { it.id to it.name }
     val summary =
       HistorySummaryCalculator.calculate(completed, patternsById, zone, today, placeNames)
     val summaryText = HistorySummaryRenderer.render(summary)
     val digests =
       completed.take(newCount).asReversed().map {
-        WorkoutDigestRenderer.render(it, zone, placeNames)
+        WorkoutDigestRenderer.render(it, zone, placeNames, customNames)
       }
     val batches = partition(summaryText, digests, ai.tokenBudget)
     val client = clients.get(AiConfig(ai.baseUrl, ai.model, key))

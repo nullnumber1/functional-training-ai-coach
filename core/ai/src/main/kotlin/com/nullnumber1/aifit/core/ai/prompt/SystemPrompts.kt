@@ -172,6 +172,6 @@ private val VERSION_5_TEXT =
   - On an edit, the first rationale line says what changed and why any other block was rebuilt.
 
   Running:
-  - When the place has a running route, a run may go before, between or after the blocks: a run to the park, work there, a run back. Keep the run inside this one session and the same place.
+  - When the place has a running route, a run may go before, between or after the blocks: a run to the park, work there, a run back. Keep the run inside this one session and use the listed place equipment for the strength and metcon blocks.
   """
     .trimIndent()

@@ -104,11 +104,12 @@ object AiBindings {
     workouts: WorkoutRepository,
     journal: CoachJournalRepository,
     catalog: CatalogRepository,
+    equipmentPool: EquipmentPoolRepository,
     clients: ChatClientProvider,
     clock: Clock,
     zone: ZoneId,
   ): CoachJournalUpdater =
-    UpdateCoachJournal(settings, workouts, journal, catalog, clients, clock, zone)
+    UpdateCoachJournal(settings, workouts, journal, catalog, equipmentPool, clients, clock, zone)
 
   @Provides fun connectionChecker(): ConnectionChecker = CheckConnection()
 }

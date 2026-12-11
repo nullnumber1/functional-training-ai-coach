@@ -60,7 +60,8 @@ object ContextBuilder {
     val includedIds = mutableListOf<String>()
     if (fitsWithoutWorkouts) {
       for (record in input.recentWorkouts) {
-        val digest = WorkoutDigestRenderer.render(record, input.zone, input.placeNames)
+        val digest =
+          WorkoutDigestRenderer.render(record, input.zone, input.placeNames, input.customNames)
         val candidate = (digests + digest).joinToString("\n")
         if (TokenEstimator.estimate(prefix + candidate) > input.tokenBudget) break
         digests += digest

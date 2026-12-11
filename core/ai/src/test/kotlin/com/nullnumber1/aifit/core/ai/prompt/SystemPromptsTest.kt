@@ -21,7 +21,7 @@ private const val VERSION_4_SHA256 =
   "05b6da53e28f111b20840a793c10bde5ebae9f74dfb67d0c76d4972f5a592f5d"
 
 private const val VERSION_5_SHA256 =
-  "1ee604efd5cbe999bdc1d33547611693506874d60fc8ecda790b37af7637af92"
+  "73b75430333524ff4406f3b97ef5fd3404f7bd5121e14bd5a7a73d3e91841cdc"
 
 private const val ONE_M_RULE = "Use at most one M movement per metcon"
 private const val COMPLEMENTARY_PAIRS_RULE = "Pair complementary patterns"
@@ -263,6 +263,8 @@ class SystemPromptsTest {
     assertTrue("Balance load across the week using the places and the runs in the history" in text)
     assertTrue("run to the park, work there, a run back" in text)
     assertTrue("before, between or after the blocks" in text)
+    assertTrue("and the same place" !in text)
+    assertTrue("use the listed place equipment for the strength and metcon blocks" in text)
   }
 
   @Test

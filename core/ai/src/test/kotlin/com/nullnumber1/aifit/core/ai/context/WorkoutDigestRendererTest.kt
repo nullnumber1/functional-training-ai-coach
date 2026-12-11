@@ -1,5 +1,7 @@
 package com.nullnumber1.aifit.core.ai.context
 
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
@@ -66,6 +68,48 @@ class WorkoutDigestRendererTest {
         .jsonObject
 
     assertFalse(json.containsKey("duration_min"))
+  }
+
+  @Test
+  fun `digest checkin omits the raw place id and names carried items`() {
+    val record =
+      record("w6", "2026-12-05T23:30:00Z")
+        .copy(
+          placeId = "home",
+          checkin =
+            Checkin(
+              40,
+              3,
+              listOf(BodyArea.Knees),
+              "synthetic note",
+              placeId = "home",
+              carried =
+                setOf(
+                  EquipmentRef.BuiltIn(Equipment.PullUpBar),
+                  EquipmentRef.Custom("portable_ring"),
+                  EquipmentRef.Custom("gone"),
+                ),
+            ),
+        )
+
+    val line =
+      WorkoutDigestRenderer.render(
+        record,
+        testZone,
+        mapOf("home" to "Home"),
+        mapOf("portable_ring" to "Portable rings"),
+      )
+    val json = Json.parseToJsonElement(line).jsonObject
+
+    assertEquals("Home", json.text("place"))
+    assertFalse("place_id" in line)
+    assertFalse("\"home\"" in line)
+    assertFalse("portable_ring" in line)
+    assertFalse("gone" in line)
+    assertEquals(
+      listOf("Portable rings", "Pull Up Bar"),
+      json.obj("checkin").array("carried").map { it.jsonPrimitive.content },
+    )
   }
 
   @Test

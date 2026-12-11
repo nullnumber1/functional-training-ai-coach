@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 class ContextBuilderTest {
@@ -277,7 +278,20 @@ class ContextBuilderTest {
       record("by_checkin", "2026-12-04T23:30:00Z")
         .copy(
           placeId = null,
-          checkin = Checkin(40, null, emptyList(), null, placeId = "home"),
+          checkin =
+            Checkin(
+              40,
+              null,
+              emptyList(),
+              null,
+              placeId = "home",
+              carried =
+                setOf(
+                  EquipmentRef.BuiltIn(Equipment.PullUpBar),
+                  EquipmentRef.Custom("portable_ring"),
+                  EquipmentRef.Custom("unknown_id"),
+                ),
+            ),
         )
     val unknown = record("unknown", "2026-12-03T23:30:00Z").copy(placeId = "deleted")
     val names = mapOf("gym" to "Main gym", "home" to "Home")
@@ -286,15 +300,27 @@ class ContextBuilderTest {
         input(
           workouts = listOf(byPlace, byCheckin, unknown),
           placeNames = names,
+          customNames = mapOf("portable_ring" to "Portable rings"),
           budget = Int.MAX_VALUE,
         ),
       )
 
-    val lines = context.sections.last().body.lines().map { Json.parseToJsonElement(it).jsonObject }
+    val body = context.sections.last().body
+    val lines = body.lines().map { Json.parseToJsonElement(it).jsonObject }
     assertEquals("Main gym", lines[0]["place"]?.toString()?.trim('"'))
     assertEquals("Home", lines[1]["place"]?.toString()?.trim('"'))
     assertFalse("place" in lines[2], "A deleted place id must not leak into the digest")
-    assertFalse("deleted" in lines[2].toString())
-    assertTrue(names.keys.none { it in lines[2].toString() })
+    lines.forEach { line ->
+      assertFalse("place_id" in line, line.toString())
+      listOf("gym", "home", "deleted", "portable_ring", "unknown_id").forEach { id ->
+        assertFalse("\"$id\"" in line.toString(), "$id leaked into $line")
+      }
+    }
+    val checkin = lines[1]["checkin"]!!.jsonObject
+    assertFalse("place_id" in checkin, checkin.toString())
+    assertEquals(
+      listOf("Portable rings", "Pull Up Bar"),
+      checkin["carried"]!!.jsonArray.map { it.toString().trim('"') },
+    )
   }
 }
