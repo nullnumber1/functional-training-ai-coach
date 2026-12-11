@@ -10,6 +10,23 @@ import org.junit.Test
  */
 class RunToolbarOverflowSelectionTest {
   @Test
+  fun `overflow reserve applies only once an action is hidden`() {
+    val all = ROUND_WIDTH + AppTheme.spacing.xs + FINISH_WIDTH + AppTheme.spacing.xs + NEXT_WIDTH
+    val fits = splitActions(timedMiddle(), listOf(ROUND_WIDTH, FINISH_WIDTH, NEXT_WIDTH), all, all)
+    assertEquals(listOf(ADD_ROUND, FINISH, NEXT_BLOCK), labels(fits.visible))
+    val reserve = NEXT_WIDTH
+    val squeezed =
+      splitActions(
+        timedMiddle(),
+        listOf(ROUND_WIDTH, FINISH_WIDTH, NEXT_WIDTH),
+        ROUND_WIDTH + AppTheme.spacing.xs + NEXT_WIDTH,
+        reserve,
+      )
+    assertEquals(listOf(ADD_ROUND), labels(squeezed.visible))
+    assertEquals(listOf(FINISH, NEXT_BLOCK), labels(squeezed.hidden))
+  }
+
+  @Test
   fun `strength middle block with one overflowing action keeps next block`() {
     val split =
       splitActions(

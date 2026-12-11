@@ -91,6 +91,75 @@ class RunToolbarLayoutTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en narrow large overflow button keeps its touch target`() = checkOverflowTarget {
+    largestActions()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en narrow large last block overflow button keeps its touch target`() = checkOverflowTarget {
+    lastBlockWithRounds()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en large overflow button keeps its touch target`() = checkOverflowTarget { largestActions() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en large last block overflow button keeps its touch target`() = checkOverflowTarget {
+    lastBlockWithRounds()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru narrow large overflow button keeps its touch target`() = checkOverflowTarget {
+    largestActions()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru narrow large last block overflow button keeps its touch target`() = checkOverflowTarget {
+    lastBlockWithRounds()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru large overflow button keeps its touch target`() = checkOverflowTarget { largestActions() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru large last block overflow button keeps its touch target`() = checkOverflowTarget {
+    lastBlockWithRounds()
+  }
+
+  /** Whenever an action is in the menu, the menu button keeps a full target inside the toolbar. */
+  private fun checkOverflowTarget(state: () -> RunUiState) {
+    render(state)
+    val buttons = compose.onAllNodesWithTag(RUN_TOOLBAR_OVERFLOW_TAG).fetchSemanticsNodes()
+    if (buttons.isEmpty()) return
+    val button = buttons.single().boundsInRoot
+    val toolbar = compose.onNodeWithTag(RUN_TOOLBAR_SURFACE_TAG).fetchSemanticsNode().boundsInRoot
+    val target = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }
+    assertTrue(button.width >= target - 1f, "overflow button is ${button.width} px wide")
+    assertTrue(button.height >= target - 1f, "overflow button is ${button.height} px tall")
+    assertTrue(
+      button.left >= toolbar.left - 1f &&
+        button.right <= toolbar.right + 1f &&
+        button.top >= toolbar.top - 1f &&
+        button.bottom <= toolbar.bottom + 1f,
+      "overflow button $button is outside the toolbar $toolbar",
+    )
+    compose.onAllNodesWithTag(RUN_TOOLBAR_ACTION_TAG).fetchSemanticsNodes().forEach {
+      assertTrue(
+        it.boundsInRoot.right <= button.left + 1f || it.boundsInRoot.left >= button.right - 1f,
+        "an action overlaps the overflow button",
+      )
+    }
+  }
+
   private fun checkGaps() {
     render()
     // Button bounds, not text bounds: padding inside a button must not hide overlapping controls.

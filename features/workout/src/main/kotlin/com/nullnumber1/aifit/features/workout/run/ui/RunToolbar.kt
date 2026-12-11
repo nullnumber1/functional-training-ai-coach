@@ -56,6 +56,9 @@ internal const val RUN_START_PAUSE_TAG = "run_start_pause"
 /** Test hook: locates the toolbar overflow control at narrow widths and large fonts. */
 internal const val RUN_TOOLBAR_OVERFLOW_TAG = "run_toolbar_overflow"
 
+/** Test tag of the floating toolbar surface. */
+internal const val RUN_TOOLBAR_SURFACE_TAG = "run_toolbar_surface"
+
 /** Test hook: locates the toolbar overflow menu items after opening the menu. */
 internal const val RUN_TOOLBAR_OVERFLOW_ITEM_TAG = "run_toolbar_overflow_item"
 
@@ -102,9 +105,16 @@ fun RunToolbar(
       innerToolbarWidth(maxWidth, density, LocalLayoutDirection.current) -
         if (state.timerAvailable) AppTheme.sizes.touchTarget + AppTheme.spacing.xs else 0.dp
     val widths = actionWidths(actions, density)
-    val split = splitActions(actions, widths, innerWidth)
+    val split =
+      splitActions(
+        actions,
+        widths,
+        innerWidth,
+        overflowReserve = AppTheme.sizes.touchTarget + AppTheme.spacing.xs,
+      )
     HorizontalFloatingToolbar(
       expanded = true,
+      modifier = Modifier.testTag(RUN_TOOLBAR_SURFACE_TAG),
       colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
     ) {
       RunToolbarControls(
@@ -149,15 +159,13 @@ private fun runActions(
   )
 }
 
-/** Space left for secondary actions after the toolbar padding and its balanced target padding. */
+/** Space left for secondary actions after the toolbar content padding. */
 private fun innerToolbarWidth(maxWidth: Dp, density: Density, direction: LayoutDirection): Dp {
   val padding = FloatingToolbarDefaults.ContentPadding
   return maxWidth -
     with(density) {
       padding.calculateStartPadding(direction) + padding.calculateEndPadding(direction)
-    } -
-    // The toolbar balances interactive targets with extra padding around its content.
-    AppTheme.spacing.m * 2
+    }
 }
 
 /** Width each action needs: the button's label plus its content padding and a safety gap. */
@@ -182,28 +190,35 @@ internal data class ActionSplit(val visible: List<RunAction>, val hidden: List<R
 
 /**
  * Keeps the highest-priority actions on the bar: finishing the workout is never hidden, the early
- * finish goes first, and adding a round is preferred to the next block. Visible buttons keep the
- * original order; menu items are ordered by how early they are moved out.
+ * finish goes first, and adding a round is preferred to the next block. Once anything is hidden,
+ * [overflowReserve] is taken from [available] so the menu button keeps its full touch target.
+ * Visible buttons keep the original order; menu items are ordered by how early they are moved out.
  */
-internal fun splitActions(actions: List<RunAction>, widths: List<Dp>, available: Dp): ActionSplit {
+internal fun splitActions(
+  actions: List<RunAction>,
+  widths: List<Dp>,
+  available: Dp,
+  overflowReserve: Dp = 0.dp,
+): ActionSplit {
   val allWidth =
     widths.fold(0.dp) { total, width -> total + width } +
       AppTheme.spacing.xs * (widths.size - 1).coerceAtLeast(0)
-  val allFit = allWidth <= available
+  if (allWidth <= available) return ActionSplit(visible = actions, hidden = emptyList())
+  val budget = (available - overflowReserve).coerceAtLeast(0.dp)
   var used = 0.dp
   val chosen = mutableListOf<Int>()
-  actions.indices
-    .filter { allFit || actions[it].keepPriority != PRIORITY_EARLY_FINISH }
-    .sortedWith(compareByDescending { actions[it].keepPriority })
-    .forEach { index ->
-      val width =
-        if (actions[index].allowWrap) widths[index].coerceAtMost(available) else widths[index]
-      val addition = width + if (chosen.isEmpty()) 0.dp else AppTheme.spacing.xs
-      if (used + addition <= available) {
-        used += addition
-        chosen += index
-      }
+  val candidates =
+    actions.indices
+      .filter { actions[it].keepPriority != PRIORITY_EARLY_FINISH }
+      .sortedWith(compareByDescending { actions[it].keepPriority })
+  for (index in candidates) {
+    val width = if (actions[index].allowWrap) widths[index].coerceAtMost(budget) else widths[index]
+    val addition = width + if (chosen.isEmpty()) 0.dp else AppTheme.spacing.xs
+    if (used + addition <= budget) {
+      used += addition
+      chosen += index
     }
+  }
   val visibleIndices = chosen.sorted()
   return ActionSplit(
     visible = visibleIndices.map { actions[it] },
@@ -242,7 +257,11 @@ private fun RunToolbarControls(
         if (running) PauseIcon() else Icon(Icons.Default.PlayArrow, contentDescription = null)
       }
     }
-    visibleActions.forEach { ToolbarAction(it) }
+    // A wrapping action is measured after the fixed-size controls, so it cannot squeeze the menu
+    // button below its touch target; it wraps to a second line instead.
+    visibleActions.forEach { action ->
+      ToolbarAction(action, if (action.allowWrap) Modifier.weight(1f, fill = false) else Modifier)
+    }
     if (hiddenActions.isNotEmpty()) {
       Box {
         IconButton(
@@ -300,11 +319,11 @@ private fun PauseIcon() {
 }
 
 @Composable
-private fun ToolbarAction(action: RunAction) {
+private fun ToolbarAction(action: RunAction, modifier: Modifier = Modifier) {
   FilledTonalButton(
     onClick = action.onClick,
     contentPadding = PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
-    modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(RUN_TOOLBAR_ACTION_TAG),
+    modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(RUN_TOOLBAR_ACTION_TAG),
   ) {
     Text(
       text = action.label,
