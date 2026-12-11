@@ -129,19 +129,7 @@ fun WorkoutPreviewRoute(
       },
       modifier = Modifier.weight(1f).fillMaxWidth(),
     )
-    SnackbarHost(
-      hostState = snackbarHostState,
-      modifier =
-        Modifier.fillMaxWidth()
-          .then(
-            if (snackbarHostState.currentSnackbarData != null) {
-              Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                .padding(top = AppTheme.spacing.xs)
-            } else {
-              Modifier
-            },
-          ),
-    )
+    PreviewSnackbarHost(snackbarHostState)
   }
 
   when (val current = sheet) {
@@ -201,4 +189,22 @@ fun WorkoutPreviewRoute(
       onCancel = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.DismissDownload) },
     )
   }
+}
+
+/** Hosts the route's snackbar below the screen; only a visible one reserves layout space. */
+@Composable
+private fun PreviewSnackbarHost(hostState: SnackbarHostState) {
+  SnackbarHost(
+    hostState = hostState,
+    modifier =
+      Modifier.fillMaxWidth()
+        .then(
+          if (hostState.currentSnackbarData != null) {
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+              .padding(top = AppTheme.spacing.xs)
+          } else {
+            Modifier
+          },
+        ),
+  )
 }

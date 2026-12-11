@@ -169,19 +169,7 @@ fun WorkoutRunRoute(
     )
     // Every sheet has its own host; the Activity window sits under the modal scrim (F11).
     if (adjust == null && sheet == null) {
-      SnackbarHost(
-        hostState = snackbarHostState,
-        modifier =
-          Modifier.fillMaxWidth()
-            .then(
-              if (snackbarHostState.currentSnackbarData != null) {
-                Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                  .padding(top = AppTheme.spacing.xs)
-              } else {
-                Modifier
-              },
-            ),
-      )
+      RunSnackbarHost(snackbarHostState)
     }
   }
 
@@ -206,6 +194,24 @@ fun WorkoutRunRoute(
       onCancel = { onAdjustEvent(RunAdjustEvent.Dictation.DismissDownload) },
     )
   }
+}
+
+/** Hosts the run snackbar below the screen; only a visible one reserves layout space. */
+@Composable
+private fun RunSnackbarHost(hostState: SnackbarHostState) {
+  SnackbarHost(
+    hostState = hostState,
+    modifier =
+      Modifier.fillMaxWidth()
+        .then(
+          if (hostState.currentSnackbarData != null) {
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+              .padding(top = AppTheme.spacing.xs)
+          } else {
+            Modifier
+          },
+        ),
+  )
 }
 
 /** Hoisted callbacks, so the sheet host never forwards the ViewModel itself. */
