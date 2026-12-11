@@ -105,7 +105,8 @@ fun <T> ChoiceButtonGroup(
     val singleLineWidths = labels.mapIndexed { index, label ->
       val check = if (options[index] == selected) checkWidth else 0.dp
       textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = false) +
-        horizontalPadding * 2 + check
+        horizontalPadding * 2 +
+        check
     }
     // Keep the single-line allocation while it fits. Only a row whose labels cannot all stay on
     // one line switches to the widest-word widths, so a wrapped label keeps every line instead
@@ -120,7 +121,8 @@ fun <T> ChoiceButtonGroup(
         labels.mapIndexed { index, label ->
           val check = if (options[index] == selected) checkWidth else 0.dp
           textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = true) +
-            horizontalPadding * 2 + check
+            horizontalPadding * 2 +
+            check
         }
       }
     val weights = choiceWeights(naturalWidths, gaps, maxWidth, allowOverflow)
@@ -168,10 +170,7 @@ fun <T> ChoiceButtonGroup(
                 Spacer(Modifier.width(AppTheme.spacing.xxs))
               }
               ChoiceLabel(labels[index], textStyle, textMeasurer, allowOverflow, isSelected)
-              // The last line meets a rounded cap, which cuts into the pill's rectangular padding.
-              if (isSelected && !allowOverflow) {
-                Spacer(Modifier.width(AppTheme.spacing.xs))
-              }
+              CheckedEndGap(isSelected && !allowOverflow)
             }
           },
           menuContent = { menuState ->
@@ -264,6 +263,12 @@ private fun ChoiceLabel(
     },
     modifier = endGap.fadeOverflow(overflowing, FadeOverflowOrientation.End),
   )
+}
+
+/** A last line meets a rounded cap, which cuts into the pill's rectangular padding. */
+@Composable
+private fun CheckedEndGap(visible: Boolean) {
+  if (visible) Spacer(Modifier.width(AppTheme.spacing.xs))
 }
 
 /** Test tags of [ChoiceButtonGroup]. */
