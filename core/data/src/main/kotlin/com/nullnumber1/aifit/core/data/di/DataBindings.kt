@@ -109,8 +109,11 @@ object DataBindings {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun workoutRepository(db: AifitDatabase, clock: Clock): WorkoutRepository =
-    RoomWorkoutRepository(db, clock = clock)
+  fun workoutRepository(
+    db: AifitDatabase,
+    clock: Clock,
+    places: PlaceRepository,
+  ): WorkoutRepository = RoomWorkoutRepository(db, clock = clock, places = places)
 
   @Provides
   @SingleIn(AppScope::class)

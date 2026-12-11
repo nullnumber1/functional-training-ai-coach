@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.list
 
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
 
 /** One workout in the history list: plan summary plus the outcome when it is known. */
@@ -13,6 +14,8 @@ data class HistoryRowUi(
   val blockKinds: List<BlockKind>,
   val effort: Int?,
   val status: WorkoutStatus,
+  /** Resolved place label; null when the record has no place known to the catalog. */
+  val place: PlaceLabel? = null,
 )
 
 /** States of the history list. [Content] rows are ordered newest first. */

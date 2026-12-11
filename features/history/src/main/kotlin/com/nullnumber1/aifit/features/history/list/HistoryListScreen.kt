@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +58,10 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.HistoryViewSwitch
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.shortDateFormatter
+import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -192,10 +197,7 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry),
     leadingContent = { RowAnchor(mainKind(entry.blockKinds)) },
-    supportingContent =
-      if (duration != null || effort != null) {
-        { RowChips(duration, effort) }
-      } else null,
+    supportingContent = { RowChips(duration, effort, entry.place) },
     trailing = { WorkoutStatusBadge(entry.status) },
     onClick = { onOpen(entry.id) },
   )
@@ -217,13 +219,30 @@ private fun RowAnchor(kind: BlockKind?) {
 /** The date is the only plain supporting line; measures are separate chips below it. */
 private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
 
-/** Duration reads first, then effort; a missing measure simply leaves no chip. */
+/** Place reads first, then duration and effort; a missing value simply leaves no chip. */
 @Composable
-private fun RowChips(durationMinutes: Int?, effort: Int?) {
+private fun RowChips(durationMinutes: Int?, effort: Int?, place: PlaceLabel?) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
+    if (place != null) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Icon(
+          Icons.Default.Place,
+          contentDescription = stringResource(R.string.history_place),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          text = place.text(),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
+    }
     if (durationMinutes != null) {
       DoseChip(
         DosePart(durationMinutes.toString(), stringResource(CoreR.string.dose_unit_minutes)),
@@ -288,6 +307,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
       7,
       WorkoutStatus.Completed,
+      PlaceLabel.DefaultPlace,
     ),
     HistoryRowUi(
       "dec-22",
@@ -297,6 +317,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Metcon),
       null,
       WorkoutStatus.Cancelled,
+      PlaceLabel.Named("Outdoors"),
     ),
     HistoryRowUi(
       "dec-18",
@@ -306,6 +327,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Mobility),
       null,
       WorkoutStatus.InProgress,
+      PlaceLabel.DefaultPlace,
     ),
     HistoryRowUi(
       "nov-30",
@@ -315,6 +337,7 @@ internal val sampleHistoryRows =
       listOf(BlockKind.Warmup, BlockKind.Mobility),
       8,
       WorkoutStatus.Completed,
+      PlaceLabel.Named("Home"),
     ),
     HistoryRowUi(
       "nov-25",
