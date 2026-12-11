@@ -182,6 +182,8 @@ The screen uses `LargeFlexibleTopAppBar` and "island" sections, as in Voice.
 
 ### F17. Places
 - A place has a name, a type and an inventory (F2). Types: gym, home, outdoors, outdoor park. The type only picks the equipment suggestions (F2) and tells the AI whether the place is indoors or outdoors (weather, surface, light); it never restricts equipment or exercises. The user may have several places of one type ("home", "parents' house", "summer park").
+- **Location of a place** — optional point, set and edited at any time in the place settings: "my current location" (coarse location permission, asked once at that moment), city or address search, or a pin moved on a map; it can also be cleared. No background location access.
+- **Weather.** For a place with a location and "weather matters" on (default on for outdoors and outdoor park, off for gym and home), the app fetches the forecast for the planned workout time at generation: temperature, feels-like, wind, precipitation, UV index, sunset. Source — Open-Meteo (no key); the request carries coordinates rounded to ~1 km. The AI gets only the weather summary, never coordinates. If the forecast is unavailable, generation goes on without it and the AI is told so. How weather changes the workout is the AI's decision (principle 2).
 - **Carried equipment** — the user's portable items, picked from the pool once (kettlebell, dumbbells, bands, rope). In the check-in the user ticks what they bring this time.
 - A workout belongs to exactly one place. Mixing places inside one workout (gym, then a run outside) is out of scope; a run that connects parts of a workout (run to the park, bars, run back) is part of that workout when the place has a running route (F18).
 - Over a week the user trains wherever they want; there is no separate "combined mode". The AI balances load across places using history (5.3).
@@ -225,7 +227,7 @@ The exact schema is fixed in the scaffold.
 Every request receives:
 1. system instructions (coach role, workout structure, principles of section 2);
 2. the seed and target frequency;
-3. the chosen place with its inventory, the carried equipment and the list of the user's other places;
+3. the chosen place with its type, inventory and weather summary (F17), the carried equipment and the list of the user's other places;
 4. the check-in;
 5. history in three layers:
    - **layer 1** — the last ~10 workouts and run sessions in full: place, plan, actual, edits, feedback, dates;
@@ -239,7 +241,7 @@ The token budget is set in settings. Before sending, the app estimates the size 
 ## 6. Data (`:core:data`)
 
 - Room, schema exports in the repository, a migration test for every schema change.
-- Main entities: `Exercise`, `Equipment`, `EquipmentItem` (pool: built-in and custom), `Place` (name, type, inventory), `CarriedEquipment`, `Profile` (seed, frequency), `Workout` (place, plan, prompt version, `rationale`, status: generated / in progress / completed / cancelled), `Block`, `Item`, `SetLog`, `MetconResult`, `Edit` (before/after/source), `RunLog` (distance, time), `Checkin` (place, carried equipment), `Feedback`, `CoachJournal`.
+- Main entities: `Exercise`, `Equipment`, `EquipmentItem` (pool: built-in and custom), `Place` (name, type, inventory, optional location, weather matters), `CarriedEquipment`, `Profile` (seed, frequency), `Workout` (place, plan, prompt version, `rationale`, status: generated / in progress / completed / cancelled), `Block`, `Item`, `SetLog`, `MetconResult`, `Edit` (before/after/source), `RunLog` (distance, time), `Checkin` (place, carried equipment), `Feedback`, `CoachJournal`.
 - Active timer state survives process death.
 
 ---
@@ -305,7 +307,7 @@ All of this is fixed in `DESIGN.md`.
 
 - **Offline**: performing an already generated workout, timers, log, history, catalog and dictation work without a network. A connection is needed only for generation, rewrites and the coach journal.
 - **Timer reliability**: ±100 ms accuracy per phase; recovery after process death; correct behavior with the screen locked and during calls.
-- **Privacy**: the AI key is in Keystore; no data leaves the device except requests to the AI provider; the key is absent from export.
+- **Privacy**: the AI key is in Keystore; no data leaves the device except requests to the AI provider and weather requests with rounded coordinates (F17); place coordinates are never sent to the AI; the key is absent from export.
 - **Responsiveness**: cold start and transitions use a baseline profile; generation does not block the UI.
 
 ---
