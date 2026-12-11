@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
@@ -52,6 +53,8 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.runTimePart
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -193,11 +196,13 @@ private fun HistoryContent(
 private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
   val duration = entry.durationMinutes
   val effort = entry.effort
+  val runLog = entry.runLog
+  val headline = if (runLog != null) stringResource(R.string.history_run_session) else entry.title
   // A trailing badge reserves width from the headline. At double font that breaks the name inside
   // a word, so the badge joins the supporting content and the name uses the full row width.
   val badgeBelow = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
   IslandRow(
-    headline = entry.title,
+    headline = headline,
     headlineStyle = MaterialTheme.typography.titleMedium,
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry),
@@ -206,12 +211,12 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
       if (badgeBelow) {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-            RowChips(duration, effort, entry.place)
+            RowChips(duration, effort, entry.place, runLog)
             WorkoutStatusBadge(entry.status)
           }
         }
       } else {
-        { RowChips(duration, effort, entry.place) }
+        { RowChips(duration, effort, entry.place, runLog) }
       },
     trailing =
       if (badgeBelow) null
@@ -240,7 +245,12 @@ private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
 
 /** Place reads first, then duration and effort; a missing value simply leaves no chip. */
 @Composable
-private fun RowChips(durationMinutes: Int?, effort: Int?, place: PlaceLabel?) {
+private fun RowChips(
+  durationMinutes: Int?,
+  effort: Int?,
+  place: PlaceLabel?,
+  runLog: SetLog? = null,
+) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -267,11 +277,28 @@ private fun RowChips(durationMinutes: Int?, effort: Int?, place: PlaceLabel?) {
         DosePart(durationMinutes.toString(), stringResource(CoreR.string.dose_unit_minutes)),
       )
     }
+    if (runLog != null) {
+      val distanceM = runLog.distanceM
+      val timeSec = runLog.timeSec
+      if (distanceM != null && distanceM > 0) {
+        DoseChip(
+          DosePart(
+            formatNumber(distanceM / METERS_PER_KM),
+            stringResource(R.string.history_run_km),
+          ),
+        )
+      }
+      if (timeSec != null && timeSec > 0) {
+        DoseChip(runTimePart(timeSec))
+      }
+    }
     if (effort != null) {
       EffortChip(effort)
     }
   }
 }
+
+private const val METERS_PER_KM = 1_000.0
 
 @Composable
 private fun EffortChip(effort: Int) {

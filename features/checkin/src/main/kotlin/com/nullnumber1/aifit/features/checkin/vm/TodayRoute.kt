@@ -51,6 +51,10 @@ fun TodayRoute(
     onRetryLoad = viewModel::retryLoad,
     onCancel = viewModel::cancel,
     onDismissError = viewModel::dismissError,
+    onStartRun = viewModel::openRunSheet,
+    onSelectRunPlace = viewModel::selectRunPlace,
+    onConfirmRun = viewModel::startRun,
+    onDismissRun = viewModel::closeRunSheet,
     modifier = modifier,
   )
 }

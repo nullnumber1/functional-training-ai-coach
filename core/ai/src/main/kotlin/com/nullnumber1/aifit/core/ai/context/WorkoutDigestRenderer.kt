@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
+import com.nullnumber1.aifit.core.model.history.runSessionCaption
 import java.time.ZoneId
 import kotlin.time.toJavaInstant
 import kotlinx.serialization.SerialName
@@ -33,6 +34,7 @@ object WorkoutDigestRenderer {
         metconResults = record.metconResults,
         completedBlocks = record.completedBlocks.sorted(),
         feedback = record.feedback,
+        runSession = record.runSessionCaption(),
       )
     return digestJson.encodeToString(WorkoutDigest.serializer(), digest)
   }
@@ -50,4 +52,6 @@ private data class WorkoutDigest(
   @SerialName("metcon_results") val metconResults: List<MetconResult>,
   @SerialName("completed_blocks") val completedBlocks: List<Int>,
   val feedback: Feedback?,
+  /** Compact caption of a run session with its manual fact (F18, 5.3). */
+  @SerialName("run_session") val runSession: String? = null,
 )

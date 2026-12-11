@@ -13,6 +13,9 @@
   <string name="today_generate_new">Generate a new one</string>
   <string name="today_checkin_generate">Check in and generate</string>
   <string name="today_generate_without_checkin">Generate without check-in</string>
+  <string name="today_start_run">Start a run</string>
+  <string name="today_run_place">Place</string>
+  <string name="today_run_no_place">No place has a running route or a treadmill</string>
   <string name="today_no_workouts">No workouts yet</string>
   <string name="today_last_workout_today">Last workout today</string>
   <plurals name="today_last_workout_days">

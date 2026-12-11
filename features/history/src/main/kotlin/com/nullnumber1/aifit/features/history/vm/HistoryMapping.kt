@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
 import com.nullnumber1.aifit.core.model.history.planChanges
+import com.nullnumber1.aifit.core.model.history.runSessionLog
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.CheckinUi
 import com.nullnumber1.aifit.features.history.detail.DetailBlockUi
@@ -92,7 +93,7 @@ internal fun placeLabelOf(record: WorkoutRecord, placeNames: Map<String, String>
   placeLabelOf(record.placeId, placeNames)
 
 /** Generated workouts are future sessions, not history rows; the rest are newest first. */
-internal fun historyRows(
+fun historyRows(
   records: List<WorkoutRecord>,
   zone: ZoneId,
   placeNames: Map<String, String> = emptyMap(),
@@ -112,6 +113,7 @@ internal fun historyRows(
         effort = record.feedback?.effort,
         status = record.status,
         place = placeLabelOf(record, placeNames),
+        runLog = record.runSessionLog(),
       )
     }
 

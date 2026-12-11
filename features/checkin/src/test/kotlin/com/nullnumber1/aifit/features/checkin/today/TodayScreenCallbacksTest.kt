@@ -45,6 +45,15 @@ class TodayScreenCallbacksTest {
   }
 
   @Test
+  fun `start a run is a secondary action next to generation`() {
+    setContent(ready())
+
+    compose.onNodeWithText("Start a run").performClick()
+
+    assertEquals(listOf("run"), events)
+  }
+
+  @Test
   fun `retry in the error banner calls its own callback`() {
     setContent(ready(next = nextWorkout, error = GenerationErrorKind.Offline))
 
@@ -134,6 +143,7 @@ class TodayScreenCallbacksTest {
             onRetry = { events += "retry" },
             onCancel = { events += "cancel" },
             onDismissError = { events += "dismiss" },
+            onStartRun = { events += "run" },
           )
         }
       }
