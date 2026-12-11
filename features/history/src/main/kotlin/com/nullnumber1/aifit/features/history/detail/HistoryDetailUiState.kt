@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -106,6 +107,8 @@ sealed interface HistoryDetailUiState {
     val edits: List<EditUi>,
     val effort: Int?,
     val howItWent: String?,
+    /** Resolved place label; null when the record has no place known to the catalog. */
+    val place: PlaceLabel? = null,
     /** Confirmation is a screen state, so it survives configuration changes with the ViewModel. */
     val deleteConfirmation: Boolean = false,
     /** A failed delete is reported inside the same confirmation dialog. */

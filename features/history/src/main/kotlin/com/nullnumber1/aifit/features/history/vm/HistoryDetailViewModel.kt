@@ -49,13 +49,14 @@ class HistoryDetailViewModel(
     combine(
         workouts.observe(workoutId),
         catalog.observeAll(),
+        workouts.observePlaceNames(),
         deleteConfirmation,
         deleteError,
-      ) { record, exercises, confirming, failed ->
+      ) { record, exercises, placeNames, confirming, failed ->
         if (record == null) {
           HistoryDetailVmState.NotFound
         } else {
-          detailState(record, exercises.associate { it.id.value to it.name }, zone)
+          detailState(record, exercises.associate { it.id.value to it.name }, zone, placeNames)
             .copy(
               deleteConfirmation = confirming,
               deleteError = failed,

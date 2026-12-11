@@ -8,8 +8,11 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.defaultPlaceId
+import com.nullnumber1.aifit.core.model.history.lastCarriedAt
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -22,8 +25,10 @@ import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
 import com.nullnumber1.aifit.features.checkin.CheckinUiState
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
+import java.time.ZoneId
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,6 +61,8 @@ private const val KEY_MINUTES = "minutes"
 private const val KEY_ENERGY = "energy"
 private const val KEY_SORE_AREAS = "soreAreas"
 private const val KEY_NOTE = "note"
+private const val KEY_PLACE = "place"
+private const val KEY_CARRIED = "carried"
 
 /** Applies the #14 reducer, generates a workout (F3, F4) and dictates the note (F11). */
 class CheckinViewModel(
@@ -65,6 +72,8 @@ class CheckinViewModel(
   // The default serves previews and tests; production passes a registry-backed handle.
   private val savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
   private val appScope: CoroutineScope = SpeechDownloads.appScope,
+  private val clock: Clock = Clock.System,
+  private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
   private val screen =
@@ -83,6 +92,7 @@ class CheckinViewModel(
   private var downloadRequested = false
   private var generationJob: Job? = null
   private var captionJob: Job? = null
+  private var optionsJob: Job? = null
 
   val state: StateFlow<CheckinScreenModel> = screen.asStateFlow()
 
@@ -92,15 +102,64 @@ class CheckinViewModel(
 
   init {
     val restored = restoreForm()
-    screen.update { it.copy(form = restored) }
+    // The restored place is validated only when the options arrive; nothing is sent before that.
+    screen.update {
+      it.copy(form = CheckinReducer.reduce(restored, CheckinReducer.Event.OptionsRequested))
+    }
     // The reducer clamps an inherited oversized draft in memory; write it back so the next
     // process death cannot put the original 600 KB note into the bundle again.
     if (savedState.get<String>(KEY_NOTE) != restored.note) savedState[KEY_NOTE] = restored.note
-    if (restored.canGenerate) lastCheckin = restored.toCheckin()
     dictationOwner?.let { owner ->
       viewModelScope.launch { owner.state.collect(::onDictationState) }
     }
     speechModels?.let { models -> viewModelScope.launch { models.state.collect(::onModelState) } }
+    optionsJob = viewModelScope.launch { loadOptions() }
+  }
+
+  /** One snapshot of places, carried items and the history used to pre-select them (F3). */
+  private suspend fun loadOptions() {
+    val options =
+      try {
+        generator.checkinOptions()
+      } catch (failure: CancellationException) {
+        throw failure
+      } catch (_: Exception) {
+        screen.update { current ->
+          current.copy(
+            form = CheckinReducer.reduce(current.form, CheckinReducer.Event.OptionsFailed),
+            optionsError = true,
+          )
+        }
+        return
+      }
+    val placeId = defaultPlaceId(options, clock.now(), zone)
+    screen.update { current ->
+      val loaded =
+        CheckinReducer.reduce(
+          current.form,
+          CheckinReducer.Event.OptionsLoaded(
+            places = options.places,
+            carriedPool = options.carriedPool,
+            customNames = options.customNames,
+            lastCarried =
+              options.places.associate { place ->
+                place.id to lastCarriedAt(options.workouts, place.id)
+              },
+            defaultPlaceId = placeId,
+          ),
+        )
+      current.copy(form = loaded, optionsError = false)
+    }
+    if (screen.value.form.canGenerate) lastCheckin = screen.value.form.toCheckin()
+  }
+
+  /** Retries a failed options read; the draft is kept behind the error state. */
+  fun retryOptions() {
+    if (!screen.value.optionsError || optionsJob?.isActive == true) return
+    screen.update {
+      it.copy(form = CheckinReducer.reduce(it.form, CheckinReducer.Event.OptionsRequested))
+    }
+    optionsJob = viewModelScope.launch { loadOptions() }
   }
 
   fun onEvent(event: CheckinReducer.Event) {
@@ -114,6 +173,8 @@ class CheckinViewModel(
     savedState[KEY_ENERGY] = form.energy
     savedState[KEY_SORE_AREAS] = ArrayList(form.soreAreas.map { it.name })
     savedState[KEY_NOTE] = form.note
+    savedState[KEY_PLACE] = form.selectedPlaceId
+    savedState[KEY_CARRIED] = ArrayList(form.carried.map(EquipmentRef::asText))
   }
 
   /** Restores saved fields by replaying the same events the user produced. */
@@ -128,6 +189,12 @@ class CheckinViewModel(
             ?.let { add(CheckinReducer.Event.AreaToggled(it)) }
         }
         savedState.get<String>(KEY_NOTE)?.let { add(CheckinReducer.Event.NoteChanged(it)) }
+        savedState.get<String>(KEY_PLACE)?.let { add(CheckinReducer.Event.PlaceSelected(it)) }
+        val carried =
+          savedState.get<List<String>>(KEY_CARRIED).orEmpty().mapNotNull { text ->
+            runCatching { EquipmentRef.fromText(text) }.getOrNull()
+          }
+        add(CheckinReducer.Event.CarriedRestored(carried.toSet()))
       }
     return events.fold(CheckinUiState(), CheckinReducer::reduce)
   }
@@ -138,6 +205,8 @@ class CheckinViewModel(
       energy = energy,
       soreAreas = soreAreas.toList(),
       note = note.ifBlank { null },
+      placeId = selectedPlaceId,
+      carried = carried,
     )
 
   /** Nothing is sent while the duration is missing or a request is in flight. */
@@ -237,11 +306,14 @@ class CheckinViewModel(
     captionJob = caption
     try {
       val outcome = runCatching {
-        generator.generate(checkin) { update ->
-          screen.update { current ->
-            if (current.generating) current.copy(generationProgress = update) else current
-          }
-        }
+        generator.generate(
+          checkin,
+          onProgress = { update ->
+            screen.update { current ->
+              if (current.generating) current.copy(generationProgress = update) else current
+            }
+          },
+        )
       }
         .getOrElse { failure ->
           if (failure is CancellationException) throw failure

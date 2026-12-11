@@ -13,7 +13,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
+import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.CheckinOptions
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
@@ -57,6 +64,68 @@ class CheckinRouteTest {
   fun tearDown() {
     Dispatchers.resetMain()
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
+  }
+
+  @Test
+  fun `failed options read shows a retry banner and retry restores place chips`() {
+    val generator =
+      FakeGenerator(GenerationOutcome.Generated("w1")).apply {
+        failOptionsOnce = true
+        options = CheckinOptions(places = listOf(Place("home", "Home", PlaceType.Home)))
+      }
+    val viewModel = CheckinViewModel(generator)
+    render(viewModel)
+
+    compose.onNodeWithText(label(R.string.checkin_options_error_title)).assertIsDisplayed()
+    compose.onNodeWithText(label(CoreR.string.error_state_retry)).performClick()
+    drain()
+
+    compose.onNodeWithText("Home").assertIsDisplayed()
+  }
+
+  @Test
+  fun `switching place and ticking carried items reaches the generated checkin`() {
+    val bands = EquipmentRef.BuiltIn(Equipment.Band)
+    val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+    val generator =
+      FakeGenerator(GenerationOutcome.Generated("w1")).apply {
+        options =
+          CheckinOptions(
+            places =
+              listOf(
+                Place("gym", "Gym", PlaceType.Gym),
+                Place("home", "Home", PlaceType.Home),
+              ),
+            carriedPool = setOf(bands, kettlebell),
+            workouts =
+              listOf(
+                workout("last-home")
+                  .copy(
+                    checkin = Checkin(60, null, emptyList(), null, "home", setOf(bands)),
+                  ),
+              ),
+          )
+      }
+    val viewModel = CheckinViewModel(generator)
+    render(viewModel)
+
+    compose.onNodeWithText("Gym").performClick()
+    drain()
+    compose.onNodeWithText("Home").performClick()
+    drain()
+    compose.onNodeWithText(label(CoreR.string.label_equipment_kettlebell)).performClick()
+    compose.runOnIdle {
+      viewModel.onEvent(
+        CheckinReducer.Event.MinutesSelected(CheckinUiState.SHORT_MINUTES),
+      )
+      viewModel.generate()
+    }
+    drain()
+
+    assertEquals(
+      Checkin(40, null, emptyList(), null, "home", setOf(bands, kettlebell)),
+      generator.calls.single(),
+    )
   }
 
   @Test

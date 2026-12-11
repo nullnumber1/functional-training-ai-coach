@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.label.DEFAULT_VALUE_PATTERN
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import kotlin.math.roundToInt
 
 /** Spoken chart summary (lowest, highest, latest) for the `LineChart` content description. */
@@ -27,6 +28,19 @@ internal fun attendanceWindow(points: List<ChartPoint>): List<ChartPoint> {
 
 private const val REPS_SCALE = 100
 private const val SECONDS_PER_MINUTE = 60
+
+/** Count of completed workouts at one named place in a week shown by the attendance chart. */
+data class AttendancePlaceCountUi(val place: PlaceLabel, val key: String, val count: Float)
+
+/**
+ * Attendance of one week split by place; [label] matches the corresponding chart point. [noPlace]
+ * counts workouts with no known place; they stay in the bar but never get a legend entry.
+ */
+data class AttendanceWeekUi(
+  val label: String,
+  val byPlace: List<AttendancePlaceCountUi>,
+  val noPlace: Int = 0,
+)
 
 /** One key lift: [topKg] and [volumeKg] points ascend by date, [trend] describes the top set. */
 data class ExerciseProgressUi(
@@ -119,6 +133,8 @@ sealed interface ProgressUiState {
 
   data class Content(
     val attendance: List<ChartPoint>,
+    /** Per-week place breakdown aligned with [attendance] by week caption. */
+    val attendanceByPlace: List<AttendanceWeekUi> = emptyList(),
     val exercises: List<ExerciseProgressUi>,
     val selectedExerciseId: String?,
     val metcons: List<MetconProgressUi>,

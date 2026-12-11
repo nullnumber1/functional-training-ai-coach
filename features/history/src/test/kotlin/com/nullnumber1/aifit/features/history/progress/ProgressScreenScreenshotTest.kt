@@ -29,6 +29,27 @@ class ProgressScreenScreenshotTest {
 
   @Test fun fullDark() = capture(ThemeMode.Dark, sampleProgress, "progress_full_dark")
 
+  @Test
+  fun singlePlaceLight() =
+    capture(ThemeMode.Light, singlePlaceProgress, "progress_single_place_light")
+
+  @Test
+  fun singlePlaceDark() = capture(ThemeMode.Dark, singlePlaceProgress, "progress_single_place_dark")
+
+  @Test
+  fun separatePlacesLight() =
+    capture(ThemeMode.Light, separatePlacesProgress, "progress_separate_places_light")
+
+  @Test
+  fun separatePlacesDark() =
+    capture(ThemeMode.Dark, separatePlacesProgress, "progress_separate_places_dark")
+
+  @Test
+  fun twoPlacesAndNoPlaceLight() =
+    capture(ThemeMode.Light, twoPlacesAndNoPlaceProgress, "progress_two_places_no_place_light")
+
+  @Test fun noPlaceLight() = capture(ThemeMode.Light, noPlaceProgress, "progress_no_place_light")
+
   @Test fun sparseLight() = capture(ThemeMode.Light, sparseProgress, "progress_sparse_light")
 
   @Test fun sparseDark() = capture(ThemeMode.Dark, sparseProgress, "progress_sparse_dark")

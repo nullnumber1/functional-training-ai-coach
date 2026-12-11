@@ -13,6 +13,8 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
  */
 data class CheckinScreenModel(
   val form: CheckinUiState = CheckinUiState(),
+  /** A failed options read: the only way out is the retry on the error state. */
+  val optionsError: Boolean = false,
   val generating: Boolean = false,
   val error: GenerationErrorKind? = null,
   /** Null when no dictation collaborator is supplied: the microphone is not shown. */
