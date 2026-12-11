@@ -3,7 +3,7 @@ package com.nullnumber1.aifit.features.history
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -21,6 +21,7 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.selectableGroup
@@ -29,6 +30,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+
+internal const val VIEW_SWITCH_CHECK_TAG = "view_switch_check"
 
 /**
  * Connected pair of M3 Expressive toggle buttons for [HistoryView]. The checked option gets a
@@ -65,9 +68,13 @@ internal fun HistoryViewSwitch(
             onCheckedChange = { isChecked -> if (isChecked) onSelect(view) },
             shapes = switchShapes(index, views.size),
             colors = switchColors(),
-            contentPadding = PaddingValues(horizontal = AppTheme.spacing.m),
+            contentPadding =
+              PaddingValues(
+                horizontal = AppTheme.spacing.m,
+                vertical = AppTheme.spacing.xs,
+              ),
             modifier =
-              Modifier.height(AppTheme.sizes.touchTarget).semantics {
+              Modifier.heightIn(min = AppTheme.sizes.touchTarget).semantics {
                 // M3 ToggleButton exposes ToggleableState, not the Selected property.
                 set(SemanticsProperties.Selected, checked)
               },
@@ -102,7 +109,7 @@ private fun SwitchLabel(view: HistoryView, checked: Boolean, count: Int?, label:
       Icon(
         imageVector = Icons.Filled.Check,
         contentDescription = null,
-        modifier = Modifier.size(AppTheme.sizes.choiceCheck),
+        modifier = Modifier.size(AppTheme.sizes.choiceCheck).testTag(VIEW_SWITCH_CHECK_TAG),
       )
     }
     Text(text = label, style = MaterialTheme.typography.labelLarge)

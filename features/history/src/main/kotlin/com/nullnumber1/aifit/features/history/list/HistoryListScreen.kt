@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -77,6 +78,7 @@ private fun formatMonthTitle(month: YearMonth): String =
   monthTitle.format(month).replaceFirstChar { it.uppercase(Locale.getDefault()) }
 
 private const val EFFORT_MAX = 10
+private const val LARGE_FONT_SCALE = 2f
 
 /** Test seams for the lazy history list: one tag per rendered row and per month header. */
 internal const val HISTORY_ROW_TAG = "history_row"
@@ -191,14 +193,31 @@ private fun HistoryContent(
 private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
   val duration = entry.durationMinutes
   val effort = entry.effort
+  // A trailing badge reserves width from the headline. At double font that breaks the name inside
+  // a word, so the badge joins the supporting content and the name uses the full row width.
+  val badgeBelow = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
   IslandRow(
     headline = entry.title,
     headlineStyle = MaterialTheme.typography.titleMedium,
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry),
     leadingContent = { RowAnchor(mainKind(entry.blockKinds)) },
-    supportingContent = { RowChips(duration, effort, entry.place) },
-    trailing = { WorkoutStatusBadge(entry.status) },
+    supportingContent =
+      if (badgeBelow) {
+        {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            RowChips(duration, effort, entry.place)
+            WorkoutStatusBadge(entry.status)
+          }
+        }
+      } else {
+        { RowChips(duration, effort, entry.place) }
+      },
+    trailing =
+      if (badgeBelow) null
+      else {
+        { WorkoutStatusBadge(entry.status) }
+      },
     onClick = { onOpen(entry.id) },
   )
 }

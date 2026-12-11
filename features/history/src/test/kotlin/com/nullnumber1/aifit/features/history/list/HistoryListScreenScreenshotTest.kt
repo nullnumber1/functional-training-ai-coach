@@ -13,6 +13,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
 import org.junit.Rule
@@ -72,6 +74,25 @@ class HistoryListScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "history_list_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianLongLight() = captureRussianLong(ThemeMode.Light, "history_list_ru_long_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLongDoubleFontLight() =
+    captureRussianLong(ThemeMode.Light, "history_list_ru_long_large_font_light")
+
+  private fun captureRussianLong(mode: ThemeMode, name: String) {
+    val rows =
+      listOf(
+        sampleHistoryRows.first().copy(title = LONG_RU_TITLE, place = PlaceLabel.Named("Дом")),
+        sampleHistoryRows[1].copy(title = "Интервальный меткон", place = PlaceLabel.Named("Дом")),
+      )
+    capture(HistoryListUiState.Content(rows), mode, name)
+    assertTextWithinBounds(compose, LONG_RU_TITLE)
+  }
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(HistoryListUiState.Content(sampleHistoryRows), mode, name)
