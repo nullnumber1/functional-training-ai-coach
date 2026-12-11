@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -56,6 +59,38 @@ class RunToolbarLayoutTest {
   @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru narrow large actions move to overflow instead of clipping`() = checkUnclipped()
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en narrow large overflow hides early finish first`() = checkEarlyFinishInMenu()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru narrow large overflow hides early finish first`() = checkEarlyFinishInMenu()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en large overflow hides early finish first`() = checkEarlyFinishInMenu()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru large overflow hides early finish first`() = checkEarlyFinishInMenu()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
+
   private fun checkGaps() {
     render()
     val bounds =
@@ -76,39 +111,68 @@ class RunToolbarLayoutTest {
 
   private fun checkUnclipped() {
     render()
-    val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
     val hidden = mutableListOf<String>()
     secondaryLabels().forEach { text ->
-      val nodes = compose.onAllNodesWithText(text).fetchSemanticsNodes()
-      if (nodes.isEmpty()) {
-        hidden += text
-        return@forEach
-      }
-      val node = compose.onNodeWithText(text)
-      val bounds = nodes.first().boundsInRoot
-      assertTrue(bounds.left >= root.left && bounds.right <= root.right, "$text is off screen")
-      val layout = textLayout(node)
-      val naturalWidth =
-        checkNotNull(measurer).measure(AnnotatedString(text), layout.layoutInput.style).size.width
-      assertTrue(
-        naturalWidth <= layout.layoutInput.constraints.maxWidth + 1f,
-        "$text is clipped: needs $naturalWidth px, has ${layout.layoutInput.constraints.maxWidth} px",
-      )
-      assertEquals(1, layout.lineCount, "$text wraps")
+      if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()) hidden += text
+      else assertUnclipped(text)
     }
+    assertTrue(hidden.size < secondaryLabels().size, "every secondary action is in the menu")
     if (hidden.isNotEmpty()) {
-      compose.onNodeWithTag("run_toolbar_overflow").performClick()
+      compose.onNodeWithTag(RUN_TOOLBAR_OVERFLOW_TAG).performClick()
       hidden.forEach { compose.onNodeWithText(it).assertExists() }
     }
   }
 
-  private fun render() {
+  private fun checkEarlyFinishInMenu() {
+    render()
+    val earlyFinish = label(R.string.run_finish)
+    assertTrue(
+      compose.onAllNodesWithText(earlyFinish).fetchSemanticsNodes().isEmpty(),
+      "early finish must be the first action in the menu",
+    )
+    compose.onNodeWithTag(RUN_TOOLBAR_OVERFLOW_TAG).performClick()
+    compose.onAllNodesWithTag(RUN_TOOLBAR_OVERFLOW_ITEM_TAG)[0].assert(hasText(earlyFinish))
+  }
+
+  /** At extreme fonts the mandatory finish label wraps instead of disappearing into the menu. */
+  private fun checkFinishWorkoutOnBar() {
+    render { lastBlockWithRounds() }
+    val text = label(R.string.run_finish_workout)
+    val node = compose.onNodeWithText(text)
+    val bounds = node.fetchSemanticsNode().boundsInRoot
+    val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+    assertTrue(bounds.left >= root.left && bounds.right <= root.right, "$text is off screen")
+    val layout = textLayout(node)
+    assertEquals(text, layout.layoutInput.text.toString())
+    assertTrue(layout.lineCount <= 2, "$text takes ${layout.lineCount} lines")
+    assertTrue(
+      layout.size.height <= layout.layoutInput.constraints.maxHeight,
+      "$text is cut vertically",
+    )
+  }
+
+  private fun assertUnclipped(text: String) {
+    val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+    val node = compose.onNodeWithText(text)
+    val bounds = node.fetchSemanticsNode().boundsInRoot
+    assertTrue(bounds.left >= root.left && bounds.right <= root.right, "$text is off screen")
+    val layout = textLayout(node)
+    val naturalWidth =
+      checkNotNull(measurer).measure(AnnotatedString(text), layout.layoutInput.style).size.width
+    assertTrue(
+      naturalWidth <= layout.layoutInput.constraints.maxWidth + 1f,
+      "$text is clipped: needs $naturalWidth px, has ${layout.layoutInput.constraints.maxWidth} px",
+    )
+    assertEquals(1, layout.lineCount, "$text wraps")
+  }
+
+  private fun render(state: () -> RunUiState = { largestActions() }) {
     compose.setContent {
       AppTheme {
         measurer = rememberTextMeasurer()
         Surface {
           RunToolbar(
-            state = largestActions(),
+            state = state(),
             onStartPause = {},
             onNextBlock = {},
             onRoundTap = {},
@@ -123,6 +187,10 @@ class RunToolbarLayoutTest {
   /** Start/pause, add round, early finish and next block: the largest action set. */
   private fun largestActions(): RunUiState =
     sampleAmrapState().copy(canCountRounds = true, canFinishEarly = true, isLastBlock = false)
+
+  /** The last block with round counting: add round and finish workout are the only actions. */
+  private fun lastBlockWithRounds(): RunUiState =
+    sampleAmrapState().copy(canCountRounds = true, canFinishEarly = true, isLastBlock = true)
 
   private fun secondaryLabels(): List<String> =
     listOf(
