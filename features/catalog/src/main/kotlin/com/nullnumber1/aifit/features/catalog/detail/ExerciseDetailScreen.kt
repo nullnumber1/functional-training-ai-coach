@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -211,7 +212,7 @@ private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     )
     Button(
       onClick = onRetry,
-      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
       Icon(Icons.Default.Refresh, contentDescription = null)
@@ -494,8 +495,15 @@ private fun TechniqueIsland(instructions: List<String>, source: Source?) {
           )
         }
       }
-      if (source != null) {
-        row("source") {
+    }
+    if (source != null) {
+      // The source is its own island: the license sits below it in a Column, never stacked on
+      // top of the row inside the island Box (where both children would overlap).
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Surface(
+          color = MaterialTheme.colorScheme.surfaceContainer,
+          shape = MaterialTheme.shapes.large,
+        ) {
           val uriHandler = LocalUriHandler.current
           IslandRow(
             stringResource(R.string.catalog_detail_source),
@@ -506,20 +514,20 @@ private fun TechniqueIsland(instructions: List<String>, source: Source?) {
                 { uriHandler.openUri(source.url) }
               } else null,
           )
-          if (source.mode == TextMode.CC_BY_SA) {
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-              modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
-            ) {
-              Text(
-                stringResource(R.string.catalog_detail_license),
-                style = MaterialTheme.typography.bodySmall,
-              )
-              Text(
-                stringResource(R.string.catalog_detail_license_cc_by_sa),
-                style = MaterialTheme.typography.bodySmall,
-              )
-            }
+        }
+        if (source.mode == TextMode.CC_BY_SA) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
+          ) {
+            Text(
+              stringResource(R.string.catalog_detail_license),
+              style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+              stringResource(R.string.catalog_detail_license_cc_by_sa),
+              style = MaterialTheme.typography.bodySmall,
+            )
           }
         }
       }
