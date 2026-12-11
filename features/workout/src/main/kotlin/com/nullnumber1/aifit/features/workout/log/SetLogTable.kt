@@ -31,6 +31,7 @@ import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.DoseSegment
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.pacePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 
@@ -169,7 +170,7 @@ private fun RunTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (
       modifier = Modifier.weight(INDEX_WEIGHT),
     )
     DoseCell(
-      runParts(row.plannedDistanceM, row.plannedTimeSec, pace = null),
+      runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null),
       logged = false,
       contentColor = content,
     )
@@ -193,7 +194,7 @@ private fun RunTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (
 
 /** Run distances read in km for whole kilometres and in m otherwise; pace has its own chip. */
 @Composable
-private fun runParts(distanceM: Double?, timeSec: Int?, pace: String?): List<DosePart> {
+private fun runParts(distanceM: Double?, timeSec: Int?, paceSecondsPerKm: Long?): List<DosePart> {
   val km = stringResource(R.string.log_unit_km)
   val metres = stringResource(R.string.log_unit_m)
   val minutes = stringResource(R.string.log_unit_minutes_short)
@@ -223,7 +224,11 @@ private fun runParts(distanceM: Double?, timeSec: Int?, pace: String?): List<Dos
             )
         }
       }
-  return listOfNotNull(distance, time, pace?.let { DosePart(it, paceUnit) })
+  return listOfNotNull(
+    distance,
+    time,
+    paceSecondsPerKm?.let { pacePart(it, paceUnit) },
+  )
 }
 
 /** Plan is a neutral chip, the logged fact a bold primary one; both keep their unit words. */

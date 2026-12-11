@@ -21,7 +21,9 @@ data class SetRowUi(
   val loggedTimeSec: Int? = null,
 ) {
 
-  /** Pace of the logged run, or null until a distance and a time are both entered. */
-  val loggedPace: String?
-    get() = loggedDistanceM?.let { distance -> loggedTimeSec?.let { RunPace.format(distance, it) } }
+  /** Pace of the logged run in seconds per km, or null until distance and time are both entered. */
+  val loggedPace: Long?
+    get() = loggedDistanceM?.let { distance ->
+      loggedTimeSec?.let { RunPace.secondsPerKm(distance, it) }
+    }
 }

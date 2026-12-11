@@ -29,7 +29,7 @@
   <string name="log_distance_m">Distance, m</string>
   <string name="log_time_clock">Time, mm:ss</string>
   <string name="log_pace">Pace</string>
-  <string name="log_pace_unit">min per km</string>
+  <string name="log_pace_unit">per km</string>
   <string name="log_unit_km">km</string>
   <string name="log_unit_m">m</string>
   <string name="log_unit_minutes_short">min</string>

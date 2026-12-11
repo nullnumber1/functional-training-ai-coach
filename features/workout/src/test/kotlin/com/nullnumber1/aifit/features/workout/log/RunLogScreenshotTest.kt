@@ -158,7 +158,7 @@ class RunLogScreenshotTest {
   }
 
   private companion object {
-    const val PACE_DESCRIPTION = "5:28 min per km"
+    const val PACE_DESCRIPTION = "5 min 28 s per km"
     const val KEYBOARD_DP = 240
     const val FRAMES_TO_SETTLE = 3
   }

@@ -10,18 +10,27 @@ import kotlin.test.assertTrue
 class RunLogReducerTest {
 
   @Test
-  fun `pace is minutes and seconds per kilometre truncated to whole seconds`() {
-    assertEquals("5:28", RunPace.format(2_100.0, 690))
-    assertEquals("3:20", RunPace.format(400.0, 80))
-    assertEquals("5:00", RunPace.format(1_000.0, 300))
+  fun `pace is whole seconds per kilometre truncated from the measurement`() {
+    assertEquals(328L, RunPace.secondsPerKm(2_100.0, 690))
+    assertEquals(200L, RunPace.secondsPerKm(400.0, 80))
+    assertEquals(300L, RunPace.secondsPerKm(1_000.0, 300))
   }
 
   @Test
   fun `pace is absent without a positive distance and time`() {
-    assertNull(RunPace.format(0.0, 690))
-    assertNull(RunPace.format(-100.0, 690))
-    assertNull(RunPace.format(2_100.0, 0))
-    assertNull(RunPace.format(2_100.0, -5))
+    assertNull(RunPace.secondsPerKm(0.0, 690))
+    assertNull(RunPace.secondsPerKm(-100.0, 690))
+    assertNull(RunPace.secondsPerKm(2_100.0, 0))
+    assertNull(RunPace.secondsPerKm(2_100.0, -5))
+  }
+
+  @Test
+  fun `prefill of a planned hour keeps all sixty minutes`() {
+    val row =
+      SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 3_600)
+
+    assertEquals("60:00", RunLogState.from(row).timeInput)
+    assertEquals(3_600, RunLogState.from(row).timeSec)
   }
 
   @Test

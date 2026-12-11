@@ -396,7 +396,9 @@ class WorkoutRunViewModel(
         val record = record() ?: return@launch
         val block = currentBlock.value ?: return@launch
         if (row.isRun) {
-          logRunAsPlanned(record, block, row, workouts, workoutId, ::write)
+          // A prescription missing distance or time cannot be logged as planned: let the row open
+          // the same editor a long press would, already filled with whatever the plan provides.
+          if (row.runLog(block) == null) openSetEdit(row) else tapRun(row, record, block)
           return@launch
         }
         if (!isPlannedSet(record, block, row)) return@launch
@@ -638,6 +640,15 @@ class WorkoutRunViewModel(
           cappedOut = finished.state.finishReason == FinishReason.TimeCap,
         ),
       )
+  }
+
+  /** Logs a run round; sets-like blocks also start the rest after the round. */
+  private suspend fun tapRun(row: SetRowUi, record: WorkoutRecord, block: Int) {
+    val written = logRunAsPlanned(record, block, row, workouts, workoutId, ::write)
+    val fresh = if (written) record() else null
+    if (fresh != null && fresh.plan.blocks.getOrNull(block)?.format == BlockFormat.Sets) {
+      startRestAfter(fresh, block, row)
+    }
   }
 
   /** Rest follows a set only while another planned set of the same block is still open. */

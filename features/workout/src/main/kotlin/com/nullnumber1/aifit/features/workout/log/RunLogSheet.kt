@@ -26,10 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
-import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.pacePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
@@ -47,7 +46,7 @@ internal fun rememberRunLogSheetState(): SheetState =
 fun RunLogSheet(
   state: RunLogState,
   onEvent: (RunLogEvent) -> Unit,
-  onSave: (SetLog) -> Unit,
+  onSave: () -> Unit,
   onDismiss: () -> Unit,
   snackbarHostState: SnackbarHostState? = null,
 ) {
@@ -62,13 +61,13 @@ fun RunLogSheet(
 internal fun RunLogSheetContent(
   state: RunLogState,
   onEvent: (RunLogEvent) -> Unit,
-  onSave: (SetLog) -> Unit,
+  onSave: () -> Unit,
 ) {
   val distanceInvalid = state.distanceInput.isNotEmpty() && state.distanceM == null
   val timeInvalid = state.timeInput.isNotEmpty() && state.timeSec == null
   val pace =
     state.distanceM?.let { distance ->
-      state.timeSec?.let { time -> RunPace.format(distance, time) }
+      state.timeSec?.let { time -> RunPace.secondsPerKm(distance, time) }
     }
   Column(
     modifier =
@@ -121,11 +120,11 @@ internal fun RunLogSheetContent(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(stringResource(R.string.log_pace), style = MaterialTheme.typography.bodyLarge)
-        DoseChip(DosePart(pace, stringResource(R.string.log_pace_unit)))
+        DoseChip(pacePart(pace, stringResource(R.string.log_pace_unit)))
       }
     }
     Button(
-      onClick = { state.toLog()?.let(onSave) },
+      onClick = { if (state.valid) onSave() },
       enabled = state.valid,
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
     ) {

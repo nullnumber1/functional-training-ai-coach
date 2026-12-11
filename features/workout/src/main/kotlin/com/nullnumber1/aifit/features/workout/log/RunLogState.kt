@@ -1,10 +1,8 @@
 package com.nullnumber1.aifit.features.workout.log
 
 import com.nullnumber1.aifit.core.model.history.SetLog
-import com.nullnumber1.aifit.core.ui.component.formatClock
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import kotlin.math.floor
-import kotlin.time.Duration.Companion.seconds
 
 private const val SECONDS_PER_MINUTE = 60
 
@@ -70,7 +68,12 @@ data class RunLogState(
     private fun displayedDistance(distanceM: Double, unit: RunDistanceUnit): String =
       formatNumber(if (unit == RunDistanceUnit.Meters) distanceM else distanceM / METERS_PER_KM)
 
-    private fun displayedTime(timeSec: Int): String = formatClock(timeSec.seconds)
+    /** Uncapped clock text: a planned hour must not silently become 59:59 on prefill. */
+    private fun displayedTime(timeSec: Int): String {
+      val minutes = timeSec / SECONDS_PER_MINUTE
+      val seconds = timeSec % SECONDS_PER_MINUTE
+      return "$minutes:${seconds.toString().padStart(2, '0')}"
+    }
 
     private fun parseDistance(text: String, unit: RunDistanceUnit): Double? =
       text.trim().replace(',', '.').toDoubleOrNull()?.let {
@@ -125,12 +128,10 @@ object RunLogReducer {
       )
 }
 
-/** Pace in whole seconds per kilometre, rendered as m:ss; absent without a positive input. */
+/** Whole seconds per kilometre; the caption with unit words lives in `core/ui/label`. */
 object RunPace {
-  fun format(distanceM: Double, timeSec: Int): String? {
+  fun secondsPerKm(distanceM: Double, timeSec: Int): Long? {
     if (!distanceM.isFinite() || distanceM <= 0 || timeSec <= 0) return null
-    val secondsPerKm = floor(timeSec * RunLogState.METERS_PER_KM / distanceM).toLong()
-    return "${secondsPerKm / SECONDS_PER_MINUTE}:" +
-      "${(secondsPerKm % SECONDS_PER_MINUTE).toString().padStart(2, '0')}"
+    return floor(timeSec * RunLogState.METERS_PER_KM / distanceM).toLong()
   }
 }

@@ -79,6 +79,33 @@ class RunLogUiTest {
   }
 
   @Test
+  fun `tapping a distance-only run opens the editor and saves the entered time`() {
+    val workouts = renderRun(runRecord(timeSec = null))
+
+    compose.onAllNodesWithTag(RUN_LOG_ROW_TAG)[0].performClick()
+    compose.waitForIdle()
+
+    compose.onNodeWithText(app.getString(R.string.log_run_result)).assertIsDisplayed()
+    compose.onNodeWithText(app.getString(R.string.log_time_clock)).performTextReplacement("11:30")
+    compose.onNodeWithText(app.getString(R.string.log_save)).performClick()
+    compose.waitForIdle()
+
+    val log = workouts.setWrites.single()
+    assertEquals(2_100.0, checkNotNull(log.distanceM), 0.0001)
+    assertEquals(690, log.timeSec)
+  }
+
+  @Test
+  fun `tapping a time-only locomotion run opens the editor`() {
+    renderRun(runRecord(distanceM = null))
+
+    compose.onAllNodesWithTag(RUN_LOG_ROW_TAG)[0].performClick()
+    compose.waitForIdle()
+
+    compose.onNodeWithText(app.getString(R.string.log_run_result)).assertIsDisplayed()
+  }
+
+  @Test
   fun `long pressing a run line accepts kilometres and a clock and shows the pace`() {
     val workouts = renderRun()
 
@@ -89,7 +116,7 @@ class RunLogUiTest {
 
     compose.onNodeWithText(app.getString(R.string.log_distance_km)).performTextReplacement("2.1")
     compose.onNodeWithText(app.getString(R.string.log_time_clock)).performTextReplacement("11:30")
-    compose.onNodeWithContentDescription("5:28 min per km", substring = true).assertIsDisplayed()
+    compose.onNodeWithContentDescription("5 min 28 s per km", substring = true).assertIsDisplayed()
     compose.onNodeWithText(app.getString(R.string.log_save)).performClick()
     compose.waitForIdle()
 
@@ -98,8 +125,8 @@ class RunLogUiTest {
     assertEquals(690, log.timeSec)
   }
 
-  private fun renderRun(): FakeRunWorkouts {
-    val workouts = FakeRunWorkouts(runRecord())
+  private fun renderRun(record: WorkoutRecord = runRecord()): FakeRunWorkouts {
+    val workouts = FakeRunWorkouts(record)
     val vm =
       WorkoutRunViewModel(
         RunVmFixtures.ID,
@@ -119,15 +146,15 @@ class RunLogUiTest {
     return workouts
   }
 
-  private fun runRecord(): WorkoutRecord {
+  private fun runRecord(distanceM: Int? = 2_100, timeSec: Int? = 720): WorkoutRecord {
     val run =
       Item(
         exerciseId = "outdoor-run",
         newExercise = null,
         sets = null,
         reps = null,
-        timeSec = 720,
-        distanceM = 2_100,
+        timeSec = timeSec,
+        distanceM = distanceM,
         calories = null,
         load = null,
         restSec = null,

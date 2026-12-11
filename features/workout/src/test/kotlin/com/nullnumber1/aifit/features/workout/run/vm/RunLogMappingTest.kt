@@ -3,7 +3,10 @@ package com.nullnumber1.aifit.features.workout.run.vm
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
@@ -32,6 +35,31 @@ class RunLogMappingTest {
 
     assertEquals(listOf("Outdoor run"), rows.map { it.exerciseName })
     assertEquals(1, RunMapping.runRounds(block, block.items[0]))
+  }
+
+  @Test
+  fun `a time-only locomotion item creates a log row through its catalog pattern`() {
+    val block =
+      Block(
+        BlockKind.Warmup,
+        BlockFormat.Flow,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(
+          Item("outdoor-run", null, null, null, 600, null, null, null, null, null),
+        ),
+        null,
+      )
+    val exercises =
+      listOf(
+        Exercise(ExerciseId("outdoor-run"), "Outdoor run", MovementPattern.Locomotion, emptyList()),
+      )
+
+    val withPattern = RunMapping.setRows(block, blockUi(block), 0, emptyList(), exercises)
+    val withoutPattern = RunMapping.setRows(block, blockUi(block), 0, emptyList())
+
+    assertEquals(1, withPattern.size)
+    assertTrue(withPattern.single().isRun)
+    assertEquals(emptyList(), withoutPattern)
   }
 
   @Test
