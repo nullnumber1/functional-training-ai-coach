@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
@@ -79,6 +81,7 @@ internal fun SetEditSheetContent(
         slotWidth + AppTheme.sizes.touchTarget * 2 + widestLabel + AppTheme.spacing.s
     Column(
       Modifier.fillMaxWidth()
+        .verticalScroll(rememberScrollState())
         .padding(
           horizontal = if (compact) AppTheme.spacing.xs else AppTheme.spacing.l,
           vertical = AppTheme.spacing.m,

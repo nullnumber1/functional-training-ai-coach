@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +54,9 @@ internal fun MetconResultSheetContent(
   onSave: (MetconResult) -> Unit,
 ) {
   Column(
-    Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    Modifier.fillMaxWidth()
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(stringResource(R.string.log_metcon_result), style = MaterialTheme.typography.titleLarge)

@@ -3,8 +3,10 @@ package com.nullnumber1.aifit.features.workout.edit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -51,6 +53,7 @@ internal fun TimerEditSheetContent(
   Column(
     modifier =
       Modifier.fillMaxWidth()
+        .verticalScroll(rememberScrollState())
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
@@ -72,7 +75,7 @@ internal fun TimerEditSheetContent(
       }
     Button(
       onClick = { onSave(state.timer) },
-      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
     ) {
       Text(stringResource(R.string.workout_edit_save))
     }
