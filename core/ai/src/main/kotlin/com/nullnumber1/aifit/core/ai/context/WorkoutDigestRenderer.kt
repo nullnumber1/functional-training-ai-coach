@@ -15,6 +15,7 @@ import java.time.ZoneId
 import kotlin.time.toJavaInstant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
 /**
  * Renders one layer-1 workout as a single line of compact JSON. Edits use the shared [EditDigest]
@@ -37,7 +38,13 @@ object WorkoutDigestRenderer {
         status = record.status,
         // The plan estimate stays inside `plan`; this is the measured duration when it exists.
         durationMin = record.actualDurationMinutes(),
-        checkin = record.checkin?.let { CheckinDigest.from(it, customNames) },
+        // Check-in facts are flattened with digest-specific keys: no model-shaped nested object,
+        // no raw place id and no custom item id ever reaches the model.
+        timeMin = record.checkin?.minutes,
+        energy = record.checkin?.energy,
+        sore = record.checkin?.soreAreas?.map { it.serialName() },
+        comment = record.checkin?.note,
+        brought = record.checkin?.let { carriedNames(it, customNames) },
         plan = record.plan,
         edits = record.edits.map { it.digest() },
         setLogs = record.setLogs,
@@ -55,7 +62,11 @@ private data class WorkoutDigest(
   @SerialName("place") val place: String? = null,
   val status: WorkoutStatus,
   @SerialName("duration_min") val durationMin: Int?,
-  val checkin: CheckinDigest?,
+  @SerialName("time_min") val timeMin: Int?,
+  val energy: Int?,
+  val sore: List<String>? = null,
+  val comment: String?,
+  @SerialName("brought") val brought: List<String>? = null,
   val plan: WorkoutPlan,
   val edits: List<EditDigest>,
   @SerialName("set_logs") val setLogs: List<SetLog>,
@@ -65,34 +76,22 @@ private data class WorkoutDigest(
 )
 
 /**
- * The facts of a check-in that matter to the model, without the raw place id. Carried items are
- * rendered by name with the same rules as the Place section; unknown custom ids are dropped.
+ * Names of the items carried into a session, using the same rules as the Place section: built-ins
+ * by display name, custom items by pool name, unknown ids dropped.
  */
-@Serializable
-internal data class CheckinDigest(
-  val minutes: Int,
-  val energy: Int?,
-  @SerialName("sore_areas") val soreAreas: List<BodyArea>,
-  val note: String?,
-  val carried: List<String>? = null,
-) {
-  companion object {
-    fun from(checkin: Checkin, customNames: Map<String, String>): CheckinDigest =
-      CheckinDigest(
-        minutes = checkin.minutes,
-        energy = checkin.energy,
-        soreAreas = checkin.soreAreas,
-        note = checkin.note,
-        carried =
-          checkin.carried
-            .mapNotNull { ref ->
-              when (ref) {
-                is EquipmentRef.BuiltIn -> ref.equipment.displayName()
-                is EquipmentRef.Custom -> customNames[ref.id]
-              }
-            }
-            .sorted()
-            .takeIf { it.isNotEmpty() },
-      )
-  }
-}
+private fun carriedNames(
+  checkin: Checkin,
+  customNames: Map<String, String>,
+): List<String>? =
+  checkin.carried
+    .mapNotNull { ref ->
+      when (ref) {
+        is EquipmentRef.BuiltIn -> ref.equipment.displayName()
+        is EquipmentRef.Custom -> customNames[ref.id]
+      }
+    }
+    .sorted()
+    .takeIf { it.isNotEmpty() }
+
+/** Use the `@SerialName` value so a digest and a check-in section speak the same language. */
+private fun BodyArea.serialName(): String = BodyArea.serializer().descriptor.getElementName(ordinal)

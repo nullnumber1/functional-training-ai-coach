@@ -36,8 +36,8 @@ class WorkoutDigestRendererTest {
     assertEquals("2026-12-05", json.text("date"))
     assertEquals("completed", json.text("status"))
     assertEquals("synthetic session", json.obj("plan").text("title"))
-    assertEquals(40, json.obj("checkin").get("minutes")!!.jsonPrimitive.int)
-    assertFalse(json.obj("checkin").containsKey("note"))
+    assertEquals(40, json.getValue("time_min").jsonPrimitive.int)
+    assertFalse("comment" in json)
     assertEquals(1, json.array("set_logs").size)
     assertEquals(0, json.array("metcon_results").size)
     assertEquals(listOf(1, 2, 3), json.array("completed_blocks").ints())
@@ -71,7 +71,7 @@ class WorkoutDigestRendererTest {
   }
 
   @Test
-  fun `digest checkin omits the raw place id and names carried items`() {
+  fun `digest carries flattened session facts without model field names or raw ids`() {
     val record =
       record("w6", "2026-12-05T23:30:00Z")
         .copy(
@@ -102,13 +102,19 @@ class WorkoutDigestRendererTest {
     val json = Json.parseToJsonElement(line).jsonObject
 
     assertEquals("Home", json.text("place"))
-    assertFalse("place_id" in line)
-    assertFalse("\"home\"" in line)
-    assertFalse("portable_ring" in line)
-    assertFalse("gone" in line)
+    listOf("checkin", "place_id", "minutes", "sore_areas", "note", "carried").forEach { key ->
+      assertFalse(key in json, "$key key reached the digest: $line")
+    }
+    listOf("home", "portable_ring", "gone").forEach { id ->
+      assertFalse("\"$id\"" in line, "$id reached the digest: $line")
+    }
+    assertEquals(40, json.getValue("time_min").jsonPrimitive.int)
+    assertEquals(3, json.getValue("energy").jsonPrimitive.int)
+    assertEquals(listOf("knees"), json.array("sore").map { it.jsonPrimitive.content })
+    assertEquals("synthetic note", json.text("comment"))
     assertEquals(
       listOf("Portable rings", "Pull Up Bar"),
-      json.obj("checkin").array("carried").map { it.jsonPrimitive.content },
+      json.array("brought").map { it.jsonPrimitive.content },
     )
   }
 

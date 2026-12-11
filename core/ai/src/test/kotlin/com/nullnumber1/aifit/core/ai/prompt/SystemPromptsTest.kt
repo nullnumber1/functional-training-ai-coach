@@ -263,7 +263,7 @@ class SystemPromptsTest {
     assertTrue("Balance load across the week using the places and the runs in the history" in text)
     assertTrue("run to the park, work there, a run back" in text)
     assertTrue("before, between or after the blocks" in text)
-    assertTrue("and the same place" !in text)
+    assertTrue("same place" !in text)
     assertTrue("use the listed place equipment for the strength and metcon blocks" in text)
   }
 

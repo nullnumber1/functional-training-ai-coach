@@ -649,7 +649,7 @@ class GenerateWorkoutTest {
     assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
     val user = env.userMessage()
     assertTrue("## Place\nName: park" in user, user)
-    assertTrue("Type: outdoors (outdoors)" in user, user)
+    assertTrue("Type: outdoors" in user, user)
     assertTrue("Available: Running Route" in user, user)
   }
 

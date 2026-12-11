@@ -16,10 +16,10 @@ import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.WorkoutValidator
+import com.nullnumber1.aifit.core.model.availableEquipmentAt
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
@@ -115,7 +115,7 @@ internal suspend fun assembleAiRequest(
     Instant.fromEpochMilliseconds(now.toEpochMilli()),
     today,
     context,
-    validatorFor(available, inventory),
+    validatorFor(available, availableEquipmentAt(place.inventory, carried)),
   )
 }
 
@@ -143,10 +143,10 @@ private fun usedExerciseIds(completed: List<WorkoutRecord>): Set<String> =
 /** The validator accepts only catalog exercises whose equipment is available at this place. */
 private fun validatorFor(
   available: List<Exercise>,
-  inventory: Map<Equipment, EquipmentStatus>,
+  availableEquipment: Set<Equipment>,
 ): WorkoutValidator =
   WorkoutValidator(
     catalog =
       available.associate { it.id.value to it.equipmentOptions.ifEmpty { listOf(it.equipment) } },
-    availableEquipment = inventory.filterValues { it == EquipmentStatus.Available }.keys,
+    availableEquipment = availableEquipment,
   )

@@ -261,7 +261,7 @@ class ContextBuilderTest {
     assertEquals(
       listOf(
           "Name: Riverside",
-          "Type: outdoors (outdoors)",
+          "Type: outdoors",
           "Available: none",
           "Carried: none",
           "Other places: none",
@@ -305,22 +305,21 @@ class ContextBuilderTest {
         ),
       )
 
-    val body = context.sections.last().body
-    val lines = body.lines().map { Json.parseToJsonElement(it).jsonObject }
+    val rendered = context.render()
+    val lines = context.sections.last().body.lines().map { Json.parseToJsonElement(it).jsonObject }
     assertEquals("Main gym", lines[0]["place"]?.toString()?.trim('"'))
     assertEquals("Home", lines[1]["place"]?.toString()?.trim('"'))
     assertFalse("place" in lines[2], "A deleted place id must not leak into the digest")
-    lines.forEach { line ->
-      assertFalse("place_id" in line, line.toString())
-      listOf("gym", "home", "deleted", "portable_ring", "unknown_id").forEach { id ->
-        assertFalse("\"$id\"" in line.toString(), "$id leaked into $line")
-      }
+    // Check the whole rendered context, not just the history section.
+    listOf("checkin", "place_id", "portable_ring", "unknown_id").forEach { token ->
+      assertFalse(token in rendered, "$token reached the context:\n$rendered")
     }
-    val checkin = lines[1]["checkin"]!!.jsonObject
-    assertFalse("place_id" in checkin, checkin.toString())
+    listOf("gym", "home", "deleted").forEach { id ->
+      assertFalse("\"$id\"" in rendered, "Raw place id $id reached the context")
+    }
     assertEquals(
       listOf("Portable rings", "Pull Up Bar"),
-      checkin["carried"]!!.jsonArray.map { it.toString().trim('"') },
+      lines[1]["brought"]!!.jsonArray.map { it.toString().trim('"') },
     )
   }
 }

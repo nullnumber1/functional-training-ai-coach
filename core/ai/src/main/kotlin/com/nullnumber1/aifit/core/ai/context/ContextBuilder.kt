@@ -115,6 +115,10 @@ object ContextBuilder {
       }
 
     val type = input.place.type
+    val environment = if (type.isOutdoors) "outdoors" else "indoors"
+    val typeLine =
+      if (type.displayName == environment) "Type: $environment"
+      else "Type: ${type.displayName} ($environment)"
     val available =
       input.place.inventory.filterValues { it == EquipmentStatus.Available }.keys + input.carried
     val others =
@@ -125,7 +129,7 @@ object ContextBuilder {
         .ifEmpty { NONE }
     return listOf(
         "Name: ${input.place.name}",
-        "Type: ${type.displayName} (${if (type.isOutdoors) "outdoors" else "indoors"})",
+        typeLine,
         "Available: ${render(available)}",
         "Carried: ${render(input.carried)}",
         "Other places: $others",
