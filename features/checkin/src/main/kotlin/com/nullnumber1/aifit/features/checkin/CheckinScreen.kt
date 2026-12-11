@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -151,7 +152,7 @@ fun CheckinScreen(
                 FilterChip(
                   selected = selected,
                   onClick = { onPlace(place.id) },
-                  label = { Text(place.name) },
+                  label = { Text(placeLabel(place)) },
                   leadingIcon =
                     if (selected) {
                       { Icon(Icons.Default.Check, contentDescription = null) }
@@ -356,6 +357,15 @@ private fun filterChipBorder(selected: Boolean) =
     borderWidth = AppTheme.spacing.xxs,
     selectedBorderWidth = AppTheme.spacing.xxs,
   )
+
+/** The migrated gym keeps its stored name, but that default name is localized in the UI. */
+@Composable
+private fun placeLabel(place: Place): String =
+  if (place.id == DefaultInventory.GYM_ID && place.name == DefaultInventory.GYM_NAME) {
+    stringResource(R.string.checkin_default_gym_name)
+  } else {
+    place.name
+  }
 
 @Composable
 private fun equipmentLabel(item: EquipmentRef, customNames: Map<String, String>): String =

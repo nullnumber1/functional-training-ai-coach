@@ -86,6 +86,7 @@ internal object SummaryPreviewFixtures {
         checkin: Checkin?,
         promptVersion: Int,
         at: Instant,
+        placeId: String?,
       ): String = record.id
 
       override suspend fun applyEdit(id: String, edit: Edit) = Unit

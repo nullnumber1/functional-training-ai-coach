@@ -61,6 +61,16 @@ class PlaceDefaultsTest {
   }
 
   @Test
+  fun `ids of deleted places are ignored`() {
+    val options =
+      CheckinOptions(
+        places = places,
+        workouts = listOf(record("deleted", "2026-12-13T10:00:00Z", "removed-place")),
+      )
+    assertEquals("home", defaultPlaceId(options, monday, zone))
+  }
+
+  @Test
   fun `last carried items come from the latest workout at that place`() {
     val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
     val bands = EquipmentRef.BuiltIn(Equipment.Band)

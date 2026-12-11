@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
@@ -89,6 +90,21 @@ class RoomWorkoutRepositoryInsertTest {
 
     assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
     assertEquals("home", repo.get(id)!!.checkin!!.placeId)
+  }
+
+  @Test
+  fun `implicit generation stores the place without inventing a checkin`() = runTest {
+    val id =
+      repo.createGenerated(
+        plan("implicit"),
+        null,
+        1,
+        Instant.parse("2026-12-14T10:00:00Z"),
+        placeId = "home",
+      )
+
+    assertNull(repo.get(id)!!.checkin)
+    assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
   }
 
   private fun plan(title: String) =

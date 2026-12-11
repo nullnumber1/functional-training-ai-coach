@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.Place
@@ -141,7 +142,7 @@ class CheckinScreenScreenshotTest {
               minutes = CheckinUiState.LONG_MINUTES,
               places =
                 listOf(
-                  Place("gym", "Gym", PlaceType.Gym),
+                  Place(DefaultInventory.GYM_ID, DefaultInventory.GYM_NAME, PlaceType.Gym),
                   Place("home", "Home", PlaceType.Home),
                 ),
               selectedPlaceId = "home",

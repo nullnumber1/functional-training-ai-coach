@@ -37,6 +37,9 @@ object CheckinReducer {
 
     data class CarriedToggled(val item: EquipmentRef) : Event
 
+    /** Draft values replayed before the options arrive; they are validated when options load. */
+    data class CarriedRestored(val items: Set<EquipmentRef>) : Event
+
     data object Generate : Event
   }
 
@@ -45,18 +48,19 @@ object CheckinReducer {
     when (event) {
       is Event.MinutesSelected -> minutesSelected(state, event.minutes)
       is Event.EnergySelected -> energySelected(state, event.energy)
-      is Event.AreaToggled ->
-        state.copy(
-          soreAreas =
-            if (event.area in state.soreAreas) state.soreAreas - event.area
-            else state.soreAreas + event.area,
-        )
+      is Event.AreaToggled -> areaToggled(state, event.area)
       is Event.NoteChanged -> state.copy(note = event.note.limitFreeText())
       is Event.OptionsLoaded -> optionsLoaded(state, event)
       is Event.PlaceSelected -> placeSelected(state, event.placeId)
       is Event.CarriedToggled -> carriedToggled(state, event.item)
+      is Event.CarriedRestored -> state.copy(carried = event.items)
       Event.Generate -> state
     }
+
+  private fun areaToggled(state: CheckinUiState, area: BodyArea): CheckinUiState =
+    state.copy(
+      soreAreas = if (area in state.soreAreas) state.soreAreas - area else state.soreAreas + area,
+    )
 
   private fun minutesSelected(state: CheckinUiState, minutes: Int): CheckinUiState =
     when (minutes) {
@@ -73,7 +77,10 @@ object CheckinReducer {
     }
 
   private fun optionsLoaded(state: CheckinUiState, event: Event.OptionsLoaded): CheckinUiState {
-    val placeId = state.selectedPlaceId ?: event.defaultPlaceId
+    val placeIds = event.places.map(Place::id).toSet()
+    // A draft choice survives process death only while its place still exists (F17).
+    val restored = state.selectedPlaceId?.takeIf { it in placeIds }
+    val placeId = restored ?: event.defaultPlaceId
     val loaded =
       state.copy(
         places = event.places,
@@ -82,7 +89,15 @@ object CheckinReducer {
         lastCarried = event.lastCarried,
         selectedPlaceId = placeId,
       )
-    return loaded.copy(carried = carriedFor(loaded, placeId))
+    val carried =
+      if (restored == null) {
+        carriedFor(loaded, placeId)
+      } else if (loaded.selectedPlace?.type == PlaceType.Gym) {
+        emptySet()
+      } else {
+        state.carried.filter { it in event.carriedPool }.toSet()
+      }
+    return loaded.copy(carried = carried)
   }
 
   private fun placeSelected(state: CheckinUiState, placeId: String): CheckinUiState =

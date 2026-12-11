@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.ai.context.CoachContext
 import com.nullnumber1.aifit.core.ai.context.ContextSection
 import com.nullnumber1.aifit.core.ai.context.TokenEstimator
 import com.nullnumber1.aifit.core.ai.context.renderSections
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.SchemaDialect
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
@@ -43,7 +44,12 @@ object GenerationMessages {
     return (totalBudget - fixedTokens).coerceAtLeast(0)
   }
 
-  fun build(context: CoachContext, checkin: Checkin?, today: LocalDate): List<ChatMessage> =
+  fun build(
+    context: CoachContext,
+    checkin: Checkin?,
+    today: LocalDate,
+    place: Place? = null,
+  ): List<ChatMessage> =
     listOf(
       ChatMessage(ChatRole.SYSTEM, SystemPrompts.generation()),
       ChatMessage(
@@ -51,7 +57,7 @@ object GenerationMessages {
         buildList {
           add(ContextSection(TODAY_TITLE, today.toString()))
           addAll(context.sections)
-          add(ContextSection(CHECKIN_TITLE, checkinBody(checkin)))
+          add(ContextSection(CHECKIN_TITLE, checkinBody(checkin, place)))
         }
           .renderSections(),
       ),
@@ -60,17 +66,22 @@ object GenerationMessages {
 
 private fun checkinSection(checkin: Checkin?): String = "## $CHECKIN_TITLE\n${checkinBody(checkin)}"
 
-internal fun checkinBody(checkin: Checkin?): String =
-  if (checkin == null) NO_CHECKIN
-  else
-    listOf(
-        "Time: ${checkin.minutes} min",
-        checkin.energy?.let { "Energy: $it/$MAX_ENERGY" } ?: "Energy: $NOT_GIVEN",
-        if (checkin.soreAreas.isEmpty()) "Sore: $NONE"
-        else "Sore: ${checkin.soreAreas.joinToString(", ") { it.serialName() }}",
-        checkin.note?.takeIf { it.isNotBlank() }?.let { "Note: $it" } ?: "Note: $NONE",
-      )
-      .joinToString("\n")
+internal fun checkinBody(checkin: Checkin?, place: Place? = null): String = buildList {
+  if (checkin == null) {
+    add(NO_CHECKIN)
+  } else {
+    add("Time: ${checkin.minutes} min")
+    add(checkin.energy?.let { "Energy: $it/$MAX_ENERGY" } ?: "Energy: $NOT_GIVEN")
+    add(
+      if (checkin.soreAreas.isEmpty()) "Sore: $NONE"
+      else "Sore: ${checkin.soreAreas.joinToString(", ") { it.serialName() }}",
+    )
+    add(checkin.note?.takeIf { it.isNotBlank() }?.let { "Note: $it" } ?: "Note: $NONE")
+  }
+  // Pre-generation has no check-in but still knows where the workout happens (F9).
+  place?.let { add("Place: ${it.name}") }
+}
+  .joinToString("\n")
 
 /** Use the `@SerialName` value so the prompt and stored check-ins speak the same language. */
 private fun BodyArea.serialName(): String = BodyArea.serializer().descriptor.getElementName(ordinal)

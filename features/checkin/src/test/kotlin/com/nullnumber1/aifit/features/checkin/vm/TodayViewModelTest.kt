@@ -173,10 +173,8 @@ class TodayViewModelTest {
       viewModel.generateWithoutCheckin()
       advanceUntilIdle()
 
-      assertEquals(
-        listOf<Checkin?>(Checkin(60, null, emptyList(), null, "home", emptySet())),
-        generator.calls,
-      )
+      assertNull(generator.calls.single())
+      assertEquals("home", generator.places.single()?.id)
     }
 
   @Test

@@ -41,6 +41,8 @@ interface WorkoutCommands {
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    /** Place of an implicit generation that has no check-in (F9). */
+    placeId: String? = null,
   ): String
 
   /** Atomically saves a "before -> after" edit and switches the current plan to `after` (F6). */

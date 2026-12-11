@@ -1,37 +1,47 @@
 package com.nullnumber1.aifit.core.model.history
 
 import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import java.time.DayOfWeek
 import java.time.ZoneId
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
 /**
  * Place pre-selected in a check-in (F3): the most recent completed workout on the same weekday,
- * otherwise the most recent workout's place, otherwise the first configured place. Null only when
- * there is no history and no place at all.
+ * otherwise the most recent workout's place, otherwise the first configured place. History ids of
+ * deleted places are ignored. Null only when there is no history and no place at all.
  */
 fun defaultPlaceId(options: CheckinOptions, now: Instant, zone: ZoneId): String? {
   val weekday = now.toJavaInstant().atZone(zone).toLocalDate().dayOfWeek
+  val configured = options.places.map(Place::id).toSet()
   val sameWeekday =
     options.workouts
       .asSequence()
-      .filter { it.status == WorkoutStatus.Completed && it.completedAt != null }
-      .filter { record ->
-        checkNotNull(record.completedAt).toJavaInstant().atZone(zone).toLocalDate().dayOfWeek ==
-          weekday
-      }
-      .mapNotNull { it.checkin?.placeId?.let { id -> it.completedAt!! to id } }
+      .mapNotNull { completedOnWeekday(it, weekday, zone, configured) }
       .maxByOrNull { it.first }
       ?.second
   if (sameWeekday != null) return sameWeekday
-  val lastUsed =
-    options.workouts
-      .asSequence()
-      .mapNotNull { record -> record.checkin?.placeId?.let { record.createdAt to it } }
-      .maxByOrNull { it.first }
-      ?.second
-  return lastUsed ?: options.places.firstOrNull()?.id
+  return options.workouts
+    .asSequence()
+    .mapNotNull { record ->
+      val id = record.checkin?.placeId
+      if (id != null && id in configured) record.createdAt to id else null
+    }
+    .maxByOrNull { it.first }
+    ?.second ?: options.places.firstOrNull()?.id
 }
+
+private fun completedOnWeekday(
+  record: WorkoutRecord,
+  weekday: DayOfWeek,
+  zone: ZoneId,
+  configured: Set<String>,
+): Pair<Instant, String>? =
+  record.completedAt
+    ?.takeIf { record.status == WorkoutStatus.Completed }
+    ?.takeIf { it.toJavaInstant().atZone(zone).toLocalDate().dayOfWeek == weekday }
+    ?.let { at -> record.checkin?.placeId?.takeIf { it in configured }?.let { at to it } }
 
 /** Portable items carried to [placeId] the last time the owner trained there (F3). */
 fun lastCarriedAt(workouts: List<WorkoutRecord>, placeId: String?): Set<EquipmentRef> {

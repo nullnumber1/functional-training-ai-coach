@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
@@ -123,6 +124,7 @@ internal class FakeWorkouts(
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = unused()
 
   override suspend fun applyEdit(id: String, edit: Edit) = unused()
@@ -150,10 +152,15 @@ internal class FakeWorkouts(
 
 internal class FakeGenerator(vararg results: GenerationOutcome) : WorkoutGenerator {
   val calls = mutableListOf<Checkin?>()
+  val places = mutableListOf<Place?>()
   private val queued = ArrayDeque(results.toList())
   var options: CheckinOptions = CheckinOptions()
+  var optionsFailure: Throwable? = null
 
-  override suspend fun checkinOptions(): CheckinOptions = options
+  override suspend fun checkinOptions(): CheckinOptions {
+    optionsFailure?.let { throw it }
+    return options
+  }
 
   /** Set to hold a response so in-flight progress can be observed deterministically. */
   var gate: CompletableDeferred<Unit>? = null
@@ -171,13 +178,18 @@ internal class FakeGenerator(vararg results: GenerationOutcome) : WorkoutGenerat
   var cancelled = false
     private set
 
-  override suspend fun generate(checkin: Checkin?): GenerationOutcome = generate(checkin) {}
+  override suspend fun generate(checkin: Checkin?): GenerationOutcome = generate(checkin, {}, null)
+
+  override suspend fun generate(checkin: Checkin?, place: Place?): GenerationOutcome =
+    generate(checkin, {}, place)
 
   override suspend fun generate(
     checkin: Checkin?,
     onProgress: suspend (WorkoutStreamProgress) -> Unit,
+    place: Place?,
   ): GenerationOutcome {
     calls += checkin
+    places += place
     return try {
       gate?.await()
       failure?.let { throw it }

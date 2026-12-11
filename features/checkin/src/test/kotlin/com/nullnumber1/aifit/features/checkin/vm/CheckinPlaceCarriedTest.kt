@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.checkin.vm
 
+import androidx.lifecycle.SavedStateHandle
 import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -60,20 +61,60 @@ class CheckinPlaceCarriedTest {
       )
     }
 
-  private fun optionsGenerator(): FakeGenerator =
-    FakeGenerator(GenerationOutcome.Generated("w1")).apply {
-      options =
-        CheckinOptions(
-          places =
-            listOf(Place("gym", "Gym", PlaceType.Gym), Place("home", "Home", PlaceType.Home)),
-          carriedPool = setOf(bands, kettlebell),
-          workouts =
-            listOf(
-              workout("last-home")
-                .copy(
-                  checkin = Checkin(60, null, emptyList(), null, "home", setOf(bands)),
-                ),
-            ),
+  @Test
+  fun `saved place and carried choices survive recreation but a deleted place does not`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val first = CheckinViewModel(optionsGenerator(), savedState = handle)
+      advanceUntilIdle()
+      first.onEvent(CheckinReducer.Event.PlaceSelected("home"))
+      first.onEvent(CheckinReducer.Event.CarriedToggled(kettlebell))
+
+      val restored = CheckinViewModel(optionsGenerator(), savedState = handle)
+      advanceUntilIdle()
+      assertEquals("home", restored.state.value.form.selectedPlaceId)
+      assertEquals(setOf(bands, kettlebell), restored.state.value.form.carried)
+
+      val deleted =
+        CheckinViewModel(
+          FakeGenerator().apply { options = options().copy(places = listOf(gym())) },
+          savedState = handle,
         )
+      advanceUntilIdle()
+      assertEquals("gym", deleted.state.value.form.selectedPlaceId)
+      assertEquals(emptySet(), deleted.state.value.form.carried)
     }
+
+  @Test
+  fun `failed options read keeps the draft usable`() =
+    runTest(dispatcher) {
+      val generator =
+        optionsGenerator().apply { optionsFailure = java.io.IOException("synthetic read failure") }
+      val viewModel = CheckinViewModel(generator)
+      advanceUntilIdle()
+      assertEquals(emptyList(), viewModel.state.value.form.places)
+
+      viewModel.onEvent(CheckinReducer.Event.MinutesSelected(40))
+      viewModel.generate()
+      advanceUntilIdle()
+      assertEquals(40, generator.calls.single()?.minutes)
+    }
+
+  private fun optionsGenerator(): FakeGenerator =
+    FakeGenerator(GenerationOutcome.Generated("w1")).apply { options = options() }
+
+  private fun options(): CheckinOptions =
+    CheckinOptions(
+      places = listOf(gym(), Place("home", "Home", PlaceType.Home)),
+      carriedPool = setOf(bands, kettlebell),
+      workouts =
+        listOf(
+          workout("last-home")
+            .copy(
+              checkin = Checkin(60, null, emptyList(), null, "home", setOf(bands)),
+            ),
+        ),
+    )
+
+  private fun gym() = Place("gym", "Gym", PlaceType.Gym)
 }

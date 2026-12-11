@@ -2,6 +2,7 @@
 <resources>
   <string name="checkin_title">Check-in</string>
   <string name="checkin_place_label">Where?</string>
+  <string name="checkin_default_gym_name">Gym</string>
   <string name="checkin_carried_label">What to bring?</string>
   <string name="checkin_time_label">How much time?</string>
   <string name="checkin_energy_label">Energy today</string>
