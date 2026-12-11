@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -79,15 +79,13 @@ internal fun RunLogSheetContent(
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(stringResource(R.string.log_run_result), style = MaterialTheme.typography.titleLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-      RunDistanceUnit.entries.forEach { unit ->
-        FilterChip(
-          selected = state.unit == unit,
-          onClick = { onEvent(RunLogEvent.UnitChanged(unit)) },
-          label = { Text(stringResource(unit.label())) },
-        )
-      }
-    }
+    ChoiceButtonGroup(
+      options = RunDistanceUnit.entries,
+      selected = state.unit,
+      optionLabel = { stringResource(it.label()) },
+      onSelect = { onEvent(RunLogEvent.UnitChanged(it)) },
+      allowOverflow = false,
+    )
     OutlinedTextField(
       value = state.distanceInput,
       onValueChange = { onEvent(RunLogEvent.DistanceChanged(it)) },

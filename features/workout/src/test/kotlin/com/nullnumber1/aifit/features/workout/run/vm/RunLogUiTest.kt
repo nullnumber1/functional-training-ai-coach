@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.features.workout.log.RUN_LOG_ROW_TAG
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,24 +66,21 @@ class RunLogUiTest {
   }
 
   @Test
-  fun `long pressing a run line accepts kilometres and a clock and shows the pace`() {
-    val workouts = FakeRunWorkouts(runRecord())
-    val vm =
-      WorkoutRunViewModel(
-        RunVmFixtures.ID,
-        workouts,
-        runCatalog(),
-        FakeTimer(),
-        SavedStateHandle(),
-        app::getString,
-        appScope = appScope,
-      )
-    compose.setContent {
-      CompositionLocalProvider(LocalActivityResultRegistryOwner provides NoPermissionsOwner()) {
-        AppTheme { Surface { WorkoutRunRoute(vm, onOpenSummary = {}, onBack = {}) } }
-      }
-    }
+  fun `tapping a run line logs the planned distance and time`() {
+    val workouts = renderRun()
+
+    compose.onAllNodesWithTag(RUN_LOG_ROW_TAG)[0].performClick()
     compose.waitForIdle()
+
+    val log = workouts.setWrites.single()
+    assertEquals(2_100.0, checkNotNull(log.distanceM), 0.0001)
+    assertEquals(720, log.timeSec)
+    assertTrue(log.done)
+  }
+
+  @Test
+  fun `long pressing a run line accepts kilometres and a clock and shows the pace`() {
+    val workouts = renderRun()
 
     compose
       .onAllNodesWithTag(RUN_LOG_ROW_TAG)[0]
@@ -100,12 +98,33 @@ class RunLogUiTest {
     assertEquals(690, log.timeSec)
   }
 
+  private fun renderRun(): FakeRunWorkouts {
+    val workouts = FakeRunWorkouts(runRecord())
+    val vm =
+      WorkoutRunViewModel(
+        RunVmFixtures.ID,
+        workouts,
+        runCatalog(),
+        FakeTimer(),
+        SavedStateHandle(),
+        app::getString,
+        appScope = appScope,
+      )
+    compose.setContent {
+      CompositionLocalProvider(LocalActivityResultRegistryOwner provides NoPermissionsOwner()) {
+        AppTheme { Surface { WorkoutRunRoute(vm, onOpenSummary = {}, onBack = {}) } }
+      }
+    }
+    compose.waitForIdle()
+    return workouts
+  }
+
   private fun runRecord(): WorkoutRecord {
     val run =
       Item(
         exerciseId = "outdoor-run",
         newExercise = null,
-        sets = 1,
+        sets = null,
         reps = null,
         timeSec = 720,
         distanceM = 2_100,

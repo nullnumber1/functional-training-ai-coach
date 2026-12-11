@@ -89,20 +89,43 @@ internal object RunMapping {
     blockIndex: Int,
     logs: List<SetLog>,
     exercises: List<Exercise> = emptyList(),
-  ): List<SetRowUi> =
-    strengthRows(block, blockUi, blockIndex, logs) +
-      runRows(block, blockUi, blockIndex, logs, exercises)
+  ): List<SetRowUi> {
+    val patterns = exercises.associate { it.id.value to it.pattern }
+    val runFlags =
+      block.items.map { item ->
+        item.distanceM != null ||
+          (item.exerciseId?.let(patterns::get) ?: item.newExercise?.pattern) ==
+            MovementPattern.Locomotion
+      }
+    return strengthRows(block, blockUi, blockIndex, logs, runFlags) +
+      runRows(block, blockUi, blockIndex, logs, runFlags)
+  }
+
+  /**
+   * Log lines of one run item: every timer round for interval-like formats, otherwise its planned
+   * sets. A run without a set count still has one line (F18).
+   */
+  fun runRounds(block: Block, item: Item): Int =
+    when (block.format) {
+      BlockFormat.Intervals,
+      BlockFormat.Tabata,
+      BlockFormat.Emom -> block.timer.rounds?.coerceAtLeast(1) ?: 1
+      else -> item.sets?.coerceAtLeast(1) ?: 1
+    }
 
   private fun strengthRows(
     block: Block,
     blockUi: BlockUi,
     blockIndex: Int,
     logs: List<SetLog>,
+    runFlags: List<Boolean>,
   ): List<SetRowUi> {
     if (block.format != BlockFormat.Sets) return emptyList()
     val byKey =
       logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
     return block.items.flatMapIndexed { itemIndex, item ->
+      // A run in a sets block is logged once as a run, not twice with a shared fact key.
+      if (runFlags[itemIndex]) return@flatMapIndexed emptyList()
       val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
       (0 until (item.sets ?: 0)).map { setIndex ->
         val log = byKey[itemIndex to setIndex]
@@ -130,24 +153,14 @@ internal object RunMapping {
     blockUi: BlockUi,
     blockIndex: Int,
     logs: List<SetLog>,
-    exercises: List<Exercise>,
+    runFlags: List<Boolean>,
   ): List<SetRowUi> {
-    val patterns = exercises.associate { it.id.value to it.pattern }
     val byKey =
       logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
     return block.items.flatMapIndexed { itemIndex, item ->
-      val pattern = item.exerciseId?.let(patterns::get) ?: item.newExercise?.pattern
-      if (item.distanceM == null && pattern != MovementPattern.Locomotion)
-        return@flatMapIndexed emptyList()
+      if (!runFlags[itemIndex]) return@flatMapIndexed emptyList()
       val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
-      val rounds =
-        when (block.format) {
-          BlockFormat.Intervals,
-          BlockFormat.Tabata,
-          BlockFormat.Emom -> block.timer.rounds?.coerceAtLeast(1) ?: 1
-          else -> item.sets?.coerceAtLeast(1) ?: 1
-        }
-      (0 until rounds).map { round ->
+      (0 until runRounds(block, item)).map { round ->
         val log = byKey[itemIndex to round]
         SetRowUi(
           itemIndex = itemIndex,

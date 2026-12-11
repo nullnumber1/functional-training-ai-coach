@@ -713,13 +713,8 @@ class WorkoutRunViewModel(
 /** A stale or edited-away run round never writes a fact into the current block. */
 private fun isPlannedRun(record: WorkoutRecord, block: Int, row: SetRowUi): Boolean {
   val planBlock = record.plan.blocks.getOrNull(block)
-  val rounds =
-    when (planBlock?.format) {
-      BlockFormat.Intervals,
-      BlockFormat.Tabata,
-      BlockFormat.Emom -> planBlock.timer.rounds ?: 0
-      else -> planBlock?.items?.getOrNull(row.itemIndex)?.sets ?: 0
-    }
+  val item = planBlock?.items?.getOrNull(row.itemIndex)
+  val rounds = if (planBlock != null && item != null) RunMapping.runRounds(planBlock, item) else 0
   return row.isRun && row.setIndex in 0 until rounds
 }
 

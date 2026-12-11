@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Log rows of run items: one row per prescribed round, including interval runs (F8, F18). */
 class RunLogMappingTest {
@@ -24,12 +25,23 @@ class RunLogMappingTest {
   }
 
   @Test
-  fun `a prescribed distance creates a log row outside sets blocks`() {
-    val block = runBlock(BlockFormat.Flow, rounds = null, distanceM = 2_100, sets = 1)
+  fun `a run without a set count still has one log row`() {
+    val block = runBlock(BlockFormat.Flow, rounds = null, distanceM = 2_100)
 
     val rows = RunMapping.setRows(block, blockUi(block), 0, emptyList())
 
     assertEquals(listOf("Outdoor run"), rows.map { it.exerciseName })
+    assertEquals(1, RunMapping.runRounds(block, block.items[0]))
+  }
+
+  @Test
+  fun `a run inside a sets block is logged once as a run`() {
+    val block = runBlock(BlockFormat.Sets, rounds = null, distanceM = 400, sets = 2)
+
+    val rows = RunMapping.setRows(block, blockUi(block), 0, emptyList())
+
+    assertEquals(listOf(0, 1), rows.map { it.setIndex })
+    assertTrue(rows.all { it.isRun })
   }
 
   private fun runBlock(

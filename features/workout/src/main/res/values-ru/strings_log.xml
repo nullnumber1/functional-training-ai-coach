@@ -25,7 +25,6 @@
   <string name="log_log_run">Записать забег по плану</string>
   <string name="log_edit_run">Изменить забег</string>
   <string name="log_run_result">Результат забега</string>
-  <string name="log_distance">Дистанция</string>
   <string name="log_distance_km">Дистанция, км</string>
   <string name="log_distance_m">Дистанция, м</string>
   <string name="log_time_clock">Время, мм:сс</string>
