@@ -21,4 +21,20 @@
   <string name="log_hit_time_cap">Hit the time cap</string>
   <string name="log_mark_block_done">Mark block done</string>
   <string name="log_block_done">Block done</string>
+  <string name="log_column_round">Round</string>
+  <string name="log_log_run">Log run as planned</string>
+  <string name="log_edit_run">Edit run</string>
+  <string name="log_run_result">Run result</string>
+  <string name="log_distance">Distance</string>
+  <string name="log_distance_km">Distance, km</string>
+  <string name="log_distance_m">Distance, m</string>
+  <string name="log_time_clock">Time, mm:ss</string>
+  <string name="log_pace">Pace</string>
+  <string name="log_pace_unit">min per km</string>
+  <string name="log_unit_km">km</string>
+  <string name="log_unit_m">m</string>
+  <string name="log_unit_minutes_short">min</string>
+  <string name="log_unit_seconds_short">s</string>
+  <string name="log_distance_error">Distance must be greater than 0</string>
+  <string name="log_time_error">Incorrect time</string>
 </resources>

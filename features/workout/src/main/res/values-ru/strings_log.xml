@@ -21,4 +21,20 @@
   <string name="log_hit_time_cap">Достигнут лимит времени</string>
   <string name="log_mark_block_done">Отметить блок выполненным</string>
   <string name="log_block_done">Блок выполнен</string>
+  <string name="log_column_round">Раунд</string>
+  <string name="log_log_run">Записать забег по плану</string>
+  <string name="log_edit_run">Изменить забег</string>
+  <string name="log_run_result">Результат забега</string>
+  <string name="log_distance">Дистанция</string>
+  <string name="log_distance_km">Дистанция, км</string>
+  <string name="log_distance_m">Дистанция, м</string>
+  <string name="log_time_clock">Время, мм:сс</string>
+  <string name="log_pace">Темп</string>
+  <string name="log_pace_unit">мин на км</string>
+  <string name="log_unit_km">км</string>
+  <string name="log_unit_m">м</string>
+  <string name="log_unit_minutes_short">мин</string>
+  <string name="log_unit_seconds_short">с</string>
+  <string name="log_distance_error">Дистанция должна быть больше 0</string>
+  <string name="log_time_error">Некорректное время</string>
 </resources>

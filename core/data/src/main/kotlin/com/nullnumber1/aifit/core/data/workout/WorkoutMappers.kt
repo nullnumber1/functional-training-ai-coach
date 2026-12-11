@@ -47,6 +47,7 @@ internal fun WorkoutWithDetails.toRecord(): WorkoutRecord =
             log.reps,
             log.timeSec,
             log.done,
+            log.distanceM,
           )
         },
     metconResults =
@@ -100,6 +101,7 @@ internal fun SetLog.toEntity(workoutId: String): SetLogEntity =
     reps = reps,
     timeSec = timeSec,
     done = done,
+    distanceM = distanceM,
   )
 
 internal fun MetconResult.toEntity(workoutId: String): MetconResultEntity =

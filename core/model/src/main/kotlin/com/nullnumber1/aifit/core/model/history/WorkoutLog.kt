@@ -13,6 +13,8 @@ data class SetLog(
   val reps: Int?,
   @SerialName("time_sec") val timeSec: Int?,
   val done: Boolean,
+  /** Actual distance in meters, entered for a run item (F18); null for strength sets. */
+  @SerialName("distance_m") val distanceM: Double? = null,
 ) {
   init {
     require(blockIndex >= 0 && itemIndex >= 0 && setIndex >= 0) {
