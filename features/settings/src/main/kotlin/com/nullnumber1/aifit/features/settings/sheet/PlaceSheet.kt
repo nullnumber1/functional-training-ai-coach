@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -40,15 +41,19 @@ fun PlaceSheet(
   onEvent: (SettingsEvent) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  val sheetState =
-    rememberBottomSheetState(
-      initialValue = SheetValue.Hidden,
-      enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
+  val sheetState = rememberPlaceSheetState()
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     PlaceSheetContent(draft, canDelete, onEvent, pool = pool, showDelete = showDelete)
   }
 }
+
+/** The name field and Save stay above the keyboard: no partially expanded sheet. */
+@Composable
+internal fun rememberPlaceSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
 
 /** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
 @Composable

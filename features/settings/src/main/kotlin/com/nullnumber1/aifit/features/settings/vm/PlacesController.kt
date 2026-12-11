@@ -30,6 +30,14 @@ internal class PlacesController(
   val draft = MutableStateFlow<PlaceDraft?>(null)
   val target = MutableStateFlow<PickerTarget?>(null)
   val query = MutableStateFlow("")
+  private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
+
+  /** The host resolves built-in labels with its resources; search must use those exact strings. */
+  fun setEquipmentLabels(value: Map<EquipmentRef, String>) {
+    equipmentLabels.value = value
+  }
+
+  val labelRows: Flow<Map<EquipmentRef, String>> = equipmentLabels
 
   val placeRows: Flow<List<Place>> = places.observeAll()
   val carriedRows: Flow<Set<EquipmentRef>> = carried.observe()
@@ -41,6 +49,7 @@ internal class PlacesController(
 
   fun handle(event: SettingsEvent) {
     when (event) {
+      is SettingsEvent.EquipmentLabels -> setEquipmentLabels(event.labels)
       is SettingsEvent.AddPlace -> addPlace()
       is SettingsEvent.OpenPlace -> openPlace(event.id)
       is SettingsEvent.PlaceName -> rename(event.value)

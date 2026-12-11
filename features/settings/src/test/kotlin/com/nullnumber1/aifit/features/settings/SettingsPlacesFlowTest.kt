@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings
 
+import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -159,5 +161,65 @@ class SettingsPlacesFlowTest {
       carried = FakeCarried(),
       appScope = scope,
     )
+  }
+}
+
+/** The connected screen must resolve labels with the current app locale before searching. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class SettingsPlacesRussianSearchTest {
+  private val dispatcher = StandardTestDispatcher()
+
+  @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
+
+  @Before fun setUp() = Dispatchers.setMain(dispatcher)
+
+  @After fun tearDown() = Dispatchers.resetMain()
+
+  @Test
+  fun `search finds dumbbell by its Russian name`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val deps = SettingsPreviewDeps()
+    val ai = SettingsPreviewAi()
+    val vm =
+      SettingsViewModel(
+        deps,
+        deps.profile,
+        deps,
+        deps.backup,
+        ai,
+        ai,
+        SettingsPreviewDocumentIo(),
+        Clock.System,
+        ZoneId.of("UTC"),
+        places = places,
+        pool = FakePool(),
+        carried = FakeCarried(),
+        appScope = CoroutineScope(dispatcher),
+      )
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    compose
+      .onNodeWithText(
+        context.getString(
+          com.nullnumber1.aifit.features.settings.R.string.settings_carried_equipment,
+        ),
+      )
+      .performClick()
+    settle()
+    compose.onNodeWithTag(EquipmentPickerTags.SEARCH).performTextInput("гантел")
+    settle()
+
+    compose
+      .onNodeWithTag(EquipmentPickerTags.item(EquipmentRef.BuiltIn(Equipment.Dumbbell)))
+      .assertExists()
+  }
+
+  private fun settle() {
+    compose.waitForIdle()
+    dispatcher.scheduler.advanceUntilIdle()
+    compose.waitForIdle()
   }
 }

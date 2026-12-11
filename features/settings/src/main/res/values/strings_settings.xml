@@ -32,7 +32,6 @@
   <string name="settings_places">Places</string>
   <string name="settings_add_place">Add place</string>
   <string name="settings_place_name">Place name</string>
-  <string name="settings_place_type">Type</string>
   <string name="settings_place_type_gym">Gym</string>
   <string name="settings_place_type_home">Home</string>
   <string name="settings_place_type_outdoors">Outdoors</string>

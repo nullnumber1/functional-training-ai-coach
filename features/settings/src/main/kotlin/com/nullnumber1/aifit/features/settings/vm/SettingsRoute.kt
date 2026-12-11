@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,11 +37,13 @@ import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheet
@@ -64,6 +67,16 @@ import kotlinx.serialization.json.JsonObject
 @Composable
 fun SettingsRoute(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
   val state by viewModel.state.collectAsStateWithLifecycle()
+  val resources = LocalResources.current
+  LaunchedEffect(Unit) {
+    viewModel.onEvent(
+      SettingsEvent.EquipmentLabels(
+        Equipment.entries
+          .filter { it != Equipment.Bodyweight }
+          .associate { EquipmentRef.BuiltIn(it) to resources.getString(it.labelRes()) },
+      ),
+    )
+  }
   val dictate = rememberDictateAction(viewModel::onDictate, viewModel::onDictationPermissionDenied)
   val export =
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->

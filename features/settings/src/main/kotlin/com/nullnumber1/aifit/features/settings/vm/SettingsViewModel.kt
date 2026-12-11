@@ -122,6 +122,8 @@ sealed interface SettingsVmUiState {
     val canDeletePlace: Boolean = false,
     /** False while the draft is a place that has not been stored yet. */
     val placeExists: Boolean = false,
+    /** Localized names of built-in items, supplied by the host for pool search. */
+    val equipmentLabels: Map<EquipmentRef, String> = emptyMap(),
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -164,9 +166,9 @@ class SettingsViewModel(
   speechDownloads: SpeechDownloadController? = null,
   /** The production repository delegates to LocaleManager; tests pass a fake source here. */
   private val appLocales: AppLocaleSource = settings,
-  private val places: PlaceRepository,
-  private val pool: EquipmentPoolRepository,
-  private val carried: CarriedEquipmentRepository,
+  private val places: PlaceRepository = FallbackPlaces,
+  private val pool: EquipmentPoolRepository = FallbackPool,
+  private val carried: CarriedEquipmentRepository = FallbackCarried,
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
@@ -286,6 +288,9 @@ class SettingsViewModel(
           .combine(placesController.poolRows) { ready, items -> ready.copy(pool = items) }
           .combine(placesController.draft) { ready, draft -> ready.withDraft(draft) }
           .combine(placesController.target) { ready, target -> ready.copy(pickerTarget = target) }
+          .combine(placesController.labelRows) { ready, labels ->
+            ready.copy(equipmentLabels = labels).withQuery(ready.query)
+          }
           .combine(placesController.query) { ready, value -> ready.withQuery(value) }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
@@ -866,8 +871,9 @@ private fun SettingsVmUiState.Ready.suggestions(
 private fun SettingsVmUiState.Ready.results(taken: Set<EquipmentRef>): List<EquipmentItemUi> {
   val value = query.trim()
   if (value.isEmpty()) return emptyList()
-  return pool.filter {
-    it.matches(value) && (pickerTarget is PickerTarget.Carried || it.ref !in taken)
+  return pool.filter { item ->
+    val label = equipmentLabels[item.ref] ?: item.customName ?: item.ref.asText()
+    item.matches(value, label) && (pickerTarget is PickerTarget.Carried || item.ref !in taken)
   }
 }
 

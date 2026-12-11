@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import java.util.Locale
 
 /** Draft of the place sheet. A generated id is kept before the place is first saved. */
 data class PlaceDraft(
@@ -46,8 +47,9 @@ internal val carriedSuggestions =
     EquipmentRef.BuiltIn(Equipment.JumpRope),
   )
 
-/** Case-insensitive search over the names the app can show, not over storage ids. */
-internal fun EquipmentItemUi.matches(query: String): Boolean {
-  val name = customName ?: (ref as? EquipmentRef.BuiltIn)?.equipment?.name.orEmpty()
-  return name.contains(query, ignoreCase = true)
-}
+/** Case and `ё` insensitive key, matching the catalog's name search. */
+internal fun searchKey(value: String): String = value.lowercase(Locale.ROOT).replace('ё', 'е')
+
+/** Matches the localized name the user sees, never the enum constant or storage id. */
+internal fun EquipmentItemUi.matches(query: String, label: String): Boolean =
+  searchKey(label).contains(searchKey(query.trim()))

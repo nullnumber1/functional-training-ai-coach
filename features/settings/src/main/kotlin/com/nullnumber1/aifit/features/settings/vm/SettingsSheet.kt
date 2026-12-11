@@ -55,6 +55,9 @@ sealed interface SettingsEvent {
   data class EquipmentStatusChanged(val item: Equipment, val status: EquipmentStatus) :
     SettingsEvent
 
+  /** Localized built-in names supplied by the host for whole-pool search. */
+  data class EquipmentLabels(val labels: Map<EquipmentRef, String>) : SettingsEvent
+
   /** Opens a new place draft; the id is allocated now, but nothing is stored until Save. */
   data object AddPlace : SettingsEvent
 

@@ -1,7 +1,6 @@
 package com.nullnumber1.aifit.features.settings.vm
 
 import app.cash.turbine.test
-import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -80,7 +79,28 @@ class SettingsPlacesViewModelTest {
       vm.onEvent(SettingsEvent.AddPlace)
       vm.onEvent(SettingsEvent.PlaceName("Garage"))
       advanceUntilIdle()
-      val gymRefs = DefaultInventory.statuses.keys.map(EquipmentRef::BuiltIn).toSet()
+      // F2: the gym set, including rings, a wall ball and the extra unverified items.
+      val gymRefs =
+        setOf(
+            Equipment.Barbell,
+            Equipment.Dumbbell,
+            Equipment.Kettlebell,
+            Equipment.PullUpBar,
+            Equipment.Box,
+            Equipment.MedicineBall,
+            Equipment.Rower,
+            Equipment.SkiErg,
+            Equipment.AirBike,
+            Equipment.AirRunner,
+            Equipment.JumpRope,
+            Equipment.Rings,
+            Equipment.WallBall,
+            Equipment.Bench,
+            Equipment.Cable,
+            Equipment.Band,
+          )
+          .map(EquipmentRef::BuiltIn)
+          .toSet()
       assertEquals(gymRefs, (vm.state.value as Ready).placeDraft!!.inventory.keys)
       vm.onEvent(SettingsEvent.SavePlace)
       advanceUntilIdle()

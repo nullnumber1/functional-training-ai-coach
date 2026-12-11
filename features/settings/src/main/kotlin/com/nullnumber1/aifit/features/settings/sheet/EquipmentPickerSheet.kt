@@ -8,7 +8,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -36,10 +39,21 @@ fun EquipmentPickerSheet(
   onEvent: (SettingsEvent) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss) {
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberEquipmentPickerSheetState(),
+  ) {
     EquipmentPickerSheetContent(target, query, suggestions, results, selected, onEvent)
   }
 }
+
+/** The field and the action must stay above the keyboard: no partially expanded sheet. */
+@Composable
+internal fun rememberEquipmentPickerSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
 
 /** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
 @Composable

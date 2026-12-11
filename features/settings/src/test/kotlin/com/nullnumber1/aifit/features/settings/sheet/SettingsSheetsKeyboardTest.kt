@@ -1,0 +1,160 @@
+package com.nullnumber1.aifit.features.settings.sheet
+
+import android.content.Context
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.R
+import com.nullnumber1.aifit.features.settings.vm.EquipmentItemUi
+import com.nullnumber1.aifit.features.settings.vm.PlaceDraft
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Input sheets open expanded and keep their field and action reachable above the keyboard. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class SettingsSheetsKeyboardTest {
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun `place sheet opens expanded with the name field`() {
+    lateinit var sheetState: SheetState
+    compose.mainClock.autoAdvance = false
+    compose.setContent {
+      AppTheme {
+        sheetState = rememberPlaceSheetState()
+        ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
+          PlaceSheetContent(draft, canDelete = true, onEvent = {})
+        }
+      }
+    }
+    settleSheet()
+
+    assertEquals(SheetValue.Expanded, sheetState.currentValue)
+    compose.onNode(hasSetTextAction()).assertIsDisplayed()
+  }
+
+  @Test
+  fun `place sheet keeps name field and save action above the keyboard`() {
+    compose.mainClock.autoAdvance = false
+    compose.setContent {
+      AppTheme {
+        val sheetState = rememberPlaceSheetState()
+        ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
+          PlaceSheetContent(draft, canDelete = true, onEvent = {})
+        }
+      }
+    }
+    settleSheet()
+
+    val name = compose.onNode(hasSetTextAction())
+    name.performScrollTo().assertIsDisplayed().performClick()
+    name.assertIsFocused()
+    compose
+      .onNodeWithText(label(R.string.settings_sheet_save))
+      .performScrollTo()
+      .assertIsDisplayed()
+    name.assertIsFocused()
+  }
+
+  @Test
+  fun `picker sheet opens expanded with the search field`() {
+    lateinit var sheetState: SheetState
+    compose.mainClock.autoAdvance = false
+    compose.setContent {
+      AppTheme {
+        sheetState = rememberEquipmentPickerSheetState()
+        ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
+          EquipmentPickerSheetContent(
+            target = com.nullnumber1.aifit.features.settings.vm.PickerTarget.Carried,
+            query = "",
+            suggestions = suggestions,
+            results = emptyList(),
+            selected = emptySet(),
+            onEvent = {},
+          )
+        }
+      }
+    }
+    settleSheet()
+
+    assertEquals(SheetValue.Expanded, sheetState.currentValue)
+    compose.onNode(hasSetTextAction()).assertIsDisplayed()
+  }
+
+  @Test
+  fun `picker sheet keeps search field and done action above the keyboard`() {
+    compose.mainClock.autoAdvance = false
+    compose.setContent {
+      AppTheme {
+        val sheetState = rememberEquipmentPickerSheetState()
+        ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
+          EquipmentPickerSheetContent(
+            target = com.nullnumber1.aifit.features.settings.vm.PickerTarget.Carried,
+            query = "",
+            suggestions = suggestions,
+            results = emptyList(),
+            selected = emptySet(),
+            onEvent = {},
+          )
+        }
+      }
+    }
+    settleSheet()
+
+    val search = compose.onNode(hasSetTextAction())
+    search.performScrollTo().assertIsDisplayed().performClick()
+    search.assertIsFocused()
+    compose
+      .onNodeWithText(label(R.string.settings_picker_done))
+      .performScrollTo()
+      .assertIsDisplayed()
+    search.assertIsFocused()
+  }
+
+  private fun settleSheet() {
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(OPEN_ANIMATION_MS)
+    compose.mainClock.advanceTimeByFrame()
+    compose.waitForIdle()
+  }
+
+  private fun label(id: Int): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+  private companion object {
+    const val OPEN_ANIMATION_MS = 2_000L
+
+    val draft =
+      PlaceDraft(
+        id = "gym",
+        name = "Gym",
+        type = PlaceType.Gym,
+        weatherMatters = false,
+        inventory = mapOf(EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available),
+      )
+
+    val suggestions =
+      listOf(
+        EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+        EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.Dumbbell)),
+      )
+  }
+}
