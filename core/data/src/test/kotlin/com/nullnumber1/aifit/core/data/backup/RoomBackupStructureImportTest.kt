@@ -66,18 +66,17 @@ class RoomBackupStructureImportTest {
     )
   private val catalog = catalogWith(assetExercise)
   private val equipment =
-    // Backup still writes through the legacy equipment API, which targets the first gym place.
+    // Tests still seed the gym inventory through the legacy bridge.
     @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
   private val journal = RoomCoachJournalRepository(db.coachJournalDao())
   private val service =
-    RoomBackupService(db, workouts, catalog, equipment, profile, journal, FixedClock(exportedAt))
+    RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
   private val withoutAssets =
     RoomBackupService(
       db,
       workouts,
       catalogWith(),
-      equipment,
       profile,
       journal,
       FixedClock(exportedAt),
