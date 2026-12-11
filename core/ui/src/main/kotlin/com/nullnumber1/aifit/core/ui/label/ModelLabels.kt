@@ -10,7 +10,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.R
 
-// A table keeps the 17-entry mapping below detekt's cyclomatic limit; ModelLabelsTest iterates
+// A table keeps the 22-entry mapping below detekt's cyclomatic limit; ModelLabelsTest iterates
 // Equipment.entries, so a missing value fails a test rather than waiting for a runtime lookup.
 private val equipmentLabels =
   mapOf(

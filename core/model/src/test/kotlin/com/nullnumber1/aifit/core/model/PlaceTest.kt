@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -44,6 +45,12 @@ class PlaceTest {
       refs.map(EquipmentRef::asText),
     )
     assertEquals(refs, refs.map { EquipmentRef.fromText(it.asText()) })
+  }
+
+  @Test
+  fun `an unknown equipment reference is rejected`() {
+    assertFailsWith<IllegalArgumentException> { EquipmentRef.fromText("unsupported:barbell") }
+    assertFailsWith<IllegalArgumentException> { EquipmentRef.fromText("barbell") }
   }
 
   @Test

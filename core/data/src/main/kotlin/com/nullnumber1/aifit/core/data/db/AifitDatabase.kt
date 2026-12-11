@@ -74,8 +74,9 @@ abstract class AifitDatabase : RoomDatabase() {
 
     /**
      * F17/F18: the global equipment table becomes one gym place with its own inventory, and facts
-     * gain a place and a measured distance. Defaults are written explicitly so later default
-     * changes cannot reinterpret migrated rows.
+     * gain a place and a measured distance. The place starts from the default gym inventory of this
+     * version, overlaid with stored rows; later changes to the defaults do not rewrite migrated
+     * rows.
      */
     val MIGRATION_2_3 =
       object : Migration(2, 3) {

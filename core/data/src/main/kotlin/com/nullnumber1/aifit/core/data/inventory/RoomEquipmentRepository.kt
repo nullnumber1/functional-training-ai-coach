@@ -10,8 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * Legacy view of the first gym place (F17). New code must read the inventory of the selected place
- * from [PlaceRepository] instead; this bridge only keeps the old callers compiling.
+ * Legacy view of the first gym place (F17). It exposes the whole equipment pool, including items
+ * outside the gym starting set. New code must read the inventory of the selected place from
+ * [PlaceRepository] instead; this bridge only keeps the old callers compiling.
  */
 @Deprecated(
   "Use PlaceRepository for the selected place; this bridge reads the first gym place only.",
@@ -35,7 +36,7 @@ class RoomEquipmentRepository(private val places: PlaceRepository) : EquipmentRe
     require(Equipment.Bodyweight !in statuses) { "Bodyweight is always available" }
     val gym = firstGym()
     val inventory = gym.inventory.filterKeys { it is EquipmentRef.Custom }.toMutableMap()
-    DefaultInventory.statuses.forEach { (equipment, default) ->
+    poolDefaults().forEach { (equipment, default) ->
       inventory[EquipmentRef.BuiltIn(equipment)] = statuses[equipment] ?: default
     }
     places.upsert(gym.copy(inventory = inventory))
@@ -48,10 +49,7 @@ class RoomEquipmentRepository(private val places: PlaceRepository) : EquipmentRe
           id = DefaultInventory.GYM_ID,
           name = "Gym",
           type = PlaceType.Gym,
-          inventory =
-            DefaultInventory.statuses.mapKeys { (equipment, _) ->
-              EquipmentRef.BuiltIn(equipment)
-            },
+          inventory = poolDefaults().mapKeys { (equipment, _) -> EquipmentRef.BuiltIn(equipment) },
         )
         .also { places.upsert(it) }
 
@@ -62,8 +60,12 @@ class RoomEquipmentRepository(private val places: PlaceRepository) : EquipmentRe
         ?.filterKeys { it is EquipmentRef.BuiltIn }
         ?.mapKeys { (ref, _) -> (ref as EquipmentRef.BuiltIn).equipment }
         .orEmpty()
-    return DefaultInventory.statuses.mapValues { (equipment, default) ->
-      stored[equipment] ?: default
-    }
+    return poolDefaults().mapValues { (equipment, default) -> stored[equipment] ?: default }
   }
+
+  /** Every pool item: the gym starting set plus the other items as not checked (F2). */
+  private fun poolDefaults(): Map<Equipment, EquipmentStatus> =
+    Equipment.entries
+      .filter { it != Equipment.Bodyweight }
+      .associateWith { DefaultInventory.statuses[it] ?: EquipmentStatus.Unverified }
 }

@@ -43,7 +43,7 @@ sealed interface EquipmentRef {
         BUILTIN ->
           BuiltIn(refJson.decodeFromString<Equipment>("\"${text.substring(separator + 1)}\""))
         CUSTOM -> Custom(text.substring(separator + 1))
-        else -> error("Invalid equipment reference: $text")
+        else -> throw IllegalArgumentException("Invalid equipment reference: $text")
       }
     }
   }
