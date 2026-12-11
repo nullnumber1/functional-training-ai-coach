@@ -38,6 +38,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
+import com.nullnumber1.aifit.features.workout.model.BlockUi
+import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -60,6 +62,21 @@ class WorkoutPreviewScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun ruLight() = capture(ThemeMode.Light, content(), "workout_preview_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun ruSuggestionLight() =
+    capture(ThemeMode.Light, contentWithSuggestion(), "workout_preview_ru_suggestion_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun ruSuggestionLargeFontLight() {
+    setContent(contentWithSuggestion())
+    compose.onNodeWithText(label(R.string.preview_add_to_catalog)).performScrollTo()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/workout_preview_ru_suggestion_large_font_light.png")
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -549,6 +566,51 @@ class WorkoutPreviewScreenScreenshotTest {
       estimatedMinutes = plan.estimatedMinutes,
       blocks = blocks,
       feedback = feedback,
+      reworking = false,
+      reworkError = null,
+    )
+  }
+
+  private fun contentWithSuggestion(): PreviewUiState.Content {
+    val name = "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
+    val suggested =
+      ItemUi(
+        index = 0,
+        name = name,
+        item =
+          Item(
+            exerciseId = null,
+            newExercise = NewExercise(name, MovementPattern.Mobility, emptyList(), "Описание"),
+            sets = null,
+            reps = null,
+            timeSec = 30,
+            distanceM = null,
+            calories = null,
+            load = null,
+            restSec = null,
+            note = null,
+          ),
+        suggestion = true,
+      )
+    return PreviewUiState.Content(
+      title = "Силовая тренировка",
+      rationale =
+        "Сбалансируйте Push и Pull, добавьте короткий интервальный финишер и работайте в стабильном темпе",
+      estimatedMinutes = 45,
+      blocks =
+        listOf(
+          BlockUi(
+            index = 0,
+            kind = BlockKind.Mobility,
+            format = BlockFormat.Flow,
+            timer = TimerSpec(600, null, null, null, null, null),
+            items = listOf(suggested),
+            note = null,
+            completed = false,
+            locked = false,
+          ),
+        ),
+      feedback = "Сделать меткон сложнее",
       reworking = false,
       reworkError = null,
     )
