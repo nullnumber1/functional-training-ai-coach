@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.catalog
 
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import java.io.File
 import kotlin.test.Test
@@ -22,6 +23,26 @@ class CatalogSourceTest {
       """{"id":"$id","name":"$id","pattern":"core","equipment":["bodyweight"],""" +
         """"primaryMuscles":["abdominals"],"instructions":["One.","Two."],"images":[]}"""
     }
+
+  @Test
+  fun `flat equipment entry decodes as one equipment option`() {
+    val opener = AssetOpener { jsonOf("air_squat").byteInputStream() }
+    val exercise = CatalogSource(opener).load().single()
+    assertEquals(listOf(Equipment.Bodyweight), exercise.equipment)
+    assertEquals(listOf(listOf(Equipment.Bodyweight)), exercise.equipmentOptions)
+  }
+
+  @Test
+  fun `explicit equipment options win over the flat equipment field`() {
+    val opener = AssetOpener {
+      ("""[{"id":"goblet","name":"Goblet","pattern":"squat","equipment":["dumbbell"],""" +
+          """"equipmentOptions":[["kettlebell"]]}]""")
+        .byteInputStream()
+    }
+    val exercise = CatalogSource(opener).load().single()
+    assertEquals(listOf(Equipment.Dumbbell), exercise.equipment)
+    assertEquals(listOf(listOf(Equipment.Kettlebell)), exercise.equipmentOptions)
+  }
 
   @Test
   fun `asset holds at least 30 exercises including every required one`() {
@@ -72,6 +93,42 @@ class CatalogSourceTest {
     val error = assertFailsWith<CatalogLoadException> { CatalogSource(opener).load() }
     assertTrue(error.cause is SerializationException, "Must keep the parse cause: ${error.cause}")
     assertTrue(CatalogSource.DEFAULT_PATH in error.message.orEmpty(), "Error: ${error.message}")
+  }
+
+  @Test
+  fun `handwritten catalog declares dumbbell and kettlebell alternatives`() {
+    val byId = CatalogSource(assetOpener()).load().associateBy { it.id.value }
+    val expected =
+      mapOf(
+        "kettlebell_goblet_squat" to
+          listOf(listOf(Equipment.Kettlebell), listOf(Equipment.Dumbbell)),
+        "thruster" to
+          listOf(
+            listOf(Equipment.Barbell),
+            listOf(Equipment.Dumbbell),
+            listOf(Equipment.Kettlebell),
+          ),
+        "farmer_carry" to listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+        "dumbbell_snatch" to listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+        "dumbbell_clean_and_jerk" to
+          listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+        "single_arm_row" to listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+        "push_press" to
+          listOf(
+            listOf(Equipment.Barbell),
+            listOf(Equipment.Dumbbell),
+            listOf(Equipment.Kettlebell),
+          ),
+        "weighted_lunge" to listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+      )
+    expected.forEach { (id, options) ->
+      assertEquals(options, byId.getValue(id).equipmentOptions, id)
+    }
+    assertEquals(
+      listOf(listOf(Equipment.Kettlebell)),
+      byId.getValue("kettlebell_swing_russian").equipmentOptions,
+      "Swings stay kettlebell only",
+    )
   }
 
   @Test

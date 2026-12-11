@@ -236,6 +236,15 @@
       "text_mode": "none"
     }
   },
+  "single_arm_row": {
+    "name": "Гребля одной рукой",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
   "push_up": {
     "name": "Отжимания от пола",
     "instructions": [
@@ -252,6 +261,15 @@
   },
   "handstand_push_up_pike": {
     "name": "Отжимания углом с тазом вверх",
+    "instructions": [],
+    "source": {
+      "name": "composed",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "push_press": {
+    "name": "Толчковый жим",
     "instructions": [],
     "source": {
       "name": "composed",
@@ -353,6 +371,15 @@
     "instructions": [],
     "source": {
       "name": "kfu-k-2018",
+      "text": null,
+      "text_mode": "none"
+    }
+  },
+  "weighted_lunge": {
+    "name": "Выпады с отягощением",
+    "instructions": [],
+    "source": {
+      "name": "composed",
       "text": null,
       "text_mode": "none"
     }

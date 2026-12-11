@@ -134,6 +134,23 @@ class FreeExerciseDbCatalogTest {
   }
 
   @Test
+  fun `dumbbell only movements with a named alternative get a kettlebell option`() {
+    val affected = listOf("One-Arm_Dumbbell_Row", "Dumbbell_Lunges", "Vertical_Swing")
+    affected.forEach { id ->
+      assertEquals(
+        listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+        byId.getValue(id).equipmentOptions,
+        id,
+      )
+    }
+    assertEquals(
+      listOf(listOf(Equipment.Kettlebell)),
+      byId.getValue("Goblet_Squat").equipmentOptions,
+      "A kettlebell-only exercise must not gain a second option",
+    )
+  }
+
+  @Test
   fun `exercises the inventory or the patterns cannot cover are left out`() {
     val leftOut =
       listOf(

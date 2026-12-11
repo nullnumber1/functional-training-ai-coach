@@ -12,8 +12,11 @@ import kotlin.test.assertTrue
 
 class CatalogFilterTest {
 
-  private fun exercise(id: String, equipment: List<Equipment>) =
-    Exercise(ExerciseId(id), id, MovementPattern.Core, equipment)
+  private fun exercise(
+    id: String,
+    equipment: List<Equipment>,
+    equipmentOptions: List<List<Equipment>> = listOf(equipment),
+  ) = Exercise(ExerciseId(id), id, MovementPattern.Core, equipment, equipmentOptions)
 
   private val bodyweight = exercise("air_squat", listOf(Equipment.Bodyweight))
   private val rower = exercise("row_calories", listOf(Equipment.Rower))
@@ -40,6 +43,26 @@ class CatalogFilterTest {
     assertTrue(burpeeBox.available(mapOf(Equipment.Box to EquipmentStatus.Available)))
     assertFalse(burpeeBox.available(mapOf(Equipment.Box to EquipmentStatus.Missing)))
     assertFalse(burpeeBox.available(emptyMap()))
+  }
+
+  @Test
+  fun `any one available equipment option keeps the exercise`() {
+    val goblet =
+      exercise(
+        "kettlebell_goblet_squat",
+        listOf(Equipment.Kettlebell),
+        listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
+      )
+    val dumbbellOnly =
+      exercise(
+        "dumbbell_row",
+        listOf(Equipment.Dumbbell),
+        listOf(listOf(Equipment.Dumbbell)),
+      )
+    val kettlebellOnly = mapOf(Equipment.Kettlebell to EquipmentStatus.Available)
+    assertTrue(goblet.available(kettlebellOnly))
+    assertFalse(dumbbellOnly.available(kettlebellOnly))
+    assertEquals(listOf(goblet), listOf(goblet, dumbbellOnly).available(kettlebellOnly))
   }
 
   @Test

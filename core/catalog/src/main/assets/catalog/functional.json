@@ -14,6 +14,7 @@
     "id": "thruster", "name": "Thruster",
     "pattern": "squat",
     "equipment": ["barbell"],
+    "equipmentOptions": [["barbell"], ["dumbbell"], ["kettlebell"]],
     "primaryMuscles": ["quadriceps", "deltoids", "abdominals"],
     "instructions": [
       "Rest the bar on your shoulders in a front rack.",
@@ -47,6 +48,7 @@
     "id": "kettlebell_goblet_squat", "name": "Kettlebell Goblet Squat",
     "pattern": "squat",
     "equipment": ["kettlebell"],
+    "equipmentOptions": [["kettlebell"], ["dumbbell"]],
     "primaryMuscles": ["quadriceps", "glutes", "abdominals"],
     "instructions": [
       "Hold the bell at chest height with elbows close to your body.",
@@ -220,6 +222,18 @@
     "images": []
   },
   {
+    "id": "single_arm_row", "name": "Single-Arm Row",
+    "pattern": "pull_horizontal",
+    "equipment": ["dumbbell"],
+    "equipmentOptions": [["dumbbell"], ["kettlebell"]],
+    "primaryMuscles": ["lats", "biceps"],
+    "instructions": [
+      "Brace one hand on a bench and keep your back flat.",
+      "Pull the weight to your hip, then lower it under control."
+    ],
+    "images": []
+  },
+  {
     "id": "push_up", "name": "Push-Up",
     "pattern": "push_horizontal",
     "equipment": ["bodyweight"],
@@ -242,9 +256,22 @@
     "images": []
   },
   {
+    "id": "push_press", "name": "Push Press",
+    "pattern": "push_vertical",
+    "equipment": ["barbell"],
+    "equipmentOptions": [["barbell"], ["dumbbell"], ["kettlebell"]],
+    "primaryMuscles": ["deltoids", "triceps", "quadriceps"],
+    "instructions": [
+      "Hold the weight at shoulder height with your elbows forward.",
+      "Dip slightly, then drive it overhead and lock out."
+    ],
+    "images": []
+  },
+  {
     "id": "dumbbell_snatch", "name": "Dumbbell Snatch",
     "pattern": "olympic",
     "equipment": ["dumbbell"],
+    "equipmentOptions": [["dumbbell"], ["kettlebell"]],
     "primaryMuscles": ["deltoids", "glutes", "trapezius"],
     "instructions": [
       "Start with the dumbbell on the floor between your feet.",
@@ -256,6 +283,7 @@
     "id": "dumbbell_clean_and_jerk", "name": "Dumbbell Clean and Jerk",
     "pattern": "olympic",
     "equipment": ["dumbbell"],
+    "equipmentOptions": [["dumbbell"], ["kettlebell"]],
     "primaryMuscles": ["quadriceps", "deltoids", "trapezius"],
     "instructions": [
       "Clean the dumbbell to your shoulder as you drop under it.",
@@ -278,6 +306,7 @@
     "id": "farmer_carry", "name": "Farmer Carry",
     "pattern": "carry",
     "equipment": ["dumbbell"],
+    "equipmentOptions": [["dumbbell"], ["kettlebell"]],
     "primaryMuscles": ["forearms", "trapezius", "abdominals"],
     "instructions": [
       "Hold a dumbbell in each hand at your sides.",
@@ -337,6 +366,18 @@
     "instructions": [
       "Step forward and lower your back knee toward the floor.",
       "Push through the front foot and step into the next lunge."
+    ],
+    "images": []
+  },
+  {
+    "id": "weighted_lunge", "name": "Weighted Lunge",
+    "pattern": "squat",
+    "equipment": ["dumbbell"],
+    "equipmentOptions": [["dumbbell"], ["kettlebell"]],
+    "primaryMuscles": ["quadriceps", "glutes"],
+    "instructions": [
+      "Hold a weight in each hand at your sides.",
+      "Step forward, lower your back knee and press through the front foot."
     ],
     "images": []
   },

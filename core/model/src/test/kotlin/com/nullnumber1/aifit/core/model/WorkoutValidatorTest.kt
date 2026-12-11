@@ -7,9 +7,10 @@ class WorkoutValidatorTest {
 
   private val catalog =
     mapOf(
-      "air_squat" to listOf(Equipment.Bodyweight),
-      "row" to listOf(Equipment.Rower),
-      "ring_row" to listOf(Equipment.Rings),
+      "air_squat" to listOf(listOf(Equipment.Bodyweight)),
+      "row" to listOf(listOf(Equipment.Rower)),
+      "ring_row" to listOf(listOf(Equipment.Rings)),
+      "goblet" to listOf(listOf(Equipment.Dumbbell), listOf(Equipment.Kettlebell)),
     )
   private val availableEquipment = setOf(Equipment.Rower)
   private val validator = WorkoutValidator(catalog, availableEquipment)
@@ -153,6 +154,30 @@ class WorkoutValidatorTest {
     assertEquals(
       listOf("blocks[0].items[0]: 'ring_row' needs unavailable equipment Rings"),
       problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = "ring_row")))),
+    )
+  }
+
+  @Test
+  fun `catalog problems accept the exercise when any option is available`() {
+    val withKettlebell = WorkoutValidator(catalog, setOf(Equipment.Kettlebell))
+    assertEquals(
+      emptyList(),
+      withKettlebell.validate(
+        plan(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = "goblet")))),
+        null,
+      ),
+    )
+    val dumbbellOnly =
+      WorkoutValidator(
+        catalog + ("db_row" to listOf(listOf(Equipment.Dumbbell))),
+        setOf(Equipment.Kettlebell),
+      )
+    assertEquals(
+      listOf("blocks[0].items[0]: 'db_row' needs unavailable equipment Dumbbell"),
+      dumbbellOnly.validate(
+        plan(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = "db_row")))),
+        null,
+      ),
     )
   }
 
