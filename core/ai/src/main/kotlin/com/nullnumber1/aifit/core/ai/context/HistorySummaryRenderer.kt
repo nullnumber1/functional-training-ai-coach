@@ -1,10 +1,15 @@
 package com.nullnumber1.aifit.core.ai.context
 
 import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.summary.AttendanceBucket
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.Trend
+import com.nullnumber1.aifit.core.model.history.summary.placeBuckets
 import java.math.BigDecimal
 import kotlinx.serialization.serializer
+
+/** Number of recent weeks broken down by place in the layer-2 summary. */
+private const val ATTENDANCE_BY_PLACE_WEEKS = 4
 
 /** Renders exact layer-2 aggregates as compact lines (requirements §5.3). */
 object HistorySummaryRenderer {
@@ -25,6 +30,29 @@ object HistorySummaryRenderer {
       add("${serialName(pattern.pattern)}: $recency")
     }
     summary.attendance.forEach { week -> add("${week.weekStart}: ${week.count}") }
+    val recentWeeks = summary.attendance.takeLast(ATTENDANCE_BY_PLACE_WEEKS)
+    val buckets = recentWeeks.flatMap { it.placeBuckets(summary.placeNames) }
+    // One bucket in the whole window carries no information: the block is omitted entirely.
+    if (buckets.map { it.placeId }.toSet().size > 1) {
+      add("Attendance by place:")
+      recentWeeks.forEach { week ->
+        val weekBuckets = week.placeBuckets(summary.placeNames)
+        val named =
+          weekBuckets
+            .filterNot { it.placeId == null }
+            .sortedWith(
+              compareByDescending<AttendanceBucket> { it.count }
+                .thenBy { summary.placeNames.getValue(it.placeId!!) },
+            )
+        val none = weekBuckets.singleOrNull { it.placeId == null }
+        val breakdown =
+          (named.map { "${summary.placeNames.getValue(it.placeId!!)} ${it.count}" } +
+              none?.let { listOf("no place ${it.count}") }.orEmpty())
+            .joinToString(", ")
+            .ifEmpty { "none" }
+        add("${week.weekStart}: $breakdown")
+      }
+    }
     summary.metcons.forEach { history ->
       val results = history.entries.joinToString("; ") { "${it.date} ${result(it.result)}" }
       add("${history.key}: $results")

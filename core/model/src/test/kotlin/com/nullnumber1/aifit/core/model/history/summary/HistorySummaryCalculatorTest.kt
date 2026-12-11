@@ -67,13 +67,61 @@ class HistorySummaryCalculatorTest {
     assertEquals(12, summary.attendance.size)
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1),
-        WeeklyAttendance(today, 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, noPlace = 1),
+        WeeklyAttendance(today, 1, noPlace = 1),
       ),
       summary.attendance.filter { it.count > 0 },
     )
     assertEquals(1, summary.metcons.size)
     assertEquals(listOf("w1", "w2"), summary.metcons.single().entries.map { it.workoutId })
+  }
+
+  @Test
+  fun `attendance splits completed workouts by their stored place id`() {
+    fun at(id: String, time: String, place: String?) =
+      completedRecord(id, time).copy(placeId = place)
+
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          at("g1", "2026-12-07T10:00:00Z", "gym"),
+          at("g2", "2026-12-08T10:00:00Z", "gym"),
+          at("o1", "2026-12-09T10:00:00Z", "outdoors"),
+          at("none", "2026-12-10T10:00:00Z", null),
+          at("blank", "2026-12-11T10:00:00Z", ""),
+          unfinishedRecord(WorkoutStatus.Generated, "not-completed"),
+        ),
+        emptyMap(),
+        utc,
+        today,
+        placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
+      )
+
+    val current = summary.attendance.last()
+    assertEquals(today, current.weekStart)
+    assertEquals(5, current.count)
+    assertEquals(mapOf("gym" to 2, "outdoors" to 1), current.byPlace)
+    assertEquals(2, current.noPlace)
+    assertEquals(mapOf("gym" to "Gym", "outdoors" to "Outdoors"), summary.placeNames)
+  }
+
+  @Test
+  fun `workouts without a place id count as no place`() {
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          completedRecord("legacy-1", "2026-12-07T10:00:00Z"),
+          completedRecord("legacy-2", "2026-12-08T10:00:00Z"),
+        ),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    val week = summary.attendance.last()
+    assertEquals(2, week.count)
+    assertEquals(emptyMap<String, Int>(), week.byPlace)
+    assertEquals(2, week.noPlace)
   }
 
   @Test
@@ -179,8 +227,8 @@ class HistorySummaryCalculatorTest {
     assertEquals(zoneDates, summary.metcons.single().entries.map { it.date })
     assertEquals(
       listOf(
-        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1),
-        WeeklyAttendance(today, 1),
+        WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, noPlace = 1),
+        WeeklyAttendance(today, 1, noPlace = 1),
       ),
       summary.attendance.filter { it.count > 0 },
     )

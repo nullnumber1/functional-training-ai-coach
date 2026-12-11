@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.data.backup.BackupService
 import com.nullnumber1.aifit.core.data.backup.RoomBackupService
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.catalog.RoomCatalogRepository
+import com.nullnumber1.aifit.core.data.checkin.RoomCheckinOptionsSource
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.DbTransaction
 import com.nullnumber1.aifit.core.data.db.RoomDbTransaction
@@ -38,6 +39,7 @@ import com.nullnumber1.aifit.core.data.usecase.NewExerciseConfirmer
 import com.nullnumber1.aifit.core.data.workout.RoomWorkoutRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.model.history.CheckinOptionsSource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -110,8 +112,11 @@ object DataBindings {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun workoutRepository(db: AifitDatabase, clock: Clock): WorkoutRepository =
-    RoomWorkoutRepository(db, clock = clock)
+  fun workoutRepository(
+    db: AifitDatabase,
+    clock: Clock,
+    places: PlaceRepository,
+  ): WorkoutRepository = RoomWorkoutRepository(db, clock = clock, places = places)
 
   @Provides
   @SingleIn(AppScope::class)
@@ -187,4 +192,13 @@ object PlaceDataBindings {
   @SingleIn(AppScope::class)
   fun carriedEquipmentRepository(db: AifitDatabase): CarriedEquipmentRepository =
     RoomCarriedEquipmentRepository(db.carriedEquipmentDao())
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun checkinOptionsSource(
+    places: PlaceRepository,
+    carried: CarriedEquipmentRepository,
+    pool: EquipmentPoolRepository,
+    workouts: WorkoutRepository,
+  ): CheckinOptionsSource = RoomCheckinOptionsSource(places, carried, pool, workouts)
 }

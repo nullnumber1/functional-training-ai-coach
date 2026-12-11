@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.history.CheckinOptionsSource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -53,8 +54,20 @@ object AiBindings {
     clients: ChatClientProvider,
     clock: Clock,
     zone: ZoneId,
+    checkinSource: CheckinOptionsSource,
   ): WorkoutGenerator =
-    GenerateWorkout(settings, profile, equipment, catalog, workouts, journal, clients, clock, zone)
+    GenerateWorkout(
+      settings,
+      profile,
+      equipment,
+      catalog,
+      workouts,
+      journal,
+      clients,
+      clock,
+      zone,
+      checkinSource,
+    )
 
   @Provides
   fun workoutReworker(
