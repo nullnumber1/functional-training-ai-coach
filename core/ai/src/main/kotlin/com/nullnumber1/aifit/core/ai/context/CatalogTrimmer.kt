@@ -39,13 +39,19 @@ internal object CatalogTrimmer {
     return kept
   }
 
-  /** Compact catalog line: id | name | pattern | equipment (no muscles, force or mechanic). */
+  /**
+   * Compact catalog line: id | name | pattern | equipment options (no muscles, force or mechanic).
+   */
   fun render(exercise: Exercise): String =
     listOf(
         exercise.id.value,
         exercise.name,
         serialName(exercise.pattern),
-        exercise.equipment.joinToString(", ") { serialName(it) },
+        exercise.equipmentOptions
+          .ifEmpty { listOf(exercise.equipment) }
+          .joinToString(" or ") { option ->
+            if (option.isEmpty()) "none" else option.joinToString(", ") { serialName(it) }
+          },
       )
       .joinToString(" | ")
 

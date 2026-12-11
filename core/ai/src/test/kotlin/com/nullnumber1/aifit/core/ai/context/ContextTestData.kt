@@ -27,7 +27,8 @@ internal fun exercise(
   name: String = "Bench press",
   pattern: MovementPattern = MovementPattern.PushHorizontal,
   equipment: List<Equipment> = listOf(Equipment.Barbell, Equipment.Bench),
-): Exercise = Exercise(ExerciseId(id), name, pattern, equipment)
+  equipmentOptions: List<List<Equipment>> = listOf(equipment),
+): Exercise = Exercise(ExerciseId(id), name, pattern, equipment, equipmentOptions)
 
 internal fun plan(title: String = "synthetic session"): WorkoutPlan =
   WorkoutPlan(

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ai.context
 
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,5 +91,88 @@ class CatalogTrimmerTest {
       "bench_press | Bench press | push_horizontal | barbell, bench",
       CatalogTrimmer.render(exercise()),
     )
+  }
+
+  @Test
+  fun `a single equipment option renders exactly as before`() {
+    val single = exercise(equipmentOptions = listOf(listOf(Equipment.Barbell, Equipment.Bench)))
+
+    assertEquals(
+      "bench_press | Bench press | push_horizontal | barbell, bench",
+      CatalogTrimmer.render(single),
+    )
+  }
+
+  @Test
+  fun `all equipment options are listed in catalog order`() {
+    val multi =
+      exercise(
+        equipment = listOf(Equipment.Barbell),
+        equipmentOptions =
+          listOf(
+            listOf(Equipment.Barbell),
+            listOf(Equipment.Dumbbell, Equipment.Bench),
+            listOf(Equipment.Kettlebell),
+          ),
+      )
+
+    assertEquals(
+      "bench_press | Bench press | push_horizontal | barbell or dumbbell, bench or kettlebell",
+      CatalogTrimmer.render(multi),
+    )
+  }
+
+  @Test
+  fun `an option with no equipment renders as none`() {
+    val bodyweight =
+      exercise(
+        equipment = listOf(Equipment.Bodyweight),
+        equipmentOptions = listOf(emptyList(), listOf(Equipment.PullUpBar)),
+      )
+
+    assertEquals(
+      "bench_press | Bench press | push_horizontal | none or pull_up_bar",
+      CatalogTrimmer.render(bodyweight),
+    )
+  }
+
+  @Test
+  fun `a kettlebell option keeps thruster visible in the catalog line`() {
+    val thruster =
+      exercise(
+        id = "thruster",
+        name = "Thruster",
+        pattern = MovementPattern.Olympic,
+        equipment = listOf(Equipment.Barbell),
+        equipmentOptions = listOf(listOf(Equipment.Barbell), listOf(Equipment.Kettlebell)),
+      )
+
+    assertEquals(
+      "thruster | Thruster | olympic | barbell or kettlebell",
+      CatalogTrimmer.render(thruster),
+    )
+    assertTrue("kettlebell" in CatalogTrimmer.render(thruster))
+  }
+
+  @Test
+  fun `trimming counts every equipment option`() {
+    val thruster =
+      exercise(
+        id = "thruster",
+        name = "Thruster",
+        pattern = MovementPattern.Olympic,
+        equipment = listOf(Equipment.Barbell),
+        equipmentOptions =
+          listOf(
+            listOf(Equipment.Barbell),
+            listOf(Equipment.Kettlebell),
+            listOf(Equipment.Dumbbell, Equipment.Bench),
+            listOf(Equipment.Rings, Equipment.Band, Equipment.MedicineBall),
+          ),
+      )
+    // Covers only the flat barbell line rendered before equipment options were included.
+    val budget = TokenEstimator.estimate("thruster | Thruster | olympic | barbell")
+
+    assertEquals(emptyList(), CatalogTrimmer.select(listOf(thruster), setOf("thruster"), budget))
   }
 }
