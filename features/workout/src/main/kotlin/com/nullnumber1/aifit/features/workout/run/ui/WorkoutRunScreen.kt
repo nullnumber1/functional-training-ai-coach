@@ -395,7 +395,7 @@ internal fun RunConfirmationDialogContent(
     Text(body, style = MaterialTheme.typography.bodyMedium)
     FlowRow(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.End,
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s, Alignment.End),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
       TextButton(onClick = onDismiss) {
@@ -417,7 +417,11 @@ private fun BlockProgress(index: Int, count: Int, progress: Float?, remainingMin
   val track = filled.copy(alpha = TRACK_ALPHA)
   val shape = MaterialTheme.shapes.small
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
-    Row(Modifier.fillMaxWidth()) {
+    Row(
+      Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      verticalAlignment = Alignment.Bottom,
+    ) {
       Text(
         stringResource(R.string.run_block_position, index + 1, count),
         style = MaterialTheme.typography.labelMedium,
@@ -559,7 +563,10 @@ internal fun CurrentExercise(
 
 @Composable
 private fun RoundsCounter(count: Int) {
-  Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Text(count.toString(), style = AppTheme.numerals.metric)
     Text(
       pluralStringResource(R.plurals.run_round_unit, count, count),
