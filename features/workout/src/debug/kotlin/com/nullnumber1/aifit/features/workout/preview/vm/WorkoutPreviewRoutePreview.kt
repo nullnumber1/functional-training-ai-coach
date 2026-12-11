@@ -180,6 +180,7 @@ private object PreviewCommands : WorkoutCommands {
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = previewUnsupported()
 
   override suspend fun applyEdit(id: String, edit: Edit) = previewUnsupported()

@@ -74,6 +74,7 @@ internal class RoomWorkoutCommands(
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String {
     val id = newId()
     db.withTransaction {
@@ -88,6 +89,7 @@ internal class RoomWorkoutCommands(
           promptVersion = promptVersion,
           completedAt = null,
           completedBlocks = emptySet(),
+          placeId = checkin?.placeId ?: placeId,
         ),
       )
     }
