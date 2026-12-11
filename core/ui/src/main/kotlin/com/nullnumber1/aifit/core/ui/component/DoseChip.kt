@@ -66,6 +66,7 @@ fun DoseChip(
             Text(
               buildAnnotatedString {
                 append(segment.unit)
+                append(' ')
                 if (gap) append(' ')
               },
               style = MaterialTheme.typography.labelLarge,
