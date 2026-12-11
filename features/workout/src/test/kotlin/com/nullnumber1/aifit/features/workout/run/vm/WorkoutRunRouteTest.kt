@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.features.workout.preview.vm.FakeDictation
 import com.nullnumber1.aifit.features.workout.preview.vm.FakeSpeechModels
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_START_PAUSE_TAG
+import com.nullnumber1.aifit.features.workout.run.ui.RUN_TOOLBAR_OVERFLOW_TAG
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,9 +84,12 @@ class WorkoutRunRouteTest {
     )
     compose.waitForIdle()
 
+    val finishLabel = app.getString(R.string.run_finish_workout)
     compose.onAllNodesWithText(app.getString(R.string.run_finish)).assertCountEquals(0)
-    compose.onAllNodesWithText(app.getString(R.string.run_finish_workout)).assertCountEquals(1)
-    compose.onNodeWithText(app.getString(R.string.run_finish_workout)).performClick()
+    if (compose.onAllNodesWithText(finishLabel).fetchSemanticsNodes().isEmpty()) {
+      compose.onNodeWithTag(RUN_TOOLBAR_OVERFLOW_TAG).performClick()
+    }
+    compose.onNodeWithText(finishLabel).performClick()
     compose.waitForIdle()
 
     assertEquals(listOf("finish"), timer.calls)

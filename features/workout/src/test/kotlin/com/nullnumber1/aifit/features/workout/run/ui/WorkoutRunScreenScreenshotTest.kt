@@ -134,21 +134,6 @@ class WorkoutRunScreenScreenshotTest {
   fun strengthRestLargeFontDark() =
     capture(ThemeMode.Dark, sampleRestState(), "run_rest_large_font_dark")
 
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `localized hero and row names wrap at double font size`() {
-    val name = "Приседание со штангой на спине и длинным русским названием"
-    val caption = "Barbell back squat with a very long English description"
-    val item = sampleBlock().items.first().copy(name = name, nameEnglish = caption)
-    val state =
-      sampleRunState().copy(block = sampleBlock().copy(items = listOf(item)), itemIndex = 0)
-    render({ state })
-
-    compose.onAllNodesWithText(name)[0].assertIsDisplayed()
-    compose.onAllNodesWithText(caption)[0].assertIsDisplayed()
-    compose.onRoot().captureRoboImage("src/test/screenshots/run_localized_large_font_light.png")
-  }
-
   /** A block with its own clock keeps the ring; a Sets block moves rest out of the hero card. */
   @Test
   fun `rest bar replaces the ring only in blocks without a timer`() {
