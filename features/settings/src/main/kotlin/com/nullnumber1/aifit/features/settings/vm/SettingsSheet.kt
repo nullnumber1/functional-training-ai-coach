@@ -3,7 +3,9 @@ package com.nullnumber1.aifit.features.settings.vm
 import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
 import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import com.nullnumber1.aifit.features.settings.PaletteUi
 import com.nullnumber1.aifit.features.settings.R
@@ -17,6 +19,8 @@ enum class SettingsSheet {
   Budget,
   Seed,
   Equipment,
+  Place,
+  EquipmentPicker,
   Palette,
   Sources,
 }
@@ -50,6 +54,38 @@ sealed interface SettingsEvent {
 
   data class EquipmentStatusChanged(val item: Equipment, val status: EquipmentStatus) :
     SettingsEvent
+
+  /** Opens a new place draft; the id is allocated now, but nothing is stored until Save. */
+  data object AddPlace : SettingsEvent
+
+  data class OpenPlace(val id: String) : SettingsEvent
+
+  data class PlaceName(val value: String) : SettingsEvent
+
+  data class PlaceTypeChanged(val value: PlaceType) : SettingsEvent
+
+  data class WeatherMatters(val value: Boolean) : SettingsEvent
+
+  data object SavePlace : SettingsEvent
+
+  data object DeletePlace : SettingsEvent
+
+  data class PlaceItemStatus(val ref: EquipmentRef, val status: EquipmentStatus) : SettingsEvent
+
+  data class PlaceItemRemoved(val ref: EquipmentRef) : SettingsEvent
+
+  data class OpenPicker(val target: PickerTarget) : SettingsEvent
+
+  /** Returns from the picker to the place sheet, or closes it when opened from the row. */
+  data object ClosePicker : SettingsEvent
+
+  data class PickerQuery(val value: String) : SettingsEvent
+
+  /** Adds the item to a place inventory, or toggles it in the carried set. */
+  data class PickEquipment(val ref: EquipmentRef) : SettingsEvent
+
+  /** Creates a custom pool item from the current query and picks it for the target. */
+  data object AddCustomEquipment : SettingsEvent
 
   data class Theme(val mode: ThemeModeUi) : SettingsEvent
 

@@ -78,6 +78,9 @@ class SettingsBackupViewModelTest {
       clock = Clock.System,
       zone = ZoneId.of("UTC"),
       appScope = CoroutineScope(dispatcher),
+      places = FakePlaces(),
+      pool = FakePool(),
+      carried = FakeCarried(),
     )
 }
 

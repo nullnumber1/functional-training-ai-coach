@@ -33,6 +33,30 @@
     <item quantity="other">%1$s раза</item>
   </plurals>
   <string name="settings_gym">Зал</string>
+  <string name="settings_places">Места</string>
+  <string name="settings_add_place">Добавить место</string>
+  <string name="settings_place_name">Название места</string>
+  <string name="settings_place_type">Тип</string>
+  <string name="settings_place_type_gym">Зал</string>
+  <string name="settings_place_type_home">Дом</string>
+  <string name="settings_place_type_outdoors">Улица</string>
+  <string name="settings_place_type_outdoor_park">Парк</string>
+  <string name="settings_weather_matters">Учитывать погоду</string>
+  <string name="settings_place_location">Местоположение</string>
+  <string name="settings_place_location_later">Местоположение можно изменить на отдельном экране</string>
+  <string name="settings_inventory">Оборудование места</string>
+  <string name="settings_add_equipment">Добавить оборудование</string>
+  <string name="settings_remove_equipment">Удалить %1$s</string>
+  <string name="settings_delete_place">Удалить место</string>
+  <string name="settings_delete_place_last">Нужно хотя бы одно место</string>
+  <string name="settings_carried_equipment">Переносимое оборудование</string>
+  <string name="settings_carried_not_set">Не выбрано</string>
+  <plurals name="settings_place_items">
+    <item quantity="one">%1$s позиция</item>
+    <item quantity="few">%1$s позиции</item>
+    <item quantity="many">%1$s позиций</item>
+    <item quantity="other">%1$s позиции</item>
+  </plurals>
   <string name="settings_equipment">Оборудование</string>
   <string name="settings_equipment_not_set_up">Не настроено</string>
   <plurals name="settings_equipment_available">

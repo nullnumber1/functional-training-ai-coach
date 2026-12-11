@@ -44,8 +44,10 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheet
+import com.nullnumber1.aifit.features.settings.sheet.EquipmentPickerSheet
 import com.nullnumber1.aifit.features.settings.sheet.EquipmentSheet
 import com.nullnumber1.aifit.features.settings.sheet.PaletteSheet
+import com.nullnumber1.aifit.features.settings.sheet.PlaceSheet
 import com.nullnumber1.aifit.features.settings.sheet.SeedSheet
 import com.nullnumber1.aifit.features.settings.sheet.SourcesSheet
 import com.nullnumber1.aifit.features.settings.sheet.TextValueSheet
@@ -107,6 +109,9 @@ fun SettingsRoute(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
     onExport = { export.launch(viewModel.exportFileName()) },
     onImport = { import.launch(arrayOf(JSON_MIME)) },
     onSources = { viewModel.onEvent(SettingsEvent.Open(SettingsSheet.Sources)) },
+    onAddPlace = { viewModel.onEvent(SettingsEvent.AddPlace) },
+    onOpenPlace = { viewModel.onEvent(SettingsEvent.OpenPlace(it)) },
+    onOpenCarried = { viewModel.onEvent(SettingsEvent.OpenPicker(PickerTarget.Carried)) },
     onMessageShown = viewModel::onMessageShown,
     onSpeechDownload = { viewModel.onEvent(SettingsEvent.SpeechDownload) },
     onSpeechCancel = { viewModel.onEvent(SettingsEvent.SpeechCancel) },
@@ -198,6 +203,8 @@ private fun SettingsOverlays(
         onStatus = { item, status -> onEvent(SettingsEvent.EquipmentStatusChanged(item, status)) },
         onDismiss = dismiss,
       )
+    SettingsSheet.Place,
+    SettingsSheet.EquipmentPicker -> PlacesOverlays(current, onEvent, dismiss)
     SettingsSheet.Palette ->
       PaletteSheet(
         palette = current.content.palette,
@@ -218,6 +225,45 @@ private fun SettingsOverlays(
       onDownload = onDownloadModel,
       onCancel = { onEvent(SettingsEvent.SpeechDownloadDismiss) },
     )
+  }
+}
+
+/** Place and picker sheets share the same state, but the picker returns to the place sheet. */
+@Composable
+private fun PlacesOverlays(
+  current: SettingsVmUiState.Ready,
+  onEvent: (SettingsEvent) -> Unit,
+  dismiss: () -> Unit,
+) {
+  when (current.sheet) {
+    SettingsSheet.Place ->
+      current.placeDraft?.let { draft ->
+        PlaceSheet(
+          draft = draft,
+          canDelete = current.canDeletePlace,
+          showDelete = current.placeExists,
+          pool = current.pool,
+          onEvent = onEvent,
+          onDismiss = dismiss,
+        )
+      }
+    SettingsSheet.EquipmentPicker -> {
+      val target = current.pickerTarget ?: PickerTarget.Carried
+      EquipmentPickerSheet(
+        target = target,
+        query = current.query,
+        suggestions = current.pickerSuggestions,
+        results = current.pickerResults,
+        selected =
+          when (target) {
+            PickerTarget.Carried -> current.carried
+            is PickerTarget.Place -> current.placeDraft?.inventory?.keys.orEmpty()
+          },
+        onEvent = onEvent,
+        onDismiss = { onEvent(SettingsEvent.ClosePicker) },
+      )
+    }
+    else -> Unit
   }
 }
 

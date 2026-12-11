@@ -70,6 +70,9 @@ class SettingsLanguageViewModelTest {
       appScope = appScope,
       speechDownloads = SpeechDownloadController(speech, appScope),
       appLocales = appLocales,
+      places = FakePlaces(),
+      pool = FakePool(),
+      carried = FakeCarried(),
     )
   }
 }

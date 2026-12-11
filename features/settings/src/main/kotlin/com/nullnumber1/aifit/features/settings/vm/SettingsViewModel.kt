@@ -11,7 +11,10 @@ import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
 import com.nullnumber1.aifit.core.data.backup.BackupService
 import com.nullnumber1.aifit.core.data.backup.ImportResult
+import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiDefaults
@@ -20,9 +23,13 @@ import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.settings.ThemeModeSetting
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.limitFreeText
+import com.nullnumber1.aifit.core.model.suggestionsFor
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -104,6 +111,17 @@ sealed interface SettingsVmUiState {
     val speechDeleteConfirmation: Boolean = false,
     /** A missing model opens the shared download dialog instead of a snackbar (F11). */
     val modelDownloadDialog: Boolean = false,
+    val placeDraft: PlaceDraft? = null,
+    val pickerTarget: PickerTarget? = null,
+    val query: String = "",
+    val pickerSuggestions: List<EquipmentItemUi> = emptyList(),
+    val pickerResults: List<EquipmentItemUi> = emptyList(),
+    val pool: List<EquipmentItemUi> = emptyList(),
+    val carried: Set<EquipmentRef> = emptySet(),
+    /** The last place cannot be deleted (F17). */
+    val canDeletePlace: Boolean = false,
+    /** False while the draft is a place that has not been stored yet. */
+    val placeExists: Boolean = false,
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -146,6 +164,9 @@ class SettingsViewModel(
   speechDownloads: SpeechDownloadController? = null,
   /** The production repository delegates to LocaleManager; tests pass a fake source here. */
   private val appLocales: AppLocaleSource = settings,
+  private val places: PlaceRepository,
+  private val pool: EquipmentPoolRepository,
+  private val carried: CarriedEquipmentRepository,
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
@@ -157,6 +178,22 @@ class SettingsViewModel(
       LocalSettings(dictationButton = if (dictation == null) null else DictationButtonState.Idle),
     )
   private val speech: Flow<SpeechModelUi?> = speechModels?.state?.map { it.toUi() } ?: flowOf(null)
+
+  /** All place drafts and writes live here; the screen only observes its flows. */
+  private val placesController =
+    PlacesController(
+      places = places,
+      pool = pool,
+      carried = carried,
+      content = { currentContent() },
+      write = { block -> write(block) },
+      closeSheet = { closeSheet() },
+      showSheet = { sheet -> local.update { it.copy(sheet = sheet) } },
+    )
+
+  private fun currentContent(): SettingsUiState =
+    (state.value as? SettingsVmUiState.Ready)?.content ?: initialState().content
+
   private val retryRead = MutableStateFlow(0)
   private val mutableSources = MutableStateFlow<SourcesUiState>(SourcesUiState.Loading)
 
@@ -244,6 +281,12 @@ class SettingsViewModel(
           .combine(speech) { ready, model ->
             if (model == null) ready else ready.copy(content = ready.content.copy(speech = model))
           }
+          .combine(placesController.placeRows) { ready, rows -> ready.withPlaces(rows) }
+          .combine(placesController.carriedRows) { ready, refs -> ready.withCarried(refs) }
+          .combine(placesController.poolRows) { ready, items -> ready.copy(pool = items) }
+          .combine(placesController.draft) { ready, draft -> ready.withDraft(draft) }
+          .combine(placesController.target) { ready, target -> ready.copy(pickerTarget = target) }
+          .combine(placesController.query) { ready, value -> ready.withQuery(value) }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
             if (failure is CancellationException) throw failure
@@ -300,7 +343,7 @@ class SettingsViewModel(
       is SettingsEvent.DynamicColor -> setAppearance { it.copy(dynamicColor = event.value) }
       is SettingsEvent.Palette -> setPalette(event.value)
       is SettingsEvent.Language -> setLanguage(event.value)
-      else -> Unit
+      else -> placesController.handle(event)
     }
   }
 
@@ -418,6 +461,7 @@ class SettingsViewModel(
   /** Every way of closing a sheet stops our dictation; a foreign recording keeps running. */
   private fun closeSheet(resetConnection: Boolean = false) {
     dictationOwner?.release()
+    placesController.reset()
     local.update {
       if (resetConnection) {
         it.copy(
@@ -604,6 +648,8 @@ class SettingsViewModel(
             SettingsSheet.Budget -> SettingsDraft(budget = content.tokenBudget)
             SettingsSheet.Seed -> SettingsDraft(seed = content.seedPreview.limitFreeText())
             SettingsSheet.Equipment -> SettingsDraft()
+            SettingsSheet.Place -> SettingsDraft()
+            SettingsSheet.EquipmentPicker -> SettingsDraft()
             SettingsSheet.Palette -> SettingsDraft()
             SettingsSheet.Sources -> SettingsDraft()
           },
@@ -625,6 +671,8 @@ class SettingsViewModel(
       SettingsSheet.Budget -> true
       SettingsSheet.Seed -> draft.seed.isNotBlank()
       SettingsSheet.Equipment -> false
+      SettingsSheet.Place -> false
+      SettingsSheet.EquipmentPicker -> false
       SettingsSheet.Palette -> false
       SettingsSheet.Sources -> false
     }
@@ -642,9 +690,7 @@ class SettingsViewModel(
         SettingsSheet.Key -> settings.setApiKey(draft.apiKey.trim())
         SettingsSheet.Budget -> settings.setTokenBudget(draft.budget)
         SettingsSheet.Seed -> saveProfile(draft.seed.trim(), content.frequency ?: DEFAULT_FREQUENCY)
-        SettingsSheet.Equipment -> Unit
-        SettingsSheet.Palette -> Unit
-        SettingsSheet.Sources -> Unit
+        else -> Unit
       }
       closeSheet(resetConnection = true)
     }
@@ -756,6 +802,72 @@ class SettingsViewModel(
             message = null,
           ),
       )
+  }
+}
+
+private fun SettingsVmUiState.Ready.withPlaces(rows: List<Place>): SettingsVmUiState.Ready {
+  val exists = placeDraft?.id?.let { id -> rows.any { it.id == id } } == true
+  return copy(
+    content = content.copy(places = rows),
+    canDeletePlace = exists && rows.size > 1,
+    placeExists = exists,
+  )
+}
+
+private fun SettingsVmUiState.Ready.withDraft(draft: PlaceDraft?): SettingsVmUiState.Ready {
+  val exists = draft?.id?.let { id -> content.places.any { it.id == id } } == true
+  return copy(
+    placeDraft = draft,
+    canDeletePlace = exists && content.places.size > 1,
+    placeExists = exists,
+  )
+}
+
+private fun SettingsVmUiState.Ready.withCarried(refs: Set<EquipmentRef>): SettingsVmUiState.Ready =
+  copy(content = content.copy(carriedCount = refs.size), carried = refs)
+
+private fun SettingsVmUiState.Ready.withQuery(value: String): SettingsVmUiState.Ready {
+  val updated = copy(query = value)
+  val target = updated.pickerTarget ?: return updated
+  val taken = updated.takenRefs(target)
+  return updated.copy(
+    pickerSuggestions = updated.suggestions(updated.suggestedRefs(target), taken),
+    pickerResults = updated.results(taken),
+  )
+}
+
+private fun SettingsVmUiState.Ready.takenRefs(target: PickerTarget): Set<EquipmentRef> =
+  when (target) {
+    is PickerTarget.Place ->
+      placeDraft?.inventory?.keys
+        ?: content.places.firstOrNull { it.id == target.id }?.inventory?.keys
+        ?: emptySet()
+    PickerTarget.Carried -> emptySet()
+  }
+
+private fun SettingsVmUiState.Ready.suggestedRefs(target: PickerTarget): List<EquipmentRef> =
+  when (target) {
+    is PickerTarget.Place -> {
+      val type =
+        content.places.firstOrNull { it.id == target.id }?.type ?: placeDraft?.type ?: PlaceType.Gym
+      suggestionsFor(type)
+    }
+    PickerTarget.Carried -> carriedSuggestions
+  }
+
+private fun SettingsVmUiState.Ready.suggestions(
+  refs: List<EquipmentRef>,
+  taken: Set<EquipmentRef>,
+): List<EquipmentItemUi> =
+  refs.filterNot(taken::contains).map { ref ->
+    pool.firstOrNull { it.ref == ref } ?: EquipmentItemUi(ref)
+  }
+
+private fun SettingsVmUiState.Ready.results(taken: Set<EquipmentRef>): List<EquipmentItemUi> {
+  val value = query.trim()
+  if (value.isEmpty()) return emptyList()
+  return pool.filter {
+    it.matches(value) && (pickerTarget is PickerTarget.Carried || it.ref !in taken)
   }
 }
 

@@ -1,0 +1,163 @@
+package com.nullnumber1.aifit.features.settings
+
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.sheet.EquipmentPickerTags
+import com.nullnumber1.aifit.features.settings.sheet.PlaceSheetTags
+import com.nullnumber1.aifit.features.settings.vm.FakeCarried
+import com.nullnumber1.aifit.features.settings.vm.FakePlaces
+import com.nullnumber1.aifit.features.settings.vm.FakePool
+import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewAi
+import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewDeps
+import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewDocumentIo
+import com.nullnumber1.aifit.features.settings.vm.SettingsRoute
+import com.nullnumber1.aifit.features.settings.vm.SettingsViewModel
+import java.time.ZoneId
+import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+class SettingsPlacesFlowTest {
+  private val dispatcher = StandardTestDispatcher()
+
+  @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
+
+  @Before fun setUp() = Dispatchers.setMain(dispatcher)
+
+  @After fun tearDown() = Dispatchers.resetMain()
+
+  @Test
+  fun `add home place and fill its inventory from suggestions search and a custom item`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val pool = FakePool()
+    val vm = viewModel(places = places, pool = pool)
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    compose.onNodeWithText("Places").assertIsDisplayed()
+    compose.onNodeWithTag(SettingsTags.ADD_PLACE).performClick()
+    settle()
+
+    compose.onNodeWithTag(PlaceSheetTags.NAME).performTextInput("Home")
+    compose.onNodeWithContentDescription("Home").performClick()
+    compose.onNodeWithText("Save").performClick()
+    settle()
+    val home = places.snapshot.single { it.name == "Home" }
+    assertEquals(PlaceType.Home, home.type)
+    assertFalse(home.weatherMatters)
+    assertTrue(home.inventory.isEmpty())
+
+    compose.onNodeWithText("Home").performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.ADD_EQUIPMENT).performClick()
+    settle()
+    compose
+      .onNodeWithTag(EquipmentPickerTags.item(EquipmentRef.BuiltIn(Equipment.Kettlebell)))
+      .performClick()
+    settle()
+
+    compose.onNodeWithTag(EquipmentPickerTags.SEARCH).performTextInput("treadmill")
+    settle()
+    compose
+      .onNodeWithTag(EquipmentPickerTags.item(EquipmentRef.BuiltIn(Equipment.Treadmill)))
+      .performClick()
+    settle()
+
+    compose.onNodeWithTag(EquipmentPickerTags.SEARCH).performTextReplacement("my slider")
+    settle()
+    compose.onNodeWithText("Add my slider as custom item").performClick()
+    compose.onNodeWithText("Done").performClick()
+    settle()
+
+    val filled = places.snapshot.single { it.id == home.id }
+    assertTrue(EquipmentRef.BuiltIn(Equipment.Kettlebell) in filled.inventory)
+    assertTrue(EquipmentRef.BuiltIn(Equipment.Treadmill) in filled.inventory)
+    assertTrue(filled.inventory.keys.any { it is EquipmentRef.Custom })
+    compose.onNodeWithTag(PlaceSheetTags.NAME).assertIsDisplayed()
+    compose
+      .onNodeWithTag(PlaceSheetTags.inventoryItem(EquipmentRef.BuiltIn(Equipment.Kettlebell)))
+      .assertExists()
+    compose
+      .onNodeWithTag(PlaceSheetTags.inventoryItem(EquipmentRef.BuiltIn(Equipment.Treadmill)))
+      .assertExists()
+    val custom = pool.snapshot.first { it is EquipmentRef.Custom }
+    compose.onNodeWithTag(PlaceSheetTags.inventoryItem(custom)).assertExists()
+
+    compose.onNodeWithText("Delete place").performClick()
+    settle()
+    assertEquals(1, places.snapshot.size)
+    compose.onNodeWithText("Home").assertIsNotDisplayed()
+  }
+
+  @Test
+  fun `the last place cannot be deleted`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithText("Delete place").assertIsNotEnabled()
+    compose.onNodeWithText("At least one place is required").assertIsDisplayed()
+    assertEquals(1, places.snapshot.size)
+  }
+
+  private fun settle() {
+    compose.waitForIdle()
+    dispatcher.scheduler.advanceUntilIdle()
+    compose.waitForIdle()
+  }
+
+  private fun viewModel(places: FakePlaces, pool: FakePool = FakePool()): SettingsViewModel {
+    val deps = SettingsPreviewDeps()
+    val ai = SettingsPreviewAi()
+    val scope = CoroutineScope(dispatcher)
+    return SettingsViewModel(
+      deps,
+      deps.profile,
+      deps,
+      deps.backup,
+      ai,
+      ai,
+      SettingsPreviewDocumentIo(),
+      Clock.System,
+      ZoneId.of("UTC"),
+      places = places,
+      pool = pool,
+      carried = FakeCarried(),
+      appScope = scope,
+    )
+  }
+}

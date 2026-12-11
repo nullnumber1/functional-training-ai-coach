@@ -383,6 +383,9 @@ class SettingsDictationViewModelTest {
       dictation,
       speechModels,
       scope,
+      places = FakePlaces(),
+      pool = FakePool(),
+      carried = FakeCarried(),
     )
 
   private val SettingsViewModel.ready: SettingsVmUiState.Ready

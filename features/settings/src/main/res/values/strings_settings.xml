@@ -29,6 +29,28 @@
     <item quantity="other">%1$d per week</item>
   </plurals>
   <string name="settings_gym">Gym</string>
+  <string name="settings_places">Places</string>
+  <string name="settings_add_place">Add place</string>
+  <string name="settings_place_name">Place name</string>
+  <string name="settings_place_type">Type</string>
+  <string name="settings_place_type_gym">Gym</string>
+  <string name="settings_place_type_home">Home</string>
+  <string name="settings_place_type_outdoors">Outdoors</string>
+  <string name="settings_place_type_outdoor_park">Outdoor park</string>
+  <string name="settings_weather_matters">Weather matters</string>
+  <string name="settings_place_location">Location</string>
+  <string name="settings_place_location_later">Location can be edited on a separate screen</string>
+  <string name="settings_inventory">Inventory</string>
+  <string name="settings_add_equipment">Add equipment</string>
+  <string name="settings_remove_equipment">Remove %1$s</string>
+  <string name="settings_delete_place">Delete place</string>
+  <string name="settings_delete_place_last">At least one place is required</string>
+  <string name="settings_carried_equipment">Carried equipment</string>
+  <string name="settings_carried_not_set">None selected</string>
+  <plurals name="settings_place_items">
+    <item quantity="one">%1$s item</item>
+    <item quantity="other">%1$s items</item>
+  </plurals>
   <string name="settings_equipment">Equipment</string>
   <string name="settings_equipment_not_set_up">Not set up</string>
   <plurals name="settings_equipment_available">

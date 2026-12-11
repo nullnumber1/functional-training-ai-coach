@@ -56,6 +56,9 @@ class SettingsRouteScreenshotTest {
         speechModels = speech,
         appScope = scope,
         speechDownloads = SpeechDownloadController(speech, scope),
+        places = FakePlaces(),
+        pool = FakePool(),
+        carried = FakeCarried(),
       )
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { SettingsRoute(viewModel) } }
