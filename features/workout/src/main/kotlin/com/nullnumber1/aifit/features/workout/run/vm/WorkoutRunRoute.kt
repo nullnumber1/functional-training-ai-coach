@@ -41,6 +41,7 @@ import com.nullnumber1.aifit.features.workout.edit.TimerEditSheet
 import com.nullnumber1.aifit.features.workout.edit.filterOptions
 import com.nullnumber1.aifit.features.workout.log.MetconResultEvent
 import com.nullnumber1.aifit.features.workout.log.MetconResultSheet
+import com.nullnumber1.aifit.features.workout.log.RunLogSheet
 import com.nullnumber1.aifit.features.workout.log.SetEditEvent
 import com.nullnumber1.aifit.features.workout.log.SetEditSheet
 import com.nullnumber1.aifit.features.workout.log.SetLogTable
@@ -233,6 +234,14 @@ private fun RunSheets(
         state = open.draft,
         onEvent = actions.onSetEvent,
         onSave = { actions.onSaveSet(open.row, open.draft.kg, open.draft.reps) },
+        onDismiss = dismissSheet,
+        snackbarHostState = snackbarHostState,
+      )
+    is RunSheet.RunEdit ->
+      RunLogSheet(
+        state = open.draft,
+        onEvent = { actions.onAdjustEvent(RunAdjustEvent.RunLogChanged(it)) },
+        onSave = { actions.onSaveSet(open.row, null, null) },
         onDismiss = dismissSheet,
         snackbarHostState = snackbarHostState,
       )

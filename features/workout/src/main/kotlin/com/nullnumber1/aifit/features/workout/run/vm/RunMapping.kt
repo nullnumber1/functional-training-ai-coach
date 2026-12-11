@@ -2,7 +2,9 @@ package com.nullnumber1.aifit.features.workout.run.vm
 
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.estimatedSeconds
 import com.nullnumber1.aifit.core.model.history.SetLog
@@ -77,12 +79,53 @@ internal object RunMapping {
     return timer.remaining.takeIf { !timer.countUp && timer.totalRounds == null }
   }
 
-  /** One row per planned set of a sets block, with the logged fact when there is one (F8). */
-  fun setRows(block: Block, blockUi: BlockUi, blockIndex: Int, logs: List<SetLog>): List<SetRowUi> {
+  /**
+   * Rows of the in-workout log table: planned sets of a sets block and one row per round of a run
+   * item, each with the logged fact when there is one (F8, F18).
+   */
+  fun setRows(
+    block: Block,
+    blockUi: BlockUi,
+    blockIndex: Int,
+    logs: List<SetLog>,
+    exercises: List<Exercise> = emptyList(),
+  ): List<SetRowUi> {
+    val patterns = exercises.associate { it.id.value to it.pattern }
+    val runFlags =
+      block.items.map { item ->
+        item.distanceM != null ||
+          (item.exerciseId?.let(patterns::get) ?: item.newExercise?.pattern) ==
+            MovementPattern.Locomotion
+      }
+    return strengthRows(block, blockUi, blockIndex, logs, runFlags) +
+      runRows(block, blockUi, blockIndex, logs, runFlags)
+  }
+
+  /**
+   * Log lines of one run item: every timer round for interval-like formats, otherwise its planned
+   * sets. A run without a set count still has one line (F18).
+   */
+  fun runRounds(block: Block, item: Item): Int =
+    when (block.format) {
+      BlockFormat.Intervals,
+      BlockFormat.Tabata,
+      BlockFormat.Emom -> block.timer.rounds?.coerceAtLeast(1) ?: 1
+      else -> item.sets?.coerceAtLeast(1) ?: 1
+    }
+
+  private fun strengthRows(
+    block: Block,
+    blockUi: BlockUi,
+    blockIndex: Int,
+    logs: List<SetLog>,
+    runFlags: List<Boolean>,
+  ): List<SetRowUi> {
     if (block.format != BlockFormat.Sets) return emptyList()
     val byKey =
       logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
     return block.items.flatMapIndexed { itemIndex, item ->
+      // A run in a sets block is logged once as a run, not twice with a shared fact key.
+      if (runFlags[itemIndex]) return@flatMapIndexed emptyList()
       val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
       (0 until (item.sets ?: 0)).map { setIndex ->
         val log = byKey[itemIndex to setIndex]
@@ -95,6 +138,45 @@ internal object RunMapping {
           loggedKg = log?.kg,
           loggedReps = log?.reps,
           done = log?.done == true,
+          blockIndex = blockIndex,
+        )
+      }
+    }
+  }
+
+  /**
+   * A run item is either prescribed with a distance or has the locomotion pattern. Interval runs
+   * log every timer round; other formats log every planned set, one line each (F18).
+   */
+  private fun runRows(
+    block: Block,
+    blockUi: BlockUi,
+    blockIndex: Int,
+    logs: List<SetLog>,
+    runFlags: List<Boolean>,
+  ): List<SetRowUi> {
+    val byKey =
+      logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
+    return block.items.flatMapIndexed { itemIndex, item ->
+      if (!runFlags[itemIndex]) return@flatMapIndexed emptyList()
+      val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
+      (0 until runRounds(block, item)).map { round ->
+        val log = byKey[itemIndex to round]
+        SetRowUi(
+          itemIndex = itemIndex,
+          setIndex = round,
+          exerciseName = name,
+          plannedKg = null,
+          plannedReps = null,
+          loggedKg = null,
+          loggedReps = null,
+          done = log?.done == true,
+          isRun = true,
+          blockIndex = blockIndex,
+          plannedDistanceM = item.distanceM?.toDouble(),
+          plannedTimeSec = item.timeSec,
+          loggedDistanceM = log?.distanceM,
+          loggedTimeSec = log?.timeSec,
         )
       }
     }

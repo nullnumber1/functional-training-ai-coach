@@ -93,6 +93,7 @@
   </plurals>
   <string name="dose_unit_seconds">s</string>
   <string name="dose_unit_minutes">min</string>
+  <string name="dose_unit_hours">h</string>
   <string name="dose_unit_seconds_rest">s rest</string>
   <string name="dose_unit_minutes_rest">min rest</string>
   <string name="dose_unit_meters">m</string>
