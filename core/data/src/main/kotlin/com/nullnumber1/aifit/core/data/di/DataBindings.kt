@@ -82,6 +82,7 @@ object DataBindings {
   @SingleIn(AppScope::class)
   fun database(application: Application): AifitDatabase =
     Room.databaseBuilder(application, AifitDatabase::class.java, AifitDatabase.NAME)
+      .addCallback(AifitDatabase.CREATE_GYM)
       .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
       .build()
 
