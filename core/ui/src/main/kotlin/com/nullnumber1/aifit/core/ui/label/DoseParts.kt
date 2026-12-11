@@ -66,8 +66,12 @@ data class DosePart(
 fun doseParts(item: Item): List<DosePart> {
   val sets = item.sets?.let { count(it, R.plurals.dose_unit_sets) }
   val reps = item.reps?.let { count(it, R.plurals.dose_unit_reps) }
+  // An hour or more reads in hours, like the run log chips ("1 h 02 min", #66).
   val time =
-    item.timeSec?.let { durationPart(it, R.string.dose_unit_seconds, R.string.dose_unit_minutes) }
+    item.timeSec?.let {
+      if (it >= RUN_SECONDS_PER_HOUR) runTimePart(it)
+      else durationPart(it, R.string.dose_unit_seconds, R.string.dose_unit_minutes)
+    }
   val distance =
     item.distanceM?.let { DosePart(it.toString(), stringResource(R.string.dose_unit_meters)) }
   val calories = item.calories?.let { count(it, R.plurals.dose_unit_calories) }
@@ -248,25 +252,6 @@ internal fun durationPart(seconds: Int, secondsUnit: Int, minutesUnit: Int): Dos
       )
   }
 }
-
-/**
- * Running pace as minutes and seconds with unit words, then [qualifier] ("per km"), without the
- * clock colon reserved for live timers and time inputs (DESIGN.md, "Data and numbers").
- */
-@Composable
-fun pacePart(secondsPerKm: Long, qualifier: String): DosePart =
-  DosePart(
-    (secondsPerKm / SECONDS_PER_MINUTE).toString(),
-    stringResource(R.string.dose_unit_minutes),
-    followers =
-      listOf(
-        DoseSegment(
-          (secondsPerKm % SECONDS_PER_MINUTE).toString(),
-          stringResource(R.string.dose_unit_seconds),
-        ),
-      ),
-    qualifier = qualifier,
-  )
 
 @Composable
 private fun loadPart(load: Load): DosePart? {

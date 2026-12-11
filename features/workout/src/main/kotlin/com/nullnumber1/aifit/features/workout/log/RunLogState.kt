@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ui.label.formatNumber
 import kotlin.math.floor
 
 private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 3_600
 
 /** Unit of the manual distance field; the fact is always stored in meters. */
 enum class RunDistanceUnit {
@@ -68,11 +69,13 @@ data class RunLogState(
     private fun displayedDistance(distanceM: Double, unit: RunDistanceUnit): String =
       formatNumber(if (unit == RunDistanceUnit.Meters) distanceM else distanceM / METERS_PER_KM)
 
-    /** Uncapped clock text: a planned hour must not silently become 59:59 on prefill. */
+    /** Clock text of the input field: `m:ss` under an hour, `h:mm:ss` from an hour on. */
     private fun displayedTime(timeSec: Int): String {
-      val minutes = timeSec / SECONDS_PER_MINUTE
-      val seconds = timeSec % SECONDS_PER_MINUTE
-      return "$minutes:${seconds.toString().padStart(2, '0')}"
+      val hours = timeSec / SECONDS_PER_HOUR
+      val minutes = timeSec % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+      val seconds = (timeSec % SECONDS_PER_MINUTE).toString().padStart(2, '0')
+      return if (hours == 0) "$minutes:$seconds"
+      else "$hours:${minutes.toString().padStart(2, '0')}:$seconds"
     }
 
     private fun parseDistance(text: String, unit: RunDistanceUnit): Double? =
@@ -82,8 +85,13 @@ data class RunLogState(
 
     private fun parseTime(text: String): Int? {
       val trimmed = text.trim()
+      val long = LONG_CLOCK_PATTERN.matchEntire(trimmed)
       val clock = CLOCK_PATTERN.matchEntire(trimmed)
       return when {
+        long != null -> {
+          val (hours, minutes, seconds) = long.destructured
+          hours.toInt() * SECONDS_PER_HOUR + minutes.toInt() * SECONDS_PER_MINUTE + seconds.toInt()
+        }
         clock != null ->
           clock.groupValues[1].toIntOrNull()?.let { minutes ->
             clock.groupValues[2].toIntOrNull()?.let { seconds ->
@@ -97,6 +105,7 @@ data class RunLogState(
 
     const val METERS_PER_KM = 1_000.0
     private val CLOCK_PATTERN = Regex("(\\d{1,3}):([0-5]?\\d)")
+    private val LONG_CLOCK_PATTERN = Regex("""(\d{1,2}):([0-5]\d):([0-5]\d)""")
   }
 }
 

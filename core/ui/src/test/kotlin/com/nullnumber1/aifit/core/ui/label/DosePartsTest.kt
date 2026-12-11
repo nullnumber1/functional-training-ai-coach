@@ -43,6 +43,9 @@ class DosePartsTest {
 
   @Test fun `whole minutes read as minutes`() = assertDose(item(timeSec = 600), listOf("10 min"))
 
+  @Test
+  fun `an hour or more reads in hours`() = assertDose(item(timeSec = 3_720), listOf("1 h 02 min"))
+
   @Test fun `short duration reads as seconds`() = assertDose(item(timeSec = 40), listOf("40 s"))
 
   @Test

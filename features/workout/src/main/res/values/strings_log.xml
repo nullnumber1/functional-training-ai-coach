@@ -32,8 +32,6 @@
   <string name="log_pace_unit">per km</string>
   <string name="log_unit_km">km</string>
   <string name="log_unit_m">m</string>
-  <string name="log_unit_minutes_short">min</string>
-  <string name="log_unit_seconds_short">s</string>
   <string name="log_distance_error">Distance must be greater than 0</string>
   <string name="log_time_error">Incorrect time</string>
 </resources>

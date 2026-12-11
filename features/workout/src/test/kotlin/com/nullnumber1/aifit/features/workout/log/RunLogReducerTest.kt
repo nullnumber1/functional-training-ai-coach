@@ -25,12 +25,43 @@ class RunLogReducerTest {
   }
 
   @Test
-  fun `prefill of a planned hour keeps all sixty minutes`() {
+  fun `prefill of a planned hour reads in hours`() {
     val row =
       SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 3_600)
 
-    assertEquals("60:00", RunLogState.from(row).timeInput)
+    assertEquals("1:00:00", RunLogState.from(row).timeInput)
     assertEquals(3_600, RunLogState.from(row).timeSec)
+  }
+
+  @Test
+  fun `prefill of a sixty two minute plan is one hour two minutes`() {
+    val row =
+      SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 3_720)
+
+    assertEquals("1:02:00", RunLogState.from(row).timeInput)
+    assertEquals(3_720, RunLogState.from(row).timeSec)
+  }
+
+  @Test
+  fun `prefill under an hour keeps minutes and seconds`() {
+    val row =
+      SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 2_730)
+
+    assertEquals("45:30", RunLogState.from(row).timeInput)
+  }
+
+  @Test
+  fun `time input accepts minutes and seconds and hours minutes and seconds`() {
+    fun parsed(text: String) = RunLogState(0, 0, 0, timeInput = text).timeSec
+
+    assertEquals(2_730, parsed("45:30"))
+    assertEquals(3_720, parsed("1:02:00"))
+    assertEquals(3_725, parsed("1:02:05"))
+    assertNull(parsed("1:62:00"))
+    assertNull(parsed("1:02:60"))
+    assertNull(parsed("1:2:3:4"))
+    assertNull(parsed("abc"))
+    assertNull(parsed(""))
   }
 
   @Test
