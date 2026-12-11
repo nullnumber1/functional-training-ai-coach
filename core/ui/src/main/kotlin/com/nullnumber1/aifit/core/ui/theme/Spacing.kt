@@ -36,4 +36,6 @@ data class Sizes(
   val choiceCheck: Dp = 16.dp,
   /** One dot of `LoadingDots`; about 0.3 em of body text. */
   val loadingDot: Dp = 5.dp,
+  /** Swatch next to a legend label. */
+  val legendSwatch: Dp = 8.dp,
 )

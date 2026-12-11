@@ -68,6 +68,7 @@ class CheckinViewModelTest {
     runTest(dispatcher) {
       val generator = FakeGenerator(GenerationOutcome.Generated("w1"))
       val viewModel = CheckinViewModel(generator)
+      runCurrent() // options load before the place is known
       viewModel.onEvent(CheckinReducer.Event.MinutesSelected(CheckinUiState.SHORT_MINUTES))
       viewModel.onEvent(CheckinReducer.Event.EnergySelected(4))
       viewModel.onEvent(CheckinReducer.Event.AreaToggled(BodyArea.LowerBack))
@@ -87,6 +88,7 @@ class CheckinViewModelTest {
     runTest(dispatcher) {
       val generator = FakeGenerator(GenerationOutcome.Generated("w2"))
       val viewModel = CheckinViewModel(generator)
+      runCurrent() // options load before the place is known
       viewModel.onEvent(CheckinReducer.Event.MinutesSelected(CheckinUiState.LONG_MINUTES))
       viewModel.onEvent(CheckinReducer.Event.NoteChanged("Rack is busy"))
       viewModel.generate()
@@ -101,6 +103,7 @@ class CheckinViewModelTest {
       val generator =
         FakeGenerator().apply { failure = java.io.IOException("synthetic transport failure") }
       val viewModel = CheckinViewModel(generator)
+      runCurrent() // options load before the place is known
       viewModel.onEvent(CheckinReducer.Event.MinutesSelected(CheckinUiState.SHORT_MINUTES))
       viewModel.generate()
       advanceUntilIdle()
@@ -117,6 +120,7 @@ class CheckinViewModelTest {
           GenerationOutcome.Generated("retried"),
         )
       val viewModel = CheckinViewModel(generator)
+      runCurrent() // options load before the place is known
       viewModel.onEvent(CheckinReducer.Event.MinutesSelected(CheckinUiState.SHORT_MINUTES))
       viewModel.generate()
       advanceUntilIdle()
@@ -309,6 +313,7 @@ class CheckinViewModelTest {
       val handle = SavedStateHandle()
       val longNote = "dictated note. ".repeat(57)
       val first = CheckinViewModel(FakeGenerator(), savedState = handle)
+      runCurrent() // options load before the place is known
       first.onEvent(CheckinReducer.Event.MinutesSelected(CheckinUiState.SHORT_MINUTES))
       first.onEvent(CheckinReducer.Event.EnergySelected(4))
       first.onEvent(CheckinReducer.Event.AreaToggled(BodyArea.LowerBack))
@@ -316,6 +321,7 @@ class CheckinViewModelTest {
       first.onEvent(CheckinReducer.Event.NoteChanged(longNote))
 
       val second = CheckinViewModel(FakeGenerator(), savedState = handle)
+      runCurrent() // options load before the place is known
 
       assertEquals(
         CheckinUiState(
@@ -341,6 +347,7 @@ class CheckinViewModelTest {
       val restoredHandle = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
       val generator = FakeGenerator(GenerationOutcome.Generated("restored-retry"))
       val second = CheckinViewModel(generator, savedState = restoredHandle)
+      runCurrent() // options load before the place is known
 
       second.retry()
       advanceUntilIdle()
@@ -359,6 +366,7 @@ class CheckinViewModelTest {
     runTest(dispatcher) {
       val generator = FakeGenerator(GenerationOutcome.Generated("unused"))
       val viewModel = CheckinViewModel(generator, savedState = SavedStateHandle())
+      runCurrent() // options load before the place is known
 
       assertEquals(CheckinUiState(), viewModel.state.value.form)
       viewModel.retry()
@@ -374,6 +382,7 @@ class CheckinViewModelTest {
         FakeGenerator(GenerationOutcome.Generated("aborted")).apply { this.gate = gate }
       val handle = SavedStateHandle()
       val viewModel = CheckinViewModel(generator, savedState = handle)
+      runCurrent() // options load before the place is known
       fill(viewModel)
       val form = viewModel.state.value.form
       val saved = handle.keys().associateWith { handle.get<Any>(it) }
@@ -412,6 +421,7 @@ class CheckinViewModelTest {
       val gate = CompletableDeferred<Unit>()
       val generator = FakeGenerator(GenerationOutcome.Generated("late")).apply { this.gate = gate }
       val viewModel = fill(CheckinViewModel(generator))
+      runCurrent() // options load before the place is known
 
       viewModel.generate()
       runCurrent()
@@ -455,6 +465,7 @@ class CheckinViewModelTest {
           onRun = { onProgress -> for (event in events) onProgress(event) }
         }
       val viewModel = fill(CheckinViewModel(generator))
+      runCurrent() // options load before the place is known
 
       viewModel.generate()
       runCurrent()
@@ -490,6 +501,7 @@ class CheckinViewModelTest {
       val generator =
         FakeGenerator(GenerationOutcome.Generated("aborted")).apply { this.gate = gate }
       val viewModel = fill(CheckinViewModel(generator))
+      runCurrent() // options load before the place is known
 
       viewModel.generate()
       runCurrent()
@@ -521,6 +533,7 @@ class CheckinViewModelTest {
           val gate = CompletableDeferred<Unit>()
           val generator = FakeGenerator(outcome).apply { this.gate = gate }
           val viewModel = fill(CheckinViewModel(generator))
+          runCurrent() // options load before the place is known
           viewModel.generate()
           runCurrent()
           advanceTimeBy(10_001L)
@@ -549,6 +562,7 @@ class CheckinViewModelTest {
           )
           .apply { gate = firstGate }
       val viewModel = fill(CheckinViewModel(generator))
+      runCurrent() // options load before the place is known
 
       viewModel.generate()
       runCurrent()
@@ -581,6 +595,7 @@ class CheckinViewModelTest {
       val gate = CompletableDeferred<Unit>()
       val generator = FakeGenerator(GenerationOutcome.Generated("first")).apply { this.gate = gate }
       val viewModel = fill(CheckinViewModel(generator))
+      runCurrent() // options load before the place is known
 
       viewModel.generate()
       runCurrent()
@@ -614,6 +629,7 @@ class CheckinViewModelTest {
           GenerationOutcome.Generated("after-dismiss"),
         )
       val viewModel = CheckinViewModel(generator, savedState = handle)
+      runCurrent() // options load before the place is known
       fill(viewModel)
       val form = viewModel.state.value.form
       val saved = handle.keys().associateWith { handle.get<Any>(it) }

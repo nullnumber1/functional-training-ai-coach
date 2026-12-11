@@ -21,6 +21,7 @@ import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.vm.FakeCatalog
 import com.nullnumber1.aifit.features.history.vm.FakeWorkouts
@@ -69,6 +70,28 @@ class HistoryDetailScreenTest {
     compose
       .onAllNodesWithContentDescription(label(R.string.history_detail_effort_description, 7, 10))
       .assertCountEquals(1)
+  }
+
+  @Test
+  fun `card shows the place of the workout`() {
+    setContent(sampleDetailContent.copy(place = PlaceLabel.Named("Outdoors")))
+
+    text("Outdoors")
+    compose
+      .onAllNodesWithContentDescription(label(R.string.history_place), useUnmergedTree = true)
+      .assertCountEquals(1)
+    text("${label(R.string.history_place)}: Outdoors", 0)
+  }
+
+  @Test
+  fun `card without a place hides the place row`() {
+    setContent(sampleDetailContent.copy(place = null))
+
+    compose
+      .onAllNodesWithContentDescription(label(R.string.history_place), useUnmergedTree = true)
+      .assertCountEquals(0)
+    text("Gym", 0)
+    text("Outdoors", 0)
   }
 
   @Test

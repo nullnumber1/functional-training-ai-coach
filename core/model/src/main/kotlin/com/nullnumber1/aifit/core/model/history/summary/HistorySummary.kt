@@ -15,6 +15,8 @@ data class HistorySummary(
   val patterns: List<PatternRecency>,
   val attendance: List<WeeklyAttendance>,
   val metcons: List<MetconHistory>,
+  /** Display names of places by id, so layer 2 reports names instead of opaque ids (F17). */
+  val placeNames: Map<String, String> = emptyMap(),
 )
 
 /** Collects every layer-2 aggregate from the same set of completed workouts. */
@@ -24,6 +26,7 @@ object HistorySummaryCalculator {
     patternsById: Map<String, MovementPattern>,
     zone: ZoneId,
     today: LocalDate,
+    placeNames: Map<String, String> = emptyMap(),
   ): HistorySummary {
     val completed = records.filter { it.status == WorkoutStatus.Completed }
     return HistorySummary(
@@ -38,6 +41,7 @@ object HistorySummaryCalculator {
       patterns = ExerciseStatsCalculator.patterns(records, patternsById, zone, today),
       attendance = attendance(records, zone, today),
       metcons = metconHistories(records, zone),
+      placeNames = placeNames,
     )
   }
 }

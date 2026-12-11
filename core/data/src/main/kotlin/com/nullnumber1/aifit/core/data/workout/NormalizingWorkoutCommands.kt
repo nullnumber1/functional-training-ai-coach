@@ -22,7 +22,9 @@ internal class NormalizingWorkoutCommands(private val delegate: WorkoutCommands)
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
-  ): String = delegate.createGenerated(plan, checkin, promptVersion, at.toStoredPrecision())
+    placeId: String?,
+  ): String =
+    delegate.createGenerated(plan, checkin, promptVersion, at.toStoredPrecision(), placeId)
 
   override suspend fun applyEdit(id: String, edit: Edit) =
     delegate.applyEdit(id, edit.toStoredPrecision())

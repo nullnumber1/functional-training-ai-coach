@@ -10,9 +10,11 @@ import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.defaultPlaceId
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.today.BlockLine
 import com.nullnumber1.aifit.features.checkin.today.DayPart
@@ -142,8 +144,12 @@ class TodayViewModel(
     retryRead.update { it + 1 }
   }
 
-  /** Generate ahead of a workout, without a check-in (F9). */
-  fun generateWithoutCheckin() = launchRequest { generate(null) }
+  /**
+   * Generate ahead of a workout, without a check-in (F9). The default place is passed beside the
+   * absent check-in: the request keeps its implicit duration and the saved workout still records
+   * the place. No portable items are carried.
+   */
+  fun generateWithoutCheckin() = launchRequest { generate(null, resolvePlace = true) }
 
   /** Repeat the last generation attempt. */
   fun retry() {
@@ -183,7 +189,19 @@ class TodayViewModel(
     generationJob = viewModelScope.launch { request() }
   }
 
-  private suspend fun generate(checkin: Checkin?) {
+  /** A failed options read is a generation failure, so retry() repeats the whole request. */
+  private suspend fun resolvedPlace(place: Place?, resolvePlace: Boolean): Place? {
+    if (!resolvePlace) return place
+    val options = generator.checkinOptions()
+    val placeId = defaultPlaceId(options, clock.now(), zone)
+    return options.places.firstOrNull { it.id == placeId }
+  }
+
+  private suspend fun generate(
+    checkin: Checkin?,
+    place: Place? = null,
+    resolvePlace: Boolean = false,
+  ) {
     if (generation.value.generating) return
     generation.value =
       GenerationState(
@@ -212,11 +230,16 @@ class TodayViewModel(
     captionJob = caption
     try {
       val outcome = runCatching {
-        generator.generate(checkin) { update ->
-          generation.update { current ->
-            if (current.generating) current.copy(progress = update) else current
-          }
-        }
+        val targetPlace = resolvedPlace(place, resolvePlace)
+        generator.generate(
+          checkin,
+          onProgress = { update ->
+            generation.update { current ->
+              if (current.generating) current.copy(progress = update) else current
+            }
+          },
+          place = targetPlace,
+        )
       }
         .getOrElse { failure ->
           if (failure is CancellationException) throw failure

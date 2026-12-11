@@ -12,7 +12,10 @@ import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.CheckinOptionsSource
+import com.nullnumber1.aifit.core.model.history.EmptyCheckinOptionsSource
 import java.time.Clock
 import java.time.ZoneId
 
@@ -26,13 +29,18 @@ sealed interface GenerationOutcome {
 }
 
 /** Generates a workout with or without a check-in (F4, F9). */
-fun interface WorkoutGenerator {
+fun interface WorkoutGenerator : CheckinOptionsSource {
   suspend fun generate(checkin: Checkin?): GenerationOutcome
+
+  /** Pre-generation has no check-in but still knows the place (F9). */
+  suspend fun generate(checkin: Checkin?, place: Place? = null): GenerationOutcome =
+    generate(checkin)
 
   suspend fun generate(
     checkin: Checkin?,
     onProgress: suspend (WorkoutStreamProgress) -> Unit,
-  ): GenerationOutcome = generate(checkin)
+    place: Place? = null,
+  ): GenerationOutcome = generate(checkin, place)
 }
 
 /**
@@ -50,12 +58,19 @@ class GenerateWorkout(
   private val clients: ChatClientProvider,
   private val clock: Clock,
   private val zone: ZoneId,
+  private val checkinSource: CheckinOptionsSource = EmptyCheckinOptionsSource,
 ) : WorkoutGenerator {
-  override suspend fun generate(checkin: Checkin?): GenerationOutcome = generate(checkin) {}
+  override suspend fun checkinOptions() = checkinSource.checkinOptions()
+
+  override suspend fun generate(checkin: Checkin?): GenerationOutcome = generate(checkin, {}, null)
+
+  override suspend fun generate(checkin: Checkin?, place: Place?): GenerationOutcome =
+    generate(checkin, {}, place)
 
   override suspend fun generate(
     checkin: Checkin?,
     onProgress: suspend (WorkoutStreamProgress) -> Unit,
+    place: Place?,
   ): GenerationOutcome {
     val setup =
       assembleAiRequest(
@@ -68,6 +83,7 @@ class GenerateWorkout(
         clock,
         zone,
         checkin,
+        place,
       )
     return when {
       setup == null -> GenerationOutcome.NotConfigured
@@ -79,7 +95,7 @@ class GenerateWorkout(
           listOf("No exercises are available for a workout; check the catalog and gym inventory"),
         )
       else -> {
-        val messages = GenerationMessages.build(setup.context, checkin, setup.today)
+        val messages = GenerationMessages.build(setup.context, checkin, setup.today, place)
         val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
         val result =
           StructuredWorkoutRequest(client, setup.validator, setup.ai.baseUrl, setup.ai.model)(
@@ -90,7 +106,13 @@ class GenerateWorkout(
         when (result) {
           is StructuredWorkoutResult.Success -> {
             val id =
-              workouts.createGenerated(result.plan, checkin, PromptVersion.CURRENT, setup.now)
+              workouts.createGenerated(
+                result.plan,
+                checkin,
+                PromptVersion.CURRENT,
+                setup.now,
+                placeId = place?.id,
+              )
             GenerationOutcome.Generated(id)
           }
           is StructuredWorkoutResult.Failure ->

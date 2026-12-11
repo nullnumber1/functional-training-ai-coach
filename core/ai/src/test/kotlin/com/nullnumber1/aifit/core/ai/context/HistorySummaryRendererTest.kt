@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class HistorySummaryRendererTest {
   @Test
@@ -57,6 +58,121 @@ class HistorySummaryRendererTest {
 
     assertEquals(expected, HistorySummaryRenderer.render(summaryWithAllLayers()))
   }
+
+  @Test
+  fun `attendance by place is rendered for the last four weeks only`() {
+    val weeks =
+      listOf(
+        WeeklyAttendance(LocalDate.of(2026, 11, 9), 3, mapOf("gym" to 2, "outdoors" to 1)),
+        WeeklyAttendance(LocalDate.of(2026, 11, 16), 1, mapOf("gym" to 1)),
+        WeeklyAttendance(LocalDate.of(2026, 11, 23), 0),
+        WeeklyAttendance(LocalDate.of(2026, 11, 30), 4, mapOf("outdoors" to 3, "gym" to 1)),
+        WeeklyAttendance(LocalDate.of(2026, 12, 7), 1, mapOf("gym" to 1)),
+      )
+    val summary =
+      emptySummary()
+        .copy(
+          attendance = weeks,
+          placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
+        )
+
+    assertEquals(
+      listOf(
+        "Completed workouts: 0",
+        "Days since last workout: never",
+        "2026-11-09: 3",
+        "2026-11-16: 1",
+        "2026-11-23: 0",
+        "2026-11-30: 4",
+        "2026-12-07: 1",
+        "Attendance by place:",
+        "2026-11-16: Gym 1",
+        "2026-11-23: none",
+        "2026-11-30: Outdoors 3, Gym 1",
+        "2026-12-07: Gym 1",
+      ),
+      HistorySummaryRenderer.render(summary).lines(),
+    )
+  }
+
+  @Test
+  fun `attendance by place renders display names instead of ids`() {
+    val weeks =
+      listOf(
+        WeeklyAttendance(
+          LocalDate.of(2026, 12, 7),
+          3,
+          mapOf("gym" to 2, "park-1" to 1),
+        ),
+      )
+    val summary =
+      emptySummary()
+        .copy(
+          attendance = weeks,
+          placeNames = mapOf("gym" to "Gym", "park-1" to "Outdoor park"),
+        )
+
+    val lines = HistorySummaryRenderer.render(summary).lines()
+
+    assertEquals("Attendance by place:", lines[3])
+    assertEquals("2026-12-07: Gym 2, Outdoor park 1", lines[4])
+  }
+
+  @Test
+  fun `unknown ids and workouts without a place are reported as no place`() {
+    val summary =
+      emptySummary()
+        .copy(
+          attendance =
+            listOf(
+              WeeklyAttendance(
+                LocalDate.of(2026, 12, 7),
+                4,
+                mapOf("gym" to 2, "outdoors" to 1, "ghost" to 1),
+              ),
+            ),
+          placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
+        )
+
+    val lines = HistorySummaryRenderer.render(summary).lines()
+
+    assertEquals("Attendance by place:", lines[3])
+    assertEquals("2026-12-07: Gym 2, Outdoors 1, no place 1", lines[4])
+  }
+
+  @Test
+  fun `one place plus no place still renders the block`() {
+    val summary =
+      emptySummary()
+        .copy(
+          attendance =
+            listOf(WeeklyAttendance(LocalDate.of(2026, 12, 7), 3, mapOf("gym" to 2), noPlace = 1)),
+          placeNames = mapOf("gym" to "Gym"),
+        )
+
+    val lines = HistorySummaryRenderer.render(summary).lines()
+
+    assertEquals("Attendance by place:", lines[3])
+    assertEquals("2026-12-07: Gym 2, no place 1", lines[4])
+  }
+
+  @Test
+  fun `the block is omitted when the whole window has at most one bucket`() {
+    fun render(week: WeeklyAttendance, names: Map<String, String>) =
+      HistorySummaryRenderer.render(
+        emptySummary().copy(attendance = listOf(week), placeNames = names),
+      )
+
+    val date = LocalDate.of(2026, 12, 7)
+    for (text in listOf("Attendance by place:", "no place", "Gym")) {
+      assertFalse(
+        render(WeeklyAttendance(date, 2, mapOf("gym" to 2)), mapOf("gym" to "Gym")).contains(text),
+      )
+      assertFalse(render(WeeklyAttendance(date, 2, noPlace = 2), emptyMap()).contains(text))
+      assertFalse(render(WeeklyAttendance(date, 2, mapOf("ghost" to 2)), emptyMap()).contains(text))
+      assertFalse(render(WeeklyAttendance(date, 0), emptyMap()).contains(text))
+    }
+  }
 }
 
 private fun summaryWithAllLayers(): HistorySummary =
@@ -85,7 +201,7 @@ private fun summaryWithAllLayers(): HistorySummary =
         PatternRecency(MovementPattern.Squat, LocalDate.of(2026, 12, 1), 5),
         PatternRecency(MovementPattern.Hinge, null, null),
       ),
-    attendance = listOf(WeeklyAttendance(LocalDate.of(2026, 11, 30), 2)),
+    attendance = listOf(WeeklyAttendance(LocalDate.of(2026, 11, 30), 2, mapOf("gym" to 2))),
     metcons =
       listOf(
         MetconHistory(

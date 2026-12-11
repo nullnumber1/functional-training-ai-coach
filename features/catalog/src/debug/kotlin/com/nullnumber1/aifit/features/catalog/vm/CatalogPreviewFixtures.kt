@@ -204,6 +204,7 @@ internal class FakeWorkouts(records: List<WorkoutRecord> = emptyList()) : Workou
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = error("catalog VMs only read workouts")
 
   override suspend fun applyEdit(id: String, edit: Edit) {

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,6 +9,45 @@ import org.junit.Test
 class WeeklyBarChartTest {
 
   private val delta = 0.0001f
+
+  @Test
+  fun `one place keeps the plain bars and two places colour the segments`() {
+    val bars = listOf(ChartPoint("1", 3f), ChartPoint("2", 2f))
+    val onePlace = listOf(listOf(ChartSegment(3f, Color.Red)), listOf(ChartSegment(2f, Color.Red)))
+    val twoPlaces =
+      listOf(
+        listOf(ChartSegment(2f, Color.Red), ChartSegment(1f, Color.Blue)),
+        listOf(ChartSegment(2f, Color.Red)),
+      )
+
+    assertEquals(onePlace, alignedStacks(bars, onePlace))
+    assertFalse(usesPlaceColors(onePlace))
+    assertTrue(usesPlaceColors(twoPlaces))
+  }
+
+  @Test
+  fun `two places in different weeks still colour every bar by place`() {
+    val separateWeeks =
+      listOf(
+        listOf(ChartSegment(3f, Color.Red)),
+        emptyList(),
+        listOf(ChartSegment(2f, Color.Blue)),
+      )
+
+    assertTrue(usesPlaceColors(separateWeeks))
+    assertFalse(usesPlaceColors(listOf(listOf(ChartSegment(3f, Color.Red)), emptyList())))
+  }
+
+  @Test
+  fun `stacks that do not sum to their bar are rejected`() {
+    val bars = listOf(ChartPoint("1", 3f))
+
+    assertEquals(
+      null,
+      alignedStacks(bars, listOf(listOf(ChartSegment(2f, Color.Unspecified)))),
+    )
+    assertEquals(null, alignedStacks(bars, emptyList()))
+  }
 
   @Test
   fun `twelve narrow slots keep the unit only on the current bar`() {

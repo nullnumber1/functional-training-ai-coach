@@ -38,10 +38,12 @@ class ProgressViewModel(
   val state: StateFlow<ProgressVmState> =
     retryRead
       .flatMapLatest {
-        combine(workouts.observeAll(), catalog.observeAll(), selectedExercise) {
-            records,
-            exercises,
-            selected ->
+        combine(
+            workouts.observeAll(),
+            catalog.observeAll(),
+            workouts.observePlaceNames(),
+            selectedExercise,
+          ) { records, exercises, placeNames, selected ->
             val patternsById = exercises.associate { it.id.value to it.pattern }
             val names = exercises.associate { it.id.value to it.name }
             val summary =
@@ -50,6 +52,7 @@ class ProgressViewModel(
                 patternsById,
                 zone,
                 clock.now().toJavaInstant().atZone(zone).toLocalDate(),
+                placeNames = placeNames,
               )
             progressState(summary, names, selected)
           }
