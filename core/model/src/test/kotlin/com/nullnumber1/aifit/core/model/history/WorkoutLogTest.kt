@@ -23,6 +23,15 @@ class WorkoutLogTest {
   }
 
   @Test
+  fun `set log round trip keeps the measured distance`() {
+    val log = SetLog(0, 1, 2, null, null, 690, true, 2_100.0)
+
+    val encoded = json.encodeToString(log)
+
+    assertEquals(log, json.decodeFromString<SetLog>(encoded))
+  }
+
+  @Test
   fun `metcon result round trip keeps rounds extra reps time and cap`() {
     val result = MetconResult(3, rounds = 5, extraReps = 7, timeSec = null, cappedOut = true)
 

@@ -71,6 +71,17 @@ class RoomWorkoutRepositoryRestartTest {
   }
 
   @Test
+  fun `a run set log keeps its measured distance and time`() = runTest {
+    val id = repo.createGenerated(plan("a"), null, 1, at(0))
+    repo.start(id)
+    val log = SetLog(0, 0, 0, null, null, 690, true, 2_100.0)
+
+    repo.logSet(id, log)
+
+    assertEquals(listOf(log), repo.get(id)?.setLogs)
+  }
+
+  @Test
   fun `restart clears facts and completed blocks but keeps the plan and edits`() = runTest {
     val id = repo.createGenerated(plan("base"), null, 1, at(0))
     val edited = plan("edited")

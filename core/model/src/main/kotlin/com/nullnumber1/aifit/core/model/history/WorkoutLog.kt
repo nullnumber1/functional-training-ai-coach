@@ -3,7 +3,7 @@ package com.nullnumber1.aifit.core.model.history
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Fact of one logged set in a strength block (F8). Indices are zero-based. */
+/** Fact of one logged set or run round (F8, F18). Indices are zero-based. */
 @Serializable
 data class SetLog(
   @SerialName("block_index") val blockIndex: Int,
@@ -13,6 +13,8 @@ data class SetLog(
   val reps: Int?,
   @SerialName("time_sec") val timeSec: Int?,
   val done: Boolean,
+  /** Actual distance in meters, entered for a run item (F18); null for strength sets. */
+  @SerialName("distance_m") val distanceM: Double? = null,
 ) {
   init {
     require(blockIndex >= 0 && itemIndex >= 0 && setIndex >= 0) {

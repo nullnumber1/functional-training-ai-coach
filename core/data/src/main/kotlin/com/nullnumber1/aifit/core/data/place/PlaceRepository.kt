@@ -22,7 +22,7 @@ interface PlaceRepository {
 
   suspend fun upsert(place: Place)
 
-  /** Fails when [id] is the last place: F1 requires at least one. */
+  /** Clears the workouts of [id] and fails when it is the last place: F17 requires at least one. */
   suspend fun delete(id: String)
 
   suspend fun setItemStatus(placeId: String, ref: EquipmentRef, status: EquipmentStatus)
@@ -52,11 +52,7 @@ class RoomPlaceRepository(private val dao: PlaceDao) : PlaceRepository {
     dao.replace(place.toEntity(), place.toItems())
   }
 
-  override suspend fun delete(id: String) {
-    check(dao.count() > 1) { "At least one place must remain" }
-    check(dao.get(id) != null) { "Unknown place: $id" }
-    dao.delete(id)
-  }
+  override suspend fun delete(id: String) = dao.deleteWithWorkouts(id)
 
   override suspend fun setItemStatus(placeId: String, ref: EquipmentRef, status: EquipmentStatus) {
     check(ref != EquipmentRef.BuiltIn(Equipment.Bodyweight)) {

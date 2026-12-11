@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.TimerEditEvent
+import com.nullnumber1.aifit.features.workout.log.RunLogEvent
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.preview.ReworkErrorKind
 
@@ -59,6 +60,9 @@ sealed interface RunAdjustEvent {
   data class OpenPicker(val block: Int) : RunAdjustEvent
 
   data object OpenPickerFromItem : RunAdjustEvent
+
+  /** Draft edit of the run entry sheet; its draft lives in the ViewModel. */
+  data class RunLogChanged(val event: RunLogEvent) : RunAdjustEvent
 
   data class Query(val text: String) : RunAdjustEvent
 

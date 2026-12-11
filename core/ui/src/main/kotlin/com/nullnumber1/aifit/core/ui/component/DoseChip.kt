@@ -46,6 +46,7 @@ fun DoseChip(
         append(segment.unit)
       }
     }
+    append(part.qualifierText)
   }
   val spoken = part.spoken(stringResource(R.string.value_with_unit))
   Surface(
@@ -94,6 +95,14 @@ fun DoseChip(
               modifier = Modifier.alignByBaseline(),
             )
           }
+        }
+        if (part.qualifier.isNotEmpty()) {
+          Text(
+            part.qualifierText,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline(),
+          )
         }
       }
     } else {
