@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** Reading side of [WorkoutRepository]. */
 interface WorkoutQueries {
@@ -31,6 +32,12 @@ interface WorkoutQueries {
 
   /** All workouts, oldest first (export, F15). */
   suspend fun all(): List<WorkoutRecord>
+
+  /**
+   * Display names of places by id (F17). Implementers that have no place store report no names;
+   * callers fall back to the id.
+   */
+  fun observePlaceNames(): Flow<Map<String, String>> = flowOf(emptyMap())
 }
 
 /** Writing side of [WorkoutRepository]. */

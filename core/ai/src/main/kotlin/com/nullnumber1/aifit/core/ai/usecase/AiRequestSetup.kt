@@ -61,7 +61,14 @@ internal suspend fun assembleAiRequest(
   val now = clock.instant()
   val today = now.atZone(zone).toLocalDate()
   val patternsById = all.associate { it.id.value to it.pattern }
-  val summary = HistorySummaryCalculator.calculate(completed, patternsById, zone, today)
+  val summary =
+    HistorySummaryCalculator.calculate(
+      completed,
+      patternsById,
+      zone,
+      today,
+      placeNames = workouts.observePlaceNames().first(),
+    )
   val usedExerciseIds =
     completed
       .flatMap { record ->

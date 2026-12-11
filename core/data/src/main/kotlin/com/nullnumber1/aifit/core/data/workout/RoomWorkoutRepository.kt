@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.WorkoutEntity
 import com.nullnumber1.aifit.core.data.db.WorkoutWithDetails
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
@@ -17,6 +18,7 @@ import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.map
 class RoomWorkoutRepository(
   db: AifitDatabase,
   clock: Clock = Clock.System,
+  private val places: PlaceRepository? = null,
   newId: () -> String = { UUID.randomUUID().toString() },
 ) :
   WorkoutRepository,
@@ -50,6 +53,10 @@ class RoomWorkoutRepository(
   override suspend fun completedCount(): Int = workouts.completedCount()
 
   override suspend fun all(): List<WorkoutRecord> = workouts.all().map { it.toRecord() }
+
+  override fun observePlaceNames(): Flow<Map<String, String>> =
+    places?.observeAll()?.map { entries -> entries.associate { it.id to it.name } }
+      ?: flowOf(emptyMap())
 }
 
 /** All multi-row writes of [WorkoutRepository], in one transaction each. */

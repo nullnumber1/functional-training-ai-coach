@@ -10,6 +10,9 @@ import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
+import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.UnitWords
@@ -34,7 +37,8 @@ private fun summary(
   exercises: List<ExerciseStats> = emptyList(),
   attendance: List<WeeklyAttendance> = emptyList(),
   metcons: List<MetconHistory> = emptyList(),
-) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons)
+  placeNames: Map<String, String> = emptyMap(),
+) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons, placeNames)
 
 private fun liftSummary(vararg stats: ExerciseStats) = summary(exercises = stats.toList())
 
@@ -143,6 +147,71 @@ class ProgressMappingTest {
     val content = progressState(summary, names) as ProgressVmState.Content
 
     assertEquals(listOf(ChartPoint("Nov 30", 3f)), content.attendance)
+  }
+
+  @Test
+  fun `attendance by place reaches the screen in stable place order`() {
+    val summary =
+      summary(
+        attendance =
+          listOf(
+            WeeklyAttendance(
+              LocalDate.of(2026, 11, 30),
+              3,
+              mapOf("outdoors" to 2, "gym" to 1),
+            ),
+          ),
+        placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
+      )
+
+    val vm = progressState(summary, names) as ProgressVmState.Content
+    val expected =
+      listOf(
+        AttendanceWeekUi(
+          "Nov 30",
+          listOf(
+            AttendancePlaceCountUi(PlaceLabel.DefaultPlace, PlaceLabel.DefaultPlace.key, 1f),
+            AttendancePlaceCountUi(PlaceLabel.Named("Outdoors"), "Outdoors", 2f),
+          ),
+        ),
+      )
+    assertEquals(expected, vm.attendanceByPlace)
+    assertEquals(
+      expected,
+      (vm.toUiState(mapOf(BlockFormat.Amrap to "AMRAP")) as ProgressUiState.Content)
+        .attendanceByPlace,
+    )
+  }
+
+  @Test
+  fun `unknown place ids join no place and a renamed default keeps its own name`() {
+    val summary =
+      summary(
+        attendance =
+          listOf(
+            WeeklyAttendance(
+              LocalDate.of(2026, 11, 30),
+              5,
+              mapOf("gym" to 2, "outdoors" to 1, "ghost" to 1),
+              noPlace = 1,
+            ),
+          ),
+        placeNames = mapOf("gym" to "Home gym", "outdoors" to "Outdoors"),
+      )
+
+    val week = (progressState(summary, names) as ProgressVmState.Content).attendanceByPlace.single()
+
+    assertEquals(
+      AttendanceWeekUi(
+        "Nov 30",
+        listOf(
+          AttendancePlaceCountUi(PlaceLabel.Named("Home gym"), "Home gym", 2f),
+          AttendancePlaceCountUi(PlaceLabel.Named("Outdoors"), "Outdoors", 1f),
+        ),
+        noPlace = 2,
+      ),
+      week,
+    )
   }
 
   @Test
