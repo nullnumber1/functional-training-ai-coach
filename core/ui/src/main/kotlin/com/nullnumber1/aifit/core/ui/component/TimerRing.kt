@@ -288,16 +288,13 @@ fun TimerRing(
         verticalAlignment = Alignment.Bottom,
       ) {
         clockSegments.forEach { segment ->
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-            verticalAlignment = Alignment.Bottom,
-          ) {
+          Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             RollingTextWithLayout(
               text = segment.value,
               style = clockStyle,
               autoSize = digitAutoSize,
               modifier =
-                Modifier.onGloballyPositioned {
+                Modifier.alignByBaseline().onGloballyPositioned {
                   onPartBounds(TimerRingPart.Value, it.boundsInRoot())
                 },
               onLayout = onClockLayout,
@@ -307,7 +304,7 @@ fun TimerRing(
               style = unitStyle,
               color = colors.content,
               modifier =
-                Modifier.onGloballyPositioned {
+                Modifier.alignByBaseline().onGloballyPositioned {
                   onPartBounds(TimerRingPart.Unit, it.boundsInRoot())
                 },
               onTextLayout = onClockLayout,

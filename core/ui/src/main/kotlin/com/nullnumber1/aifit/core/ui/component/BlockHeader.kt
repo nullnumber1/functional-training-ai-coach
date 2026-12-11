@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -24,6 +25,9 @@ import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.DoseSegment
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+
+/** Test tag of the status badge row, used by layout checks on the title gap. */
+internal const val BLOCK_HEADER_BADGES = "block_header_badges"
 
 /**
  * Card above a block: kind anchor, title, a tertiary format badge, its state and the clock tiles.
@@ -71,9 +75,13 @@ fun BlockHeader(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         BlockHeaderAnchor(kind, state)
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
           Text(text = title, style = MaterialTheme.typography.titleLarge)
           FlowRow(
+            modifier = Modifier.testTag(BLOCK_HEADER_BADGES),
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
           ) {
