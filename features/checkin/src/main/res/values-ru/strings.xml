@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="checkin_title">Чекин</string>
+  <string name="checkin_place_label">Где тренировка?</string>
+  <string name="checkin_default_gym_name">Зал</string>
+  <string name="checkin_carried_label">Что взять с собой?</string>
+  <string name="checkin_options_error_title">Места не загружены</string>
+  <string name="checkin_options_error_body">Загрузка мест и снаряжения недоступна.</string>
   <string name="checkin_time_label">Сколько времени?</string>
   <string name="checkin_energy_label">Энергия сегодня</string>
   <string name="checkin_sore_label">Что болит?</string>

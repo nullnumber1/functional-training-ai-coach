@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -41,7 +42,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
@@ -51,6 +57,7 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINUTES
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
@@ -84,6 +91,8 @@ fun CheckinScreen(
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState? = null,
   modelDownloadMb: Pair<Int, Int>? = null,
+  onPlace: (String) -> Unit = {},
+  onToggleCarried: (EquipmentRef) -> Unit = {},
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Scaffold(
@@ -128,10 +137,66 @@ fun CheckinScreen(
           style = MaterialTheme.typography.displaySmall,
           modifier = Modifier.semantics { heading() },
         )
+        if (state.places.isNotEmpty()) {
+          CheckinSection(
+            stringResource(R.string.checkin_place_label),
+            Icons.Default.Place,
+            Modifier.entrance(0),
+          ) {
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+              verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            ) {
+              state.places.forEach { place ->
+                val selected = place.id == state.selectedPlaceId
+                FilterChip(
+                  selected = selected,
+                  onClick = { onPlace(place.id) },
+                  label = { Text(placeLabel(place)) },
+                  leadingIcon =
+                    if (selected) {
+                      { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else null,
+                  colors = filterChipColors(),
+                  border = filterChipBorder(selected),
+                  modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+                )
+              }
+            }
+          }
+        }
+        if (state.carriedVisible) {
+          CheckinSection(
+            stringResource(R.string.checkin_carried_label),
+            AppIcons.Dumbbell,
+            Modifier.entrance(1),
+          ) {
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+              verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            ) {
+              state.carriedPool.forEach { item ->
+                val selected = item in state.carried
+                FilterChip(
+                  selected = selected,
+                  onClick = { onToggleCarried(item) },
+                  label = { Text(equipmentLabel(item, state.customNames)) },
+                  leadingIcon =
+                    if (selected) {
+                      { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else null,
+                  colors = filterChipColors(),
+                  border = filterChipBorder(selected),
+                  modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+                )
+              }
+            }
+          }
+        }
         CheckinSection(
           stringResource(R.string.checkin_time_label),
           AppIcons.Stopwatch,
-          Modifier.entrance(0),
+          Modifier.entrance(2),
         ) {
           ChoiceButtonGroup(
             options = listOf(SHORT_MINUTES, LONG_MINUTES),
@@ -145,7 +210,7 @@ fun CheckinScreen(
         CheckinSection(
           stringResource(R.string.checkin_energy_label),
           AppIcons.Bolt,
-          Modifier.entrance(1),
+          Modifier.entrance(3),
         ) {
           val energyLevels = MIN_ENERGY..MAX_ENERGY
           ChoiceButtonGroup(
@@ -163,7 +228,7 @@ fun CheckinScreen(
         CheckinSection(
           stringResource(R.string.checkin_sore_label),
           Icons.Default.Person,
-          Modifier.entrance(2),
+          Modifier.entrance(4),
         ) {
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -189,7 +254,7 @@ fun CheckinScreen(
         CheckinSection(
           stringResource(R.string.checkin_note_label),
           Icons.Default.Edit,
-          Modifier.entrance(3),
+          Modifier.entrance(5),
         ) {
           OutlinedTextField(
             value = state.note,
@@ -293,6 +358,22 @@ private fun filterChipBorder(selected: Boolean) =
     selectedBorderWidth = AppTheme.spacing.xxs,
   )
 
+/** The migrated gym keeps its stored name, but that default name is localized in the UI. */
+@Composable
+private fun placeLabel(place: Place): String =
+  if (place.id == DefaultInventory.GYM_ID && place.name == DefaultInventory.GYM_NAME) {
+    stringResource(R.string.checkin_default_gym_name)
+  } else {
+    place.name
+  }
+
+@Composable
+private fun equipmentLabel(item: EquipmentRef, customNames: Map<String, String>): String =
+  when (item) {
+    is EquipmentRef.BuiltIn -> stringResource(item.equipment.labelRes())
+    is EquipmentRef.Custom -> customNames[item.id] ?: item.id
+  }
+
 @Composable
 private fun bodyAreaLabel(area: BodyArea): String =
   when (area) {
@@ -324,6 +405,34 @@ private fun FilledCheckinScreenPreview() {
           energy = 4,
           soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
           note = "Rack is busy",
+        ),
+      onMinutes = {},
+      onEnergy = {},
+      onToggleArea = {},
+      onNote = {},
+      onGenerate = {},
+    )
+  }
+}
+
+/** A non-gym place reveals the carried items the owner may bring. */
+@Preview
+@Composable
+private fun PlacesCheckinScreenPreview() {
+  val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+  AppTheme {
+    CheckinScreen(
+      state =
+        CheckinUiState(
+          minutes = LONG_MINUTES,
+          places =
+            listOf(
+              Place("gym", "Gym", PlaceType.Gym),
+              Place("home", "Home", PlaceType.Home),
+            ),
+          selectedPlaceId = "home",
+          carriedPool = setOf(kettlebell, EquipmentRef.BuiltIn(Equipment.Band)),
+          carried = setOf(kettlebell),
         ),
       onMinutes = {},
       onEnergy = {},

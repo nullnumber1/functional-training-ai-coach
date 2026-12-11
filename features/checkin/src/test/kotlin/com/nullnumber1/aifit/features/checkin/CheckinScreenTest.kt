@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +27,9 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.EntranceSemantics
@@ -53,6 +57,30 @@ class CheckinScreenTest {
   @After
   fun restoreSystemScale() {
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `default gym place is localized in Russian`() {
+    compose.setContent {
+      AppTheme {
+        CheckinScreen(
+          state =
+            CheckinUiState(
+              places =
+                listOf(Place(DefaultInventory.GYM_ID, DefaultInventory.GYM_NAME, PlaceType.Gym)),
+              selectedPlaceId = DefaultInventory.GYM_ID,
+            ),
+          onMinutes = {},
+          onEnergy = {},
+          onToggleArea = {},
+          onNote = {},
+          onGenerate = {},
+        )
+      }
+    }
+
+    compose.onNodeWithText("Зал").assertIsDisplayed()
   }
 
   @Test

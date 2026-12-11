@@ -9,6 +9,9 @@ object DefaultInventory {
   /** Id of the gym place created by the v3 migration and the legacy equipment bridge. */
   const val GYM_ID = DEFAULT_PLACE_ID
 
+  /** Name the migration gives the default gym; screens localize this unedited name. */
+  const val GYM_NAME = "Gym"
+
   /** In the pool and suggested for other places, but absent from a new gym set (F2). */
   private val NOT_IN_GYM =
     setOf(

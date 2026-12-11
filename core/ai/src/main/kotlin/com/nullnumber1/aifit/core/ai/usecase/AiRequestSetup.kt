@@ -13,9 +13,13 @@ import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.WorkoutValidator
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import java.time.Clock
 import java.time.LocalDate
@@ -46,6 +50,7 @@ internal suspend fun assembleAiRequest(
   clock: Clock,
   zone: ZoneId,
   checkin: Checkin?,
+  place: Place? = null,
 ): AiRequestSetup? {
   val ai = settings.ai.first()
   val key = settings.apiKey()?.takeIf { it.isNotBlank() }
@@ -67,12 +72,6 @@ internal suspend fun assembleAiRequest(
       today,
       placeNames = workouts.observePlaceNames().first(),
     )
-  val usedExerciseIds =
-    completed
-      .flatMap { record ->
-        record.plan.blocks.flatMap { block -> block.items.mapNotNull { it.exerciseId } }
-      }
-      .toSet()
   val context =
     ContextBuilder.build(
       CoachContextInput(
@@ -85,15 +84,14 @@ internal suspend fun assembleAiRequest(
         journal = journal.latest()?.text,
         zone = zone,
         tokenBudget =
-          GenerationMessages.contextBudget(ai.tokenBudget, checkin, schemaDialectFor(ai.baseUrl)),
-        usedExerciseIds = usedExerciseIds,
+          GenerationMessages.contextBudget(
+            ai.tokenBudget,
+            checkin,
+            schemaDialectFor(ai.baseUrl),
+            place,
+          ),
+        usedExerciseIds = usedExerciseIds(completed),
       ),
-    )
-  val validator =
-    WorkoutValidator(
-      catalog =
-        available.associate { it.id.value to it.equipmentOptions.ifEmpty { listOf(it.equipment) } },
-      availableEquipment = inventory.filterValues { it == EquipmentStatus.Available }.keys,
     )
   return AiRequestSetup(
     ai,
@@ -101,6 +99,25 @@ internal suspend fun assembleAiRequest(
     Instant.fromEpochMilliseconds(now.toEpochMilli()),
     today,
     context,
-    validator,
+    validatorFor(available, inventory),
   )
 }
+
+/** Exercises the athlete has already been given, so the context can prefer fresh ones. */
+private fun usedExerciseIds(completed: List<WorkoutRecord>): Set<String> =
+  completed
+    .flatMap { record ->
+      record.plan.blocks.flatMap { block -> block.items.mapNotNull { it.exerciseId } }
+    }
+    .toSet()
+
+/** The validator accepts only catalog exercises whose equipment is available now. */
+private fun validatorFor(
+  available: List<Exercise>,
+  inventory: Map<Equipment, EquipmentStatus>,
+): WorkoutValidator =
+  WorkoutValidator(
+    catalog =
+      available.associate { it.id.value to it.equipmentOptions.ifEmpty { listOf(it.equipment) } },
+    availableEquipment = inventory.filterValues { it == EquipmentStatus.Available }.keys,
+  )

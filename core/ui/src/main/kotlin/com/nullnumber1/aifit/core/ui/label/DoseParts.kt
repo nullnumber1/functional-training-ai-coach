@@ -33,9 +33,15 @@ data class DosePart(
   val unitFirst: Boolean = false,
   /** Further number+unit pairs of the same measure, e.g. seconds after whole minutes. */
   val followers: List<DoseSegment> = emptyList(),
+  /** Text after every pair, e.g. "per km" for pace; never a number or a separator. */
+  val qualifier: String = "",
 ) {
   internal val segments: List<DoseSegment>
     get() = listOf(DoseSegment(value, unit, unitFirst)) + followers
+
+  /** The qualifier with its leading space, or nothing when absent. */
+  internal val qualifierText: String
+    get() = if (qualifier.isEmpty()) "" else " $qualifier"
 
   /**
    * One spoken phrase for the whole chip, so TalkBack never splits a duration. [valuePattern] comes
@@ -45,7 +51,7 @@ data class DosePart(
     segments.joinToString(" ") { segment ->
       if (segment.unitFirst) formatValueWithUnit(valuePattern, segment.unit, segment.value)
       else formatValueWithUnit(valuePattern, segment.value, segment.unit)
-    }
+    } + qualifierText
 }
 
 /**
@@ -60,8 +66,12 @@ data class DosePart(
 fun doseParts(item: Item): List<DosePart> {
   val sets = item.sets?.let { count(it, R.plurals.dose_unit_sets) }
   val reps = item.reps?.let { count(it, R.plurals.dose_unit_reps) }
+  // An hour or more reads in hours, like the run log chips ("1 h 02 min", #66).
   val time =
-    item.timeSec?.let { durationPart(it, R.string.dose_unit_seconds, R.string.dose_unit_minutes) }
+    item.timeSec?.let {
+      if (it >= RUN_SECONDS_PER_HOUR) runTimePart(it)
+      else durationPart(it, R.string.dose_unit_seconds, R.string.dose_unit_minutes)
+    }
   val distance =
     item.distanceM?.let { DosePart(it.toString(), stringResource(R.string.dose_unit_meters)) }
   val calories = item.calories?.let { count(it, R.plurals.dose_unit_calories) }

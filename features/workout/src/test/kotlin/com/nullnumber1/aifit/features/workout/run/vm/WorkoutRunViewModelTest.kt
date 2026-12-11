@@ -456,8 +456,8 @@ class WorkoutRunViewModelTest {
 
       assertEquals(
         listOf(
-          SetRowUi(0, 0, "Back squat", 60.0, 5, 62.5, 4, true),
-          SetRowUi(0, 1, "Back squat", 60.0, 5, null, null, false),
+          SetRowUi(0, 0, "Back squat", 60.0, 5, 62.5, 4, true, blockIndex = STRENGTH),
+          SetRowUi(0, 1, "Back squat", 60.0, 5, null, null, false, blockIndex = STRENGTH),
         ),
         content(vm).rows,
       )

@@ -155,6 +155,7 @@ internal class FakeWorkouts(
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = error("history tests only read workouts")
 
   override suspend fun applyEdit(id: String, edit: Edit) = Unit

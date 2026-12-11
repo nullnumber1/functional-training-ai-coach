@@ -33,6 +33,8 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.NewExercise
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
@@ -137,6 +139,7 @@ internal data class Saved(
   val checkin: Checkin?,
   val promptVersion: Int,
   val at: Instant,
+  val placeId: String? = null,
 )
 
 internal class QueuedChatClient(private val answers: List<AiResult<ChatCompletion>>) : ChatClient {
@@ -247,8 +250,9 @@ internal class FakeWorkouts(
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String {
-    saved += Saved(plan, checkin, promptVersion, at)
+    saved += Saved(plan, checkin, promptVersion, at, placeId)
     return "saved-${saved.size}"
   }
 
@@ -359,6 +363,18 @@ class GenerateWorkoutTest {
     assertTrue(outcome is GenerationOutcome.Generated)
     assertNull(env.saved.single().checkin)
     assertEquals(25, env.saved.single().plan.estimatedMinutes)
+  }
+
+  @Test
+  fun `a place without a checkin is saved beside an implicit request`() = runTest {
+    val env = Env(answers = listOf(success(planJson(minutes = 25))))
+    val place = Place("home", "Home", PlaceType.Home)
+
+    val outcome = env.generator.generate(null, place)
+
+    assertTrue(outcome is GenerationOutcome.Generated)
+    assertNull(env.saved.single().checkin)
+    assertEquals("home", env.saved.single().placeId)
   }
 
   @Test
@@ -505,7 +521,7 @@ class GenerateWorkoutTest {
       )
     val progress = mutableListOf<WorkoutStreamProgress>()
     try {
-      val outcome = generator.generate(checkin) { progress += it }
+      val outcome = generator.generate(checkin, onProgress = { progress += it })
 
       assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
       assertEquals(plan(), saved.single().plan)
@@ -526,7 +542,7 @@ class GenerateWorkoutTest {
   @Test
   fun `workout generator sam lambda supports default progress overload`() = runTest {
     val sam = WorkoutGenerator { GenerationOutcome.Generated("sam-1") }
-    val outcome = sam.generate(checkin) {}
+    val outcome = sam.generate(checkin, onProgress = {})
     assertEquals(GenerationOutcome.Generated("sam-1"), outcome)
   }
 }
