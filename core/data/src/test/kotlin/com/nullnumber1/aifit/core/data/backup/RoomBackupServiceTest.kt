@@ -99,7 +99,6 @@ class RoomBackupServiceTest {
         db.catalogDao(),
         UnconfinedTestDispatcher(),
       ),
-      equipment,
       profile,
       journal,
       FixedClock(exportedAt),
@@ -116,19 +115,18 @@ class RoomBackupServiceTest {
       UnconfinedTestDispatcher(),
     )
   private val equipment =
-    // Backup still writes through the legacy equipment API, which targets the first gym place.
+    // Tests still seed the gym inventory through the legacy bridge.
     @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
   private val journal = RoomCoachJournalRepository(db.coachJournalDao())
   private val capturingJournal = CapturingJournal(journal)
   private val service =
-    RoomBackupService(db, workouts, catalog, equipment, profile, journal, FixedClock(exportedAt))
+    RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
   private val capturingService =
     RoomBackupService(
       db,
       workouts,
       catalog,
-      equipment,
       profile,
       capturingJournal,
       FixedClock(exportedAt),
@@ -305,14 +303,16 @@ class RoomBackupServiceTest {
         "schema_version",
         "exported_at",
         "profile",
-        "equipment",
+        "places",
+        "custom_equipment",
+        "carried_equipment",
         "custom_exercises",
         "workouts",
         "journal",
       ),
       root.keys,
     )
-    assertEquals("1", root.getValue("schema_version").toString())
+    assertEquals("2", root.getValue("schema_version").toString())
     assertEquals("\"$exportedAt\"", root.getValue("exported_at").toString())
   }
 
@@ -360,8 +360,8 @@ class RoomBackupServiceTest {
     val exported = service.export()
 
     assertEquals(
-      ImportResult.UnsupportedVersion(2),
-      service.import(withField(exported, "schema_version", JsonPrimitive(2))),
+      ImportResult.UnsupportedVersion(3),
+      service.import(withField(exported, "schema_version", JsonPrimitive(3))),
     )
     assertTrue(
       invalidMessage(service.import(withoutField(exported, "schema_version"))).isNotBlank(),
@@ -422,21 +422,25 @@ class RoomBackupServiceTest {
       val before = seedData()
       val exported = service.export()
       val root = rootOf(exported)
-      val equipment = root.getValue("equipment").jsonArray
+      val places = root.getValue("places").jsonArray
       val exercises = root.getValue("custom_exercises").jsonArray
       val workouts = root.getValue("workouts").jsonArray
-      val bodyweight =
-        JsonObject(
-          mapOf(
-            "equipment" to JsonPrimitive("bodyweight"),
-            "status" to JsonPrimitive("available"),
-          ),
-        )
+      val withBodyweight =
+        places[0].jsonObject.let { place ->
+          val inventory = place.getValue("inventory").jsonObject
+          place.changed(
+            "inventory",
+            JsonObject(inventory.toMap() + ("builtin:bodyweight" to JsonPrimitive("available"))),
+          )
+        }
       listOf(
-          withArray(exported, "equipment", equipment + bodyweight),
-          withArray(exported, "equipment", equipment + equipment[0]),
+          withArray(exported, "places", JsonArray(listOf(withBodyweight))),
+          withArray(exported, "places", places + places[0]),
           withArray(exported, "custom_exercises", exercises + exercises[0]),
           withArray(exported, "workouts", workouts + workouts[0]),
+          withChangedEntry(exported, "workouts") {
+            it.changed("place_id", JsonPrimitive("missing-place"))
+          },
         )
         .forEach { text ->
           assertTrue(invalidMessage(service.import(text)).isNotBlank())

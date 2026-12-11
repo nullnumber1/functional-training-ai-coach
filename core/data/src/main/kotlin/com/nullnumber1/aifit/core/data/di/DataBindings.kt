@@ -154,11 +154,10 @@ object DataBindings {
     db: AifitDatabase,
     workouts: WorkoutRepository,
     catalog: CatalogRepository,
-    equipment: EquipmentRepository,
     profile: ProfileRepository,
     journal: CoachJournalRepository,
     clock: Clock,
-  ): BackupService = RoomBackupService(db, workouts, catalog, equipment, profile, journal, clock)
+  ): BackupService = RoomBackupService(db, workouts, catalog, profile, journal, clock)
 
   @Provides fun dbTransaction(db: AifitDatabase): DbTransaction = RoomDbTransaction(db)
 
