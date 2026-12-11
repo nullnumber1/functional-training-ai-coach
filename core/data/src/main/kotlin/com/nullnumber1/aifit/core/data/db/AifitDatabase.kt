@@ -64,6 +64,16 @@ abstract class AifitDatabase : RoomDatabase() {
     const val VERSION = 3
     const val NAME = "aifit.db"
 
+    /**
+     * F17: every database created at the current version starts with the one gym place required by
+     * that feature. Builders that create a fresh database must add this callback; upgrades run
+     * [MIGRATION_2_3] instead, so a user's removals are never restored on open.
+     */
+    val CREATE_GYM =
+      object : RoomDatabase.Callback() {
+        override fun onCreate(db: SupportSQLiteDatabase) = seedGym(db)
+      }
+
     /** Workouts saved before v2 have no measured start; the new column stays null for them. */
     private val MIGRATION_1_2 =
       object : Migration(1, 2) {
@@ -74,14 +84,12 @@ abstract class AifitDatabase : RoomDatabase() {
 
     /**
      * F17/F18: the global equipment table becomes one gym place with its own inventory, and facts
-     * gain a place and a measured distance. The place starts from the default gym inventory of this
-     * version, overlaid with stored rows; later changes to the defaults do not rewrite migrated
-     * rows.
+     * gain a place and a measured distance. The place starts from the same full default set as a
+     * fresh database, overlaid with stored rows; later changes to the defaults do not rewrite
+     * migrated rows.
      */
     val MIGRATION_2_3 =
       object : Migration(2, 3) {
-        private val PLACE_ID = DefaultInventory.GYM_ID
-
         override fun migrate(db: SupportSQLiteDatabase) {
           db.execSQL(
             "CREATE TABLE IF NOT EXISTS `place` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
@@ -109,33 +117,43 @@ abstract class AifitDatabase : RoomDatabase() {
           )
           db.execSQL("ALTER TABLE `workout` ADD COLUMN `place_id` TEXT")
           db.execSQL("ALTER TABLE `set_log` ADD COLUMN `distance_m` REAL")
-          db.execSQL(
-            "INSERT INTO `place` (`id`, `name`, `type`, `lat`, `lon`, `weather_matters`) " +
-              "VALUES (?, 'Gym', 'gym', NULL, NULL, 0)",
-            arrayOf(PLACE_ID),
-          )
+          seedGym(db)
           // Stored overrides replace the default row for the same reference.
-          val insert =
-            "INSERT OR REPLACE INTO `place_equipment` (`place_id`, `equipment_ref`, `status`) " +
-              "VALUES (?, ?, ?)"
-          DefaultInventory.statuses.forEach { (equipment, default) ->
-            val ref = EquipmentRef.BuiltIn(equipment).asText()
-            val status = DbJson.encodeToString(EquipmentStatus.serializer(), default).trim('"')
-            db.execSQL(insert, arrayOf(PLACE_ID, ref, status))
-          }
           db.query("SELECT `equipment`, `status` FROM `equipment_status`").use { cursor ->
             while (cursor.moveToNext()) {
               val equipment = DbJson.decodeFromString<Equipment>("\"${cursor.getString(0)}\"")
-              val ref = EquipmentRef.BuiltIn(equipment).asText()
-              db.execSQL(insert, arrayOf(PLACE_ID, ref, cursor.getString(1)))
+              insertGymItem(db, EquipmentRef.BuiltIn(equipment).asText(), cursor.getString(1))
             }
           }
-          db.execSQL("UPDATE `workout` SET `place_id` = ?", arrayOf(PLACE_ID))
+          db.execSQL("UPDATE `workout` SET `place_id` = ?", arrayOf(DefaultInventory.GYM_ID))
           db.execSQL("DROP TABLE `equipment_status`")
         }
       }
 
     /** Every migration, oldest first; the builder must add all of them. */
     val MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3)
+
+    /** The one place of a fresh install, with the starting inventory of F2. */
+    private fun seedGym(db: SupportSQLiteDatabase) {
+      db.execSQL(
+        "INSERT INTO `place` (`id`, `name`, `type`, `lat`, `lon`, `weather_matters`) " +
+          "VALUES (?, 'Gym', 'gym', NULL, NULL, 0)",
+        arrayOf(DefaultInventory.GYM_ID),
+      )
+      DefaultInventory.statuses.forEach { (equipment, status) ->
+        insertGymItem(db, EquipmentRef.BuiltIn(equipment).asText(), statusText(status))
+      }
+    }
+
+    private fun insertGymItem(db: SupportSQLiteDatabase, ref: String, status: String) {
+      db.execSQL(
+        "INSERT OR REPLACE INTO `place_equipment` (`place_id`, `equipment_ref`, `status`) " +
+          "VALUES (?, ?, ?)",
+        arrayOf(DefaultInventory.GYM_ID, ref, status),
+      )
+    }
+
+    private fun statusText(status: EquipmentStatus): String =
+      DbJson.encodeToString(EquipmentStatus.serializer(), status).trim('"')
   }
 }

@@ -9,6 +9,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.data.workout.toRecord
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
@@ -112,12 +115,17 @@ class AifitDatabaseMigrationTest {
         WorkoutPlan("Migrated session", "Synthetic rationale.", 40, emptyList()),
       )
     helper.createDatabase(name, 2).use { db ->
-      db.execSQL(
-        "INSERT INTO `equipment_status` (`equipment`, `status`) VALUES ('barbell', 'missing')",
-      )
-      db.execSQL(
-        "INSERT INTO `equipment_status` (`equipment`, `status`) VALUES ('rings', 'available')",
-      )
+      val overrides =
+        mapOf(
+          Equipment.Barbell to EquipmentStatus.Missing,
+          Equipment.Rings to EquipmentStatus.Available,
+        )
+      DefaultInventory.statuses.forEach { (equipment, default) ->
+        db.execSQL(
+          "INSERT INTO `equipment_status` (`equipment`, `status`) VALUES (?, ?)",
+          arrayOf(enumText(equipment), enumText(overrides[equipment] ?: default)),
+        )
+      }
       db.execSQL(
         "INSERT INTO `workout` (`id`, `created_at`, `status`, `checkin_json`, `plan_json`, " +
           "`prompt_version`, `completed_at`, `completed_blocks_json`, `started_at`) " +
@@ -131,11 +139,29 @@ class AifitDatabaseMigrationTest {
       Room.databaseBuilder(context, AifitDatabase::class.java, name)
         .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
         .build()
+    val fresh =
+      Room.inMemoryDatabaseBuilder(context, AifitDatabase::class.java)
+        .addCallback(AifitDatabase.CREATE_GYM)
+        .allowMainThreadQueries()
+        .build()
     try {
       assertMigratedRows(db.openHelper.writableDatabase)
+      assertEquals(
+        inventoryRefs(fresh.openHelper.writableDatabase),
+        inventoryRefs(db.openHelper.writableDatabase),
+      )
     } finally {
       db.close()
+      fresh.close()
     }
+  }
+
+  private fun inventoryRefs(sql: SupportSQLiteDatabase): Set<String> {
+    val refs = mutableSetOf<String>()
+    sql.query("SELECT `equipment_ref` FROM `place_equipment`").use { cursor ->
+      while (cursor.moveToNext()) refs += cursor.getString(0)
+    }
+    return refs
   }
 
   private fun assertMigratedRows(sql: SupportSQLiteDatabase) {
@@ -155,10 +181,18 @@ class AifitDatabaseMigrationTest {
       .use { cursor ->
         val rows = mutableMapOf<String, String>()
         while (cursor.moveToNext()) rows[cursor.getString(0)] = cursor.getString(1)
-        assertEquals(DefaultInventory.statuses.size, rows.size)
-        assertEquals("missing", rows["builtin:barbell"])
-        assertEquals("available", rows["builtin:rings"])
-        assertEquals("unverified", rows["builtin:cable"])
+        val expected = buildMap {
+          DefaultInventory.statuses.forEach { (equipment, default) ->
+            val status =
+              when (equipment) {
+                Equipment.Barbell -> EquipmentStatus.Missing
+                Equipment.Rings -> EquipmentStatus.Available
+                else -> default
+              }
+            put(EquipmentRef.BuiltIn(equipment).asText(), enumText(status))
+          }
+        }
+        assertEquals(expected, rows)
       }
     sql.query("SELECT `place_id` FROM `workout` WHERE `id` = 'migrated'").use { cursor ->
       check(cursor.moveToFirst())

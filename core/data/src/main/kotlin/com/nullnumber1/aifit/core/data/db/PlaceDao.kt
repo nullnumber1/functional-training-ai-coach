@@ -27,7 +27,23 @@ interface PlaceRows : PlaceItems {
 
   @Upsert suspend fun upsert(place: PlaceEntity)
 
+  @Query("UPDATE `workout` SET `place_id` = NULL WHERE `place_id` = :placeId")
+  suspend fun clearWorkoutPlace(placeId: String)
+
   @Query("DELETE FROM `place` WHERE `id` = :id") suspend fun delete(id: String)
+
+  /**
+   * F17: the last-place check and all writes share one transaction; a workout never keeps a
+   * reference to a place that has been removed.
+   */
+  @Transaction
+  suspend fun deleteWithWorkouts(id: String) {
+    check(count() > 1) { "At least one place must remain" }
+    check(get(id) != null) { "Unknown place: $id" }
+    clearWorkoutPlace(id)
+    deleteItems(id)
+    delete(id)
+  }
 
   /** Replaces the place and its whole inventory in one transaction. */
   @Transaction
