@@ -8,7 +8,6 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
-import com.nullnumber1.aifit.core.model.EquipmentStatus
 
 /**
  * The app database. The schema of every version is exported to `core/data/schemas/` and committed.
@@ -141,7 +140,7 @@ abstract class AifitDatabase : RoomDatabase() {
         arrayOf(DefaultInventory.GYM_ID),
       )
       DefaultInventory.statuses.forEach { (equipment, status) ->
-        insertGymItem(db, EquipmentRef.BuiltIn(equipment).asText(), statusText(status))
+        insertGymItem(db, EquipmentRef.BuiltIn(equipment).asText(), enumText(status))
       }
     }
 
@@ -152,8 +151,5 @@ abstract class AifitDatabase : RoomDatabase() {
         arrayOf(DefaultInventory.GYM_ID, ref, status),
       )
     }
-
-    private fun statusText(status: EquipmentStatus): String =
-      DbJson.encodeToString(EquipmentStatus.serializer(), status).trim('"')
   }
 }
