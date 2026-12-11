@@ -345,7 +345,7 @@ class HistoryMappingTest {
         Block(
           BlockKind.Metcon,
           BlockFormat.ForTime,
-          TimerSpec(null, 3_600, null, null, null, null),
+          TimerSpec(null, null, null, null, null, null),
           listOf(Item("outdoor_run", null, 1, null, null, null, null, null, null, null)),
           null,
         ),

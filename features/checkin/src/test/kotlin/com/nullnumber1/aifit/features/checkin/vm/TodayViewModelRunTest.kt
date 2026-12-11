@@ -21,11 +21,15 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -67,6 +71,21 @@ class TodayViewModelRunTest {
     }
 
   @Test
+  fun `a repeated start tap keeps one options read and one sheet`() =
+    runTest(dispatcher) {
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(generator = generator)
+      observe(viewModel)
+
+      viewModel.openRunSheet()
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+
+      assertEquals(1, generator.optionsCalls)
+      assertNotNull((viewModel.state.value as TodayUiState.Ready).runPlaces)
+    }
+
+  @Test
   fun `the checkin default is preselected when it supports running`() =
     runTest(dispatcher) {
       val generator =
@@ -100,12 +119,13 @@ class TodayViewModelRunTest {
       viewModel.startRun()
       advanceUntilIdle()
 
-      assertEquals(1, workouts.created.size)
-      val (plan, placeId) = workouts.created.single()
+      assertEquals(1, workouts.sessions.size)
+      val (plan, placeId) = workouts.sessions.single()
       assertTrue(plan.isRunSession())
       assertEquals("treadmill_run", plan.blocks.single().items.single().exerciseId)
+      assertNull(plan.blocks.single().timer.timeCapSec)
       assertEquals(HOME, placeId)
-      assertEquals(listOf(CREATED_ID), workouts.started)
+      assertTrue(workouts.started.isEmpty())
       assertEquals(0, generator.calls.size)
       assertNull((viewModel.state.value as TodayUiState.Ready).runPlaces)
       viewModel.events.test {
@@ -126,11 +146,41 @@ class TodayViewModelRunTest {
       advanceUntilIdle()
 
       val draft = (viewModel.state.value as TodayUiState.Ready).runPlaces!!
-      assertTrue(draft.noPlace)
+      assertTrue(draft.failed)
+      assertFalse(draft.noPlace)
       assertNull(draft.selectedId)
       viewModel.startRun()
       advanceUntilIdle()
-      assertTrue(workouts.created.isEmpty())
+      assertTrue(workouts.sessions.isEmpty())
+
+      generator.optionsFailure = null
+      generator.options = CheckinOptions(places = candidatePlaces)
+      viewModel.retryLoad()
+      advanceUntilIdle()
+
+      val retry = (viewModel.state.value as TodayUiState.Ready).runPlaces!!
+      assertFalse(retry.failed)
+      assertEquals(PARK, retry.selectedId)
+    }
+
+  @Test
+  fun `a run is not offered while another workout is in progress`() =
+    runTest(dispatcher) {
+      val workouts =
+        RunWorkouts().apply {
+          next.value = record("park", WorkoutStatus.InProgress)
+        }
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+      advanceUntilIdle()
+
+      assertFalse((viewModel.state.value as TodayUiState.Ready).runAvailable)
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+
+      assertNull((viewModel.state.value as TodayUiState.Ready).runPlaces)
+      assertTrue(workouts.sessions.isEmpty())
     }
 
   private fun TestScope.observe(viewModel: TodayViewModel) {
@@ -160,8 +210,9 @@ class TodayViewModelRunTest {
       edits = emptyList(),
       setLogs = emptyList(),
       metconResults = emptyList(),
-      feedback = Feedback(5, "good", emptyMap()),
-      completedAt = Instant.parse("2026-12-06T10:40:00Z"),
+      feedback = if (status == WorkoutStatus.Completed) Feedback(5, "good", emptyMap()) else null,
+      completedAt =
+        if (status == WorkoutStatus.Completed) Instant.parse("2026-12-06T10:40:00Z") else null,
       placeId = placeId,
     )
 
@@ -184,19 +235,16 @@ class TodayViewModelRunTest {
   }
 }
 
-/** Records the writes a run start makes and returns a stable id. */
+/** Records the run insert; `createGenerated` and `start` keep throwing from the base fake. */
 private class RunWorkouts : WorkoutRepository by FakeWorkouts() {
-  val created = mutableListOf<Pair<WorkoutPlan, String?>>()
+  val sessions = mutableListOf<Pair<WorkoutPlan, String>>()
   val started = mutableListOf<String>()
+  val next = MutableStateFlow<WorkoutRecord?>(null)
 
-  override suspend fun createGenerated(
-    plan: WorkoutPlan,
-    checkin: Checkin?,
-    promptVersion: Int,
-    at: Instant,
-    placeId: String?,
-  ): String {
-    created += plan to placeId
+  override fun observeNext(): Flow<WorkoutRecord?> = next
+
+  override suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String {
+    sessions += plan to placeId
     return "created-run"
   }
 

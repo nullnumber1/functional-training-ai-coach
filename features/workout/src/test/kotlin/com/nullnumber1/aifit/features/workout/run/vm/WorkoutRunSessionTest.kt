@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.runSessionCaption
 import com.nullnumber1.aifit.core.timer.FinishReason
+import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.log.RunLogEvent
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
@@ -22,7 +23,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,14 +58,22 @@ internal class WorkoutRunSessionTest {
       val vm = viewModel(workouts, timer)
       advanceUntilIdle()
 
-      timer.emit(RunVmFixtures.status(0, TimerPhase.Finished, finishReason = FinishReason.Manual))
+      timer.emit(
+        RunVmFixtures.status(
+          0,
+          TimerPhase.Finished,
+          elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
+          finishReason = FinishReason.Manual,
+        ),
+      )
       advanceUntilIdle()
 
       val sheet = assertIs<RunSheet.RunEdit>(vm.sheet.value)
       assertEquals(0, sheet.draft.blockIndex)
       assertEquals("", sheet.draft.distanceInput)
-      assertEquals("", sheet.draft.timeInput)
-      assertEquals(null, sheet.draft.distanceM)
+      assertEquals("27:40", sheet.draft.timeInput)
+      assertEquals(1_660, sheet.draft.timeSec)
+      assertNull(sheet.draft.distanceM)
     }
 
   @Test
@@ -81,6 +92,27 @@ internal class WorkoutRunSessionTest {
     }
 
   @Test
+  fun `an over one hour run prefills the clock with hours`() =
+    runTest(dispatcher) {
+      val workouts = FakeRunWorkouts(runRecord())
+      val timer = FakeTimer()
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+
+      timer.emit(
+        RunVmFixtures.status(
+          0,
+          TimerPhase.Finished,
+          elapsed = TimerEngine.COUNTDOWN + 4_500.seconds,
+          finishReason = FinishReason.Manual,
+        ),
+      )
+      advanceUntilIdle()
+
+      assertEquals("1:15:00", assertIs<RunSheet.RunEdit>(vm.sheet.value).draft.timeInput)
+    }
+
+  @Test
   fun `entering distance and time logs the run, completes it and opens the summary`() =
     runTest(dispatcher) {
       val workouts = FakeRunWorkouts(runRecord())
@@ -88,7 +120,14 @@ internal class WorkoutRunSessionTest {
       val vm = viewModel(workouts, timer)
       advanceUntilIdle()
 
-      timer.emit(RunVmFixtures.status(0, TimerPhase.Finished, finishReason = FinishReason.Manual))
+      timer.emit(
+        RunVmFixtures.status(
+          0,
+          TimerPhase.Finished,
+          elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
+          finishReason = FinishReason.Manual,
+        ),
+      )
       advanceUntilIdle()
       val sheet = assertIs<RunSheet.RunEdit>(vm.sheet.value)
       vm.onAdjustEvent(
@@ -130,7 +169,7 @@ internal class WorkoutRunSessionTest {
               Block(
                 kind = BlockKind.Metcon,
                 format = BlockFormat.ForTime,
-                timer = TimerSpec(null, 3_600, null, null, null, null),
+                timer = TimerSpec(null, null, null, null, null, null),
                 items =
                   listOf(
                     Item(

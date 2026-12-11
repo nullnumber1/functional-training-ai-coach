@@ -552,7 +552,10 @@ class WorkoutRunViewModel(
         // A run session cannot be completed without its manual distance and time: a dismissed
         // entry sheet must come back when the owner tries to finish again (F18).
         if (record.isRunSession() && record.runSessionLog() == null) {
-          offerRunLog(block)
+          val elapsed =
+            RunMapping.relevant(timer.status.value, workoutId, block)?.state?.totalElapsed
+              ?: Duration.ZERO
+          offerRunLog(block, elapsedWorkSeconds(elapsed))
           return@launch
         }
         if (!write { workouts.markBlockCompleted(workoutId, block) }) return@launch
@@ -622,7 +625,7 @@ class WorkoutRunViewModel(
     if (record.isRunSession()) {
       // A free run has no prescribed distance or time: ask for the manual fact instead of a metcon
       // result, and finish the session once it is saved (F18).
-      offerRunLog(block)
+      offerRunLog(block, elapsedWorkSeconds(finished.state.totalElapsed))
       return
     }
     val (planBlock, mode) = target
@@ -656,8 +659,16 @@ class WorkoutRunViewModel(
       )
   }
 
+  /** Work time of a finished clock, without the start countdown, as whole seconds. */
+  private fun elapsedWorkSeconds(totalElapsed: Duration): Int =
+    (totalElapsed - TimerEngine.COUNTDOWN)
+      .coerceAtLeast(Duration.ZERO)
+      .inWholeSeconds
+      .coerceAtMost(Int.MAX_VALUE.toLong())
+      .toInt()
+
   /** Empty run entry of one finished session; the fact is always entered by the owner (F18). */
-  private fun offerRunLog(block: Int) {
+  private fun offerRunLog(block: Int, elapsedSec: Int) {
     savedState[KEY_METCON_OFFERED] = block
     mutableSheet.value =
       RunSheet.RunEdit(
@@ -673,7 +684,7 @@ class WorkoutRunViewModel(
           isRun = true,
           blockIndex = block,
         ),
-        RunLogState(block, 0, 0),
+        RunLogState.freeRun(block, elapsedSec),
       )
   }
 

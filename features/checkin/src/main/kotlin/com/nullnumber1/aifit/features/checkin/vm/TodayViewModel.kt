@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.checkin.vm
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
@@ -16,6 +15,7 @@ import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.defaultPlaceId
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.supportsRunning
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.today.BlockLine
@@ -149,6 +149,7 @@ class TodayViewModel(
   /** Restarts the repository reads after a failed one; generation retry is [retry]. */
   fun retryLoad() {
     retryRead.update { it + 1 }
+    if (runPlaces.value?.failed == true) retryRunPlaces()
   }
 
   /**
@@ -166,11 +167,16 @@ class TodayViewModel(
     if (generation.value.generating || runPlaces.value != null) return
     runPlaces.value = RunPlacesUi(emptyList(), null, starting = true)
     viewModelScope.launch {
+      // A second active session would strand the workout the owner is already doing (F7).
+      if (workouts.observeNext().first()?.status == WorkoutStatus.InProgress) {
+        runPlaces.value = null
+        return@launch
+      }
       val options =
         try {
           generator.checkinOptions()
         } catch (_: Exception) {
-          runPlaces.value = RunPlacesUi(emptyList(), null, noPlace = true)
+          runPlaces.value = RunPlacesUi(emptyList(), null, failed = true)
           return@launch
         }
       val places = options.places.filter(Place::supportsRunning)
@@ -192,6 +198,12 @@ class TodayViewModel(
     runPlaces.value = null
   }
 
+  /** Repeats a failed options read; an empty place list is not a transport failure. */
+  private fun retryRunPlaces() {
+    runPlaces.value = null
+    openRunSheet()
+  }
+
   /** Saves a free run session with its place and starts it, with no generation (F18). */
   fun startRun() {
     val draft = runPlaces.value
@@ -200,15 +212,7 @@ class TodayViewModel(
     startingRun = true
     viewModelScope.launch {
       try {
-        val id =
-          workouts.createGenerated(
-            runSessionPlan(place),
-            null,
-            PromptVersion.CURRENT,
-            clock.now(),
-            placeId = place.id,
-          )
-        workouts.start(id)
+        val id = workouts.createRunSession(runSessionPlan(place), place.id, clock.now())
         runPlaces.value = null
         navigation.send(TodayEvent.OpenRun(id))
       } finally {
@@ -378,6 +382,7 @@ private fun todayState(
             generationProgress = progress.progress,
             generationElapsedSeconds = progress.elapsedSeconds,
             runPlaces = runPlaces,
+            runAvailable = upcoming?.status != WorkoutStatus.InProgress,
           )
       }
     } ?: TodayUiState.Error
@@ -390,6 +395,7 @@ private fun toNextWorkout(record: WorkoutRecord): NextWorkoutUi =
     estimatedMinutes = record.plan.estimatedMinutes,
     blocks = record.plan.blocks.map { BlockLine(it.kind, it.format, it.items.size) },
     inProgress = record.status == WorkoutStatus.InProgress,
+    isRunSession = record.isRunSession(),
   )
 
 /** Whole days between the latest completion and today, never negative. */

@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,12 +38,35 @@ class RunSessionTest {
   }
 
   @Test
-  fun `a partial or non positive log is not a result`() {
-    val partial = record(plan = runPlan(), logs = listOf(log(null, 1_660)))
-    val zero = record(plan = runPlan(), logs = listOf(log(0.0, 1_660)))
+  fun `time without distance still has a layer one caption`() {
+    val record = record(plan = runPlan(), logs = listOf(log(null, 1_660)))
 
-    assertNull(partial.runSessionCaption())
-    assertNull(zero.runSessionCaption())
+    assertEquals("Run 27:40", record.runSessionCaption())
+  }
+
+  @Test
+  fun `an over one hour run uses hours in its caption`() {
+    val record = record(plan = runPlan(), logs = listOf(log(5_200.0, 5_260)))
+
+    assertEquals("Run 5.2 km, 1:27:40", record.runSessionCaption())
+  }
+
+  @Test
+  fun `the layer one caption stays English under a Russian locale`() {
+    val original = Locale.getDefault()
+    val record = record(plan = runPlan(), logs = listOf(log(5_200.0, 1_660)))
+    try {
+      Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+
+      assertEquals("Run 5.2 km, 27:40", record.runSessionCaption())
+    } finally {
+      Locale.setDefault(original)
+    }
+  }
+
+  @Test
+  fun `a log without distance and time has no caption`() {
+    assertNull(record(plan = runPlan(), logs = listOf(log(null, 0))).runSessionCaption())
   }
 
   private fun log(distanceM: Double?, timeSec: Int) =
@@ -57,7 +81,7 @@ class RunSessionTest {
         Block(
           BlockKind.Metcon,
           BlockFormat.ForTime,
-          TimerSpec(null, 3_600, null, null, null, null),
+          TimerSpec(null, null, null, null, null, null),
           listOf(Item("outdoor_run", null, 1, null, null, null, null, null, null, null)),
           null,
         ),

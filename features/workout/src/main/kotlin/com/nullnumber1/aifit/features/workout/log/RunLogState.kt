@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.workout.log
 
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.formatRunClock
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import kotlin.math.floor
 
@@ -62,21 +63,21 @@ data class RunLogState(
         setIndex = row.setIndex,
         distanceInput =
           distance?.let { displayedDistance(it, RunDistanceUnit.Kilometers) }.orEmpty(),
-        timeInput = time?.let(::displayedTime).orEmpty(),
+        timeInput = time?.let(::formatRunClock).orEmpty(),
       )
     }
 
+    /** Empty entry of a free run, prefilled with the time the timer measured (F18). */
+    fun freeRun(blockIndex: Int, elapsedSec: Int): RunLogState =
+      RunLogState(
+        blockIndex = blockIndex,
+        itemIndex = 0,
+        setIndex = 0,
+        timeInput = formatRunClock(elapsedSec),
+      )
+
     private fun displayedDistance(distanceM: Double, unit: RunDistanceUnit): String =
       formatNumber(if (unit == RunDistanceUnit.Meters) distanceM else distanceM / METERS_PER_KM)
-
-    /** Clock text of the input field: `m:ss` under an hour, `h:mm:ss` from an hour on. */
-    private fun displayedTime(timeSec: Int): String {
-      val hours = timeSec / SECONDS_PER_HOUR
-      val minutes = timeSec % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
-      val seconds = (timeSec % SECONDS_PER_MINUTE).toString().padStart(2, '0')
-      return if (hours == 0) "$minutes:$seconds"
-      else "$hours:${minutes.toString().padStart(2, '0')}:$seconds"
-    }
 
     private fun parseDistance(text: String, unit: RunDistanceUnit): Double? =
       text.trim().replace(',', '.').toDoubleOrNull()?.let {

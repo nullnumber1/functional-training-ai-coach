@@ -16,6 +16,8 @@ data class NextWorkoutUi(
   val estimatedMinutes: Int,
   val blocks: List<BlockLine>,
   val inProgress: Boolean,
+  /** Run sessions use a localized headline; their stored plan title stays language-neutral. */
+  val isRunSession: Boolean = false,
 )
 
 /**
@@ -26,6 +28,8 @@ data class RunPlacesUi(
   val places: List<Place>,
   val selectedId: String?,
   val noPlace: Boolean = false,
+  /** The options read failed; the sheet offers a retry and the place settings. */
+  val failed: Boolean = false,
   val starting: Boolean = false,
 )
 
@@ -73,5 +77,7 @@ sealed interface TodayUiState {
     val generationElapsedSeconds: Int? = null,
     /** Non-null while the run place sheet is open; never replaces the ready workout underneath. */
     val runPlaces: RunPlacesUi? = null,
+    /** False while another workout is in progress: only one session can be active (F7, F18). */
+    val runAvailable: Boolean = true,
   ) : TodayUiState
 }

@@ -10,9 +10,6 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 
-/** Upper bound of a free run, so the For Time clock counts up without ending the session (F18). */
-internal const val RUN_TIME_CAP_SEC = 3_600
-
 internal const val RUN_SESSION_TITLE = "Run"
 
 private const val OUTDOOR_RUN_ID = "outdoor_run"
@@ -31,13 +28,13 @@ internal fun runSessionPlan(place: Place): WorkoutPlan {
   return WorkoutPlan(
     title = RUN_SESSION_TITLE,
     rationale = "",
-    estimatedMinutes = RUN_TIME_CAP_SEC / SECONDS_PER_MINUTE,
+    estimatedMinutes = 60,
     blocks =
       listOf(
         Block(
           kind = BlockKind.Metcon,
           format = BlockFormat.ForTime,
-          timer = TimerSpec(null, RUN_TIME_CAP_SEC, null, null, null, null),
+          timer = TimerSpec(null, null, null, null, null, null),
           items =
             listOf(
               Item(
@@ -58,5 +55,3 @@ internal fun runSessionPlan(place: Place): WorkoutPlan {
       ),
   )
 }
-
-private const val SECONDS_PER_MINUTE = 60

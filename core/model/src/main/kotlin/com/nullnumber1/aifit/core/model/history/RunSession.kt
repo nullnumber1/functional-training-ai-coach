@@ -15,27 +15,44 @@ fun WorkoutPlan.isRunSession(): Boolean =
 
 fun WorkoutRecord.isRunSession(): Boolean = status != WorkoutStatus.Generated && plan.isRunSession()
 
-/** The first done run log with both values; a partially entered fact is not a result. */
+/** The first done run log with a positive distance or time; one of them may still be missing. */
 fun WorkoutRecord.runSessionLog(): SetLog? {
   if (!isRunSession()) return null
   return setLogs.firstOrNull { log ->
-    val distance = log.distanceM
-    val time = log.timeSec
-    log.done && distance != null && time != null && distance > 0 && time > 0
+    log.done && ((log.distanceM ?: 0.0) > 0 || (log.timeSec ?: 0) > 0)
   }
+}
+
+/** Clock of a run: `m:ss` below an hour, `h:mm:ss` from one hour on (F18). */
+fun formatRunClock(totalSeconds: Int): String {
+  val hours = totalSeconds / SECONDS_PER_HOUR
+  val minutes = totalSeconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+  val seconds = (totalSeconds % SECONDS_PER_MINUTE).toString().padStart(2, '0')
+  return if (hours == 0) "$minutes:$seconds"
+  else "$hours:${minutes.toString().padStart(2, '0')}:$seconds"
 }
 
 /**
  * Layer-1 caption of a run session, for example `Run 5.2 km, 27:40` (requirements 5.3). AI-facing
- * text stays in English; user-facing captions are assembled from resources in the UI modules.
+ * text stays in English and locale-independent; user-facing captions use resources in UI modules.
  */
 fun WorkoutRecord.runSessionCaption(): String? {
   val log = runSessionLog() ?: return null
-  // runSessionLog only returns a fact with both values present.
-  val distance = checkNotNull(log.distanceM)
-  val time = checkNotNull(log.timeSec)
-  val km = BigDecimal.valueOf(distance / 1_000.0).stripTrailingZeros().toPlainString()
-  val minutes = time / 60
-  val seconds = (time % 60).toString().padStart(2, '0')
-  return "Run $km km, $minutes:$seconds"
+  val distance =
+    log.distanceM
+      ?.takeIf { it > 0 }
+      ?.let { meters ->
+        BigDecimal.valueOf(meters / METERS_PER_KM).stripTrailingZeros().toPlainString()
+      }
+  val time = log.timeSec?.takeIf { it > 0 }?.let(::formatRunClock)
+  return listOfNotNull(
+      distance?.let { "Run $it km" },
+      time?.let { if (distance == null) "Run $it" else it },
+    )
+    .joinToString(", ")
+    .takeIf(String::isNotEmpty)
 }
+
+private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 3_600
+private const val METERS_PER_KM = 1_000.0

@@ -94,6 +94,8 @@ fun TodayScreen(
   onSelectRunPlace: (String) -> Unit = {},
   onConfirmRun: () -> Unit = {},
   onDismissRun: () -> Unit = {},
+  onRetryRunPlaces: () -> Unit = {},
+  onOpenRunSettings: () -> Unit = {},
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Box(
@@ -123,6 +125,7 @@ fun TodayScreen(
             onCancel = onCancel,
             onDismissError = onDismissError,
             onStartRun = onStartRun,
+            runEnabled = state.runAvailable,
           )
       }
       val runPlaces = (state as? TodayUiState.Ready)?.runPlaces
@@ -132,6 +135,8 @@ fun TodayScreen(
           onSelect = onSelectRunPlace,
           onConfirm = onConfirmRun,
           onDismiss = onDismissRun,
+          onRetry = onRetryRunPlaces,
+          onOpenSettings = onOpenRunSettings,
         )
       }
     }
@@ -171,6 +176,7 @@ private fun ReadyBody(
   onCancel: () -> Unit,
   onDismissError: () -> Unit,
   onStartRun: () -> Unit,
+  runEnabled: Boolean,
 ) {
   val error = state.error
   when {
@@ -197,7 +203,14 @@ private fun ReadyBody(
       )
     error != null ->
       GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
-    else -> NoWorkoutBody(state.daysSinceLast, onCheckin, onGenerateWithoutCheckin, onStartRun)
+    else ->
+      NoWorkoutBody(
+        state.daysSinceLast,
+        onCheckin,
+        onGenerateWithoutCheckin,
+        onStartRun,
+        state.runAvailable,
+      )
   }
 }
 
@@ -213,6 +226,7 @@ private fun NextWorkoutBody(
   onOpenSettings: () -> Unit = {},
   onDismissError: () -> Unit = {},
   onStartRun: () -> Unit = {},
+  runEnabled: Boolean = true,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
     Column(
@@ -257,6 +271,7 @@ private fun NextWorkoutBody(
         onSecondary = onCheckin,
         runLabel = stringResource(R.string.today_start_run),
         onStartRun = onStartRun,
+        runEnabled = runEnabled,
       )
     }
   }
@@ -369,7 +384,8 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
       }
     }
     Text(
-      text = next.title,
+      text =
+        if (next.isRunSession) stringResource(R.string.today_run_session_title) else next.title,
       style = MaterialTheme.typography.headlineSmallEmphasized,
       modifier = Modifier.sharedTitle(workoutTitleKey(next.id)),
     )
@@ -411,6 +427,7 @@ private fun NoWorkoutBody(
   onCheckin: () -> Unit,
   onGenerateWithoutCheckin: () -> Unit,
   onStartRun: () -> Unit,
+  runEnabled: Boolean,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
     Column(
@@ -444,6 +461,7 @@ private fun NoWorkoutBody(
       onSecondary = onGenerateWithoutCheckin,
       runLabel = stringResource(R.string.today_start_run),
       onStartRun = onStartRun,
+      runEnabled = runEnabled,
     )
   }
 }
@@ -458,6 +476,7 @@ private fun TodayActions(
   onSecondary: () -> Unit = {},
   runLabel: String? = null,
   onStartRun: () -> Unit = {},
+  runEnabled: Boolean = true,
 ) {
   Button(
     onClick = onPrimary,
@@ -486,6 +505,7 @@ private fun TodayActions(
   if (runLabel != null) {
     TextButton(
       onClick = onStartRun,
+      enabled = runEnabled,
       modifier =
         Modifier.fillMaxWidth()
           .padding(horizontal = AppTheme.spacing.l)
@@ -503,10 +523,12 @@ internal fun RunPlaceSheet(
   onSelect: (String) -> Unit,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
+  onRetry: () -> Unit,
+  onOpenSettings: () -> Unit,
   sheetState: SheetState = rememberRunPlaceSheetState(),
 ) {
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-    RunPlaceSheetContent(state, onSelect, onConfirm, onDismiss)
+    RunPlaceSheetContent(state, onSelect, onConfirm, onDismiss, onRetry, onOpenSettings)
   }
 }
 
@@ -524,6 +546,8 @@ internal fun RunPlaceSheetContent(
   onSelect: (String) -> Unit,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
+  onRetry: () -> Unit = {},
+  onOpenSettings: () -> Unit = {},
 ) {
   Column(
     modifier =
@@ -537,11 +561,36 @@ internal fun RunPlaceSheetContent(
       text = stringResource(R.string.today_start_run),
       style = MaterialTheme.typography.titleLarge,
     )
-    if (state.noPlace) {
+    if (state.failed) {
+      Text(
+        text = stringResource(R.string.today_run_read_error),
+        style = MaterialTheme.typography.bodyLarge,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        TextButton(
+          onClick = onRetry,
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        ) {
+          Text(text = stringResource(R.string.today_retry))
+        }
+        TextButton(
+          onClick = onOpenSettings,
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        ) {
+          Text(text = stringResource(R.string.today_settings))
+        }
+      }
+    } else if (state.noPlace) {
       Text(
         text = stringResource(R.string.today_run_no_place),
         style = MaterialTheme.typography.bodyLarge,
       )
+      TextButton(
+        onClick = onOpenSettings,
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(text = stringResource(R.string.today_open_settings))
+      }
     } else {
       Text(
         text = stringResource(R.string.today_run_place),
@@ -557,7 +606,7 @@ internal fun RunPlaceSheetContent(
     }
     Button(
       onClick = onConfirm,
-      enabled = !state.noPlace && !state.starting && state.selectedId != null,
+      enabled = !state.noPlace && !state.failed && !state.starting && state.selectedId != null,
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
     ) {
       Text(text = stringResource(R.string.today_start_run))

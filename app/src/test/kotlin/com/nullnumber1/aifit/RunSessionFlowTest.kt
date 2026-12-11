@@ -153,7 +153,7 @@ class RunSessionFlowTest {
           index = 0,
           kind = BlockKind.Metcon,
           format = BlockFormat.ForTime,
-          timer = TimerSpec(null, 3_600, null, null, null, null),
+          timer = TimerSpec(null, null, null, null, null, null),
           items = listOf(ItemUi(0, "Outdoor Run", runItem(), false)),
           note = null,
           completed = false,
@@ -197,7 +197,7 @@ class RunSessionFlowTest {
             Block(
               BlockKind.Metcon,
               BlockFormat.ForTime,
-              TimerSpec(null, 3_600, null, null, null, null),
+              TimerSpec(null, null, null, null, null, null),
               listOf(runItem()),
               null,
             ),
