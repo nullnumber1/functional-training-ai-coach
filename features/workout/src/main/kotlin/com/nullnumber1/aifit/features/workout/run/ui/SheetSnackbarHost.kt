@@ -1,13 +1,15 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /**
  * Hosts the Route's snackbar inside a modal sheet: the Activity window sits under the scrim, so a
@@ -22,11 +24,21 @@ internal fun SheetSnackbarHost(
   if (snackbarHostState == null) {
     content()
   } else {
-    Box(Modifier.fillMaxWidth()) {
-      content()
+    // The host is a sibling below the sheet body: a snackbar takes its own height and lifts the
+    // bottom action instead of covering it.
+    Column(Modifier.fillMaxWidth()) {
+      Box(Modifier.weight(1f).fillMaxWidth()) { content() }
       SnackbarHost(
         hostState = snackbarHostState,
-        modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+        modifier =
+          Modifier.fillMaxWidth()
+            .then(
+              if (snackbarHostState.currentSnackbarData != null) {
+                Modifier.imePadding().padding(top = AppTheme.spacing.xs)
+              } else {
+                Modifier
+              },
+            ),
       )
     }
   }

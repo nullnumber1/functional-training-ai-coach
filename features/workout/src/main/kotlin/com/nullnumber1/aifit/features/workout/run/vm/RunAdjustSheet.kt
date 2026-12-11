@@ -1,7 +1,6 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -21,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,10 +79,13 @@ internal fun RunAdjustSheetContent(
   snackbarHostState: SnackbarHostState,
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
-  Box(Modifier.fillMaxWidth()) {
+  // The host is a sibling below the scrollable body: a snackbar takes its own height instead of
+  // covering the bottom of the sheet. Empty hosts measure to zero.
+  Column(Modifier.fillMaxWidth()) {
     Column(
       modifier =
-        Modifier.fillMaxWidth()
+        Modifier.weight(1f)
+          .fillMaxWidth()
           .imePadding()
           .verticalScroll(rememberScrollState())
           .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
@@ -120,7 +121,15 @@ internal fun RunAdjustSheetContent(
     }
     SnackbarHost(
       hostState = snackbarHostState,
-      modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+      modifier =
+        Modifier.fillMaxWidth()
+          .then(
+            if (snackbarHostState.currentSnackbarData != null) {
+              Modifier.imePadding().padding(top = AppTheme.spacing.xs)
+            } else {
+              Modifier
+            },
+          ),
     )
   }
 }
