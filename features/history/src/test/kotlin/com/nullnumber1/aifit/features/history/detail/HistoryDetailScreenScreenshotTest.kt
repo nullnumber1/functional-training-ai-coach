@@ -123,17 +123,25 @@ class HistoryDetailScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
   fun russianLongLight() =
-    capture(russianLongDetail(), ThemeMode.Light, "history_detail_ru_long_light")
+    captureRussianLong(
+      russianLongDetail(),
+      ThemeMode.Light,
+      "history_detail_ru_long_light",
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
   fun russianLongDoubleFontLight() =
-    capture(russianLongDetail(), ThemeMode.Light, "history_detail_ru_long_large_font_light")
+    captureRussianLong(
+      russianLongDetail(),
+      ThemeMode.Light,
+      "history_detail_ru_long_large_font_light",
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun russianLongErrorLight() =
-    capture(
+    captureRussianLong(
       HistoryDetailUiState.Error(LONG_RU_ERROR),
       ThemeMode.Light,
       "history_detail_ru_long_error_light",
@@ -142,7 +150,7 @@ class HistoryDetailScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianLongErrorDoubleFontLight() =
-    capture(
+    captureRussianLong(
       HistoryDetailUiState.Error(LONG_RU_ERROR),
       ThemeMode.Light,
       "history_detail_ru_long_error_large_font_light",
@@ -286,6 +294,11 @@ class HistoryDetailScreenScreenshotTest {
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(sampleDetailContent, mode, name)
+    assertTextWithinBounds(compose)
+  }
+
+  private fun captureRussianLong(state: HistoryDetailUiState, mode: ThemeMode, name: String) {
+    capture(state, mode, name)
     assertTextWithinBounds(compose)
   }
 

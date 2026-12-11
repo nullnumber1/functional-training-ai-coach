@@ -123,12 +123,40 @@ class HistoryAuditGapsTest {
 
   // Item 4: buttons grow with their glyphs and keep a gap to every edge.
   @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `item 4 English normal font view switch glyphs`() = checkViewSwitch()
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `item 4 English view switch glyphs`() = checkViewSwitch()
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `item 4 Russian normal font view switch glyphs`() = checkViewSwitch()
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `item 4 Russian view switch glyphs`() = checkViewSwitch()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 3f)
+  fun `item 4 English triple font view switch grows`() = checkViewSwitch(grows = true)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 3f)
+  fun `item 4 Russian triple font view switch grows`() = checkViewSwitch(grows = true)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `item 4 English normal font detail back button glyphs`() = checkBackButton()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `item 4 English detail back button glyphs`() = checkBackButton()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `item 4 Russian normal font detail back button glyphs`() = checkBackButton()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -219,7 +247,7 @@ class HistoryAuditGapsTest {
     }
   }
 
-  private fun checkViewSwitch() {
+  private fun checkViewSwitch(grows: Boolean = false) {
     compose.setContent { AppTheme { HistoryViewSwitch(HistoryView.Workouts, 12, {}) } }
     val labelText = label(R.string.history_view_workouts)
     val button =
@@ -240,6 +268,12 @@ class HistoryAuditGapsTest {
       button.boundsInRoot.height >= px(AppTheme.sizes.touchTarget) - 1f,
       "switch button clips its glyphs: ${button.boundsInRoot}",
     )
+    if (grows) {
+      assertTrue(
+        button.boundsInRoot.height > px(AppTheme.sizes.touchTarget),
+        "switch button does not grow with its label: ${button.boundsInRoot}",
+      )
+    }
   }
 
   private fun checkBackButton() {
