@@ -391,5 +391,122 @@
       "Squat until your hips drop below your knees, then stand."
     ],
     "images": []
+  },
+  {
+    "id": "outdoor_run", "name": "Outdoor Run",
+    "pattern": "locomotion",
+    "equipment": ["running_route"],
+    "primaryMuscles": ["quadriceps", "glutes", "calves"],
+    "level": "beginner",
+    "instructions": [
+      "Choose a safe route and set an easy pace you can hold for the whole distance.",
+      "Run the prescribed distance or time with relaxed shoulders and steady steps.",
+      "Finish with a slow walk and record the distance and time."
+    ],
+    "images": []
+  },
+  {
+    "id": "treadmill_run", "name": "Treadmill Run",
+    "pattern": "locomotion",
+    "equipment": ["treadmill"],
+    "primaryMuscles": ["quadriceps", "glutes", "calves"],
+    "level": "beginner",
+    "instructions": [
+      "Start with a short walk while the belt reaches a comfortable speed.",
+      "Settle into the target pace and keep your gaze forward, not at the console.",
+      "Step onto the side rails before stopping and record distance and time."
+    ],
+    "images": []
+  },
+  {
+    "id": "parallel_bar_dip", "name": "Parallel Bar Dip",
+    "pattern": "push_vertical",
+    "equipment": ["parallel_bars"],
+    "primaryMuscles": ["chest", "triceps", "deltoids"],
+    "level": "intermediate",
+    "instructions": [
+      "Jump up between the bars and grip them with your elbows close to your body.",
+      "Lower until your shoulders drop below your elbows, then press back up.",
+      "Keep your torso upright and avoid swinging as you repeat."
+    ],
+    "images": []
+  },
+  {
+    "id": "parallel_bar_support_hold", "name": "Parallel Bar Support Hold",
+    "pattern": "core",
+    "equipment": ["parallel_bars"],
+    "primaryMuscles": ["deltoids", "triceps", "abdominals"],
+    "level": "beginner",
+    "instructions": [
+      "Jump up between the bars and press your shoulders down away from your ears.",
+      "Hold a straight body with a tight abdomen and steady breathing.",
+      "Step down between repetitions instead of dropping from the bars."
+    ],
+    "images": []
+  },
+  {
+    "id": "monkey_bar_traverse", "name": "Monkey Bar Traverse",
+    "pattern": "pull_vertical",
+    "equipment": ["monkey_bars"],
+    "primaryMuscles": ["lats", "biceps", "forearms", "abdominals"],
+    "level": "intermediate",
+    "instructions": [
+      "Hang from the first bar with both hands and engage your shoulders.",
+      "Reach to the next bar with one hand, then follow with the other.",
+      "Travel the full length of the bars and step down at the end."
+    ],
+    "images": []
+  },
+  {
+    "id": "low_bar_row", "name": "Low Bar Row",
+    "pattern": "pull_horizontal",
+    "equipment": ["low_bar"],
+    "primaryMuscles": ["lats", "biceps", "trapezius"],
+    "level": "beginner",
+    "instructions": [
+      "Sit under the low bar and grip it with a shoulder-width hold.",
+      "Pull your chest toward the bar with your elbows close to your sides.",
+      "Lower back to a full hang without letting your shoulders slump."
+    ],
+    "images": []
+  },
+  {
+    "id": "bench_step_up", "name": "Bench Step-Up",
+    "pattern": "squat",
+    "equipment": ["bench"],
+    "primaryMuscles": ["quadriceps", "glutes", "hamstrings"],
+    "level": "beginner",
+    "instructions": [
+      "Stand facing a bench with one foot planted flat on the seat.",
+      "Drive through that leg to stand tall and bring the trailing foot up.",
+      "Step down under control and repeat on the other leg."
+    ],
+    "images": []
+  },
+  {
+    "id": "bench_box_jump", "name": "Bench Box Jump",
+    "pattern": "locomotion",
+    "equipment": ["bench"],
+    "primaryMuscles": ["quadriceps", "glutes", "calves"],
+    "level": "intermediate",
+    "instructions": [
+      "Stand a comfortable distance from a sturdy bench with feet hip-width apart.",
+      "Swing your arms, jump onto the bench and land in a partial squat.",
+      "Stand fully, then step down one foot at a time."
+    ],
+    "images": []
+  },
+  {
+    "id": "knees_to_elbows_bar", "name": "Knees to Elbows on Bar",
+    "pattern": "core",
+    "equipment": ["pull_up_bar"],
+    "primaryMuscles": ["abdominals", "lats", "forearms"],
+    "level": "intermediate",
+    "instructions": [
+      "Hang from the pull-up bar with your shoulders engaged.",
+      "Raise both knees toward your elbows and curl your pelvis at the top.",
+      "Lower with control and repeat without swinging."
+    ],
+    "images": []
   }
 ]
