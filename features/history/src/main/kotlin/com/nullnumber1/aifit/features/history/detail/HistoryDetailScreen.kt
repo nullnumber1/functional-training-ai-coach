@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -64,6 +66,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -128,6 +131,7 @@ private const val ENERGY_MAX = 5
 private const val SAMPLE_DETAIL_TITLE = "Morning strength"
 
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
+internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
 
 /** Stateless card of one stored workout (F13); dose captions come from core:ui (#73, #195). */
 @Composable
@@ -215,8 +219,9 @@ private fun ErrorBody(message: String, onBack: () -> Unit) {
       Text(
         stringResource(R.string.history_detail_error_title),
         style = MaterialTheme.typography.displaySmall,
+        textAlign = TextAlign.Center,
       )
-      Text(message, style = MaterialTheme.typography.bodyLarge)
+      Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
   }
 }
@@ -236,9 +241,15 @@ private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) 
       modifier =
         Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
           .fillMaxWidth()
-          .height(AppTheme.sizes.primaryAction),
+          .heightIn(min = AppTheme.sizes.primaryAction),
+      contentPadding =
+        PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {
-      Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+      Icon(
+        Icons.AutoMirrored.Filled.ArrowBack,
+        contentDescription = null,
+        modifier = Modifier.testTag(DETAIL_BACK_ICON_TAG),
+      )
       Spacer(Modifier.width(AppTheme.spacing.s))
       Text(
         stringResource(R.string.history_detail_back),

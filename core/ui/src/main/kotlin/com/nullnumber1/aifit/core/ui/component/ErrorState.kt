@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
@@ -40,7 +42,8 @@ fun ErrorState(
   modifier: Modifier = Modifier,
 ) {
   Column(
-    modifier = modifier.fillMaxSize().padding(AppTheme.spacing.xl),
+    modifier =
+      modifier.fillMaxSize().padding(AppTheme.spacing.xl).verticalScroll(rememberScrollState()),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -59,7 +62,7 @@ fun ErrorState(
     )
     Button(
       onClick = onRetry,
-      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
     ) {
       Icon(Icons.Filled.Refresh, contentDescription = null)
       Spacer(Modifier.width(AppTheme.spacing.s))
