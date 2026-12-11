@@ -83,9 +83,9 @@ abstract class AifitDatabase : RoomDatabase() {
 
     /**
      * F17/F18: the global equipment table becomes one gym place with its own inventory, and facts
-     * gain a place and a measured distance. The place starts from the same full default set as a
-     * fresh database, overlaid with stored rows; later changes to the defaults do not rewrite
-     * migrated rows.
+     * gain a place and a measured distance. The place starts from the same gym set as a fresh
+     * database, overlaid with stored rows of that set; later changes to the defaults do not rewrite
+     * migrated rows. Pool items introduced after v2 are not part of the gym inventory (F2).
      */
     val MIGRATION_2_3 =
       object : Migration(2, 3) {
@@ -117,11 +117,15 @@ abstract class AifitDatabase : RoomDatabase() {
           db.execSQL("ALTER TABLE `workout` ADD COLUMN `place_id` TEXT")
           db.execSQL("ALTER TABLE `set_log` ADD COLUMN `distance_m` REAL")
           seedGym(db)
-          // Stored overrides replace the default row for the same reference.
+          // Stored overrides replace the default row for the same reference. Rows for items added
+          // to the pool after v2 are ignored, so the migrated gym matches one written at
+          // onboarding.
           db.query("SELECT `equipment`, `status` FROM `equipment_status`").use { cursor ->
             while (cursor.moveToNext()) {
               val equipment = DbJson.decodeFromString<Equipment>("\"${cursor.getString(0)}\"")
-              insertGymItem(db, EquipmentRef.BuiltIn(equipment).asText(), cursor.getString(1))
+              if (equipment in DefaultInventory.statuses) {
+                insertGymItem(db, EquipmentRef.BuiltIn(equipment).asText(), cursor.getString(1))
+              }
             }
           }
           db.execSQL("UPDATE `workout` SET `place_id` = ?", arrayOf(DefaultInventory.GYM_ID))
