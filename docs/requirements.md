@@ -30,7 +30,8 @@ A personal AI coach for functional training in the gym, at home and outdoors. Op
 | Term | Meaning |
 |---|---|
 | Workout | One training session at one place: a set of blocks |
-| Place | Where a workout happens: gym, home, outdoors or an outdoor park, with its own equipment (F17) |
+| Place | Where a workout happens, with its type (gym, home, outdoors, outdoor park) and its own inventory (F17) |
+| Equipment pool | Every equipment item the app knows plus the user's custom items; inventories pick from it (F2) |
 | Carried equipment | Portable items the user can bring to any place: kettlebell, dumbbells, bands, jump rope (F17) |
 | Run | Running as an exercise inside a workout or as a separate run session (F18) |
 | Block | Part of a workout of one kind and format: warm-up, strength, metcon, mobility |
@@ -50,20 +51,17 @@ A personal AI coach for functional training in the gym, at home and outdoors. Op
 ### F1. First launch
 - Seed entry — free text about yourself, goals and experience. Pre-filled with an example, editable.
 - Target frequency (1–3 times a week) — one structured field.
-- Places (F17): which of gym, home, outdoors, outdoor park the user trains at; the inventory of each chosen place is confirmed (F2). At least one place is required.
+- Places (F17): the user adds the places they train at and fills each inventory from the pool with suggestions and search (F2). At least one place is required.
 - AI settings: base URL, model, key (F14). Without them generation is unavailable; the screen explains why.
 
 Seed is the starting data. After that the AI relies primarily on the workout chain: attendance, feedback, progress (5.3). The seed can be edited in settings.
 
-### F2. Inventory of a place
-- Every place (F17) has its own editable equipment list with "available / unavailable / not checked" marks.
-- Starting set depends on the place type:
-  - gym: barbell and plates, dumbbells, kettlebells, pull-up bar, plyo box, medicine ball, rowing machine, SkiErg, air bike, Air Runner, jump rope; rings and a wall ball are "not checked";
-  - home: bodyweight only; everything else "not checked";
-  - outdoors: bodyweight and outdoor running;
-  - outdoor park: pull-up bar, parallel bars, monkey bars, low bar, bench; "outdoor machines" is "not checked".
-- Bodyweight is always available everywhere. Outdoor running is available only at outdoors and outdoor park places.
-- "Outdoor machines" has no catalog exercises: the AI may use one only when the check-in note names it ("there is a leg press machine").
+### F2. Equipment pool and the inventory of a place
+- **Equipment pool** — one list of every piece of equipment the app knows: barbell and plates, dumbbells, kettlebells, pull-up bar, parallel bars, monkey bars, low bar, bench, plyo box, medicine ball, wall ball, rings, bands, jump rope, rowing machine, SkiErg, air bike, Air Runner, treadmill, cable machine, running route, and so on. Bodyweight is not an item: it is always available.
+- The user can add a **custom item** to the pool by name (e.g. "outdoor leg press"). Catalog exercises do not use custom items; the AI may use one only through `newExercise` (F5).
+- **Inventory of a place** — any items from the pool, each marked "available" or "not checked". No place type restricts what can be added: a home may have a treadmill, an outdoor place may be a summer park with machines.
+- Adding items: a place shows ~5 suggestions for its type (gym: barbell, dumbbells, kettlebells, pull-up bar, rower; home: dumbbells, kettlebell, bands, pull-up bar, jump rope; outdoors: running route, pull-up bar, parallel bars, bands, kettlebell; outdoor park: pull-up bar, parallel bars, monkey bars, low bar, bench); everything else is found by search in the pool.
+- A new gym place starts from the current gym set (barbell and plates, dumbbells, kettlebells, pull-up bar, plyo box, medicine ball, rowing machine, SkiErg, air bike, Air Runner, jump rope; rings and a wall ball "not checked"); other place types start empty with the suggestions shown.
 - The AI receives the inventory of the chosen place plus the carried equipment (F3); the catalog exposed to the AI is filtered by them.
 
 ### F3. Check-in
@@ -79,7 +77,7 @@ Before generation:
 - Request to the AI: system instructions + context (5.3) + check-in + response JSON Schema (5.2).
 - Default structure: warm-up and mobility ~10 min → strength (1–2 compound movements) 15–20 min → metcon 10–20 min → stretching 8–10 min. For 40 minutes the AI scales this down proportionally. This is a guideline in the AI instructions, not a hard code rule.
 - Every workout is full-body; there are no weekdays or splits. Movement-pattern rotation is driven by history, which includes the place and runs of every workout (5.3).
-- At outdoors and outdoor park places the AI may put a run before, between or after blocks, e.g. a run to the park, bars there, a run back (F18).
+- When the place has a running route, the AI may put a run before, between or after blocks, e.g. a run to the park, bars there, a run back (F18).
 - The response contains `rationale`: 2–3 lines on why the workout is the way it is.
 - During generation — `LoadingIndicator`; an error shows a clear state with a retry.
 
@@ -150,7 +148,7 @@ This is feedback the AI relies on next.
 ### F12. Exercise catalog
 - Base: free-exercise-db (Unlicense) + functional movements added manually + confirmed `newExercise` entries.
 - Fields: id, name, movement pattern (`squat`, `hinge`, `push_horizontal`, `push_vertical`, `pull_horizontal`, `pull_vertical`, `carry`, `core`, `locomotion`, `cardio`, `mobility`, `olympic`), equipment, muscles, level, instructions, images. Equipment is a list of alternative sets: the exercise needs every item of any one set.
-- The catalog gets outdoor running (distance, time or pace dosage) and outdoor-park movements: dips on parallel bars, monkey-bar traverse, low-bar rows, step-ups and box jumps on a bench.
+- The catalog gets outdoor running (running route; distance, time or pace dosage), treadmill running and outdoor-park movements: dips on parallel bars, monkey-bar traverse, low-bar rows, step-ups and box jumps on a bench.
 - Images and technique cues — only for exercises from free-exercise-db, bundled in the APK and working offline. Custom movements have text only.
 - Russian catalog layer (`catalog/i18n/ru.json`): names of all exercises in Russian (from open sources or the glossary), technique steps — only from open sources (state physical-fitness standards, GTO, Wikipedia, with attribution); other exercises keep their steps in English.
 - Catalog browse screen: search, filters by pattern and equipment, per-exercise history.
@@ -165,7 +163,7 @@ This is feedback the AI relies on next.
 ### F14. Settings
 - AI: base URL, model, key (stored in Android Keystore; absent from the APK and from export), context token budget, "check connection" button.
 - Seed and target frequency.
-- Places and their inventories (F17, F2); carried equipment.
+- Places and their inventories (F17, F2); carried equipment; custom pool items.
 - Theme: system / light / dark, "pure black", dynamic color (on/off).
 - Speech recognition model: download / delete.
 - Export / import (F15).
@@ -183,14 +181,14 @@ The screen uses `LargeFlexibleTopAppBar` and "island" sections, as in Voice.
 - Otherwise → "Last workout: N days ago" and a "Generate" button.
 
 ### F17. Places
-- A place has a name, a type (gym / home / outdoors / outdoor park) and an inventory (F2). The user may have several places of one type ("home", "parents' house").
-- The user's portable equipment is kept once as **carried equipment**: what kettlebells, dumbbells, bands and rope they own. In the check-in the user ticks what they bring this time.
-- A workout belongs to exactly one place. Mixing places inside one workout (gym, then a run outside) is out of scope; a run that connects parts of an outdoor workout is part of that workout (F18).
+- A place has a name, a type and an inventory (F2). Types: gym, home, outdoors, outdoor park. The type only picks the equipment suggestions (F2) and tells the AI whether the place is indoors or outdoors (weather, surface, light); it never restricts equipment or exercises. The user may have several places of one type ("home", "parents' house", "summer park").
+- **Carried equipment** — the user's portable items, picked from the pool once (kettlebell, dumbbells, bands, rope). In the check-in the user ticks what they bring this time.
+- A workout belongs to exactly one place. Mixing places inside one workout (gym, then a run outside) is out of scope; a run that connects parts of a workout (run to the park, bars, run back) is part of that workout when the place has a running route (F18).
 - Over a week the user trains wherever they want; there is no separate "combined mode". The AI balances load across places using history (5.3).
 - Existing data migrates as one place "Gym" with the current inventory; all past workouts belong to it.
 
 ### F18. Running
-- **Run as an exercise.** The AI may prescribe a run inside a workout at outdoors and outdoor park places: distance, time or target pace, intervals included (e.g. 6 × 400 m, rest 90 s). The Intervals and For Time timers (F7) run it. The user enters the actual distance and time by hand (F8); pace is computed.
+- **Run as an exercise.** The AI may prescribe a run inside a workout when the place has a running route or a treadmill: distance, time or target pace, intervals included (e.g. 6 × 400 m, rest 90 s). The Intervals and For Time timers (F7) run it. The user enters the actual distance and time by hand (F8); pace is computed.
 - **Run session.** A separate workout of a single run block: the user starts it from Today without generation ("I'm going for a run") or the AI suggests one. It is logged with distance, time, effort and feedback (F10) and counts as cardio load in history.
 - The AI treats runs as load: legs and conditioning in the rotation, the weekly volume in layer 2 (5.3).
 - GPS tracking, Health Connect import and an external heart-rate monitor are separate follow-up tasks, in this order: Health Connect import, heart-rate monitor, GPS; without them everything above works with manual entry.
@@ -208,7 +206,7 @@ The screen uses `LargeFlexibleTopAppBar` and "island" sections, as in Voice.
 ### 5.2. Structured response
 - The workout schema is Kotlin `@Serializable` classes; the JSON Schema for the request is generated from them so the schema and the code cannot diverge.
 - Prefer `response_format: json_schema` (verified in R2). Fallback: schema in the prompt → parsing → validation → retry with the error text (up to 2 times).
-- Validation after parsing: all `exerciseId` values exist in the catalog and are available at the chosen place with the carried equipment; runs appear only at outdoors and outdoor park places; timer parameters are within allowed limits; the sum of block times matches the check-in within a tolerance.
+- Validation after parsing: all `exerciseId` values exist in the catalog and are available at the chosen place with the carried equipment (a run needs a running route or a treadmill); timer parameters are within allowed limits; the sum of block times matches the check-in within a tolerance.
 
 Schema sketch:
 ```
@@ -241,7 +239,7 @@ The token budget is set in settings. Before sending, the app estimates the size 
 ## 6. Data (`:core:data`)
 
 - Room, schema exports in the repository, a migration test for every schema change.
-- Main entities: `Exercise`, `Equipment`, `Place` (name, type, inventory), `CarriedEquipment`, `Profile` (seed, frequency), `Workout` (place, plan, prompt version, `rationale`, status: generated / in progress / completed / cancelled), `Block`, `Item`, `SetLog`, `MetconResult`, `Edit` (before/after/source), `RunLog` (distance, time), `Checkin` (place, carried equipment), `Feedback`, `CoachJournal`.
+- Main entities: `Exercise`, `Equipment`, `EquipmentItem` (pool: built-in and custom), `Place` (name, type, inventory), `CarriedEquipment`, `Profile` (seed, frequency), `Workout` (place, plan, prompt version, `rationale`, status: generated / in progress / completed / cancelled), `Block`, `Item`, `SetLog`, `MetconResult`, `Edit` (before/after/source), `RunLog` (distance, time), `Checkin` (place, carried equipment), `Feedback`, `CoachJournal`.
 - Active timer state survives process death.
 
 ---
