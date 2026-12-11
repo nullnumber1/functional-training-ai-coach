@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.data.place
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.checkin.RoomCheckinOptionsSource
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.SetLogEntity
 import com.nullnumber1.aifit.core.data.db.WorkoutEntity
@@ -10,6 +11,7 @@ import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomCarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentPoolRepository
+import com.nullnumber1.aifit.core.data.workout.RoomWorkoutRepository
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -172,5 +174,21 @@ class PlaceRepositoriesTest {
         cursor.moveToFirst()
         assertEquals(450.0, cursor.getDouble(0))
       }
+  }
+
+  @Test
+  fun `checkin options collect places carried pool custom names and history`() = runTest {
+    val source = RoomCheckinOptionsSource(places, carried, pool, RoomWorkoutRepository(db))
+    places.upsert(Place("home", "Home", PlaceType.Home))
+    val bands = EquipmentRef.BuiltIn(Equipment.Band)
+    carried.add(bands)
+    val custom = pool.add("Outdoor leg press")
+
+    val options = source.checkinOptions()
+
+    assertEquals(listOf("home"), options.places.map { it.id })
+    assertEquals(setOf(bands), options.carriedPool)
+    assertEquals(custom.name, options.customNames[custom.id])
+    assertEquals(emptyList(), options.workouts)
   }
 }

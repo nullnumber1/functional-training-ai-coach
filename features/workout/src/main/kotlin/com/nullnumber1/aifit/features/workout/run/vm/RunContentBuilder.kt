@@ -38,11 +38,7 @@ internal fun buildRunData(
         englishNames,
       )[index]
   val relevant = RunMapping.relevant(status, workoutId, index)
-  val done =
-    record.setLogs
-      .filter { it.blockIndex == index && it.done }
-      .map { it.itemIndex to it.setIndex }
-      .toSet()
+  val done = doneKeys(record, index)
   val round = relevant?.state?.round
   val timer = RunMapping.timerUi(relevant, planBlock.format, planBlock.timer)
   val itemIndex = RunMapping.currentItemIndex(planBlock, done, round)
@@ -76,6 +72,12 @@ internal fun buildRunData(
           techniqueAvailable = techniqueAvailable,
         ),
       ),
-    rows = RunMapping.setRows(planBlock, blockUi, index, record.setLogs),
+    rows = RunMapping.setRows(planBlock, blockUi, index, record.setLogs, exercises),
   )
 }
+
+private fun doneKeys(record: WorkoutRecord, index: Int): Set<Pair<Int, Int>> =
+  record.setLogs
+    .filter { it.blockIndex == index && it.done }
+    .map { it.itemIndex to it.setIndex }
+    .toSet()

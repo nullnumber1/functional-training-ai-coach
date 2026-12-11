@@ -116,6 +116,7 @@ private class RecordingCommands : WorkoutCommands {
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String {
     createdAt = at
     return "r"

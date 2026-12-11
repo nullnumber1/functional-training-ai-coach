@@ -102,6 +102,7 @@
   </plurals>
   <string name="dose_unit_seconds">с</string>
   <string name="dose_unit_minutes">мин</string>
+  <string name="dose_unit_hours">ч</string>
   <string name="dose_unit_seconds_rest">с отдыха</string>
   <string name="dose_unit_minutes_rest">мин отдыха</string>
   <string name="dose_unit_meters">м</string>

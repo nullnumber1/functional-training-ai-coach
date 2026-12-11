@@ -9,6 +9,8 @@ import com.nullnumber1.aifit.core.ai.context.input
 import com.nullnumber1.aifit.core.ai.context.record
 import com.nullnumber1.aifit.core.ai.context.testZone
 import com.nullnumber1.aifit.core.model.JsonSchema
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.SchemaDialect
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
@@ -117,6 +119,28 @@ class GenerationMessagesTest {
       content.endsWith(
         "## Check-in\nNot given. Plan for 60 minutes and say so in the rationale.",
       ),
+    )
+  }
+
+  @Test
+  fun `implicit generation still names the chosen place`() {
+    val content =
+      GenerationMessages.build(
+          context,
+          null,
+          TODAY,
+          Place("home", "Home", PlaceType.Home),
+        )[1]
+        .content
+    assertTrue(content.contains("Not given. Plan for 60 minutes and say so in the rationale."))
+    assertTrue(content.endsWith("Place: Home"))
+    assertTrue(
+      GenerationMessages.contextBudget(
+        16_000,
+        null,
+        SchemaDialect.Anthropic,
+        Place("home", "Home", PlaceType.Home),
+      ) < GenerationMessages.contextBudget(16_000, null, SchemaDialect.Anthropic),
     )
   }
 

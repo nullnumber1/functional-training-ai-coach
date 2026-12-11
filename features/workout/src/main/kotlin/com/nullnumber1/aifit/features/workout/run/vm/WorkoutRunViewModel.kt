@@ -28,6 +28,9 @@ import com.nullnumber1.aifit.features.workout.log.MetconInputMode
 import com.nullnumber1.aifit.features.workout.log.MetconResultEvent
 import com.nullnumber1.aifit.features.workout.log.MetconResultReducer
 import com.nullnumber1.aifit.features.workout.log.MetconResultState
+import com.nullnumber1.aifit.features.workout.log.RunLogEvent
+import com.nullnumber1.aifit.features.workout.log.RunLogReducer
+import com.nullnumber1.aifit.features.workout.log.RunLogState
 import com.nullnumber1.aifit.features.workout.log.SetEditEvent
 import com.nullnumber1.aifit.features.workout.log.SetEditReducer
 import com.nullnumber1.aifit.features.workout.log.SetEditState
@@ -380,7 +383,10 @@ class WorkoutRunViewModel(
     }
   }
 
-  /** One tap logs the planned set as done and starts the rest after it (F8). */
+  /**
+   * One tap logs the planned set as done and starts the rest after it. On a run line the same tap
+   * logs prescription distance and time as the fact (F8, F18).
+   */
   fun tapSet(row: SetRowUi) {
     val key = row.itemIndex to row.setIndex
     if (row.done || key in pendingSets) return
@@ -389,6 +395,12 @@ class WorkoutRunViewModel(
       try {
         val record = record() ?: return@launch
         val block = currentBlock.value ?: return@launch
+        if (row.isRun) {
+          // A prescription missing distance or time cannot be logged as planned: let the row open
+          // the same editor a long press would, already filled with whatever the plan provides.
+          if (row.runLog(block) == null) openSetEdit(row) else tapRun(row, record, block)
+          return@launch
+        }
         if (!isPlannedSet(record, block, row)) return@launch
         if (record.setLogs.any { it.matches(block, row) && it.done }) return@launch
         val logged = write {
@@ -398,15 +410,7 @@ class WorkoutRunViewModel(
         // Another tap may have written while this one waited for the write mutex. Decide from the
         // fresh facts, otherwise the last set of the block could start a rest after all.
         val fresh = record() ?: return@launch
-        val planBlock = fresh.plan.blocks[block]
-        val done =
-          fresh.setLogs
-            .filter { it.blockIndex == block && it.done }
-            .map { it.itemIndex to it.setIndex }
-            .toSet()
-        val hasOpenSet = planBlock.items.anyOpenSet(done)
-        val restSec = planBlock.items[row.itemIndex].restSec ?: 0
-        if (hasOpenSet && restSec > 0) timer.startRest(workoutId, block, restSec)
+        startRestAfter(fresh, block, row)
       } finally {
         pendingSets -= key
       }
@@ -416,10 +420,12 @@ class WorkoutRunViewModel(
   /** A long press opens the editor with the logged values, or the plan when nothing is logged. */
   fun openSetEdit(row: SetRowUi) {
     mutableSheet.value =
-      RunSheet.SetEdit(
-        row,
-        SetEditState(row.loggedKg ?: row.plannedKg, row.loggedReps ?: row.plannedReps),
-      )
+      if (row.isRun) RunSheet.RunEdit(row, RunLogState.from(row))
+      else
+        RunSheet.SetEdit(
+          row,
+          SetEditState(row.loggedKg ?: row.plannedKg, row.loggedReps ?: row.plannedReps),
+        )
   }
 
   fun onSetEditEvent(event: SetEditEvent) {
@@ -432,14 +438,26 @@ class WorkoutRunViewModel(
   /** Saves the edited values as a done set; the sheet closes only after a successful write. */
   fun editSet(row: SetRowUi, kg: Double?, reps: Int?) {
     viewModelScope.launch {
-      val open = mutableSheet.value as? RunSheet.SetEdit ?: return@launch
-      if (open.row.itemIndex != row.itemIndex || open.row.setIndex != row.setIndex) return@launch
+      val open = mutableSheet.value
       val record = record() ?: return@launch
       val block = currentBlock.value ?: return@launch
+      if (row.isRun) {
+        saveRunEdit(row, open as? RunSheet.RunEdit ?: return@launch, record, block)
+        return@launch
+      }
+      val set = open as? RunSheet.SetEdit ?: return@launch
+      if (set.row.itemIndex != row.itemIndex || set.row.setIndex != row.setIndex) return@launch
       if (!isPlannedSet(record, block, row)) return@launch
       if (write { workouts.logSet(workoutId, row.toLog(block, kg, reps)) }) {
         mutableSheet.update { if (it is RunSheet.SetEdit) null else it }
       }
+    }
+  }
+
+  private fun applyRunLogEvent(event: RunLogEvent) {
+    mutableSheet.update { current ->
+      val open = current as? RunSheet.RunEdit ?: return@update current
+      open.copy(draft = RunLogReducer.reduce(open.draft, event))
     }
   }
 
@@ -470,6 +488,7 @@ class WorkoutRunViewModel(
     when (event) {
       RunAdjustEvent.Restart -> restart()
       RunAdjustEvent.CancelWorkout -> cancelWorkout()
+      is RunAdjustEvent.RunLogChanged -> applyRunLogEvent(event.event)
       else -> adjustControl.onEvent(event)
     }
   }
@@ -623,6 +642,45 @@ class WorkoutRunViewModel(
       )
   }
 
+  /** Logs a run round; sets-like blocks also start the rest after the round. */
+  private suspend fun tapRun(row: SetRowUi, record: WorkoutRecord, block: Int) {
+    val written = logRunAsPlanned(record, block, row, workouts, workoutId, ::write)
+    val fresh = if (written) record() else null
+    if (fresh != null && fresh.plan.blocks.getOrNull(block)?.format == BlockFormat.Sets) {
+      startRestAfter(fresh, block, row)
+    }
+  }
+
+  /** Rest follows a set only while another planned set of the same block is still open. */
+  private fun startRestAfter(record: WorkoutRecord, block: Int, row: SetRowUi) {
+    val done =
+      record.setLogs
+        .filter { it.blockIndex == block && it.done }
+        .map { it.itemIndex to it.setIndex }
+        .toSet()
+    val planBlock = record.plan.blocks[block]
+    val hasOpenSet = planBlock.items.anyOpenSet(done)
+    val restSec = planBlock.items[row.itemIndex].restSec ?: 0
+    if (hasOpenSet && restSec > 0) timer.startRest(workoutId, block, restSec)
+  }
+
+  /** Writes the run draft only while the sheet still matches an open round of the plan. */
+  private suspend fun saveRunEdit(
+    row: SetRowUi,
+    open: RunSheet.RunEdit,
+    record: WorkoutRecord,
+    block: Int,
+  ) {
+    val matches = open.row.itemIndex == row.itemIndex && open.row.setIndex == row.setIndex
+    val log =
+      if (matches && isPlannedRun(record, block, row)) {
+        open.draft.toLog()?.copy(blockIndex = block)
+      } else {
+        null
+      }
+    if (log != null && write { workouts.logSet(workoutId, log) }) mutableSheet.value = null
+  }
+
   /** Item and set must exist in the current plan, so a stale row never writes a foreign fact. */
   private fun isPlannedSet(record: WorkoutRecord, block: Int, row: SetRowUi): Boolean {
     val planBlock = record.plan.blocks.getOrNull(block)?.takeIf { it.format == BlockFormat.Sets }
@@ -663,6 +721,29 @@ class WorkoutRunViewModel(
   }
 }
 
+/** A stale or edited-away run round never writes a fact into the current block. */
+private fun isPlannedRun(record: WorkoutRecord, block: Int, row: SetRowUi): Boolean {
+  val planBlock = record.plan.blocks.getOrNull(block)
+  val item = planBlock?.items?.getOrNull(row.itemIndex)
+  val rounds = if (planBlock != null && item != null) RunMapping.runRounds(planBlock, item) else 0
+  return row.isRun && row.setIndex in 0 until rounds
+}
+
+/** Logs the planned distance and time of one run round under the shared write gate. */
+private suspend fun logRunAsPlanned(
+  record: WorkoutRecord,
+  block: Int,
+  row: SetRowUi,
+  workouts: WorkoutRepository,
+  workoutId: String,
+  write: suspend (suspend () -> Unit) -> Boolean,
+): Boolean {
+  val allowed =
+    isPlannedRun(record, block, row) && record.setLogs.none { it.matches(block, row) && it.done }
+  val log = if (allowed) row.runLog(block) else null
+  return log != null && write { workouts.logSet(workoutId, log) }
+}
+
 /**
  * What ties a run position to a block across plan edits: its kind, format, note and exercise order.
  * Dose and timer edits keep the block, so a running timer is not stopped by them. Identity is
@@ -698,3 +779,24 @@ private fun SetLog.matches(block: Int, row: SetRowUi): Boolean =
 
 private fun SetRowUi.toLog(block: Int, kg: Double?, reps: Int?): SetLog =
   SetLog(block, itemIndex, setIndex, kg = kg, reps = reps, timeSec = null, done = true)
+
+/** A tap takes the planned distance and time as the fact, or the earlier edited values. */
+private fun SetRowUi.runLog(block: Int): SetLog? {
+  val distance = loggedDistanceM ?: plannedDistanceM
+  val time = loggedTimeSec ?: plannedTimeSec
+  return when {
+    distance == null || time == null -> null
+    distance <= 0 || time <= 0 -> null
+    else ->
+      SetLog(
+        block,
+        itemIndex,
+        setIndex,
+        kg = null,
+        reps = null,
+        timeSec = time,
+        done = true,
+        distanceM = distance,
+      )
+  }
+}

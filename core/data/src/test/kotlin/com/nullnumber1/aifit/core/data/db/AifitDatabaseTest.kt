@@ -4,6 +4,8 @@ import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -214,6 +216,38 @@ class AifitDatabaseTest {
 
     assertEquals(listOf("custom_a", "custom_b"), dao.custom().map { it.id })
     assertEquals(listOf("custom_a", "custom_b"), dao.observeCustom().first().map { it.id })
+  }
+
+  @Test
+  fun `a fresh database starts with one gym and the full default inventory`() = runTest {
+    val fresh =
+      Room.inMemoryDatabaseBuilder(
+          ApplicationProvider.getApplicationContext(),
+          AifitDatabase::class.java,
+        )
+        .addCallback(AifitDatabase.CREATE_GYM)
+        .allowMainThreadQueries()
+        .build()
+    try {
+      val dao = fresh.placeDao()
+      val gym = dao.all().single()
+      val expected: Map<EquipmentRef, EquipmentStatus> =
+        DefaultInventory.statuses.mapKeys { (equipment, _) -> EquipmentRef.BuiltIn(equipment) }
+
+      assertEquals(DefaultInventory.GYM_ID, gym.id)
+      assertEquals("Gym", gym.name)
+      assertEquals(PlaceType.Gym, gym.type)
+      assertNull(gym.lat)
+      assertNull(gym.lon)
+      assertEquals(false, gym.weatherMatters)
+      assertEquals(expected, dao.items(gym.id).associate { it.ref to it.status })
+
+      val observed = RoomPlaceRepository(dao).observeAll().first()
+      assertEquals(listOf(gym.id), observed.map { it.id })
+      assertEquals(expected, observed.single().inventory)
+    } finally {
+      fresh.close()
+    }
   }
 
   @Test

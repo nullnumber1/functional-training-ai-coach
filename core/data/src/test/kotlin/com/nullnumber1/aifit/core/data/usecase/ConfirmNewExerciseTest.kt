@@ -426,6 +426,7 @@ private class FakeWorkouts(vararg records: WorkoutRecord) : WorkoutRepository {
     checkin: Checkin?,
     promptVersion: Int,
     at: Instant,
+    placeId: String?,
   ): String = unused()
 
   override suspend fun start(id: String) = unused()

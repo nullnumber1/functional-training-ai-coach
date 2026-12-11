@@ -7,7 +7,10 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.GenerationOutcome
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.CheckinOptions
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
@@ -32,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -152,6 +156,57 @@ class TodayViewModelTest {
       viewModel.events.test {
         assertEquals(TodayEvent.OpenPreview("new-w"), awaitItem())
       }
+    }
+
+  @Test
+  fun `generate without checkin uses the default place and carries nothing`() =
+    runTest(dispatcher) {
+      val generator =
+        FakeGenerator(GenerationOutcome.Generated("with-place")).apply {
+          options =
+            CheckinOptions(
+              places = listOf(Place("home", "Home", PlaceType.Home)),
+              workouts = listOf(workout("w1")),
+            )
+        }
+      val viewModel = todayViewModel(generator = generator)
+
+      viewModel.generateWithoutCheckin()
+      advanceUntilIdle()
+
+      assertNull(generator.calls.single())
+      assertEquals("home", generator.places.single()?.id)
+    }
+
+  @Test
+  fun `failed options read on pre-generation reports an error and retry reloads the place`() =
+    runTest(dispatcher) {
+      val generator =
+        FakeGenerator(GenerationOutcome.Generated("with-place")).apply {
+          failOptionsOnce = true
+          options =
+            CheckinOptions(
+              places = listOf(Place("home", "Home", PlaceType.Home)),
+              workouts = listOf(workout("w1")),
+            )
+        }
+      val viewModel = todayViewModel(generator = generator)
+      val collector = launch { viewModel.state.collect {} }
+
+      viewModel.generateWithoutCheckin()
+      advanceUntilIdle()
+      assertEquals(
+        GenerationErrorKind.Server,
+        (viewModel.state.value as TodayUiState.Ready).error,
+      )
+      assertTrue(generator.calls.isEmpty())
+
+      viewModel.retry()
+      advanceUntilIdle()
+      assertNull((viewModel.state.value as TodayUiState.Ready).error)
+      assertNull(generator.calls.single())
+      assertEquals("home", generator.places.single()?.id)
+      collector.cancel()
     }
 
   @Test
