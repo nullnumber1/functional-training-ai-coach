@@ -23,8 +23,8 @@ class RoomEquipmentRepositoryTest {
     @Suppress("DEPRECATION") RoomEquipmentRepository(places)
 
   @Test
-  fun `every pool item except bodyweight has a default status`() = runTest {
-    // Explicit F2 table: the five new items are in the pool but not in the gym starting set.
+  fun `the gym starts from its own set without outdoor-only items`() = runTest {
+    // Explicit F2 table: the other pool items are never preloaded into the gym.
     val expected =
       mapOf(
         Equipment.Barbell to EquipmentStatus.Available,
@@ -43,15 +43,17 @@ class RoomEquipmentRepositoryTest {
         Equipment.Bench to EquipmentStatus.Unverified,
         Equipment.Cable to EquipmentStatus.Unverified,
         Equipment.Band to EquipmentStatus.Unverified,
-        Equipment.ParallelBars to EquipmentStatus.Unverified,
-        Equipment.MonkeyBars to EquipmentStatus.Unverified,
-        Equipment.LowBar to EquipmentStatus.Unverified,
-        Equipment.Treadmill to EquipmentStatus.Unverified,
-        Equipment.RunningRoute to EquipmentStatus.Unverified,
       )
 
     assertEquals(expected, repository.current())
     assertEquals(expected, repository.observe().first())
+
+    repository.setStatus(Equipment.Barbell, EquipmentStatus.Available)
+
+    assertEquals(
+      expected.keys.map { EquipmentRef.BuiltIn(it) }.toSet(),
+      places.get(DefaultInventory.GYM_ID)!!.inventory.keys,
+    )
   }
 
   @Test
@@ -83,16 +85,17 @@ class RoomEquipmentRepositoryTest {
   }
 
   @Test
-  fun `first write creates a gym place on a fresh install`() = runTest {
+  fun `first write creates a gym with the default set`() = runTest {
     repository.setStatus(Equipment.Barbell, EquipmentStatus.Missing)
 
     assertEquals(1, places.all.size)
     assertEquals(PlaceType.Gym, places.all.single().type)
+    assertEquals(DefaultInventory.statuses.size, places.all.single().inventory.size)
     assertEquals(EquipmentStatus.Missing, repository.current()[Equipment.Barbell])
   }
 
   @Test
-  fun `replaceAll keeps custom items and resets the whole pool to defaults`() = runTest {
+  fun `replaceAll keeps custom and explicitly stored items and resets the gym set`() = runTest {
     val custom = EquipmentRef.Custom("outdoor_leg_press")
     places.upsert(
       place("gym", PlaceType.Gym)
@@ -112,13 +115,10 @@ class RoomEquipmentRepositoryTest {
     assertEquals(
       DefaultInventory.statuses +
         mapOf(
-          Equipment.ParallelBars to EquipmentStatus.Unverified,
-          Equipment.MonkeyBars to EquipmentStatus.Unverified,
-          Equipment.LowBar to EquipmentStatus.Unverified,
-          Equipment.Treadmill to EquipmentStatus.Unverified,
-          Equipment.RunningRoute to EquipmentStatus.Unverified,
           Equipment.Dumbbell to EquipmentStatus.Missing,
           Equipment.Rings to EquipmentStatus.Available,
+          // Stored explicitly before the import; replaceAll must keep it.
+          Equipment.Treadmill to EquipmentStatus.Available,
         ),
       repository.current(),
     )
