@@ -1,10 +1,14 @@
 package com.nullnumber1.aifit.core.ai.context
 
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
-import kotlinx.serialization.serializer
+import com.nullnumber1.aifit.core.model.displayName
+import com.nullnumber1.aifit.core.model.isOutdoors
 
 private const val RECENT_WORKOUTS = "Recent workouts"
+private const val PLACE = "Place"
+private const val NONE = "none"
 private const val NO_WORKOUTS = "No workouts yet."
 private const val TRIMMED = "Trimmed to fit the token budget."
 /** Hard cap on the catalog section, independent of the total context budget (issue #161). */
@@ -19,7 +23,7 @@ object ContextBuilder {
   fun build(input: CoachContextInput): CoachContext {
     val fallbackBody = if (input.recentWorkouts.isEmpty()) NO_WORKOUTS else TRIMMED
     val athlete = ContextSection("Athlete", athlete(input.seed, input.frequencyPerWeek))
-    val equipment = ContextSection("Equipment", equipment(input.equipment))
+    val place = ContextSection(PLACE, place(input))
     val journal = ContextSection("Coach journal", input.journal ?: "No journal yet.")
     val summary = ContextSection("History summary", HistorySummaryRenderer.render(input.summary))
     val history = ContextSection(RECENT_WORKOUTS, fallbackBody)
@@ -28,7 +32,7 @@ object ContextBuilder {
     // appended to the skeleton.
     val overhead =
       TokenEstimator.estimate(
-        listOf(athlete, equipment, ContextSection("Catalog", ""), journal, summary, history)
+        listOf(athlete, place, ContextSection("Catalog", ""), journal, summary, history)
           .renderSections(),
       )
     // The catalog never gives way entirely: a prompt without an exercise id cannot produce a valid
@@ -45,7 +49,7 @@ object ContextBuilder {
           CatalogTrimmer.select(input.catalog, input.usedExerciseIds, catalogBudget),
         ),
       )
-    val fixed = listOf(athlete, equipment, catalog, journal, summary)
+    val fixed = listOf(athlete, place, catalog, journal, summary)
     val prefix = listOf(fixed.renderSections(), "", "## $RECENT_WORKOUTS", "").joinToString("\n")
     // The budget check must use the same fallback body that render() uses when no digest fits:
     // an empty history is shorter than the trimming stub. Otherwise a rendered context that
@@ -56,7 +60,7 @@ object ContextBuilder {
     val includedIds = mutableListOf<String>()
     if (fitsWithoutWorkouts) {
       for (record in input.recentWorkouts) {
-        val digest = WorkoutDigestRenderer.render(record, input.zone)
+        val digest = WorkoutDigestRenderer.render(record, input.zone, input.placeNames)
         val candidate = (digests + digest).joinToString("\n")
         if (TokenEstimator.estimate(prefix + candidate) > input.tokenBudget) break
         digests += digest
@@ -92,11 +96,39 @@ object ContextBuilder {
   private fun athlete(seed: String, frequency: Int): String =
     "$seed\nTarget frequency: $frequency sessions per week"
 
-  private fun equipment(items: Map<Equipment, EquipmentStatus>): String =
-    items.entries
-      .sortedBy { serialName(it.key) }
-      .joinToString("\n") { "${serialName(it.key)}: ${serialName(it.value)}" }
-}
+  /** The chosen place, its environment, available and carried items, and the other places. */
+  private fun place(input: CoachContextInput): String {
+    fun label(ref: EquipmentRef): String =
+      when (ref) {
+        is EquipmentRef.BuiltIn -> ref.equipment.displayName()
+        is EquipmentRef.Custom -> input.customNames[ref.id] ?: ref.id
+      }
+    fun known(ref: EquipmentRef): Boolean =
+      when (ref) {
+        is EquipmentRef.BuiltIn -> ref.equipment != Equipment.Bodyweight
+        is EquipmentRef.Custom -> ref.id in input.customNames
+      }
+    fun render(refs: Set<EquipmentRef>): String =
+      refs.filter(::known).sortedBy(::label).joinToString(", ", transform = ::label).ifEmpty {
+        NONE
+      }
 
-private inline fun <reified T : Enum<T>> serialName(value: T): String =
-  serializer<T>().descriptor.getElementName(value.ordinal)
+    val type = input.place.type
+    val available =
+      input.place.inventory.filterValues { it == EquipmentStatus.Available }.keys + input.carried
+    val others =
+      input.places
+        .filter { it.id != input.place.id }
+        .sortedBy { it.name }
+        .joinToString(", ") { "${it.name} (${it.type.displayName})" }
+        .ifEmpty { NONE }
+    return listOf(
+        "Name: ${input.place.name}",
+        "Type: ${type.displayName} (${if (type.isOutdoors) "outdoors" else "indoors"})",
+        "Available: ${render(available)}",
+        "Carried: ${render(input.carried)}",
+        "Other places: $others",
+      )
+      .joinToString("\n")
+  }
+}

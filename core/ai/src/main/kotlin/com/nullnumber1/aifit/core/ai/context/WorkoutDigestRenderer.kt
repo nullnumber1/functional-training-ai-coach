@@ -18,11 +18,18 @@ import kotlinx.serialization.Serializable
  * format with readable plan-diff lines: the full before/after plans are never sent twice.
  */
 object WorkoutDigestRenderer {
-  fun render(record: WorkoutRecord, zone: ZoneId): String {
+  fun render(
+    record: WorkoutRecord,
+    zone: ZoneId,
+    placeNames: Map<String, String> = emptyMap(),
+  ): String {
     val date = (record.completedAt ?: record.createdAt).toJavaInstant().atZone(zone).toLocalDate()
+    val placeId = record.placeId ?: record.checkin?.placeId
     val digest =
       WorkoutDigest(
         date = date.toString(),
+        // A missing or unknown id is omitted; a raw id never reaches the model.
+        place = placeId?.let(placeNames::get),
         status = record.status,
         // The plan estimate stays inside `plan`; this is the measured duration when it exists.
         durationMin = record.actualDurationMinutes(),
@@ -41,6 +48,7 @@ object WorkoutDigestRenderer {
 @Serializable
 private data class WorkoutDigest(
   val date: String,
+  @SerialName("place") val place: String? = null,
   val status: WorkoutStatus,
   @SerialName("duration_min") val durationMin: Int?,
   val checkin: Checkin?,

@@ -20,6 +20,9 @@ private const val VERSION_3_SHA256 =
 private const val VERSION_4_SHA256 =
   "05b6da53e28f111b20840a793c10bde5ebae9f74dfb67d0c76d4972f5a592f5d"
 
+private const val VERSION_5_SHA256 =
+  "1ee604efd5cbe999bdc1d33547611693506874d60fc8ecda790b37af7637af92"
+
 private const val ONE_M_RULE = "Use at most one M movement per metcon"
 private const val COMPLEMENTARY_PAIRS_RULE = "Pair complementary patterns"
 private const val RECHECK_BLOCKS_RULE = "re-check every block that is not done"
@@ -134,7 +137,7 @@ private val EXPECTED_VERSION_4 =
 class SystemPromptsTest {
   @Test
   fun `current version has its own text`() {
-    assertEquals(4, PromptVersion.CURRENT)
+    assertEquals(5, PromptVersion.CURRENT)
     assertTrue(SystemPrompts.generation(PromptVersion.CURRENT).isNotBlank())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
   }
@@ -248,6 +251,41 @@ class SystemPromptsTest {
   @Test
   fun `version 3 text is ASCII`() {
     assertTrue(SystemPrompts.generation(3).all { it.code < 128 })
+  }
+
+  @Test
+  fun `version 5 stays addressable by its own number`() {
+    val text = SystemPrompts.generation(5)
+    assertTrue("one training session" in text)
+    assertTrue("one gym session at a time" !in text)
+    assertTrue("Plan only with the equipment listed for this place and the carried items" in text)
+    assertTrue("Custom items from the pool are not equipment options" in text)
+    assertTrue("Balance load across the week using the places and the runs in the history" in text)
+    assertTrue("run to the park, work there, a run back" in text)
+    assertTrue("before, between or after the blocks" in text)
+  }
+
+  @Test
+  fun `version 5 is version 4 plus place and running rules`() {
+    val v4 = SystemPrompts.generation(4).lines()
+    val v5 = SystemPrompts.generation(5).lines()
+    assertTrue(v5.size > v4.size)
+    assertTrue(v4[0].contains("one gym session"))
+    assertTrue(v5[0].contains("one training session"))
+    assertTrue(
+      v4.drop(1).all { it in v5 },
+      "Released version 4 rules must survive byte-identically",
+    )
+  }
+
+  @Test
+  fun `version 5 text is pinned by its hash`() {
+    assertEquals(VERSION_5_SHA256, sha256(SystemPrompts.generation(5)))
+  }
+
+  @Test
+  fun `version 5 text is ASCII`() {
+    assertTrue(SystemPrompts.generation(5).all { it.code < 128 })
   }
 }
 

@@ -13,9 +13,10 @@ import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalEntry
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
@@ -25,7 +26,10 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.CustomEquipment
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
@@ -103,6 +107,40 @@ private fun plan(
 
 private fun planJson(exerciseId: String = "squat", minutes: Int = 40) =
   Json.encodeToString(plan(exerciseId = exerciseId, minutes = minutes))
+
+private val runExercise = exercise("run", Equipment.RunningRoute)
+
+private fun runPlan(minutes: Int = 40) =
+  WorkoutPlan(
+    "Outdoor session",
+    "Synthetic rationale.",
+    minutes,
+    listOf(
+      Block(
+        BlockKind.Metcon,
+        BlockFormat.ForTime,
+        TimerSpec(null, 600, null, null, null, null),
+        listOf(Item("run", null, null, null, null, 3_000, null, null, null, null)),
+        null,
+      ),
+    ),
+  )
+
+private fun runPlanJson() = Json.encodeToString(runPlan())
+
+private fun placeOf(
+  name: String,
+  type: PlaceType,
+  vararg status: Pair<Equipment, EquipmentStatus>,
+) =
+  Place(
+    name,
+    name,
+    type,
+    buildMap<EquipmentRef, EquipmentStatus> {
+      status.forEach { (equipment, value) -> put(EquipmentRef.BuiltIn(equipment), value) }
+    },
+  )
 
 internal fun success(json: String = planJson()) =
   AiResult.Success(ChatCompletion(json, Usage(10, 20), "stop"))
@@ -196,16 +234,47 @@ internal class FakeProfile(private val value: Profile?) : ProfileRepository {
   override suspend fun save(profile: Profile) = unused()
 }
 
-internal class FakeEquipment(private val statuses: Map<Equipment, EquipmentStatus>) :
-  EquipmentRepository {
-  override fun observe(): Flow<Map<Equipment, EquipmentStatus>> = flowOf(statuses)
+internal class FakePlaces(private val rows: List<Place>) : PlaceRepository {
+  override fun observeAll(): Flow<List<Place>> = flowOf(rows)
 
-  override suspend fun current(): Map<Equipment, EquipmentStatus> = statuses
+  override suspend fun get(id: String): Place? = rows.firstOrNull { it.id == id }
 
-  override suspend fun setStatus(equipment: Equipment, status: EquipmentStatus) = unused()
+  override suspend fun firstGym(): Place? = rows.firstOrNull { it.type == PlaceType.Gym }
 
-  override suspend fun replaceAll(statuses: Map<Equipment, EquipmentStatus>) = unused()
+  override suspend fun upsert(place: Place) = unused()
+
+  override suspend fun delete(id: String) = unused()
+
+  override suspend fun setItemStatus(placeId: String, ref: EquipmentRef, status: EquipmentStatus) =
+    unused()
+
+  override suspend fun addItem(placeId: String, ref: EquipmentRef, status: EquipmentStatus) =
+    unused()
+
+  override suspend fun removeItem(placeId: String, ref: EquipmentRef) = unused()
 }
+
+internal class FakeEquipmentPool(private val items: List<CustomEquipment> = emptyList()) :
+  EquipmentPoolRepository {
+  override fun observe(): Flow<List<EquipmentRef>> =
+    flowOf(items.map { EquipmentRef.Custom(it.id) })
+
+  override suspend fun all(): List<EquipmentRef> = items.map { EquipmentRef.Custom(it.id) }
+
+  override suspend fun custom(): List<CustomEquipment> = items
+
+  override suspend fun add(name: String): CustomEquipment = unused()
+}
+
+internal fun placeWith(statuses: Map<Equipment, EquipmentStatus>): Place =
+  Place(
+    DEFAULT_PLACE_ID,
+    "Gym",
+    PlaceType.Gym,
+    statuses.mapKeys { (equipment, _) -> EquipmentRef.BuiltIn(equipment) },
+  )
+
+internal val defaultPlaces = FakePlaces(listOf(placeWith(inventory)))
 
 internal class FakeCatalog(private val exercises: List<Exercise>) : CatalogRepository {
   override fun observeAll(): Flow<List<Exercise>> = flowOf(exercises)
@@ -223,9 +292,12 @@ internal class FakeWorkouts(
   private val history: List<WorkoutRecord>,
   private val saved: MutableList<Saved>,
   private val edits: MutableList<Pair<String, Edit>>? = null,
+  private val placeNames: Map<String, String> = emptyMap(),
 ) : WorkoutRepository {
   var recentLimit: Int? = null
     private set
+
+  override fun observePlaceNames(): Flow<Map<String, String>> = flowOf(placeNames)
 
   override fun observeAll(): Flow<List<WorkoutRecord>> = flowOf(history)
 
@@ -301,18 +373,22 @@ private class Env(
   athlete: Profile? = profile,
   exercises: List<Exercise> = catalog,
   statuses: Map<Equipment, EquipmentStatus> = inventory,
+  places: PlaceRepository = FakePlaces(listOf(placeWith(statuses))),
+  pool: EquipmentPoolRepository = FakeEquipmentPool(),
+  placeNames: Map<String, String> = emptyMap(),
   history: List<WorkoutRecord> = emptyList(),
   journal: String? = null,
   answers: List<AiResult<ChatCompletion>> = listOf(success()),
 ) {
   val client = QueuedChatClient(answers)
   val saved = mutableListOf<Saved>()
-  val workouts = FakeWorkouts(history, saved)
+  val workouts = FakeWorkouts(history, saved, placeNames = placeNames)
   val generator =
     GenerateWorkout(
       FakeSettings(settings, key),
       FakeProfile(athlete),
-      FakeEquipment(statuses),
+      places,
+      pool,
       FakeCatalog(exercises),
       workouts,
       FakeJournal(journal),
@@ -349,7 +425,7 @@ class GenerateWorkoutTest {
     assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
     assertEquals(plan(), env.saved.single().plan)
     assertEquals(checkin, env.saved.single().checkin)
-    assertEquals(4, env.saved.single().promptVersion)
+    assertEquals(5, env.saved.single().promptVersion)
     assertEquals(PromptVersion.CURRENT, env.saved.single().promptVersion)
     assertEquals(Instant.fromEpochMilliseconds(fixedClock.millis()), env.saved.single().at)
     assertEquals(Int.MAX_VALUE, env.workouts.recentLimit)
@@ -368,7 +444,13 @@ class GenerateWorkoutTest {
   @Test
   fun `a place without a checkin is saved beside an implicit request`() = runTest {
     val env = Env(answers = listOf(success(planJson(minutes = 25))))
-    val place = Place("home", "Home", PlaceType.Home)
+    val place =
+      Place(
+        "home",
+        "Home",
+        PlaceType.Home,
+        mapOf(EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available),
+      )
 
     val outcome = env.generator.generate(null, place)
 
@@ -511,7 +593,8 @@ class GenerateWorkoutTest {
       GenerateWorkout(
         FakeSettings(ai, KEY),
         FakeProfile(profile),
-        FakeEquipment(inventory),
+        defaultPlaces,
+        FakeEquipmentPool(),
         FakeCatalog(catalog),
         FakeWorkouts(emptyList(), saved),
         FakeJournal(null),
@@ -544,5 +627,73 @@ class GenerateWorkoutTest {
     val sam = WorkoutGenerator { GenerationOutcome.Generated("sam-1") }
     val outcome = sam.generate(checkin, onProgress = {})
     assertEquals(GenerationOutcome.Generated("sam-1"), outcome)
+  }
+
+  @Test
+  fun `a run is accepted at an outdoor place with a running route`() = runTest {
+    val park =
+      placeOf(
+        "park",
+        PlaceType.Outdoors,
+        Equipment.RunningRoute to EquipmentStatus.Available,
+      )
+    val env =
+      Env(
+        exercises = listOf(exercise("squat"), runExercise),
+        places = FakePlaces(listOf(park)),
+        answers = listOf(success(runPlanJson())),
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    val user = env.userMessage()
+    assertTrue("## Place\nName: park" in user, user)
+    assertTrue("Type: outdoors (outdoors)" in user, user)
+    assertTrue("Available: Running Route" in user, user)
+  }
+
+  @Test
+  fun `a run using a route the gym lacks is rejected`() = runTest {
+    val env =
+      Env(
+        exercises = listOf(exercise("squat"), runExercise),
+        answers = List(3) { success(runPlanJson()) },
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertTrue(outcome is GenerationOutcome.Failed, "$outcome")
+    assertEquals(AiFailureKind.InvalidAnswer, outcome.kind)
+    assertTrue(outcome.errors.any { "run" in it }, "${outcome.errors}")
+    assertEquals(3, env.client.calls.size)
+    assertTrue(env.saved.isEmpty())
+  }
+
+  @Test
+  fun `carried equipment enables an exercise missing at the place`() = runTest {
+    val withKettlebell = checkin.copy(carried = setOf(EquipmentRef.BuiltIn(Equipment.Kettlebell)))
+    val env =
+      Env(
+        exercises = listOf(exercise("kb_swing", Equipment.Kettlebell)),
+        answers = listOf(success(Json.encodeToString(plan(exerciseId = "kb_swing")))),
+      )
+
+    val outcome = env.generator.generate(withKettlebell)
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    val user = env.userMessage()
+    assertTrue("Available: Barbell, Kettlebell" in user, user)
+    assertTrue("Carried: Kettlebell" in user, user)
+  }
+
+  @Test
+  fun `without a checkin the default place supplies the equipment`() = runTest {
+    val env = Env(answers = listOf(success(planJson(minutes = 25))))
+
+    val outcome = env.generator.generate(null)
+
+    assertTrue(outcome is GenerationOutcome.Generated, "$outcome")
+    assertTrue("Name: Gym" in env.userMessage())
   }
 }

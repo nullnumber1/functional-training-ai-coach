@@ -103,17 +103,14 @@ class UpdateCoachJournal(
     val patternsById = catalog.all().associate { it.id.value to it.pattern }
     val now = clock.instant()
     val today = now.atZone(zone).toLocalDate()
+    val placeNames = workouts.observePlaceNames().first()
     val summary =
-      HistorySummaryCalculator.calculate(
-        completed,
-        patternsById,
-        zone,
-        today,
-        placeNames = workouts.observePlaceNames().first(),
-      )
+      HistorySummaryCalculator.calculate(completed, patternsById, zone, today, placeNames)
     val summaryText = HistorySummaryRenderer.render(summary)
     val digests =
-      completed.take(newCount).asReversed().map { WorkoutDigestRenderer.render(it, zone) }
+      completed.take(newCount).asReversed().map {
+        WorkoutDigestRenderer.render(it, zone, placeNames)
+      }
     val batches = partition(summaryText, digests, ai.tokenBudget)
     val client = clients.get(AiConfig(ai.baseUrl, ai.model, key))
     var previous = previousText

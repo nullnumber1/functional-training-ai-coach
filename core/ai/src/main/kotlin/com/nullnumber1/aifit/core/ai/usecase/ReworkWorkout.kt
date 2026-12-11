@@ -6,8 +6,9 @@ import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutRequest
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutResult
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
@@ -61,7 +62,8 @@ internal fun lockedBlocksError(locked: Set<Int>): String =
 class ReworkWorkout(
   private val settings: SettingsRepository,
   private val profile: ProfileRepository,
-  private val equipment: EquipmentRepository,
+  private val places: PlaceRepository,
+  private val equipmentPool: EquipmentPoolRepository,
   private val catalog: CatalogRepository,
   private val workouts: WorkoutRepository,
   private val journal: CoachJournalRepository,
@@ -89,13 +91,15 @@ class ReworkWorkout(
       assembleAiRequest(
         settings,
         profile,
-        equipment,
+        places,
+        equipmentPool,
         catalog,
         workouts,
         journal,
         clock,
         zone,
         record.checkin,
+        recordPlaceId = record.placeId,
       )
     return when {
       setup == null -> ReworkOutcome.NotConfigured
