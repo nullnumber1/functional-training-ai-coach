@@ -214,6 +214,11 @@ class WorkoutAuditGapsTest {
         .onNodeWithContentDescription(label(R.string.workout_edit_decrease, it))
         .fetchSemanticsNode()
     }
+    assertSteppersAligned(labels, minus)
+    assertStepperValues(minus[2].boundsInRoot.right)
+  }
+
+  private fun assertSteppersAligned(labels: List<String>, minus: List<SemanticsNode>) {
     minus.forEach { assertSameCenter(minus[0], it, false, "minus button") }
     labels.forEachIndexed { index, name ->
       assertHorizontalGap(
@@ -223,6 +228,9 @@ class WorkoutAuditGapsTest {
         AppTheme.spacing.s,
       )
     }
+  }
+
+  private fun assertStepperValues(minusRight: Float) {
     val tall = compose.onNodeWithTag("tall_stepper").fetchSemanticsNode()
     assertTrue(
       tall.size.height > px(AppTheme.sizes.touchTarget),
@@ -231,8 +239,8 @@ class WorkoutAuditGapsTest {
     val timed = secondsLabel()
     val timedNode = compose.onNodeWithText(timed, useUnmergedTree = true).fetchSemanticsNode()
     assertTrue(
-      timedNode.boundsInRoot.left >= minus[2].boundsInRoot.right,
-      "$timed overlaps the stepper buttons: ${timedNode.boundsInRoot}, ${minus[2].boundsInRoot}",
+      timedNode.boundsInRoot.left >= minusRight,
+      "$timed overlaps the stepper buttons: ${timedNode.boundsInRoot}, $minusRight",
     )
     val layout = mutableListOf<TextLayoutResult>()
     assertEquals(
