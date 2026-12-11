@@ -6861,7 +6861,7 @@
     }
   },
   "parallel_bar_dip": {
-    "name": "Отжимания в упоре",
+    "name": "Отжимания на брусьях",
     "instructions": [],
     "source": {
       "name": "composed",
@@ -6870,7 +6870,7 @@
     }
   },
   "parallel_bar_support_hold": {
-    "name": "Удержание в упоре",
+    "name": "Удержание упора на брусьях",
     "instructions": [],
     "source": {
       "name": "composed",
@@ -6879,7 +6879,7 @@
     }
   },
   "monkey_bar_traverse": {
-    "name": "Перемещение в висе на перекладине",
+    "name": "Передвижение по рукоходу",
     "instructions": [],
     "source": {
       "name": "composed",

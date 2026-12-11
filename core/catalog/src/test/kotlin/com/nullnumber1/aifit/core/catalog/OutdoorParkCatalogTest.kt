@@ -81,6 +81,19 @@ class OutdoorParkCatalogTest {
     }
   }
 
+  @Test
+  fun `outdoor park names match the equipment labels`() {
+    val expected =
+      mapOf(
+        "parallel_bar_dip" to "Отжимания на брусьях",
+        "parallel_bar_support_hold" to "Удержание упора на брусьях",
+        "monkey_bar_traverse" to "Передвижение по рукоходу",
+      )
+    expected.forEach { (id, name) ->
+      assertEquals(name, russianData.entries.getValue(id).name, id)
+    }
+  }
+
   private data class Movement(
     val id: String,
     val pattern: MovementPattern,

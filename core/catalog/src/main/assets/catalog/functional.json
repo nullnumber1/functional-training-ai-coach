@@ -461,7 +461,7 @@
     "id": "low_bar_row", "name": "Low Bar Row",
     "pattern": "pull_horizontal",
     "equipment": ["low_bar"],
-    "primaryMuscles": ["lats", "biceps", "traps"],
+    "primaryMuscles": ["lats", "biceps", "trapezius"],
     "level": "beginner",
     "instructions": [
       "Sit under the low bar and grip it with a shoulder-width hold.",
