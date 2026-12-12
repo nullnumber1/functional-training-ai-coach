@@ -7,20 +7,23 @@ import com.nullnumber1.aifit.core.ai.prompt.GenerationMessages
 import com.nullnumber1.aifit.core.ai.structured.schemaDialectFor
 import com.nullnumber1.aifit.core.catalog.available
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.WorkoutValidator
+import com.nullnumber1.aifit.core.model.availableEquipmentAt
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
+import com.nullnumber1.aifit.core.model.placeInventory
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,45 +42,59 @@ internal data class AiRequestSetup(
 
 /**
  * Shared bounded context and validator (F4, F6, §5.3); `null` means no usable provider or profile.
+ * The place is resolved in priority order: the explicit request place, the record's place, the
+ * check-in place, the default place, then the first one. With no place at all there is nothing to
+ * plan for, so the caller takes the existing "not configured" path instead of crashing.
  */
 internal suspend fun assembleAiRequest(
   settings: SettingsRepository,
   profile: ProfileRepository,
-  equipment: EquipmentRepository,
+  places: PlaceRepository,
+  equipmentPool: EquipmentPoolRepository,
   catalog: CatalogRepository,
   workouts: WorkoutRepository,
   journal: CoachJournalRepository,
   clock: Clock,
   zone: ZoneId,
   checkin: Checkin?,
-  place: Place? = null,
+  explicitPlace: Place? = null,
+  recordPlaceId: String? = null,
 ): AiRequestSetup? {
   val ai = settings.ai.first()
   val key = settings.apiKey()?.takeIf { it.isNotBlank() }
   val athlete =
     if (key == null || ai.baseUrl.isBlank() || ai.model.isBlank()) null else profile.get()
-  if (key == null || athlete == null) return null
-  val inventory = equipment.current()
+  val allPlaces = places.observeAll().first()
+  val place = resolvePlace(allPlaces, explicitPlace, recordPlaceId, checkin)
+  if (key == null || athlete == null || place == null) return null
+  // Only the items ticked for this session are carried; without a check-in nothing is carried.
+  val carried = checkin?.carried ?: emptySet()
+  val inventory = placeInventory(place.inventory, carried)
   val all = catalog.all()
   val available = all.available(inventory)
   val completed = workouts.recent(Int.MAX_VALUE)
   val now = clock.instant()
   val today = now.atZone(zone).toLocalDate()
   val patternsById = all.associate { it.id.value to it.pattern }
+  val placeNames = workouts.observePlaceNames().first()
   val summary =
     HistorySummaryCalculator.calculate(
       completed,
       patternsById,
       zone,
       today,
-      placeNames = workouts.observePlaceNames().first(),
+      placeNames = placeNames,
     )
   val context =
     ContextBuilder.build(
       CoachContextInput(
         seed = athlete.seed,
         frequencyPerWeek = athlete.frequencyPerWeek,
-        equipment = inventory,
+        place = place,
+        places = allPlaces,
+        customNames = equipmentPool.custom().associate { it.id to it.name },
+        carried = carried,
+        placeNames = placeNames,
         catalog = available,
         recentWorkouts = completed.take(10),
         summary = summary,
@@ -88,7 +105,6 @@ internal suspend fun assembleAiRequest(
             ai.tokenBudget,
             checkin,
             schemaDialectFor(ai.baseUrl),
-            place,
           ),
         usedExerciseIds = usedExerciseIds(completed),
       ),
@@ -99,9 +115,22 @@ internal suspend fun assembleAiRequest(
     Instant.fromEpochMilliseconds(now.toEpochMilli()),
     today,
     context,
-    validatorFor(available, inventory),
+    validatorFor(available, availableEquipmentAt(place.inventory, carried)),
   )
 }
+
+/** The place of a request, in priority order; `null` only when the user has no place at all. */
+private fun resolvePlace(
+  allPlaces: List<Place>,
+  explicit: Place?,
+  recordPlaceId: String?,
+  checkin: Checkin?,
+): Place? =
+  explicit
+    ?: recordPlaceId?.let { id -> allPlaces.firstOrNull { it.id == id } }
+    ?: checkin?.placeId?.let { id -> allPlaces.firstOrNull { it.id == id } }
+    ?: allPlaces.firstOrNull { it.id == DEFAULT_PLACE_ID }
+    ?: allPlaces.firstOrNull()
 
 /** Exercises the athlete has already been given, so the context can prefer fresh ones. */
 private fun usedExerciseIds(completed: List<WorkoutRecord>): Set<String> =
@@ -111,13 +140,13 @@ private fun usedExerciseIds(completed: List<WorkoutRecord>): Set<String> =
     }
     .toSet()
 
-/** The validator accepts only catalog exercises whose equipment is available now. */
+/** The validator accepts only catalog exercises whose equipment is available at this place. */
 private fun validatorFor(
   available: List<Exercise>,
-  inventory: Map<Equipment, EquipmentStatus>,
+  availableEquipment: Set<Equipment>,
 ): WorkoutValidator =
   WorkoutValidator(
     catalog =
       available.associate { it.id.value to it.equipmentOptions.ifEmpty { listOf(it.equipment) } },
-    availableEquipment = inventory.filterValues { it == EquipmentStatus.Available }.keys,
+    availableEquipment = availableEquipment,
   )

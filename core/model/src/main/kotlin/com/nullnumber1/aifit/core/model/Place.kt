@@ -20,6 +20,20 @@ enum class PlaceType {
   @SerialName("outdoor_park") OutdoorPark,
 }
 
+/** Weather, surface and light matter outdoors; gym and home are indoors. */
+val PlaceType.isOutdoors: Boolean
+  get() = this == PlaceType.Outdoors || this == PlaceType.OutdoorPark
+
+/** Readable type shown to the model; no raw id or coordinate ever leaves the device. */
+val PlaceType.displayName: String
+  get() =
+    when (this) {
+      PlaceType.Gym -> "gym"
+      PlaceType.Home -> "home"
+      PlaceType.Outdoors -> "outdoors"
+      PlaceType.OutdoorPark -> "outdoor park"
+    }
+
 /** Optional coarse location of a place (F17). */
 @Serializable data class GeoPoint(val lat: Double, val lon: Double)
 

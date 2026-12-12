@@ -26,6 +26,7 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.catalog.LONG_RU_SUGGESTION
 import com.nullnumber1.aifit.features.catalog.R
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
 import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
@@ -76,6 +77,52 @@ class CatalogContentScreenshotTest {
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(mode, sampleCatalogContent(), name)
+    assertTextWithinBounds(compose)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianSuggestionLight() =
+    captureRussianSuggestion(ThemeMode.Light, "catalog_ru_suggestion_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianSuggestionDoubleFontLight() =
+    captureRussianSuggestion(ThemeMode.Light, "catalog_ru_suggestion_large_font_light")
+
+  private fun captureRussianSuggestion(mode: ThemeMode, name: String) {
+    val state =
+      sampleCatalogContent()
+        .copy(
+          suggestions =
+            listOf(
+              SuggestionUi(
+                "workout-1",
+                1,
+                0,
+                LONG_RU_SUGGESTION,
+                MovementPattern.Mobility,
+                listOf(Equipment.Bodyweight),
+                "Медленно и под контролем, без рывков и задержки в крайней точке.",
+              ),
+            ),
+        )
+    capture(mode, state, name)
+    assertTextWithinBounds(compose)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun filterSheetRussianLight() =
+    russianSheetCapture(ThemeMode.Light, "catalog_filter_sheet_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun filterSheetRussianDoubleFontLight() =
+    russianSheetCapture(ThemeMode.Light, "catalog_filter_sheet_ru_large_font_light")
+
+  private fun russianSheetCapture(mode: ThemeMode, name: String) {
+    sheetCapture(mode, name)
     assertTextWithinBounds(compose)
   }
 

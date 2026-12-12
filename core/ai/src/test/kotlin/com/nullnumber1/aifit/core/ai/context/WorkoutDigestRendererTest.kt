@@ -3,6 +3,8 @@ package com.nullnumber1.aifit.core.ai.context
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -42,8 +44,8 @@ class WorkoutDigestRendererTest {
     assertEquals("2026-12-05", json.text("date"))
     assertEquals("completed", json.text("status"))
     assertEquals("synthetic session", json.obj("plan").text("title"))
-    assertEquals(40, json.obj("checkin").get("minutes")!!.jsonPrimitive.int)
-    assertFalse(json.obj("checkin").containsKey("note"))
+    assertEquals(40, json.getValue("time_min").jsonPrimitive.int)
+    assertFalse("comment" in json)
     assertEquals(1, json.array("set_logs").size)
     assertEquals(0, json.array("metcon_results").size)
     assertEquals(listOf(1, 2, 3), json.array("completed_blocks").ints())
@@ -74,6 +76,54 @@ class WorkoutDigestRendererTest {
         .jsonObject
 
     assertFalse(json.containsKey("duration_min"))
+  }
+
+  @Test
+  fun `digest carries flattened session facts without model field names or raw ids`() {
+    val record =
+      record("w6", "2026-12-05T23:30:00Z")
+        .copy(
+          placeId = "home",
+          checkin =
+            Checkin(
+              40,
+              3,
+              listOf(BodyArea.Knees),
+              "synthetic note",
+              placeId = "home",
+              carried =
+                setOf(
+                  EquipmentRef.BuiltIn(Equipment.PullUpBar),
+                  EquipmentRef.Custom("portable_ring"),
+                  EquipmentRef.Custom("gone"),
+                ),
+            ),
+        )
+
+    val line =
+      WorkoutDigestRenderer.render(
+        record,
+        testZone,
+        mapOf("home" to "Home"),
+        mapOf("portable_ring" to "Portable rings"),
+      )
+    val json = Json.parseToJsonElement(line).jsonObject
+
+    assertEquals("Home", json.text("place"))
+    listOf("checkin", "place_id", "minutes", "sore_areas", "note", "carried").forEach { key ->
+      assertFalse(key in json, "$key key reached the digest: $line")
+    }
+    listOf("home", "portable_ring", "gone").forEach { id ->
+      assertFalse("\"$id\"" in line, "$id reached the digest: $line")
+    }
+    assertEquals(40, json.getValue("time_min").jsonPrimitive.int)
+    assertEquals(3, json.getValue("energy").jsonPrimitive.int)
+    assertEquals(listOf("knees"), json.array("sore").map { it.jsonPrimitive.content })
+    assertEquals("synthetic note", json.text("comment"))
+    assertEquals(
+      listOf("Portable rings", "Pull Up Bar"),
+      json.array("brought").map { it.jsonPrimitive.content },
+    )
   }
 
   @Test

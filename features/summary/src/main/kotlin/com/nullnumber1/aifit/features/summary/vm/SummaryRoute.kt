@@ -5,10 +5,14 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -32,6 +36,7 @@ import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import com.nullnumber1.aifit.features.summary.SummaryScreen
@@ -104,7 +109,9 @@ fun SummaryRoute(
       if (ready.saveError) {
         LaunchedEffect(Unit) { snackbarHostState.showSnackbar(message = saveErrorText) }
       }
-      Box(modifier = modifier.fillMaxSize()) {
+      // The host is a sibling below the screen: a snackbar takes its own height and lifts the
+      // Save button instead of covering it. Empty hosts measure to zero and keep the old layout.
+      Column(modifier = modifier.fillMaxSize()) {
         SummaryScreen(
           state =
             ready.summary.copy(
@@ -131,13 +138,29 @@ fun SummaryRoute(
           onSave = { viewModel.onEvent(Event.Save) },
           dictationButton = ready.dictationButton,
           modelDownloadMb = ready.modelDownloadMb,
-          modifier = Modifier.fillMaxSize(),
+          modifier =
+            Modifier.weight(1f)
+              .fillMaxWidth()
+              .then(
+                if (snackbarHostState.currentSnackbarData != null) {
+                  Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+                } else {
+                  Modifier
+                },
+              ),
         )
         SnackbarHost(
           hostState = snackbarHostState,
           modifier =
-            Modifier.align(Alignment.BottomCenter)
-              .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+            Modifier.fillMaxWidth()
+              .then(
+                if (snackbarHostState.currentSnackbarData != null) {
+                  Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    .padding(top = AppTheme.spacing.xs)
+                } else {
+                  Modifier
+                },
+              ),
         )
       }
       if (ready.modelDownloadDialog) {

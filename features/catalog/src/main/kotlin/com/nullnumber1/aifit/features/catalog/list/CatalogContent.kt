@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -294,12 +293,11 @@ private fun SuggestionIsland(
       }
       suggestions.forEach { suggestion ->
         val confirmingLabel = stringResource(R.string.catalog_confirming)
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+        // The action has its own line: at double font a trailing button squeezed the title into
+        // mid-word breaks. Both the text and the action use the full island width.
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
           Column(
-            Modifier.weight(1f),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
           ) {
             Text(suggestion.name, style = MaterialTheme.typography.titleMedium)
@@ -309,21 +307,23 @@ private fun SuggestionIsland(
             )
             Text(suggestion.description, style = MaterialTheme.typography.bodyMedium)
           }
-          if (suggestion.key() in confirming) {
-            LoadingIndicator(Modifier.semantics { contentDescription = confirmingLabel })
-          } else {
-            TextButton(
-              onClick = { onConfirm(suggestion) },
-              modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-              colors =
-                ButtonDefaults.textButtonColors(
-                  contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-              Text(
-                stringResource(R.string.catalog_add_to_catalog),
-                style = MaterialTheme.typography.labelLarge,
-              )
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (suggestion.key() in confirming) {
+              LoadingIndicator(Modifier.semantics { contentDescription = confirmingLabel })
+            } else {
+              TextButton(
+                onClick = { onConfirm(suggestion) },
+                modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+                colors =
+                  ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                  ),
+              ) {
+                Text(
+                  stringResource(R.string.catalog_add_to_catalog),
+                  style = MaterialTheme.typography.labelLarge,
+                )
+              }
             }
           }
         }
@@ -417,7 +417,7 @@ private fun EmptyBody(onClearFilters: () -> Unit) {
     )
     Button(
       onClick = onClearFilters,
-      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
       Icon(Icons.Default.Close, contentDescription = null)
@@ -455,7 +455,7 @@ private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     )
     Button(
       onClick = onRetry,
-      modifier = Modifier.fillMaxWidth().height(AppTheme.sizes.primaryAction),
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
       Icon(Icons.Default.Refresh, contentDescription = null)

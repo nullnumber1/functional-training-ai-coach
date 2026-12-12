@@ -297,6 +297,7 @@ private class JournalEnv(
       workouts,
       journal,
       JournalCatalogFake(),
+      FakeEquipmentPool(),
       ChatClientProvider { config ->
         configs += config
         client
@@ -580,6 +581,7 @@ class UpdateCoachJournalTest {
         workouts,
         journalStore,
         JournalCatalogFake(),
+        FakeEquipmentPool(),
         ChatClientProvider { client },
         journalClock,
         journalZone,

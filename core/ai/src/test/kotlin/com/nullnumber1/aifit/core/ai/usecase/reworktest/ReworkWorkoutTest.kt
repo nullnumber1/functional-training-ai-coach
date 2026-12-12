@@ -18,8 +18,9 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.FakeCatalog
-import com.nullnumber1.aifit.core.ai.usecase.FakeEquipment
+import com.nullnumber1.aifit.core.ai.usecase.FakeEquipmentPool
 import com.nullnumber1.aifit.core.ai.usecase.FakeJournal
+import com.nullnumber1.aifit.core.ai.usecase.FakePlaces
 import com.nullnumber1.aifit.core.ai.usecase.FakeProfile
 import com.nullnumber1.aifit.core.ai.usecase.FakeSettings
 import com.nullnumber1.aifit.core.ai.usecase.FakeWorkouts
@@ -33,9 +34,11 @@ import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.ai.usecase.ai
 import com.nullnumber1.aifit.core.ai.usecase.catalog
 import com.nullnumber1.aifit.core.ai.usecase.checkin
+import com.nullnumber1.aifit.core.ai.usecase.defaultPlaces
 import com.nullnumber1.aifit.core.ai.usecase.fixedClock
 import com.nullnumber1.aifit.core.ai.usecase.inventory
 import com.nullnumber1.aifit.core.ai.usecase.lockedBlocksError
+import com.nullnumber1.aifit.core.ai.usecase.placeWith
 import com.nullnumber1.aifit.core.ai.usecase.profile
 import com.nullnumber1.aifit.core.ai.usecase.sseChatClient
 import com.nullnumber1.aifit.core.ai.usecase.success
@@ -47,10 +50,13 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
@@ -147,6 +153,7 @@ private class Env(
   answers: List<AiResult<ChatCompletion>> = listOf(answer()),
   exercises: List<Exercise> = catalog,
   statuses: Map<Equipment, EquipmentStatus> = inventory,
+  places: FakePlaces = FakePlaces(listOf(placeWith(statuses))),
   /** What the repository returns once the model has been asked: a fact recorded meanwhile. */
   raced: WorkoutRecord? = record,
 ) {
@@ -162,7 +169,8 @@ private class Env(
     ReworkWorkout(
       FakeSettings(settings, key),
       FakeProfile(athlete),
-      FakeEquipment(statuses),
+      places,
+      FakeEquipmentPool(),
       FakeCatalog(exercises),
       workouts,
       FakeJournal(null),
@@ -574,7 +582,7 @@ class ReworkWorkoutTest {
       )
     assertEquals(2, messages.size)
     assertEquals(ChatRole.SYSTEM, messages[0].role)
-    assertEquals(SystemPrompts.generation(4), messages[0].content)
+    assertEquals(SystemPrompts.generation(5), messages[0].content)
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages[0].content)
     assertEquals(ChatRole.USER, messages[1].role)
     val user = messages[1].content
@@ -686,7 +694,8 @@ class ReworkWorkoutTest {
       ReworkWorkout(
         FakeSettings(ai, KEY),
         FakeProfile(profile),
-        FakeEquipment(inventory),
+        defaultPlaces,
+        FakeEquipmentPool(),
         FakeCatalog(catalog),
         FakeWorkouts(listOf(stored()), mutableListOf(), edits),
         FakeJournal(null),
@@ -719,5 +728,38 @@ class ReworkWorkoutTest {
     val sam = WorkoutReworker { _, _ -> ReworkOutcome.Reworked }
     val outcome = sam.rework(ID, "feedback") {}
     assertEquals(ReworkOutcome.Reworked, outcome)
+  }
+
+  @Test
+  fun `rework without a checkin keeps the place of the stored record`() = runTest {
+    val park =
+      Place(
+        "park",
+        "Riverside",
+        PlaceType.Outdoors,
+        mapOf<EquipmentRef, EquipmentStatus>(
+          EquipmentRef.BuiltIn(Equipment.RunningRoute) to EquipmentStatus.Available,
+          EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available,
+        ),
+      )
+    val record = stored(recordCheckin = null).copy(placeId = "park")
+    val env =
+      Env(
+        record = record,
+        places = FakePlaces(listOf(park)),
+        answers = listOf(answer(planJson(samplePlan("Reworked")))),
+      )
+
+    val outcome = env.reworker.rework(ID, "make it lighter")
+
+    assertEquals(ReworkOutcome.Reworked, outcome)
+    assertTrue("Name: Riverside" in env.userMessage(), env.userMessage())
+  }
+
+  @Test
+  fun `rework system message uses the current prompt version`() {
+    val messages = ReworkMessages.build(reworkContext, stored(), emptySet(), "feedback", TODAY)
+    assertEquals(5, PromptVersion.CURRENT)
+    assertEquals(SystemPrompts.generation(5), messages.first().content)
   }
 }
