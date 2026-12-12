@@ -95,13 +95,15 @@ fun ColumnScope.PlaceEditorBody(
     optionDescription = { stringResource(it.placeLabelRes()) },
     onSelect = onType,
   )
+  // Shared with Settings: the switch is a plain row, not an island row.
   SwitchRow(
     headline = stringResource(R.string.place_editor_weather),
     checked = draft.weatherMatters,
     onCheckedChange = onWeather,
   )
+  // The host supplies its own island for the location row; do not wrap it twice.
   if (locationRow != null) {
-    IslandGroup(title = null) { row("location") { locationRow() } }
+    locationRow()
   }
   IslandGroup(title = stringResource(R.string.place_editor_inventory)) {
     draft.inventory.forEach { (ref, status) ->
@@ -175,9 +177,9 @@ fun ColumnScope.EquipmentPickerBody(
   onPick: (EquipmentRef) -> Unit,
   onAddCustom: () -> Unit,
   onDone: () -> Unit,
+  modifier: Modifier = Modifier,
   markSuggestions: Boolean = true,
   showCustom: Boolean = true,
-  modifier: Modifier = Modifier,
 ) {
   OutlinedTextField(
     value = query,
