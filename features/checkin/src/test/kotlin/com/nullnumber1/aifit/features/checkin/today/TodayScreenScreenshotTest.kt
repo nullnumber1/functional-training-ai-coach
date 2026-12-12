@@ -3,9 +3,10 @@ package com.nullnumber1.aifit.features.checkin.today
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -36,6 +37,9 @@ import org.robolectric.annotation.Config
 class TodayScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  // The block row measures an unplaced copy of itself; only the placed nodes are on screen.
+  private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
   private val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
   private val originalScale = animatorDurationScale(resolver)
@@ -274,7 +278,10 @@ class TodayScreenScreenshotTest {
 
   private fun assertWithinScreen(text: String) {
     val bounds =
-      compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+      compose
+        .onNode(hasText(text) and placed, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
     val screen = compose.onRoot().fetchSemanticsNode().size
     assertTrue(
       "$text is clipped horizontally: $bounds",
@@ -352,7 +359,7 @@ class TodayScreenScreenshotTest {
             .resources
             .getQuantityString(CoreR.plurals.stat_unit_exercises, 3, 3),
         )
-    compose.onNodeWithContentDescription(chip, useUnmergedTree = true).performScrollTo()
+    compose.onNode(hasContentDescription(chip) and placed, useUnmergedTree = true).performScrollTo()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

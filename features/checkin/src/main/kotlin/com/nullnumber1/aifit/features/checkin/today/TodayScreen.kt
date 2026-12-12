@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,13 +35,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -77,7 +83,6 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import com.nullnumber1.aifit.features.checkin.generation.bodyRes
 import com.nullnumber1.aifit.features.checkin.generation.needsSettings
-import kotlin.math.roundToInt
 
 /**
  * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
@@ -409,76 +414,96 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
 }
 
 private enum class BlockRowSlot {
-  Icon,
-  Chip,
-  Text,
+  Probe,
+  Row,
 }
 
 internal object BlockRowTags {
   const val ROOT = "block-row"
-  const val TEXT = "block-row-text"
 }
 
 /**
- * Icon, name with format and a dose chip: the chip is trailing when the whole name fits beside it.
+ * The block row of `main` with the dose chip trailing, unless the widest word of the block name
+ * does not fit beside the chip: then the chip moves under the format line, at the text column's
+ * start. The decision measures the headline width the trailing row really offers, so it follows the
+ * screen width and font size without a fontScale threshold.
  */
 @Composable
 private fun BlockRow(block: BlockLine) {
   val name = stringResource(block.kind.labelRes())
-  val format = stringResource(block.format.labelRes())
   val nameStyle = MaterialTheme.typography.titleMedium
-  val formatStyle = MaterialTheme.typography.bodyMedium
   val measurer = rememberTextMeasurer()
-  SubcomposeLayout(
-    Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).testTag(BlockRowTags.ROOT),
-  ) { constraints ->
-    val inset = AppTheme.spacing.l.toPx().roundToInt()
-    val gap = AppTheme.spacing.m.toPx().roundToInt()
-    val innerGap = AppTheme.spacing.xs.toPx().roundToInt()
-    val contentWidth = (constraints.maxWidth - 2 * inset).coerceAtLeast(0)
-
-    val icon =
-      subcompose(BlockRowSlot.Icon) { BlockKindIcon(block.kind) }.single().measure(Constraints())
-    val chip =
-      subcompose(BlockRowSlot.Chip) { BlockDoseChip(block) }.single().measure(Constraints())
-    val nameWidth = measurer.measure(name, nameStyle).size.width
-    val formatWidth = measurer.measure(format, formatStyle).size.width
-
-    val besideIcon = contentWidth - icon.width - gap
-    val besideChip = besideIcon - chip.width - innerGap
-    val inline = maxOf(nameWidth, formatWidth) <= besideChip
-    val text =
-      subcompose(BlockRowSlot.Text) {
-          Column(Modifier.testTag(BlockRowTags.TEXT)) {
-            Text(text = name, style = MaterialTheme.typography.titleMedium)
-            Text(
-              text = format,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-        .single()
-        .measure(Constraints(maxWidth = (if (inline) besideChip else besideIcon).coerceAtLeast(0)))
-
-    val textX = inset + icon.width + gap
-    val stackedHeight = text.height + innerGap + chip.height
-    val height =
-      maxOf(
-        constraints.minHeight,
-        if (inline) maxOf(text.height, icon.height, chip.height)
-        else maxOf(stackedHeight, icon.height),
-      )
-    val textY = if (inline) (height - text.height) / 2 else (height - stackedHeight) / 2
-    layout(constraints.maxWidth, height) {
-      icon.place(inset, (height - icon.height) / 2)
-      text.place(textX, textY)
-      if (inline) {
-        chip.place(inset + contentWidth - chip.width, (height - chip.height) / 2)
-      } else {
-        chip.place(textX, textY + text.height + innerGap)
-      }
+  val widestWord =
+    remember(name, nameStyle, measurer) {
+      name
+        .split(' ')
+        .filter { it.isNotEmpty() }
+        .maxOfOrNull {
+          measurer.measure(it, nameStyle).size.width
+        } ?: 0
     }
+  SubcomposeLayout(Modifier.fillMaxWidth().testTag(BlockRowTags.ROOT)) { constraints ->
+    var headlineWidth = Constraints.Infinity
+    // Measured only, never placed: it reports the headline width beside the chip.
+    subcompose(BlockRowSlot.Probe) {
+        BlockIslandRow(
+          block = block,
+          inline = true,
+          modifier = Modifier.clearAndSetSemantics {},
+          headlineModifier =
+            Modifier.layout { measurable, headline ->
+              headlineWidth = headline.maxWidth
+              val placeable = measurable.measure(headline)
+              layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
+        )
+      }
+      .forEach { it.measure(constraints) }
+    val inline = widestWord <= headlineWidth
+    val row =
+      subcompose(BlockRowSlot.Row) { BlockIslandRow(block = block, inline = inline) }
+        .map { it.measure(constraints) }
+    val width = row.maxOfOrNull { it.width } ?: constraints.minWidth
+    val height = row.maxOfOrNull { it.height } ?: constraints.minHeight
+    layout(width, height) { row.forEach { it.place(0, 0) } }
+  }
+}
+
+/**
+ * The `IslandRow` of `main` (transparent `ListItem`, touch-target minimum) with the chip either
+ * trailing or under the format line. Content is centered vertically at every font size: the default
+ * alignment of `ListItem` moves to the top once the row grows, which would leave a trailing chip
+ * off center.
+ */
+@Composable
+private fun BlockIslandRow(
+  block: BlockLine,
+  inline: Boolean,
+  modifier: Modifier = Modifier,
+  headlineModifier: Modifier = Modifier,
+) {
+  ListItem(
+    leadingContent = { BlockKindIcon(block.kind) },
+    trailingContent = if (inline) ({ BlockDoseChip(block) }) else null,
+    supportingContent = {
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Text(
+          text = stringResource(block.format.labelRes()),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!inline) BlockDoseChip(block)
+      }
+    },
+    verticalAlignment = Alignment.CenterVertically,
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
+  ) {
+    Text(
+      text = stringResource(block.kind.labelRes()),
+      style = MaterialTheme.typography.titleMedium,
+      modifier = headlineModifier,
+    )
   }
 }
 

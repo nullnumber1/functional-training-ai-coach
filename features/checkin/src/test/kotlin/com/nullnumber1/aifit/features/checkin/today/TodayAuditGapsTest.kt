@@ -6,10 +6,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -128,14 +129,16 @@ class TodayAuditGapsTest {
       )
     // At larger font sizes the block row sits below the fold; bring it and its neighbour into view
     // so the whole row is inside the viewport and its bounds are not clipped.
-    compose.onNodeWithContentDescription(chip, useUnmergedTree = true).performScrollTo()
+    compose.onNode(hasContentDescription(chip) and placed, useUnmergedTree = true).performScrollTo()
     compose
-      .onNodeWithContentDescription(
-        context.getString(
-          CoreR.string.value_with_unit,
-          "2",
-          context.resources.getQuantityString(CoreR.plurals.stat_unit_exercises, 2, 2),
-        ),
+      .onNode(
+        hasContentDescription(
+          context.getString(
+            CoreR.string.value_with_unit,
+            "2",
+            context.resources.getQuantityString(CoreR.plurals.stat_unit_exercises, 2, 2),
+          ),
+        ) and placed,
         useUnmergedTree = true,
       )
       .performScrollTo()
@@ -145,47 +148,51 @@ class TodayAuditGapsTest {
         .fetchSemanticsNode()
         .boundsInRoot
     val title = text(name)
+    val format = text(label(BlockFormat.Flow.labelRes()))
     val dose = textByDescription(chip)
-    val column =
-      compose
-        .onAllNodesWithTag(BlockRowTags.TEXT, useUnmergedTree = true)[0]
-        .fetchSemanticsNode()
-        .boundsInRoot
     assertWordsWhole(name)
     assertGap(title.boundsInRoot, dose.boundsInRoot, "block name and dose chip")
-    assertChipPlacement(inline, row, column, title.boundsInRoot, dose.boundsInRoot, px(1.dp))
+    assertGap(format.boundsInRoot, dose.boundsInRoot, "block format and dose chip")
+    assertChipPlacement(
+      inline,
+      row,
+      title.boundsInRoot,
+      format.boundsInRoot,
+      dose.boundsInRoot,
+      px(1.dp),
+    )
   }
 
   private fun assertChipPlacement(
     inline: Boolean,
     row: Rect,
-    column: Rect,
     title: Rect,
+    format: Rect,
     dose: Rect,
     tolerance: Float,
   ) {
-    // The text column keeps its place beside the icon in both layouts.
-    val textLeft =
-      row.left + px(AppTheme.spacing.l) + px(AppTheme.sizes.shapedIcon) + px(AppTheme.spacing.m)
+    // The text column starts after the leading icon in both layouts, never under it.
+    val iconEnd = row.left + px(AppTheme.spacing.l) + px(AppTheme.sizes.shapedIcon)
+    assertTrue("text column starts under the icon: $title, $iconEnd", title.left > iconEnd)
     assertTrue(
-      "text column left ${title.left} differs from $textLeft",
-      abs(title.left - textLeft) <= tolerance,
+      "name and format do not share the text column: $title, $format",
+      abs(title.left - format.left) <= tolerance,
     )
     if (inline) {
       val rowEnd = row.right - px(AppTheme.spacing.l)
       assertTrue("chip is not trailing: $dose, $rowEnd", abs(dose.right - rowEnd) <= tolerance)
       assertTrue(
-        "chip is not vertically centered: $dose, $column",
-        abs(dose.center.y - column.center.y) <= tolerance,
+        "chip is not vertically centered: $dose, $row",
+        abs(dose.center.y - row.center.y) <= tolerance,
       )
     } else {
       assertTrue(
-        "wrapped chip does not start at the name: $dose, $title",
+        "wrapped chip does not start at the text column: $dose, $title",
         abs(dose.left - title.left) <= tolerance,
       )
       assertTrue(
-        "wrapped chip is not below the format line: $dose, $title",
-        dose.top >= title.bottom - tolerance,
+        "wrapped chip is not below the format line: $dose, $format",
+        dose.top >= format.bottom - tolerance,
       )
     }
   }
@@ -287,13 +294,17 @@ class TodayAuditGapsTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
+  // The block row measures an unplaced copy of itself; only the placed nodes are on screen.
+  private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
+
   private fun label(resId: Int): String = context.getString(resId)
 
   private fun quantity(id: Int, count: Int): String =
     context.resources.getQuantityString(id, count, count)
 
   private fun text(value: String): SemanticsNode {
-    val nodes = compose.onAllNodesWithText(value, useUnmergedTree = true).fetchSemanticsNodes()
+    val nodes =
+      compose.onAllNodes(hasText(value) and placed, useUnmergedTree = true).fetchSemanticsNodes()
     val node = nodes.maxByOrNull { it.boundsInRoot.height }!!
     assertTrue(
       "text '$value' is outside the viewport: ${nodes.map { it.boundsInRoot }}",
@@ -304,13 +315,16 @@ class TodayAuditGapsTest {
 
   private fun textByDescription(value: String): SemanticsNode {
     val node =
-      compose.onNodeWithContentDescription(value, useUnmergedTree = true).fetchSemanticsNode()
+      compose
+        .onNode(hasContentDescription(value) and placed, useUnmergedTree = true)
+        .fetchSemanticsNode()
     assertTrue("chip '$value' is outside the viewport", node.boundsInRoot.height > 0f)
     return node
   }
 
   private fun layoutOf(value: String): TextLayoutResult {
-    val node = compose.onAllNodesWithText(value, useUnmergedTree = true)[0].fetchSemanticsNode()
+    val node =
+      compose.onAllNodes(hasText(value) and placed, useUnmergedTree = true)[0].fetchSemanticsNode()
     val results = mutableListOf<TextLayoutResult>()
     assertTrue(
       "no text layout for $value",
