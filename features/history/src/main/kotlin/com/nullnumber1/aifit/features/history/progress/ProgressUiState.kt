@@ -121,6 +121,35 @@ data class MetconProgressUi(
   val points: List<ChartPoint>,
 )
 
+/**
+ * Running section of the progress screen (F13). [distanceByWeek] holds whole kilometers because the
+ * weekly bar chart draws whole-number captions; [pace] holds seconds per kilometer per week.
+ */
+data class RunningProgressUi(
+  val distanceByWeek: List<ChartPoint>,
+  val pace: List<ChartPoint>,
+)
+
+/**
+ * Spoken and drawn pace label, e.g. "5 min 32 s per km". Seconds and minutes are separate units, so
+ * no punctuation is used as a separator (F13).
+ */
+internal fun RunningProgressUi.paceLabel(
+  secondsPerKm: Float,
+  minutesUnit: String,
+  secondsUnit: String,
+  perKmUnit: String,
+  valuePattern: String = DEFAULT_VALUE_PATTERN,
+): String {
+  val total = secondsPerKm.roundToInt().coerceAtLeast(0)
+  val minutes = total / SECONDS_PER_MINUTE
+  val seconds = total % SECONDS_PER_MINUTE
+  val minutesText = formatValueWithUnit(valuePattern, minutes.toString(), minutesUnit)
+  val secondsText = formatValueWithUnit(valuePattern, seconds.toString(), secondsUnit)
+  val duration = formatValueWithUnit(valuePattern, minutesText, secondsText)
+  return formatValueWithUnit(valuePattern, duration, perKmUnit)
+}
+
 /** Immutable state of the progress screen (F13); the host owns the data and the callbacks. */
 sealed interface ProgressUiState {
   data object Loading : ProgressUiState
@@ -138,5 +167,7 @@ sealed interface ProgressUiState {
     val exercises: List<ExerciseProgressUi>,
     val selectedExerciseId: String?,
     val metcons: List<MetconProgressUi>,
+    /** Null when there are no runs, so the whole section stays hidden. */
+    val running: RunningProgressUi? = null,
   ) : ProgressUiState
 }

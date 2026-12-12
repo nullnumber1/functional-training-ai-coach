@@ -85,6 +85,39 @@ class ProgressScreenSemanticsTest {
   }
 
   @Test
+  fun `running section charts distance and pace when runs exist`() {
+    setContent(runningProgress)
+
+    compose.onNodeWithText(label(R.string.progress_running)).assertExists()
+    chart(label(R.string.progress_running_distance))
+    chart(label(R.string.progress_running_pace))
+  }
+
+  @Test
+  fun `a run without time keeps the distance chart and hides the pace line`() {
+    setContent(runningProgress.copy(running = runningProgress.running?.copy(pace = emptyList())))
+
+    compose.onNodeWithText(label(R.string.progress_running)).assertExists()
+    chart(label(R.string.progress_running_distance))
+    compose
+      .onNodeWithContentDescription(label(R.string.progress_running_pace), substring = true)
+      .assertDoesNotExist()
+  }
+
+  @Test
+  fun `running section is hidden when there are no runs`() {
+    setContent(sampleProgress)
+
+    compose.onNodeWithText(label(R.string.progress_running)).assertDoesNotExist()
+    compose
+      .onNodeWithContentDescription(label(R.string.progress_running_distance), substring = true)
+      .assertDoesNotExist()
+    compose
+      .onNodeWithContentDescription(label(R.string.progress_running_pace), substring = true)
+      .assertDoesNotExist()
+  }
+
+  @Test
   fun `metcon format is a badge above the exercise names`() {
     setContent(sampleProgress)
 

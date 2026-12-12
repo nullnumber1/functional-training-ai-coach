@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import java.time.LocalDate
 import java.time.ZoneId
@@ -190,6 +191,8 @@ class HistorySummaryCalculatorTest {
     assertEquals(emptyList<MetconHistory>(), summary.metcons)
     assertEquals(12, summary.attendance.size)
     assertTrue(summary.attendance.all { it.count == 0 })
+    assertEquals(12, summary.running.size)
+    assertTrue(summary.running.all { it.distanceKm == 0.0 && it.runs.isEmpty() })
     assertEquals(MovementPattern.entries, summary.patterns.map { it.pattern })
     assertTrue(summary.patterns.all { it.lastDate == null && it.daysSince == null })
   }
@@ -233,4 +236,101 @@ class HistorySummaryCalculatorTest {
       summary.attendance.filter { it.count > 0 },
     )
   }
+
+  @Test
+  fun `running distance is summed per completion week from completed run sessions`() {
+    val runPlan = planOf(exerciseItem("outdoor_run"))
+    fun run(id: String, at: String, distanceM: Double, timeSec: Int) =
+      completedRecord(
+        id,
+        at,
+        runPlan,
+        listOf(SetLog(0, 0, 0, null, null, timeSec, true, distanceM)),
+      )
+    val mixedPlan =
+      planOfBlocks(
+        Block(
+          BlockKind.Strength,
+          BlockFormat.Sets,
+          timer(),
+          listOf(exerciseItem("outdoor_run")),
+          null,
+        ),
+        Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(exerciseItem("squat")), null),
+      )
+
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          run("r1", "2026-11-30T10:00:00Z", 8_000.0, 2_400),
+          run("r2", "2026-12-07T08:00:00Z", 5_000.0, 1_500),
+          run("r3", "2026-12-08T08:00:00Z", 7_400.0, 2_220),
+          // A run inside a larger plan is not a run session, whatever its log says.
+          completedRecord(
+            "mixed",
+            "2026-12-09T08:00:00Z",
+            mixedPlan,
+            listOf(SetLog(0, 0, 0, null, null, 900, true, 9_000.0)),
+          ),
+          unfinishedRecord(WorkoutStatus.Generated, "later", runPlan),
+        ),
+        emptyMap(),
+        utc,
+        today,
+      )
+
+    assertEquals(12, summary.running.size)
+    assertEquals(today, summary.running.last().weekStart)
+    assertEquals(
+      listOf(
+        WeeklyRunning(
+          LocalDate.parse("2026-11-30"),
+          8.0,
+          listOf(RunEntry(LocalDate.parse("2026-11-30"), 8_000.0, 2_400)),
+        ),
+        WeeklyRunning(
+          today,
+          12.4,
+          listOf(
+            RunEntry(today, 5_000.0, 1_500),
+            RunEntry(LocalDate.parse("2026-12-08"), 7_400.0, 2_220),
+          ),
+        ),
+      ),
+      summary.running.filter { it.runs.isNotEmpty() },
+    )
+    assertEquals(300.0, summary.running.first { it.runs.isNotEmpty() }.paceSecPerKm!!, 0.0001)
+    assertEquals(300.0, summary.running.last().paceSecPerKm!!, 0.0001)
+  }
+
+  @Test
+  fun `running weeks use the requested zone and a run without time has no pace`() {
+    val runPlan = planOf(exerciseItem("treadmill_run"))
+    val noTime = SetLog(0, 0, 0, null, null, null, true, 3_000.0)
+    val noDistance = SetLog(0, 0, 0, null, null, 1_200, true)
+
+    val summary =
+      HistorySummaryCalculator.calculate(
+        listOf(
+          completedRecord("timed", "2026-12-06T23:30:00Z", runPlan, listOf(runLog(5_000.0, 1_500))),
+          completedRecord("distance", "2026-12-07T09:00:00Z", runPlan, listOf(noTime)),
+          completedRecord("clock", "2026-12-07T10:00:00Z", runPlan, listOf(noDistance)),
+        ),
+        emptyMap(),
+        ZoneId.of("Europe/Moscow"),
+        today,
+      )
+
+    val week = summary.running.last()
+    assertEquals(today, week.weekStart)
+    assertEquals(8.0, week.distanceKm, 0.0001)
+    assertEquals(2, week.runs.size)
+    assertEquals(300.0, week.runs[0].paceSecPerKm!!, 0.0001)
+    assertNull(week.runs[1].paceSecPerKm)
+    // A run without a time contributes distance, but must not dilute the week's pace.
+    assertEquals(300.0, week.paceSecPerKm!!, 0.0001)
+  }
 }
+
+private fun runLog(distanceM: Double, timeSec: Int) =
+  SetLog(0, 0, 0, null, null, timeSec, true, distanceM)
