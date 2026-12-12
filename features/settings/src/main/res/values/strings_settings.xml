@@ -39,7 +39,15 @@
   <string name="settings_place_type_outdoor_park">Outdoor park</string>
   <string name="settings_weather_matters">Weather matters</string>
   <string name="settings_place_location">Location</string>
-  <string name="settings_place_location_later">Location can be edited on a separate screen</string>
+  <string name="settings_location_use_current">Use my current location</string>
+  <string name="settings_location_search">Search city or address</string>
+  <string name="settings_location_set">Location set</string>
+  <string name="settings_location_clear">Clear location</string>
+  <string name="settings_location_not_found">No places found</string>
+  <string name="settings_location_error">Search failed. Try again</string>
+  <string name="settings_location_denied">Location access is off. The saved location stays unchanged</string>
+  <string name="settings_location_unavailable">No current location. The saved location stays unchanged</string>
+  <string name="settings_location_retry">Retry search</string>
   <string name="settings_inventory">Inventory</string>
   <string name="settings_add_equipment">Add equipment</string>
   <string name="settings_remove_equipment">Remove %1$s</string>

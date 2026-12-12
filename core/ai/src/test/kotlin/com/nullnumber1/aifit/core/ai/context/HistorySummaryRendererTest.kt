@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
 import com.nullnumber1.aifit.core.model.history.summary.PatternRecency
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
+import com.nullnumber1.aifit.core.model.history.summary.WeeklyRunning
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -154,6 +155,26 @@ class HistorySummaryRendererTest {
 
     assertEquals("Attendance by place:", lines[3])
     assertEquals("2026-12-07: Gym 2, no place 1", lines[4])
+  }
+
+  @Test
+  fun `running distance renders this week and last week with one decimal`() {
+    val summary =
+      emptySummary()
+        .copy(
+          running =
+            listOf(
+              WeeklyRunning(LocalDate.of(2026, 11, 23), 21.26, emptyList()),
+              WeeklyRunning(LocalDate.of(2026, 11, 30), 8.0, emptyList()),
+              WeeklyRunning(LocalDate.of(2026, 12, 7), 12.4, emptyList()),
+            ),
+        )
+
+    val lines = HistorySummaryRenderer.render(summary).lines()
+
+    assertEquals("Running: 12.4 km this week, 8.0 km last week", lines.last())
+    assertFalse(HistorySummaryRenderer.render(summary).contains("21.26"))
+    assertFalse(HistorySummaryRenderer.render(emptySummary()).contains("Running:"))
   }
 
   @Test

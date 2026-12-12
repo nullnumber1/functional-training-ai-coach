@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
@@ -31,16 +33,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.RollingText
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import com.nullnumber1.aifit.features.workout.edit.rememberValueSlotWidth
 import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
-
-/** Widest load the stepper is expected to show, including the decimal part. */
-private const val WIDEST_VALUE = "888.8"
 
 /** Long-press sheet for one set: two steppers and a save action. */
 @Composable
@@ -79,6 +78,7 @@ internal fun SetEditSheetContent(
         slotWidth + AppTheme.sizes.touchTarget * 2 + widestLabel + AppTheme.spacing.s
     Column(
       Modifier.fillMaxWidth()
+        .verticalScroll(rememberScrollState())
         .padding(
           horizontal = if (compact) AppTheme.spacing.xs else AppTheme.spacing.l,
           vertical = AppTheme.spacing.m,
@@ -107,19 +107,6 @@ internal fun SetEditSheetContent(
         Text(stringResource(R.string.log_save))
       }
     }
-  }
-}
-
-/** Slot width follows the font scale, so neither a long value nor a step can move the buttons. */
-@Composable
-private fun rememberValueSlotWidth(): Dp {
-  val density = LocalDensity.current
-  val textMeasurer = rememberTextMeasurer()
-  return with(density) {
-    maxOf(
-      textMeasurer.measure(WIDEST_VALUE, AppTheme.numerals.metric).size.width.toDp(),
-      AppTheme.sizes.touchTarget * 2,
-    )
   }
 }
 

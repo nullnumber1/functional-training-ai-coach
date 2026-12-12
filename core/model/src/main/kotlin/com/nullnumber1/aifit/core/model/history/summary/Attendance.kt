@@ -81,4 +81,4 @@ fun WeeklyAttendance.placeBuckets(placeNames: Map<String, String>): List<Attenda
   return named + (if (none > 0) listOf(AttendanceBucket(null, none)) else emptyList())
 }
 
-private fun mondayOf(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
+internal fun mondayOf(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)

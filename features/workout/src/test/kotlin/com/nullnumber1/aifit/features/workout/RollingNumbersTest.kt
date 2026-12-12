@@ -27,6 +27,7 @@ import com.nullnumber1.aifit.features.workout.log.SetLogTable
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +80,32 @@ class RollingNumbersTest {
 
     compose.onAllNodesWithContentDescription("8 reps", useUnmergedTree = true).assertCountEquals(0)
     compose.onAllNodesWithContentDescription("9 reps", useUnmergedTree = true).assertCountEquals(1)
+    // Both digits are composed while the old one slides out; a plain Text would drop the old one.
+    compose.onAllNodesWithText("8", useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun `unit bearing stepper rolls its number while the unit wraps`() {
+    useScale(1f)
+    compose.mainClock.autoAdvance = false
+    var value by mutableStateOf("45 s")
+    compose.setContent { AppTheme { Stepper("Work", value, {}, {}) } }
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeByFrame()
+    compose.onMergedText("45 s").assertIsDisplayed()
+    // At the normal font size a short unit stays on the number's line, as a plain value does.
+    val number = compose.onNodeWithText("45", useUnmergedTree = true).fetchSemanticsNode()
+    val unit = compose.onNodeWithText("s", useUnmergedTree = true).fetchSemanticsNode()
+    assertTrue(unit.boundsInRoot.left >= number.boundsInRoot.right)
+    assertTrue(unit.boundsInRoot.top < number.boundsInRoot.bottom)
+
+    value = "46 s"
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeByFrame()
+
+    compose.onAllNodesWithText("5", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText("6", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText("s", useUnmergedTree = true).assertCountEquals(1)
   }
 
   @Test
@@ -92,6 +119,21 @@ class RollingNumbersTest {
 
     compose.onNodeWithText("42").assertIsDisplayed()
     compose.onAllNodesWithText("40", useUnmergedTree = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun `table dose chips are announced once by their spoken phrase`() {
+    useScale(0f)
+    compose.setContent {
+      AppTheme { SetLogTable(listOf(loggedRow(8)), onTap = {}, onLongPress = {}) }
+    }
+    compose.waitForIdle()
+
+    // The merged tree is what TalkBack reads: number and unit children must not be repeated.
+    compose.onAllNodesWithContentDescription("8 reps").assertCountEquals(1)
+    compose.onAllNodesWithText("8").assertCountEquals(0)
+    compose.onAllNodesWithText(" reps").assertCountEquals(0)
+    compose.onAllNodesWithText("5 reps").assertCountEquals(0)
   }
 
   @Test

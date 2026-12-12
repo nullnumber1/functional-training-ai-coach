@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -111,19 +112,24 @@ internal fun ItemEditSheetContent(
         Modifier.fillMaxWidth()
           .heightIn(min = AppTheme.sizes.touchTarget)
           .clickable(onClick = onPickExercise),
-      horizontalArrangement = Arrangement.SpaceBetween,
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Column {
+      Column(Modifier.weight(1f)) {
         Text(
           text = stringResource(R.string.workout_edit_exercise),
           style = MaterialTheme.typography.bodySmall,
         )
-        Text(text = state.exerciseName, style = MaterialTheme.typography.titleMedium)
+        Text(
+          text = state.exerciseName,
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.testTag("item_exercise_name"),
+        )
       }
       Icon(
         Icons.Filled.ArrowDropDown,
         contentDescription = stringResource(R.string.workout_edit_pick_exercise),
+        modifier = Modifier.testTag("item_exercise_icon"),
       )
     }
     if (EditField.Sets in fields) {

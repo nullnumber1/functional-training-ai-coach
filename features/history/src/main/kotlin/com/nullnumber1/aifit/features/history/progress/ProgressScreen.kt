@@ -155,6 +155,9 @@ private fun ProgressContent(
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
   ) {
     AttendanceIsland(state.attendance, state.attendanceByPlace, Modifier.entrance(0))
+    // Running shares the first stagger with attendance: both are overview charts, and keeping the
+    // later indices fixed preserves the entrance timing of the lift and metcon islands.
+    if (state.running != null) RunningIsland(state.running, Modifier.entrance(0))
     StrengthIsland(
       state.exercises,
       state.selectedExerciseId,
@@ -162,6 +165,69 @@ private fun ProgressContent(
       Modifier.entrance(1),
     )
     MetconsIsland(state.metcons, Modifier.entrance(2))
+  }
+}
+
+/** Running distance bars and pace line; the host omits the island when there are no runs. */
+@Composable
+private fun RunningIsland(state: RunningProgressUi, modifier: Modifier = Modifier) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(title = stringResource(R.string.progress_running))
+    IslandChart {
+      Column(
+        modifier = Modifier.padding(AppTheme.spacing.l),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Text(
+          text = stringResource(R.string.progress_running_distance),
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.semantics { heading() },
+        )
+        val kmUnit = stringResource(R.string.progress_running_km)
+        val pattern = stringResource(CoreR.string.value_with_unit)
+        val label: (Float) -> String = {
+          formatValueWithUnit(pattern, formatNumber(it.toDouble()), kmUnit)
+        }
+        WeeklyBarChart(
+          bars = state.distanceByWeek,
+          contentDescription =
+            spokenSummary(
+              stringResource(R.string.progress_running_distance),
+              state.distanceByWeek,
+              label,
+            ),
+          valueLabel = label,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
+    if (state.pace.isNotEmpty()) {
+      IslandChart {
+        Column(
+          modifier = Modifier.padding(AppTheme.spacing.l),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
+          Text(
+            text = stringResource(R.string.progress_running_pace),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+          )
+          val minutesUnit = stringResource(CoreR.string.dose_unit_minutes)
+          val secondsUnit = stringResource(CoreR.string.dose_unit_seconds)
+          val perKmUnit = stringResource(R.string.progress_running_per_km)
+          val label: (Float) -> String = {
+            state.paceLabel(it, minutesUnit, secondsUnit, perKmUnit)
+          }
+          LineChart(
+            points = state.pace,
+            contentDescription =
+              spokenSummary(stringResource(R.string.progress_running_pace), state.pace, label),
+            valueLabel = label,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    }
   }
 }
 
@@ -575,6 +641,25 @@ internal val sampleProgress =
       ),
   )
 
+/** Synthetic runs for previews, screenshot tests and semantics tests (F13). */
+internal val runningProgress =
+  sampleProgress.copy(
+    running =
+      RunningProgressUi(
+        distanceByWeek =
+          listOf(0f, 0f, 0f, 0f, 0f, 6f, 8f, 0f, 12f, 0f, 10f, 12f).mapIndexed { index, km ->
+            ChartPoint("${index + 1}", km)
+          },
+        pace =
+          listOf(
+            ChartPoint("Sep", 330f),
+            ChartPoint("Oct", 315f),
+            ChartPoint("Nov", 306f),
+            ChartPoint("Dec", 300f),
+          ),
+      ),
+  )
+
 /**
  * One lift logged once and no metcons: the trend hint and the empty-metcons caption are visible.
  */
@@ -667,6 +752,18 @@ private fun ProgressFullLightPreview() {
 @Composable
 private fun ProgressFullDarkPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(sampleProgress, {}, {}) }
+}
+
+@Preview(name = "Progress, running, light")
+@Composable
+private fun ProgressRunningLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressScreen(runningProgress, {}, {}) }
+}
+
+@Preview(name = "Progress, running, dark")
+@Composable
+private fun ProgressRunningDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(runningProgress, {}, {}) }
 }
 
 @Preview(name = "Progress, read error")

@@ -1,8 +1,9 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
+import com.nullnumber1.aifit.core.data.location.CurrentLocationSource
 import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
 import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
-import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -18,7 +19,6 @@ enum class SettingsSheet {
   Key,
   Budget,
   Seed,
-  Equipment,
   Place,
   EquipmentPicker,
   Palette,
@@ -52,9 +52,6 @@ sealed interface SettingsEvent {
 
   data class Frequency(val value: Int) : SettingsEvent
 
-  data class EquipmentStatusChanged(val item: Equipment, val status: EquipmentStatus) :
-    SettingsEvent
-
   /** Localized built-in names supplied by the host for whole-pool search. */
   data class EquipmentLabels(val labels: Map<EquipmentRef, String>) : SettingsEvent
 
@@ -75,11 +72,31 @@ sealed interface SettingsEvent {
 
   data object SavePlace : SettingsEvent
 
+  /** Opens the confirmation; only [DeletePlaceConfirm] writes to storage. */
   data object DeletePlace : SettingsEvent
+
+  data object DeletePlaceConfirm : SettingsEvent
+
+  /** Closes the confirmation without touching the place or its inventory. */
+  data object DeletePlaceDismiss : SettingsEvent
 
   data class PlaceItemStatus(val ref: EquipmentRef, val status: EquipmentStatus) : SettingsEvent
 
   data class PlaceItemRemoved(val ref: EquipmentRef) : SettingsEvent
+
+  /** The editor's tap; the Route owns the coarse permission request (F17). */
+  data object UseCurrentLocation : SettingsEvent
+
+  /** Dispatched by the Route after the permission check; the controller owns the request job. */
+  data class CurrentLocation(val source: CurrentLocationSource) : SettingsEvent
+
+  data object LocationPermissionDenied : SettingsEvent
+
+  data class LocationQuery(val value: String) : SettingsEvent
+
+  data class PickLocation(val match: GeocodingMatch) : SettingsEvent
+
+  data object ClearLocation : SettingsEvent
 
   data class OpenPicker(val target: PickerTarget) : SettingsEvent
 

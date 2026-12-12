@@ -137,7 +137,6 @@ private fun ScreenshotContent(
       {},
       {},
       {},
-      {},
       onMessageShown,
       Modifier.fillMaxSize(),
     )

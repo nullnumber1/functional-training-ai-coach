@@ -30,6 +30,12 @@
   <string name="progress_chart_summary">%1$s: lowest %2$s, highest %3$s, latest %4$s</string>
   <string name="progress_select_lift">Select an exercise to see its chart</string>
 
+  <string name="progress_running">Running</string>
+  <string name="progress_running_distance">Distance by week</string>
+  <string name="progress_running_pace">Running pace</string>
+  <string name="progress_running_km">km</string>
+  <string name="progress_running_per_km">per km</string>
+
   <string name="progress_metcons">Metcons</string>
   <string name="progress_metcon_description">Results for %1$s</string>
   <string name="progress_metcons_hint">Repeat a metcon to compare results</string>
