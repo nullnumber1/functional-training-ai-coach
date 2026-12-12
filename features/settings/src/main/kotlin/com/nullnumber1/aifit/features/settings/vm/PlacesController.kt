@@ -15,6 +15,9 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.model.roundedToTwoDecimals
+import com.nullnumber1.aifit.features.settings.map.MapCamera
+import com.nullnumber1.aifit.features.settings.map.MapDefaults
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +33,19 @@ import kotlinx.coroutines.launch
 
 private const val MIN_QUERY_LENGTH = 2
 private const val SEARCH_DEBOUNCE_MS = 400L
+private const val MAX_LATITUDE = 90.0
+private const val MAX_LONGITUDE = 180.0
+private const val LONGITUDE_SPAN = 360.0
+
+/** Keeps a manually entered or provider point inside the geographic range before rounding. */
+internal fun normalizeGeoPoint(value: GeoPoint): GeoPoint {
+  val lon =
+    if (value.lon in -MAX_LONGITUDE..MAX_LONGITUDE) value.lon
+    else
+      (((value.lon + MAX_LONGITUDE) % LONGITUDE_SPAN + LONGITUDE_SPAN) % LONGITUDE_SPAN) -
+        MAX_LONGITUDE
+  return GeoPoint(value.lat.coerceIn(-MAX_LATITUDE, MAX_LATITUDE), lon)
+}
 
 /** Used only when a host constructs the ViewModel without an injected geocoder. */
 internal object UnavailableGeocoder : GeocodingClient {
@@ -59,6 +75,8 @@ internal class PlacesController(
   val query = MutableStateFlow("")
   val locationQuery = MutableStateFlow("")
   val locationSearch = MutableStateFlow<LocationSearchUi>(LocationSearchUi.Idle)
+  /** First camera of the open map editor; null when no editor is open. */
+  val mapCamera = MutableStateFlow<MapCamera?>(null)
   private var searchJob: Job? = null
   private var locationJob: Job? = null
   private var searchGeneration = 0
@@ -151,6 +169,30 @@ internal class PlacesController(
         setLocation(null)
         true
       }
+      SettingsEvent.OpenMap -> {
+        openMap()
+        true
+      }
+      SettingsEvent.CloseMap -> {
+        mapCamera.value = null
+        showSheet(SettingsSheet.Place)
+        true
+      }
+      is SettingsEvent.MapCameraMoved -> {
+        if (mapCamera.value != null && mapCamera.value != event.camera) {
+          mapCamera.value = event.camera
+        }
+        true
+      }
+      is SettingsEvent.SetMapLocation -> {
+        cancelSearchWork()
+        cancelLocationWork()
+        locationSearch.value = LocationSearchUi.Idle
+        setLocation(event.point)
+        mapCamera.value = null
+        showSheet(SettingsSheet.Place)
+        true
+      }
       else -> false
     }
 
@@ -199,6 +241,7 @@ internal class PlacesController(
     target.value = null
     query.value = ""
     clearLocationSearch()
+    mapCamera.value = null
     deleteConfirmation.value = false
   }
 
@@ -339,7 +382,7 @@ internal class PlacesController(
   /** Both entry paths write the same rounded point; an empty location removes it. */
   private fun setLocation(value: GeoPoint?) {
     val current = draft.value ?: return
-    val updated = current.copy(location = value?.roundedToTwoDecimals())
+    val updated = current.copy(location = value?.let(::normalizeGeoPoint)?.roundedToTwoDecimals())
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
   }
@@ -347,6 +390,16 @@ internal class PlacesController(
   private fun pickLocation(match: GeocodingMatch) {
     setLocation(match.location)
     clearLocationSearch()
+  }
+
+  /** Opening the editor never asks for permission and never waits for a pending search or fix. */
+  private fun openMap() {
+    if (draft.value == null) return
+    cancelSearchWork()
+    cancelLocationWork()
+    locationSearch.value = LocationSearchUi.Idle
+    mapCamera.value = MapDefaults.camera(draft.value?.location, Locale.getDefault())
+    showSheet(SettingsSheet.Map)
   }
 
   /** A missed fix never overwrites a stored point; the editor shows the explanation instead. */

@@ -52,6 +52,12 @@
   <string name="settings_location_denied">Доступ к местоположению выключен. Сохранённое местоположение остаётся без изменений</string>
   <string name="settings_location_unavailable">Текущее местоположение недоступно. Сохранённое местоположение остаётся без изменений</string>
   <string name="settings_location_retry">Повторить поиск</string>
+  <string name="settings_location_pick_map">Выбрать на карте</string>
+  <string name="settings_map_set">Задать местоположение</string>
+  <string name="settings_map_cancel">Отмена</string>
+  <string name="settings_map_pin">Метка на карте</string>
+  <string name="settings_map_error">Не удалось загрузить карту</string>
+  <string name="settings_map_retry">Повторить</string>
   <string name="settings_inventory">Оборудование места</string>
   <string name="settings_add_equipment">Добавить оборудование</string>
   <string name="settings_remove_equipment">Удалить %1$s</string>
