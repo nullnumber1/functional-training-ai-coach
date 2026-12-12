@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -101,6 +102,8 @@ class SourcesSheetTest {
   @Test
   fun light() {
     setSheet()
+    compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/sources_sheet_light.png")
   }
 
@@ -111,6 +114,40 @@ class SourcesSheetTest {
         Surface { SourcesSheet(SourcesUiState.Ready(sources()), {}, {}) }
       }
     }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/sources_sheet_dark.png")
   }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun russianLight() = captureRussian("sources_sheet_ru_light")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLargeFontLight() = captureRussian("sources_sheet_ru_large_font_light")
+
+  private fun captureRussian(name: String) {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SourcesSheetContent(
+            SourcesUiState.Ready(listOf(longRussianSource())),
+            onOpen = {},
+            onRetry = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun longRussianSource() =
+    Source(
+      title = "Правила функционального мультифитнеса и базовые нормативы 2019 года",
+      url = "https://example.invalid/ru/fm-2019-rules-and-standards",
+      license = "Официальный документ, версия 2019 года",
+    )
 }

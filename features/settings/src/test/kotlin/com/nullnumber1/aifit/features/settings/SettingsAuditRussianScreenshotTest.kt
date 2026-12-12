@@ -16,6 +16,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
 import com.nullnumber1.aifit.features.settings.sheet.PaletteSheetContent
@@ -54,6 +55,7 @@ class SettingsAuditRussianScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.assertNoMidWordLineBreaks()
     compose
       .onRoot()
@@ -87,6 +89,7 @@ class SettingsAuditRussianScreenshotTest {
     surfaces().forEach { (name, content) ->
       screen = content
       compose.waitForIdle()
+      compose.assertScreenLayout()
       if (scale == 2f) compose.assertNoMidWordLineBreaks()
       compose
         .onRoot()

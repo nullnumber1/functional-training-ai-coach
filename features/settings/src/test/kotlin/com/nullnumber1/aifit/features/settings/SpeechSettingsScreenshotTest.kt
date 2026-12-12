@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -37,6 +38,7 @@ class SpeechSettingsScreenshotTest {
     state = SpeechModelUi.Downloading(45_000_000L, archive)
     compose.setContent { AppTheme { Section() } }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_speech_downloading_font_2.png")
   }
@@ -59,8 +61,27 @@ class SpeechSettingsScreenshotTest {
       state = ui
       confirm = index == cases.lastIndex
       compose.waitForIdle()
+      compose.assertScreenLayout()
       compose.onRoot().captureRoboImage("src/test/screenshots/settings_speech_${name}_$suffix.png")
     }
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun russianLight() = captureRussian("settings_speech_ru_light")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLargeFontLight() = captureRussian("settings_speech_ru_large_font_light")
+
+  private fun captureRussian(name: String) {
+    val archive = SpeechModel.GigaAmV4.totalBytes
+    state = SpeechModelUi.Downloading(45_000_000L, archive)
+    confirm = false
+    compose.setContent { AppTheme { Section() } }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
   @Composable
