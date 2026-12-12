@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.progress
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.label.DEFAULT_VALUE_PATTERN
+import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import kotlin.math.roundToInt
@@ -122,13 +123,24 @@ data class MetconProgressUi(
 )
 
 /**
- * Running section of the progress screen (F13). [distanceByWeek] holds whole kilometers because the
- * weekly bar chart draws whole-number captions; [pace] holds seconds per kilometer per week.
+ * Running section of the progress screen (F13). [distanceByWeek] holds kilometers with one decimal,
+ * matching the layer-2 summary; [pace] holds seconds per kilometer per week.
  */
 data class RunningProgressUi(
   val distanceByWeek: List<ChartPoint>,
   val pace: List<ChartPoint>,
 )
+
+/**
+ * Spoken and drawn weekly distance, e.g. "12.4 km" or "0.4 km" (F13). The number goes through the
+ * shared formatter, so a Float never leaks its binary tail and the value matches layer 2.
+ */
+internal fun distanceLabel(
+  kilometers: Float,
+  kmUnit: String,
+  valuePattern: String = DEFAULT_VALUE_PATTERN,
+): String =
+  formatValueWithUnit(valuePattern, formatNumber(kilometers.toString().toDouble()), kmUnit)
 
 /**
  * Spoken and drawn pace label, e.g. "5 min 32 s per km". Seconds and minutes are separate units, so
