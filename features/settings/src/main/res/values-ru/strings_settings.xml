@@ -49,7 +49,7 @@
   <string name="settings_location_clear">Очистить местоположение</string>
   <string name="settings_location_not_found">Ничего не найдено</string>
   <string name="settings_location_error">Поиск не удался. Повторить ещё раз</string>
-  <string name="settings_location_denied">Доступ к местоположению выключен. Поле остаётся пустым</string>
+  <string name="settings_location_denied">Доступ к местоположению выключен. Сохранённое местоположение остаётся без изменений</string>
   <string name="settings_location_unavailable">Текущее местоположение недоступно. Сохранённое местоположение остаётся без изменений</string>
   <string name="settings_location_retry">Повторить поиск</string>
   <string name="settings_inventory">Оборудование места</string>

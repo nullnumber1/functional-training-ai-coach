@@ -54,6 +54,7 @@ import com.nullnumber1.aifit.features.settings.sheet.setting
 import com.nullnumber1.aifit.features.settings.toAppLocaleUi
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.toJavaInstant
@@ -199,6 +200,10 @@ class SettingsViewModel(
       showSheet = { sheet -> local.update { it.copy(sheet = sheet) } },
       geocoder = geocoder ?: UnavailableGeocoder,
       scope = viewModelScope,
+      language = {
+        val resolved = appLocales.resolvedLocales.value.firstOrNull() ?: Locale.getDefault()
+        if (resolved.language.lowercase(Locale.ROOT) == "ru") "ru" else "en"
+      },
     )
 
   private fun currentContent(): SettingsUiState =

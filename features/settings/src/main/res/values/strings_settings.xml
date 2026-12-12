@@ -45,7 +45,7 @@
   <string name="settings_location_clear">Clear location</string>
   <string name="settings_location_not_found">No places found</string>
   <string name="settings_location_error">Search failed. Try again</string>
-  <string name="settings_location_denied">Location access is off. The field stays empty</string>
+  <string name="settings_location_denied">Location access is off. The saved location stays unchanged</string>
   <string name="settings_location_unavailable">No current location. The saved location stays unchanged</string>
   <string name="settings_location_retry">Retry search</string>
   <string name="settings_inventory">Inventory</string>

@@ -15,12 +15,13 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.model.roundedToTwoDecimals
-import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -48,6 +49,8 @@ internal class PlacesController(
   private val showSheet: (SettingsSheet?) -> Unit,
   private val geocoder: GeocodingClient,
   private val scope: CoroutineScope,
+  /** Effective UI language tag, including the system locale when no app locale is selected. */
+  private val language: () -> String,
 ) {
   val draft = MutableStateFlow<PlaceDraft?>(null)
   val target = MutableStateFlow<PickerTarget?>(null)
@@ -56,6 +59,8 @@ internal class PlacesController(
   val locationSearch = MutableStateFlow<LocationSearchUi>(LocationSearchUi.Idle)
   private var searchJob: Job? = null
   private var locationJob: Job? = null
+  private var searchGeneration = 0
+  private var locationGeneration = 0
   private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
 
   /** The host resolves built-in labels with its resources; search must use those exact strings. */
@@ -178,6 +183,7 @@ internal class PlacesController(
   private fun clearLocationSearch() {
     searchJob?.cancel()
     searchJob = null
+    searchGeneration++
     cancelLocationWork()
     locationQuery.value = ""
     locationSearch.value = LocationSearchUi.Idle
@@ -186,6 +192,7 @@ internal class PlacesController(
   private fun cancelLocationWork() {
     locationJob?.cancel()
     locationJob = null
+    locationGeneration++
   }
 
   private fun addPlace() {
@@ -304,6 +311,8 @@ internal class PlacesController(
   private fun requestCurrentLocation(source: CurrentLocationSource) {
     cancelLocationWork()
     searchJob?.cancel()
+    val generation = locationGeneration
+    val draftId = draft.value?.id ?: return
     locationJob = scope.launch {
       val point =
         try {
@@ -319,6 +328,9 @@ internal class PlacesController(
           @Suppress("TooGenericExceptionCaught") _: Exception,) {
           null
         }
+      // Cancellation is cooperative: a late fix must not land in a different draft.
+      currentCoroutineContext().ensureActive()
+      if (generation != locationGeneration || draft.value?.id != draftId) return@launch
       if (point == null) {
         locationSearch.value = LocationSearchUi.Unavailable
       } else {
@@ -332,6 +344,9 @@ internal class PlacesController(
   private fun search(value: String) {
     cancelLocationWork()
     searchJob?.cancel()
+    searchGeneration++
+    val generation = searchGeneration
+    val draftId = draft.value?.id ?: return
     val query = value.limitFreeText()
     locationQuery.value = query
     val trimmed = query.trim()
@@ -341,7 +356,7 @@ internal class PlacesController(
       return
     }
     locationSearch.value = LocationSearchUi.Loading
-    val language = if (content().appLocale == AppLocaleUi.Russian) "ru" else "en"
+    val language = language()
     searchJob = scope.launch {
       val outcome =
         try {
@@ -353,6 +368,8 @@ internal class PlacesController(
           @Suppress("TooGenericExceptionCaught") _: Exception,) {
           GeocodingOutcome.Failed
         }
+      currentCoroutineContext().ensureActive()
+      if (generation != searchGeneration || draft.value?.id != draftId) return@launch
       locationSearch.value =
         when (outcome) {
           is GeocodingOutcome.Found -> LocationSearchUi.Results(outcome.matches)

@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,6 +148,71 @@ class SettingsLocationViewModelTest {
     }
 
   @Test
+  fun `the geocoder follows the system locale when no app locale is selected`() =
+    runTest(dispatcher) {
+      val locales = FakeLocaleSource(listOf(Locale.forLanguageTag("ru")))
+      val geocoder = FakeGeocoder()
+      val vm = viewModel(geocoder = geocoder, appLocales = locales)
+      advanceUntilIdle()
+      assertEquals(AppLocaleUi.System, (vm.state.value as Ready).content.appLocale)
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.LocationQuery("Берлин"))
+      advanceUntilIdle()
+
+      assertEquals(listOf("Берлин" to "ru"), geocoder.queries)
+    }
+
+  @Test
+  fun `a late search response cannot write into a newly opened place`() =
+    runTest(dispatcher) {
+      val first = Place("first", "First", PlaceType.Gym)
+      val second = Place("second", "Second", PlaceType.Home)
+      val places = FakePlaces(listOf(first, second))
+      val gate = CompletableDeferred<Unit>()
+      val geocoder = FakeGeocoder().apply { this.gate = gate }
+      val vm = viewModel(places = places, geocoder = geocoder)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("first"))
+      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.OpenPlace("second"))
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      assertNull(places.get("first")!!.location)
+      assertNull(places.get("second")!!.location)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
+  fun `a late fix cannot write into a newly opened place`() =
+    runTest(dispatcher) {
+      val first = Place("first", "First", PlaceType.Gym)
+      val second = Place("second", "Second", PlaceType.Home)
+      val places = FakePlaces(listOf(first, second))
+      val gate = CompletableDeferred<Unit>()
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("first"))
+      vm.onEvent(
+        SettingsEvent.CurrentLocation(
+          FakeCurrentLocation(GeoPoint(52.52, 13.41), gate),
+        ),
+      )
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.OpenPlace("second"))
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      assertNull(places.get("first")!!.location)
+      assertNull(places.get("second")!!.location)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
   fun `the current location is rounded before it reaches the draft`() =
     runTest(dispatcher) {
       val vm = viewModel()
@@ -204,11 +270,13 @@ class SettingsLocationViewModelTest {
     )
   }
 
-  private class FakeLocaleSource : AppLocaleSource {
+  private class FakeLocaleSource(private val system: List<Locale> = emptyList()) : AppLocaleSource {
     override val appLocales = MutableStateFlow<List<Locale>>(emptyList())
+    override val resolvedLocales = MutableStateFlow(system)
 
     override fun setAppLocales(locales: List<Locale>) {
       appLocales.value = locales
+      resolvedLocales.value = locales.ifEmpty { system }
     }
   }
 }
