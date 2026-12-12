@@ -18,4 +18,9 @@
   <string name="place_editor_add_custom">Добавить %1$s как пользовательский элемент</string>
   <string name="place_editor_added">Добавлено</string>
   <string name="place_editor_done">Готово</string>
+
+  <string name="geo_hemisphere_north">С</string>
+  <string name="geo_hemisphere_south">Ю</string>
+  <string name="geo_hemisphere_east">В</string>
+  <string name="geo_hemisphere_west">З</string>
 </resources>

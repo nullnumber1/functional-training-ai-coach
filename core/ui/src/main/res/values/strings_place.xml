@@ -19,4 +19,10 @@
   <string name="place_editor_add_custom">Add %1$s as custom item</string>
   <string name="place_editor_added">Added</string>
   <string name="place_editor_done">Done</string>
+
+  <!-- Hemisphere letters of a coordinate caption; assembled in core/ui/label. -->
+  <string name="geo_hemisphere_north">N</string>
+  <string name="geo_hemisphere_south">S</string>
+  <string name="geo_hemisphere_east">E</string>
+  <string name="geo_hemisphere_west">W</string>
 </resources>

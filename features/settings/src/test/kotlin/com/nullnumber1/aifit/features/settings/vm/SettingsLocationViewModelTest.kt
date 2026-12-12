@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingOutcome
 import com.nullnumber1.aifit.core.data.settings.AppLocaleSource
 import com.nullnumber1.aifit.core.model.GeoPoint
@@ -16,6 +17,8 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,6 +30,7 @@ import org.junit.After
 import org.junit.Before
 
 /** F17: location entry, search, rounding, clearing and the denial and error states. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsLocationViewModelTest {
   private val dispatcher = StandardTestDispatcher()
 
@@ -244,9 +248,105 @@ class SettingsLocationViewModelTest {
       )
     }
 
+  @Test
+  fun `quick consecutive queries send only the last one after the pause`() =
+    runTest(dispatcher) {
+      val geocoder = FakeGeocoder()
+      val vm = viewModel(geocoder = geocoder)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.LocationQuery("Ber"))
+      // The debounce is 400 ms: nothing is sent while the user is still typing.
+      dispatcher.scheduler.advanceTimeBy(399)
+      assertEquals(emptyList(), geocoder.queries)
+
+      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      dispatcher.scheduler.advanceTimeBy(399)
+      assertEquals(emptyList(), geocoder.queries)
+
+      dispatcher.scheduler.advanceTimeBy(401)
+      assertEquals(listOf("Berlin" to "en"), geocoder.queries)
+    }
+
+  @Test
+  fun `submitting a search sends at virtual zero without waiting for the debounce`() =
+    runTest(dispatcher) {
+      val geocoder = FakeGeocoder()
+      val vm = viewModel(geocoder = geocoder)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      dispatcher.scheduler.runCurrent()
+      assertEquals(emptyList(), geocoder.queries)
+      assertEquals(0, dispatcher.scheduler.currentTime)
+
+      vm.onEvent(SettingsEvent.SubmitLocationSearch)
+      dispatcher.scheduler.runCurrent()
+      assertEquals(listOf("Berlin" to "en"), geocoder.queries)
+      assertEquals(0, dispatcher.scheduler.currentTime)
+    }
+
+  @Test
+  fun `a new query cancels the running request and drops its late result`() =
+    runTest(dispatcher) {
+      val geocoder = CancellableGeocoder()
+      val vm = viewModel(geocoder = geocoder)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.LocationQuery("Ber"))
+      dispatcher.scheduler.advanceTimeBy(401)
+      geocoder.firstStarted.await()
+      assertEquals(listOf("Ber"), geocoder.queries)
+
+      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      dispatcher.scheduler.advanceTimeBy(401)
+      assertEquals(listOf("Ber", "Berlin"), geocoder.queries)
+      val results = (vm.state.value as Ready).locationSearch as LocationSearchUi.Results
+      assertEquals(listOf(berlinMatch), results.matches)
+    }
+
+  @Test
+  fun `clear current location and denial cancel a pending search`() =
+    runTest(dispatcher) {
+      val geocoder = FakeGeocoder()
+      val cancellations =
+        listOf<SettingsEvent>(
+          SettingsEvent.ClearLocation,
+          SettingsEvent.CurrentLocation(FakeCurrentLocation(null)),
+          SettingsEvent.LocationPermissionDenied,
+        )
+      cancellations.forEach { cancellation ->
+        val vm = viewModel(geocoder = geocoder)
+        advanceUntilIdle()
+        vm.onEvent(SettingsEvent.AddPlace)
+        vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+        vm.onEvent(cancellation)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(emptyList(), geocoder.queries, "after $cancellation")
+      }
+    }
+
+  /** The first search suspends cancellably: a new query must stop it before it can answer. */
+  private class CancellableGeocoder : GeocodingClient {
+    val queries = mutableListOf<String>()
+    val firstStarted = CompletableDeferred<Unit>()
+
+    override suspend fun search(query: String, language: String): GeocodingOutcome {
+      queries += query
+      if (queries.size == 1) {
+        firstStarted.complete(Unit)
+        awaitCancellation()
+      }
+      return GeocodingOutcome.Found(listOf(berlinMatch))
+    }
+  }
+
   private fun viewModel(
     places: FakePlaces = FakePlaces(),
-    geocoder: FakeGeocoder = FakeGeocoder(),
+    geocoder: GeocodingClient = FakeGeocoder(),
     appLocales: AppLocaleSource = FakeLocaleSource(),
   ): SettingsViewModel {
     val deps = SettingsPreviewDeps()

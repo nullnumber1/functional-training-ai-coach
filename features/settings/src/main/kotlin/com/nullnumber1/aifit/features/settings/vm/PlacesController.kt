@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val MIN_QUERY_LENGTH = 2
+private const val SEARCH_DEBOUNCE_MS = 400L
 
 /** Used only when a host constructs the ViewModel without an injected geocoder. */
 internal object UnavailableGeocoder : GeocodingClient {
@@ -127,6 +129,7 @@ internal class PlacesController(
         true
       }
       SettingsEvent.LocationPermissionDenied -> {
+        cancelSearchWork()
         locationSearch.value = LocationSearchUi.Denied
         true
       }
@@ -134,11 +137,17 @@ internal class PlacesController(
         search(event.value)
         true
       }
+      SettingsEvent.SubmitLocationSearch -> {
+        submitSearch()
+        true
+      }
       is SettingsEvent.PickLocation -> {
         pickLocation(event.match)
         true
       }
       SettingsEvent.ClearLocation -> {
+        cancelSearchWork()
+        locationSearch.value = LocationSearchUi.Idle
         setLocation(null)
         true
       }
@@ -195,12 +204,17 @@ internal class PlacesController(
 
   /** A stale search must never appear over a different place's sheet. */
   private fun clearLocationSearch() {
-    searchJob?.cancel()
-    searchJob = null
-    searchGeneration++
+    cancelSearchWork()
     cancelLocationWork()
     locationQuery.value = ""
     locationSearch.value = LocationSearchUi.Idle
+  }
+
+  /** Cancels either a pending debounce or the request already in flight. */
+  private fun cancelSearchWork() {
+    searchJob?.cancel()
+    searchJob = null
+    searchGeneration++
   }
 
   private fun cancelLocationWork() {
@@ -338,7 +352,7 @@ internal class PlacesController(
   /** A missed fix never overwrites a stored point; the editor shows the explanation instead. */
   private fun requestCurrentLocation(source: CurrentLocationSource) {
     cancelLocationWork()
-    searchJob?.cancel()
+    cancelSearchWork()
     val generation = locationGeneration
     val draftId = draft.value?.id ?: return
     locationJob = scope.launch {
@@ -368,24 +382,44 @@ internal class PlacesController(
     }
   }
 
-  /** Only the latest query wins: an older response cannot overwrite a newer result list. */
+  /** Typing waits for a pause; the new query cancels both the wait and any running request. */
   private fun search(value: String) {
-    cancelLocationWork()
-    searchJob?.cancel()
-    searchGeneration++
-    val generation = searchGeneration
-    val draftId = draft.value?.id ?: return
     val query = value.limitFreeText()
     locationQuery.value = query
+    cancelLocationWork()
+    cancelSearchWork()
     val trimmed = query.trim()
     if (trimmed.length < MIN_QUERY_LENGTH) {
-      searchJob = null
       locationSearch.value = LocationSearchUi.Idle
       return
     }
+    launchSearch(trimmed, SEARCH_DEBOUNCE_MS)
+  }
+
+  /** IME Search and Retry send the last query at once, cancelling a pending debounce. */
+  private fun submitSearch() {
+    cancelLocationWork()
+    cancelSearchWork()
+    val trimmed = locationQuery.value.trim()
+    if (trimmed.length < MIN_QUERY_LENGTH) {
+      locationSearch.value = LocationSearchUi.Idle
+      return
+    }
+    launchSearch(trimmed, 0L)
+  }
+
+  /** Only the latest query wins: an older response cannot overwrite a newer result list. */
+  private fun launchSearch(trimmed: String, waitMs: Long) {
+    val generation = searchGeneration
+    val draftId = draft.value?.id ?: return
     locationSearch.value = LocationSearchUi.Loading
     val language = language()
     searchJob = scope.launch {
+      if (waitMs > 0) {
+        delay(waitMs)
+        currentCoroutineContext().ensureActive()
+        if (generation != searchGeneration || draft.value?.id != draftId) return@launch
+      }
       val outcome =
         try {
           geocoder.search(trimmed, language)
