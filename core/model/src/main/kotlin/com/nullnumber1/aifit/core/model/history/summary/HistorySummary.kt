@@ -19,6 +19,8 @@ data class HistorySummary(
   val placeNames: Map<String, String> = emptyMap(),
   /** Running distance by week over the same window as [attendance] (F13, §5.3). */
   val running: List<WeeklyRunning> = emptyList(),
+  /** Timed run sessions grouped by place and distance rounded to half a kilometer (F13). */
+  val repeatedRuns: List<RepeatedRun> = emptyList(),
 )
 
 /** Collects every layer-2 aggregate from the same set of completed workouts. */
@@ -46,6 +48,7 @@ object HistorySummaryCalculator {
       metcons = metconHistories(records, zone),
       placeNames = placeNames,
       running = runningByWeek(records, zone, attendanceWeeks.map { it.weekStart }),
+      repeatedRuns = repeatedRuns(records, zone),
     )
   }
 }

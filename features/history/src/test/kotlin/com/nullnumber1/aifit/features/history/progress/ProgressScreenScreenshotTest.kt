@@ -10,12 +10,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import java.time.LocalDate
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +90,57 @@ class ProgressScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun paceChartRussianDoubleFontLight() =
     captureRussianPace(ThemeMode.Light, "progress_pace_chart_ru_large_font_light")
+
+  @Test
+  fun repeatedRunsLight() =
+    capture(
+      ThemeMode.Light,
+      repeatedRunsProgress,
+      "progress_repeated_runs_light",
+      scrollToChart = repeatedRunDescription("Riverside Park", "5 km"),
+      scrollToTile = "26 min 10 s",
+    )
+
+  @Test
+  fun repeatedRunsDark() =
+    capture(
+      ThemeMode.Dark,
+      repeatedRunsProgress,
+      "progress_repeated_runs_dark",
+      scrollToChart = repeatedRunDescription("Riverside Park", "5 km"),
+      scrollToTile = "26 min 10 s",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun repeatedRunsRussianLight() =
+    captureRussianRepeated(ThemeMode.Light, "progress_repeated_runs_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun repeatedRunsRussianDoubleFontLight() =
+    captureRussianRepeated(ThemeMode.Light, "progress_repeated_runs_ru_large_font_light")
+
+  @Test
+  fun repeatedRunsLongTimesLight() =
+    captureLongTimes(
+      ThemeMode.Light,
+      "progress_repeated_runs_long_times_light",
+      "Riverside Park",
+      "5 km",
+      "1 h 00 min",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun repeatedRunsRussianNarrowDoubleFontLight() =
+    captureLongTimes(
+      ThemeMode.Light,
+      "progress_repeated_runs_ru_narrow_large_font_light",
+      "Физкультурно-оздоровительный комплекс Заречье",
+      "5 ${label(R.string.progress_running_km)}",
+      "1 ч 00 мин",
+    )
 
   @Test fun noRunningLight() = capture(ThemeMode.Light, sampleProgress, "progress_no_running_light")
 
@@ -223,17 +277,74 @@ class ProgressScreenScreenshotTest {
     assertTextWithinBounds(compose)
   }
 
+  /** The longest realistic place name keeps the card title readable at double font scale. */
+  private fun captureRussianRepeated(mode: ThemeMode, name: String) {
+    val place = "Физкультурно-оздоровительный комплекс Заречье"
+    val distance = "5 ${label(R.string.progress_running_km)}"
+    val running = requireNotNull(repeatedRunsProgress.running)
+    val repeated = running.repeated.first().copy(place = PlaceLabel.Named(place))
+    val state = repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated)))
+    capture(
+      mode,
+      state,
+      name,
+      scrollToChart = repeatedRunDescription(place, distance),
+      scrollToTile = "26 мин 10 с",
+    )
+    assertTextWithinBounds(compose)
+  }
+
+  /** Hour-long times cannot fit side by side; both stacked tiles stay in the reference. */
+  private fun captureLongTimes(
+    mode: ThemeMode,
+    name: String,
+    place: String,
+    distance: String,
+    bestTime: String,
+  ) {
+    val running = requireNotNull(repeatedRunsProgress.running)
+    val dates = AppDateFormatter(Locale.getDefault())
+    val repeated =
+      running.repeated
+        .first()
+        .copy(
+          place = PlaceLabel.Named(place),
+          points =
+            listOf(
+              ChartPoint(dates.short(LocalDate.of(2026, 11, 2)), 3_600f),
+              ChartPoint(dates.short(LocalDate.of(2026, 12, 7)), 3_725f),
+            ),
+          latestSec = 3_725,
+          bestSec = 3_600,
+        )
+    val state = repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated)))
+    capture(
+      mode,
+      state,
+      name,
+      scrollToChart = repeatedRunDescription(place, distance),
+      scrollToTile = bestTime,
+    )
+    assertTextWithinBounds(compose)
+  }
+
+  private fun repeatedRunDescription(place: String, distance: String): String =
+    label(R.string.progress_repeated_run_results, place, distance)
+
   private fun capture(
     mode: ThemeMode,
     state: ProgressUiState,
     name: String,
     scrollToChart: String? = null,
+    scrollToTile: String? = null,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressScreen(state, {}, {}) } }
     }
     if (scrollToChart != null)
       compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
+    // The first card's caption is the first match; other cards repeat the same caption.
+    if (scrollToTile != null) compose.onNodeWithContentDescription(scrollToTile).performScrollTo()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

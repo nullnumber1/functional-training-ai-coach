@@ -123,12 +123,26 @@ data class MetconProgressUi(
 )
 
 /**
+ * One repeated run card: [points] are finish times by date, ascending; [key] is stable in a list.
+ */
+data class RepeatedRunUi(
+  val key: String,
+  val place: PlaceLabel,
+  val distanceKm: Float,
+  val points: List<ChartPoint>,
+  val latestSec: Int,
+  val bestSec: Int,
+)
+
+/**
  * Running section of the progress screen (F13). [distanceByWeek] holds kilometers with one decimal,
- * matching the layer-2 summary; [pace] holds seconds per kilometer per week.
+ * matching the layer-2 summary; [pace] holds seconds per kilometer per week; [repeated] holds the
+ * cards for timed runs repeated at one place over the same rounded distance.
  */
 data class RunningProgressUi(
   val distanceByWeek: List<ChartPoint>,
   val pace: List<ChartPoint>,
+  val repeated: List<RepeatedRunUi> = emptyList(),
 )
 
 /**
