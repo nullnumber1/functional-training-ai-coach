@@ -4,8 +4,10 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -13,6 +15,7 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -154,6 +157,16 @@ class TodayScreenScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun readyRussianLongDataLargeFont() =
     capture(ready(longWorkout), ThemeMode.Light, "today_ready_ru_long_data_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readyBlocksRussian() =
+    captureScrolledToBlocks(ready(nextWorkout), ThemeMode.Light, "today_blocks_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readyBlocksRussianLargeFont() =
+    captureScrolledToBlocks(ready(nextWorkout), ThemeMode.Light, "today_blocks_ru_font_2")
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -299,6 +312,24 @@ class TodayScreenScreenshotTest {
         Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
       }
     }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureScrolledToBlocks(state: TodayUiState, mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
+      }
+    }
+    val chip =
+      label(CoreR.string.value_with_unit)
+        .format(
+          "3",
+          ApplicationProvider.getApplicationContext<Context>()
+            .resources
+            .getQuantityString(CoreR.plurals.stat_unit_exercises, 3, 3),
+        )
+    compose.onNodeWithContentDescription(chip, useUnmergedTree = true).performScrollTo()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

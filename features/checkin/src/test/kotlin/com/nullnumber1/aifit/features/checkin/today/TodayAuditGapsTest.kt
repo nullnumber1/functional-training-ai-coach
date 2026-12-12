@@ -54,26 +54,46 @@ class TodayAuditGapsTest {
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
   }
 
-  // Item 1: the dose chip keeps the block name whole and clear at both font sizes.
-  @Test fun `item 1 English normal font block chip clears the name`() = checkBlockChip()
+  // Item 1: the dose chip keeps the block name whole at every scale and width.
+  @Test fun `item 1 English normal font block chip clears the name`() = checkBlockChip(false)
 
   @Test
   @Config(fontScale = 2f)
-  fun `item 1 English double font block chip drops below the name`() = checkBlockChip()
+  fun `item 1 English double font block name stays whole`() = checkBlockChip(null)
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `item 1 Russian normal font block chip clears the name`() = checkBlockChip()
+  fun `item 1 Russian normal font block chip clears the name`() = checkBlockChip(false)
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 1 Russian double font block chip drops below the name`() = checkBlockChip()
+  fun `item 1 Russian double font block chip drops below the name`() = checkBlockChip(true)
 
   @Test
   @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `item 1 narrow screen block chip drops below the name`() = checkBlockChip()
+  fun `item 1 narrow screen block chip drops below the name`() = checkBlockChip(true)
 
-  private fun checkBlockChip() {
+  @Test
+  @Config(qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 1.5f)
+  fun `item 1 English intermediate font block name stays whole`() = checkBlockChip(null)
+
+  @Test
+  @Config(qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 1.75f)
+  fun `item 1 English high intermediate font block name stays whole`() = checkBlockChip(null)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.5f)
+  fun `item 1 Russian intermediate font block name stays whole`() = checkBlockChip(null)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.75f)
+  fun `item 1 Russian high intermediate font block name stays whole`() = checkBlockChip(null)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1.75f)
+  fun `item 1 Russian wide intermediate font block name stays whole`() = checkBlockChip(null)
+
+  private fun checkBlockChip(chipBelow: Boolean?) {
     renderReady()
     val name = label(BlockKind.Warmup.labelRes())
     val chip =
@@ -91,12 +111,12 @@ class TodayAuditGapsTest {
       "dose chip is off screen: ${dose.boundsInRoot}",
       dose.boundsInRoot.right <= screen + 1f,
     )
-    if (compose.density.fontScale >= 2f) {
+    if (chipBelow == true) {
       assertTrue(
         "chip stayed beside the block name: ${title.boundsInRoot}, ${dose.boundsInRoot}",
         dose.boundsInRoot.top >= title.boundsInRoot.bottom - 1f,
       )
-    } else {
+    } else if (chipBelow == false) {
       assertTrue(
         "chip moved below the block name: ${title.boundsInRoot}, ${dose.boundsInRoot}",
         dose.boundsInRoot.left >= title.boundsInRoot.right - 1f,
@@ -131,8 +151,17 @@ class TodayAuditGapsTest {
   fun `item 2 narrow screen no workout lines centered`() = checkCenteredLines(noWorkout = true)
 
   @Test
+  fun `item 2 English normal font error body lines centered`() =
+    checkCenteredLines(noWorkout = false)
+
+  @Test
   @Config(fontScale = 2f)
   fun `item 2 English double font error body lines centered`() =
+    checkCenteredLines(noWorkout = false)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `item 2 Russian normal font error body lines centered`() =
     checkCenteredLines(noWorkout = false)
 
   @Test

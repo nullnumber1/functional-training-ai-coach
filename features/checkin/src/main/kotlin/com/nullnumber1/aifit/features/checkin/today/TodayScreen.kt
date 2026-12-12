@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.checkin.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -54,7 +54,6 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
-import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -67,8 +66,6 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import com.nullnumber1.aifit.features.checkin.generation.bodyRes
 import com.nullnumber1.aifit.features.checkin.generation.needsSettings
-
-private const val CHIP_BELOW_FONT_SCALE = 2f
 
 /**
  * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
@@ -366,17 +363,30 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
 
 @Composable
 private fun BlockRow(block: BlockLine) {
-  val chip: @Composable () -> Unit = { BlockDoseChip(block) }
-  // At double font size a trailing chip would break a one-word name across two lines.
-  val chipBelow = LocalDensity.current.fontScale >= CHIP_BELOW_FONT_SCALE
-  IslandRow(
-    headline = stringResource(block.kind.labelRes()),
-    headlineStyle = MaterialTheme.typography.titleMedium,
-    supporting = stringResource(block.format.labelRes()),
-    leadingContent = { BlockKindIcon(block.kind) },
-    trailing = if (chipBelow) null else chip,
-    supportingContent = if (chipBelow) chip else null,
-  )
+  // Every item is measured against the full row width, so a long name keeps its whole word and
+  // the chip flows onto the next line as soon as there is no room beside it.
+  FlowRow(
+    modifier =
+      Modifier.fillMaxWidth()
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
+        .heightIn(min = AppTheme.sizes.touchTarget),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    BlockKindIcon(block.kind)
+    Column {
+      Text(
+        text = stringResource(block.kind.labelRes()),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+        text = stringResource(block.format.labelRes()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    BlockDoseChip(block)
+  }
 }
 
 @Composable
