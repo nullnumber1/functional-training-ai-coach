@@ -117,7 +117,7 @@ class GenerateWorkout(
                 checkin,
                 PromptVersion.CURRENT,
                 setup.now,
-                placeId = place?.id,
+                placeId = setup.place.id,
               )
             GenerationOutcome.Generated(id)
           }

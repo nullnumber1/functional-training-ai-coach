@@ -16,6 +16,7 @@ object SystemPrompts {
       VERSION_3_NUMBER -> VERSION_3_TEXT
       VERSION_4_NUMBER -> VERSION_4_TEXT
       VERSION_5_NUMBER -> VERSION_5_TEXT
+      VERSION_6_NUMBER -> VERSION_6_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
 }
@@ -176,3 +177,17 @@ private val VERSION_5_TEXT =
   - When the place has a running route, a run may go before, between or after the blocks: a run to the park, work there, a run back. Keep the run inside this one session and use the listed place equipment for the strength and metcon blocks.
   """
     .trimIndent()
+
+private const val VERSION_6_NUMBER = 6
+
+/** Adds the whole-run-session option (F18) on top of the released version 5 text. */
+private val VERSION_6_TEXT =
+  VERSION_5_TEXT +
+    "\n\n" +
+    """
+    Run session:
+    - Exception to the rules above: a whole run session replaces the usual whole-body structure. When you return one, the "Every session trains the whole body" line and the metcon rule "keep loaded strength work in the same session" do not apply.
+    - When the weekly balance in the history calls for cardio or recovery, you may return a whole run session instead of a mixed workout. Use exactly one Metcon block in For Time format with one run item and one round: exerciseId outdoor_run when the place has a running route, treadmill_run when the place has a treadmill. Set distanceM or timeSec, keep the session within the check-in time, and add a target pace only in the item note in words with units, for example 'five minutes per kilometre'.
+    - Do not return a run session when the place has neither a running route nor a treadmill.
+    """
+      .trimIndent()

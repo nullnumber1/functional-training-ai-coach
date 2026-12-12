@@ -1,10 +1,19 @@
 package com.nullnumber1.aifit.core.model.history
 
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import java.math.BigDecimal
 
 /** Catalog ids of the run movements (F18); one of them marks the block of a run session. */
 val RUN_EXERCISE_IDS: Set<String> = setOf("outdoor_run", "treadmill_run")
+
+/** Place equipment a run exercise needs; null for a movement that is not a run (F18). */
+fun runSessionEquipment(exerciseId: String): Equipment? =
+  when (exerciseId) {
+    "outdoor_run" -> Equipment.RunningRoute
+    "treadmill_run" -> Equipment.Treadmill
+    else -> null
+  }
 
 /**
  * A run session is a separate workout of one run block (F18). Generated workouts with a run inside
