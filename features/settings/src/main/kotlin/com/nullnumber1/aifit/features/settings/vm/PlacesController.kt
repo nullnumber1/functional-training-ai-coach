@@ -15,6 +15,9 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.model.roundedToTwoDecimals
+import com.nullnumber1.aifit.features.settings.map.MapCamera
+import com.nullnumber1.aifit.features.settings.map.MapDefaults
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +62,8 @@ internal class PlacesController(
   val query = MutableStateFlow("")
   val locationQuery = MutableStateFlow("")
   val locationSearch = MutableStateFlow<LocationSearchUi>(LocationSearchUi.Idle)
+  /** First camera of the open map editor; null when no editor is open. */
+  val mapCamera = MutableStateFlow<MapCamera?>(null)
   private var searchJob: Job? = null
   private var locationJob: Job? = null
   private var searchGeneration = 0
@@ -151,6 +156,24 @@ internal class PlacesController(
         setLocation(null)
         true
       }
+      SettingsEvent.OpenMap -> {
+        openMap()
+        true
+      }
+      SettingsEvent.CloseMap -> {
+        mapCamera.value = null
+        showSheet(SettingsSheet.Place)
+        true
+      }
+      is SettingsEvent.SetMapLocation -> {
+        cancelSearchWork()
+        cancelLocationWork()
+        locationSearch.value = LocationSearchUi.Idle
+        setLocation(event.point)
+        mapCamera.value = null
+        showSheet(SettingsSheet.Place)
+        true
+      }
       else -> false
     }
 
@@ -199,6 +222,7 @@ internal class PlacesController(
     target.value = null
     query.value = ""
     clearLocationSearch()
+    mapCamera.value = null
     deleteConfirmation.value = false
   }
 
@@ -347,6 +371,13 @@ internal class PlacesController(
   private fun pickLocation(match: GeocodingMatch) {
     setLocation(match.location)
     clearLocationSearch()
+  }
+
+  /** Opening the editor never asks for permission and never waits for a pending search or fix. */
+  private fun openMap() {
+    if (draft.value == null) return
+    mapCamera.value = MapDefaults.camera(draft.value?.location, Locale.getDefault())
+    showSheet(SettingsSheet.Map)
   }
 
   /** A missed fix never overwrites a stored point; the editor shows the explanation instead. */

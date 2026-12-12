@@ -1,0 +1,92 @@
+package com.nullnumber1.aifit.features.settings.map
+
+import android.content.Context
+import android.graphics.drawable.ColorDrawable
+import android.view.View
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.nullnumber1.aifit.core.model.GeoPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Synthetic map for Robolectric and screenshots: no native MapLibre is ever loaded. */
+internal class FakeMapHostFactory(
+  private val initialState: MapLoadState = MapLoadState.Content,
+  private val surface: Color = Color(0xFFECEFF1),
+) : MapHostFactory {
+  val hosts = mutableListOf<FakeMapHost>()
+
+  override fun create(
+    context: Context,
+    initial: MapCamera,
+    dark: Boolean,
+    palette: MapPalette,
+    onState: (MapLoadState) -> Unit,
+  ): MapHost {
+    val host = FakeMapHost(context, initial, initialState, surface, dark, palette, onState)
+    hosts += host
+    return host
+  }
+}
+
+internal class FakeMapHost(
+  context: Context,
+  initial: MapCamera,
+  private val initialState: MapLoadState,
+  surface: Color,
+  private var dark: Boolean,
+  private var palette: MapPalette,
+  private val onState: (MapLoadState) -> Unit,
+) : MapHost {
+  override val view: View = View(context).apply { background = ColorDrawable(surface.toArgb()) }
+  private val targetFlow = MutableStateFlow(initial.target)
+  override val target: StateFlow<GeoPoint> = targetFlow
+
+  var destroyed = false
+    private set
+
+  var retries = 0
+    private set
+
+  var applied: Pair<Boolean, MapPalette>? = null
+    private set
+
+  var lifecycleEvents = emptyList<String>()
+    private set
+
+  override fun load(dark: Boolean, palette: MapPalette) {
+    this.dark = dark
+    this.palette = palette
+    applied = dark to palette
+    onState(initialState)
+  }
+
+  override fun retry() {
+    retries++
+    onState(MapLoadState.Content)
+  }
+
+  override fun applyStyle(dark: Boolean, palette: MapPalette) {
+    if (this.dark == dark && this.palette == palette) return
+    load(dark, palette)
+  }
+
+  override fun onStart() = record("start")
+
+  override fun onResume() = record("resume")
+
+  override fun onPause() = record("pause")
+
+  override fun onStop() = record("stop")
+
+  override fun onDestroy() {
+    record("destroy")
+    destroyed = true
+  }
+
+  override fun onLowMemory() = record("low-memory")
+
+  private fun record(event: String) {
+    lifecycleEvents = lifecycleEvents + event
+  }
+}

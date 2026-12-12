@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -200,6 +201,14 @@ internal fun LocationSection(
         onClick = { onEvent(SettingsEvent.UseCurrentLocation) },
       )
     }
+    row("pick-map") {
+      IslandRow(
+        headline = stringResource(R.string.settings_location_pick_map),
+        leading = Icons.Default.Place,
+        modifier = Modifier.testTag(PlaceSheetTags.PICK_ON_MAP),
+        onClick = { onEvent(SettingsEvent.OpenMap) },
+      )
+    }
     row("value") {
       IslandRow(
         headline = location?.displayText() ?: stringResource(R.string.settings_not_set),
@@ -284,6 +293,7 @@ internal object PlaceSheetTags {
   const val ADD_EQUIPMENT = "place-sheet-add-equipment"
   const val DELETE = "place-sheet-delete"
   const val USE_CURRENT = "place-sheet-use-current"
+  const val PICK_ON_MAP = "place-sheet-pick-on-map"
   const val LOCATION_VALUE = "place-sheet-location-value"
   const val CLEAR_LOCATION = "place-sheet-clear-location"
   const val LOCATION_SEARCH = "place-sheet-location-search"

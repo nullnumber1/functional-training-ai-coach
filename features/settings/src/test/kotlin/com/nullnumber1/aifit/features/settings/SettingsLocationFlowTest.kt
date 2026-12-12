@@ -18,18 +18,26 @@ import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.map.FakeMapHostFactory
+import com.nullnumber1.aifit.features.settings.map.MapDefaults
+import com.nullnumber1.aifit.features.settings.map.MapEditorTags
 import com.nullnumber1.aifit.features.settings.sheet.PlaceSheetTags
 import com.nullnumber1.aifit.features.settings.vm.FakeCarried
 import com.nullnumber1.aifit.features.settings.vm.FakeCurrentLocation
 import com.nullnumber1.aifit.features.settings.vm.FakeGeocoder
 import com.nullnumber1.aifit.features.settings.vm.FakePlaces
 import com.nullnumber1.aifit.features.settings.vm.FakePool
+import com.nullnumber1.aifit.features.settings.vm.LocationSearchUi
+import com.nullnumber1.aifit.features.settings.vm.SettingsEvent
 import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewAi
 import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewDeps
 import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewDocumentIo
 import com.nullnumber1.aifit.features.settings.vm.SettingsRoute
+import com.nullnumber1.aifit.features.settings.vm.SettingsSheet
 import com.nullnumber1.aifit.features.settings.vm.SettingsViewModel
+import com.nullnumber1.aifit.features.settings.vm.SettingsVmUiState
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +48,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -123,6 +132,141 @@ class SettingsLocationFlowTest {
       .assertIsDisplayed()
     compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
     assertEquals(stored, places.snapshot.single { it.id == "gym" }.location)
+  }
+
+  @Test
+  fun `map opens at the stored point and set location stores the rounded target`() {
+    val stored = GeoPoint(52.52001, 13.40499)
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym, location = stored)))
+    val vm = viewModel(places = places)
+    val factory = FakeMapHostFactory()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SettingsRoute(
+            vm,
+            currentLocation = FakeCurrentLocation(null),
+            mapHostFactory = factory,
+          )
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    settle()
+
+    val camera = (vm.state.value as SettingsVmUiState.Ready).mapCamera
+    assertEquals(stored, camera?.target)
+    assertEquals(MapDefaults.STREET_ZOOM, camera?.zoom ?: 0.0, 0.0)
+
+    compose.onNodeWithTag(MapEditorTags.SET).performClick()
+    settle()
+    assertEquals(GeoPoint(52.52, 13.4), places.snapshot.single { it.id == "gym" }.location)
+    assertEquals(null, (vm.state.value as SettingsVmUiState.Ready).mapCamera)
+  }
+
+  @Test
+  fun `map without a stored point opens on the locale country and cancel changes nothing`() {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.US)
+    try {
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val vm = viewModel(places = places)
+      val factory = FakeMapHostFactory()
+      compose.setContent {
+        AppTheme {
+          Surface {
+            SettingsRoute(
+              vm,
+              currentLocation = FakeCurrentLocation(null),
+              mapHostFactory = factory,
+            )
+          }
+        }
+      }
+      settle()
+
+      compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+      settle()
+      compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+      settle()
+
+      val camera = (vm.state.value as SettingsVmUiState.Ready).mapCamera
+      assertEquals(GeoPoint(39.0, -98.0), camera?.target)
+      assertEquals(MapDefaults.COUNTRY_ZOOM, camera?.zoom ?: 0.0, 0.0)
+
+      compose.onNodeWithTag(MapEditorTags.CANCEL).performClick()
+      settle()
+      assertEquals(null, places.snapshot.single { it.id == "gym" }.location)
+      assertEquals(null, (vm.state.value as SettingsVmUiState.Ready).mapCamera)
+      assertTrue(factory.hosts.single().destroyed)
+    } finally {
+      Locale.setDefault(previous)
+    }
+  }
+
+  @Test
+  fun `back from the map leaves the draft unchanged`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SettingsRoute(
+            vm,
+            currentLocation = FakeCurrentLocation(null),
+            mapHostFactory = FakeMapHostFactory(),
+          )
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    settle()
+    vm.onEvent(SettingsEvent.CloseMap)
+    settle()
+    assertEquals(null, places.snapshot.single { it.id == "gym" }.location)
+    assertEquals(SettingsSheet.Place, (vm.state.value as SettingsVmUiState.Ready).sheet)
+  }
+
+  @Test
+  fun `setting from the map cancels a search already in flight`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SettingsRoute(
+            vm,
+            currentLocation = FakeCurrentLocation(null),
+            mapHostFactory = FakeMapHostFactory(),
+          )
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.LOCATION_SEARCH).performTextInput("Berlin")
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    settle()
+    compose.onNodeWithTag(MapEditorTags.SET).performClick()
+    settle()
+
+    val ready = vm.state.value as SettingsVmUiState.Ready
+    assertEquals(LocationSearchUi.Idle, ready.locationSearch)
+    assertEquals(
+      com.nullnumber1.aifit.features.settings.map.MapDefaults.camera(null, Locale.getDefault())
+        .target,
+      places.snapshot.single { it.id == "gym" }.location,
+    )
   }
 
   private fun settle() {

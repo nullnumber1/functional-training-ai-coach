@@ -4,12 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiResult
@@ -49,6 +53,11 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
+import com.nullnumber1.aifit.features.settings.ThemeModeUi
+import com.nullnumber1.aifit.features.settings.map.MapEditor
+import com.nullnumber1.aifit.features.settings.map.MapHostFactory
+import com.nullnumber1.aifit.features.settings.map.MapLibreMapHostFactory
+import com.nullnumber1.aifit.features.settings.map.mapPalette
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheet
 import com.nullnumber1.aifit.features.settings.sheet.EquipmentPickerSheet
 import com.nullnumber1.aifit.features.settings.sheet.PaletteSheet
@@ -72,6 +81,8 @@ fun SettingsRoute(
   modifier: Modifier = Modifier,
   /** A fixed coarse point for previews and tests; production reads the device once on tap. */
   currentLocation: CurrentLocationSource? = null,
+  /** Synthetic in tests, so native MapLibre is never loaded by Robolectric or screenshots. */
+  mapHostFactory: MapHostFactory = MapLibreMapHostFactory,
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val resources = LocalResources.current
@@ -178,6 +189,7 @@ fun SettingsRoute(
     dictationMessages = viewModel.dictationMessageEvents,
     canDownloadModel = viewModel.canDownloadModel,
     onDownloadModel = viewModel::downloadModel,
+    mapHostFactory = mapHostFactory,
   )
 }
 
@@ -191,6 +203,7 @@ private fun SettingsOverlays(
   dictationMessages: Flow<SettingsDictationMessage>,
   canDownloadModel: Boolean,
   onDownloadModel: () -> Unit,
+  mapHostFactory: MapHostFactory,
 ) {
   val dismiss = { onEvent(SettingsEvent.Dismiss) }
   val clearKey = { onEvent(SettingsEvent.ClearKey) }.takeIf { current.content.hasKey }
@@ -245,6 +258,7 @@ private fun SettingsOverlays(
       )
     SettingsSheet.Place,
     SettingsSheet.EquipmentPicker -> PlacesOverlays(current, onEvent, dismiss)
+    SettingsSheet.Map -> MapLocationOverlay(current, onEvent, mapHostFactory)
     SettingsSheet.Palette ->
       PaletteSheet(
         palette = current.content.palette,
@@ -264,6 +278,35 @@ private fun SettingsOverlays(
       totalBytes = SpeechModel.GigaAmV4.totalBytes,
       onDownload = onDownloadModel,
       onCancel = { onEvent(SettingsEvent.SpeechDownloadDismiss) },
+    )
+  }
+}
+
+/** The map is a full-screen dialog so system Back is the same event as Cancel. */
+@Composable
+private fun MapLocationOverlay(
+  current: SettingsVmUiState.Ready,
+  onEvent: (SettingsEvent) -> Unit,
+  mapHostFactory: MapHostFactory,
+) {
+  val camera = current.mapCamera ?: return
+  Dialog(
+    onDismissRequest = { onEvent(SettingsEvent.CloseMap) },
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+  ) {
+    val dark =
+      when (current.content.themeMode) {
+        ThemeModeUi.System -> isSystemInDarkTheme()
+        ThemeModeUi.Light -> false
+        ThemeModeUi.Dark -> true
+      }
+    MapEditor(
+      camera = camera,
+      dark = dark,
+      palette = mapPalette(MaterialTheme.colorScheme),
+      onCancel = { onEvent(SettingsEvent.CloseMap) },
+      onSet = { onEvent(SettingsEvent.SetMapLocation(it)) },
+      factory = mapHostFactory,
     )
   }
 }

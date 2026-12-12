@@ -1,0 +1,190 @@
+package com.nullnumber1.aifit.features.settings.map
+
+import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.settings.R
+
+/** Full-screen location editor: the map fills the screen and the camera target is the pin tip. */
+@Composable
+internal fun MapEditor(
+  camera: MapCamera,
+  dark: Boolean,
+  palette: MapPalette,
+  onCancel: () -> Unit,
+  onSet: (GeoPoint) -> Unit,
+  modifier: Modifier = Modifier,
+  factory: MapHostFactory = MapLibreMapHostFactory,
+) {
+  val context = LocalContext.current
+  var loadState by remember { mutableStateOf<MapLoadState>(MapLoadState.Loading) }
+  val host = remember(factory) { factory.create(context, camera, dark, palette) { loadState = it } }
+  val target by host.target.collectAsStateWithLifecycle()
+
+  DisposableEffect(host) { onDispose { host.onDestroy() } }
+  val owner = LocalLifecycleOwner.current
+  DisposableEffect(owner, host) {
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_CREATE -> Unit
+        Lifecycle.Event.ON_START -> host.onStart()
+        Lifecycle.Event.ON_RESUME -> host.onResume()
+        Lifecycle.Event.ON_PAUSE -> host.onPause()
+        Lifecycle.Event.ON_STOP -> host.onStop()
+        Lifecycle.Event.ON_DESTROY -> host.onDestroy()
+        Lifecycle.Event.ON_ANY -> Unit
+      }
+    }
+    owner.lifecycle.addObserver(observer)
+    onDispose { owner.lifecycle.removeObserver(observer) }
+  }
+  LaunchedEffect(host, dark, palette) { host.load(dark, palette) }
+
+  Box(modifier.fillMaxSize().testTag(MapEditorTags.MAP)) {
+    AndroidView({ host.view }, modifier = Modifier.matchParentSize())
+    when (loadState) {
+      MapLoadState.Loading -> LoadingMap(Modifier.matchParentSize())
+      MapLoadState.Error -> ErrorMap(Modifier.matchParentSize(), onRetry = host::retry)
+      MapLoadState.Content -> Unit
+    }
+    // Half the icon height above the center puts its tip exactly on the camera target.
+    val pinSize = AppTheme.sizes.shapedIconLarge
+    Icon(
+      Icons.Filled.Place,
+      contentDescription = stringResource(R.string.settings_map_pin),
+      tint = MaterialTheme.colorScheme.primary,
+      modifier =
+        Modifier.align(Alignment.Center)
+          .offset(y = -pinSize / 2)
+          .size(pinSize)
+          .testTag(
+            MapEditorTags.PIN,
+          ),
+    )
+    Row(
+      modifier =
+        Modifier.align(Alignment.BottomCenter)
+          .windowInsetsPadding(WindowInsets.safeDrawing)
+          .padding(AppTheme.spacing.l),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Button(
+        onClick = onCancel,
+        colors = ButtonDefaults.textButtonColors(),
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(MapEditorTags.CANCEL),
+      ) {
+        Text(stringResource(R.string.settings_map_cancel))
+      }
+      Spacer(Modifier.width(AppTheme.spacing.m))
+      Button(
+        onClick = { onSet(target) },
+        modifier = Modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(MapEditorTags.SET),
+      ) {
+        Text(stringResource(R.string.settings_map_set))
+      }
+    }
+  }
+}
+
+@Composable
+private fun LoadingMap(modifier: Modifier = Modifier) {
+  Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    LoadingIndicator(Modifier.align(Alignment.Center).testTag(MapEditorTags.LOADING))
+  }
+}
+
+@Composable
+private fun ErrorMap(modifier: Modifier = Modifier, onRetry: () -> Unit) {
+  Box(
+    modifier.background(MaterialTheme.colorScheme.surfaceContainerLow),
+    contentAlignment = Alignment.Center,
+  ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      Text(stringResource(R.string.settings_map_error))
+      Spacer(Modifier.height(AppTheme.spacing.s))
+      TextButton(onClick = onRetry, modifier = Modifier.testTag(MapEditorTags.RETRY)) {
+        Text(stringResource(R.string.settings_map_retry))
+      }
+    }
+  }
+}
+
+internal object MapEditorTags {
+  const val MAP = "map-editor-map"
+  const val PIN = "map-editor-pin"
+  const val LOADING = "map-editor-loading"
+  const val RETRY = "map-editor-retry"
+  const val CANCEL = "map-editor-cancel"
+  const val SET = "map-editor-set"
+}
+
+@Preview(name = "Map editor, light")
+@Composable
+private fun MapEditorLightPreview() =
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+    MapEditor(
+      camera = MapCamera(GeoPoint(52.52, 13.41), MapDefaults.STREET_ZOOM),
+      dark = false,
+      palette = mapPalette(MaterialTheme.colorScheme),
+      onCancel = {},
+      onSet = {},
+    )
+  }
+
+@Preview(name = "Map editor, dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MapEditorDarkPreview() =
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+    MapEditor(
+      camera = MapCamera(GeoPoint(52.52, 13.41), MapDefaults.STREET_ZOOM),
+      dark = true,
+      palette = mapPalette(MaterialTheme.colorScheme),
+      onCancel = {},
+      onSet = {},
+    )
+  }
