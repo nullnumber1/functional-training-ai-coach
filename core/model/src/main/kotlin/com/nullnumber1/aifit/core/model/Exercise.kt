@@ -47,6 +47,10 @@ enum class Equipment {
   @SerialName("running_route") RunningRoute,
 }
 
+/** Readable name of a built-in item in the prompt, e.g. `RunningRoute` becomes `Running Route`. */
+fun Equipment.displayName(): String =
+  name.replace(Regex("([a-z])([A-Z])"), "$1 $2").replaceFirstChar { it.uppercase() }
+
 @Serializable
 enum class EquipmentStatus {
   @SerialName("available") Available,

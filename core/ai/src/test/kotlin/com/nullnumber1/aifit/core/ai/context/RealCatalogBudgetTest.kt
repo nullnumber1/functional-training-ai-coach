@@ -8,8 +8,11 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.SchemaDialect
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -61,7 +64,14 @@ private fun realInput(
   CoachContextInput(
     seed = "synthetic seed",
     frequencyPerWeek = 3,
-    equipment = starterInventory,
+    place =
+      Place(
+        "gym",
+        "Gym",
+        PlaceType.Gym,
+        starterInventory.mapKeys { (equipment, _) -> EquipmentRef.BuiltIn(equipment) },
+      ),
+    places = emptyList(),
     catalog = bundled.filter { it.available(starterInventory) },
     recentWorkouts = workouts,
     summary = emptySummary(),

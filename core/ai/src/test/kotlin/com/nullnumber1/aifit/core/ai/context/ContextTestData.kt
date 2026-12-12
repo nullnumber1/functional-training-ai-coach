@@ -4,11 +4,14 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Edit
@@ -71,28 +74,42 @@ internal fun record(
 internal fun emptySummary(daysSinceLastWorkout: Int? = null): HistorySummary =
   HistorySummary(0, daysSinceLastWorkout, emptyList(), emptyList(), emptyList(), emptyList())
 
+internal val testPlace =
+  Place(
+    "gym",
+    "Test gym",
+    PlaceType.Gym,
+    mapOf(
+      EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available,
+      EquipmentRef.BuiltIn(Equipment.Rower) to EquipmentStatus.Missing,
+    ),
+  )
+
 internal fun input(
   workouts: List<WorkoutRecord> = emptyList(),
   budget: Int = Int.MAX_VALUE,
   journal: String? = null,
   catalog: List<Exercise> = listOf(exercise()),
   seed: String = "synthetic seed",
-  equipment: Map<Equipment, EquipmentStatus> =
-    linkedMapOf(
-      Equipment.Bodyweight to EquipmentStatus.Missing,
-      Equipment.Barbell to EquipmentStatus.Available,
-      Equipment.Rower to EquipmentStatus.Missing,
-    ),
+  place: Place = testPlace,
+  places: List<Place> = listOf(place),
+  customNames: Map<String, String> = emptyMap(),
+  carried: Set<EquipmentRef> = emptySet(),
+  placeNames: Map<String, String> = emptyMap(),
   summary: HistorySummary = emptySummary(),
 ): CoachContextInput =
   CoachContextInput(
-    seed,
-    3,
-    equipment,
-    catalog,
-    workouts,
-    summary,
-    journal,
-    testZone,
-    budget,
+    seed = seed,
+    frequencyPerWeek = 3,
+    place = place,
+    places = places,
+    customNames = customNames,
+    carried = carried,
+    placeNames = placeNames,
+    catalog = catalog,
+    recentWorkouts = workouts,
+    summary = summary,
+    journal = journal,
+    zone = testZone,
+    tokenBudget = budget,
   )

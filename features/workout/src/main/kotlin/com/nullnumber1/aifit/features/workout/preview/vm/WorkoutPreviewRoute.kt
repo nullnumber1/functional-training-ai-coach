@@ -4,11 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarDuration
@@ -20,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.label.doseText
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
 import com.nullnumber1.aifit.features.workout.edit.ItemEditSheet
@@ -98,7 +101,9 @@ fun WorkoutPreviewRoute(
     }
   }
 
-  Box(modifier = modifier.fillMaxSize()) {
+  // The host is a sibling below the screen: a snackbar takes its own height and lifts the
+  // Start workout button instead of covering it. Empty hosts measure to zero.
+  Column(modifier = modifier.fillMaxSize()) {
     WorkoutPreviewScreen(
       state = state,
       onBack = currentOnBack,
@@ -123,14 +128,9 @@ fun WorkoutPreviewRoute(
           permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
       },
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
     )
-    SnackbarHost(
-      hostState = snackbarHostState,
-      modifier =
-        Modifier.align(Alignment.BottomCenter)
-          .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
-    )
+    PreviewSnackbarHost(snackbarHostState)
   }
 
   when (val current = sheet) {
@@ -190,4 +190,33 @@ fun WorkoutPreviewRoute(
       onCancel = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.DismissDownload) },
     )
   }
+}
+
+/** While a snackbar is visible the screen consumes the bottom insets its sibling host pads. */
+@Composable
+private fun Modifier.consumeSnackbarInsets(snackbarHostState: SnackbarHostState): Modifier =
+  then(
+    if (snackbarHostState.currentSnackbarData != null) {
+      Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+    } else {
+      Modifier
+    },
+  )
+
+/** Hosts the route's snackbar below the screen; only a visible one reserves layout space. */
+@Composable
+private fun PreviewSnackbarHost(hostState: SnackbarHostState) {
+  SnackbarHost(
+    hostState = hostState,
+    modifier =
+      Modifier.fillMaxWidth()
+        .then(
+          if (hostState.currentSnackbarData != null) {
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+              .padding(top = AppTheme.spacing.xs)
+          } else {
+            Modifier
+          },
+        ),
+  )
 }

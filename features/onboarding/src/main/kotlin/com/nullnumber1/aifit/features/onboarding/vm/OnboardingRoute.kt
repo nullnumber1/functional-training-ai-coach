@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -88,35 +89,57 @@ fun OnboardingRoute(
     }
   }
 
-  when {
-    state.loading ->
-      TonalBackground(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-      }
-    state.loadError ->
-      TonalBackground(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-          EmptyState(
-            title = stringResource(R.string.onboarding_load_error_title),
-            body = stringResource(R.string.onboarding_load_error_body),
-            modifier = Modifier.weight(1f),
-          )
-          Button(
-            onClick = viewModel::retryLoad,
-            modifier =
-              Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-                .fillMaxWidth()
-                .heightIn(min = AppTheme.sizes.primaryAction),
-          ) {
-            Text(
-              stringResource(R.string.onboarding_retry),
-              style = MaterialTheme.typography.titleMedium,
+  // The host is a sibling below every state: a snackbar takes its own height and lifts the
+  // footer or retry action instead of covering it. Empty hosts measure to zero.
+  Column(modifier = modifier.fillMaxSize()) {
+    when {
+      state.loading ->
+        TonalBackground(
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .then(
+              if (snackbarHostState.currentSnackbarData != null) {
+                Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+              } else {
+                Modifier
+              },
+            ),
+        ) {
+          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+        }
+      state.loadError ->
+        TonalBackground(
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .then(
+              if (snackbarHostState.currentSnackbarData != null) {
+                Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+              } else {
+                Modifier
+              },
+            ),
+        ) {
+          Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            EmptyState(
+              title = stringResource(R.string.onboarding_load_error_title),
+              body = stringResource(R.string.onboarding_load_error_body),
+              modifier = Modifier.weight(1f),
             )
+            Button(
+              onClick = viewModel::retryLoad,
+              modifier =
+                Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+                  .fillMaxWidth()
+                  .heightIn(min = AppTheme.sizes.primaryAction),
+            ) {
+              Text(
+                stringResource(R.string.onboarding_retry),
+                style = MaterialTheme.typography.titleMedium,
+              )
+            }
           }
         }
-      }
-    else ->
-      Box(modifier = modifier.fillMaxSize()) {
+      else ->
         OnboardingContent(
           state = state.form,
           onEvent = viewModel::onEvent,
@@ -133,15 +156,31 @@ fun OnboardingRoute(
             }
           },
           dictationButton = state.dictationButton,
-          modifier = Modifier.fillMaxSize(),
-        )
-        SnackbarHost(
-          hostState = snackbarHostState,
           modifier =
-            Modifier.align(Alignment.BottomCenter)
-              .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+            Modifier.weight(1f)
+              .fillMaxWidth()
+              .then(
+                if (snackbarHostState.currentSnackbarData != null) {
+                  Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+                } else {
+                  Modifier
+                },
+              ),
         )
-      }
+    }
+    SnackbarHost(
+      hostState = snackbarHostState,
+      modifier =
+        Modifier.fillMaxWidth()
+          .then(
+            if (snackbarHostState.currentSnackbarData != null) {
+              Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                .padding(top = AppTheme.spacing.xs)
+            } else {
+              Modifier
+            },
+          ),
+    )
   }
   if (state.modelDownloadDialog) {
     SpeechModelDownloadDialog(

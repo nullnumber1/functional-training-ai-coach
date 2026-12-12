@@ -7,8 +7,9 @@ import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutRequest
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutResult
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
@@ -51,7 +52,8 @@ fun interface WorkoutGenerator : CheckinOptionsSource {
 class GenerateWorkout(
   private val settings: SettingsRepository,
   private val profile: ProfileRepository,
-  private val equipment: EquipmentRepository,
+  private val places: PlaceRepository,
+  private val equipmentPool: EquipmentPoolRepository,
   private val catalog: CatalogRepository,
   private val workouts: WorkoutRepository,
   private val journal: CoachJournalRepository,
@@ -76,14 +78,15 @@ class GenerateWorkout(
       assembleAiRequest(
         settings,
         profile,
-        equipment,
+        places,
+        equipmentPool,
         catalog,
         workouts,
         journal,
         clock,
         zone,
         checkin,
-        place,
+        explicitPlace = place,
       )
     return when {
       setup == null -> GenerationOutcome.NotConfigured
@@ -95,7 +98,7 @@ class GenerateWorkout(
           listOf("No exercises are available for a workout; check the catalog and gym inventory"),
         )
       else -> {
-        val messages = GenerationMessages.build(setup.context, checkin, setup.today, place)
+        val messages = GenerationMessages.build(setup.context, checkin, setup.today)
         val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
         val result =
           StructuredWorkoutRequest(client, setup.validator, setup.ai.baseUrl, setup.ai.model)(
