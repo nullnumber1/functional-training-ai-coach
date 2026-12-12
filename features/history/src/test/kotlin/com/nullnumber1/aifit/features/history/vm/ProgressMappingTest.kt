@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.UnitWords
+import com.nullnumber1.aifit.features.history.progress.distanceLabel
 import com.nullnumber1.aifit.features.history.progress.formatValue
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -302,7 +303,7 @@ class ProgressMappingTest {
     val running = requireNotNull(ui.running)
 
     assertEquals(
-      listOf(ChartPoint("Nov 30", 8f), ChartPoint("Dec 7", 12f)),
+      listOf(ChartPoint("Nov 30", 8f), ChartPoint("Dec 7", 12.4f)),
       running.distanceByWeek.takeLast(2),
     )
     assertEquals(
@@ -335,5 +336,49 @@ class ProgressMappingTest {
 
     assertEquals(ChartPoint("Dec 7", 3f), running.distanceByWeek.last())
     assertEquals(emptyList<ChartPoint>(), running.pace)
+  }
+
+  @Test
+  fun `weekly distance keeps one decimal in the chart value and in both languages`() {
+    val summary =
+      summary(
+        running =
+          listOf(
+            WeeklyRunning(
+              LocalDate.of(2026, 12, 7),
+              12.4,
+              listOf(RunEntry(LocalDate.of(2026, 12, 7), 12_400.0, 4_200)),
+            ),
+          ),
+      )
+
+    val running = requireNotNull((progressState(summary, names) as ProgressVmState.Content).running)
+    val week = running.distanceByWeek.last()
+
+    assertEquals(ChartPoint("Dec 7", 12.4f), week)
+    assertEquals("12.4 km", distanceLabel(week.value, "km"))
+    assertEquals("12.4 км", distanceLabel(week.value, "км"))
+  }
+
+  @Test
+  fun `a week with one short run keeps its fractional distance and label`() {
+    val summary =
+      summary(
+        running =
+          listOf(
+            WeeklyRunning(
+              LocalDate.of(2026, 12, 7),
+              0.4,
+              listOf(RunEntry(LocalDate.of(2026, 12, 7), 400.0, 128)),
+            ),
+          ),
+      )
+
+    val running = requireNotNull((progressState(summary, names) as ProgressVmState.Content).running)
+    val week = running.distanceByWeek.last()
+
+    assertEquals(ChartPoint("Dec 7", 0.4f), week)
+    assertEquals("0.4 km", distanceLabel(week.value, "km"))
+    assertEquals("0.4 км", distanceLabel(week.value, "км"))
   }
 }

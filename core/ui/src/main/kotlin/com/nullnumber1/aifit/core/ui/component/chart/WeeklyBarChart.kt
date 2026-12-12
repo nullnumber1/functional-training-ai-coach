@@ -41,7 +41,9 @@ private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5
  * week is always labeled. The whole chart is announced as one semantics node with
  * [contentDescription]; pass a screen-specific summary, or use the overload without it to announce
  * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
- * ignored; an empty result draws nothing.
+ * ignored; an empty result draws nothing. [minBarHeight] (in pixels) lifts a positive bar that a
+ * much larger neighbour would otherwise flatten; [captionValue] keeps whole-number captions for
+ * counts, while fractional data passes it through unchanged.
  *
  * When [segmentsByBar] carries more than one distinct color, every bar is drawn from its segments
  * in the given order and the value caption stays the total. This covers both several places in one
@@ -55,8 +57,18 @@ fun WeeklyBarChart(
   modifier: Modifier = Modifier,
   valueLabel: (Float) -> String = ::formatChartValue,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
+  minBarHeight: Float = 0f,
+  captionValue: (Float) -> Float = { it.roundToInt().toFloat() },
 ) {
-  WeeklyBarChartContent(bars, contentDescription, modifier, valueLabel, segmentsByBar)
+  WeeklyBarChartContent(
+    bars,
+    contentDescription,
+    modifier,
+    valueLabel,
+    segmentsByBar,
+    minBarHeight,
+    captionValue,
+  )
 }
 
 /** Bar chart whose TalkBack description is built from [bars], [valueLabel] and their captions. */
@@ -66,10 +78,20 @@ fun WeeklyBarChart(
   modifier: Modifier = Modifier,
   valueLabel: (Float) -> String = ::formatChartValue,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
+  minBarHeight: Float = 0f,
+  captionValue: (Float) -> Float = { it.roundToInt().toFloat() },
 ) {
   val description =
     chartSpokenDescription(bars, valueLabel, stringResource(R.string.chart_point_spoken))
-  WeeklyBarChartContent(bars, description, modifier, valueLabel, segmentsByBar)
+  WeeklyBarChartContent(
+    bars,
+    description,
+    modifier,
+    valueLabel,
+    segmentsByBar,
+    minBarHeight,
+    captionValue,
+  )
 }
 
 /** One colored part of a stacked bar; the caller supplies a theme color and a positive value. */
@@ -115,6 +137,8 @@ private fun WeeklyBarChartContent(
   modifier: Modifier = Modifier,
   valueLabel: (Float) -> String = ::formatChartValue,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
+  minBarHeight: Float = 0f,
+  captionValue: (Float) -> Float = { it.roundToInt().toFloat() },
 ) {
   val aligned = alignedStacks(bars, segmentsByBar)
   val indexedBars = bars.withIndex().filter { it.value.value.isFinite() }.toList()
@@ -129,8 +153,8 @@ private fun WeeklyBarChartContent(
   val measurer = rememberTextMeasurer()
   val gap = with(LocalDensity.current) { AppTheme.spacing.xs.toPx() }
   val valueCaptions = finiteBars.map { bar ->
-    val number = formatChartValue(bar.value.roundToInt().toFloat())
-    val withUnit = formatBarValue(bar.value, valueLabel)
+    val number = formatChartValue(captionValue(bar.value))
+    val withUnit = formatBarValue(bar.value, valueLabel, captionValue)
     val numberSize = measurer.measure(number, labelStyle, softWrap = false, maxLines = 1).size
     val withUnitSize = measurer.measure(withUnit, labelStyle, softWrap = false, maxLines = 1).size
     WeeklyValueCaption(
@@ -153,7 +177,7 @@ private fun WeeklyBarChartContent(
   ) {
     Canvas(Modifier.fillMaxSize()) {
       val plotHeight = (size.height - topInset - bottomInset).coerceAtLeast(0f)
-      val heights = barHeights(finiteBars.map { it.value }, plotHeight)
+      val heights = barHeights(finiteBars.map { it.value }, plotHeight, minBarHeight)
       val slotWidth = size.width / finiteBars.size
       val barWidth = slotWidth * BAR_WIDTH_FRACTION
       // A caption whose box comes within the gap of the unit row shares that row horizontally.

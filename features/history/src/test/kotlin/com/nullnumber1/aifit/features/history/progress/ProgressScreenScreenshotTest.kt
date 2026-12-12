@@ -70,6 +70,24 @@ class ProgressScreenScreenshotTest {
       scrollToChart = label(R.string.progress_running_distance),
     )
 
+  @Test
+  fun paceChartLight() =
+    capture(
+      ThemeMode.Light,
+      paceWithShortRun,
+      "progress_pace_chart_light",
+      scrollToChart = label(R.string.progress_running_pace),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun paceChartRussianLight() = captureRussianPace(ThemeMode.Light, "progress_pace_chart_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun paceChartRussianDoubleFontLight() =
+    captureRussianPace(ThemeMode.Light, "progress_pace_chart_ru_large_font_light")
+
   @Test fun noRunningLight() = capture(ThemeMode.Light, sampleProgress, "progress_no_running_light")
 
   @Test fun sparseLight() = capture(ThemeMode.Light, sparseProgress, "progress_sparse_light")
@@ -197,6 +215,11 @@ class ProgressScreenScreenshotTest {
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(mode, sampleProgress, name)
+    assertTextWithinBounds(compose)
+  }
+
+  private fun captureRussianPace(mode: ThemeMode, name: String) {
+    capture(mode, paceWithShortRun, name, scrollToChart = label(R.string.progress_running_pace))
     assertTextWithinBounds(compose)
   }
 

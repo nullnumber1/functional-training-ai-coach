@@ -59,6 +59,15 @@ class ChartGeometryTest {
   }
 
   @Test
+  fun `a positive bar never falls below the minimum height`() {
+    val heights = barHeights(listOf(0.4f, 12.4f), 100f, 8f)
+
+    assertEquals(8f, heights[0], delta)
+    assertEquals(100f, heights[1], delta)
+    assertEquals(0f, barHeights(listOf(0f), 100f, 8f).single(), delta)
+  }
+
+  @Test
   fun `all zero bars have zero height`() {
     assertEquals(listOf(0f, 0f, 0f), barHeights(listOf(0f, 0f, 0f), 100f))
   }
