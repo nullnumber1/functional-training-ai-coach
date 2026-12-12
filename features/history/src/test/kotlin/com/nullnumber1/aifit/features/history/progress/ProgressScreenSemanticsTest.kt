@@ -358,23 +358,33 @@ class ProgressScreenSemanticsTest {
   }
 
   @Test
-  fun `a repeated run without a known place names no place from resources`() {
+  fun `an old repeated run does not create an empty distance chart`() {
     val running = requireNotNull(repeatedRunsProgress.running)
-    val state =
+    setContent(
       repeatedRunsProgress.copy(
-        running = running.copy(repeated = listOf(running.repeated.first().copy(place = null))),
-      )
-    setContent(state)
+        running = running.copy(distanceByWeek = List(ATTENDANCE_WEEKS) { ChartPoint("", 0f) }),
+      ),
+    )
 
+    compose.onNodeWithText(label(R.string.progress_running)).assertExists()
+    compose.onNodeWithText(label(R.string.progress_running_distance)).assertDoesNotExist()
     compose
-      .onNodeWithText(
-        label(
-          R.string.progress_repeated_run_title,
-          label(R.string.progress_repeated_run_no_place),
-          "5 km",
-        ),
-      )
-      .assertExists()
+      .onNodeWithContentDescription(label(R.string.progress_running_distance), substring = true)
+      .assertDoesNotExist()
+    chart(label(R.string.progress_repeated_run_results, "Riverside Park", "5 km"))
+  }
+
+  @Test
+  fun `long latest and best times stack instead of squeezing their captions`() {
+    val running = requireNotNull(repeatedRunsProgress.running)
+    val repeated = running.repeated.first().copy(latestSec = 3_725, bestSec = 3_600)
+    setContent(repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated))))
+
+    val latest =
+      compose.onNodeWithContentDescription("1 h 02 min 05 s").fetchSemanticsNode().boundsInRoot
+    val best = compose.onNodeWithContentDescription("1 h 00 min").fetchSemanticsNode().boundsInRoot
+
+    assertTrue(latest.top >= best.bottom || best.top >= latest.bottom)
   }
 
   private fun chart(description: String, exact: Boolean = false) =

@@ -25,6 +25,7 @@ import com.nullnumber1.aifit.features.history.progress.formatValue
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 import org.junit.Test
 
 private val ROUNDS = UnitWords("round", "rounds")
@@ -392,8 +393,13 @@ class ProgressMappingTest {
         roundedDistanceKm = 5.0,
         entries =
           listOf(
-            RepeatedRunEntry(date.minusDays(7), "older-$index", 1_700),
-            RepeatedRunEntry(date, "newer-$index", 1_600),
+            RepeatedRunEntry(
+              date.minusDays(7),
+              Instant.parse("${date.minusDays(7)}T09:00:00Z"),
+              "older-$index",
+              1_500,
+            ),
+            RepeatedRunEntry(date, Instant.parse("${date}T17:00:00Z"), "newer-$index", 1_600),
           ),
       )
     val placeNames = (1..6).associate { "place-$it" to "Place $it" }
@@ -401,7 +407,9 @@ class ProgressMappingTest {
     val summary =
       summary(placeNames = placeNames)
         .copy(
-          repeatedRuns = (1..6).reversed().map { index -> group(index, dates.getValue(index)) },
+          // Deliberately unsorted: the mapping, not the input, orders the cards.
+          repeatedRuns =
+            listOf(3, 6, 1, 5, 2, 4).map { index -> group(index, dates.getValue(index)) },
         )
 
     val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
@@ -411,12 +419,12 @@ class ProgressMappingTest {
     assertEquals((6 downTo 2).map { PlaceLabel.Named("Place $it") }, repeated.map { it.place })
     assertEquals(
       listOf(
-        ChartPoint(chartDate.format(newest.minusDays(7)), 1_700f),
+        ChartPoint(chartDate.format(newest.minusDays(7)), 1_500f),
         ChartPoint(chartDate.format(newest), 1_600f),
       ),
       repeated.first().points,
     )
     assertEquals(1_600, repeated.first().latestSec)
-    assertEquals(1_600, repeated.first().bestSec)
+    assertEquals(1_500, repeated.first().bestSec)
   }
 }

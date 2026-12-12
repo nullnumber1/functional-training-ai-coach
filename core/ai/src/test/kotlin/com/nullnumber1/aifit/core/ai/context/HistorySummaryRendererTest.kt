@@ -18,6 +18,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.time.Instant
 
 class HistorySummaryRendererTest {
   @Test
@@ -192,8 +193,18 @@ class HistorySummaryRendererTest {
                 roundedDistanceKm = 5.0,
                 entries =
                   listOf(
-                    RepeatedRunEntry(LocalDate.of(2026, 11, 20), "r1", 1_570),
-                    RepeatedRunEntry(LocalDate.of(2026, 12, 1), "r2", 1_660),
+                    RepeatedRunEntry(
+                      LocalDate.of(2026, 11, 20),
+                      Instant.parse("2026-11-20T10:00:00Z"),
+                      "r1",
+                      1_570,
+                    ),
+                    RepeatedRunEntry(
+                      LocalDate.of(2026, 12, 1),
+                      Instant.parse("2026-12-01T10:00:00Z"),
+                      "r2",
+                      1_660,
+                    ),
                   ),
               ),
             ),

@@ -106,10 +106,11 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
     summary.repeatedRuns
       .sortedByDescending { it.latest.date }
       .take(MAX_REPEATED_RUNS)
-      .map { run ->
+      .mapNotNull { run ->
+        val place = placeLabelOf(run.placeId, summary.placeNames) ?: return@mapNotNull null
         RepeatedRunUi(
-          key = "${run.placeId ?: "none"}|${run.roundedDistanceKm}",
-          place = placeLabelOf(run.placeId, summary.placeNames),
+          key = "${run.placeId}|${run.roundedDistanceKm}",
+          place = place,
           distanceKm = run.roundedDistanceKm.toFloat(),
           points = run.entries.map { ChartPoint(chartDate.format(it.date), it.timeSec.toFloat()) },
           latestSec = run.latest.timeSec,

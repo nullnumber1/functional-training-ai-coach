@@ -8,6 +8,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** Repeated run sessions: same place, same rounded distance, at least two logged times (F13). */
 class RepeatedRunsTest {
@@ -48,7 +49,7 @@ class RepeatedRunsTest {
         ZoneOffset.UTC,
       )
 
-    assertEquals(listOf("home", "park"), groups.map { it.placeId ?: "none" }.sorted())
+    assertEquals(listOf("home", "park"), groups.map { it.placeId }.sorted())
     assertTrue(groups.all { it.entries.size == 2 })
   }
 
@@ -93,6 +94,53 @@ class RepeatedRunsTest {
   }
 
   @Test
+  fun `runs without a place id never form a group`() {
+    val groups =
+      repeatedRuns(
+        listOf(
+          run("r1", "2026-11-20", 5_000.0, 1_660, null),
+          run("r2", "2026-12-01", 5_000.0, 1_570, "  "),
+        ),
+        ZoneOffset.UTC,
+      )
+
+    assertTrue(groups.isEmpty())
+  }
+
+  @Test
+  fun `a non finite distance is left out of the group`() {
+    val groups =
+      repeatedRuns(
+        listOf(
+          run("r1", "2026-11-20", 5_000.0, 1_660, "park"),
+          run("infinity", "2026-11-27", Double.POSITIVE_INFINITY, 1_600, "park"),
+          run("r2", "2026-12-01", 5_000.0, 1_570, "park"),
+        ),
+        ZoneOffset.UTC,
+      )
+
+    assertEquals(listOf("r1", "r2"), groups.single().entries.map { it.workoutId })
+  }
+
+  @Test
+  fun `two runs on one date use the completion clock rather than the workout id`() {
+    val groups =
+      repeatedRuns(
+        listOf(
+          // "a" was logged last even though its id sorts first.
+          run("a", "2026-12-01", 5_000.0, 1_660, "park", "2026-12-01T17:00:00Z"),
+          run("b", "2026-12-01", 5_000.0, 1_570, "park", "2026-12-01T09:00:00Z"),
+        ),
+        ZoneOffset.UTC,
+      )
+    val group = groups.single()
+
+    assertEquals("a", group.latest.workoutId)
+    assertEquals(Instant.parse("2026-12-01T17:00:00Z"), group.latest.completedAt)
+    assertEquals("b", group.best.workoutId)
+  }
+
+  @Test
   fun `groups follow the latest run with newest first`() {
     val groups =
       repeatedRuns(
@@ -113,13 +161,18 @@ class RepeatedRunsTest {
     date: String,
     distanceM: Double,
     timeSec: Int?,
-    placeId: String,
-  ): WorkoutRecord =
-    completedRecord(
-        id = id,
-        at = "${date}T10:00:00Z",
-        plan = planOfBlocks(metconBlock(BlockFormat.ForTime, timer(), exerciseItem("outdoor_run"))),
-        logs = listOf(SetLog(0, 0, 0, null, null, timeSec, true, distanceM)),
-      )
-      .copy(placeId = placeId)
+    placeId: String?,
+    completedAt: String? = null,
+  ): WorkoutRecord {
+    val record =
+      completedRecord(
+          id = id,
+          at = "${date}T10:00:00Z",
+          plan =
+            planOfBlocks(metconBlock(BlockFormat.ForTime, timer(), exerciseItem("outdoor_run"))),
+          logs = listOf(SetLog(0, 0, 0, null, null, timeSec, true, distanceM)),
+        )
+        .copy(placeId = placeId)
+    return completedAt?.let { at -> record.copy(completedAt = Instant.parse(at)) } ?: record
+  }
 }

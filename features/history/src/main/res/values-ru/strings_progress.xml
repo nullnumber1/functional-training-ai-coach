@@ -47,7 +47,6 @@
   <string name="progress_repeated_run_hint">Чем меньше время, тем лучше</string>
   <string name="progress_repeated_run_latest">Последнее</string>
   <string name="progress_repeated_run_best">Лучшее</string>
-  <string name="progress_repeated_run_no_place">Без места</string>
 
   <string name="progress_metcons">Метконы</string>
   <string name="progress_metcon_description">Результаты для %1$s</string>

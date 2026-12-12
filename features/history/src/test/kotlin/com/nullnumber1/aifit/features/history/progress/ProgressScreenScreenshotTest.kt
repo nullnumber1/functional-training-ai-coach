@@ -95,6 +95,7 @@ class ProgressScreenScreenshotTest {
       repeatedRunsProgress,
       "progress_repeated_runs_light",
       scrollToChart = repeatedRunDescription("Riverside Park", "5 km"),
+      scrollToTile = "26 min 10 s",
     )
 
   @Test
@@ -104,6 +105,7 @@ class ProgressScreenScreenshotTest {
       repeatedRunsProgress,
       "progress_repeated_runs_dark",
       scrollToChart = repeatedRunDescription("Riverside Park", "5 km"),
+      scrollToTile = "26 min 10 s",
     )
 
   @Test
@@ -115,6 +117,27 @@ class ProgressScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun repeatedRunsRussianDoubleFontLight() =
     captureRussianRepeated(ThemeMode.Light, "progress_repeated_runs_ru_large_font_light")
+
+  @Test
+  fun repeatedRunsLongTimesLight() =
+    captureLongTimes(
+      ThemeMode.Light,
+      "progress_repeated_runs_long_times_light",
+      "Riverside Park",
+      "5 km",
+      "1 h 00 min",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun repeatedRunsRussianNarrowDoubleFontLight() =
+    captureLongTimes(
+      ThemeMode.Light,
+      "progress_repeated_runs_ru_narrow_large_font_light",
+      "Физкультурно-оздоровительный комплекс Заречье",
+      "5 ${label(R.string.progress_running_km)}",
+      "1 ч 00 мин",
+    )
 
   @Test fun noRunningLight() = capture(ThemeMode.Light, sampleProgress, "progress_no_running_light")
 
@@ -258,7 +281,42 @@ class ProgressScreenScreenshotTest {
     val running = requireNotNull(repeatedRunsProgress.running)
     val repeated = running.repeated.first().copy(place = PlaceLabel.Named(place))
     val state = repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated)))
-    capture(mode, state, name, scrollToChart = repeatedRunDescription(place, distance))
+    capture(
+      mode,
+      state,
+      name,
+      scrollToChart = repeatedRunDescription(place, distance),
+      scrollToTile = "26 мин 10 с",
+    )
+    assertTextWithinBounds(compose)
+  }
+
+  /** Hour-long times cannot fit side by side; both stacked tiles stay in the reference. */
+  private fun captureLongTimes(
+    mode: ThemeMode,
+    name: String,
+    place: String,
+    distance: String,
+    bestTime: String,
+  ) {
+    val running = requireNotNull(repeatedRunsProgress.running)
+    val repeated =
+      running.repeated
+        .first()
+        .copy(
+          place = PlaceLabel.Named(place),
+          points = listOf(ChartPoint("Nov", 3_600f), ChartPoint("Dec", 3_725f)),
+          latestSec = 3_725,
+          bestSec = 3_600,
+        )
+    val state = repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated)))
+    capture(
+      mode,
+      state,
+      name,
+      scrollToChart = repeatedRunDescription(place, distance),
+      scrollToTile = bestTime,
+    )
     assertTextWithinBounds(compose)
   }
 
@@ -270,12 +328,15 @@ class ProgressScreenScreenshotTest {
     state: ProgressUiState,
     name: String,
     scrollToChart: String? = null,
+    scrollToTile: String? = null,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressScreen(state, {}, {}) } }
     }
     if (scrollToChart != null)
       compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
+    // The first card's caption is the first match; other cards repeat the same caption.
+    if (scrollToTile != null) compose.onNodeWithContentDescription(scrollToTile).performScrollTo()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

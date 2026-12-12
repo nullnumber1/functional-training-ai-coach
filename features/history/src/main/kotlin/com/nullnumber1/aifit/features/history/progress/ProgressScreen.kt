@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -177,32 +178,35 @@ private fun ProgressContent(
 private fun RunningIsland(state: RunningProgressUi, modifier: Modifier = Modifier) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(title = stringResource(R.string.progress_running))
-    IslandChart {
-      Column(
-        modifier = Modifier.padding(AppTheme.spacing.l),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-      ) {
-        Text(
-          text = stringResource(R.string.progress_running_distance),
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.semantics { heading() },
-        )
-        val kmUnit = stringResource(R.string.progress_running_km)
-        val pattern = stringResource(CoreR.string.value_with_unit)
-        val label: (Float) -> String = { distanceLabel(it, kmUnit, pattern) }
-        WeeklyBarChart(
-          bars = state.distanceByWeek,
-          contentDescription =
-            spokenSummary(
-              stringResource(R.string.progress_running_distance),
-              state.distanceByWeek,
-              label,
-            ),
-          valueLabel = label,
-          minBarHeight = with(LocalDensity.current) { AppTheme.sizes.chartBarMin.toPx() },
-          captionValue = { it },
-          modifier = Modifier.fillMaxWidth(),
-        )
+    // Repeated runs can be older than this window; an all-zero chart would add no information.
+    if (state.distanceByWeek.any { it.value > 0f }) {
+      IslandChart {
+        Column(
+          modifier = Modifier.padding(AppTheme.spacing.l),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
+          Text(
+            text = stringResource(R.string.progress_running_distance),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+          )
+          val kmUnit = stringResource(R.string.progress_running_km)
+          val pattern = stringResource(CoreR.string.value_with_unit)
+          val label: (Float) -> String = { distanceLabel(it, kmUnit, pattern) }
+          WeeklyBarChart(
+            bars = state.distanceByWeek,
+            contentDescription =
+              spokenSummary(
+                stringResource(R.string.progress_running_distance),
+                state.distanceByWeek,
+                label,
+              ),
+            valueLabel = label,
+            minBarHeight = with(LocalDensity.current) { AppTheme.sizes.chartBarMin.toPx() },
+            captionValue = { it },
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
       }
     }
     if (state.pace.isNotEmpty()) {
@@ -251,7 +255,7 @@ private fun RepeatedRunsIsland(runs: List<RepeatedRunUi>, modifier: Modifier = M
 
 @Composable
 private fun RepeatedRunCard(run: RepeatedRunUi) {
-  val place = run.place?.text() ?: stringResource(R.string.progress_repeated_run_no_place)
+  val place = run.place.text()
   val distance = distanceLabel(run.distanceKm, stringResource(R.string.progress_running_km))
   Column(
     modifier = Modifier.padding(AppTheme.spacing.l),
@@ -284,30 +288,25 @@ private fun RepeatedRunCard(run: RepeatedRunUi) {
       valueLabel = timeLabel,
       modifier = Modifier.fillMaxWidth(),
     )
-    Row(
-      modifier = Modifier.fillMaxWidth(),
+    // FlowRow measures each labeled tile and stacks them when both cannot fit side by side, as
+    // StatTileFlowRow does; fixed weights would squeeze the captions at large font scales.
+    FlowRow(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
-      Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-      ) {
-        Text(
-          text = stringResource(R.string.progress_repeated_run_latest),
-          style = MaterialTheme.typography.labelMedium,
+      listOf(
+          stringResource(R.string.progress_repeated_run_latest) to run.latestSec,
+          stringResource(R.string.progress_repeated_run_best) to run.bestSec,
         )
-        StatTile(runTimePart(run.latestSec), modifier = Modifier.fillMaxWidth())
-      }
-      Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-      ) {
-        Text(
-          text = stringResource(R.string.progress_repeated_run_best),
-          style = MaterialTheme.typography.labelMedium,
-        )
-        StatTile(runTimePart(run.bestSec), modifier = Modifier.fillMaxWidth())
-      }
+        .forEach { (caption, seconds) ->
+          Column(
+            modifier = Modifier.widthIn(min = AppTheme.sizes.statTileMin),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+          ) {
+            Text(text = caption, style = MaterialTheme.typography.labelMedium)
+            StatTile(runTimePart(seconds), modifier = Modifier.fillMaxWidth(), inlineUnit = true)
+          }
+        }
     }
   }
 }

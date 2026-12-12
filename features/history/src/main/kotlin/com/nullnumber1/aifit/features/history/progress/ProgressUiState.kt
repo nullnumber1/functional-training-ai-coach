@@ -127,7 +127,7 @@ data class MetconProgressUi(
  */
 data class RepeatedRunUi(
   val key: String,
-  val place: PlaceLabel?,
+  val place: PlaceLabel,
   val distanceKm: Float,
   val points: List<ChartPoint>,
   val latestSec: Int,
