@@ -1,8 +1,10 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -12,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +26,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -34,6 +38,8 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.vm.EquipmentItemUi
 import com.nullnumber1.aifit.features.settings.vm.PlaceDraft
@@ -48,10 +54,18 @@ fun PlaceSheet(
   pool: List<EquipmentItemUi>,
   onEvent: (SettingsEvent) -> Unit,
   onDismiss: () -> Unit,
+  confirmDelete: Boolean = false,
 ) {
   val sheetState = rememberPlaceSheetState()
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-    PlaceSheetContent(draft, canDelete, onEvent, pool = pool, showDelete = showDelete)
+    PlaceSheetContent(
+      draft,
+      canDelete,
+      onEvent,
+      pool = pool,
+      showDelete = showDelete,
+      confirmDelete = confirmDelete,
+    )
   }
 }
 
@@ -71,6 +85,7 @@ internal fun PlaceSheetContent(
   onEvent: (SettingsEvent) -> Unit,
   pool: List<EquipmentItemUi> = emptyList(),
   showDelete: Boolean = true,
+  confirmDelete: Boolean = false,
 ) {
   SheetBody(
     stringResource(
@@ -168,6 +183,61 @@ internal fun PlaceSheetContent(
       enabled = draft.name.isNotBlank(),
     )
   }
+  if (confirmDelete) {
+    // The default gym is shown under a localized name in the places list; use it here too.
+    val displayName =
+      if (draft.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
+      else draft.name
+    PlaceDeleteDialog(
+      placeName = displayName,
+      onConfirm = { onEvent(SettingsEvent.DeletePlaceConfirm) },
+      onDismiss = { onEvent(SettingsEvent.DeletePlaceDismiss) },
+    )
+  }
+}
+
+/** Destructive confirmation: the inventory goes with the place, so a tap cannot delete it. */
+@Composable
+internal fun PlaceDeleteDialog(
+  placeName: String,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    modifier = modifier.testTag(PlaceDeleteTags.DIALOG),
+    title = {
+      Text(
+        text = stringResource(R.string.settings_place_delete_title, placeName),
+        modifier = Modifier.testTag(PlaceDeleteTags.TITLE),
+      )
+    },
+    text = {
+      Text(
+        text = stringResource(R.string.settings_place_delete_body),
+        modifier = Modifier.testTag(PlaceDeleteTags.TEXT),
+      )
+    },
+    confirmButton = {
+      TextButton(
+        onClick = onConfirm,
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(PlaceDeleteTags.CONFIRM),
+      ) {
+        Text(stringResource(R.string.settings_place_delete_confirm))
+      }
+    },
+    dismissButton = {
+      TextButton(
+        onClick = onDismiss,
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(PlaceDeleteTags.DISMISS),
+      ) {
+        Text(stringResource(R.string.settings_place_delete_dismiss))
+      }
+    },
+  )
 }
 
 private fun targetFor(draft: PlaceDraft) =
@@ -179,6 +249,14 @@ internal object PlaceSheetTags {
   const val DELETE = "place-sheet-delete"
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
+}
+
+internal object PlaceDeleteTags {
+  const val DIALOG = "place-delete-dialog"
+  const val TITLE = "place-delete-title"
+  const val TEXT = "place-delete-text"
+  const val CONFIRM = "place-delete-confirm"
+  const val DISMISS = "place-delete-dismiss"
 }
 
 private fun EquipmentStatus.tone() =
@@ -221,3 +299,13 @@ private fun PlaceSheetPreview() {
     )
   }
 }
+
+@Preview(name = "Place delete confirmation, light")
+@Composable
+private fun PlaceDeleteDialogLightPreview() =
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { PlaceDeleteDialog("Gym", {}, {}) }
+
+@Preview(name = "Place delete confirmation, dark")
+@Composable
+private fun PlaceDeleteDialogDarkPreview() =
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { PlaceDeleteDialog("Gym", {}, {}) }

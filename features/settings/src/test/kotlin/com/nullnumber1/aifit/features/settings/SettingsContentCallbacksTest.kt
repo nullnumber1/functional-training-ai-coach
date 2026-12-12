@@ -121,7 +121,6 @@ class SettingsContentCallbacksTest {
             onCheckConnection = { events += "check" },
             onEditSeed = { events += "seed" },
             onFrequency = { events += "frequency $it" },
-            onEditEquipment = { events += "equipment" },
             onAddPlace = { events += "addPlace" },
             onOpenCarried = { events += "carried" },
             onThemeMode = { events += "theme $it" },

@@ -5,7 +5,6 @@ import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiError
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.data.backup.ImportResult
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.AppLocaleSource
@@ -13,8 +12,6 @@ import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.settings.PaletteSetting
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.settings.ThemeModeSetting
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.speech.SpeechModelFailure
@@ -84,7 +81,6 @@ class SettingsViewModelTest {
       assertEquals(3, state.content.frequency)
       assertEquals(EquipmentSummary(11, 0, 5), state.content.equipmentSummary)
       assertEquals(ThemeModeUi.System, state.content.themeMode)
-      assertEquals(16, state.equipment.size)
       assertNull(state.sheet)
     }
 
@@ -185,21 +181,19 @@ class SettingsViewModelTest {
     }
 
   @Test
-  fun `frequency equipment and appearance are saved immediately`() =
+  fun `frequency and appearance are saved immediately`() =
     runTest(dispatcher) {
       val deps = SettingsPreviewDeps()
       val vm = viewModel(deps)
       advanceUntilIdle()
 
       vm.onEvent(SettingsEvent.Frequency(3))
-      vm.onEvent(SettingsEvent.EquipmentStatusChanged(Equipment.Barbell, EquipmentStatus.Missing))
       vm.onEvent(SettingsEvent.Theme(ThemeModeUi.Dark))
       vm.onEvent(SettingsEvent.PureBlack(true))
       vm.onEvent(SettingsEvent.DynamicColor(true))
       advanceUntilIdle()
 
       assertEquals(3, deps.profile.get()?.frequencyPerWeek)
-      assertEquals(EquipmentStatus.Missing, deps.current()[Equipment.Barbell])
       assertEquals(
         AppearanceSettings(ThemeModeSetting.Dark, pureBlack = true, dynamicColor = true),
         deps.appearance.first(),
@@ -475,18 +469,18 @@ class SettingsViewModelTest {
     }
 
   @Test
-  fun `failed inventory write is reported and can be dismissed`() =
+  fun `failed write message is reported and can be dismissed`() =
     runTest(dispatcher) {
       val deps = SettingsPreviewDeps()
       val vm =
         viewModel(
           deps,
-          equipment =
-            FailingEquipmentRepository(deps, IllegalStateException("synthetic inventory failure")),
+          settings =
+            FailingSettingsRepository(deps, IllegalStateException("synthetic write failure")),
         )
       advanceUntilIdle()
 
-      vm.onEvent(SettingsEvent.EquipmentStatusChanged(Equipment.Barbell, EquipmentStatus.Missing))
+      vm.onEvent(SettingsEvent.Theme(ThemeModeUi.Dark))
       advanceUntilIdle()
 
       assertEquals(SettingsMessage.SaveFailed, vm.ready.content.message)
@@ -545,12 +539,12 @@ class SettingsViewModelTest {
       val vm =
         viewModel(
           deps,
-          equipment =
-            FailingEquipmentRepository(deps, CancellationException("synthetic cancellation")),
+          settings =
+            FailingSettingsRepository(deps, CancellationException("synthetic cancellation")),
         )
       advanceUntilIdle()
 
-      vm.onEvent(SettingsEvent.EquipmentStatusChanged(Equipment.Barbell, EquipmentStatus.Missing))
+      vm.onEvent(SettingsEvent.Theme(ThemeModeUi.Dark))
       advanceUntilIdle()
       assertNull(vm.ready.content.message)
 
@@ -714,7 +708,6 @@ class SettingsViewModelTest {
     clock: Clock = Clock.System,
     zone: ZoneId = ZoneId.of("UTC"),
     settings: SettingsRepository = deps,
-    equipment: EquipmentRepository = deps,
     speech: FakeSpeechModelManager = FakeSpeechModelManager(),
     appScope: CoroutineScope = CoroutineScope(dispatcher),
     downloads: SpeechDownloadController = SpeechDownloadController(speech, appScope),
@@ -723,7 +716,7 @@ class SettingsViewModelTest {
     SettingsViewModel(
       settings,
       deps.profile,
-      equipment,
+      deps,
       deps.backup,
       ai,
       ai,
@@ -738,14 +731,6 @@ class SettingsViewModelTest {
       pool = FakePool(),
       carried = FakeCarried(),
     )
-}
-
-private class FailingEquipmentRepository(
-  delegate: EquipmentRepository,
-  private val failure: Throwable,
-) : EquipmentRepository by delegate {
-  override suspend fun setStatus(equipment: Equipment, status: EquipmentStatus): Unit =
-    throw failure
 }
 
 private class FailingSettingsRepository(

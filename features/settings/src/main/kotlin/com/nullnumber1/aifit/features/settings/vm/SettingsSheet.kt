@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.settings.vm
 
 import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
 import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
-import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -18,7 +17,6 @@ enum class SettingsSheet {
   Key,
   Budget,
   Seed,
-  Equipment,
   Place,
   EquipmentPicker,
   Palette,
@@ -52,9 +50,6 @@ sealed interface SettingsEvent {
 
   data class Frequency(val value: Int) : SettingsEvent
 
-  data class EquipmentStatusChanged(val item: Equipment, val status: EquipmentStatus) :
-    SettingsEvent
-
   /** Localized built-in names supplied by the host for whole-pool search. */
   data class EquipmentLabels(val labels: Map<EquipmentRef, String>) : SettingsEvent
 
@@ -75,7 +70,13 @@ sealed interface SettingsEvent {
 
   data object SavePlace : SettingsEvent
 
+  /** Opens the confirmation; only [DeletePlaceConfirm] writes to storage. */
   data object DeletePlace : SettingsEvent
+
+  data object DeletePlaceConfirm : SettingsEvent
+
+  /** Closes the confirmation without touching the place or its inventory. */
+  data object DeletePlaceDismiss : SettingsEvent
 
   data class PlaceItemStatus(val ref: EquipmentRef, val status: EquipmentStatus) : SettingsEvent
 
