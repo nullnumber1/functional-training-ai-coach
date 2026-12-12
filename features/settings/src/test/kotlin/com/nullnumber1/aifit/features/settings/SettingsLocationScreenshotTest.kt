@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -44,6 +45,7 @@ class SettingsLocationScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
@@ -57,8 +59,46 @@ class SettingsLocationRussianScreenshotTest {
   fun locationResultsRu() {
     compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LocationReference() } } }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru.png")
   }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun locationResultsRussianFont1() = captureRussianLocation("location_results_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun locationResultsRussianFont2() = captureRussianLocation("location_results_ru_font_2")
+
+  private fun captureRussianLocation(name: String) {
+    compose.setContent {
+      AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}
+
+@Composable
+private fun RussianLocationReference() {
+  LocationSection(
+    location = GeoPoint(55.7558, 37.6173),
+    query = "Москва, улица Ленина",
+    search =
+      LocationSearchUi.Results(
+        listOf(
+          GeocodingMatch(
+            "Москва, улица Ленина, 12",
+            "Спортивный комплекс с залом и бассейном",
+            "Россия",
+            GeoPoint(55.7558, 37.6173),
+          ),
+        ),
+      ),
+    onEvent = {},
+  )
 }
 
 @Composable

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -21,11 +22,28 @@ class PlaceDeleteDialogScreenshotTest {
 
   @Test fun dark() = capture(ThemeMode.Dark, "place_delete_dialog_dark")
 
-  private fun capture(mode: ThemeMode, name: String) {
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun russianLight() = captureRussian("place_delete_dialog_ru_light")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLargeFontLight() = captureRussian("place_delete_dialog_ru_large_font_light")
+
+  private fun captureRussian(name: String) {
+    capture(
+      ThemeMode.Light,
+      name,
+      "Спортивный зал с зоной функциональной подготовки и тренажерами",
+    )
+  }
+
+  private fun capture(mode: ThemeMode, name: String, place: String = "Gym") {
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { PlaceDeleteDialog("Gym", {}, {}) }
+      AppTheme(ThemeSettings(mode = mode)) { PlaceDeleteDialog(place, {}, {}) }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
