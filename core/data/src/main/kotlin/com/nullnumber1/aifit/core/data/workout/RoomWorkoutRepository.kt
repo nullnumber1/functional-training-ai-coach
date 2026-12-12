@@ -27,10 +27,10 @@ import kotlinx.coroutines.flow.map
  * detekt function-count limit. Every multi-row write runs in one database transaction.
  */
 class RoomWorkoutRepository(
-  db: AifitDatabase,
+  private val db: AifitDatabase,
   clock: Clock = Clock.System,
   private val places: PlaceRepository? = null,
-  newId: () -> String = { UUID.randomUUID().toString() },
+  private val newId: () -> String = { UUID.randomUUID().toString() },
 ) :
   WorkoutRepository,
   WorkoutCommands by NormalizingWorkoutCommands(RoomWorkoutCommands(db, newId, clock)),
@@ -57,6 +57,28 @@ class RoomWorkoutRepository(
   override fun observePlaceNames(): Flow<Map<String, String>> =
     places?.observeAll()?.map { entries -> entries.associate { it.id to it.name } }
       ?: flowOf(emptyMap())
+
+  override suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String {
+    val id = newId()
+    db.withTransaction {
+      // No cancelGeneratedExcept: the generated next workout stays untouched (F18).
+      workouts.insert(
+        WorkoutEntity(
+          id = id,
+          createdAt = at,
+          status = WorkoutStatus.InProgress,
+          checkin = null,
+          plan = plan,
+          promptVersion = 0,
+          completedAt = null,
+          completedBlocks = emptySet(),
+          startedAt = at,
+          placeId = placeId,
+        ),
+      )
+    }
+    return id
+  }
 }
 
 /** All multi-row writes of [WorkoutRepository], in one transaction each. */

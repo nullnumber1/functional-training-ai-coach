@@ -109,6 +109,8 @@ sealed interface HistoryDetailUiState {
     val howItWent: String?,
     /** Resolved place label; null when the record has no place known to the catalog. */
     val place: PlaceLabel? = null,
+    /** Run sessions use a localized headline instead of the language-neutral stored title. */
+    val isRunSession: Boolean = false,
     /** Confirmation is a screen state, so it survives configuration changes with the ViewModel. */
     val deleteConfirmation: Boolean = false,
     /** A failed delete is reported inside the same confirmation dialog. */

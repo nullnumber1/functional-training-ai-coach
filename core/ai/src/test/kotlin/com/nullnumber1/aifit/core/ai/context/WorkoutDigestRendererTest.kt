@@ -1,12 +1,20 @@
 package com.nullnumber1.aifit.core.ai.context
 
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -131,6 +139,67 @@ class WorkoutDigestRendererTest {
   }
 
   @Test
+  fun `a run session carries its distance and time caption in layer one`() {
+    val record =
+      record("w6", "2026-12-05T23:30:00Z")
+        .copy(
+          plan = runPlan(),
+          setLogs = listOf(SetLog(0, 0, 0, null, null, 1_660, true, 5_200.0)),
+        )
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+
+    assertEquals("Run 5.2 km, 27:40", json.text("run_session"))
+  }
+
+  @Test
+  fun `a run with time only gets a caption without distance`() {
+    val record =
+      record("w7", "2026-12-05T23:30:00Z")
+        .copy(
+          plan = runPlan(),
+          setLogs = listOf(SetLog(0, 0, 0, null, null, 1_660, true, null)),
+        )
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+
+    assertEquals("Run 27:40", json.text("run_session"))
+  }
+
+  @Test
+  fun `an over one hour run gets hours in the layer one caption`() {
+    val record =
+      record("w8", "2026-12-05T23:30:00Z")
+        .copy(
+          plan = runPlan(),
+          setLogs = listOf(SetLog(0, 0, 0, null, null, 5_260, true, 5_200.0)),
+        )
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+
+    assertEquals("Run 5.2 km, 1:27:40", json.text("run_session"))
+  }
+
+  @Test
+  fun `the layer one caption is unchanged under a Russian locale`() {
+    val original = Locale.getDefault()
+    val record =
+      record("w9", "2026-12-05T23:30:00Z")
+        .copy(
+          plan = runPlan(),
+          setLogs = listOf(SetLog(0, 0, 0, null, null, 1_660, true, 5_200.0)),
+        )
+    try {
+      Locale.setDefault(Locale.forLanguageTag("ru-RU"))
+
+      val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+      assertEquals("Run 5.2 km, 27:40", json.text("run_session"))
+    } finally {
+      Locale.setDefault(original)
+    }
+  }
+
+  @Test
   fun `edits carry source feedback and plan diff instead of plan snapshots`() {
     val before = plan("old title")
     val after = plan("new title")
@@ -170,6 +239,22 @@ class WorkoutDigestRendererTest {
     assertFalse(manual.containsKey("feedback_text"))
   }
 }
+
+private fun runPlan() =
+  WorkoutPlan(
+    "Run",
+    "",
+    60,
+    listOf(
+      Block(
+        BlockKind.Metcon,
+        BlockFormat.ForTime,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(Item("outdoor_run", null, 1, null, null, null, null, null, null, null)),
+        null,
+      ),
+    ),
+  )
 
 private fun JsonObject.text(key: String): String = get(key)!!.jsonPrimitive.content
 

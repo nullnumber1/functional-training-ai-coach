@@ -83,6 +83,19 @@ class TimerEngineTest {
   }
 
   @Test
+  fun `an uncapped for_time run counts up past an hour and finishes only by hand`() {
+    val engine = engine(BlockFormat.ForTime, spec())
+
+    advance(10 + 4_500)
+
+    assertState(engine.state(), TimerPhase.Work, phaseElapsed = 4_500, totalElapsed = 4_510)
+    assertTrue(engine.state().phaseRemaining.isInfinite())
+    assertFalse(Finished(FinishReason.Manual) in engine.signals())
+    assertEquals(Finished(FinishReason.Manual), engine.finish().last())
+    assertEquals(TimerPhase.Finished, engine.state().phase)
+  }
+
+  @Test
   fun `amrap counts down to zero and then finishes`() {
     val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
 
