@@ -1,10 +1,13 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -22,9 +25,15 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -167,32 +176,60 @@ fun FeedbackBar(
 @Composable
 private fun ReworkProgress(elapsedSeconds: Long) {
   val captionColor = LocalContentColor.current
+  val caption =
+    stringResource(
+      if (elapsedSeconds >= REWORK_LATE_AFTER_SECONDS) {
+        R.string.preview_rework_late
+      } else {
+        R.string.preview_reworking
+      },
+    )
+  // The dots are inline content, not a trailing row slot: they wrap with the last word of the
+  // caption. The placeholder has a fixed width, so the wave never moves the text or rewraps it.
+  val dotSize = AppTheme.sizes.loadingDot
+  val slotWidth = AppTheme.spacing.xs + dotSize * 3 + AppTheme.spacing.xxs * 2
+  val slotHeight = dotSize * 1.5f
+  val density = LocalDensity.current
+  val placeholderWidth = with(density) { slotWidth.toSp() }
+  val placeholderHeight = with(density) { slotHeight.toSp() }
+  val dotsId = "rework-dots"
+  val inlineContent =
+    remember(captionColor, placeholderWidth, placeholderHeight) {
+      mapOf(
+        dotsId to
+          InlineTextContent(
+            Placeholder(
+              width = placeholderWidth,
+              height = placeholderHeight,
+              placeholderVerticalAlign = PlaceholderVerticalAlign.AboveBaseline,
+            ),
+          ) {
+            // Whitespace before the dots belongs to the slot, not to the caption's last line.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+              LoadingDots(color = captionColor)
+            }
+          },
+      )
+    }
   Row(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     LoadingIndicator()
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-        Text(
-          // Without a weight the caption takes the whole row at large fonts and squeezes the
-          // dots to zero width; fill = false keeps them their intrinsic size and the row's gap.
-          // LastBaseline follows a wrapped caption down to its final line (audit of 11 December).
-          modifier = Modifier.alignBy(LastBaseline).weight(1f, fill = false),
-          text =
-            stringResource(
-              if (elapsedSeconds >= REWORK_LATE_AFTER_SECONDS) {
-                R.string.preview_rework_late
-              } else {
-                R.string.preview_reworking
-              },
-            ),
-          style = MaterialTheme.typography.bodyLarge,
-          color = captionColor,
-        )
-        // The row's bottom alignment line sits on the caption baseline, not below its descenders.
-        LoadingDots(modifier = Modifier.alignBy { it.measuredHeight }, color = captionColor)
-      }
+      Text(
+        // The inline placeholder is decorative: keep the caption readable to semantics and to
+        // lookups by its exact resource text.
+        modifier = Modifier.semantics { text = AnnotatedString(caption) },
+        text =
+          buildAnnotatedString {
+            append(caption)
+            appendInlineContent(dotsId)
+          },
+        inlineContent = inlineContent,
+        style = MaterialTheme.typography.bodyLarge,
+        color = captionColor,
+      )
       Text(
         text =
           pluralStringResource(

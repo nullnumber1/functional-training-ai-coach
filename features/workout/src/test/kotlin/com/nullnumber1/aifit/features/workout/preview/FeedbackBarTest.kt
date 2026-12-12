@@ -5,23 +5,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.LoadingDotsTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
@@ -94,6 +102,46 @@ class FeedbackBarTest {
     compose.onNodeWithText(pluralLabel(R.plurals.preview_rework_elapsed, 0)).assertIsDisplayed()
     compose.onNodeWithText(label(R.string.preview_reworking)).assertIsDisplayed()
     compose.onNodeWithText(label(R.string.preview_rework_late)).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `animated dots follow the last word of a wrapped caption`() {
+    val caption = label(R.string.preview_reworking)
+    render(reworking = true)
+    compose.waitForIdle()
+    assertTrue(layoutOf(caption).lineCount >= 2, "the caption does not wrap")
+
+    val dots =
+      compose.onNodeWithTag(LoadingDotsTags.ROOT, useUnmergedTree = true).fetchSemanticsNode()
+    val gap = dots.boundsInRoot.left - captionLastLineEnd(caption)
+    assertTrue(
+      abs(gap) <= with(compose.density) { 8.dp.toPx() },
+      "dots are $gap px away from the caption's last line of text",
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `dots keep their reserved slot through the animation`() {
+    val caption = label(R.string.preview_reworking)
+    val source = ElapsedTimeSource { dispatcher.scheduler.currentTime * 1_000_000 }
+    render(reworking = true, timeSource = source)
+    compose.waitForIdle()
+
+    fun snapshot(): Triple<Int, Float, Float> {
+      val layout = layoutOf(caption)
+      val placeholders = layout.placeholderRects
+      assertTrue(placeholders.isNotEmpty(), "the caption does not reserve a slot for the dots")
+      val slot = checkNotNull(placeholders.single())
+      val dots =
+        compose.onNodeWithTag(LoadingDotsTags.ROOT, useUnmergedTree = true).fetchSemanticsNode()
+      return Triple(layout.lineCount, slot.width, dots.boundsInRoot.width)
+    }
+
+    val start = snapshot()
+    advance(600)
+    assertEquals(start, snapshot())
   }
 
   @Test
@@ -199,4 +247,25 @@ class FeedbackBarTest {
     ApplicationProvider.getApplicationContext<Context>()
       .resources
       .getQuantityString(resId, count, count)
+
+  private fun layoutOf(caption: String): TextLayoutResult {
+    val node = compose.onAllNodesWithText(caption, useUnmergedTree = true)[0].fetchSemanticsNode()
+    val layouts = mutableListOf<TextLayoutResult>()
+    assertTrue(
+      node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true,
+      "no text layout for $caption",
+    )
+    return layouts.single()
+  }
+
+  /** Right edge of the last line of text, excluding the inline slot reserved for the dots. */
+  private fun captionLastLineEnd(caption: String): Float {
+    val text = compose.onNodeWithText(caption, useUnmergedTree = true).fetchSemanticsNode()
+    val layout = layoutOf(caption)
+    val slot = layout.placeholderRects.firstOrNull()
+    // With inline content the slot starts exactly where the last line of text ends. Without it,
+    // the line's right edge is the end of the last glyph.
+    val end = slot?.left ?: layout.getLineRight(layout.lineCount - 1)
+    return text.boundsInRoot.left + end
+  }
 }
