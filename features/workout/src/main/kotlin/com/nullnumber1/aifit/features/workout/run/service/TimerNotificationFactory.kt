@@ -67,24 +67,29 @@ class TimerNotificationFactory(private val context: Context) {
     action(R.string.timer_notification_stop, WorkoutTimerService.ACTION_STOP, STOP_REQUEST)
 
   private fun setProgress(builder: NotificationCompat.Builder, status: TimerStatus) {
+    val base = status.chronometerBase
     when {
       status.paused -> builder.setContentText(context.getString(R.string.timer_notification_paused))
       status.state.phase == TimerPhase.Finished ->
         builder.setContentText(context.getString(R.string.timer_notification_hint))
+      base == null -> builder.setContentText(context.getString(R.string.timer_notification_hint))
       status.state.phaseRemaining.isInfinite() ->
         builder
           .setContentText(context.getString(R.string.timer_notification_hint))
           .setUsesChronometer(true)
           .setChronometerCountDown(false)
-          // Count up from the work already done, so rebuilding after a pause keeps the elapsed
-          // time.
-          .setWhen(System.currentTimeMillis() - status.state.phaseElapsed.inWholeMilliseconds)
+          // The state carries the run's wall-clock start shifted by pauses and skips, so a later
+          // rebuild of the same state keeps the same base instead of counting from now.
+          .setWhen(base.toEpochMilliseconds())
       else ->
         builder
           .setContentText(context.getString(R.string.timer_notification_hint))
           .setUsesChronometer(true)
           .setChronometerCountDown(true)
-          .setWhen(System.currentTimeMillis() + status.state.phaseRemaining.inWholeMilliseconds)
+          // Phase end on the same wall clock: no clock read at notification build time.
+          .setWhen(
+            (base + status.state.phaseElapsed + status.state.phaseRemaining).toEpochMilliseconds(),
+          )
     }
   }
 
