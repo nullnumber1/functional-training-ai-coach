@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -93,11 +94,31 @@ fun OnboardingRoute(
   Column(modifier = modifier.fillMaxSize()) {
     when {
       state.loading ->
-        TonalBackground(Modifier.weight(1f).fillMaxWidth()) {
+        TonalBackground(
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .then(
+              if (snackbarHostState.currentSnackbarData != null) {
+                Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+              } else {
+                Modifier
+              },
+            ),
+        ) {
           Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
         }
       state.loadError ->
-        TonalBackground(Modifier.weight(1f).fillMaxWidth()) {
+        TonalBackground(
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .then(
+              if (snackbarHostState.currentSnackbarData != null) {
+                Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+              } else {
+                Modifier
+              },
+            ),
+        ) {
           Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             EmptyState(
               title = stringResource(R.string.onboarding_load_error_title),
@@ -135,7 +156,16 @@ fun OnboardingRoute(
             }
           },
           dictationButton = state.dictationButton,
-          modifier = Modifier.weight(1f).fillMaxWidth(),
+          modifier =
+            Modifier.weight(1f)
+              .fillMaxWidth()
+              .then(
+                if (snackbarHostState.currentSnackbarData != null) {
+                  Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+                } else {
+                  Modifier
+                },
+              ),
         )
     }
     SnackbarHost(

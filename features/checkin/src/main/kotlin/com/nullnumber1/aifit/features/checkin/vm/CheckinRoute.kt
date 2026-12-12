@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -94,7 +95,9 @@ fun CheckinRoute(
     val error = state.error
     when {
       state.generating ->
-        TonalBackground(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        TonalBackground(
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
+        ) {
           GenerationProgress(
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
             late = state.lateGenerating,
@@ -104,7 +107,9 @@ fun CheckinRoute(
           )
         }
       error != null ->
-        TonalBackground(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        TonalBackground(
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
+        ) {
           GenerationError(
             kind = error,
             onRetry = viewModel::retry,
@@ -115,7 +120,9 @@ fun CheckinRoute(
           )
         }
       state.optionsError ->
-        TonalBackground(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        TonalBackground(
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
+        ) {
           ErrorState(
             title = stringResource(R.string.checkin_options_error_title),
             body = stringResource(R.string.checkin_options_error_body),
@@ -145,7 +152,7 @@ fun CheckinRoute(
           },
           dictationButton = state.dictationButton,
           modelDownloadMb = state.modelDownloadMb,
-          modifier = Modifier.weight(1f).fillMaxWidth(),
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
         )
     }
     SnackbarHost(
@@ -187,3 +194,14 @@ private fun handleBack(
 /** Only a failed model download offers a retry in its snackbar. */
 private fun messageAction(message: CheckinMessage, retryText: String): String? =
   if (message == CheckinMessage.ModelDownloadFailed) retryText else null
+
+/** While a snackbar is visible the content consumes the bottom insets its sibling host pads. */
+@Composable
+private fun Modifier.consumeSnackbarInsets(snackbarHostState: SnackbarHostState): Modifier =
+  then(
+    if (snackbarHostState.currentSnackbarData != null) {
+      Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+    } else {
+      Modifier
+    },
+  )

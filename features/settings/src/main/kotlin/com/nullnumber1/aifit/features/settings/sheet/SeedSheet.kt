@@ -1,7 +1,10 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -109,7 +112,16 @@ internal fun SeedSheetContent(
   // The host is a sibling below the body: a snackbar takes its own height and lifts the Save
   // button instead of covering it. Empty hosts measure to zero.
   Column(Modifier.fillMaxWidth()) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+      Modifier.fillMaxWidth()
+        .then(
+          if (snackbarHostState.currentSnackbarData != null) {
+            Modifier.consumeWindowInsets(WindowInsets.ime)
+          } else {
+            Modifier
+          },
+        ),
+    ) {
       SheetBody(stringResource(R.string.settings_sheet_seed_title)) {
         OutlinedTextField(
           value = value,

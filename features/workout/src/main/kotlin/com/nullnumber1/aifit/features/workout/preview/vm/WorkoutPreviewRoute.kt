@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -127,7 +128,7 @@ fun WorkoutPreviewRoute(
           permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
       },
-      modifier = Modifier.weight(1f).fillMaxWidth(),
+      modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
     )
     PreviewSnackbarHost(snackbarHostState)
   }
@@ -190,6 +191,17 @@ fun WorkoutPreviewRoute(
     )
   }
 }
+
+/** While a snackbar is visible the screen consumes the bottom insets its sibling host pads. */
+@Composable
+private fun Modifier.consumeSnackbarInsets(snackbarHostState: SnackbarHostState): Modifier =
+  then(
+    if (snackbarHostState.currentSnackbarData != null) {
+      Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+    } else {
+      Modifier
+    },
+  )
 
 /** Hosts the route's snackbar below the screen; only a visible one reserves layout space. */
 @Composable

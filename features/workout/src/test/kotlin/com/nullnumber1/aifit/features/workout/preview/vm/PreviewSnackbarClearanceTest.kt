@@ -1,13 +1,20 @@
 package com.nullnumber1.aifit.features.workout.preview.vm
 
+import android.app.Activity
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -36,11 +43,22 @@ import org.robolectric.annotation.Config
 class PreviewSnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
+  private var hostView: View? = null
   private val appScope = CoroutineScope(Dispatchers.Main.immediate + Job())
 
   @After fun tearDown() = appScope.cancel()
 
   @Test fun snackbarAboveStartEnFont1() = checkClearance(longRationale = false)
+
+  @Test
+  fun snackbarAdjacentWithSystemInsetsEnFont1() {
+    render(longRationale = false, withInsets = true)
+    val start = compose.onNodeWithText(label(R.string.preview_start_workout))
+    val startBounds = start.getBoundsInRoot()
+    val snackbar = compose.onNodeWithText(label(R.string.preview_no_microphone)).getBoundsInRoot()
+    assertGap(startBounds, snackbar)
+    start.assertHasClickAction().performClick()
+  }
 
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -71,7 +89,10 @@ class PreviewSnackbarClearanceTest {
     start.assertHasClickAction().performClick()
   }
 
-  private fun render(longRationale: Boolean): WorkoutPreviewViewModel {
+  private fun render(
+    longRationale: Boolean,
+    withInsets: Boolean = false,
+  ): WorkoutPreviewViewModel {
     val workouts: WorkoutRepository =
       if (longRationale) {
         val record =
@@ -103,14 +124,32 @@ class PreviewSnackbarClearanceTest {
         speechModels = FakeSpeechModels(),
       )
     compose.setContent {
+      hostView = LocalView.current
       AppTheme { Surface { WorkoutPreviewRoute(vm, {}, {}) } }
     }
     compose.waitForIdle()
+    if (withInsets) dispatchSystemInsets()
     compose.runOnIdle {
       vm.onSheetEvent(PreviewSheetEvent.Dictation.PermissionDenied)
     }
     compose.waitForIdle()
     return vm
+  }
+
+  private fun dispatchSystemInsets() {
+    compose.runOnIdle {
+      val view = hostView!!
+      WindowCompat.setDecorFitsSystemWindows((view.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        view.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
+    }
+    compose.waitForIdle()
   }
 
   private fun capture(name: String) {

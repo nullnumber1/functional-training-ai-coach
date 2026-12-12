@@ -1,13 +1,20 @@
 package com.nullnumber1.aifit.features.summary.vm
 
+import android.app.Activity
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -34,11 +41,22 @@ import org.robolectric.annotation.Config
 class SummarySnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
+  private var hostView: View? = null
   private val appScope = CoroutineScope(Job())
 
   @After fun tearDown() = appScope.cancel()
 
   @Test fun snackbarAboveSaveEnFont1() = checkClearance()
+
+  @Test
+  fun snackbarAdjacentWithSystemInsetsEnFont1() {
+    render(withInsets = true)
+    val save = compose.onNodeWithText(label(R.string.summary_save))
+    val saveBounds = save.getBoundsInRoot()
+    val snackbar = compose.onNodeWithText(label(R.string.summary_save_error)).getBoundsInRoot()
+    assertGap(saveBounds, snackbar)
+    save.assertHasClickAction().performClick()
+  }
 
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -69,7 +87,7 @@ class SummarySnackbarClearanceTest {
     save.assertHasClickAction().performClick()
   }
 
-  private fun render() {
+  private fun render(withInsets: Boolean = false) {
     val vm =
       SummaryViewModel(
         workoutId = SummaryPreviewFixtures.record.id,
@@ -83,12 +101,30 @@ class SummarySnackbarClearanceTest {
         speechModels = FakeSpeechModels(),
       )
     compose.setContent {
+      hostView = LocalView.current
       AppTheme { Surface { SummaryRoute(vm, onDone = {}) } }
     }
     compose.waitForIdle()
+    if (withInsets) dispatchSystemInsets()
     compose.runOnIdle {
       vm.onEvent(Event.EffortChanged(7))
       vm.onEvent(Event.Save)
+    }
+    compose.waitForIdle()
+  }
+
+  private fun dispatchSystemInsets() {
+    compose.runOnIdle {
+      val view = hostView!!
+      WindowCompat.setDecorFitsSystemWindows((view.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        view.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
     }
     compose.waitForIdle()
   }

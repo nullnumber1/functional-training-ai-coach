@@ -1,13 +1,20 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
+import android.app.Activity
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -27,7 +34,22 @@ import org.robolectric.annotation.Config
 class SeedSnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
+  private var hostView: View? = null
+
   @Test fun snackbarAboveSaveEnFont1() = checkClearance()
+
+  @Test
+  fun snackbarAdjacentWithSystemInsetsEnFont1() {
+    render(LONG_RUSSIAN_SEED, withInsets = true)
+    val save = compose.onNodeWithText(label(R.string.settings_sheet_save))
+    val saveBounds = save.getBoundsInRoot()
+    val snackbar =
+      compose
+        .onNodeWithText(label(R.string.settings_sheet_dictation_no_microphone))
+        .getBoundsInRoot()
+    assertGap(saveBounds, snackbar)
+    save.assertHasClickAction().performClick()
+  }
 
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -61,9 +83,10 @@ class SeedSnackbarClearanceTest {
     save.assertHasClickAction().performClick()
   }
 
-  private fun render(seed: String) {
+  private fun render(seed: String, withInsets: Boolean = false) {
     val messages = MutableStateFlow<SettingsDictationMessage?>(null)
     compose.setContent {
+      hostView = LocalView.current
       AppTheme {
         Surface {
           SeedSheetContent(value = seed, onValueChange = {}, onSave = {}, messages = messages)
@@ -71,7 +94,24 @@ class SeedSnackbarClearanceTest {
       }
     }
     compose.waitForIdle()
+    if (withInsets) dispatchSystemInsets()
     compose.runOnIdle { messages.value = SettingsDictationMessage.Microphone }
+    compose.waitForIdle()
+  }
+
+  private fun dispatchSystemInsets() {
+    compose.runOnIdle {
+      val view = hostView!!
+      WindowCompat.setDecorFitsSystemWindows((view.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        view.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
+    }
     compose.waitForIdle()
   }
 

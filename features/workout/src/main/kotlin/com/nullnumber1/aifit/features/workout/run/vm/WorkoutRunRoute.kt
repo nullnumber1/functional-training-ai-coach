@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -122,6 +123,8 @@ fun WorkoutRunRoute(
   // Scaffold's default systemBars insets would pad it twice and clip the phase background.
   // The host is a sibling below the screen: a snackbar takes its own height and lifts the
   // toolbar instead of covering it. Empty hosts measure to zero.
+  // Every sheet has its own host; the Activity window sits under the modal scrim (F11).
+  val routeHost = adjust == null && sheet == null
   Column(modifier = modifier.fillMaxSize()) {
     WorkoutRunScreen(
       state = state,
@@ -166,10 +169,10 @@ fun WorkoutRunRoute(
           )
         }
       },
-      modifier = Modifier.weight(1f).fillMaxWidth(),
+      modifier =
+        Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState, routeHost),
     )
-    // Every sheet has its own host; the Activity window sits under the modal scrim (F11).
-    if (adjust == null && sheet == null) {
+    if (routeHost) {
       RunSnackbarHost(snackbarHostState)
     }
   }
@@ -196,6 +199,23 @@ fun WorkoutRunRoute(
     )
   }
 }
+
+/**
+ * While the route's own host shows a snackbar, the screen consumes the bottom insets that host
+ * pads. A snackbar shown inside an open sheet leaves the screen's insets alone.
+ */
+@Composable
+private fun Modifier.consumeSnackbarInsets(
+  snackbarHostState: SnackbarHostState,
+  routeHost: Boolean,
+): Modifier =
+  then(
+    if (routeHost && snackbarHostState.currentSnackbarData != null) {
+      Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+    } else {
+      Modifier
+    },
+  )
 
 /** Hosts the run snackbar below the screen; only a visible one reserves layout space. */
 @Composable

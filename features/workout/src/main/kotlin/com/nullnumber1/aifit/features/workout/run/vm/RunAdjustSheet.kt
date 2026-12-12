@@ -2,7 +2,10 @@ package com.nullnumber1.aifit.features.workout.run.vm
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -84,7 +87,14 @@ internal fun RunAdjustSheetContent(
   Column(Modifier.fillMaxWidth()) {
     Column(
       modifier =
-        Modifier.fillMaxWidth()
+        Modifier.then(
+            if (snackbarHostState.currentSnackbarData != null) {
+              Modifier.consumeWindowInsets(WindowInsets.ime)
+            } else {
+              Modifier
+            },
+          )
+          .fillMaxWidth()
           .imePadding()
           .verticalScroll(rememberScrollState())
           .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),

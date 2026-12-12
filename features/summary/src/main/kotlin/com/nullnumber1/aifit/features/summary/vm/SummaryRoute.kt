@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -137,7 +138,16 @@ fun SummaryRoute(
           onSave = { viewModel.onEvent(Event.Save) },
           dictationButton = ready.dictationButton,
           modelDownloadMb = ready.modelDownloadMb,
-          modifier = Modifier.weight(1f).fillMaxWidth(),
+          modifier =
+            Modifier.weight(1f)
+              .fillMaxWidth()
+              .then(
+                if (snackbarHostState.currentSnackbarData != null) {
+                  Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+                } else {
+                  Modifier
+                },
+              ),
         )
         SnackbarHost(
           hostState = snackbarHostState,

@@ -1,13 +1,20 @@
 package com.nullnumber1.aifit.features.onboarding.vm
 
+import android.app.Activity
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -28,7 +35,20 @@ import org.robolectric.annotation.Config
 class OnboardingSnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
+  private var hostView: View? = null
+
   @Test fun snackbarAboveFooterEnFont1() = checkClearance()
+
+  @Test
+  fun snackbarAdjacentWithSystemInsetsEnFont1() {
+    render(longSeed = false, withInsets = true)
+    val next = compose.onNodeWithText(label(R.string.onboarding_next))
+    val nextBounds = next.getBoundsInRoot()
+    val snackbar =
+      compose.onNodeWithText(label(R.string.onboarding_no_microphone)).getBoundsInRoot()
+    assertGap(nextBounds, snackbar)
+    next.assertHasClickAction().performClick()
+  }
 
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -60,7 +80,7 @@ class OnboardingSnackbarClearanceTest {
     next.assertHasClickAction().performClick()
   }
 
-  private fun render(longSeed: Boolean): OnboardingViewModel {
+  private fun render(longSeed: Boolean, withInsets: Boolean = false): OnboardingViewModel {
     val ai = PreviewAi()
     val deps = PreviewDeps()
     val vm =
@@ -75,15 +95,33 @@ class OnboardingSnackbarClearanceTest {
         zone = ZoneId.of("UTC"),
       )
     compose.setContent {
+      hostView = LocalView.current
       AppTheme { Surface { OnboardingRoute(vm, onDone = {}) } }
     }
     compose.waitForIdle()
+    if (withInsets) dispatchSystemInsets()
     compose.runOnIdle {
       if (longSeed) vm.onEvent(OnboardingEvent.Seed(LONG_RUSSIAN_SEED))
       vm.onDictationPermissionDenied()
     }
     compose.waitForIdle()
     return vm
+  }
+
+  private fun dispatchSystemInsets() {
+    compose.runOnIdle {
+      val view = hostView!!
+      WindowCompat.setDecorFitsSystemWindows((view.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        view.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
+    }
+    compose.waitForIdle()
   }
 
   private fun capture(name: String) {

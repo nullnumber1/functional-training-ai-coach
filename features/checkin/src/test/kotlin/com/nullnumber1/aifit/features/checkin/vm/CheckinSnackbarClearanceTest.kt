@@ -1,7 +1,10 @@
 package com.nullnumber1.aifit.features.checkin.vm
 
+import android.app.Activity
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +12,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -29,7 +36,19 @@ import org.robolectric.annotation.Config
 class CheckinSnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
+  private var hostView: View? = null
+
   @Test fun snackbarAboveGenerateEnFont1() = checkClearance()
+
+  @Test
+  fun snackbarAdjacentWithSystemInsetsEnFont1() {
+    render(withLongNote = false, withInsets = true)
+    val generate = compose.onNodeWithText(label(R.string.checkin_generate))
+    val generateBounds = generate.getBoundsInRoot()
+    val snackbar = compose.onNodeWithText(label(R.string.checkin_no_microphone)).getBoundsInRoot()
+    assertGap(generateBounds, snackbar)
+    generate.assertHasClickAction().performClick()
+  }
 
   @Test
   fun snackbarAboveRetryWhenOptionsFail() {
@@ -77,6 +96,7 @@ class CheckinSnackbarClearanceTest {
   private fun render(
     withLongNote: Boolean,
     optionsFailure: Boolean = false,
+    withInsets: Boolean = false,
   ): CheckinViewModel {
     val generator =
       FakeGenerator().apply {
@@ -84,15 +104,33 @@ class CheckinSnackbarClearanceTest {
       }
     val vm = CheckinViewModel(generator, dictation = FakeDictation())
     compose.setContent {
+      hostView = LocalView.current
       AppTheme { Surface { CheckinRoute(vm, {}, {}, {}) } }
     }
     compose.waitForIdle()
+    if (withInsets) dispatchSystemInsets()
     compose.runOnIdle {
       if (withLongNote) vm.onEvent(CheckinReducer.Event.NoteChanged(LONG_RUSSIAN_NOTE))
       vm.onDictationPermissionDenied()
     }
     compose.waitForIdle()
     return vm
+  }
+
+  private fun dispatchSystemInsets() {
+    compose.runOnIdle {
+      val view = hostView!!
+      WindowCompat.setDecorFitsSystemWindows((view.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        view.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
+    }
+    compose.waitForIdle()
   }
 
   private fun capture(name: String, withLongNote: Boolean) {

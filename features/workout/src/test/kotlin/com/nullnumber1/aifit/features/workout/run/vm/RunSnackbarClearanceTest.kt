@@ -1,8 +1,11 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +13,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,9 +38,19 @@ import org.robolectric.annotation.Config
 class RunSnackbarClearanceTest {
   @get:Rule val compose = createComposeRule()
 
+  private var hostView: View? = null
   private val app: Application = ApplicationProvider.getApplicationContext()
 
   @Test fun snackbarAboveToolbarEnFont1() = checkClearance(longPlan = false)
+
+  @Test
+  fun snackbarAdjacentWithSystemInsetsEnFont1() {
+    render(longPlan = false, withInsets = true)
+    val toolbar = compose.onNodeWithTag(RUN_TOOLBAR_TAG).getBoundsInRoot()
+    val snackbar = compose.onNodeWithText(label(R.string.preview_no_microphone)).getBoundsInRoot()
+    assertGap(toolbar, snackbar)
+    compose.onNodeWithText(label(R.string.run_next_block)).assertHasClickAction().performClick()
+  }
 
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -63,7 +80,7 @@ class RunSnackbarClearanceTest {
     compose.onNodeWithText(label(R.string.run_next_block)).assertHasClickAction().performClick()
   }
 
-  private fun render(longPlan: Boolean): WorkoutRunViewModel {
+  private fun render(longPlan: Boolean, withInsets: Boolean = false): WorkoutRunViewModel {
     val base =
       RunVmFixtures.record(
         completedBlocks = setOf(RunVmFixtures.WARMUP),
@@ -92,14 +109,32 @@ class RunSnackbarClearanceTest {
         appScope = noOpAppScope,
       )
     compose.setContent {
+      hostView = LocalView.current
       AppTheme { Surface { WorkoutRunRoute(vm, onOpenSummary = {}, onBack = {}) } }
     }
     compose.waitForIdle()
+    if (withInsets) dispatchSystemInsets()
     compose.runOnIdle {
       vm.onAdjustEvent(RunAdjustEvent.Dictation.PermissionDenied)
     }
     compose.waitForIdle()
     return vm
+  }
+
+  private fun dispatchSystemInsets() {
+    compose.runOnIdle {
+      val view = hostView!!
+      WindowCompat.setDecorFitsSystemWindows((view.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        view.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
+    }
+    compose.waitForIdle()
   }
 
   private fun capture(name: String) {

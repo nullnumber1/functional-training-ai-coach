@@ -2,7 +2,10 @@ package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
@@ -27,7 +30,18 @@ internal fun SheetSnackbarHost(
     // The host is a sibling below the sheet body: a snackbar takes its own height and lifts the
     // bottom action instead of covering it. The body keeps its wrap-content size.
     Column(Modifier.fillMaxWidth()) {
-      Box(Modifier.fillMaxWidth()) { content() }
+      Box(
+        Modifier.fillMaxWidth()
+          .then(
+            if (snackbarHostState.currentSnackbarData != null) {
+              Modifier.consumeWindowInsets(WindowInsets.ime)
+            } else {
+              Modifier
+            },
+          ),
+      ) {
+        content()
+      }
       SnackbarHost(
         hostState = snackbarHostState,
         modifier =
