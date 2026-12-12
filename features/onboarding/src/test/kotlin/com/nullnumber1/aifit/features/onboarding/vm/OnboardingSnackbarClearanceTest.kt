@@ -87,7 +87,7 @@ class OnboardingSnackbarClearanceTest {
       OnboardingViewModel(
         defaultSeed = "Synthetic seed from the onboarding module",
         profile = deps,
-        equipment = PreviewEquipment(),
+        places = PreviewPlaces(),
         settings = deps,
         checker = ai,
         clients = ai,

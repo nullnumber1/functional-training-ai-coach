@@ -18,7 +18,7 @@ internal fun onboardingViewModelFactory(graph: AppGraph, seed: String): ViewMode
       OnboardingViewModel(
         defaultSeed = seed,
         profile = graph.profile,
-        equipment = graph.equipment,
+        places = graph.places,
         settings = graph.settings,
         checker = graph.connectionChecker,
         clients = graph.chatClients,
