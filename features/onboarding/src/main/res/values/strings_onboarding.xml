@@ -13,11 +13,22 @@
     <item quantity="other">%1$d per week</item>
   </plurals>
 
-  <string name="onboarding_equipment_title">Gym equipment</string>
-  <!-- Onboarding-only availability labels; short ru wording fits the chips at large fonts. -->
-  <string name="onboarding_equipment_status_available">Available</string>
-  <string name="onboarding_equipment_status_missing">Missing</string>
-  <string name="onboarding_equipment_status_unverified">Not checked</string>
+  <!-- F1/F17: places replace the single gym inventory in onboarding. -->
+  <string name="onboarding_places_empty">Add at least one place to continue</string>
+  <string name="onboarding_place_add">Add place</string>
+  <string name="onboarding_place_name">Place name</string>
+  <string name="onboarding_place_type_gym">Gym</string>
+  <string name="onboarding_place_type_home">Home</string>
+  <string name="onboarding_place_type_outdoors">Outdoors</string>
+  <string name="onboarding_place_type_outdoor_park">Outdoor park</string>
+  <string name="onboarding_place_weather">Weather matters</string>
+  <string name="onboarding_place_inventory">Inventory</string>
+  <string name="onboarding_place_add_equipment">Add equipment</string>
+  <string name="onboarding_place_remove_item">Remove %1$s</string>
+  <string name="onboarding_place_remove">Remove place</string>
+  <string name="onboarding_picker_title">Equipment</string>
+  <string name="onboarding_picker_search">Search equipment</string>
+  <string name="onboarding_picker_done">Done</string>
 
   <string name="onboarding_coach_base_url">Base URL</string>
   <string name="onboarding_coach_base_url_error_empty">Enter a base URL</string>

@@ -1,7 +1,9 @@
 package com.nullnumber1.aifit.features.onboarding
 
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus as Availability
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.model.isOutdoors
 
 /** User actions of the onboarding flow. */
 sealed interface OnboardingEvent {
@@ -9,7 +11,25 @@ sealed interface OnboardingEvent {
 
   data class Frequency(val value: Int) : OnboardingEvent
 
-  data class EquipmentStatus(val equipment: Equipment, val status: Availability) : OnboardingEvent
+  data object AddPlace : OnboardingEvent
+
+  data class RemovePlace(val id: String) : OnboardingEvent
+
+  data class PlaceName(val id: String, val value: String) : OnboardingEvent
+
+  data class PlaceTypeChanged(val id: String, val value: PlaceType) : OnboardingEvent
+
+  data class PlaceWeatherChanged(val id: String, val value: Boolean) : OnboardingEvent
+
+  data class PlaceEquipmentAdded(val id: String, val ref: EquipmentRef) : OnboardingEvent
+
+  data class PlaceEquipmentRemoved(val id: String, val ref: EquipmentRef) : OnboardingEvent
+
+  data class PlaceEquipmentStatus(
+    val id: String,
+    val ref: EquipmentRef,
+    val status: EquipmentStatus,
+  ) : OnboardingEvent
 
   data class BaseUrl(val value: String) : OnboardingEvent
 
@@ -30,8 +50,14 @@ object OnboardingReducer {
     when (event) {
       is OnboardingEvent.Seed -> state.copy(seed = event.value)
       is OnboardingEvent.Frequency -> state.copy(frequency = event.value)
-      is OnboardingEvent.EquipmentStatus ->
-        state.copy(equipment = state.equipment + (event.equipment to event.status))
+      is OnboardingEvent.AddPlace,
+      is OnboardingEvent.RemovePlace,
+      is OnboardingEvent.PlaceName,
+      is OnboardingEvent.PlaceTypeChanged,
+      is OnboardingEvent.PlaceWeatherChanged,
+      is OnboardingEvent.PlaceEquipmentAdded,
+      is OnboardingEvent.PlaceEquipmentRemoved,
+      is OnboardingEvent.PlaceEquipmentStatus -> reducePlace(state, event)
       is OnboardingEvent.BaseUrl ->
         state.copy(
           baseUrl = event.value,
@@ -46,6 +72,43 @@ object OnboardingReducer {
       OnboardingEvent.Next -> next(state)
       OnboardingEvent.Back -> back(state)
     }
+
+  /** All place edits in one branch keeps [reduce] below the complexity limit. */
+  private fun reducePlace(state: OnboardingUiState, event: OnboardingEvent): OnboardingUiState =
+    when (event) {
+      OnboardingEvent.AddPlace -> state.copy(places = state.places + newPlaceDraft(""))
+      is OnboardingEvent.RemovePlace ->
+        state.copy(places = state.places.filterNot { it.id == event.id })
+      is OnboardingEvent.PlaceName -> editPlace(state, event.id) { it.copy(name = event.value) }
+      is OnboardingEvent.PlaceTypeChanged ->
+        editPlace(state, event.id) { place ->
+          val fresh = place.name.isEmpty()
+          place.copy(
+            type = event.value,
+            weatherMatters = if (fresh) event.value.isOutdoors else place.weatherMatters,
+          )
+        }
+      is OnboardingEvent.PlaceWeatherChanged ->
+        editPlace(state, event.id) { it.copy(weatherMatters = event.value) }
+      is OnboardingEvent.PlaceEquipmentAdded ->
+        editPlace(state, event.id) {
+          it.copy(inventory = it.inventory + (event.ref to EquipmentStatus.Unverified))
+        }
+      is OnboardingEvent.PlaceEquipmentRemoved ->
+        editPlace(state, event.id) { it.copy(inventory = it.inventory - event.ref) }
+      is OnboardingEvent.PlaceEquipmentStatus ->
+        editPlace(state, event.id) {
+          it.copy(inventory = it.inventory + (event.ref to event.status))
+        }
+      else -> state
+    }
+
+  private fun editPlace(
+    state: OnboardingUiState,
+    id: String,
+    change: (PlaceDraftUi) -> PlaceDraftUi,
+  ): OnboardingUiState =
+    state.copy(places = state.places.map { if (it.id == id) change(it) else it })
 
   private fun next(state: OnboardingUiState): OnboardingUiState =
     if (!state.canContinue) {

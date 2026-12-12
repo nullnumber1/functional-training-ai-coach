@@ -9,13 +9,17 @@ import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -133,6 +137,41 @@ internal class PreviewEquipment(
     replacements = statuses
     stored = statuses
   }
+}
+
+/** In-memory place store for previews and tests; writes stay in this process. */
+internal class PreviewPlaces(
+  initial: List<Place> = emptyList(),
+) : PlaceRepository {
+  val stored = MutableStateFlow(initial)
+
+  override fun observeAll(): Flow<List<Place>> = stored
+
+  override suspend fun get(id: String): Place? = stored.value.firstOrNull { it.id == id }
+
+  override suspend fun firstGym(): Place? = stored.value.firstOrNull { it.type == PlaceType.Gym }
+
+  override suspend fun upsert(place: Place) {
+    stored.value = stored.value.filterNot { it.id == place.id } + place
+  }
+
+  override suspend fun delete(id: String) {
+    stored.value = stored.value.filterNot { it.id == id }
+  }
+
+  override suspend fun setItemStatus(
+    placeId: String,
+    ref: EquipmentRef,
+    status: EquipmentStatus,
+  ) = Unit
+
+  override suspend fun addItem(
+    placeId: String,
+    ref: EquipmentRef,
+    status: EquipmentStatus,
+  ) = Unit
+
+  override suspend fun removeItem(placeId: String, ref: EquipmentRef) = Unit
 }
 
 private const val TOKEN_BUDGET = 16_000
