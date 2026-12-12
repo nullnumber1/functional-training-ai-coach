@@ -237,16 +237,21 @@ class WorkoutLogEditAuditGapsTest {
       "stepper clips its large value: ${tall.size.height}",
     )
     val timed = secondsLabel()
-    val timedNode = compose.onNodeWithText(timed, useUnmergedTree = true).fetchSemanticsNode()
-    assertTrue(
-      timedNode.boundsInRoot.left >= minusRight,
-      "$timed overlaps the stepper buttons: ${timedNode.boundsInRoot}, $minusRight",
-    )
+    val number = timed.takeWhile { it.isDigit() }
+    val unit = timed.drop(number.length)
+    val numberNode = compose.onNodeWithText(number, useUnmergedTree = true).fetchSemanticsNode()
+    val unitNode = compose.onNodeWithText(unit, useUnmergedTree = true).fetchSemanticsNode()
+    listOf(numberNode, unitNode).forEach { node ->
+      assertTrue(
+        node.boundsInRoot.left >= minusRight,
+        "$timed overlaps the stepper buttons: ${node.boundsInRoot}, $minusRight",
+      )
+    }
     val layout = mutableListOf<TextLayoutResult>()
     assertEquals(
       true,
-      timedNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout),
-      "no text layout for $timed",
+      unitNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout),
+      "no text layout for $unit",
     )
     assertFalse(layout.single().hasVisualOverflow, "$timed is clipped")
   }

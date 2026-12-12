@@ -29,6 +29,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.R as UiR
+import com.nullnumber1.aifit.core.ui.component.RollingText
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.DoseSegment
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -290,7 +291,7 @@ private fun TableDoseChip(part: DosePart, logged: Boolean) {
     if (!logged) {
       Text(text, style = MaterialTheme.typography.labelLarge, modifier = padding)
     } else {
-      // The logged number keeps its own node, so rolling and TalkBack stay per character.
+      // The logged number rolls in its own node; only the unit word wraps onto the next line.
       FlowRow(
         modifier = padding,
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
@@ -307,9 +308,15 @@ private fun TableDoseChip(part: DosePart, logged: Boolean) {
               },
               style = MaterialTheme.typography.labelLarge,
             )
-            Text(segment.value, style = AppTheme.numerals.chip)
+            RollingText(
+              segment.value,
+              style = AppTheme.numerals.chip.copy(color = colors.onPrimary),
+            )
           } else {
-            Text(segment.value, style = AppTheme.numerals.chip)
+            RollingText(
+              segment.value,
+              style = AppTheme.numerals.chip.copy(color = colors.onPrimary),
+            )
             Text(
               buildAnnotatedString {
                 append(' ')

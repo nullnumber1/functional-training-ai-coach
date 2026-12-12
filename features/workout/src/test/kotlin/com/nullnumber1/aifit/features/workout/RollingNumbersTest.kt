@@ -79,6 +79,27 @@ class RollingNumbersTest {
 
     compose.onAllNodesWithContentDescription("8 reps", useUnmergedTree = true).assertCountEquals(0)
     compose.onAllNodesWithContentDescription("9 reps", useUnmergedTree = true).assertCountEquals(1)
+    // Both digits are composed while the old one slides out; a plain Text would drop the old one.
+    compose.onAllNodesWithText("8", useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun `unit bearing stepper rolls its number while the unit wraps`() {
+    useScale(1f)
+    compose.mainClock.autoAdvance = false
+    var value by mutableStateOf("45 s")
+    compose.setContent { AppTheme { Stepper("Work", value, {}, {}) } }
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeByFrame()
+    compose.onMergedText("45 s").assertIsDisplayed()
+
+    value = "46 s"
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeByFrame()
+
+    compose.onAllNodesWithText("5", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText("6", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText(" s", useUnmergedTree = true).assertCountEquals(1)
   }
 
   @Test
