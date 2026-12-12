@@ -32,9 +32,11 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
+import com.nullnumber1.aifit.core.ui.testing.sameCollectionOwner
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -217,24 +219,14 @@ class LayoutGuardTest {
     assertNotNull("a list member touching an outside control was accepted", failure)
   }
 
-  /** Each row declares its own one-item list: two siblings keep distinct collection owners. */
+  /** The sibling walk cannot pair items of separate lists, so pin owner equality directly. */
   @Test
-  fun `touching members of two different declared lists are reported`() {
-    val rowHeight = touchTargetPx()
-    compose.setContent {
-      AppTheme {
-        Surface {
-          Box(Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2)) {
-            ListRow(0, 0, "first", isListItem = true, declaresList = true)
-            ListRow(0, rowHeight, "second", isListItem = true, declaresList = true)
-          }
-        }
-      }
-    }
-    val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
-    assertNotNull("members of separate lists were treated as one control", failure)
-    assertTrue(failure!!.message!!.contains("first"))
-    assertTrue(failure.message!!.contains("second"))
+  fun `items of different collection owners are not one control`() {
+    assertTrue(sameCollectionOwner(7, 7))
+    assertFalse(sameCollectionOwner(7, 8))
+    assertFalse(sameCollectionOwner(null, 7))
+    assertFalse(sameCollectionOwner(7, null))
+    assertFalse(sameCollectionOwner(null, null))
   }
 
   @Test
@@ -338,7 +330,6 @@ class LayoutGuardTest {
     yPx: Int,
     tag: String,
     isListItem: Boolean,
-    declaresList: Boolean = false,
   ) {
     var modifier =
       Modifier.layout { measurable, constraints ->
@@ -350,7 +341,6 @@ class LayoutGuardTest {
         .semantics {
           contentDescription = tag
           if (isListItem) collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
-          if (declaresList) collectionInfo = CollectionInfo(1, 1)
         }
         .testTag(tag)
     Box(modifier)
