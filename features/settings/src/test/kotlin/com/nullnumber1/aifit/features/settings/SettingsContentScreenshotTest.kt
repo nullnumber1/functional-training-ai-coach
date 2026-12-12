@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -71,6 +72,7 @@ class SettingsContentScreenshotTest {
       scale.value = value
       compose.waitForIdle()
       compose.assertScreenLayout()
+      if (value == 2f) compose.assertNoMidWordLineBreaks()
       val name = value.toString().replace('.', '_')
       compose
         .onRoot()
@@ -99,6 +101,7 @@ class SettingsContentScreenshotTest {
       scale.value = value
       compose.waitForIdle()
       compose.assertScreenLayout()
+      if (value == 2f) compose.assertNoMidWordLineBreaks()
       compose
         .onRoot()
         .captureRoboImage(

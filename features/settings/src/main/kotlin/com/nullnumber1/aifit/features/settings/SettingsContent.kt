@@ -205,6 +205,7 @@ fun SettingsContent(
               leading = Icons.Default.Refresh,
               trailing = { ConnectionTrailing(state.connection) },
               onClick = onCheckConnection,
+              avoidCrowdedTrailing = true,
             )
           }
         }
@@ -577,6 +578,7 @@ private fun PlacesSection(
           } else null,
         modifier = Modifier.testTag(SettingsTags.CARRIED),
         onClick = onOpenCarried,
+        avoidCrowdedTrailing = true,
       )
     }
   }

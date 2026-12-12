@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -60,6 +61,23 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
     }
   check(violations.isEmpty()) {
     "Single-line text is clipped:\n" + violations.joinToString("\n")
+  }
+}
+
+/**
+ * Fails when a text node wraps inside a word that would fit on a line. A line may end at whitespace
+ * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception.
+ */
+fun ComposeTestRule.assertNoMidWordLineBreaks() {
+  val violations =
+    allRoots().flatMap { (root, nodes) ->
+      val lineWidth = root.width
+      nodes
+        .filter { it.isText() && it.boundsInRoot.isValid() && !it.isInsideTextField() }
+        .flatMap { node -> midWordViolations(node, lineWidth) }
+    }
+  check(violations.isEmpty()) {
+    "Text wraps inside a word:\n" + violations.joinToString("\n")
   }
 }
 
@@ -181,6 +199,42 @@ private fun SemanticsNode.isFaded(): Boolean {
   }
   return false
 }
+
+private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<String> {
+  val action =
+    node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
+  val layouts = mutableListOf<TextLayoutResult>()
+  if (!action(layouts)) return emptyList()
+  return layouts.flatMap { layout ->
+    val input = layout.layoutInput
+    val text = input.text.text
+    if (text.isEmpty() || lineWidth <= 0f) return@flatMap emptyList()
+    val measurer =
+      TextMeasurer(
+        input.fontFamilyResolver,
+        input.defaultLocaleList,
+        input.density,
+        input.layoutDirection,
+        Int.MAX_VALUE,
+      )
+    (0 until layout.lineCount - 1).mapNotNull { line ->
+      val end = layout.getLineEnd(line, visibleEnd = true)
+      if (end <= 0 || end >= text.length || text[end].isWordBreak() || text[end - 1] == '-')
+        return@mapNotNull null
+      // The whole word is measured with the text's own style; only a word wider than the screen
+      // cannot be moved to another line as a whole.
+      var start = end
+      while (start > 0 && !text[start - 1].isWordBreak()) start--
+      var stop = end
+      while (stop < text.length && !text[stop].isWordBreak()) stop++
+      val word = text.substring(start, stop)
+      val fits = measurer.measure(word, input.style).size.width <= lineWidth + tolerancePx
+      if (fits) "${node.describe()} wraps inside '$word' at $end" else null
+    }
+  }
+}
+
+private fun Char.isWordBreak(): Boolean = isWhitespace() || this == '-'
 
 private fun clippingViolation(node: SemanticsNode): List<String> {
   val action =
