@@ -3,9 +3,12 @@ package com.nullnumber1.aifit.features.checkin.today
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -13,6 +16,7 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -33,6 +37,9 @@ import org.robolectric.annotation.Config
 class TodayScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  // The block row measures an unplaced copy of itself; only the placed nodes are on screen.
+  private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
   private val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
   private val originalScale = animatorDurationScale(resolver)
@@ -146,6 +153,55 @@ class TodayScreenScreenshotTest {
   }
 
   @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readyRussianLongData() =
+    capture(ready(longWorkout), ThemeMode.Light, "today_ready_ru_long_data_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readyRussianLongDataLargeFont() =
+    capture(ready(longWorkout), ThemeMode.Light, "today_ready_ru_long_data_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readyBlocksRussian() =
+    captureScrolledToBlocks(ready(nextWorkout), ThemeMode.Light, "today_blocks_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readyBlocksRussianLargeFont() =
+    captureScrolledToBlocks(ready(nextWorkout), ThemeMode.Light, "today_blocks_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi")
+  fun readyBlocksRussianNarrow() =
+    captureScrolledToBlocks(ready(mobilityWorkout), ThemeMode.Light, "today_blocks_ru_w360_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun readyBlocksRussianNarrowLargeFont() =
+    captureScrolledToBlocks(ready(mobilityWorkout), ThemeMode.Light, "today_blocks_ru_w360_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun noWorkoutRussian() = capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun noWorkoutRussianLargeFont() =
+    capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readErrorRussian() =
+    capture(TodayUiState.Error, ThemeMode.Light, "today_read_error_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readErrorRussianLargeFont() =
+    capture(TodayUiState.Error, ThemeMode.Light, "today_read_error_ru_font_2")
+
+  @Test
   fun generationProgressLight() {
     compose.setContent {
       AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
@@ -182,7 +238,17 @@ class TodayScreenScreenshotTest {
   fun generationProgressStreamingRuFont2() =
     captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_font_2")
 
-  private fun captureStreaming(mode: ThemeMode, name: String) {
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressStreamingRuLongFont1() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_1", long = true)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressStreamingRuLongFont2() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_2", long = true)
+
+  private fun captureStreaming(mode: ThemeMode, name: String, long: Boolean = false) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
         Surface {
@@ -190,10 +256,10 @@ class TodayScreenScreenshotTest {
             progress =
               WorkoutStreamProgress(
                 WorkoutStreamStage.Receiving,
-                receivedChars = 420,
-                completedBlocks = 2,
+                receivedChars = if (long) 1250 else 420,
+                completedBlocks = if (long) 6 else 2,
               ),
-            elapsedSeconds = 12,
+            elapsedSeconds = if (long) 125 else 12,
             onCancel = {},
           )
         }
@@ -212,7 +278,10 @@ class TodayScreenScreenshotTest {
 
   private fun assertWithinScreen(text: String) {
     val bounds =
-      compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+      compose
+        .onNode(hasText(text) and placed, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
     val screen = compose.onRoot().fetchSemanticsNode().size
     assertTrue(
       "$text is clipped horizontally: $bounds",
@@ -237,6 +306,28 @@ class TodayScreenScreenshotTest {
       false,
     )
 
+  private val longWorkout =
+    NextWorkoutUi(
+      "synthetic-workout-long",
+      "Интервальная тренировка на беговой дорожке с гантелями",
+      45,
+      nextWorkout.blocks,
+      false,
+    )
+
+  private val mobilityWorkout =
+    NextWorkoutUi(
+      "synthetic-workout-mobility",
+      "Интервальная тренировка на беговой дорожке с гантелями",
+      45,
+      listOf(
+        BlockLine(BlockKind.Mobility, BlockFormat.Flow, 3),
+        BlockLine(BlockKind.Strength, BlockFormat.Sets, 2),
+        BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
+      ),
+      false,
+    )
+
   private fun ready(
     next: NextWorkoutUi? = null,
     days: Int? = 5,
@@ -251,6 +342,24 @@ class TodayScreenScreenshotTest {
         Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
       }
     }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureScrolledToBlocks(state: TodayUiState, mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
+      }
+    }
+    val chip =
+      label(CoreR.string.value_with_unit)
+        .format(
+          "3",
+          ApplicationProvider.getApplicationContext<Context>()
+            .resources
+            .getQuantityString(CoreR.plurals.stat_unit_exercises, 3, 3),
+        )
+    compose.onNode(hasContentDescription(chip) and placed, useUnmergedTree = true).performScrollTo()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

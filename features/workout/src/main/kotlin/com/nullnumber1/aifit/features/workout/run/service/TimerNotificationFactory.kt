@@ -67,24 +67,33 @@ class TimerNotificationFactory(private val context: Context) {
     action(R.string.timer_notification_stop, WorkoutTimerService.ACTION_STOP, STOP_REQUEST)
 
   private fun setProgress(builder: NotificationCompat.Builder, status: TimerStatus) {
+    val base = status.chronometerBase
     when {
       status.paused -> builder.setContentText(context.getString(R.string.timer_notification_paused))
       status.state.phase == TimerPhase.Finished ->
         builder.setContentText(context.getString(R.string.timer_notification_hint))
+      base == null -> builder.setContentText(context.getString(R.string.timer_notification_hint))
       status.state.phaseRemaining.isInfinite() ->
         builder
           .setContentText(context.getString(R.string.timer_notification_hint))
           .setUsesChronometer(true)
           .setChronometerCountDown(false)
-          // Count up from the work already done, so rebuilding after a pause keeps the elapsed
-          // time.
-          .setWhen(System.currentTimeMillis() - status.state.phaseElapsed.inWholeMilliseconds)
+          // The base is publishNow - totalElapsed. Adding the phase start (totalElapsed -
+          // phaseElapsed) gives the wall instant the work began, excluding the opening countdown,
+          // so the shade shows the same elapsed time as the screen without reading the clock.
+          .setWhen(
+            (base + (status.state.totalElapsed - status.state.phaseElapsed)).toEpochMilliseconds(),
+          )
       else ->
         builder
           .setContentText(context.getString(R.string.timer_notification_hint))
           .setUsesChronometer(true)
           .setChronometerCountDown(true)
-          .setWhen(System.currentTimeMillis() + status.state.phaseRemaining.inWholeMilliseconds)
+          // The base is now minus totalElapsed, so adding it to totalElapsed restores now.
+          // Using phaseElapsed would end the countdown early by the time before this phase.
+          .setWhen(
+            (base + status.state.totalElapsed + status.state.phaseRemaining).toEpochMilliseconds(),
+          )
     }
   }
 

@@ -12,6 +12,8 @@ import com.nullnumber1.aifit.core.ai.client.Usage
 import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
+import com.nullnumber1.aifit.core.ai.weather.FakeWeather
+import com.nullnumber1.aifit.core.ai.weather.sampleForecast
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalEntry
@@ -33,6 +35,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
+import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
@@ -379,6 +382,7 @@ private class Env(
   history: List<WorkoutRecord> = emptyList(),
   journal: String? = null,
   answers: List<AiResult<ChatCompletion>> = listOf(success()),
+  val weather: FakeWeather = FakeWeather(),
 ) {
   val client = QueuedChatClient(answers)
   val saved = mutableListOf<Saved>()
@@ -393,6 +397,7 @@ private class Env(
       workouts,
       FakeJournal(journal),
       ChatClientProvider { client },
+      weather,
       fixedClock,
       zone,
     )
@@ -599,6 +604,7 @@ class GenerateWorkoutTest {
         FakeWorkouts(emptyList(), saved),
         FakeJournal(null),
         ChatClientProvider { streamClient },
+        FakeWeather(),
         fixedClock,
         zone,
       )
@@ -695,5 +701,75 @@ class GenerateWorkoutTest {
 
     assertTrue(outcome is GenerationOutcome.Generated, "$outcome")
     assertTrue("Name: Gym" in env.userMessage())
+  }
+
+  private fun outdoor() =
+    placeWith(inventory)
+      .copy(
+        id = "park",
+        name = "Park",
+        type = PlaceType.OutdoorPark,
+        location = GeoPoint(52.52001, 13.40499),
+        weatherMatters = true,
+      )
+
+  @Test
+  fun `weather is the last place line and no coordinate reaches the context`() = runTest {
+    val env = Env(places = FakePlaces(listOf(outdoor())), weather = FakeWeather(sampleForecast()))
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), env.generator.generate(checkin))
+
+    val user = env.userMessage()
+    val section = user.substringAfter("## Place\n").substringBefore("\n\n")
+    assertTrue(section.lines().last().startsWith("Weather at 10:00: 28 °C"), section)
+    assertTrue("feels 31 °C, wind 6 m/s gusts 11, rain 10 %, UV 7, sunset 21:40" in section)
+    listOf("52.52", "13.4", "52.52001", "13.40499").forEach {
+      assert(it !in user) { "$it leaked into the context" }
+    }
+    assertEquals(1, env.weather.calls)
+    assertEquals(GeoPoint(52.52001, 13.40499), env.weather.lastPoint)
+  }
+
+  @Test
+  fun `no weather call or line when the place opts out or has no location`() = runTest {
+    val off = outdoor().copy(weatherMatters = false)
+    val noLocation = outdoor().copy(location = null)
+    for (place in listOf(off, noLocation)) {
+      val weather = FakeWeather(sampleForecast())
+      val env = Env(places = FakePlaces(listOf(place)), weather = weather)
+      env.generator.generate(checkin)
+      assertEquals(0, weather.calls)
+      assert("Weather" !in env.userMessage())
+    }
+  }
+
+  @Test
+  fun `an unavailable forecast renders the unavailable line`() = runTest {
+    val env = Env(places = FakePlaces(listOf(outdoor())), weather = FakeWeather(null))
+
+    assertTrue(env.generator.generate(checkin) is GenerationOutcome.Generated)
+    val section = env.userMessage().substringAfter("## Place\n").substringBefore("\n\n")
+    assertEquals("Weather: unavailable", section.lines().last())
+    assertEquals(1, env.weather.calls)
+  }
+
+  @Test
+  fun `an unconfigured provider makes no weather call`() = runTest {
+    val weather = FakeWeather(sampleForecast())
+    val env = Env(key = null, places = FakePlaces(listOf(outdoor())), weather = weather)
+
+    assertEquals(GenerationOutcome.NotConfigured, env.generator.generate(checkin))
+    assertEquals(0, weather.calls)
+  }
+
+  @Test
+  fun `pre-generation fetches weather for the explicit place`() = runTest {
+    val place = outdoor()
+    val weather = FakeWeather(sampleForecast())
+    val env = Env(places = FakePlaces(listOf(place)), weather = weather)
+
+    assertTrue(env.generator.generate(null, place) is GenerationOutcome.Generated)
+    assertEquals(1, weather.calls)
+    assertEquals(GeoPoint(52.52001, 13.40499), weather.lastPoint)
   }
 }

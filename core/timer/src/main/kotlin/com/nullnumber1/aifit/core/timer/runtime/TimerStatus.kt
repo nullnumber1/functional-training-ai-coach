@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.timer.runtime
 
 import com.nullnumber1.aifit.core.timer.TimerState
+import kotlin.time.Instant
 
 /**
  * Immutable view of the current timer for the screen and the foreground service.
@@ -8,6 +9,11 @@ import com.nullnumber1.aifit.core.timer.TimerState
  * [state] comes from the elapsed-time clock rather than a tick counter, so it stays correct after
  * process death. While [paused] is true it describes the frozen position. A finished run keeps its
  * [state] until [WorkoutTimerController.stop] removes the timer.
+ *
+ * [chronometerBase] is the wall-clock instant a count-up notification counts from: the clock read
+ * when this status was published minus [TimerState.totalElapsed]. Pauses are excluded because they
+ * are absent from the elapsed time, so a rebuild from the same status keeps the same base without
+ * reading the clock again. Null only for statuses built without a wall clock.
  */
 data class TimerStatus(
   val workoutId: String,
@@ -15,4 +21,5 @@ data class TimerStatus(
   val restOnly: Boolean,
   val state: TimerState,
   val paused: Boolean,
+  val chronometerBase: Instant? = null,
 )

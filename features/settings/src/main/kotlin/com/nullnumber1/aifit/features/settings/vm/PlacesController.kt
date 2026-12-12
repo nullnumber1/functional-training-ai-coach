@@ -284,7 +284,7 @@ internal class PlacesController(
     if (current.name.isBlank()) return
     if (isNew(current.id)) {
       write {
-        places.upsert(current.asPlace(null))
+        places.upsert(current.asPlace(null, location = current.location))
         closeSheet()
       }
     } else {
@@ -447,17 +447,6 @@ internal class PlacesController(
 
   private fun persist(value: PlaceDraft) = write {
     val existing = content().places.firstOrNull { it.id == value.id }
-    places.upsert(value.asPlace(existing))
+    places.upsert(value.asPlace(existing, location = value.location))
   }
-
-  /** A blank draft name never reaches storage: an existing place keeps its stored name. */
-  private fun PlaceDraft.asPlace(existing: Place?) =
-    Place(
-      id = id,
-      name = name.trim().ifEmpty { existing?.name.orEmpty() },
-      type = type,
-      inventory = inventory,
-      location = location,
-      weatherMatters = weatherMatters,
-    )
 }

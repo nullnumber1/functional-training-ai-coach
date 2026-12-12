@@ -1,13 +1,15 @@
 package com.nullnumber1.aifit.features.onboarding
 
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import com.nullnumber1.aifit.core.ui.place.defaultsFor
+import com.nullnumber1.aifit.core.ui.place.startingInventory
 
 /** Steps of the first-run flow, in the order they are shown. */
 enum class OnboardingStep {
   About,
   Frequency,
-  Equipment,
+  Places,
   Coach,
 }
 
@@ -38,7 +40,8 @@ data class OnboardingUiState(
   val step: OnboardingStep = OnboardingStep.About,
   val seed: String = "",
   val frequency: Int? = null,
-  val equipment: Map<Equipment, EquipmentStatus> = emptyMap(),
+  /** Drafts of the stored places; an unfinished draft never reaches storage. */
+  val places: List<PlaceDraft> = emptyList(),
   val baseUrl: String = "",
   /** Set while the value is invalid; the Coach field shows the matching reason. */
   val baseUrlError: OnboardingBaseUrlError? = null,
@@ -54,7 +57,7 @@ data class OnboardingUiState(
       when (step) {
         OnboardingStep.About -> seed.isNotBlank()
         OnboardingStep.Frequency -> frequency != null
-        OnboardingStep.Equipment -> true
+        OnboardingStep.Places -> places.isNotEmpty() && places.all { it.name.isNotBlank() }
         OnboardingStep.Coach -> true
       }
 
@@ -62,3 +65,13 @@ data class OnboardingUiState(
   val aiReady: Boolean
     get() = baseUrl.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank()
 }
+
+/** New places start from the shared F2/F17 defaults; the type choice reapplies them. */
+internal fun newPlaceDraft(id: String, type: PlaceType = PlaceType.Gym) =
+  PlaceDraft(
+    id = id,
+    name = "",
+    type = type,
+    weatherMatters = defaultsFor(type),
+    inventory = startingInventory(type),
+  )

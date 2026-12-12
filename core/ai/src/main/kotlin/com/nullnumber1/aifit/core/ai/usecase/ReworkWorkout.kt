@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ai.prompt.ReworkMessages
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutRequest
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutResult
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
+import com.nullnumber1.aifit.core.ai.weather.WeatherClient
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
@@ -68,6 +69,7 @@ class ReworkWorkout(
   private val workouts: WorkoutRepository,
   private val journal: CoachJournalRepository,
   private val clients: ChatClientProvider,
+  private val weather: WeatherClient,
   private val clock: Clock,
   private val zone: ZoneId,
 ) : WorkoutReworker {
@@ -96,6 +98,7 @@ class ReworkWorkout(
         catalog,
         workouts,
         journal,
+        weather,
         clock,
         zone,
         record.checkin,

@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,15 +35,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Place
@@ -61,7 +71,6 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
-import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -404,21 +413,107 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
   }
 }
 
+private enum class BlockRowSlot {
+  Probe,
+  Row,
+}
+
+internal object BlockRowTags {
+  const val ROOT = "block-row"
+}
+
+/**
+ * The block row of `main` with the dose chip trailing, unless the widest word of the block name
+ * does not fit beside the chip: then the chip moves under the format line, at the text column's
+ * start. The decision measures the headline width the trailing row really offers, so it follows the
+ * screen width and font size without a fontScale threshold.
+ */
 @Composable
 private fun BlockRow(block: BlockLine) {
-  IslandRow(
-    headline = stringResource(block.kind.labelRes()),
-    headlineStyle = MaterialTheme.typography.titleMedium,
-    supporting = stringResource(block.format.labelRes()),
+  val name = stringResource(block.kind.labelRes())
+  val nameStyle = MaterialTheme.typography.titleMedium
+  val measurer = rememberTextMeasurer()
+  val widestWord =
+    remember(name, nameStyle, measurer) {
+      name
+        .split(' ')
+        .filter { it.isNotEmpty() }
+        .maxOfOrNull {
+          measurer.measure(it, nameStyle).size.width
+        } ?: 0
+    }
+  SubcomposeLayout(Modifier.fillMaxWidth().testTag(BlockRowTags.ROOT)) { constraints ->
+    var headlineWidth = Constraints.Infinity
+    // Measured only, never placed: it reports the headline width beside the chip.
+    subcompose(BlockRowSlot.Probe) {
+        BlockIslandRow(
+          block = block,
+          inline = true,
+          modifier = Modifier.clearAndSetSemantics {},
+          headlineModifier =
+            Modifier.layout { measurable, headline ->
+              headlineWidth = headline.maxWidth
+              val placeable = measurable.measure(headline)
+              layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
+        )
+      }
+      .forEach { it.measure(constraints) }
+    val inline = widestWord <= headlineWidth
+    val row =
+      subcompose(BlockRowSlot.Row) { BlockIslandRow(block = block, inline = inline) }
+        .map { it.measure(constraints) }
+    val width = row.maxOfOrNull { it.width } ?: constraints.minWidth
+    val height = row.maxOfOrNull { it.height } ?: constraints.minHeight
+    layout(width, height) { row.forEach { it.place(0, 0) } }
+  }
+}
+
+/**
+ * The `IslandRow` of `main` (transparent `ListItem`, touch-target minimum) with the chip either
+ * trailing or under the format line. Content is centered vertically at every font size: the default
+ * alignment of `ListItem` moves to the top once the row grows, which would leave a trailing chip
+ * off center.
+ */
+@Composable
+private fun BlockIslandRow(
+  block: BlockLine,
+  inline: Boolean,
+  modifier: Modifier = Modifier,
+  headlineModifier: Modifier = Modifier,
+) {
+  ListItem(
     leadingContent = { BlockKindIcon(block.kind) },
-    trailing = {
-      DoseChip(
-        DosePart(
-          value = block.itemCount.toString(),
-          unit = pluralStringResource(CoreR.plurals.stat_unit_exercises, block.itemCount),
-        ),
-      )
+    trailingContent = if (inline) ({ BlockDoseChip(block) }) else null,
+    supportingContent = {
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Text(
+          text = stringResource(block.format.labelRes()),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!inline) BlockDoseChip(block)
+      }
     },
+    verticalAlignment = Alignment.CenterVertically,
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
+  ) {
+    Text(
+      text = stringResource(block.kind.labelRes()),
+      style = MaterialTheme.typography.titleMedium,
+      modifier = headlineModifier,
+    )
+  }
+}
+
+@Composable
+private fun BlockDoseChip(block: BlockLine) {
+  DoseChip(
+    DosePart(
+      value = block.itemCount.toString(),
+      unit = pluralStringResource(CoreR.plurals.stat_unit_exercises, block.itemCount),
+    ),
   )
 }
 
@@ -439,6 +534,7 @@ private fun NoWorkoutBody(
       Text(
         text = stringResource(R.string.today_title),
         style = MaterialTheme.typography.headlineLarge,
+        textAlign = TextAlign.Center,
       )
       Text(
         text =
@@ -453,6 +549,7 @@ private fun NoWorkoutBody(
               )
           },
         style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
       )
     }
     TodayActions(
