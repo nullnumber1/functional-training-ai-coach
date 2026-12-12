@@ -372,6 +372,22 @@ class SettingsPlacesViewModelTest {
     }
 
   @Test
+  fun `type change keeps a stored weather choice that differs from the type default`() =
+    runTest(dispatcher) {
+      val places =
+        FakePlaces(listOf(Place("park", "Park", PlaceType.Outdoors, weatherMatters = false)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("park"))
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.OutdoorPark))
+      advanceUntilIdle()
+
+      assertFalse((vm.state.value as Ready).placeDraft!!.weatherMatters)
+      assertFalse(places.get("park")!!.weatherMatters)
+    }
+
+  @Test
   fun `carried picker toggles items without statuses`() =
     runTest(dispatcher) {
       val carried = FakeCarried()

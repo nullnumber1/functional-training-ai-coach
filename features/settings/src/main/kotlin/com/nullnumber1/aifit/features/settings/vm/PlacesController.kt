@@ -128,7 +128,15 @@ internal class PlacesController(
   private fun openPlace(id: String) {
     val place = content().places.firstOrNull { it.id == id } ?: return
     draft.value =
-      PlaceDraft(place.id, place.name, place.type, place.weatherMatters, place.inventory)
+      PlaceDraft(
+        place.id,
+        place.name,
+        place.type,
+        place.weatherMatters,
+        place.inventory,
+        // A stored value different from the type default is a choice from an earlier visit.
+        weatherTouched = place.weatherMatters != defaultsFor(place.type),
+      )
     target.value = null
     query.value = ""
     showSheet(SettingsSheet.Place)
