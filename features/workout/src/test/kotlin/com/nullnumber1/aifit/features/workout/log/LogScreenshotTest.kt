@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -82,6 +83,20 @@ class LogScreenshotTest {
     }
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun setTableRussianDark() =
+    capture("log_set_table_ru_dark", ThemeMode.Dark) {
+      SetLogTable(russianRows(), onTap = {}, onLongPress = {})
+    }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun setTableRussianLargeFontDark() =
+    capture("log_set_table_ru_large_font_dark", ThemeMode.Dark) {
+      SetLogTable(russianRows(), onTap = {}, onLongPress = {})
+    }
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru no data stays on one line inside its column`() {
     compose.setContent {
@@ -115,6 +130,8 @@ class LogScreenshotTest {
       assertFalse(results.single().hasVisualOverflow)
       assertEquals(1, results.single().lineCount)
     }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/log_set_table_ru_large_font_light.png")
   }
 
@@ -433,6 +450,13 @@ class LogScreenshotTest {
       MetconContent(MetconInputMode.Time)
     }
 
+  private fun russianRows() =
+    listOf(
+      SetRowUi(0, 0, "Приседания со штангой на груди", 60.0, 5, 60.0, 5, true),
+      SetRowUi(0, 1, "Приседания со штангой на груди", 60.0, 5, 62.5, 5, true),
+      SetRowUi(1, 0, "Отжимания на параллельных брусьях", null, 12, null, 12, true),
+    )
+
   private fun sampleRows() =
     listOf(
       SetRowUi(0, 0, "Back squat", 60.0, 5, 60.0, 5, true),
@@ -474,6 +498,8 @@ class LogScreenshotTest {
 
   private fun capture(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
     compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { content() } } }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
