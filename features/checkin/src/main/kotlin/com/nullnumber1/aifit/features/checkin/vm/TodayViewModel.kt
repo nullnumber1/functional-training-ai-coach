@@ -175,6 +175,8 @@ class TodayViewModel(
       val options =
         try {
           generator.checkinOptions()
+        } catch (cancellation: CancellationException) {
+          throw cancellation
         } catch (_: Exception) {
           runPlaces.value = RunPlacesUi(emptyList(), null, failed = true)
           return@launch
@@ -215,6 +217,12 @@ class TodayViewModel(
         val id = workouts.createRunSession(runSessionPlan(place), place.id, clock.now())
         runPlaces.value = null
         navigation.send(TodayEvent.OpenRun(id))
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        runPlaces.update { current ->
+          current?.copy(saveFailed = true, starting = false)
+        }
       } finally {
         startingRun = false
       }

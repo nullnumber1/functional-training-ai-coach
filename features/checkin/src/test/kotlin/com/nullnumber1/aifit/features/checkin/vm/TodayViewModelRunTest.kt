@@ -164,6 +164,23 @@ class TodayViewModelRunTest {
     }
 
   @Test
+  fun `a failed run save keeps the sheet with a retry message`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts().apply { failSessions = true }
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+      viewModel.startRun()
+      advanceUntilIdle()
+
+      assertTrue((viewModel.state.value as TodayUiState.Ready).runPlaces!!.saveFailed)
+      assertTrue(workouts.sessions.isEmpty())
+    }
+
+  @Test
   fun `a run is not offered while another workout is in progress`() =
     runTest(dispatcher) {
       val workouts =
@@ -240,10 +257,12 @@ private class RunWorkouts : WorkoutRepository by FakeWorkouts() {
   val sessions = mutableListOf<Pair<WorkoutPlan, String>>()
   val started = mutableListOf<String>()
   val next = MutableStateFlow<WorkoutRecord?>(null)
+  var failSessions = false
 
   override fun observeNext(): Flow<WorkoutRecord?> = next
 
   override suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String {
+    if (failSessions) error("synthetic write failure")
     sessions += plan to placeId
     return "created-run"
   }

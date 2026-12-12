@@ -30,6 +30,8 @@ data class RunPlacesUi(
   val noPlace: Boolean = false,
   /** The options read failed; the sheet offers a retry and the place settings. */
   val failed: Boolean = false,
+  /** Saving the session failed; the draft stays so the owner can retry. */
+  val saveFailed: Boolean = false,
   val starting: Boolean = false,
 )
 

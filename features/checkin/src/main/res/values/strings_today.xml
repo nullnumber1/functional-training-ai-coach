@@ -18,6 +18,7 @@
   <string name="today_run_place">Place</string>
   <string name="today_run_no_place">No place has a running route or a treadmill</string>
   <string name="today_run_read_error">Could not load the places for a run</string>
+  <string name="today_run_save_error">Could not save the run. Try again</string>
   <string name="today_no_workouts">No workouts yet</string>
   <string name="today_last_workout_today">Last workout today</string>
   <plurals name="today_last_workout_days">

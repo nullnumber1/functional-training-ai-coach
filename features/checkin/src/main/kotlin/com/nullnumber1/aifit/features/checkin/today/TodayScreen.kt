@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -516,6 +517,9 @@ private fun TodayActions(
   }
 }
 
+/** Test hook for the sheet's confirm button, separate from Today's own run action. */
+const val RUN_PLACE_CONFIRM_TAG = "run_place_confirm"
+
 /** Place choice of a run session: a fully expanded sheet keeps the confirm button above the IME. */
 @Composable
 internal fun RunPlaceSheet(
@@ -604,10 +608,19 @@ internal fun RunPlaceSheetContent(
         allowOverflow = false,
       )
     }
+    if (state.saveFailed) {
+      Text(
+        text = stringResource(R.string.today_run_save_error),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+    }
     Button(
       onClick = onConfirm,
       enabled = !state.noPlace && !state.failed && !state.starting && state.selectedId != null,
-      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction)
+          .testTag(RUN_PLACE_CONFIRM_TAG),
     ) {
       Text(text = stringResource(R.string.today_start_run))
     }

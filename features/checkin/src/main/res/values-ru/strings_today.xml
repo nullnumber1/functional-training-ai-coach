@@ -18,6 +18,7 @@
   <string name="today_run_place">Место</string>
   <string name="today_run_no_place">Нет места с маршрутом для бега или беговой дорожкой</string>
   <string name="today_run_read_error">Не удалось загрузить места для бега</string>
+  <string name="today_run_save_error">Не удалось сохранить бег. Повторить попытку</string>
   <string name="today_no_workouts">Тренировок пока нет</string>
   <string name="today_last_workout_today">Последняя тренировка сегодня</string>
   <plurals name="today_last_workout_days">

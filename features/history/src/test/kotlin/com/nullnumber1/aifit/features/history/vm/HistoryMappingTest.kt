@@ -21,6 +21,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import org.junit.Test
@@ -58,6 +59,10 @@ class HistoryMappingTest {
     assertEquals(5_200.0, row.runLog?.distanceM)
     assertEquals(1_660, row.runLog?.timeSec)
     assertEquals(PlaceLabel.Named("Outdoors"), row.place)
+
+    val detail = detail(record)
+    assertTrue(detail.title == "Run")
+    assertTrue(detail.isRunSession)
   }
 
   @Test

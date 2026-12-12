@@ -50,6 +50,21 @@ class TimerNotificationFactoryTest {
   }
 
   @Test
+  fun `a resumed uncapped run counts up from its elapsed work time`() {
+    val elapsed = 1_200.seconds
+    val before = System.currentTimeMillis()
+
+    val notification = factory.build(uncappedStatus(elapsed))
+
+    val after = System.currentTimeMillis()
+    assertFalse(notification.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+    assertTrue(
+      notification.`when` in
+        before - elapsed.inWholeMilliseconds..after - elapsed.inWholeMilliseconds,
+    )
+  }
+
+  @Test
   fun `pause shows Paused without a chronometer and a Resume control`() {
     val notification = factory.build(status(TimerPhase.Rest, round = 2, paused = true))
 
@@ -108,6 +123,25 @@ class TimerNotificationFactoryTest {
     )
     assertEquals(1, notification.actions.size)
   }
+
+  private fun uncappedStatus(elapsed: Duration) =
+    TimerStatus(
+      workoutId = "workout",
+      blockIndex = 1,
+      restOnly = false,
+      state =
+        TimerState(
+          phase = TimerPhase.Work,
+          phaseElapsed = elapsed,
+          phaseRemaining = Duration.INFINITE,
+          totalElapsed = elapsed,
+          round = 1,
+          totalRounds = 1,
+          threeSecondWarning = false,
+          finishReason = null,
+        ),
+      paused = false,
+    )
 
   private fun status(phase: TimerPhase, round: Int, paused: Boolean = false) =
     TimerStatus(

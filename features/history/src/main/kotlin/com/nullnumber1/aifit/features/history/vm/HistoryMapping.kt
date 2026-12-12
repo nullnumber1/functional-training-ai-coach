@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.model.history.PlanChange
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.planChanges
 import com.nullnumber1.aifit.core.model.history.runSessionLog
 import com.nullnumber1.aifit.features.history.PlaceLabel
@@ -72,6 +73,7 @@ sealed interface HistoryDetailVmState {
     /** A failed delete keeps the confirmation open so the user can retry or cancel. */
     val deleteError: Boolean = false,
     val place: PlaceLabel? = null,
+    val isRunSession: Boolean = false,
   ) : HistoryDetailVmState
 }
 
@@ -93,7 +95,7 @@ internal fun placeLabelOf(record: WorkoutRecord, placeNames: Map<String, String>
   placeLabelOf(record.placeId, placeNames)
 
 /** Generated workouts are future sessions, not history rows; the rest are newest first. */
-fun historyRows(
+internal fun historyRows(
   records: List<WorkoutRecord>,
   zone: ZoneId,
   placeNames: Map<String, String> = emptyMap(),
@@ -178,6 +180,7 @@ internal fun detailState(
     effort = record.feedback?.effort,
     howItWent = record.feedback?.howItWent,
     place = placeLabelOf(record, placeNames),
+    isRunSession = record.isRunSession(),
   )
 }
 
@@ -205,6 +208,7 @@ internal fun HistoryDetailVmState.toUiState(errorText: String): HistoryDetailUiS
         effort = effort,
         howItWent = howItWent,
         place = place,
+        isRunSession = isRunSession,
         deleteConfirmation = deleteConfirmation,
         deleteError = deleteError,
       )
