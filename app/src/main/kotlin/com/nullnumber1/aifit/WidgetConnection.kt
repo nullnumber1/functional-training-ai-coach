@@ -71,7 +71,8 @@ internal fun observeWorkoutsForWidget(
     runCatching { updater.updateAll() }
       .onFailure { error ->
         if (error is CancellationException) throw error
-        Log.w(TAG, "Widget update failed", error)
+        // Timber's lint check arrives transitively with the map SDK; this module has no Timber API.
+        @Suppress("LogNotTimber") Log.w(TAG, "Widget update failed", error)
       }
   }
 }

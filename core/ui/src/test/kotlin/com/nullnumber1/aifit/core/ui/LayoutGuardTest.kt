@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
 import com.nullnumber1.aifit.core.ui.testing.sameCollectionOwner
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -344,5 +346,49 @@ class LayoutGuardTest {
         }
         .testTag(tag)
     Box(modifier)
+  }
+
+  @Test
+  fun `a word split by a narrow text width is reported`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.fillMaxSize()) { Box(Modifier.width(20.dp)) { Text("Connection test") } }
+      }
+    }
+    val failure = runCatching { compose.assertNoMidWordLineBreaks() }.exceptionOrNull()
+    assertNotNull("a split word was accepted", failure)
+    assertTrue(failure!!.message!!.contains("Connection"))
+  }
+
+  @Test
+  fun `a break at a space passes the mid-word guard`() {
+    compose.setContent {
+      AppTheme { Surface { Box(Modifier.width(40.dp)) { Text("Test connection") } } }
+    }
+    compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
+  fun `a break after an existing hyphen passes the mid-word guard`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.fillMaxSize()) { Box(Modifier.width(40.dp)) { Text("long-term") } }
+      }
+    }
+    compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
+  fun `a word wider than the screen passes the mid-word guard`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.width(40.dp)) {
+            Text("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+          }
+        }
+      }
+    }
+    compose.assertNoMidWordLineBreaks()
   }
 }

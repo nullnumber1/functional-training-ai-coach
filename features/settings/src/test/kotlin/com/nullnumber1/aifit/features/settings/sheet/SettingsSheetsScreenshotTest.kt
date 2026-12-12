@@ -3,10 +3,12 @@ package com.nullnumber1.aifit.features.settings.sheet
 import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,10 +22,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -176,6 +180,22 @@ class SettingsSheetsScreenshotTest {
     }
     compose.onNodeWithText(label(R.string.settings_palette_ocean)).performClick()
     assertEquals(listOf(PaletteUi.Ocean), choices)
+  }
+
+  /** Every other settings sheet at the narrow double-font size keeps whole words. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowSheetsHaveWholeWords() {
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
+        AppTheme { Surface { screen() } }
+      }
+    }
+    contents().forEach { (_, content) ->
+      show(content)
+      compose.assertNoMidWordLineBreaks()
+    }
   }
 
   private fun captureAll(mode: ThemeMode, suffix: String) {
