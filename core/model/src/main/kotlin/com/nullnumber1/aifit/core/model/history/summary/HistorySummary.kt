@@ -17,6 +17,8 @@ data class HistorySummary(
   val metcons: List<MetconHistory>,
   /** Display names of places by id, so layer 2 reports names instead of opaque ids (F17). */
   val placeNames: Map<String, String> = emptyMap(),
+  /** Running distance by week over the same window as [attendance] (F13, §5.3). */
+  val running: List<WeeklyRunning> = emptyList(),
 )
 
 /** Collects every layer-2 aggregate from the same set of completed workouts. */
@@ -29,6 +31,7 @@ object HistorySummaryCalculator {
     placeNames: Map<String, String> = emptyMap(),
   ): HistorySummary {
     val completed = records.filter { it.status == WorkoutStatus.Completed }
+    val attendanceWeeks = attendance(records, zone, today)
     return HistorySummary(
       completedCount = completed.size,
       daysSinceLastWorkout =
@@ -39,9 +42,10 @@ object HistorySummaryCalculator {
           ?.let { (today.toEpochDay() - it.toEpochDay()).toInt().coerceAtLeast(0) },
       exercises = ExerciseStatsCalculator.exercises(records, zone),
       patterns = ExerciseStatsCalculator.patterns(records, patternsById, zone, today),
-      attendance = attendance(records, zone, today),
+      attendance = attendanceWeeks,
       metcons = metconHistories(records, zone),
       placeNames = placeNames,
+      running = runningByWeek(records, zone, attendanceWeeks.map { it.weekStart }),
     )
   }
 }

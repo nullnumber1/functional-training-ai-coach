@@ -7,8 +7,10 @@ import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconEntry
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
+import com.nullnumber1.aifit.core.model.history.summary.RunEntry
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
+import com.nullnumber1.aifit.core.model.history.summary.WeeklyRunning
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
@@ -19,6 +21,7 @@ import com.nullnumber1.aifit.features.history.progress.UnitWords
 import com.nullnumber1.aifit.features.history.progress.formatValue
 import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.Test
 
 private val ROUNDS = UnitWords("round", "rounds")
@@ -38,7 +41,8 @@ private fun summary(
   attendance: List<WeeklyAttendance> = emptyList(),
   metcons: List<MetconHistory> = emptyList(),
   placeNames: Map<String, String> = emptyMap(),
-) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons, placeNames)
+  running: List<WeeklyRunning> = emptyList(),
+) = HistorySummary(10, null, exercises, emptyList(), attendance, metcons, placeNames, running)
 
 private fun liftSummary(vararg stats: ExerciseStats) = summary(exercises = stats.toList())
 
@@ -274,5 +278,62 @@ class ProgressMappingTest {
     assertEquals(listOf(ChartPoint("Dec 7", 5f)), metcon.points)
     assertEquals("EMOM", metcon.formatLabel)
     assertEquals("Back squat", metcon.exercises)
+  }
+
+  @Test
+  fun `running section maps weekly distance and pace and is absent without runs`() {
+    fun week(date: String, km: Double, vararg runs: RunEntry) =
+      WeeklyRunning(LocalDate.parse(date), km, runs.toList())
+    val summary =
+      summary(
+        running =
+          listOf(
+            week("2026-11-30", 8.0, RunEntry(LocalDate.parse("2026-11-30"), 8_000.0, 2_400)),
+            week(
+              "2026-12-07",
+              12.4,
+              RunEntry(LocalDate.parse("2026-12-07"), 5_000.0, 1_900),
+              RunEntry(LocalDate.parse("2026-12-08"), 7_000.0, 2_660),
+            ),
+          ),
+      )
+
+    val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
+    val running = requireNotNull(ui.running)
+
+    assertEquals(
+      listOf(ChartPoint("Nov 30", 8f), ChartPoint("Dec 7", 12f)),
+      running.distanceByWeek.takeLast(2),
+    )
+    assertEquals(
+      listOf(ChartPoint("Nov 30", 300f), ChartPoint("Dec 7", 380f)),
+      running.pace,
+    )
+
+    val withoutRuns =
+      progressState(summary(running = emptyList()), names).toUiState(emptyMap())
+        as ProgressUiState.Content
+    assertNull(withoutRuns.running)
+  }
+
+  @Test
+  fun `a run without time still shows distance but no pace line`() {
+    val summary =
+      summary(
+        running =
+          listOf(
+            WeeklyRunning(
+              LocalDate.of(2026, 12, 7),
+              3.0,
+              listOf(RunEntry(LocalDate.of(2026, 12, 7), 3_000.0, null)),
+            ),
+          ),
+      )
+
+    val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
+    val running = requireNotNull(ui.running)
+
+    assertEquals(ChartPoint("Dec 7", 3f), running.distanceByWeek.last())
+    assertEquals(emptyList<ChartPoint>(), running.pace)
   }
 }

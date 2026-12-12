@@ -52,6 +52,26 @@ class ProgressScreenScreenshotTest {
 
   @Test fun noPlaceLight() = capture(ThemeMode.Light, noPlaceProgress, "progress_no_place_light")
 
+  @Test
+  fun runningLight() =
+    capture(
+      ThemeMode.Light,
+      runningProgress,
+      "progress_running_light",
+      scrollToChart = label(R.string.progress_running_distance),
+    )
+
+  @Test
+  fun runningDark() =
+    capture(
+      ThemeMode.Dark,
+      runningProgress,
+      "progress_running_dark",
+      scrollToChart = label(R.string.progress_running_distance),
+    )
+
+  @Test fun noRunningLight() = capture(ThemeMode.Light, sampleProgress, "progress_no_running_light")
+
   @Test fun sparseLight() = capture(ThemeMode.Light, sparseProgress, "progress_sparse_light")
 
   @Test fun sparseDark() = capture(ThemeMode.Dark, sparseProgress, "progress_sparse_dark")

@@ -21,7 +21,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
-import com.nullnumber1.aifit.features.settings.sheet.EquipmentSheetContent
 import com.nullnumber1.aifit.features.settings.sheet.SeedSheetContent
 import com.nullnumber1.aifit.features.settings.sheet.TokenBudgetSheetContent
 import org.junit.Assert.assertEquals
@@ -90,16 +89,6 @@ class SettingsRussianScreenshotTest {
       label(R.string.settings_sheet_seed_title),
       label(R.string.settings_sheet_save),
     )
-
-  /** Equipment status labels keep their full text when the island row runs at double font scale. */
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `equipment sheet at double font scale`() {
-    compose.setContent {
-      AppTheme { Surface { EquipmentSheetContent(emptyMap()) { _, _ -> } } }
-    }
-    compose.onRoot().captureRoboImage("src/test/screenshots/settings_ru_equipment_font_2.png")
-  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")

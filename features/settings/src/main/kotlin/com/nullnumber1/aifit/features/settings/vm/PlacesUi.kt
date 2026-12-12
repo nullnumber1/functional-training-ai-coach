@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -8,6 +9,25 @@ import com.nullnumber1.aifit.core.model.PlaceType
 typealias PlaceDraft = com.nullnumber1.aifit.core.ui.place.PlaceDraft
 
 typealias EquipmentItemUi = com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
+
+/** State of the geocoding search inside the place sheet. */
+sealed interface LocationSearchUi {
+  data object Idle : LocationSearchUi
+
+  data object Loading : LocationSearchUi
+
+  data class Results(val matches: List<GeocodingMatch>) : LocationSearchUi
+
+  data object Empty : LocationSearchUi
+
+  data object Error : LocationSearchUi
+
+  /** Coarse permission was refused: the explanation shows and the field stays empty. */
+  data object Denied : LocationSearchUi
+
+  /** No fresh fix or the request timed out; the saved location is left as it was. */
+  data object Unavailable : LocationSearchUi
+}
 
 /** Where a picker writes: the inventory of one place, or the carried set. */
 sealed interface PickerTarget {

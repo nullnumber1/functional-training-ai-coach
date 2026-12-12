@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.ui.place
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import java.util.Locale
@@ -10,8 +11,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Draft of one place in the shared place editor. An allocated id stays stable before the first
- * save; [nameError] keeps a blank name out of storage. A draft never holds a location, which is
- * edited on a separate screen and preserved from the stored place when available.
+ * save; [nameError] keeps a blank name out of storage. [location] is edited only by a host that has
+ * a location editor; a host without one keeps the stored place's location on save.
  */
 @Serializable
 data class PlaceDraft(
@@ -21,15 +22,24 @@ data class PlaceDraft(
   val weatherMatters: Boolean,
   val inventory: Map<EquipmentRef, EquipmentStatus> = emptyMap(),
   val nameError: Boolean = false,
+  /** Rounded before it reaches this draft; null means the field is empty (F17). */
+  val location: GeoPoint? = null,
+  /** An item was added, removed or had its status changed, so a type change keeps the inventory. */
+  val inventoryEdited: Boolean = false,
+  /** The weather switch was changed, so a type change keeps its value. */
+  val weatherTouched: Boolean = false,
 ) {
-  /** A blank draft name never overwrites the stored one. */
-  fun asPlace(existing: Place? = null): Place =
+  /**
+   * A blank draft name never overwrites the stored one. [location] defaults to the stored value, so
+   * a host without a location editor cannot clear it; the Settings editor passes its own.
+   */
+  fun asPlace(existing: Place? = null, location: GeoPoint? = existing?.location): Place =
     Place(
       id = id,
       name = name.trim().ifEmpty { existing?.name.orEmpty() },
       type = type,
       inventory = inventory,
-      location = existing?.location,
+      location = location,
       weatherMatters = weatherMatters,
     )
 }

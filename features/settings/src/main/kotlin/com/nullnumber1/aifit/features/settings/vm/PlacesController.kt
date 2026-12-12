@@ -1,18 +1,39 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingOutcome
 import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
+import com.nullnumber1.aifit.core.data.location.CurrentLocationSource
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.model.CustomEquipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.limitFreeText
+import com.nullnumber1.aifit.core.model.roundedToTwoDecimals
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+private const val MIN_QUERY_LENGTH = 2
+
+/** Used only when a host constructs the ViewModel without an injected geocoder. */
+internal object UnavailableGeocoder : GeocodingClient {
+  override suspend fun search(query: String, language: String): GeocodingOutcome =
+    GeocodingOutcome.Failed
+}
 
 /**
  * Owns the place sheet drafts and all place, pool and carried writes (F2, F17). Kept out of
@@ -26,10 +47,22 @@ internal class PlacesController(
   private val write: (suspend () -> Unit) -> Unit,
   private val closeSheet: () -> Unit,
   private val showSheet: (SettingsSheet?) -> Unit,
+  private val geocoder: GeocodingClient,
+  private val scope: CoroutineScope,
+  /** Effective UI language tag, including the system locale when no app locale is selected. */
+  private val language: () -> String,
 ) {
   val draft = MutableStateFlow<PlaceDraft?>(null)
   val target = MutableStateFlow<PickerTarget?>(null)
   val query = MutableStateFlow("")
+  val locationQuery = MutableStateFlow("")
+  val locationSearch = MutableStateFlow<LocationSearchUi>(LocationSearchUi.Idle)
+  private var searchJob: Job? = null
+  private var locationJob: Job? = null
+  private var searchGeneration = 0
+  private var locationGeneration = 0
+  /** A destructive delete only reaches storage after [SettingsEvent.DeletePlaceConfirm]. */
+  val deleteConfirmation = MutableStateFlow(false)
   private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
 
   /** The host resolves built-in labels with its resources; search must use those exact strings. */
@@ -47,7 +80,17 @@ internal class PlacesController(
       refs.map { ref -> EquipmentItemUi(ref, (ref as? EquipmentRef.Custom)?.id?.let(names::get)) }
     }
 
+  /** Each group owns one independent edit; dispatch stays shallow. */
   fun handle(event: SettingsEvent) {
+    when {
+      handleLocation(event) -> Unit
+      handlePicker(event) -> Unit
+      handleInventory(event) -> Unit
+      else -> handleCore(event)
+    }
+  }
+
+  private fun handleCore(event: SettingsEvent) {
     when (event) {
       is SettingsEvent.EquipmentLabels -> setEquipmentLabels(event.labels)
       is SettingsEvent.AddPlace -> addPlace()
@@ -57,33 +100,85 @@ internal class PlacesController(
       is SettingsEvent.PlaceTypeChanged -> changeType(event.value)
       is SettingsEvent.WeatherMatters -> changeWeather(event.value)
       SettingsEvent.SavePlace -> savePlace()
-      SettingsEvent.DeletePlace -> deletePlace()
-      is SettingsEvent.PlaceItemStatus -> editInventory { it + (event.ref to event.status) }
-      is SettingsEvent.PlaceItemRemoved -> editInventory { it - event.ref }
-      is SettingsEvent.OpenPicker,
-      SettingsEvent.ClosePicker,
-      is SettingsEvent.PickerQuery,
-      is SettingsEvent.PickEquipment,
-      SettingsEvent.AddCustomEquipment -> handlePicker(event)
+      SettingsEvent.DeletePlace,
+      SettingsEvent.DeletePlaceConfirm,
+      SettingsEvent.DeletePlaceDismiss -> handleDeleteEvent(event)
       else -> Unit
     }
   }
 
-  private fun handlePicker(event: SettingsEvent) {
+  private fun handleInventory(event: SettingsEvent): Boolean =
+    when (event) {
+      is SettingsEvent.PlaceItemStatus -> {
+        editInventory { it + (event.ref to event.status) }
+        true
+      }
+      is SettingsEvent.PlaceItemRemoved -> {
+        editInventory { it - event.ref }
+        true
+      }
+      else -> false
+    }
+
+  private fun handleLocation(event: SettingsEvent): Boolean =
+    when (event) {
+      is SettingsEvent.CurrentLocation -> {
+        requestCurrentLocation(event.source)
+        true
+      }
+      SettingsEvent.LocationPermissionDenied -> {
+        locationSearch.value = LocationSearchUi.Denied
+        true
+      }
+      is SettingsEvent.LocationQuery -> {
+        search(event.value)
+        true
+      }
+      is SettingsEvent.PickLocation -> {
+        pickLocation(event.match)
+        true
+      }
+      SettingsEvent.ClearLocation -> {
+        setLocation(null)
+        true
+      }
+      else -> false
+    }
+
+  private fun handlePicker(event: SettingsEvent): Boolean =
     when (event) {
       is SettingsEvent.OpenPicker -> {
         target.value = event.target
         query.value = ""
         showSheet(SettingsSheet.EquipmentPicker)
+        true
       }
       SettingsEvent.ClosePicker -> {
         target.value = null
         query.value = ""
         showSheet(if (draft.value != null) SettingsSheet.Place else null)
+        true
       }
-      is SettingsEvent.PickerQuery -> query.value = event.value.limitFreeText()
-      is SettingsEvent.PickEquipment -> pick(event.ref)
-      SettingsEvent.AddCustomEquipment -> addCustom()
+      is SettingsEvent.PickerQuery -> {
+        query.value = event.value.limitFreeText()
+        true
+      }
+      is SettingsEvent.PickEquipment -> {
+        pick(event.ref)
+        true
+      }
+      SettingsEvent.AddCustomEquipment -> {
+        addCustom()
+        true
+      }
+      else -> false
+    }
+
+  private fun handleDeleteEvent(event: SettingsEvent) {
+    when (event) {
+      SettingsEvent.DeletePlace -> openDeleteConfirmation()
+      SettingsEvent.DeletePlaceConfirm -> deletePlace()
+      SettingsEvent.DeletePlaceDismiss -> deleteConfirmation.value = false
       else -> Unit
     }
   }
@@ -94,6 +189,24 @@ internal class PlacesController(
     draft.value = null
     target.value = null
     query.value = ""
+    clearLocationSearch()
+    deleteConfirmation.value = false
+  }
+
+  /** A stale search must never appear over a different place's sheet. */
+  private fun clearLocationSearch() {
+    searchJob?.cancel()
+    searchJob = null
+    searchGeneration++
+    cancelLocationWork()
+    locationQuery.value = ""
+    locationSearch.value = LocationSearchUi.Idle
+  }
+
+  private fun cancelLocationWork() {
+    locationJob?.cancel()
+    locationJob = null
+    locationGeneration++
   }
 
   private fun addPlace() {
@@ -108,15 +221,26 @@ internal class PlacesController(
       )
     target.value = null
     query.value = ""
+    clearLocationSearch()
     showSheet(SettingsSheet.Place)
   }
 
   private fun openPlace(id: String) {
     val place = content().places.firstOrNull { it.id == id } ?: return
     draft.value =
-      PlaceDraft(place.id, place.name, place.type, place.weatherMatters, place.inventory)
+      PlaceDraft(
+        place.id,
+        place.name,
+        place.type,
+        place.weatherMatters,
+        place.inventory,
+        location = place.location,
+        // A stored value different from the type default is a choice from an earlier visit.
+        weatherTouched = place.weatherMatters != defaultsFor(place.type),
+      )
     target.value = null
     query.value = ""
+    clearLocationSearch()
     showSheet(SettingsSheet.Place)
   }
 
@@ -137,18 +261,20 @@ internal class PlacesController(
   private fun changeType(type: PlaceType) {
     val current = draft.value ?: return
     val fresh = isNew(current.id)
-    draft.value =
+    val updated =
       current.copy(
         type = type,
-        weatherMatters = if (fresh) defaultsFor(type) else current.weatherMatters,
-        inventory = if (fresh) startingInventory(type) else current.inventory,
+        weatherMatters = if (current.weatherTouched) current.weatherMatters else defaultsFor(type),
+        inventory =
+          if (fresh && !current.inventoryEdited) startingInventory(type) else current.inventory,
       )
-    if (!fresh) persist(current.copy(type = type))
+    draft.value = updated
+    if (!fresh) persist(updated)
   }
 
   private fun changeWeather(value: Boolean) {
     val current = draft.value ?: return
-    val updated = current.copy(weatherMatters = value)
+    val updated = current.copy(weatherMatters = value, weatherTouched = true)
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
   }
@@ -158,7 +284,7 @@ internal class PlacesController(
     if (current.name.isBlank()) return
     if (isNew(current.id)) {
       write {
-        places.upsert(current.asPlace(null))
+        places.upsert(current.asPlace(null, location = current.location))
         closeSheet()
       }
     } else {
@@ -166,9 +292,19 @@ internal class PlacesController(
     }
   }
 
+  private fun openDeleteConfirmation() {
+    val current = draft.value ?: return
+    if (content().places.none { it.id == current.id } || content().places.size <= 1) return
+    deleteConfirmation.value = true
+  }
+
   private fun deletePlace() {
     val current = draft.value ?: return
-    if (content().places.size <= 1) return
+    if (content().places.size <= 1) {
+      deleteConfirmation.value = false
+      return
+    }
+    deleteConfirmation.value = false
     write {
       places.delete(current.id)
       // The deleted place must not be written back by the name commit on close.
@@ -181,9 +317,95 @@ internal class PlacesController(
     change: (Map<EquipmentRef, EquipmentStatus>) -> Map<EquipmentRef, EquipmentStatus>,
   ) {
     val current = draft.value ?: return
-    val updated = current.copy(inventory = change(current.inventory))
+    val updated = current.copy(inventory = change(current.inventory), inventoryEdited = true)
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
+  }
+
+  /** Both entry paths write the same rounded point; an empty location removes it. */
+  private fun setLocation(value: GeoPoint?) {
+    val current = draft.value ?: return
+    val updated = current.copy(location = value?.roundedToTwoDecimals())
+    draft.value = updated
+    if (!isNew(current.id)) persist(updated)
+  }
+
+  private fun pickLocation(match: GeocodingMatch) {
+    setLocation(match.location)
+    clearLocationSearch()
+  }
+
+  /** A missed fix never overwrites a stored point; the editor shows the explanation instead. */
+  private fun requestCurrentLocation(source: CurrentLocationSource) {
+    cancelLocationWork()
+    searchJob?.cancel()
+    val generation = locationGeneration
+    val draftId = draft.value?.id ?: return
+    locationJob = scope.launch {
+      val point =
+        try {
+          source.current()
+        } catch (_: TimeoutCancellationException) {
+          null
+        } catch (cancellation: CancellationException) {
+          throw cancellation
+        } catch (_: SecurityException) {
+          null
+        } catch (
+          // Failure boundary: a broken provider must still produce an explicit state.
+          @Suppress("TooGenericExceptionCaught") _: Exception,) {
+          null
+        }
+      // Cancellation is cooperative: a late fix must not land in a different draft.
+      currentCoroutineContext().ensureActive()
+      if (generation != locationGeneration || draft.value?.id != draftId) return@launch
+      if (point == null) {
+        locationSearch.value = LocationSearchUi.Unavailable
+      } else {
+        setLocation(point)
+        locationSearch.value = LocationSearchUi.Idle
+      }
+    }
+  }
+
+  /** Only the latest query wins: an older response cannot overwrite a newer result list. */
+  private fun search(value: String) {
+    cancelLocationWork()
+    searchJob?.cancel()
+    searchGeneration++
+    val generation = searchGeneration
+    val draftId = draft.value?.id ?: return
+    val query = value.limitFreeText()
+    locationQuery.value = query
+    val trimmed = query.trim()
+    if (trimmed.length < MIN_QUERY_LENGTH) {
+      searchJob = null
+      locationSearch.value = LocationSearchUi.Idle
+      return
+    }
+    locationSearch.value = LocationSearchUi.Loading
+    val language = language()
+    searchJob = scope.launch {
+      val outcome =
+        try {
+          geocoder.search(trimmed, language)
+        } catch (cancellation: CancellationException) {
+          throw cancellation
+        } catch (
+          // Failure boundary: a broken client must still produce an explicit error state.
+          @Suppress("TooGenericExceptionCaught") _: Exception,) {
+          GeocodingOutcome.Failed
+        }
+      currentCoroutineContext().ensureActive()
+      if (generation != searchGeneration || draft.value?.id != draftId) return@launch
+      locationSearch.value =
+        when (outcome) {
+          is GeocodingOutcome.Found -> LocationSearchUi.Results(outcome.matches)
+          GeocodingOutcome.Empty -> LocationSearchUi.Empty
+          GeocodingOutcome.Timeout,
+          GeocodingOutcome.Failed -> LocationSearchUi.Error
+        }
+    }
   }
 
   private fun pick(ref: EquipmentRef) {
@@ -210,6 +432,7 @@ internal class PlacesController(
           val updated =
             currentDraft.copy(
               inventory = currentDraft.inventory + (ref to EquipmentStatus.Unverified),
+              inventoryEdited = true,
             )
           draft.value = updated
           if (!isNew(updated.id)) {
@@ -224,6 +447,6 @@ internal class PlacesController(
 
   private fun persist(value: PlaceDraft) = write {
     val existing = content().places.firstOrNull { it.id == value.id }
-    places.upsert(value.asPlace(existing))
+    places.upsert(value.asPlace(existing, location = value.location))
   }
 }

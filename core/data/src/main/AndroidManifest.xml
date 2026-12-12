@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Coarse position is read only from the place editor on an explicit tap (F17). -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+</manifest>

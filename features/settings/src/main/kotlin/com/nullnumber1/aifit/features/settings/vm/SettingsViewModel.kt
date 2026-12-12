@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiError
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
@@ -53,6 +54,7 @@ import com.nullnumber1.aifit.features.settings.sheet.setting
 import com.nullnumber1.aifit.features.settings.toAppLocaleUi
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.toJavaInstant
@@ -104,7 +106,8 @@ sealed interface SettingsVmUiState {
     val content: SettingsUiState,
     val sheet: SettingsSheet? = null,
     val draft: SettingsDraft = SettingsDraft(),
-    val equipment: Map<Equipment, EquipmentStatus> = emptyMap(),
+    /** A delete waits for [SettingsEvent.DeletePlaceConfirm] before touching storage. */
+    val placeDeleteConfirmation: Boolean = false,
     /** Absent when no [Dictation] was supplied: the Seed field has no trailing button. */
     val dictationButton: DictationButtonState? = null,
     val modelDownloadMb: Pair<Int, Int>? = null,
@@ -124,6 +127,9 @@ sealed interface SettingsVmUiState {
     val placeExists: Boolean = false,
     /** Localized names of built-in items, supplied by the host for pool search. */
     val equipmentLabels: Map<EquipmentRef, String> = emptyMap(),
+    /** Search state of the place editor's location field. */
+    val locationSearch: LocationSearchUi = LocationSearchUi.Idle,
+    val locationQuery: String = "",
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -169,6 +175,8 @@ class SettingsViewModel(
   private val places: PlaceRepository,
   private val pool: EquipmentPoolRepository,
   private val carried: CarriedEquipmentRepository,
+  /** The host injects the app-scoped client; tests pass a fake, never a real service. */
+  private val geocoder: GeocodingClient? = null,
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
@@ -191,6 +199,12 @@ class SettingsViewModel(
       write = { block -> write(block) },
       closeSheet = { closeSheet() },
       showSheet = { sheet -> local.update { it.copy(sheet = sheet) } },
+      geocoder = geocoder ?: UnavailableGeocoder,
+      scope = viewModelScope,
+      language = {
+        val resolved = appLocales.resolvedLocales.value.firstOrNull() ?: Locale.getDefault()
+        if (resolved.language.lowercase(Locale.ROOT) == "ru") "ru" else "en"
+      },
     )
 
   private fun currentContent(): SettingsUiState =
@@ -270,7 +284,6 @@ class SettingsViewModel(
                 ),
               sheet = current.sheet,
               draft = current.draft,
-              equipment = inventory,
               dictationButton = current.dictationButton,
               modelDownloadMb = current.modelDownloadMb,
               speechDeleteConfirmation = current.speechDeleteConfirmation,
@@ -287,11 +300,20 @@ class SettingsViewModel(
           .combine(placesController.carriedRows) { ready, refs -> ready.withCarried(refs) }
           .combine(placesController.poolRows) { ready, items -> ready.copy(pool = items) }
           .combine(placesController.draft) { ready, draft -> ready.withDraft(draft) }
+          .combine(placesController.deleteConfirmation) { ready, confirm ->
+            ready.copy(placeDeleteConfirmation = confirm)
+          }
           .combine(placesController.target) { ready, target -> ready.copy(pickerTarget = target) }
           .combine(placesController.labelRows) { ready, labels ->
             ready.copy(equipmentLabels = labels).withQuery(ready.query)
           }
           .combine(placesController.query) { ready, value -> ready.withQuery(value) }
+          .combine(placesController.locationQuery) { ready, value ->
+            ready.copy(locationQuery = value)
+          }
+          .combine(placesController.locationSearch) { ready, value ->
+            ready.copy(locationSearch = value)
+          }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
             if (failure is CancellationException) throw failure
@@ -341,8 +363,6 @@ class SettingsViewModel(
     if (onSpeechEvent(event)) return
     when (event) {
       is SettingsEvent.Frequency -> setFrequency(event.value)
-      is SettingsEvent.EquipmentStatusChanged ->
-        write { equipment.setStatus(event.item, event.status) }
       is SettingsEvent.Theme -> setTheme(event.mode)
       is SettingsEvent.PureBlack -> setAppearance { it.copy(pureBlack = event.value) }
       is SettingsEvent.DynamicColor -> setAppearance { it.copy(dynamicColor = event.value) }
@@ -652,7 +672,6 @@ class SettingsViewModel(
             SettingsSheet.Key -> SettingsDraft()
             SettingsSheet.Budget -> SettingsDraft(budget = content.tokenBudget)
             SettingsSheet.Seed -> SettingsDraft(seed = content.seedPreview.limitFreeText())
-            SettingsSheet.Equipment -> SettingsDraft()
             SettingsSheet.Place -> SettingsDraft()
             SettingsSheet.EquipmentPicker -> SettingsDraft()
             SettingsSheet.Palette -> SettingsDraft()
@@ -675,7 +694,6 @@ class SettingsViewModel(
       SettingsSheet.Key -> draft.apiKey.isNotBlank()
       SettingsSheet.Budget -> true
       SettingsSheet.Seed -> draft.seed.isNotBlank()
-      SettingsSheet.Equipment -> false
       SettingsSheet.Place -> false
       SettingsSheet.EquipmentPicker -> false
       SettingsSheet.Palette -> false

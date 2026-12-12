@@ -602,6 +602,7 @@ internal fun AppNavHost(
                               places = graph.places,
                               pool = graph.equipmentPool,
                               carried = graph.carriedEquipment,
+                              geocoder = graph.geocoder,
                             )
                           }
                         },

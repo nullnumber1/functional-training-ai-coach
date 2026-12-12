@@ -36,6 +36,12 @@
   <string name="progress_chart_summary">Для %1$s минимум %2$s, максимум %3$s, последнее %4$s</string>
   <string name="progress_select_lift">Выбрать упражнение для графика</string>
 
+  <string name="progress_running">Бег</string>
+  <string name="progress_running_distance">Дистанция по неделям</string>
+  <string name="progress_running_pace">Темп бега</string>
+  <string name="progress_running_km">км</string>
+  <string name="progress_running_per_km">на км</string>
+
   <string name="progress_metcons">Метконы</string>
   <string name="progress_metcon_description">Результаты для %1$s</string>
   <string name="progress_metcons_hint">Повторить меткон, чтобы сравнить результаты</string>

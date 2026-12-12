@@ -88,7 +88,11 @@ class LogScreenshotTest {
       AppTheme {
         Surface {
           SetLogTable(
-            listOf(SetRowUi(0, 0, "Back squat", null, null, null, null, false)),
+            listOf(
+              SetRowUi(0, 0, "Приседания со штангой", null, null, null, null, false),
+              SetRowUi(1, 0, "Отжимания на параллельных брусьях", 60.0, 5, 60.0, 5, true),
+              SetRowUi(1, 1, "Отжимания на параллельных брусьях", 60.0, 5, 62.5, 5, false),
+            ),
             onTap = {},
             onLongPress = {},
           )
