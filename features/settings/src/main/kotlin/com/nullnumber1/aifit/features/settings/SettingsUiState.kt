@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings
 
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import java.util.Locale
 
@@ -24,6 +25,10 @@ data class SettingsUiState(
   val speech: SpeechModelUi = SpeechModelUi.NotInstalled(SpeechModel.GigaAmV4.totalBytes),
   /** SAF result awaiting the replace confirmation; the file is not read until it is confirmed. */
   val importConfirmationUri: String? = null,
+  /** Places shown in the Places island, in stable repository order (F17). */
+  val places: List<Place> = emptyList(),
+  /** Number of portable items picked once and carried to any place (F17). */
+  val carriedCount: Int = 0,
 )
 
 /** Speech-model state shown in settings; a local copy, never the `:core:speech` domain type. */

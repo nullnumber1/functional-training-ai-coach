@@ -5,11 +5,14 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -21,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,6 +32,7 @@ import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
 import com.nullnumber1.aifit.features.checkin.CheckinScreen
 import com.nullnumber1.aifit.features.checkin.R
@@ -86,11 +89,15 @@ fun CheckinRoute(
     }
   }
 
-  Box(modifier = modifier.fillMaxSize()) {
+  // The host is a sibling below the screen: a snackbar takes its own height and lifts the
+  // Generate button instead of covering it. Empty hosts measure to zero and keep the old layout.
+  Column(modifier = modifier.fillMaxSize()) {
     val error = state.error
     when {
       state.generating ->
-        TonalBackground(modifier = Modifier.fillMaxSize()) {
+        TonalBackground(
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
+        ) {
           GenerationProgress(
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
             late = state.lateGenerating,
@@ -100,7 +107,9 @@ fun CheckinRoute(
           )
         }
       error != null ->
-        TonalBackground(modifier = Modifier.fillMaxSize()) {
+        TonalBackground(
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
+        ) {
           GenerationError(
             kind = error,
             onRetry = viewModel::retry,
@@ -111,7 +120,9 @@ fun CheckinRoute(
           )
         }
       state.optionsError ->
-        TonalBackground(modifier = Modifier.fillMaxSize()) {
+        TonalBackground(
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
+        ) {
           ErrorState(
             title = stringResource(R.string.checkin_options_error_title),
             body = stringResource(R.string.checkin_options_error_body),
@@ -141,14 +152,21 @@ fun CheckinRoute(
           },
           dictationButton = state.dictationButton,
           modelDownloadMb = state.modelDownloadMb,
-          modifier = Modifier.fillMaxSize(),
+          modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
         )
     }
     SnackbarHost(
       hostState = snackbarHostState,
       modifier =
-        Modifier.align(Alignment.BottomCenter)
-          .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+        Modifier.fillMaxWidth()
+          .then(
+            if (snackbarHostState.currentSnackbarData != null) {
+              Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                .padding(top = AppTheme.spacing.xs)
+            } else {
+              Modifier
+            },
+          ),
     )
   }
   if (state.modelDownloadDialog) {
@@ -176,3 +194,14 @@ private fun handleBack(
 /** Only a failed model download offers a retry in its snackbar. */
 private fun messageAction(message: CheckinMessage, retryText: String): String? =
   if (message == CheckinMessage.ModelDownloadFailed) retryText else null
+
+/** While a snackbar is visible the content consumes the bottom insets its sibling host pads. */
+@Composable
+private fun Modifier.consumeSnackbarInsets(snackbarHostState: SnackbarHostState): Modifier =
+  then(
+    if (snackbarHostState.currentSnackbarData != null) {
+      Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+    } else {
+      Modifier
+    },
+  )

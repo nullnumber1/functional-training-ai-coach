@@ -34,6 +34,13 @@
   <string name="settings_sheet_dictation_retry">Повторить</string>
   <string name="settings_sheet_model_download_progress">%1$d из %2$d МБ модели</string>
   <string name="settings_sheet_equipment_title">Оборудование в зале</string>
+  <string name="settings_sheet_place_title">Место</string>
+  <string name="settings_sheet_new_place_title">Новое место</string>
+  <string name="settings_sheet_picker_title">Оборудование</string>
+  <string name="settings_equipment_search">Поиск оборудования</string>
+  <string name="settings_add_custom_equipment">Добавить %1$s как пользовательский элемент</string>
+  <string name="settings_equipment_added">Добавлено</string>
+  <string name="settings_picker_done">Готово</string>
   <string name="settings_sheet_base_url_error_empty">Ввести базовый адрес</string>
   <string name="settings_sheet_base_url_error_https">Использовать адрес https://</string>
   <string name="settings_sheet_base_url_error_malformed">Ввести корректный адрес с хостом</string>
