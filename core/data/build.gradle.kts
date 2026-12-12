@@ -8,6 +8,8 @@ dependencies {
   implementation(projects.core.catalog)
   implementation(libs.metro.runtime)
   implementation(libs.datastore.preferences)
+  implementation(libs.bundles.ktor)
+  testImplementation(libs.ktor.client.mock)
 }
 
 // RoomSchemaGuardTest must read the committed schemas/ directory, not the copy in test assets.

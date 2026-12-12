@@ -11,6 +11,8 @@ import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
 import com.nullnumber1.aifit.core.data.backup.BackupService
 import com.nullnumber1.aifit.core.data.backup.ImportResult
+import com.nullnumber1.aifit.core.data.geocoding.GeocodingClient
+import com.nullnumber1.aifit.core.data.geocoding.defaultGeocodingClient
 import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
@@ -124,6 +126,9 @@ sealed interface SettingsVmUiState {
     val placeExists: Boolean = false,
     /** Localized names of built-in items, supplied by the host for pool search. */
     val equipmentLabels: Map<EquipmentRef, String> = emptyMap(),
+    /** Search state of the place editor's location field. */
+    val locationSearch: LocationSearchUi = LocationSearchUi.Idle,
+    val locationQuery: String = "",
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -169,6 +174,8 @@ class SettingsViewModel(
   private val places: PlaceRepository,
   private val pool: EquipmentPoolRepository,
   private val carried: CarriedEquipmentRepository,
+  /** Production uses the keyless client; tests pass a fake, never a real geocoding service. */
+  private val geocoder: GeocodingClient = defaultGeocodingClient(),
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
@@ -191,6 +198,8 @@ class SettingsViewModel(
       write = { block -> write(block) },
       closeSheet = { closeSheet() },
       showSheet = { sheet -> local.update { it.copy(sheet = sheet) } },
+      geocoder = geocoder,
+      scope = viewModelScope,
     )
 
   private fun currentContent(): SettingsUiState =
@@ -292,6 +301,12 @@ class SettingsViewModel(
             ready.copy(equipmentLabels = labels).withQuery(ready.query)
           }
           .combine(placesController.query) { ready, value -> ready.withQuery(value) }
+          .combine(placesController.locationQuery) { ready, value ->
+            ready.copy(locationQuery = value)
+          }
+          .combine(placesController.locationSearch) { ready, value ->
+            ready.copy(locationSearch = value)
+          }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
             if (failure is CancellationException) throw failure

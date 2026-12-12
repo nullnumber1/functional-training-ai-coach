@@ -1,0 +1,127 @@
+package com.nullnumber1.aifit.features.settings
+
+import android.Manifest
+import android.app.Application
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.sheet.PlaceSheetTags
+import com.nullnumber1.aifit.features.settings.vm.FakeCarried
+import com.nullnumber1.aifit.features.settings.vm.FakeCurrentLocation
+import com.nullnumber1.aifit.features.settings.vm.FakeGeocoder
+import com.nullnumber1.aifit.features.settings.vm.FakePlaces
+import com.nullnumber1.aifit.features.settings.vm.FakePool
+import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewAi
+import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewDeps
+import com.nullnumber1.aifit.features.settings.vm.SettingsPreviewDocumentIo
+import com.nullnumber1.aifit.features.settings.vm.SettingsRoute
+import com.nullnumber1.aifit.features.settings.vm.SettingsViewModel
+import java.time.ZoneId
+import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** F17: the place editor uses a synthetic location provider and geocoder, never the network. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+class SettingsLocationFlowTest {
+  private val dispatcher = StandardTestDispatcher()
+
+  @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
+
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+    shadowOf(ApplicationProvider.getApplicationContext<Application>())
+      .grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+  }
+
+  @After fun tearDown() = Dispatchers.resetMain()
+
+  @Test
+  fun `current location search pick and clear all edit the same place`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SettingsRoute(
+            vm,
+            currentLocation = FakeCurrentLocation(GeoPoint(52.52001, 13.40499)),
+          )
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.LOCATION_VALUE).assertIsDisplayed()
+    compose.onNodeWithText("52.52, 13.40").assertIsDisplayed()
+
+    compose.onNodeWithTag(PlaceSheetTags.LOCATION_SEARCH).performTextInput("Berlin")
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.locationResult("Berlin")).performClick()
+    settle()
+    compose.onNodeWithText("52.52, 13.41").assertIsDisplayed()
+
+    compose.onNodeWithContentDescription("Clear location").performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.LOCATION_VALUE).assertIsNotDisplayed()
+    assertNull(places.snapshot.single { it.id == "gym" }.location)
+  }
+
+  private fun settle() {
+    compose.waitForIdle()
+    dispatcher.scheduler.advanceUntilIdle()
+    compose.waitForIdle()
+  }
+
+  private fun viewModel(places: FakePlaces): SettingsViewModel {
+    val deps = SettingsPreviewDeps()
+    val ai = SettingsPreviewAi()
+    return SettingsViewModel(
+      deps,
+      deps.profile,
+      deps,
+      deps.backup,
+      ai,
+      ai,
+      SettingsPreviewDocumentIo(),
+      Clock.System,
+      ZoneId.of("UTC"),
+      places = places,
+      pool = FakePool(),
+      carried = FakeCarried(),
+      appScope = CoroutineScope(dispatcher),
+      geocoder = FakeGeocoder(),
+    )
+  }
+}

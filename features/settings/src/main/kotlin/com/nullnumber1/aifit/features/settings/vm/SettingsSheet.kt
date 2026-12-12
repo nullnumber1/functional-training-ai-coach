@@ -1,10 +1,12 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import com.nullnumber1.aifit.core.data.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
 import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import com.nullnumber1.aifit.features.settings.PaletteUi
@@ -80,6 +82,20 @@ sealed interface SettingsEvent {
   data class PlaceItemStatus(val ref: EquipmentRef, val status: EquipmentStatus) : SettingsEvent
 
   data class PlaceItemRemoved(val ref: EquipmentRef) : SettingsEvent
+
+  /** The editor's tap; the Route owns the coarse permission request (F17). */
+  data object UseCurrentLocation : SettingsEvent
+
+  /** Result of that one tap, dispatched by the Route after the permission check. */
+  data class LocationFound(val location: GeoPoint?) : SettingsEvent
+
+  data object LocationPermissionDenied : SettingsEvent
+
+  data class LocationQuery(val value: String) : SettingsEvent
+
+  data class PickLocation(val match: GeocodingMatch) : SettingsEvent
+
+  data object ClearLocation : SettingsEvent
 
   data class OpenPicker(val target: PickerTarget) : SettingsEvent
 

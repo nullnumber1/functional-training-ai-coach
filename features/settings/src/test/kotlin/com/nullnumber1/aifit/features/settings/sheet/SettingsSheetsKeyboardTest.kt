@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -48,7 +49,7 @@ class SettingsSheetsKeyboardTest {
     settleSheet()
 
     assertEquals(SheetValue.Expanded, sheetState.currentValue)
-    compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    compose.onNodeWithTag(PlaceSheetTags.NAME).assertIsDisplayed()
   }
 
   @Test
@@ -64,7 +65,7 @@ class SettingsSheetsKeyboardTest {
     }
     settleSheet()
 
-    val name = compose.onNode(hasSetTextAction())
+    val name = compose.onNodeWithTag(PlaceSheetTags.NAME)
     name.performScrollTo().assertIsDisplayed().performClick()
     name.assertIsFocused()
     compose
