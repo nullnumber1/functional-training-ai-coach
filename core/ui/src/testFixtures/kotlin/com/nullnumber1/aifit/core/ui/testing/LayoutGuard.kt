@@ -28,8 +28,10 @@ annotation class ExcludeFromScreenLayoutGuard(val issue: Int)
 
 /**
  * Fails when two sibling interactive nodes, or a text node and an interactive sibling, overlap or
- * come closer than [minGap]. Nodes of a selectable group must not overlap. Diagonal neighbours are
- * not a spacing defect. The failure message lists the texts and bounds of every pair.
+ * come closer than [minGap]. Nodes of a selectable group must not overlap. Members of one declared
+ * collection must not overlap either, but may touch: a divided list is one composite control.
+ * Diagonal neighbours are not a spacing defect. The failure message lists the texts and bounds of
+ * every pair.
  */
 fun ComposeTestRule.assertNoTouchingSiblings(minGap: Dp = AppTheme.spacing.xxs) {
   val required = with(density) { minGap.toPx() }
@@ -38,10 +40,7 @@ fun ComposeTestRule.assertNoTouchingSiblings(minGap: Dp = AppTheme.spacing.xxs) 
       nodes
         .groupBy { it.parent?.id }
         .values
-        .flatMap { siblings ->
-          val limit = if (siblings.isSelectableGroup()) 0f else required
-          violationsWithin(siblings, limit, root)
-        }
+        .flatMap { siblings -> violationsWithin(siblings, required, root) }
     }
   check(violations.isEmpty()) {
     "Sibling elements are closer than ${minGap.value}dp:\n" + violations.joinToString("\n")
@@ -81,13 +80,34 @@ private fun SemanticsNode.allNodes(): List<SemanticsNode> =
 private fun List<SemanticsNode>.isSelectableGroup(): Boolean =
   firstOrNull()?.parent?.config?.getOrNull(SemanticsProperties.SelectableGroup) != null
 
+/** Only two items of the very same declared list form one composite control. */
+private fun SemanticsNode.isListItemOfSameCollection(other: SemanticsNode): Boolean {
+  if (
+    config.getOrNull(SemanticsProperties.CollectionItemInfo) == null ||
+      other.config.getOrNull(SemanticsProperties.CollectionItemInfo) == null
+  ) {
+    return false
+  }
+  val collection = nearestCollectionAncestor() ?: return false
+  return collection.id == other.nearestCollectionAncestor()?.id
+}
+
+private fun SemanticsNode.nearestCollectionAncestor(): SemanticsNode? {
+  var current = parent
+  while (current != null) {
+    if (current.config.getOrNull(SemanticsProperties.CollectionInfo) != null) return current
+    current = current.parent
+  }
+  return null
+}
+
 private fun violationsWithin(
   siblings: List<SemanticsNode>,
-  limit: Float,
+  required: Float,
   root: Rect,
 ): List<String> {
   val candidates = siblings.filter { it.isCandidate(root) }
-  val threshold = if (limit == 0f) 0f else limit - tolerancePx
+  val groupLimit = if (siblings.isSelectableGroup()) 0f else required
   val violations = mutableListOf<String>()
   for (first in candidates.indices) {
     for (second in first + 1 until candidates.size) {
@@ -95,6 +115,8 @@ private fun violationsWithin(
       val b = candidates[second]
       if (!a.isInteractive() && !b.isInteractive()) continue
       val gap = edgeGap(a.boundsInRoot, b.boundsInRoot) ?: continue
+      val limit = if (a.isListItemOfSameCollection(b)) 0f else groupLimit
+      val threshold = if (limit == 0f) 0f else limit - tolerancePx
       if (gap < threshold) {
         violations += "${a.describe()} and ${b.describe()}: gap ${gap.toInt()}px"
       }

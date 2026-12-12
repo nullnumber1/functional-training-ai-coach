@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -12,10 +13,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
@@ -23,6 +33,7 @@ import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -122,6 +133,108 @@ class LayoutGuardTest {
   }
 
   @Test
+  fun `touching members of one declared list pass`() {
+    val rowHeight = touchTargetPx()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(
+            Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2).semantics {
+              collectionInfo = CollectionInfo(2, 1)
+            },
+          ) {
+            ListRow(0, 0, "first", isListItem = true)
+            ListRow(1, rowHeight, "second", isListItem = true)
+          }
+        }
+      }
+    }
+    val rows = rowBounds()
+    assertEquals("bounds: $rows", rows[0].bottom, rows[1].top, 0.5f)
+    compose.assertNoTouchingSiblings()
+  }
+
+  @Test
+  fun `touching rows without list semantics are reported`() {
+    val rowHeight = touchTargetPx()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2)) {
+            ListRow(0, 0, "first", isListItem = false)
+            ListRow(1, rowHeight, "second", isListItem = false)
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
+    assertNotNull("touching rows without list semantics were accepted", failure)
+    assertTrue(failure!!.message!!.contains("first"))
+    assertTrue(failure.message!!.contains("second"))
+  }
+
+  @Test
+  fun `list members overlapping by one pixel are reported`() {
+    val rowHeight = touchTargetPx()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(
+            Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2).semantics {
+              collectionInfo = CollectionInfo(2, 1)
+            },
+          ) {
+            ListRow(0, 0, "first", isListItem = true)
+            ListRow(1, rowHeight - 1, "second", isListItem = true)
+          }
+        }
+      }
+    }
+    val rows = rowBounds()
+    assertEquals(rows[0].bottom - rows[1].top, 1f, 0.5f)
+    val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
+    assertNotNull("overlapping list members were accepted", failure)
+  }
+
+  @Test
+  fun `a control outside the list touching a list member is reported`() {
+    val rowHeight = touchTargetPx()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(
+            Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2).semantics {
+              collectionInfo = CollectionInfo(1, 1)
+            },
+          ) {
+            ListRow(0, 0, "first", isListItem = true)
+            ListRow(1, rowHeight, "second", isListItem = false)
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
+    assertNotNull("a list member touching an outside control was accepted", failure)
+  }
+
+  @Test
+  fun `touching members of two different lists are reported`() {
+    val rowHeight = touchTargetPx()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2)) {
+            ListRow(0, 0, "first", isListItem = true, ownList = true)
+            ListRow(0, rowHeight, "second", isListItem = true, ownList = true)
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
+    assertNotNull("members of separate lists were treated as one control", failure)
+  }
+
+  @Test
   fun `diagonal neighbours are not a spacing defect`() {
     compose.setContent {
       AppTheme {
@@ -206,5 +319,37 @@ class LayoutGuardTest {
       }
     }
     compose.assertNoClippedSingleLineText()
+  }
+
+  private fun touchTargetPx(): Int =
+    with(compose.density) { AppTheme.sizes.touchTarget.toPx().roundToInt() }
+
+  private fun rowBounds() =
+    listOf("first", "second").map { tag ->
+      compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    }
+
+  @Composable
+  private fun ListRow(
+    index: Int,
+    yPx: Int,
+    tag: String,
+    isListItem: Boolean,
+    ownList: Boolean = false,
+  ) {
+    var modifier =
+      Modifier.layout { measurable, constraints ->
+          val placeable = measurable.measure(constraints)
+          layout(placeable.width, placeable.height) { placeable.place(IntOffset(0, yPx)) }
+        }
+        .size(AppTheme.sizes.touchTarget)
+        .clickable {}
+        .semantics {
+          contentDescription = tag
+          if (isListItem) collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
+          if (ownList) collectionInfo = CollectionInfo(1, 1)
+        }
+        .testTag(tag)
+    Box(modifier)
   }
 }

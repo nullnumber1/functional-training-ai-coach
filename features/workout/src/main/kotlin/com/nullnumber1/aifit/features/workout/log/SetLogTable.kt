@@ -23,8 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,7 +59,7 @@ fun SetLogTable(
   onLongPress: (SetRowUi) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Column(modifier) {
+  Column(modifier.semantics { collectionInfo = CollectionInfo(rows.size, 1) }) {
     Row(
       Modifier.fillMaxWidth()
         .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
@@ -93,7 +98,11 @@ fun SetLogTable(
             ),
         )
       }
-      if (row.isRun) RunTableRow(row, onTap, onLongPress) else SetTableRow(row, onTap, onLongPress)
+      if (row.isRun) {
+        RunTableRow(row, index, onTap, onLongPress)
+      } else {
+        SetTableRow(row, index, onTap, onLongPress)
+      }
       HorizontalDivider()
     }
   }
@@ -110,7 +119,12 @@ private fun RowScope.TableHeading(text: String, weight: Float, tag: String) {
 }
 
 @Composable
-private fun SetTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (SetRowUi) -> Unit) {
+private fun SetTableRow(
+  row: SetRowUi,
+  index: Int,
+  onTap: (SetRowUi) -> Unit,
+  onLongPress: (SetRowUi) -> Unit,
+) {
   val colors = MaterialTheme.colorScheme
   val background = if (row.done) colors.secondaryContainer else colors.surface
   val content = if (row.done) colors.onSecondaryContainer else colors.onSurface
@@ -125,6 +139,7 @@ private fun SetTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (
           onLongClick = { onLongPress(row) },
           onLongClickLabel = stringResource(R.string.log_edit_set),
         )
+        .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
         .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalAlignment = Alignment.CenterVertically,
@@ -151,7 +166,12 @@ private fun SetTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (
 
 /** One run round: tap logs the prescription, long press opens the distance and time editor. */
 @Composable
-private fun RunTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (SetRowUi) -> Unit) {
+private fun RunTableRow(
+  row: SetRowUi,
+  index: Int,
+  onTap: (SetRowUi) -> Unit,
+  onLongPress: (SetRowUi) -> Unit,
+) {
   val colors = MaterialTheme.colorScheme
   val background = if (row.done) colors.secondaryContainer else colors.surface
   val content = if (row.done) colors.onSecondaryContainer else colors.onSurface
@@ -167,6 +187,7 @@ private fun RunTableRow(row: SetRowUi, onTap: (SetRowUi) -> Unit, onLongPress: (
           onLongClick = { onLongPress(row) },
           onLongClickLabel = stringResource(R.string.log_edit_run),
         )
+        .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
         .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalAlignment = Alignment.CenterVertically,

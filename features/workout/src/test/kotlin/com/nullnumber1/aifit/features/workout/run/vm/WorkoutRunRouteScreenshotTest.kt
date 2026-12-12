@@ -2,14 +2,17 @@ package com.nullnumber1.aifit.features.workout.run.vm
 
 import android.app.Application
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.history.SetLog
-import com.nullnumber1.aifit.core.ui.testing.ExcludeFromScreenLayoutGuard
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -19,11 +22,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** The connected run screen on fakes: a strength block with one logged set and the set table. */
+/** The connected run screen on fakes: a strength block with logged sets and the set table. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-// Excluded from the screen layout guard: issue #132 covers the logged set row gap.
-@ExcludeFromScreenLayoutGuard(issue = 132)
 class WorkoutRunRouteScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
@@ -38,12 +39,40 @@ class WorkoutRunRouteScreenshotTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun routeLargeFontLight() = capture(ThemeMode.Light, "workout_run_route_large_font_light")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `ru route keeps adjacent logged rows`() = guardOnly(ThemeMode.Light, twoLoggedSets())
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `ru route keeps adjacent logged rows at double font scale`() =
+    guardOnly(ThemeMode.Light, twoLoggedSets())
+
   private fun capture(mode: ThemeMode, name: String) {
+    val setLogs = listOf(SetLog(RunVmFixtures.STRENGTH, 0, 0, 60.0, 5, null, true))
+    render(mode, setLogs)
+    // The reference keeps its original scroll position; only the guard scrolls the log into view.
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    assertLoggedRowsDisplayed()
+    compose.assertScreenLayout()
+  }
+
+  /** No reference is recorded: the Russian guard checks the unchanged table at both font scales. */
+  private fun guardOnly(mode: ThemeMode, setLogs: List<SetLog>) {
+    render(mode, setLogs)
+    assertLoggedRowsDisplayed()
+    compose.assertScreenLayout()
+  }
+
+  private fun twoLoggedSets() =
+    listOf(
+      SetLog(RunVmFixtures.STRENGTH, 0, 0, 60.0, 5, null, true),
+      SetLog(RunVmFixtures.STRENGTH, 0, 1, 62.5, 5, null, true),
+    )
+
+  private fun render(mode: ThemeMode, setLogs: List<SetLog>) {
     val record =
-      RunVmFixtures.record(
-        completedBlocks = setOf(RunVmFixtures.WARMUP),
-        setLogs = listOf(SetLog(RunVmFixtures.STRENGTH, 0, 0, 60.0, 5, null, true)),
-      )
+      RunVmFixtures.record(completedBlocks = setOf(RunVmFixtures.WARMUP), setLogs = setLogs)
     val vm =
       WorkoutRunViewModel(
         RunVmFixtures.ID,
@@ -60,6 +89,15 @@ class WorkoutRunRouteScreenshotTest {
       }
     }
     compose.waitForIdle()
-    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  /**
+   * The guard skips nodes outside the viewport; the log sits at the bottom of a vertical scroll.
+   */
+  private fun assertLoggedRowsDisplayed() {
+    val rows = compose.onAllNodesWithTag("set_log_cell_0", useUnmergedTree = true)
+    rows[1].performScrollTo()
+    rows[0].assertIsDisplayed()
+    rows[1].assertIsDisplayed()
   }
 }
