@@ -52,7 +52,8 @@ internal fun TokenBudgetSheetContent(value: Int, onValueChange: (Int) -> Unit, o
     // fontScale 2 a weighted label would be squeezed and hyphenated next to "200,000".
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.Center,
+      horizontalArrangement =
+        Arrangement.spacedBy(AppTheme.spacing.xs, Alignment.CenterHorizontally),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       IconButton(

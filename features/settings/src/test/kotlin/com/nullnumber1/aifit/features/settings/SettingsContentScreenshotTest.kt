@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.ExcludeFromScreenLayoutGuard
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -22,6 +23,9 @@ import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+// Excluded from the screen layout guard: issue #131 covers clipping of the long base URL and model
+// labels.
+@ExcludeFromScreenLayoutGuard(issue = 131)
 class SettingsContentScreenshotTest {
   @get:Rule val compose = createComposeRule()
 

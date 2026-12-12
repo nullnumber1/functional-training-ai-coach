@@ -39,6 +39,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -76,6 +77,7 @@ class WorkoutRunScreenScreenshotTest {
         mode = theme
         compose.waitForIdle()
         val phaseName = if (phase == RunPhase.Ready) "ready_strength" else phase.name.lowercase()
+        compose.assertScreenLayout()
         compose
           .onRoot()
           .captureRoboImage(
@@ -425,6 +427,7 @@ class WorkoutRunScreenScreenshotTest {
     render({ sampleRunState() })
     compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_large_font_scrolled_light.png")
   }
 
@@ -493,6 +496,7 @@ class WorkoutRunScreenScreenshotTest {
         }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_toolbar_light.png")
   }
 
@@ -617,6 +621,7 @@ class WorkoutRunScreenScreenshotTest {
 
   private fun capture(mode: ThemeMode, state: RunUiState, name: String) {
     render({ state }, { mode })
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -640,6 +645,7 @@ class WorkoutRunScreenScreenshotTest {
         }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -649,6 +655,7 @@ class WorkoutRunScreenScreenshotTest {
         WorkoutRunScreen(state, {}, {}, {}, {}, {}, {}, {})
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

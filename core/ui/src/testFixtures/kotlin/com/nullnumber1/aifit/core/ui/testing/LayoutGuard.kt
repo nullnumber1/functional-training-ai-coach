@@ -1,0 +1,218 @@
+package com.nullnumber1.aifit.core.ui.testing
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
+import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+
+private val interactiveRoles =
+  setOf(Role.Button, Role.Checkbox, Role.RadioButton, Role.Switch, Role.Tab)
+private const val tolerancePx = 1f
+
+/**
+ * Documents a screenshot test class whose screen is excluded from [assertScreenLayout] until the
+ * tracked [issue] is fixed. The helper does not read the annotation: the class name, the comment
+ * and the issue keep the exclusion visible in the test source.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class ExcludeFromScreenLayoutGuard(val issue: Int)
+
+/**
+ * Fails when two sibling interactive nodes, or a text node and an interactive sibling, overlap or
+ * come closer than [minGap]. Nodes of a selectable group must not overlap. Diagonal neighbours are
+ * not a spacing defect. The failure message lists the texts and bounds of every pair.
+ */
+fun ComposeTestRule.assertNoTouchingSiblings(minGap: Dp = AppTheme.spacing.xxs) {
+  val required = with(density) { minGap.toPx() }
+  val violations =
+    allRoots().flatMap { (root, nodes) ->
+      nodes
+        .groupBy { it.parent?.id }
+        .values
+        .flatMap { siblings ->
+          val limit = if (siblings.isSelectableGroup()) 0f else required
+          violationsWithin(siblings, limit, root)
+        }
+    }
+  check(violations.isEmpty()) {
+    "Sibling elements are closer than ${minGap.value}dp:\n" + violations.joinToString("\n")
+  }
+}
+
+/** Fails when a text node limited to one line does not fit its layout width. */
+fun ComposeTestRule.assertNoClippedSingleLineText() {
+  val violations =
+    allRoots().flatMap { (root, nodes) ->
+      nodes
+        .filter { it.isText() && it.isCandidate(root) && !it.isFaded() }
+        .flatMap { node ->
+          clippingViolation(node)
+        }
+    }
+  check(violations.isEmpty()) {
+    "Single-line text is clipped:\n" + violations.joinToString("\n")
+  }
+}
+
+/** Runs both layout guards with the shared spacing tokens. */
+fun ComposeTestRule.assertScreenLayout(minGap: Dp = AppTheme.spacing.xxs) {
+  assertNoTouchingSiblings(minGap)
+  assertNoClippedSingleLineText()
+}
+
+private fun ComposeTestRule.allRoots(): List<Pair<Rect, List<SemanticsNode>>> =
+  onAllNodes(isRoot()).fetchSemanticsNodes().map { root ->
+    val bounds = Rect(0f, 0f, root.size.width.toFloat(), root.size.height.toFloat())
+    bounds to root.allNodes()
+  }
+
+private fun SemanticsNode.allNodes(): List<SemanticsNode> =
+  listOf(this) + children.flatMap { it.allNodes() }
+
+private fun List<SemanticsNode>.isSelectableGroup(): Boolean =
+  firstOrNull()?.parent?.config?.getOrNull(SemanticsProperties.SelectableGroup) != null
+
+private fun violationsWithin(
+  siblings: List<SemanticsNode>,
+  limit: Float,
+  root: Rect,
+): List<String> {
+  val candidates = siblings.filter { it.isCandidate(root) }
+  val threshold = if (limit == 0f) 0f else limit - tolerancePx
+  val violations = mutableListOf<String>()
+  for (first in candidates.indices) {
+    for (second in first + 1 until candidates.size) {
+      val a = candidates[first]
+      val b = candidates[second]
+      if (!a.isInteractive() && !b.isInteractive()) continue
+      val gap = edgeGap(a.boundsInRoot, b.boundsInRoot) ?: continue
+      if (gap < threshold) {
+        violations += "${a.describe()} and ${b.describe()}: gap ${gap.toInt()}px"
+      }
+    }
+  }
+  return violations
+}
+
+private fun SemanticsNode.isCandidate(root: Rect): Boolean =
+  (isInteractive() || isText()) &&
+    boundsInRoot.isValid() &&
+    boundsInRoot.intersectsRoot(root) &&
+    !isScrollContainer() &&
+    !isInsideTextField()
+
+private fun SemanticsNode.isInteractive(): Boolean =
+  config.getOrNull(SemanticsProperties.Role) in interactiveRoles ||
+    config.getOrNull(SemanticsActions.OnClick) != null ||
+    config.getOrNull(SemanticsActions.OnLongClick) != null ||
+    config.getOrNull(SemanticsActions.SetText) != null ||
+    config.getOrNull(SemanticsActions.SetProgress) != null ||
+    config.getOrNull(SemanticsProperties.Selected) != null ||
+    config.getOrNull(SemanticsProperties.ToggleableState) != null ||
+    config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null ||
+    config.getOrNull(SemanticsProperties.EditableText) != null
+
+private fun SemanticsNode.isText(): Boolean =
+  config.getOrNull(SemanticsProperties.Text)?.isNotEmpty() == true
+
+private fun SemanticsNode.isScrollContainer(): Boolean =
+  config.getOrNull(SemanticsActions.ScrollBy) != null ||
+    config.getOrNull(SemanticsActions.ScrollByOffset) != null ||
+    config.getOrNull(SemanticsActions.ScrollToIndex) != null ||
+    config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
+    config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+
+private fun SemanticsNode.isInsideTextField(): Boolean {
+  var current = parent
+  while (current != null) {
+    if (
+      current.config.getOrNull(SemanticsProperties.EditableText) != null ||
+        current.config.getOrNull(SemanticsActions.SetText) != null ||
+        current.config.getOrNull(SemanticsProperties.Password) != null
+    ) {
+      return true
+    }
+    current = current.parent
+  }
+  return false
+}
+
+/** Null for diagonal neighbours: only pairs that overlap on the other axis have an edge gap. */
+private fun edgeGap(a: Rect, b: Rect): Float? {
+  val horizontalOverlap = a.left < b.right && b.left < a.right
+  val verticalOverlap = a.top < b.bottom && b.top < a.bottom
+  return when {
+    horizontalOverlap && verticalOverlap ->
+      -minOf(
+        minOf(a.right, b.right) - maxOf(a.left, b.left),
+        minOf(a.bottom, b.bottom) - maxOf(a.top, b.top),
+      )
+    horizontalOverlap -> if (a.bottom <= b.top) b.top - a.bottom else a.top - b.bottom
+    verticalOverlap -> if (a.right <= b.left) b.left - a.right else a.left - b.right
+    else -> null
+  }
+}
+
+private fun Rect.intersectsRoot(root: Rect): Boolean =
+  left < root.right && right > root.left && top < root.bottom && bottom > root.top
+
+private fun Rect.isValid(): Boolean =
+  width > 0f &&
+    height > 0f &&
+    left.isFinite() &&
+    top.isFinite() &&
+    right.isFinite() &&
+    bottom.isFinite()
+
+private fun SemanticsNode.isFaded(): Boolean {
+  var current: SemanticsNode? = this
+  while (current != null) {
+    if (current.config.getOrNull(FadedOverflow) == true) return true
+    current = current.parent
+  }
+  return false
+}
+
+private fun clippingViolation(node: SemanticsNode): List<String> {
+  val action =
+    node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
+  val layouts = mutableListOf<TextLayoutResult>()
+  if (!action(layouts)) return emptyList()
+  // The full single-line width is the one that gets cut off; minIntrinsicWidth only measures the
+  // longest word, so it misses an ordinary clipped label whose words each fit on their own.
+  return layouts
+    .filter {
+      it.layoutInput.maxLines == 1 &&
+        it.multiParagraph.intrinsics.maxIntrinsicWidth > it.size.width + tolerancePx
+    }
+    .map { "${node.describe()} clips in ${it.size}" }
+}
+
+private fun SemanticsNode.describe(): String {
+  val text =
+    config
+      .getOrNull(SemanticsProperties.Text)
+      ?.joinToString(" ") { it.text }
+      ?.takeIf { it.isNotBlank() }
+      ?: config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")?.takeIf {
+        it.isNotBlank()
+      }
+      ?: allNodes()
+        .mapNotNull {
+          it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { t -> t.text }
+        }
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .takeIf { it.isNotBlank() }
+      ?: "<no text>"
+  return "$text at ${boundsInRoot}"
+}

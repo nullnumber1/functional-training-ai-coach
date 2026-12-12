@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.model.ExerciseLevel
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -143,6 +144,7 @@ class ExerciseDetailScreenScreenshotTest {
     }
     // The technique is at the bottom of a scrollable screen: show the source and its license.
     compose.onNodeWithText("CC BY-SA 4.0").performScrollTo()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     assertTextWithinBounds(compose)
   }
@@ -165,6 +167,7 @@ class ExerciseDetailScreenScreenshotTest {
         }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/exercise_asset_image_missing.png")
   }
 
@@ -193,6 +196,7 @@ class ExerciseDetailScreenScreenshotTest {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ExerciseDetailScreen(state, {}, {}) } }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

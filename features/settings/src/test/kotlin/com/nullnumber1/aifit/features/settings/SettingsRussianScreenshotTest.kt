@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
 import com.nullnumber1.aifit.features.settings.sheet.SeedSheetContent
@@ -135,6 +136,7 @@ class SettingsRussianScreenshotTest {
     listOf(1f, 2f).forEach { scale ->
       fontScale.value = scale
       compose.waitForIdle()
+      compose.assertScreenLayout()
       compose.onRoot().captureRoboImage("src/test/screenshots/${name}_font_${scale.toInt()}.png")
       if (scale == 2f) {
         texts.forEach(::assertInsideScreen)

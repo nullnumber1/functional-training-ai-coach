@@ -7,6 +7,7 @@ dependencies {
   implementation(projects.core.data)
   implementation(projects.core.ai)
   implementation(projects.core.speech)
+  testImplementation(testFixtures(projects.core.ui))
 }
 
 // PersonalSampleTextTest scans every module's src tree, not only this module's sources. Declaring
