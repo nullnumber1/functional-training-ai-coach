@@ -12,8 +12,11 @@ import com.nullnumber1.aifit.features.history.progress.ExerciseProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
+import com.nullnumber1.aifit.features.history.progress.RunningProgressUi
+import com.nullnumber1.aifit.features.history.progress.attendanceWindow
 import com.nullnumber1.aifit.features.history.shortDateFormatter
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 private const val MAX_KEY_EXERCISES = 6
 private const val MIN_WEIGHTED_SESSIONS = 2
@@ -49,6 +52,7 @@ sealed interface ProgressVmState {
     val exercises: List<ExerciseProgressUi>,
     val selectedExerciseId: String?,
     val metcons: List<MetconVm>,
+    val running: RunningProgressUi? = null,
   ) : ProgressVmState
 }
 
@@ -84,6 +88,25 @@ internal fun progressState(
       selectedId?.takeIf { id -> exercises.any { it.exerciseId == id } }
         ?: exercises.firstOrNull()?.exerciseId,
     metcons = summary.metcons.mapNotNull { metcon -> metconVm(metcon, names) },
+    running = runningProgress(summary),
+  )
+}
+
+/** A section exists only when at least one run was logged; pace drops weeks without a time. */
+private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
+  if (summary.running.all { it.runs.isEmpty() }) return null
+  return RunningProgressUi(
+    distanceByWeek =
+      attendanceWindow(
+        summary.running.map { week ->
+          ChartPoint(chartDate.format(week.weekStart), week.distanceKm.roundToInt().toFloat())
+        },
+      ),
+    // F13 reports both distance and pace by week; weeks without a timed run are not plotted.
+    pace =
+      summary.running.mapNotNull { week ->
+        week.paceSecPerKm?.let { ChartPoint(chartDate.format(week.weekStart), it.toFloat()) }
+      },
   )
 }
 
@@ -162,6 +185,7 @@ internal fun ProgressVmState.toUiState(
         attendanceByPlace = attendanceByPlace,
         exercises = exercises,
         selectedExerciseId = selectedExerciseId,
+        running = running,
         metcons =
           metcons.map { metcon ->
             MetconProgressUi(
