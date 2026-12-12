@@ -516,4 +516,17 @@ class WorkoutValidatorTest {
 
     assertTrue(problems.any { "more than the target 40" in it }, "$problems")
   }
+
+  @Test
+  fun `a run session time without a cap must fit the check in target`() {
+    val validator = runValidator(setOf(Equipment.RunningRoute))
+    val tooLong = validator.validate(runPlan("outdoor_run", distanceM = null, timeSec = 3_600), 40)
+
+    assertTrue(
+      tooLong.any { "run session timeSec 3600 is outside the target 40" in it },
+      "$tooLong",
+    )
+    val within = validator.validate(runPlan("outdoor_run", distanceM = null, timeSec = 1_800), 40)
+    assertTrue(within.none { "outside the target" in it }, "$within")
+  }
 }

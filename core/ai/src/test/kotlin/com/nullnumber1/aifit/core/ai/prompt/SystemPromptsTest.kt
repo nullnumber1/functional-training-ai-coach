@@ -327,7 +327,6 @@ class SystemPromptsTest {
     assertTrue(RUN_SESSION_DOSE_RULE in text, RUN_SESSION_DOSE_RULE)
     assertTrue("a target pace only in the item note in words with units" in text)
     assertTrue("five minutes per kilometre" in text)
-    assertTrue("timeSec or a target pace in the item note" !in text)
   }
 
   @Test

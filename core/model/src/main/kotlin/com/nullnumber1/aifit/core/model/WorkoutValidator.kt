@@ -56,7 +56,7 @@ class WorkoutValidator(
     if (plan.rationale.isBlank()) add("rationale is blank")
     if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
     addAll(validateStructure(plan))
-    if (plan.isRunSession()) addAll(runSessionProblems(plan))
+    if (plan.isRunSession()) addAll(runSessionProblems(plan, targetMinutes))
     plan.blocks.forEachIndexed { b, block ->
       block.items.forEachIndexed { i, item ->
         addAll(itemProblems(block, item, "blocks[$b].items[$i]"))
@@ -172,7 +172,7 @@ class WorkoutValidator(
       ?.let { "$at: '$id' needs a ${it.displayName().lowercase(Locale.ROOT)} at this place" }
 
   /** A run session is one Metcon For Time round with a prescribed distance or time (F18). */
-  private fun runSessionProblems(plan: WorkoutPlan): List<String> = buildList {
+  private fun runSessionProblems(plan: WorkoutPlan, targetMinutes: Int?): List<String> = buildList {
     val block = plan.blocks.single()
     val item = block.items.single()
     val at = "blocks[0]"
@@ -183,6 +183,15 @@ class WorkoutValidator(
     }
     if (item.distanceM == null && item.timeSec == null) {
       add("$at.items[0]: run session needs distanceM or timeSec")
+    }
+    // A free run has no block estimate: its own time still has to fit the check-in (§5.2).
+    if (targetMinutes != null) {
+      val allowedSeconds = (targetMinutes + limits.minutesTolerance) * SECONDS_PER_MINUTE
+      listOfNotNull(
+          item.timeSec?.takeIf { it > allowedSeconds }?.let { "timeSec $it" },
+          block.timer.timeCapSec?.takeIf { it > allowedSeconds }?.let { "timeCapSec $it" },
+        )
+        .forEach { add("run session $it is outside the target $targetMinutes") }
     }
   }
 
