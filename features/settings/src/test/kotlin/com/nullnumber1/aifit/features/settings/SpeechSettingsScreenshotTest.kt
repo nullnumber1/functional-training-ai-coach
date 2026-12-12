@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -38,6 +39,7 @@ class SpeechSettingsScreenshotTest {
     compose.setContent { AppTheme { Section() } }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_speech_downloading_font_2.png")
   }
 

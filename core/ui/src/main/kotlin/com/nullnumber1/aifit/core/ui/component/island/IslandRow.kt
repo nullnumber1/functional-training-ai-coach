@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,6 +31,10 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 /**
  * Settings row with a transparent container: the island supplies the surface and the shape.
  * [supportingMaxLines] clips long free text (a seed, a URL) with a fade, never an ellipsis.
+ *
+ * With [avoidCrowdedTrailing], a trailing badge that would split a word in the headline moves below
+ * it and lets the headline take the full row width. The decision comes from the headline's own text
+ * layout; a badge that leaves every word whole keeps its place at the end of the row.
  */
 @Composable
 fun IslandRow(
@@ -47,8 +52,10 @@ fun IslandRow(
   leadingContent: (@Composable () -> Unit)? = null,
   /** Structured content under [supporting], e.g. a row of `DoseChip`s. */
   supportingContent: (@Composable () -> Unit)? = null,
+  avoidCrowdedTrailing: Boolean = false,
 ) {
   var supportingOverflowing by remember { mutableStateOf(false) }
+  var badgeBelow by remember { mutableStateOf(false) }
   val supportingText: (@Composable () -> Unit)? =
     if (supporting != null) {
       {
@@ -70,6 +77,54 @@ fun IslandRow(
         )
       }
     } else null
+  val below = avoidCrowdedTrailing && badgeBelow && trailing != null
+  // Once the badge has moved, the headline has the full width. Keep it there: flipping back would
+  // put the badge beside the headline again and re-break the word on the next layout pass.
+  val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
+    if (avoidCrowdedTrailing && !badgeBelow) {
+      { if (it.breaksWord(headline)) badgeBelow = true }
+    } else null
+
+  IslandListItem(
+    headline = {
+      Text(
+        text = headline,
+        style = headlineStyle,
+        modifier = headlineModifier,
+        onTextLayout = onHeadlineLayout,
+      )
+    },
+    supportingText = if (below) null else supportingText,
+    supportingContent =
+      if (below) {
+        {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            supportingText?.invoke()
+            supportingContent?.invoke()
+            trailing()
+          }
+        }
+      } else supportingContent,
+    leading = leading,
+    leadingContent = leadingContent,
+    trailing = if (below) null else trailing,
+    onClick = onClick,
+    modifier = modifier,
+  )
+}
+
+/** The single list item shared by the plain and the badge-below layouts. */
+@Composable
+private fun IslandListItem(
+  headline: @Composable () -> Unit,
+  supportingText: (@Composable () -> Unit)?,
+  supportingContent: (@Composable () -> Unit)?,
+  leading: ImageVector?,
+  leadingContent: (@Composable () -> Unit)?,
+  trailing: (@Composable () -> Unit)?,
+  onClick: (() -> Unit)?,
+  modifier: Modifier = Modifier,
+) {
   ListItem(
     supportingContent =
       if (supportingContent != null) {
@@ -98,9 +153,16 @@ fun IslandRow(
         .heightIn(min = AppTheme.sizes.touchTarget)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
   ) {
-    Text(text = headline, style = headlineStyle, modifier = headlineModifier)
+    headline()
   }
 }
+
+/** A line ending inside a word means a trailing badge needs the width it currently takes. */
+private fun TextLayoutResult.breaksWord(text: String): Boolean =
+  (0 until lineCount).any { line ->
+    val end = getLineEnd(line, visibleEnd = true)
+    end < text.length && !text[end].isWhitespace() && (end == 0 || text[end - 1] != '-')
+  }
 
 @Preview(name = "Island row variants")
 @Composable
