@@ -127,13 +127,15 @@ object ContextBuilder {
         .sortedBy { it.name }
         .joinToString(", ") { "${it.name} (${it.type.displayName})" }
         .ifEmpty { NONE }
-    return listOf(
+    val lines =
+      listOf(
         "Name: ${input.place.name}",
         typeLine,
         "Available: ${render(available)}",
         "Carried: ${render(input.carried)}",
         "Other places: $others",
       )
-      .joinToString("\n")
+    val weather = input.weatherLine
+    return if (weather == null) lines.joinToString("\n") else (lines + weather).joinToString("\n")
   }
 }
