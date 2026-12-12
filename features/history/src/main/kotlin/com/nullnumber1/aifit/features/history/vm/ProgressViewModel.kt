@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CancellationException
@@ -34,6 +36,7 @@ class ProgressViewModel(
 
   private val selectedExercise = MutableStateFlow<String?>(null)
   private val retryRead = MutableStateFlow(0)
+  private val dateFormatter = MutableStateFlow(AppDateFormatter(Locale.ENGLISH))
 
   val state: StateFlow<ProgressVmState> =
     retryRead
@@ -43,7 +46,8 @@ class ProgressViewModel(
             catalog.observeAll(),
             workouts.observePlaceNames(),
             selectedExercise,
-          ) { records, exercises, placeNames, selected ->
+            dateFormatter,
+          ) { records, exercises, placeNames, selected, formatter ->
             val patternsById = exercises.associate { it.id.value to it.pattern }
             val names = exercises.associate { it.id.value to it.name }
             val summary =
@@ -54,7 +58,7 @@ class ProgressViewModel(
                 clock.now().toJavaInstant().atZone(zone).toLocalDate(),
                 placeNames = placeNames,
               )
-            progressState(summary, names, selected)
+            progressState(summary, names, selected, formatter)
           }
           .catch { failure ->
             if (failure is CancellationException) throw failure
@@ -74,5 +78,10 @@ class ProgressViewModel(
 
   fun selectExercise(id: String) {
     selectedExercise.value = id
+  }
+
+  /** Supplied by the screen, whose configuration locale follows the app's language selection. */
+  fun setDateFormatter(formatter: AppDateFormatter) {
+    dateFormatter.value = formatter
   }
 }

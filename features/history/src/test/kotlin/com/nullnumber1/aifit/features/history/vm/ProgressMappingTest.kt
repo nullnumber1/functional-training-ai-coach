@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyRunning
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
@@ -21,6 +22,7 @@ import com.nullnumber1.aifit.features.history.progress.UnitWords
 import com.nullnumber1.aifit.features.history.progress.distanceLabel
 import com.nullnumber1.aifit.features.history.progress.formatValue
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Test
@@ -143,6 +145,31 @@ class ProgressMappingTest {
     assertEquals(Trend.Up, lift.trend)
     val unknown = progressState(summary, names, "missing") as ProgressVmState.Content
     assertEquals("squat", unknown.selectedExerciseId)
+  }
+
+  @Test
+  fun `chart captions follow an explicitly supplied locale`() {
+    val summary =
+      liftSummary(
+        stats(
+          "squat",
+          session("2026-11-02", 80.0, 3200.0),
+          session("2026-12-07", 82.5, 3500.0),
+        ),
+      )
+
+    val content =
+      progressState(
+        summary,
+        names,
+        formatter = AppDateFormatter(Locale.forLanguageTag("ru")),
+      )
+        as ProgressVmState.Content
+
+    assertEquals(
+      listOf(ChartPoint("2 нояб.", 80f), ChartPoint("7 дек.", 82.5f)),
+      content.exercises.single().topKg,
+    )
   }
 
   @Test

@@ -1,37 +1,64 @@
 package com.nullnumber1.aifit.features.history
 
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.nullnumber1.aifit.features.history.detail.cardDate
-import com.nullnumber1.aifit.features.history.detail.editDate
-import com.nullnumber1.aifit.features.history.list.rowDate
-import com.nullnumber1.aifit.features.history.vm.chartDate
-import java.time.LocalDate
-import kotlin.test.assertEquals
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.detail.HistoryDetailScreen
+import com.nullnumber1.aifit.features.history.detail.sampleDetailContent
+import com.nullnumber1.aifit.features.history.list.HistoryListScreen
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
+import com.nullnumber1.aifit.features.history.list.sampleHistoryRows
+import java.util.Locale
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** One date of every shape shown in history keeps the natural order for the device locale. */
+/** Dates in both history screens follow the UI locale, not the process default. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class RussianDateFormatTest {
 
+  @get:Rule val compose = createComposeRule()
+
   @Test
-  fun `Russian dates put the day before the month`() {
-    val date = LocalDate.of(2026, 12, 28)
-    assertEquals("28 дек.", rowDate.format(date))
-    assertEquals("28 дек.", editDate.format(date))
-    assertEquals("28 дек.", chartDate.format(date))
-    assertEquals("28 дек. 2026 г.", cardDate.format(date))
+  fun `history list dates and month header follow the configuration locale`() {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.US)
+    try {
+      compose.setContent {
+        AppTheme {
+          Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+        }
+      }
+      compose.onNodeWithText("30 нояб.", useUnmergedTree = true).assertExists()
+      compose.onNodeWithText("Декабрь 2026").assertExists()
+      compose.onNodeWithText("Nov 30", useUnmergedTree = true).assertDoesNotExist()
+      compose.onNodeWithText("December 2026").assertDoesNotExist()
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 
   @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `English dates keep their original order`() {
-    val date = LocalDate.of(2026, 12, 28)
-    assertEquals("Dec 28", rowDate.format(date))
-    assertEquals("Dec 28", editDate.format(date))
-    assertEquals("Dec 28", chartDate.format(date))
-    assertEquals("Dec 28, 2026", cardDate.format(date))
+  fun `history detail dates follow the configuration locale`() {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.US)
+    try {
+      compose.setContent { AppTheme { Surface { HistoryDetailScreen(sampleDetailContent, {}) } } }
+      compose.onNodeWithText("28 дек. 2026 г.", substring = true).assertExists()
+      check(
+        compose.onAllNodesWithText("28 дек.", substring = true).fetchSemanticsNodes().isNotEmpty(),
+      )
+      check(
+        compose.onAllNodesWithText("09:12", substring = true).fetchSemanticsNodes().isNotEmpty(),
+      )
+      compose.onNodeWithText("Dec 28, 2026").assertDoesNotExist()
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 }

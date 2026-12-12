@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,6 +59,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.runTimePart
@@ -70,21 +72,15 @@ import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.HistoryViewSwitch
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
-import com.nullnumber1.aifit.features.history.shortDateFormatter
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-internal val rowDate: DateTimeFormatter
-  get() = shortDateFormatter()
-private val monthTitle: DateTimeFormatter
-  get() = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())
-
-/** Stand-alone month names are lowercase in Russian; a section title starts with a capital. */
-private fun formatMonthTitle(month: YearMonth): String =
-  monthTitle.format(month).replaceFirstChar { it.uppercase(Locale.getDefault()) }
+/** Date captions use the configuration locale, which follows the app's language selection. */
+@Composable
+private fun rememberDateFormatter(): AppDateFormatter {
+  val locale = LocalConfiguration.current.locales[0]
+  return remember(locale) { AppDateFormatter(locale) }
+}
 
 private const val EFFORT_MAX = 10
 
@@ -154,6 +150,7 @@ private fun HistoryContent(
   modifier: Modifier = Modifier,
 ) {
   val months = groupByMonth(state.rows)
+  val formatter = rememberDateFormatter()
   // Created here, not inside a lazy item: scrolling a row away and back must not replay its
   // entrance. Only the first three months animate; the rest are composed without a reveal.
   val firstReveal = Modifier.entrance(0)
@@ -171,7 +168,7 @@ private fun HistoryContent(
         // at the text position. The first month keeps the list's contentPadding instead.
         Box(if (monthIndex == 0) Modifier else Modifier.padding(top = AppTheme.spacing.xl)) {
           SectionHeader(
-            title = formatMonthTitle(month),
+            title = formatter.monthYear(month),
             count = rows.size,
             modifier = reveal.testTag(HISTORY_MONTH_HEADER_TAG),
           )
@@ -189,7 +186,7 @@ private fun HistoryContent(
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .testTag(HISTORY_ROW_TAG),
           ) {
-            HistoryRow(entry, onOpen)
+            HistoryRow(entry, onOpen, formatter)
           }
         }
       }
@@ -198,7 +195,11 @@ private fun HistoryContent(
 }
 
 @Composable
-private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
+private fun HistoryRow(
+  entry: HistoryRowUi,
+  onOpen: (String) -> Unit,
+  formatter: AppDateFormatter,
+) {
   // A run session stores a language-neutral title; the row shows the localized name.
   val headline =
     if (entry.runLog != null) stringResource(R.string.history_run_session) else entry.title
@@ -213,6 +214,7 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
         MeasuredHistoryRow(
           entry,
           headline,
+          formatter,
           onNameLayout = { nameLayouts.add(it) },
           onPlaceLayout = { text, layout -> placeBreaks.add(layout.breaksWord(text)) },
         )
@@ -222,7 +224,7 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
     val badgeCrowdsText =
       nameLayouts.lastOrNull()?.breaksWord(headline) == true || placeBreaks.lastOrNull() == true
     val row =
-      subcompose("row") { PlacedHistoryRow(entry, headline, badgeCrowdsText, onOpen) }
+      subcompose("row") { PlacedHistoryRow(entry, headline, badgeCrowdsText, formatter, onOpen) }
         .first()
         .measure(constraints)
     layout(row.width, row.height) { row.placeRelative(0, 0) }
@@ -246,6 +248,7 @@ private fun TextLayoutResult.breaksWord(text: String): Boolean =
 private fun MeasuredHistoryRow(
   entry: HistoryRowUi,
   headline: String,
+  formatter: AppDateFormatter,
   onNameLayout: (TextLayoutResult) -> Unit,
   onPlaceLayout: (String, TextLayoutResult) -> Unit,
 ) {
@@ -253,7 +256,7 @@ private fun MeasuredHistoryRow(
     supportingContent = {
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
         Text(
-          text = rowSupporting(entry),
+          text = rowSupporting(entry, formatter),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.clearAndSetSemantics {},
@@ -319,13 +322,14 @@ private fun PlacedHistoryRow(
   entry: HistoryRowUi,
   headline: String,
   badgeBelow: Boolean,
+  formatter: AppDateFormatter,
   onOpen: (String) -> Unit,
 ) {
   IslandRow(
     headline = headline,
     headlineStyle = MaterialTheme.typography.titleMedium,
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
-    supporting = rowSupporting(entry),
+    supporting = rowSupporting(entry, formatter),
     leadingContent = { RowAnchor(mainKind(entry.blockKinds)) },
     supportingContent =
       if (badgeBelow) {
@@ -361,7 +365,8 @@ private fun RowAnchor(kind: BlockKind?) {
 }
 
 /** The date is the only plain supporting line; measures are separate chips below it. */
-private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
+private fun rowSupporting(row: HistoryRowUi, formatter: AppDateFormatter): String =
+  formatter.short(row.date)
 
 /** Place reads first, then duration and effort; a missing value simply leaves no chip. */
 @Composable

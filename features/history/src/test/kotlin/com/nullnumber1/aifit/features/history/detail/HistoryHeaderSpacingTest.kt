@@ -32,7 +32,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -107,7 +109,7 @@ class HistoryHeaderSpacingTest {
   private fun gapToCard(tag: String): Float =
     cardTop(tag) -
       compose
-        .onNodeWithText(cardDate.format(sampleDetailContent.date))
+        .onNodeWithText(ENGLISH_DATE_FORMATTER.full(sampleDetailContent.date))
         .fetchSemanticsNode()
         .boundsInRoot
         .bottom
@@ -122,7 +124,7 @@ class HistoryHeaderSpacingTest {
     Column(Modifier.fillMaxSize()) {
       LargeFlexibleTopAppBar(
         title = { Text(sampleDetailContent.title, style = MaterialTheme.typography.headlineLarge) },
-        subtitle = { Text(cardDate.format(sampleDetailContent.date)) },
+        subtitle = { Text(ENGLISH_DATE_FORMATTER.full(sampleDetailContent.date)) },
         navigationIcon = {
           IconButton({}) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         },
@@ -152,5 +154,6 @@ class HistoryHeaderSpacingTest {
 
   private companion object {
     const val REFERENCE_CARD = "reference_summary_card"
+    val ENGLISH_DATE_FORMATTER = AppDateFormatter(Locale.ENGLISH)
   }
 }

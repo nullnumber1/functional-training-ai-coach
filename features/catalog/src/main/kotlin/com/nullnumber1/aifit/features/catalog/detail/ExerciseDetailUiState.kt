@@ -4,7 +4,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.ExerciseLevel
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Source
-import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import java.time.LocalDate
 
 /** Presentation model of one catalog entry (F12); image paths point into the APK assets. */
 data class ExerciseDetailUi(
@@ -27,8 +27,11 @@ data class ExerciseDetailUi(
 /** One done set of a past session, in planned order. */
 data class SetFact(val kg: Double, val reps: Int)
 
+/** One point of the best-weight chart; the axis caption is built where the UI locale is known. */
+data class WeightPoint(val date: LocalDate, val kg: Float)
+
 /** One past session: its date and the done sets of this exercise. */
-data class SessionFacts(val date: String, val sets: List<SetFact>)
+data class SessionFacts(val date: LocalDate, val sets: List<SetFact>)
 
 /** Immutable state of the exercise detail screen; the host supplies it and handles `onBack`. */
 sealed interface ExerciseDetailUiState {
@@ -47,7 +50,7 @@ sealed interface ExerciseDetailUiState {
    */
   data class Content(
     val exercise: ExerciseDetailUi,
-    val topKg: List<ChartPoint>,
+    val topKg: List<WeightPoint>,
     val lastSessions: List<SessionFacts>,
     val sessionCount: Int,
   ) : ExerciseDetailUiState

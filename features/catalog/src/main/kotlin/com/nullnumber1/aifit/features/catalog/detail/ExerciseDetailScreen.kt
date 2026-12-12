@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -75,6 +76,7 @@ import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
@@ -85,12 +87,20 @@ import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.R
+import java.time.LocalDate
 
 private const val IMAGE_WIDTH_TOKENS = 2
 private const val LARGE_FONT_SCALE = 1.5f
 
 /** "62.3", not the binary tail of the float ("62.29999923706055"). */
 internal fun Float.kgLabel(): String = formatNumber(toString().toDouble())
+
+/** Date captions use the configuration locale, which follows the app's language selection. */
+@Composable
+private fun rememberDateFormatter(): AppDateFormatter {
+  val locale = LocalConfiguration.current.locales[0]
+  return remember(locale) { AppDateFormatter(locale) }
+}
 
 /**
  * Stateless exercise card (F12/F13): bundled technique images, movement metadata and weight
@@ -230,7 +240,8 @@ private fun DetailContent(
 ) {
   val exercise = state.exercise
   val kgUnit = stringResource(CoreR.string.dose_unit_kg)
-  val weights = state.topKg.map { it.value }.filter { it.isFinite() }
+  val formatter = rememberDateFormatter()
+  val weights = state.topKg.map { it.kg }.filter { it.isFinite() }
   Column(
     modifier =
       Modifier.fillMaxSize()
@@ -253,7 +264,7 @@ private fun DetailContent(
     if (exercise.custom) CustomNotice()
     else if (exercise.images.isNotEmpty()) ImageCarousel(exercise.images)
     MetadataIsland(exercise)
-    HistoryIsland(state, weights, kgUnit)
+    HistoryIsland(state, weights, kgUnit, formatter)
     if (exercise.instructions.isNotEmpty()) {
       TechniqueIsland(exercise.instructions, exercise.source)
     }
@@ -392,6 +403,7 @@ private fun HistoryIsland(
   state: ExerciseDetailUiState.Content,
   weights: List<Float>,
   kgUnit: String,
+  formatter: AppDateFormatter,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(
@@ -408,11 +420,11 @@ private fun HistoryIsland(
         }
       } else {
         when {
-          weights.size >= 2 -> row("chart") { WeightChart(state.topKg, weights, kgUnit) }
+          weights.size >= 2 -> row("chart") { WeightChart(state.topKg, weights, kgUnit, formatter) }
           weights.size == 1 -> row("single") { SingleWeight(weights.single(), kgUnit) }
         }
         state.lastSessions.forEachIndexed { index, session ->
-          row("session:$index") { SessionRow(session) }
+          row("session:$index") { SessionRow(session, formatter) }
         }
       }
     }
@@ -420,9 +432,15 @@ private fun HistoryIsland(
 }
 
 @Composable
-private fun WeightChart(points: List<ChartPoint>, weights: List<Float>, kgUnit: String) {
+private fun WeightChart(
+  points: List<WeightPoint>,
+  weights: List<Float>,
+  kgUnit: String,
+  formatter: AppDateFormatter,
+) {
   val best = weights.max().kgLabel()
   val latest = weights.last().kgLabel()
+  val chartPoints = points.map { ChartPoint(formatter.short(it.date), it.kg) }
   Column(
     Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
@@ -433,7 +451,7 @@ private fun WeightChart(points: List<ChartPoint>, weights: List<Float>, kgUnit: 
     )
     val pattern = stringResource(CoreR.string.value_with_unit)
     LineChart(
-      points,
+      chartPoints,
       stringResource(R.string.catalog_detail_chart_description, best, kgUnit, latest, kgUnit),
       Modifier.fillMaxWidth(),
       valueLabel = { formatValueWithUnit(pattern, it.kgLabel(), kgUnit) },
@@ -454,9 +472,9 @@ private fun SingleWeight(kg: Float, kgUnit: String) {
 
 /** Date above the facts; each done set gets its own chip row in setIndex order. */
 @Composable
-private fun SessionRow(session: SessionFacts) {
+private fun SessionRow(session: SessionFacts, formatter: AppDateFormatter) {
   IslandRow(
-    session.date,
+    formatter.short(session.date),
     headlineStyle = MaterialTheme.typography.titleMedium,
     supportingContent =
       if (session.sets.isEmpty()) null
@@ -548,8 +566,18 @@ internal val sampleDetailContent =
         emptyList(),
         false,
       ),
-    topKg = listOf(ChartPoint("Nov 30", 60f), ChartPoint("Dec 12", 65f)),
-    lastSessions = listOf(SessionFacts("Dec 12", listOf(SetFact(60.0, 5), SetFact(62.5, 3)))),
+    topKg =
+      listOf(
+        WeightPoint(LocalDate.of(2026, 11, 30), 60f),
+        WeightPoint(LocalDate.of(2026, 12, 12), 65f),
+      ),
+    lastSessions =
+      listOf(
+        SessionFacts(
+          LocalDate.of(2026, 12, 12),
+          listOf(SetFact(60.0, 5), SetFact(62.5, 3)),
+        ),
+      ),
     sessionCount = 1,
   )
 
