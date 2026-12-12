@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -303,9 +304,58 @@ class SettingsLocationViewModelTest {
 
       vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
       dispatcher.scheduler.advanceTimeBy(401)
+      dispatcher.scheduler.advanceUntilIdle()
+      assertEquals(true, geocoder.firstCancelled.getCompleted())
       assertEquals(listOf("Ber", "Berlin"), geocoder.queries)
       val results = (vm.state.value as Ready).locationSearch as LocationSearchUi.Results
       assertEquals(listOf(berlinMatch), results.matches)
+    }
+
+  @Test
+  fun `clearing the query cancels the running request`() =
+    runTest(dispatcher) {
+      val geocoder = CancellableGeocoder()
+      val vm = viewModel(geocoder = geocoder)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.LocationQuery("Ber"))
+      dispatcher.scheduler.advanceTimeBy(401)
+      geocoder.firstStarted.await()
+      assertEquals(listOf("Ber"), geocoder.queries)
+
+      vm.onEvent(SettingsEvent.LocationQuery(""))
+      dispatcher.scheduler.advanceUntilIdle()
+
+      assertEquals(true, geocoder.firstCancelled.getCompleted())
+      assertEquals(listOf("Ber"), geocoder.queries)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
+  fun `leaving the location editor cancels the running request`() =
+    runTest(dispatcher) {
+      val first = Place("first", "First", PlaceType.Gym)
+      val second = Place("second", "Second", PlaceType.Home)
+      val places = FakePlaces(listOf(first, second))
+      val exits = listOf<SettingsEvent>(SettingsEvent.Dismiss, SettingsEvent.OpenPlace("second"))
+      exits.forEach { exit ->
+        val geocoder = CancellableGeocoder()
+        val vm = viewModel(places = places, geocoder = geocoder)
+        advanceUntilIdle()
+
+        vm.onEvent(SettingsEvent.OpenPlace("first"))
+        vm.onEvent(SettingsEvent.LocationQuery("Ber"))
+        dispatcher.scheduler.advanceTimeBy(401)
+        geocoder.firstStarted.await()
+        assertEquals(listOf("Ber"), geocoder.queries)
+
+        vm.onEvent(exit)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(true, geocoder.firstCancelled.getCompleted(), "after $exit")
+        assertEquals(listOf("Ber"), geocoder.queries, "after $exit")
+      }
     }
 
   @Test
@@ -333,12 +383,19 @@ class SettingsLocationViewModelTest {
   private class CancellableGeocoder : GeocodingClient {
     val queries = mutableListOf<String>()
     val firstStarted = CompletableDeferred<Unit>()
+    /** Completed before the cancellation exception is rethrown, so a missing cancel is visible. */
+    val firstCancelled = CompletableDeferred<Boolean>()
 
     override suspend fun search(query: String, language: String): GeocodingOutcome {
       queries += query
       if (queries.size == 1) {
         firstStarted.complete(Unit)
-        awaitCancellation()
+        try {
+          awaitCancellation()
+        } catch (cancellation: CancellationException) {
+          firstCancelled.complete(true)
+          throw cancellation
+        }
       }
       return GeocodingOutcome.Found(listOf(berlinMatch))
     }
