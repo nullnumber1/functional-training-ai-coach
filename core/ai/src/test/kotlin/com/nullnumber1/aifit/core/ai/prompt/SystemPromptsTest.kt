@@ -21,7 +21,7 @@ private const val VERSION_4_SHA256 =
   "05b6da53e28f111b20840a793c10bde5ebae9f74dfb67d0c76d4972f5a592f5d"
 
 private const val VERSION_5_SHA256 =
-  "73b75430333524ff4406f3b97ef5fd3404f7bd5121e14bd5a7a73d3e91841cdc"
+  "6ddfadc8ef14b69a39588104b3403c8730c5db0e5f693759001b39644863a25b"
 
 private const val ONE_M_RULE = "Use at most one M movement per metcon"
 private const val COMPLEMENTARY_PAIRS_RULE = "Pair complementary patterns"
@@ -288,6 +288,13 @@ class SystemPromptsTest {
   @Test
   fun `version 5 text is ASCII`() {
     assertTrue(SystemPrompts.generation(5).all { it.code < 128 })
+  }
+
+  @Test
+  fun `version 5 treats weather as context without fixed rules`() {
+    val text = SystemPrompts.generation(5)
+    assertTrue("Weather in the Place section is context for your judgement" in text)
+    assertTrue("not a fixed rule" in text)
   }
 }
 

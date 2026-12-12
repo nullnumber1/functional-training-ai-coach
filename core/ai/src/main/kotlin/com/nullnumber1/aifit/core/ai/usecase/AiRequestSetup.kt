@@ -5,6 +5,8 @@ import com.nullnumber1.aifit.core.ai.context.CoachContextInput
 import com.nullnumber1.aifit.core.ai.context.ContextBuilder
 import com.nullnumber1.aifit.core.ai.prompt.GenerationMessages
 import com.nullnumber1.aifit.core.ai.structured.schemaDialectFor
+import com.nullnumber1.aifit.core.ai.weather.WeatherClient
+import com.nullnumber1.aifit.core.ai.weather.WeatherSummaryRenderer
 import com.nullnumber1.aifit.core.catalog.available
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
@@ -25,6 +27,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.model.placeInventory
 import java.time.Clock
+import java.time.Instant as JavaInstant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.time.Instant
@@ -54,6 +57,7 @@ internal suspend fun assembleAiRequest(
   catalog: CatalogRepository,
   workouts: WorkoutRepository,
   journal: CoachJournalRepository,
+  weather: WeatherClient,
   clock: Clock,
   zone: ZoneId,
   checkin: Checkin?,
@@ -75,6 +79,8 @@ internal suspend fun assembleAiRequest(
   val completed = workouts.recent(Int.MAX_VALUE)
   val now = clock.instant()
   val today = now.atZone(zone).toLocalDate()
+  // An empty catalog makes the request fail before the model is called, so no lookup is spent.
+  val weatherLine = weatherLine(weather, place, available.isNotEmpty(), now, zone)
   val patternsById = all.associate { it.id.value to it.pattern }
   val placeNames = workouts.observePlaceNames().first()
   val summary =
@@ -107,6 +113,7 @@ internal suspend fun assembleAiRequest(
             schemaDialectFor(ai.baseUrl),
           ),
         usedExerciseIds = usedExerciseIds(completed),
+        weatherLine = weatherLine,
       ),
     )
   return AiRequestSetup(
@@ -117,6 +124,21 @@ internal suspend fun assembleAiRequest(
     context,
     validatorFor(available, availableEquipmentAt(place.inventory, carried)),
   )
+}
+
+/** One Weather line, or null when the place opts out or no usable forecast can be fetched (F17). */
+private suspend fun weatherLine(
+  weather: WeatherClient,
+  place: Place,
+  hasCatalog: Boolean,
+  now: JavaInstant,
+  zone: ZoneId,
+): String? {
+  val location = place.location
+  if (!hasCatalog || !place.weatherMatters || location == null) return null
+  val forecast = weather.forecast(location, zone, now)
+  return forecast?.let { WeatherSummaryRenderer.render(it, now, zone) }
+    ?: WeatherSummaryRenderer.UNAVAILABLE
 }
 
 /** The place of a request, in priority order; `null` only when the user has no place at all. */
