@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,6 +61,7 @@ import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runTimePart
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
@@ -74,13 +74,6 @@ import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
-
-/** Date captions use the configuration locale, which follows the app's language selection. */
-@Composable
-private fun rememberDateFormatter(): AppDateFormatter {
-  val locale = LocalConfiguration.current.locales[0]
-  return remember(locale) { AppDateFormatter(locale) }
-}
 
 private const val EFFORT_MAX = 10
 
@@ -150,7 +143,7 @@ private fun HistoryContent(
   modifier: Modifier = Modifier,
 ) {
   val months = groupByMonth(state.rows)
-  val formatter = rememberDateFormatter()
+  val formatter = rememberAppDateFormatter()
   // Created here, not inside a lazy item: scrolling a row away and back must not replay its
   // entrance. Only the first three months animate; the rest are composed without a reveal.
   val firstReveal = Modifier.entrance(0)

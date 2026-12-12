@@ -11,12 +11,16 @@ import java.util.Locale
  * default does not follow the app's language selection, so passing it keeps user-visible dates in
  * the language of the UI.
  */
-class AppDateFormatter(private val locale: Locale) {
+data class AppDateFormatter(private val locale: Locale) {
 
-  private val russian = locale.language == "ru"
-  private val shortFormat = formatter(if (russian) "d MMM" else "MMM d", locale)
-  private val fullFormat = formatter(if (russian) "d MMM yyyy 'г.'" else "MMM d, yyyy", locale)
-  private val monthFormat = formatter("LLLL yyyy", locale)
+  // The app ships English and Russian resources only: a third system locale still gets English
+  // captions, never a mix of localized dates with English chrome.
+  private val effectiveLocale = if (locale.language == "ru") locale else Locale.ENGLISH
+  private val russian = effectiveLocale.language == "ru"
+  private val shortFormat = formatter(if (russian) "d MMM" else "MMM d", effectiveLocale)
+  private val fullFormat =
+    formatter(if (russian) "d MMM yyyy 'г.'" else "MMM d, yyyy", effectiveLocale)
+  private val monthFormat = formatter("LLLL yyyy", effectiveLocale)
 
   /** "Nov 30" or "30 нояб." — the axis and row caption. */
   fun short(date: LocalDate): String = shortFormat.format(date)
@@ -26,7 +30,7 @@ class AppDateFormatter(private val locale: Locale) {
 
   /** A stand-alone month in nominative case, capitalized as a section title. */
   fun monthYear(month: YearMonth): String =
-    monthFormat.format(month).replaceFirstChar { it.uppercase(locale) }
+    monthFormat.format(month).replaceFirstChar { it.uppercase(effectiveLocale) }
 
   fun time(value: LocalDateTime): String = TIME_FORMAT.format(value)
 

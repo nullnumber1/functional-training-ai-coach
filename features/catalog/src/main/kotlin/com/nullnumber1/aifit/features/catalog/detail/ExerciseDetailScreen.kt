@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -81,6 +80,7 @@ import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
@@ -94,13 +94,6 @@ private const val LARGE_FONT_SCALE = 1.5f
 
 /** "62.3", not the binary tail of the float ("62.29999923706055"). */
 internal fun Float.kgLabel(): String = formatNumber(toString().toDouble())
-
-/** Date captions use the configuration locale, which follows the app's language selection. */
-@Composable
-private fun rememberDateFormatter(): AppDateFormatter {
-  val locale = LocalConfiguration.current.locales[0]
-  return remember(locale) { AppDateFormatter(locale) }
-}
 
 /**
  * Stateless exercise card (F12/F13): bundled technique images, movement metadata and weight
@@ -240,7 +233,7 @@ private fun DetailContent(
 ) {
   val exercise = state.exercise
   val kgUnit = stringResource(CoreR.string.dose_unit_kg)
-  val formatter = rememberDateFormatter()
+  val formatter = rememberAppDateFormatter()
   val weights = state.topKg.map { it.kg }.filter { it.isFinite() }
   Column(
     modifier =

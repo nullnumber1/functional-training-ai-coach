@@ -17,7 +17,6 @@ import com.nullnumber1.aifit.features.history.progress.RunningProgressUi
 import com.nullnumber1.aifit.features.history.progress.attendanceWindow
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.util.Locale
 
 private const val MAX_KEY_EXERCISES = 6
 private const val MIN_WEIGHTED_SESSIONS = 2
@@ -59,7 +58,7 @@ internal fun progressState(
   summary: HistorySummary,
   names: Map<String, String>,
   selectedId: String? = null,
-  formatter: AppDateFormatter = AppDateFormatter(Locale.ENGLISH),
+  formatter: AppDateFormatter,
 ): ProgressVmState {
   if (summary.completedCount == 0) return ProgressVmState.Empty
   val exercises = keyExercises(summary, names, formatter)

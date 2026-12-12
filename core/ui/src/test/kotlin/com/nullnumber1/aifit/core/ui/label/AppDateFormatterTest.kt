@@ -33,6 +33,13 @@ class AppDateFormatterTest {
   }
 
   @Test
+  fun `a third system locale still gets English captions`() {
+    val formatter = AppDateFormatter(Locale.GERMANY)
+    assertEquals("Nov 30", formatter.short(date))
+    assertEquals("November 2026", formatter.monthYear(month))
+  }
+
+  @Test
   fun `region subtag does not change the chosen pattern`() {
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru-RU"))
     assertEquals("12 дек.", formatter.short(LocalDate.of(2026, 12, 12)))

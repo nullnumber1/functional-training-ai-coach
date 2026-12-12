@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -50,13 +51,9 @@ class RussianDateFormatTest {
     try {
       compose.setContent { AppTheme { Surface { HistoryDetailScreen(sampleDetailContent, {}) } } }
       compose.onNodeWithText("28 дек. 2026 г.", substring = true).assertExists()
-      check(
-        compose.onAllNodesWithText("28 дек.", substring = true).fetchSemanticsNodes().isNotEmpty(),
-      )
-      check(
-        compose.onAllNodesWithText("09:12", substring = true).fetchSemanticsNodes().isNotEmpty(),
-      )
-      compose.onNodeWithText("Dec 28, 2026").assertDoesNotExist()
+      compose.onAllNodesWithText("28 дек.").assertCountEquals(2)
+      compose.onAllNodesWithText("09:12").assertCountEquals(1)
+      compose.onNodeWithText("Dec 28", substring = true).assertDoesNotExist()
     } finally {
       Locale.setDefault(previous)
     }

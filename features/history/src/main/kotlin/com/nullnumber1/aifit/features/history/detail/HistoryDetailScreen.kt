@@ -59,7 +59,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -103,6 +102,7 @@ import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
+import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
@@ -117,13 +117,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.max
 import kotlin.math.min
-
-/** Date captions use the configuration locale, which follows the app's language selection. */
-@Composable
-private fun rememberDateFormatter(): AppDateFormatter {
-  val locale = LocalConfiguration.current.locales[0]
-  return remember(locale) { AppDateFormatter(locale) }
-}
 
 private const val EFFORT_MAX = 10
 private const val ENERGY_MAX = 5
@@ -318,7 +311,7 @@ private fun ContentBody(
 ) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
-  val formatter = rememberDateFormatter()
+  val formatter = rememberAppDateFormatter()
   val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
