@@ -217,21 +217,24 @@ class LayoutGuardTest {
     assertNotNull("a list member touching an outside control was accepted", failure)
   }
 
+  /** Each row declares its own one-item list: two siblings keep distinct collection owners. */
   @Test
-  fun `touching members of two different lists are reported`() {
+  fun `touching members of two different declared lists are reported`() {
     val rowHeight = touchTargetPx()
     compose.setContent {
       AppTheme {
         Surface {
           Box(Modifier.size(AppTheme.sizes.touchTarget, AppTheme.sizes.touchTarget * 2)) {
-            ListRow(0, 0, "first", isListItem = true, ownList = true)
-            ListRow(0, rowHeight, "second", isListItem = true, ownList = true)
+            ListRow(0, 0, "first", isListItem = true, declaresList = true)
+            ListRow(0, rowHeight, "second", isListItem = true, declaresList = true)
           }
         }
       }
     }
     val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
     assertNotNull("members of separate lists were treated as one control", failure)
+    assertTrue(failure!!.message!!.contains("first"))
+    assertTrue(failure.message!!.contains("second"))
   }
 
   @Test
@@ -335,7 +338,7 @@ class LayoutGuardTest {
     yPx: Int,
     tag: String,
     isListItem: Boolean,
-    ownList: Boolean = false,
+    declaresList: Boolean = false,
   ) {
     var modifier =
       Modifier.layout { measurable, constraints ->
@@ -347,7 +350,7 @@ class LayoutGuardTest {
         .semantics {
           contentDescription = tag
           if (isListItem) collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
-          if (ownList) collectionInfo = CollectionInfo(1, 1)
+          if (declaresList) collectionInfo = CollectionInfo(1, 1)
         }
         .testTag(tag)
     Box(modifier)

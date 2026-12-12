@@ -88,11 +88,13 @@ private fun SemanticsNode.isListItemOfSameCollection(other: SemanticsNode): Bool
   ) {
     return false
   }
-  val collection = nearestCollectionAncestor() ?: return false
-  return collection.id == other.nearestCollectionAncestor()?.id
+  val owner = collectionOwner() ?: return false
+  return owner.id == other.collectionOwner()?.id
 }
 
-private fun SemanticsNode.nearestCollectionAncestor(): SemanticsNode? {
+/** The nearest node declaring the collection: an item that declares its own list owns it. */
+private fun SemanticsNode.collectionOwner(): SemanticsNode? {
+  if (config.getOrNull(SemanticsProperties.CollectionInfo) != null) return this
   var current = parent
   while (current != null) {
     if (current.config.getOrNull(SemanticsProperties.CollectionInfo) != null) return current
