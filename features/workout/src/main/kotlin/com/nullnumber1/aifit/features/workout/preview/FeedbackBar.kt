@@ -1,10 +1,13 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -19,18 +22,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.LoadingDots
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -167,31 +174,50 @@ fun FeedbackBar(
 @Composable
 private fun ReworkProgress(elapsedSeconds: Long) {
   val captionColor = LocalContentColor.current
+  val caption =
+    stringResource(
+      if (elapsedSeconds >= REWORK_LATE_AFTER_SECONDS) {
+        R.string.preview_rework_late
+      } else {
+        R.string.preview_reworking
+      },
+    )
+  // The dots are placed from the caption's own last line, not in a trailing row slot: they follow
+  // the last word even when the caption wraps, at any width and font scale. The end padding is
+  // constant, so the wave never reflows the text.
+  val dotSize = AppTheme.sizes.loadingDot
+  val dotsWidth = dotSize * 3 + AppTheme.spacing.xxs * 2
+  val (gapPx, dotsHeightPx) =
+    with(LocalDensity.current) { AppTheme.spacing.xs.toPx() to (dotSize * 1.5f).toPx() }
+  val captionLayout = remember(caption) { mutableStateOf<TextLayoutResult?>(null) }
   Row(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     LoadingIndicator()
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+      Box {
         Text(
-          // Without a weight the caption takes the whole row at large fonts and squeezes the
-          // dots to zero width; fill = false keeps them their intrinsic size and the row's gap.
-          // LastBaseline follows a wrapped caption down to its final line (audit of 11 December).
-          modifier = Modifier.alignBy(LastBaseline).weight(1f, fill = false),
-          text =
-            stringResource(
-              if (elapsedSeconds >= REWORK_LATE_AFTER_SECONDS) {
-                R.string.preview_rework_late
-              } else {
-                R.string.preview_reworking
-              },
-            ),
+          text = caption,
           style = MaterialTheme.typography.bodyLarge,
           color = captionColor,
+          modifier = Modifier.padding(end = AppTheme.spacing.xs + dotsWidth),
+          onTextLayout = { captionLayout.value = it },
         )
-        // The row's bottom alignment line sits on the caption baseline, not below its descenders.
-        LoadingDots(modifier = Modifier.alignBy { it.measuredHeight }, color = captionColor)
+        val layout = captionLayout.value
+        if (layout != null) {
+          val lastLine = layout.lineCount - 1
+          LoadingDots(
+            color = captionColor,
+            modifier =
+              Modifier.offset {
+                IntOffset(
+                  (layout.getLineRight(lastLine) + gapPx).roundToInt(),
+                  (layout.getLineBaseline(lastLine) - dotsHeightPx).roundToInt(),
+                )
+              },
+          )
+        }
       }
       Text(
         text =

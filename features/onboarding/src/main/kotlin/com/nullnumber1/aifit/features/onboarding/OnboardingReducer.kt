@@ -100,11 +100,16 @@ object OnboardingReducer {
       is OnboardingEvent.PlaceWeatherChanged ->
         editPlace(state, event.id) { it.copy(weatherMatters = event.value, weatherTouched = true) }
       is OnboardingEvent.PlaceEquipmentAdded ->
-        editPlace(state, event.id) {
-          it.copy(
-            inventory = it.inventory + (event.ref to EquipmentStatus.Unverified),
-            inventoryEdited = true,
-          )
+        editPlace(state, event.id) { place ->
+          // Re-tapping a row already in the inventory is a no-op: its checked status stays.
+          if (event.ref in place.inventory) {
+            place
+          } else {
+            place.copy(
+              inventory = place.inventory + (event.ref to EquipmentStatus.Unverified),
+              inventoryEdited = true,
+            )
+          }
         }
       is OnboardingEvent.PlaceEquipmentRemoved ->
         editPlace(state, event.id) {

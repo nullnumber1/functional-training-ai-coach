@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.onboarding.vm
 
 import androidx.lifecycle.SavedStateHandle
 import com.nullnumber1.aifit.core.data.profile.Profile
+import com.nullnumber1.aifit.core.model.CustomEquipment
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -73,6 +74,39 @@ class OnboardingViewModelSavedStateTest {
       assertEquals("https://entered.invalid/v1", form.baseUrl)
       assertEquals("entered-model", form.model)
       assertEquals("", form.apiKey)
+    }
+
+  @Test
+  fun `a draft custom item keeps its ref and name after process death`() =
+    runTest(dispatcher) {
+      val ref = EquipmentRef.Custom("outdoor_leg_press")
+      val handle =
+        SavedStateHandle().apply {
+          set(KEY_STEP, OnboardingStep.Places.name)
+          set(
+            KEY_PLACES,
+            encodedPlaces(
+              PlaceDraft(
+                id = "home",
+                name = "Apartment",
+                type = PlaceType.Home,
+                weatherMatters = false,
+                inventory = mapOf(ref to EquipmentStatus.Unverified),
+              ),
+            ),
+          )
+        }
+      val pool = PreviewPool(listOf(CustomEquipment(ref.id, "Outdoor leg press")))
+
+      val restored = viewModel(pool = pool, savedState = handle)
+      advanceUntilIdle()
+
+      val draft = restored.state.value.form.places.single()
+      assertEquals(EquipmentStatus.Unverified, draft.inventory[ref])
+      assertEquals(
+        "Outdoor leg press",
+        restored.state.value.pool.first { it.ref == ref }.customName,
+      )
     }
 
   @Test
@@ -186,6 +220,7 @@ class OnboardingViewModelSavedStateTest {
   private fun TestScope.viewModel(
     deps: PreviewDeps = PreviewDeps(),
     places: PreviewPlaces = PreviewPlaces(),
+    pool: PreviewPool = PreviewPool(),
     savedState: SavedStateHandle = SavedStateHandle(),
   ) =
     OnboardingViewModel(
@@ -195,6 +230,7 @@ class OnboardingViewModelSavedStateTest {
       settings = deps,
       checker = PreviewAi(),
       clients = PreviewAi(),
+      equipmentPool = pool,
       clock = Clock.System,
       zone = ZoneId.of("UTC"),
       savedState = savedState,

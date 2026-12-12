@@ -14,7 +14,6 @@ import com.nullnumber1.aifit.core.model.ExerciseLevel
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
-import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -22,6 +21,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.LONG_RU_SOURCE
 import com.nullnumber1.aifit.features.catalog.LONG_RU_STEP
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -177,7 +177,10 @@ class ExerciseDetailScreenScreenshotTest {
     )
 
   private fun singlePoint() =
-    sampleDetailContent.copy(topKg = listOf(ChartPoint("Dec 12", 65f)), lastSessions = emptyList())
+    sampleDetailContent.copy(
+      topKg = listOf(WeightPoint(LocalDate.of(2026, 12, 12), 65f)),
+      lastSessions = emptyList(),
+    )
 
   private fun noMuscles() =
     sampleDetailContent.copy(

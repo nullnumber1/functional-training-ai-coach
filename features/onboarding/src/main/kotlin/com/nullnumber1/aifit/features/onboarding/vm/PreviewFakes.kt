@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.ai.client.ChatMessage
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
@@ -15,6 +16,7 @@ import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.model.CustomEquipment
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -24,6 +26,7 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.JsonObject
 
@@ -179,6 +182,40 @@ internal class PreviewPlaces(
   ) = Unit
 
   override suspend fun removeItem(placeId: String, ref: EquipmentRef) = Unit
+}
+
+/** In-memory equipment pool for previews and synthetic tests; no real storage is touched (F2). */
+internal class PreviewPool(initial: List<CustomEquipment> = emptyList()) : EquipmentPoolRepository {
+  private val custom = linkedMapOf<String, CustomEquipment>()
+
+  init {
+    initial.forEach { custom[it.id] = it }
+  }
+
+  var failCustom = false
+  var failAdd = false
+
+  override fun observe(): Flow<List<EquipmentRef>> = flow { emit(all()) }
+
+  override suspend fun all(): List<EquipmentRef> =
+    Equipment.entries.filter { it != Equipment.Bodyweight }.map(EquipmentRef::BuiltIn) +
+      custom.keys.map(EquipmentRef::Custom)
+
+  override suspend fun custom(): List<CustomEquipment> {
+    if (failCustom) throw IOException("synthetic pool read failure")
+    return custom.values.toList()
+  }
+
+  override suspend fun add(name: String): CustomEquipment {
+    if (failAdd) throw IOException("synthetic pool write failure")
+    require(name.isNotBlank()) { "Custom equipment name must not be blank" }
+    val slug = name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+    val item = CustomEquipment("custom-$slug", name)
+    custom[item.id] = item
+    return item
+  }
+
+  fun nameOf(ref: EquipmentRef.Custom): String? = custom[ref.id]?.name
 }
 
 private const val TOKEN_BUDGET = 16_000

@@ -1,7 +1,9 @@
 package com.nullnumber1.aifit.features.history.vm
 
 import app.cash.turbine.test
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import java.io.IOException
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ class ProgressViewModelTest {
     runTest(dispatcher) {
       val viewModel =
         ProgressViewModel(FakeWorkouts(emptyList()), FakeCatalog(), progressClock, progressZone)
+      viewModel.setDateFormatter(AppDateFormatter(Locale.ENGLISH))
 
       viewModel.state.test {
         assertEquals(ProgressVmState.Loading, awaitItem())
@@ -57,6 +60,7 @@ class ProgressViewModelTest {
           ),
         )
       val viewModel = ProgressViewModel(workouts, FakeCatalog(), progressClock, progressZone)
+      viewModel.setDateFormatter(AppDateFormatter(Locale.ENGLISH))
 
       viewModel.state.test {
         assertEquals(ProgressVmState.Loading, awaitItem())
@@ -89,6 +93,7 @@ class ProgressViewModelTest {
           failure = IOException("synthetic read failure"),
         )
       val viewModel = ProgressViewModel(workouts, FakeCatalog(), progressClock, progressZone)
+      viewModel.setDateFormatter(AppDateFormatter(Locale.ENGLISH))
 
       viewModel.state.test {
         assertEquals(ProgressVmState.Loading, awaitItem())
@@ -108,6 +113,7 @@ class ProgressViewModelTest {
     runTest(dispatcher) {
       val workouts = FakeWorkouts(emptyList(), CancellationException("synthetic cancellation"))
       val viewModel = ProgressViewModel(workouts, FakeCatalog(), progressClock, progressZone)
+      viewModel.setDateFormatter(AppDateFormatter(Locale.ENGLISH))
 
       viewModel.state.test {
         assertEquals(ProgressVmState.Loading, awaitItem())

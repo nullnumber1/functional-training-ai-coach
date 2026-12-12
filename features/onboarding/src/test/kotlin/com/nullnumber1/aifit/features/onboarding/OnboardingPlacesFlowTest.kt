@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.onboarding
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +27,7 @@ import com.nullnumber1.aifit.features.onboarding.vm.OnboardingViewModel
 import com.nullnumber1.aifit.features.onboarding.vm.PreviewAi
 import com.nullnumber1.aifit.features.onboarding.vm.PreviewDeps
 import com.nullnumber1.aifit.features.onboarding.vm.PreviewPlaces
+import com.nullnumber1.aifit.features.onboarding.vm.PreviewPool
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -95,5 +97,67 @@ class OnboardingPlacesFlowTest {
       saved.inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
     )
     assertTrue(finished)
+  }
+
+  @Test
+  fun `a custom item added in the first-run picker is saved with the place`() {
+    val places = PreviewPlaces()
+    val pool = PreviewPool()
+    val handle =
+      SavedStateHandle().apply {
+        set(KEY_STEP, OnboardingStep.Places.name)
+        set(KEY_SEED, "synthetic seed")
+        set(KEY_FREQUENCY, 2)
+      }
+    val viewModel =
+      OnboardingViewModel(
+        defaultSeed = "synthetic default seed",
+        profile = PreviewDeps(),
+        places = places,
+        settings = PreviewDeps(),
+        checker = PreviewAi(),
+        clients = PreviewAi(),
+        equipmentPool = pool,
+        clock = Clock.System,
+        zone = ZoneId.of("UTC"),
+        savedState = handle,
+      )
+
+    compose.setContent {
+      AppTheme { Surface { OnboardingRoute(viewModel, onDone = {}) } }
+    }
+    compose.waitForIdle()
+
+    compose.onNodeWithText("Add place").performClick()
+    compose.onNodeWithTag(PlaceEditorTags.NAME).performTextInput("Apartment")
+    compose.onNodeWithTag(PlaceEditorTags.ADD_EQUIPMENT).performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag(PlaceEditorTags.SEARCH).performTextInput("outdoor leg press")
+    compose.onNodeWithText("Add outdoor leg press as custom item").performClick()
+
+    // The sheet stays open and the typed query is cleared; the new item is shown by name.
+    val query =
+      compose
+        .onNodeWithTag(PlaceEditorTags.SEARCH)
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.EditableText]
+        .text
+    assertEquals("", query)
+    compose
+      .onNodeWithTag(
+        PlaceEditorTags.inventoryItem(EquipmentRef.Custom("custom-outdoor_leg_press")),
+      )
+      .assertExists()
+    compose.onNodeWithText("Done").performClick()
+    compose.waitForIdle()
+
+    compose.onNodeWithText("Next").assertIsEnabled().performClick()
+    compose.onNodeWithText("Finish").performClick()
+    compose.waitForIdle()
+
+    val saved = places.stored.value.single()
+    val custom = saved.inventory.keys.filterIsInstance<EquipmentRef.Custom>().single()
+    assertEquals(EquipmentStatus.Unverified, saved.inventory[custom])
+    assertEquals("outdoor leg press", pool.nameOf(custom))
   }
 }

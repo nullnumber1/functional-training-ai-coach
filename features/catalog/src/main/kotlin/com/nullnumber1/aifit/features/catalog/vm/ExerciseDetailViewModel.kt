@@ -7,14 +7,12 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStatsCalculator
-import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.features.catalog.detail.ExerciseDetailUi
 import com.nullnumber1.aifit.features.catalog.detail.ExerciseDetailUiState
 import com.nullnumber1.aifit.features.catalog.detail.SessionFacts
 import com.nullnumber1.aifit.features.catalog.detail.SetFact
-import com.nullnumber1.aifit.features.catalog.shortDateFormatter
+import com.nullnumber1.aifit.features.catalog.detail.WeightPoint
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,8 +24,6 @@ import kotlinx.coroutines.flow.stateIn
 
 private const val STOP_TIMEOUT_MS = 5_000L
 private const val MAX_SESSIONS = 5
-internal val sessionDate: DateTimeFormatter
-  get() = shortDateFormatter()
 
 /**
  * Connected exercise card (F12/F13). The catalog entry and the completed history are observed
@@ -83,9 +79,7 @@ class ExerciseDetailViewModel(
                   ),
                 topKg =
                   stats?.sessions.orEmpty().mapNotNull { session ->
-                    session.topKg?.let {
-                      ChartPoint(sessionDate.format(session.date), it.toFloat())
-                    }
+                    session.topKg?.let { WeightPoint(session.date, it.toFloat()) }
                   },
                 lastSessions = lastSessions(records, stats),
                 sessionCount = stats?.sessions.orEmpty().size,
@@ -117,7 +111,7 @@ class ExerciseDetailViewModel(
     val byId = records.associateBy { it.id }
     return stats?.sessions.orEmpty().asReversed().take(MAX_SESSIONS).map { session ->
       val record = byId.getValue(session.workoutId)
-      SessionFacts(sessionDate.format(session.date), sets(record))
+      SessionFacts(session.date, sets(record))
     }
   }
 

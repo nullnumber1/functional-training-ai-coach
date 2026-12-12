@@ -96,11 +96,13 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
+import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
@@ -110,23 +112,12 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
-import com.nullnumber1.aifit.features.history.fullDateFormatter
-import com.nullnumber1.aifit.features.history.shortDateFormatter
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
-// The getter keeps the device locale current even when tests switch qualifiers in one JVM.
-internal val cardDate: DateTimeFormatter
-  get() = fullDateFormatter()
-internal val editDate: DateTimeFormatter
-  get() = shortDateFormatter()
-private val editClock: DateTimeFormatter
-  get() = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 private const val EFFORT_MAX = 10
 private const val ENERGY_MAX = 5
 private const val SAMPLE_DETAIL_TITLE = "Morning strength"
@@ -320,6 +311,7 @@ private fun ContentBody(
 ) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
+  val formatter = rememberAppDateFormatter()
   val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
@@ -339,7 +331,7 @@ private fun ContentBody(
       },
       subtitle = { expanded ->
         Text(
-          cardDate.format(state.date),
+          formatter.full(state.date),
           style =
             if (expanded) MaterialTheme.typography.titleMedium
             else MaterialTheme.typography.labelMedium,
@@ -386,7 +378,7 @@ private fun ContentBody(
       if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks)
-      if (state.edits.isNotEmpty()) EditsIsland(state.edits)
+      if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter)
       if (state.effort != null || state.howItWent != null) {
         FeedbackIsland(state.effort, state.howItWent)
       }
@@ -710,7 +702,7 @@ private fun ItemFactRow(item: DetailItemUi, hasBlockResult: Boolean) {
 }
 
 @Composable
-private fun EditsIsland(edits: List<EditUi>) {
+private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_edits), count = edits.size)
     IslandGroup(null) {
@@ -727,14 +719,14 @@ private fun EditsIsland(edits: List<EditUi>) {
             // Date and clock are separate lines: one combined string would squeeze the edit text.
             Column {
               Text(
-                editDate.format(edit.at),
+                formatter.short(edit.at.toLocalDate()),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 softWrap = false,
               )
               Text(
-                editClock.format(edit.at),
+                formatter.time(edit.at),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
