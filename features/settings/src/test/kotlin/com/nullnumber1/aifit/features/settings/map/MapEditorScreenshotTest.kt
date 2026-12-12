@@ -64,12 +64,14 @@ class MapEditorScreenshotTest {
   fun `set location is disabled while loading`() {
     show(MapLoadState.Loading, ThemeMode.Light, 1f)
     compose.onNodeWithTag(MapEditorTags.SET).assertIsNotEnabled()
+    compose.onNodeWithTag(MapEditorTags.PIN).assertDoesNotExist()
   }
 
   @Test
   fun `set location is disabled on error`() {
     show(MapLoadState.Error, ThemeMode.Light, 1f)
     compose.onNodeWithTag(MapEditorTags.SET).assertIsNotEnabled()
+    compose.onNodeWithTag(MapEditorTags.PIN).assertDoesNotExist()
   }
 
   @Test

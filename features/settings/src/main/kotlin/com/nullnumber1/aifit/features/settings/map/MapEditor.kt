@@ -123,21 +123,24 @@ internal fun MapEditor(
       MapLoadState.Error -> ErrorMap(Modifier.matchParentSize(), onRetry = host::retry)
       MapLoadState.Content -> Unit
     }
-    // The Material pin glyph tip is at 22/24 of its box; shift so the tip, not the box, is
-    // centered.
-    val pinSize = AppTheme.sizes.shapedIconLarge
-    Icon(
-      Icons.Filled.Place,
-      contentDescription = stringResource(R.string.settings_map_pin),
-      tint = MaterialTheme.colorScheme.primary,
-      modifier =
-        Modifier.align(Alignment.Center)
-          .offset(y = -pinSize * 5f / 12f)
-          .size(pinSize)
-          .testTag(
-            MapEditorTags.PIN,
-          ),
-    )
+    // Only a loaded map has a point to pick; the pin would cover the loading and error states.
+    if (loadState == MapLoadState.Content) {
+      // The Material pin glyph tip is at 22/24 of its box; shift so the tip, not the box, is
+      // centered.
+      val pinSize = AppTheme.sizes.shapedIconLarge
+      Icon(
+        Icons.Filled.Place,
+        contentDescription = stringResource(R.string.settings_map_pin),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier =
+          Modifier.align(Alignment.Center)
+            .offset(y = -pinSize * 5f / 12f)
+            .size(pinSize)
+            .testTag(
+              MapEditorTags.PIN,
+            ),
+      )
+    }
     Row(
       modifier =
         Modifier.align(Alignment.BottomCenter)
