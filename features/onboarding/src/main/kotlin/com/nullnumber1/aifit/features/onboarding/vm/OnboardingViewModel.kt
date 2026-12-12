@@ -148,10 +148,8 @@ class OnboardingViewModel(
         seed = stored?.seed ?: defaultSeed,
         frequency = stored?.frequencyPerWeek,
         // A fresh install has a seeded gym the user never chose: hide it and delete it on Finish,
-        // so
-        // the store holds exactly the places added in the step. A returning profile keeps its
-        // places,
-        // including custom items, renames and locations (F17).
+        // so the store holds exactly the places added in the step. A returning profile keeps its
+        // places, including custom items, renames and locations (F17).
         places = if (stored == null) emptyList() else storedPlaces.map { it.toDraft() },
         baseUrl = ai.baseUrl,
         model = ai.model,
