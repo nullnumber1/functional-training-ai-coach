@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.catalog.CatalogSource
 import com.nullnumber1.aifit.core.data.catalog.RoomCatalogRepository
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.DbJson
+import com.nullnumber1.aifit.core.data.db.PlaceEntity
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentRepository
 import com.nullnumber1.aifit.core.data.journal.RoomCoachJournalRepository
 import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
@@ -23,9 +24,12 @@ import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.NewExercise
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -191,6 +195,40 @@ class RoomBackupStructureImportTest {
     assertEquals(expected, service.import(exported))
     // A later catalog may no longer bundle the exercise an old plan refers to.
     assertEquals(expected, withoutAssets.import(exported))
+  }
+
+  @Test
+  fun `a 75 minute uncapped run survives backup export and import`() = runTest {
+    val runPlan =
+      WorkoutPlan(
+        title = "Run",
+        rationale = "",
+        estimatedMinutes = 75,
+        blocks =
+          listOf(
+            Block(
+              BlockKind.Metcon,
+              BlockFormat.ForTime,
+              TimerSpec(null, null, null, null, null, null),
+              listOf(Item("outdoor_run", null, 1, null, 4_500, null, null, null, null, null)),
+              null,
+            ),
+          ),
+      )
+    db.placeDao().upsert(PlaceEntity(id = "park", name = "Park", type = PlaceType.Outdoors))
+    val id = workouts.createRunSession(runPlan, "park", exportedAt)
+    workouts.complete(id, Feedback(6, "Synthetic run.", emptyMap()), exportedAt)
+    val exported = service.export()
+
+    assertEquals(
+      ImportResult.Imported(workouts = 1, customExercises = 0, journalEntries = 0),
+      service.import(exported),
+    )
+    val stored = workouts.get(id)!!
+    assertEquals(null, stored.plan.blocks.single().timer.timeCapSec)
+    assertEquals(4_500, stored.plan.blocks.single().items.single().timeSec)
+    assertEquals(WorkoutStatus.Completed, stored.status)
+    assertEquals("park", stored.placeId)
   }
 
   @Test

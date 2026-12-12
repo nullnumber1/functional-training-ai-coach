@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -24,13 +25,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -38,9 +44,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
@@ -82,6 +91,12 @@ fun TodayScreen(
   onCancel: () -> Unit = {},
   onDismissError: () -> Unit = {},
   onRetryLoad: () -> Unit = {},
+  onStartRun: () -> Unit = {},
+  onSelectRunPlace: (String) -> Unit = {},
+  onConfirmRun: () -> Unit = {},
+  onDismissRun: () -> Unit = {},
+  onRetryRunPlaces: () -> Unit = {},
+  onOpenRunSettings: () -> Unit = {},
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Box(
@@ -110,7 +125,20 @@ fun TodayScreen(
             onRetry = onRetry,
             onCancel = onCancel,
             onDismissError = onDismissError,
+            onStartRun = onStartRun,
+            runEnabled = state.runAvailable,
           )
+      }
+      val runPlaces = (state as? TodayUiState.Ready)?.runPlaces
+      if (runPlaces != null) {
+        RunPlaceSheet(
+          state = runPlaces,
+          onSelect = onSelectRunPlace,
+          onConfirm = onConfirmRun,
+          onDismiss = onDismissRun,
+          onRetry = onRetryRunPlaces,
+          onOpenSettings = onOpenRunSettings,
+        )
       }
     }
   }
@@ -148,6 +176,8 @@ private fun ReadyBody(
   onRetry: () -> Unit,
   onCancel: () -> Unit,
   onDismissError: () -> Unit,
+  onStartRun: () -> Unit,
+  runEnabled: Boolean,
 ) {
   val error = state.error
   when {
@@ -170,10 +200,18 @@ private fun ReadyBody(
         onRetry = onRetry,
         onOpenSettings = onOpenSettings,
         onDismissError = onDismissError,
+        onStartRun = onStartRun,
       )
     error != null ->
       GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
-    else -> NoWorkoutBody(state.daysSinceLast, onCheckin, onGenerateWithoutCheckin)
+    else ->
+      NoWorkoutBody(
+        state.daysSinceLast,
+        onCheckin,
+        onGenerateWithoutCheckin,
+        onStartRun,
+        state.runAvailable,
+      )
   }
 }
 
@@ -188,6 +226,8 @@ private fun NextWorkoutBody(
   onRetry: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
   onDismissError: () -> Unit = {},
+  onStartRun: () -> Unit = {},
+  runEnabled: Boolean = true,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
     Column(
@@ -230,6 +270,9 @@ private fun NextWorkoutBody(
         primaryIcon = Icons.Default.PlayArrow,
         secondaryLabel = stringResource(R.string.today_generate_new),
         onSecondary = onCheckin,
+        runLabel = stringResource(R.string.today_start_run),
+        onStartRun = onStartRun,
+        runEnabled = runEnabled,
       )
     }
   }
@@ -342,7 +385,8 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
       }
     }
     Text(
-      text = next.title,
+      text =
+        if (next.isRunSession) stringResource(R.string.today_run_session_title) else next.title,
       style = MaterialTheme.typography.headlineSmallEmphasized,
       modifier = Modifier.sharedTitle(workoutTitleKey(next.id)),
     )
@@ -383,6 +427,8 @@ private fun NoWorkoutBody(
   daysSinceLast: Int?,
   onCheckin: () -> Unit,
   onGenerateWithoutCheckin: () -> Unit,
+  onStartRun: () -> Unit,
+  runEnabled: Boolean,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
     Column(
@@ -414,6 +460,9 @@ private fun NoWorkoutBody(
       onPrimary = onCheckin,
       secondaryLabel = stringResource(R.string.today_generate_without_checkin),
       onSecondary = onGenerateWithoutCheckin,
+      runLabel = stringResource(R.string.today_start_run),
+      onStartRun = onStartRun,
+      runEnabled = runEnabled,
     )
   }
 }
@@ -426,6 +475,9 @@ private fun TodayActions(
   primaryIcon: ImageVector? = null,
   secondaryLabel: String? = null,
   onSecondary: () -> Unit = {},
+  runLabel: String? = null,
+  onStartRun: () -> Unit = {},
+  runEnabled: Boolean = true,
 ) {
   Button(
     onClick = onPrimary,
@@ -449,6 +501,156 @@ private fun TodayActions(
           .heightIn(min = AppTheme.sizes.touchTarget),
     ) {
       Text(text = secondaryLabel)
+    }
+  }
+  if (runLabel != null) {
+    TextButton(
+      onClick = onStartRun,
+      enabled = runEnabled,
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(horizontal = AppTheme.spacing.l)
+          .heightIn(min = AppTheme.sizes.touchTarget),
+    ) {
+      Text(text = runLabel)
+    }
+  }
+}
+
+/** Test hook for the sheet's confirm button, separate from Today's own run action. */
+const val RUN_PLACE_CONFIRM_TAG = "run_place_confirm"
+
+/** Place choice of a run session: a fully expanded sheet keeps the confirm button above the IME. */
+@Composable
+internal fun RunPlaceSheet(
+  state: RunPlacesUi,
+  onSelect: (String) -> Unit,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  onRetry: () -> Unit,
+  onOpenSettings: () -> Unit,
+  sheetState: SheetState = rememberRunPlaceSheetState(),
+) {
+  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    RunPlaceSheetContent(state, onSelect, onConfirm, onDismiss, onRetry, onOpenSettings)
+  }
+}
+
+@Composable
+internal fun rememberRunPlaceSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
+
+/** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
+@Composable
+internal fun RunPlaceSheetContent(
+  state: RunPlacesUi,
+  onSelect: (String) -> Unit,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  onRetry: () -> Unit = {},
+  onOpenSettings: () -> Unit = {},
+) {
+  Column(
+    modifier =
+      Modifier.fillMaxWidth()
+        .imePadding()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+  ) {
+    Text(
+      text = stringResource(R.string.today_start_run),
+      style = MaterialTheme.typography.titleLarge,
+    )
+    if (state.failed) {
+      Text(
+        text = stringResource(R.string.today_run_read_error),
+        style = MaterialTheme.typography.bodyLarge,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        TextButton(
+          onClick = onRetry,
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        ) {
+          Text(text = stringResource(R.string.today_retry))
+        }
+        TextButton(
+          onClick = onOpenSettings,
+          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+        ) {
+          Text(text = stringResource(R.string.today_settings))
+        }
+      }
+    } else if (state.noPlace) {
+      Text(
+        text = stringResource(R.string.today_run_no_place),
+        style = MaterialTheme.typography.bodyLarge,
+      )
+      TextButton(
+        onClick = onOpenSettings,
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(text = stringResource(R.string.today_open_settings))
+      }
+    } else {
+      Text(
+        text = stringResource(R.string.today_run_place),
+        style = MaterialTheme.typography.labelLarge,
+      )
+      ChoiceButtonGroup(
+        options = state.places.map(Place::id),
+        selected = state.selectedId,
+        optionLabel = { id -> state.places.first { it.id == id }.name },
+        onSelect = onSelect,
+        allowOverflow = false,
+      )
+    }
+    if (state.saveFailed) {
+      Text(
+        text = stringResource(R.string.today_run_save_error),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+    }
+    Button(
+      onClick = onConfirm,
+      enabled = !state.noPlace && !state.failed && !state.starting && state.selectedId != null,
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction)
+          .testTag(RUN_PLACE_CONFIRM_TAG),
+    ) {
+      Text(text = stringResource(R.string.today_start_run))
+    }
+    TextButton(
+      onClick = onDismiss,
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+    ) {
+      Text(text = stringResource(R.string.today_cancel))
+    }
+  }
+}
+
+@Preview
+@Composable
+private fun RunPlaceSheetPreview() {
+  AppTheme {
+    Surface {
+      RunPlaceSheetContent(
+        RunPlacesUi(
+          places =
+            listOf(
+              Place("park", "Park", PlaceType.Outdoors),
+              Place("home", "Home", PlaceType.Home),
+            ),
+          selectedId = "park",
+        ),
+        {},
+        {},
+        {},
+      )
     }
   }
 }

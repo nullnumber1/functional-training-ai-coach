@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.checkin.today
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +43,40 @@ class TodayScreenCallbacksTest {
     compose.onNodeWithText("Check in and generate").performClick()
 
     assertEquals(listOf("generate-checkin"), events)
+  }
+
+  @Test
+  fun `start a run is a secondary action next to generation`() {
+    setContent(ready())
+
+    compose.onNodeWithText("Start a run").performClick()
+
+    assertEquals(listOf("run"), events)
+  }
+
+  @Test
+  fun `start a run is disabled while a workout is in progress`() {
+    setContent(ready(runAvailable = false))
+
+    compose.onNodeWithText("Start a run").assertIsNotEnabled()
+  }
+
+  @Test
+  fun `no qualifying place opens the place settings from the run sheet`() {
+    setContent(ready(runPlaces = RunPlacesUi(emptyList(), null, noPlace = true)))
+
+    compose.onNodeWithText("Open settings").performClick()
+
+    assertEquals(listOf("settings"), events)
+  }
+
+  @Test
+  fun `a failed run places read offers a retry`() {
+    setContent(ready(runPlaces = RunPlacesUi(emptyList(), null, failed = true)))
+
+    compose.onNodeWithText("Retry").performClick()
+
+    assertEquals(listOf("run-retry"), events)
   }
 
   @Test
@@ -119,7 +154,19 @@ class TodayScreenCallbacksTest {
     generating: Boolean = false,
     error: GenerationErrorKind? = null,
     late: Boolean = false,
-  ) = TodayUiState.Ready(next, 5, generating, error, DayPart.Evening, late)
+    runPlaces: RunPlacesUi? = null,
+    runAvailable: Boolean = true,
+  ) =
+    TodayUiState.Ready(
+      next,
+      5,
+      generating,
+      error,
+      DayPart.Evening,
+      late,
+      runPlaces = runPlaces,
+      runAvailable = runAvailable,
+    )
 
   private fun setContent(state: TodayUiState) {
     compose.setContent {
@@ -134,6 +181,9 @@ class TodayScreenCallbacksTest {
             onRetry = { events += "retry" },
             onCancel = { events += "cancel" },
             onDismissError = { events += "dismiss" },
+            onStartRun = { events += "run" },
+            onRetryRunPlaces = { events += "run-retry" },
+            onOpenRunSettings = { events += "settings" },
           )
         }
       }

@@ -222,8 +222,12 @@ internal object RunMapping {
     val state = status.state
     val total = state.phaseElapsed + state.phaseRemaining
     val progress =
-      if (total == Duration.ZERO) 1f
-      else (1.0 - state.phaseRemaining / total).toFloat().coerceIn(0f, 1f)
+      when {
+        // An uncapped run has no end to measure progress against (F18).
+        state.phaseRemaining.isInfinite() -> 0f
+        total == Duration.ZERO -> 1f
+        else -> (1.0 - state.phaseRemaining / total).toFloat().coerceIn(0f, 1f)
+      }
     val hasRounds = state.totalRounds > 1 && state.phase != TimerPhase.Countdown
     // For Time runs towards its cap, so the work phase shows elapsed time; the countdown still runs
     // down, and every other format keeps its countdown (F7).
