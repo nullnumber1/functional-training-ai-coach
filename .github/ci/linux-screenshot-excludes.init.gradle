@@ -1,0 +1,10 @@
+// Screenshot tests whose references differ on Linux (font rendering; see issue #144).
+// They are still verified by the fleet gate on macOS. Remove a line once its reference is platform-stable.
+allprojects {
+  tasks.withType(Test).configureEach {
+    filter {
+      excludeTestsMatching('*SettingsContentScreenshotTest.fontScaleSteps')
+      excludeTestsMatching('*SettingsRussianScreenshotTest.settings screen')
+    }
+  }
+}

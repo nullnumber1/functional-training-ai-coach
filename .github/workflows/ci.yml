@@ -6,11 +6,13 @@ name: CI
 # - pull_request from forks waits for owner approval
 #   (Settings > Actions > "Require approval for all external contributors");
 # - never use pull_request_target here: it would run fork code with repository secrets.
+# Fleet PR branches (wip/*) are skipped: the fleet gate already ran on them.
+# ci/batch/* branches carry batch candidates of the fleet driver (remote batch gate).
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: ['ci/batch/**']
   workflow_dispatch:
 
 permissions:
@@ -20,8 +22,12 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  GRADLE_ARGS: --max-workers=3 --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+
 jobs:
   check:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'wip/')
     runs-on: [self-hosted, fitness-ci]
     timeout-minutes: 60
     steps:
@@ -30,31 +36,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Step names are Gradle task names: the fleet driver maps them to its gate report.
       - name: ktfmtCheck
-        if: ${{ !cancelled() }}
-        run: ./gradlew --max-workers=3 --build-cache ktfmtCheck
+        run: ./gradlew $GRADLE_ARGS ktfmtCheck
 
       - name: detekt
-        if: ${{ !cancelled() }}
-        run: ./gradlew --max-workers=3 --build-cache detekt -Paifit.diffBase=origin/main
+        run: ./gradlew $GRADLE_ARGS detekt -Paifit.diffBase=origin/main
 
       - name: lintDebug
-        if: ${{ !cancelled() }}
-        run: ./gradlew --max-workers=3 --build-cache lintDebug
+        run: ./gradlew $GRADLE_ARGS lintDebug
 
       - name: testDebugUnitTest
-        if: ${{ !cancelled() }}
-        run: ./gradlew --max-workers=3 --build-cache testDebugUnitTest
+        run: ./gradlew $GRADLE_ARGS testDebugUnitTest
 
       - name: verifyRoborazziDebug
-        # References are recorded on macOS; on Linux this step is measured, not enforced.
-        continue-on-error: true
-        if: ${{ !cancelled() }}
-        run: ./gradlew --max-workers=3 --build-cache verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS verifyRoborazziDebug
 
       - name: assembleDebug
-        if: ${{ !cancelled() }}
-        run: ./gradlew --max-workers=3 --build-cache assembleDebug
+        run: ./gradlew $GRADLE_ARGS assembleDebug
 
       - name: Reports
         if: failure()
