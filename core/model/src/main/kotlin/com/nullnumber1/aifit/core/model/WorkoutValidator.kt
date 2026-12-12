@@ -171,13 +171,19 @@ class WorkoutValidator(
       ?.takeIf { it !in available }
       ?.let { "$at: '$id' needs a ${it.displayName().lowercase(Locale.ROOT)} at this place" }
 
-  /** The dose of a free run session is its prescribed distance or time (F18). */
-  private fun runSessionProblems(plan: WorkoutPlan): List<String> {
-    val item = plan.blocks.single().items.single()
-    val at = "blocks[0].items[0]"
-    return if (item.distanceM == null && item.timeSec == null)
-      listOf("$at: run session needs distanceM or timeSec")
-    else emptyList()
+  /** A run session is one Metcon For Time round with a prescribed distance or time (F18). */
+  private fun runSessionProblems(plan: WorkoutPlan): List<String> = buildList {
+    val block = plan.blocks.single()
+    val item = block.items.single()
+    val at = "blocks[0]"
+    if (block.kind != BlockKind.Metcon) add("$at: run session needs kind metcon")
+    if (block.format != BlockFormat.ForTime) add("$at: run session needs format for_time")
+    if ((item.sets ?: 1) != 1 || (block.timer.rounds ?: 1) != 1) {
+      add("$at: run session needs one round")
+    }
+    if (item.distanceM == null && item.timeSec == null) {
+      add("$at.items[0]: run session needs distanceM or timeSec")
+    }
   }
 
   private fun catalogProblems(id: String, at: String): List<String> {

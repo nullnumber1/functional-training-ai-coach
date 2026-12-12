@@ -41,6 +41,8 @@ internal data class AiRequestSetup(
   val today: LocalDate,
   val context: CoachContext,
   val validator: WorkoutValidator,
+  /** The place resolved from the request, the record, the check-in or the repository. */
+  val place: Place,
 )
 
 /**
@@ -73,9 +75,8 @@ internal suspend fun assembleAiRequest(
   if (key == null || athlete == null || place == null) return null
   // Only the items ticked for this session are carried; without a check-in nothing is carried.
   val carried = checkin?.carried ?: emptySet()
-  val inventory = placeInventory(place.inventory, carried)
   val all = catalog.all()
-  val available = all.available(inventory)
+  val available = all.available(placeInventory(place.inventory, carried))
   val completed = workouts.recent(Int.MAX_VALUE)
   val now = clock.instant()
   val today = now.atZone(zone).toLocalDate()
@@ -123,6 +124,7 @@ internal suspend fun assembleAiRequest(
     today,
     context,
     validatorFor(available, availableEquipmentAt(place.inventory, carried)),
+    place,
   )
 }
 

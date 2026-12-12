@@ -24,10 +24,13 @@ private const val VERSION_5_SHA256 =
   "6ddfadc8ef14b69a39588104b3403c8730c5db0e5f693759001b39644863a25b"
 
 private const val VERSION_6_SHA256 =
-  "ac25145b33a2ef976ab3ba67126d5c71f3c9567e65c6d12fa4e3c63a6338e3cf"
+  "8dd0e8b18f6cb15673fecd5c8ada5dea1c024d3b4d08bedb6700c0a3eec7fc57"
 
 private const val RUN_SESSION_RULE =
-  "you may return a whole run session: exactly one block with one run item"
+  "Use exactly one Metcon block in For Time format with one run item and one round"
+private const val RUN_SESSION_EXCEPTION_RULE =
+  "Exception to the rules above: a whole run session replaces the usual whole-body structure"
+private const val RUN_SESSION_DOSE_RULE = "Set distanceM or timeSec"
 private const val RUN_SESSION_PLACE_RULE =
   "Do not return a run session when the place has neither a running route nor a treadmill"
 private const val ONE_M_RULE = "Use at most one M movement per metcon"
@@ -313,6 +316,18 @@ class SystemPromptsTest {
     assertTrue("treadmill_run when the place has a treadmill" in text)
     assertTrue(RUN_SESSION_PLACE_RULE in text, RUN_SESSION_PLACE_RULE)
     assertEquals(SystemPrompts.generation(6), SystemPrompts.generation())
+  }
+
+  @Test
+  fun `version 6 resolves the whole body and dose rules for run sessions`() {
+    val text = SystemPrompts.generation(6)
+    assertTrue(RUN_SESSION_EXCEPTION_RULE in text, RUN_SESSION_EXCEPTION_RULE)
+    assertTrue("Every session trains the whole body" in text)
+    assertTrue("\"keep loaded strength work in the same session\" do not apply" in text)
+    assertTrue(RUN_SESSION_DOSE_RULE in text, RUN_SESSION_DOSE_RULE)
+    assertTrue("a target pace only in the item note in words with units" in text)
+    assertTrue("five minutes per kilometre" in text)
+    assertTrue("timeSec or a target pace in the item note" !in text)
   }
 
   @Test

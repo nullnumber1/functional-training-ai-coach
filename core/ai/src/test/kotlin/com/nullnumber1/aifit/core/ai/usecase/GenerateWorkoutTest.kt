@@ -696,6 +696,15 @@ class GenerateWorkoutTest {
   }
 
   @Test
+  fun `a generated workout stores the place resolved from the repository`() = runTest {
+    val env = Env()
+    val outcome = env.generator.generate(checkin)
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    assertEquals(DEFAULT_PLACE_ID, env.saved.single().placeId)
+  }
+
+  @Test
   fun `a generated one block run session is saved at a place with a running route`() = runTest {
     val park =
       placeOf(

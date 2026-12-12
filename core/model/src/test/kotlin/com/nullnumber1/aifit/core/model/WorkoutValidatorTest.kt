@@ -464,6 +464,51 @@ class WorkoutValidatorTest {
   }
 
   @Test
+  fun `a run session must be one metcon for time round`() {
+    val strengthRun =
+      WorkoutPlan(
+        "Run Reps",
+        "Cardio week.",
+        40,
+        listOf(
+          Block(
+            BlockKind.Strength,
+            BlockFormat.Sets,
+            noTimer,
+            listOf(item(id = "outdoor_run", sets = 1, reps = 10, distanceM = 5_000)),
+            null,
+          ),
+        ),
+      )
+    val problems = runValidator(setOf(Equipment.RunningRoute)).validate(strengthRun, 40)
+    assertTrue(problems.any { "run session needs kind metcon" in it }, "$problems")
+    assertTrue(problems.any { "run session needs format for_time" in it }, "$problems")
+
+    val planned = runPlan("outdoor_run")
+    val twoSets =
+      planned.copy(
+        blocks =
+          planned.blocks.map { block ->
+            block.copy(items = block.items.map { it.copy(sets = 2) })
+          },
+      )
+    assertTrue(
+      runValidator(setOf(Equipment.RunningRoute)).validate(twoSets, 40).any {
+        "run session needs one round" in it
+      },
+    )
+    val twoRounds =
+      planned.copy(
+        blocks = planned.blocks.map { block -> block.copy(timer = block.timer.copy(rounds = 2)) },
+      )
+    assertTrue(
+      runValidator(setOf(Equipment.RunningRoute)).validate(twoRounds, 40).any {
+        "run session needs one round" in it
+      },
+    )
+  }
+
+  @Test
   fun `a run session longer than the check in target is rejected`() {
     val problems =
       runValidator(setOf(Equipment.RunningRoute))

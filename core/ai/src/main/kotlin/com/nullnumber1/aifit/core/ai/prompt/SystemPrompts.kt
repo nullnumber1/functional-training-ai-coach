@@ -186,7 +186,8 @@ private val VERSION_6_TEXT =
     "\n\n" +
     """
     Run session:
-    - When the weekly balance in the history calls for cardio or recovery, you may return a whole run session: exactly one block with one run item. Use exerciseId outdoor_run when the place has a running route, treadmill_run when the place has a treadmill. Set distanceM, timeSec or a target pace in the item note, and keep the session within the check-in time.
+    - Exception to the rules above: a whole run session replaces the usual whole-body structure. When you return one, the "Every session trains the whole body" line and the metcon rule "keep loaded strength work in the same session" do not apply.
+    - When the weekly balance in the history calls for cardio or recovery, you may return a whole run session instead of a mixed workout. Use exactly one Metcon block in For Time format with one run item and one round: exerciseId outdoor_run when the place has a running route, treadmill_run when the place has a treadmill. Set distanceM or timeSec, keep the session within the check-in time, and add a target pace only in the item note in words with units, for example 'five minutes per kilometre'.
     - Do not return a run session when the place has neither a running route nor a treadmill.
     """
       .trimIndent()
