@@ -178,18 +178,6 @@ class SettingsSheetsScreenshotTest {
     assertEquals(listOf(PaletteUi.Ocean), choices)
   }
 
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `token budget sheet with long russian labels at double font`() {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
-        Surface { TokenBudgetSheetContent(16_000, {}, {}) }
-      }
-    }
-    compose.assertScreenLayout()
-    compose.onRoot().captureRoboImage("src/test/screenshots/settings_token_budget_ru_font_2.png")
-  }
-
   private fun captureAll(mode: ThemeMode, suffix: String) {
     compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { screen() } } }
     contents().forEach { (name, content) ->

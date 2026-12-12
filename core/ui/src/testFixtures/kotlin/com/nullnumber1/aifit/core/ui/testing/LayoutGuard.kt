@@ -18,8 +18,9 @@ private val interactiveRoles =
 private const val tolerancePx = 1f
 
 /**
- * Marks a screenshot test class whose screen is excluded from [assertScreenLayout] until the
- * tracked [issue] is fixed. The annotation keeps the exclusion visible in the test source.
+ * Documents a screenshot test class whose screen is excluded from [assertScreenLayout] until the
+ * tracked [issue] is fixed. The helper does not read the annotation: the class name, the comment
+ * and the issue keep the exclusion visible in the test source.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)

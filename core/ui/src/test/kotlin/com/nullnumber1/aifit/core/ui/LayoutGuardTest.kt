@@ -2,17 +2,20 @@ package com.nullnumber1.aifit.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
@@ -20,6 +23,7 @@ import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,12 +80,28 @@ class LayoutGuardTest {
       AppTheme {
         Surface {
           Row(Modifier.selectableGroup()) {
-            RadioButton(selected = true, onClick = {})
-            RadioButton(selected = false, onClick = {})
+            Box(
+              Modifier.size(AppTheme.sizes.touchTarget)
+                .selectable(selected = true) {}
+                .testTag(
+                  "first",
+                ),
+            )
+            Box(
+              Modifier.size(AppTheme.sizes.touchTarget)
+                .selectable(selected = false) {}
+                .testTag(
+                  "second",
+                ),
+            )
           }
         }
       }
     }
+    val first = compose.onNodeWithTag("first").fetchSemanticsNode().boundsInRoot
+    val second = compose.onNodeWithTag("second").fetchSemanticsNode().boundsInRoot
+    assertEquals("selectable members do not touch", first.right, second.left, 0.5f)
+    assertEquals("selectable members are not aligned", first.top, second.top, 0.5f)
     compose.assertNoTouchingSiblings()
   }
 
@@ -106,15 +126,33 @@ class LayoutGuardTest {
     compose.setContent {
       AppTheme {
         Surface {
-          Column(verticalArrangement = Arrangement.spacedBy(100.dp)) {
-            Button(onClick = {}) { Text("Left button") }
-            Button(onClick = {}, modifier = Modifier.padding(start = 100.dp)) {
-              Text("Right button")
+          Box {
+            Button(
+              onClick = {},
+              modifier = Modifier.size(AppTheme.sizes.touchTarget).testTag("first"),
+            ) {
+              Text("First button")
+            }
+            Button(
+              onClick = {},
+              modifier =
+                Modifier.padding(
+                    start = AppTheme.sizes.touchTarget,
+                    top = AppTheme.sizes.touchTarget,
+                  )
+                  .size(AppTheme.sizes.touchTarget)
+                  .testTag("second"),
+            ) {
+              Text("Second button")
             }
           }
         }
       }
     }
+    val first = compose.onNodeWithTag("first").fetchSemanticsNode().boundsInRoot
+    val second = compose.onNodeWithTag("second").fetchSemanticsNode().boundsInRoot
+    assertEquals("corners do not meet horizontally", first.right, second.left, 0.5f)
+    assertEquals("corners do not meet vertically", first.bottom, second.top, 0.5f)
     compose.assertNoTouchingSiblings()
   }
 
