@@ -101,6 +101,7 @@ Input field and keyboard: when focused, the field and the confirm button are vis
 - In `:features:*`, color literals (`Color(0x…)`, `Color.Red`, …) and `dp` except `0.dp` are forbidden — the `designTokenCheck` task (part of `detekt`).
 - Strings — only in resources (`HardcodedText` = error).
 - Every new composable — `@Preview` and a Roborazzi screenshot test (light and dark themes).
+- Every new screen or sheet screenshot test calls `assertScreenLayout()` from the `:core:ui` test fixtures in both `en` and real `ru` locale at fontScale 1 and 2. The check fails on touching sibling elements and on clipped single-line text.
 - Touch targets ≥ `AppTheme.sizes.touchTarget`; primary actions — `AppTheme.sizes.primaryAction`, in the bottom third of the screen.
 - Every screen has loading, empty and error states.
 
