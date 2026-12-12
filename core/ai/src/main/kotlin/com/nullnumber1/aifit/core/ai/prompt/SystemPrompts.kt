@@ -16,6 +16,7 @@ object SystemPrompts {
       VERSION_3_NUMBER -> VERSION_3_TEXT
       VERSION_4_NUMBER -> VERSION_4_TEXT
       VERSION_5_NUMBER -> VERSION_5_TEXT
+      VERSION_6_NUMBER -> VERSION_6_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
 }
@@ -176,3 +177,16 @@ private val VERSION_5_TEXT =
   - When the place has a running route, a run may go before, between or after the blocks: a run to the park, work there, a run back. Keep the run inside this one session and use the listed place equipment for the strength and metcon blocks.
   """
     .trimIndent()
+
+private const val VERSION_6_NUMBER = 6
+
+/** Adds the whole-run-session option (F18) on top of the released version 5 text. */
+private val VERSION_6_TEXT =
+  VERSION_5_TEXT +
+    "\n\n" +
+    """
+    Run session:
+    - When the weekly balance in the history calls for cardio or recovery, you may return a whole run session: exactly one block with one run item. Use exerciseId outdoor_run when the place has a running route, treadmill_run when the place has a treadmill. Set distanceM, timeSec or a target pace in the item note, and keep the session within the check-in time.
+    - Do not return a run session when the place has neither a running route nor a treadmill.
+    """
+      .trimIndent()

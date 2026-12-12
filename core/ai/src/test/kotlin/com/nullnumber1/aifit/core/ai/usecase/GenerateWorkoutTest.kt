@@ -52,6 +52,7 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
@@ -130,6 +131,24 @@ private fun runPlan(minutes: Int = 40) =
   )
 
 private fun runPlanJson() = Json.encodeToString(runPlan())
+
+private fun runSessionJson(id: String = "outdoor_run") =
+  Json.encodeToString(
+    WorkoutPlan(
+      "Easy Run",
+      "Cardio week.",
+      40,
+      listOf(
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.ForTime,
+          TimerSpec(null, 1_800, null, null, null, null),
+          listOf(Item(id, null, 1, null, null, 5_000, null, null, null, null)),
+          null,
+        ),
+      ),
+    ),
+  )
 
 private fun placeOf(
   name: String,
@@ -430,7 +449,7 @@ class GenerateWorkoutTest {
     assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
     assertEquals(plan(), env.saved.single().plan)
     assertEquals(checkin, env.saved.single().checkin)
-    assertEquals(5, env.saved.single().promptVersion)
+    assertEquals(6, env.saved.single().promptVersion)
     assertEquals(PromptVersion.CURRENT, env.saved.single().promptVersion)
     assertEquals(Instant.fromEpochMilliseconds(fixedClock.millis()), env.saved.single().at)
     assertEquals(Int.MAX_VALUE, env.workouts.recentLimit)
@@ -673,6 +692,52 @@ class GenerateWorkoutTest {
     assertEquals(AiFailureKind.InvalidAnswer, outcome.kind)
     assertTrue(outcome.errors.any { "run" in it }, "${outcome.errors}")
     assertEquals(3, env.client.calls.size)
+    assertTrue(env.saved.isEmpty())
+  }
+
+  @Test
+  fun `a generated one block run session is saved at a place with a running route`() = runTest {
+    val park =
+      placeOf(
+        "park",
+        PlaceType.Outdoors,
+        Equipment.RunningRoute to EquipmentStatus.Available,
+      )
+    val env =
+      Env(
+        exercises = listOf(exercise("outdoor_run", Equipment.RunningRoute)),
+        places = FakePlaces(listOf(park)),
+        answers = listOf(success(runSessionJson())),
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    assertTrue(env.saved.single().plan.isRunSession())
+    assertEquals(PromptVersion.CURRENT, env.saved.single().promptVersion)
+  }
+
+  @Test
+  fun `a generated run session at a place with no route and no treadmill is rejected`() = runTest {
+    val env =
+      Env(
+        exercises =
+          listOf(
+            exercise("squat"),
+            exercise("outdoor_run", Equipment.RunningRoute),
+            exercise("treadmill_run", Equipment.Treadmill),
+          ),
+        answers = List(3) { success(runSessionJson()) },
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertTrue(outcome is GenerationOutcome.Failed, "$outcome")
+    assertEquals(AiFailureKind.InvalidAnswer, outcome.kind)
+    assertTrue(
+      outcome.errors.any { "'outdoor_run' needs a running route at this place" in it },
+      "${outcome.errors}",
+    )
     assertTrue(env.saved.isEmpty())
   }
 

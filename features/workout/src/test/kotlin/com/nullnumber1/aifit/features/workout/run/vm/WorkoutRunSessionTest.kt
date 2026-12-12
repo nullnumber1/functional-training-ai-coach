@@ -153,6 +153,55 @@ internal class WorkoutRunSessionTest {
       }
     }
 
+  @Test
+  fun `a generated run session starts and logs like a manual one`() =
+    runTest(dispatcher) {
+      val manual = runRecord()
+      val generated =
+        manual.copy(
+          status = WorkoutStatus.Generated,
+          promptVersion = 6,
+          plan =
+            manual.plan.copy(
+              rationale = "Cardio week.",
+              blocks =
+                manual.plan.blocks.map { block ->
+                  block.copy(
+                    items = block.items.map { item -> item.copy(distanceM = 5_000) },
+                  )
+                },
+            ),
+        )
+      val workouts = FakeRunWorkouts(generated)
+      val timer = FakeTimer()
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+      assertEquals(1, workouts.startCalls)
+      assertEquals(WorkoutStatus.InProgress, workouts.flow.value?.status)
+
+      timer.emit(
+        RunVmFixtures.status(
+          0,
+          TimerPhase.Finished,
+          elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
+          finishReason = FinishReason.Manual,
+        ),
+      )
+      advanceUntilIdle()
+      val sheet = assertIs<RunSheet.RunEdit>(vm.sheet.value)
+      vm.onAdjustEvent(RunAdjustEvent.RunLogChanged(RunLogEvent.DistanceChanged("5.2")))
+      vm.onAdjustEvent(RunAdjustEvent.RunLogChanged(RunLogEvent.TimeChanged("27:40")))
+      vm.editSet(sheet.row, null, null)
+      advanceUntilIdle()
+
+      val saved = checkNotNull(workouts.flow.value)
+      assertTrue(saved.isRunSession())
+      assertEquals(5_200.0, workouts.setWrites.single().distanceM!!, 0.001)
+      assertEquals(1_660, workouts.setWrites.single().timeSec)
+      assertEquals("Run 5.2 km, 27:40", saved.runSessionCaption())
+      assertEquals(listOf(0), workouts.completedWrites)
+    }
+
   private fun runRecord() =
     WorkoutRecord(
       id = RunVmFixtures.ID,

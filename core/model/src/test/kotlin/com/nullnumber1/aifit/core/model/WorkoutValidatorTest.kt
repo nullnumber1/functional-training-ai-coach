@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class WorkoutValidatorTest {
 
@@ -51,6 +52,35 @@ class WorkoutValidatorTest {
       .validate(plan(*blocks, minutes = minutes), target)
 
   private val amrap10 = block(BlockFormat.Amrap, noTimer.copy(durationSec = 600))
+
+  private fun runValidator(available: Set<Equipment>) =
+    WorkoutValidator(
+      catalog +
+        ("outdoor_run" to listOf(listOf(Equipment.RunningRoute))) +
+        ("treadmill_run" to listOf(listOf(Equipment.Treadmill))),
+      available,
+    )
+
+  private fun runPlan(
+    id: String,
+    distanceM: Int? = 5_000,
+    timeSec: Int? = null,
+    timeCapSec: Int? = null,
+  ) =
+    WorkoutPlan(
+      "Easy Run",
+      "Cardio week.",
+      40,
+      listOf(
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.ForTime,
+          if (timeCapSec == null) noTimer else noTimer.copy(timeCapSec = timeCapSec),
+          listOf(Item(id, null, 1, null, timeSec, distanceM, null, null, null, null)),
+          null,
+        ),
+      ),
+    )
 
   @Test
   fun `valid plan has no problems`() {
@@ -386,5 +416,59 @@ class WorkoutValidatorTest {
     // 12 × (100 × 3 + 600) = 10800 s: a rough estimate, never a per-block rejection.
     assertEquals(10_800, estimatedSeconds(longSets))
     assertEquals(emptyList(), problems(longSets))
+  }
+
+  @Test
+  fun `a one block outdoor run is accepted at a place with a running route`() {
+    assertEquals(
+      emptyList(),
+      runValidator(setOf(Equipment.RunningRoute)).validate(runPlan("outdoor_run"), 40),
+    )
+  }
+
+  @Test
+  fun `a one block treadmill run is accepted at a place with a treadmill`() {
+    assertEquals(
+      emptyList(),
+      runValidator(setOf(Equipment.Treadmill)).validate(runPlan("treadmill_run"), 40),
+    )
+  }
+
+  @Test
+  fun `a run at a place with no route and no treadmill is rejected with the place reason`() {
+    val problems = runValidator(setOf(Equipment.Barbell)).validate(runPlan("outdoor_run"), 40)
+
+    assertTrue(
+      problems.any { "'outdoor_run' needs a running route at this place" in it },
+      "$problems",
+    )
+    assertTrue(
+      runValidator(setOf(Equipment.Barbell)).validate(runPlan("treadmill_run"), 40).any {
+        "'treadmill_run' needs a treadmill at this place" in it
+      },
+    )
+  }
+
+  @Test
+  fun `a run session needs a distance or a time`() {
+    val problems =
+      runValidator(setOf(Equipment.RunningRoute))
+        .validate(runPlan("outdoor_run", distanceM = null), 40)
+
+    assertTrue(problems.any { "run session needs distanceM or timeSec" in it }, "$problems")
+    assertEquals(
+      emptyList(),
+      runValidator(setOf(Equipment.RunningRoute))
+        .validate(runPlan("outdoor_run", distanceM = null, timeSec = 1_800), 40),
+    )
+  }
+
+  @Test
+  fun `a run session longer than the check in target is rejected`() {
+    val problems =
+      runValidator(setOf(Equipment.RunningRoute))
+        .validate(runPlan("outdoor_run", timeCapSec = 3_600), 40)
+
+    assertTrue(problems.any { "more than the target 40" in it }, "$problems")
   }
 }

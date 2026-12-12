@@ -1,5 +1,9 @@
 package com.nullnumber1.aifit.core.model
 
+import com.nullnumber1.aifit.core.model.history.isRunSession
+import com.nullnumber1.aifit.core.model.history.runSessionEquipment
+import java.util.Locale
+
 /**
  * Checks a parsed [WorkoutPlan] against the rules the JSON Schema cannot express (requirements
  * §5.2). An invalid plan is never shown; the problems are sent back to the model for a repair
@@ -52,6 +56,7 @@ class WorkoutValidator(
     if (plan.rationale.isBlank()) add("rationale is blank")
     if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
     addAll(validateStructure(plan))
+    if (plan.isRunSession()) addAll(runSessionProblems(plan))
     plan.blocks.forEachIndexed { b, block ->
       block.items.forEachIndexed { i, item ->
         addAll(itemProblems(block, item, "blocks[$b].items[$i]"))
@@ -127,7 +132,8 @@ class WorkoutValidator(
     when {
       item.exerciseId != null && item.newExercise != null ->
         listOf("$at: set either exerciseId or newExercise, not both")
-      item.exerciseId != null -> catalogProblems(item.exerciseId, at)
+      item.exerciseId != null ->
+        runPlaceProblem(item.exerciseId, at)?.let(::listOf) ?: catalogProblems(item.exerciseId, at)
       item.newExercise != null -> newExerciseProblems(item.newExercise, at)
       else -> listOf("$at: exerciseId or newExercise is required")
     }
@@ -154,6 +160,24 @@ class WorkoutValidator(
       if (it !in 0..limits.maxRestSeconds)
         add("$at: restSec $it is outside 0..${limits.maxRestSeconds}")
     }
+  }
+
+  /**
+   * A run the place cannot support is rejected with the same kind of place reason as an exercise
+   * whose equipment is unavailable. This also covers a run id filtered out of the catalog.
+   */
+  private fun runPlaceProblem(id: String, at: String): String? =
+    runSessionEquipment(id)
+      ?.takeIf { it !in available }
+      ?.let { "$at: '$id' needs a ${it.displayName().lowercase(Locale.ROOT)} at this place" }
+
+  /** The dose of a free run session is its prescribed distance or time (F18). */
+  private fun runSessionProblems(plan: WorkoutPlan): List<String> {
+    val item = plan.blocks.single().items.single()
+    val at = "blocks[0].items[0]"
+    return if (item.distanceM == null && item.timeSec == null)
+      listOf("$at: run session needs distanceM or timeSec")
+    else emptyList()
   }
 
   private fun catalogProblems(id: String, at: String): List<String> {

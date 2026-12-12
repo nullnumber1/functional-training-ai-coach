@@ -587,7 +587,7 @@ class ReworkWorkoutTest {
       )
     assertEquals(2, messages.size)
     assertEquals(ChatRole.SYSTEM, messages[0].role)
-    assertEquals(SystemPrompts.generation(5), messages[0].content)
+    assertEquals(SystemPrompts.generation(6), messages[0].content)
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages[0].content)
     assertEquals(ChatRole.USER, messages[1].role)
     val user = messages[1].content
@@ -765,8 +765,8 @@ class ReworkWorkoutTest {
   @Test
   fun `rework system message uses the current prompt version`() {
     val messages = ReworkMessages.build(reworkContext, stored(), emptySet(), "feedback", TODAY)
-    assertEquals(5, PromptVersion.CURRENT)
-    assertEquals(SystemPrompts.generation(5), messages.first().content)
+    assertEquals(6, PromptVersion.CURRENT)
+    assertEquals(SystemPrompts.generation(6), messages.first().content)
   }
 
   @Test
