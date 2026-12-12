@@ -15,7 +15,8 @@
     <item quantity="other">Около %1$d раз</item>
   </plurals>
 
-  <string name="onboarding_places_empty">Для продолжения нужно хотя бы одно место</string>
+  <string name="onboarding_places_empty_title">Добавить первое место</string>
+  <string name="onboarding_places_empty_body">Тренироваться дома, в зале или на улице</string>
   <string name="onboarding_place_add">Добавить место</string>
   <string name="onboarding_picker_title">Оборудование</string>
 

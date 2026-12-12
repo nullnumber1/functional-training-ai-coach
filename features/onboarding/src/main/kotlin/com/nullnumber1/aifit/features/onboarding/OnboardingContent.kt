@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -54,6 +56,7 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -61,6 +64,7 @@ import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
+import com.nullnumber1.aifit.core.ui.place.label
 import com.nullnumber1.aifit.core.ui.place.matches
 import com.nullnumber1.aifit.core.ui.place.placeSuggestions
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -75,6 +79,9 @@ fun OnboardingContent(
   modifier: Modifier = Modifier,
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState? = null,
+  /** Resolved pool from storage; built-ins use UI labels and custom items carry their names. */
+  pool: List<EquipmentItemUi> = emptyList(),
+  onAddCustom: (String, String) -> Unit = { _, _ -> },
 ) {
   TonalBackground(modifier.fillMaxSize()) {
     val topInsets =
@@ -84,13 +91,20 @@ fun OnboardingContent(
     // The picker is ephemeral UI state: it never reaches the form or storage.
     var pickerPlaceId by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
-      when (state.step) {
-        OnboardingStep.About ->
+      when {
+        state.step == OnboardingStep.About ->
           AboutStep(
             state.seed,
             onEvent,
             onDictate,
             dictationButton,
+            Modifier.weight(1f).fillMaxWidth().then(topInsets).padding(AppTheme.spacing.l),
+          )
+        // DESIGN.md: the empty step is not inside the step's verticalScroll, so its own content
+        // can center and the button stays at the bottom of the available area.
+        state.step == OnboardingStep.Places && state.places.isEmpty() ->
+          PlacesEmptyStep(
+            onEvent,
             Modifier.weight(1f).fillMaxWidth().then(topInsets).padding(AppTheme.spacing.l),
           )
         else ->
@@ -104,7 +118,8 @@ fun OnboardingContent(
           ) {
             when (state.step) {
               OnboardingStep.Frequency -> FrequencyStep(state.frequency, onEvent)
-              OnboardingStep.Places -> PlacesStep(state.places, onEvent) { pickerPlaceId = it }
+              OnboardingStep.Places ->
+                PlacesStep(state.places, onEvent, pool, onAddCustom) { pickerPlaceId = it }
               OnboardingStep.Coach -> CoachStep(state, onEvent, onCheckConnection)
               OnboardingStep.About -> Unit
             }
@@ -125,7 +140,9 @@ fun OnboardingContent(
     if (pickerPlace != null) {
       EquipmentPickerSheet(
         place = pickerPlace,
+        pool = pool,
         onEvent = onEvent,
+        onAddCustom = onAddCustom,
         onDismiss = { pickerPlaceId = null },
       )
     }
@@ -172,20 +189,53 @@ private fun FrequencyStep(frequency: Int?, onEvent: (OnboardingEvent) -> Unit) {
 private fun PlacesStep(
   places: List<PlaceDraft>,
   onEvent: (OnboardingEvent) -> Unit,
+  pool: List<EquipmentItemUi>,
+  onAddCustom: (String, String) -> Unit,
   onPick: (String) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l)) {
-    if (places.isEmpty()) {
-      Text(
-        stringResource(R.string.onboarding_places_empty),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-    places.forEach { place -> PlaceCard(place, onEvent, onPick) }
+    places.forEach { place -> PlaceCard(place, onEvent, onPick, pool) }
     Button(
       onClick = { onEvent(OnboardingEvent.AddPlace) },
       modifier = Modifier.fillMaxWidth().testTag(OnboardingPlacesTags.ADD_PLACE),
+    ) {
+      Icon(Icons.Default.Add, contentDescription = null)
+      Text(stringResource(R.string.onboarding_place_add))
+    }
+  }
+}
+
+/** DESIGN.md empty state: an anchored, centered message and a full-width action at the bottom. */
+@Composable
+private fun ColumnScope.PlacesEmptyStep(
+  onEvent: (OnboardingEvent) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l)) {
+    Column(
+      Modifier.weight(1f).fillMaxWidth(),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      ShapedIcon(Icons.Default.LocationOn, size = AppTheme.sizes.emptyStateIcon)
+      Text(
+        stringResource(R.string.onboarding_places_empty_title),
+        style = MaterialTheme.typography.displaySmall,
+        textAlign = TextAlign.Center,
+      )
+      Text(
+        stringResource(R.string.onboarding_places_empty_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
+    }
+    Button(
+      onClick = { onEvent(OnboardingEvent.AddPlace) },
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction)
+          .testTag(OnboardingPlacesTags.ADD_PLACE),
     ) {
       Icon(Icons.Default.Add, contentDescription = null)
       Text(stringResource(R.string.onboarding_place_add))
@@ -199,10 +249,11 @@ private fun ColumnScope.PlaceCard(
   place: PlaceDraft,
   onEvent: (OnboardingEvent) -> Unit,
   onPick: (String) -> Unit,
+  pool: List<EquipmentItemUi>,
 ) {
   PlaceEditorBody(
     draft = place,
-    pool = emptyList(),
+    pool = pool,
     onName = { onEvent(OnboardingEvent.PlaceName(place.id, it)) },
     onNameDone = {},
     onType = { onEvent(OnboardingEvent.PlaceTypeChanged(place.id, it)) },
@@ -222,7 +273,9 @@ private fun ColumnScope.PlaceCard(
 @Composable
 private fun EquipmentPickerSheet(
   place: PlaceDraft,
+  pool: List<EquipmentItemUi>,
   onEvent: (OnboardingEvent) -> Unit,
+  onAddCustom: (String, String) -> Unit,
   onDismiss: () -> Unit,
 ) {
   ModalBottomSheet(
@@ -234,13 +287,10 @@ private fun EquipmentPickerSheet(
       ),
   ) {
     var query by remember { mutableStateOf("") }
-    val pool =
-      Equipment.entries
-        .filter { it != Equipment.Bodyweight }
-        .map { item ->
-          EquipmentItemUi(EquipmentRef.BuiltIn(item)) to stringResource(item.labelRes())
-        }
-        .filter { (item, label) -> item.matches(query, label) }
+    // Search uses the displayed names, so a returning custom item is found by the name it was
+    // given; already selected items stay in the results and are rendered as added.
+    val labels = poolLabels(pool)
+    val results = pool.filter { item -> item.matches(query, labels.getValue(item.ref)) }
     Column(
       Modifier.fillMaxWidth()
         .imePadding()
@@ -255,16 +305,28 @@ private fun EquipmentPickerSheet(
       EquipmentPickerBody(
         query = query,
         suggestions = placeSuggestions(place.type),
-        results = pool.map { (item, _) -> item },
+        results = results,
         selected = place.inventory.keys,
         onQuery = { query = it },
         onPick = { onEvent(OnboardingEvent.PlaceEquipmentAdded(place.id, it)) },
-        onAddCustom = {},
+        onAddCustom = {
+          onAddCustom(place.id, query)
+          query = ""
+        },
         onDone = onDismiss,
-        showCustom = false,
       )
     }
   }
+}
+
+/** Localized display names of the pool, resolved once so search can use the same labels. */
+@Composable
+private fun poolLabels(pool: List<EquipmentItemUi>): Map<EquipmentRef, String> {
+  val labels = mutableMapOf<EquipmentRef, String>()
+  for (item in pool) {
+    labels[item.ref] = item.label()
+  }
+  return labels
 }
 
 @Composable
@@ -451,6 +513,16 @@ private fun OnboardingCoachPreview() {
         ),
     )
   AppTheme { Surface { OnboardingContent(state, {}, {}, {}) } }
+}
+
+@Preview(name = "Onboarding, places empty")
+@Composable
+private fun OnboardingPlacesEmptyPreview() {
+  AppTheme {
+    Surface {
+      OnboardingContent(OnboardingUiState(step = OnboardingStep.Places), {}, {}, {})
+    }
+  }
 }
 
 @Preview(name = "Onboarding, places")

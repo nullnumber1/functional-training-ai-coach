@@ -156,6 +156,8 @@ fun OnboardingRoute(
             }
           },
           dictationButton = state.dictationButton,
+          pool = state.pool,
+          onAddCustom = viewModel::addCustomEquipment,
           modifier =
             Modifier.weight(1f)
               .fillMaxWidth()
