@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- MapLibre declares fine location; the place editor asks for coarse access only. -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <!--
+      Removal marker, not a request: MapLibre's manifest asks for fine location, while the
+      place editor only uses coarse access. The permission test guards the merged result.
+    -->
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        tools:ignore="CoarseFineLocation"
+        tools:node="remove" />
 </manifest>

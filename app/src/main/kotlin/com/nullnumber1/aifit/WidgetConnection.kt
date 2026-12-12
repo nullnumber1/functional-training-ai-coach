@@ -2,7 +2,6 @@ package com.nullnumber1.aifit
 
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import com.nullnumber1.aifit.core.data.workout.WorkoutQueries
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.navigation.Destination
@@ -19,8 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-
-private const val TAG = "WidgetConnection"
+import timber.log.Timber
 
 /** Pushes fresh state to every pinned next-workout widget instance. */
 internal fun interface WidgetUpdater {
@@ -71,7 +69,7 @@ internal fun observeWorkoutsForWidget(
     runCatching { updater.updateAll() }
       .onFailure { error ->
         if (error is CancellationException) throw error
-        Log.w(TAG, "Widget update failed", error)
+        Timber.w(error, "Widget update failed")
       }
   }
 }

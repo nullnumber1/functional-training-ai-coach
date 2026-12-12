@@ -64,6 +64,7 @@ dependencies {
   implementation(projects.features.settings)
   implementation(projects.widget)
   implementation(libs.metro.runtime)
+  implementation(libs.timber)
   implementation(libs.lifecycle.viewmodel.navigation3)
   implementation(libs.androidx.profileinstaller)
   baselineProfile(projects.baselineprofile)

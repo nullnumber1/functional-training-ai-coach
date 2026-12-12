@@ -3,11 +3,11 @@ package com.nullnumber1.aifit
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 /**
  * Refreshes the next-workout widget on `ACTION_DATE_CHANGED`, `ACTION_TIME_CHANGED` (`TIME_SET`)
@@ -42,13 +42,11 @@ class WidgetDateChangeReceiver : BroadcastReceiver() {
         runCatching { updater.updateAll() }
           .onFailure { error ->
             if (error is CancellationException) throw error
-            Log.w(TAG, "Widget date-change update failed", error)
+            Timber.w(error, "Widget date-change update failed")
           }
       } finally {
         pendingResult?.finish()
       }
     }
-
-    private const val TAG = "WidgetDateChangeReceiver"
   }
 }

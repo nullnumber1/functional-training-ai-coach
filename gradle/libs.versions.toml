@@ -67,6 +67,7 @@ ktor-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json", 
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 materialKolor = "com.materialkolor:material-kolor:5.0.1"
 maplibre-android-sdk = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
+timber = "com.jakewharton.timber:timber:5.0.1"
 
 # compose
 compose-bom = "androidx.compose:compose-bom:2026.12.00"
