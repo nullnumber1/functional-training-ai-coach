@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiError
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
@@ -53,6 +54,7 @@ import com.nullnumber1.aifit.features.settings.sheet.setting
 import com.nullnumber1.aifit.features.settings.toAppLocaleUi
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.toJavaInstant
@@ -125,6 +127,9 @@ sealed interface SettingsVmUiState {
     val placeExists: Boolean = false,
     /** Localized names of built-in items, supplied by the host for pool search. */
     val equipmentLabels: Map<EquipmentRef, String> = emptyMap(),
+    /** Search state of the place editor's location field. */
+    val locationSearch: LocationSearchUi = LocationSearchUi.Idle,
+    val locationQuery: String = "",
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -170,6 +175,8 @@ class SettingsViewModel(
   private val places: PlaceRepository,
   private val pool: EquipmentPoolRepository,
   private val carried: CarriedEquipmentRepository,
+  /** The host injects the app-scoped client; tests pass a fake, never a real service. */
+  private val geocoder: GeocodingClient? = null,
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
@@ -192,6 +199,12 @@ class SettingsViewModel(
       write = { block -> write(block) },
       closeSheet = { closeSheet() },
       showSheet = { sheet -> local.update { it.copy(sheet = sheet) } },
+      geocoder = geocoder ?: UnavailableGeocoder,
+      scope = viewModelScope,
+      language = {
+        val resolved = appLocales.resolvedLocales.value.firstOrNull() ?: Locale.getDefault()
+        if (resolved.language.lowercase(Locale.ROOT) == "ru") "ru" else "en"
+      },
     )
 
   private fun currentContent(): SettingsUiState =
@@ -295,6 +308,12 @@ class SettingsViewModel(
             ready.copy(equipmentLabels = labels).withQuery(ready.query)
           }
           .combine(placesController.query) { ready, value -> ready.withQuery(value) }
+          .combine(placesController.locationQuery) { ready, value ->
+            ready.copy(locationQuery = value)
+          }
+          .combine(placesController.locationSearch) { ready, value ->
+            ready.copy(locationSearch = value)
+          }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
             if (failure is CancellationException) throw failure

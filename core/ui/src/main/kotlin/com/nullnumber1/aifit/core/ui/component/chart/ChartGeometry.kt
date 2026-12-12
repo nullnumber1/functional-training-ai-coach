@@ -40,15 +40,23 @@ internal fun fitsBothCaptions(
 
 /**
  * Bar heights normalized so the largest value fills [height]. Non-positive values have no bar; if
- * all values are zero, every height is zero. Every value must be finite.
+ * all values are zero, every height is zero. A positive bar is at least [minHeight] tall, so a
+ * small value next to a much larger one stays visible. Every value must be finite.
  */
-fun barHeights(values: List<Float>, height: Float): List<Float> {
+fun barHeights(values: List<Float>, height: Float, minHeight: Float = 0f): List<Float> {
   require(values.all { it.isFinite() }) { "Chart values must be finite" }
+  val floor = minHeight.coerceAtLeast(0f)
   return when {
     values.isEmpty() -> emptyList()
     else -> {
       val max = values.max()
-      if (max <= 0f) values.map { 0f } else values.map { (it / max).coerceIn(0f, 1f) * height }
+      if (max <= 0f) {
+        values.map { 0f }
+      } else {
+        values.map { value ->
+          if (value <= 0f) 0f else maxOf((value / max).coerceIn(0f, 1f) * height, floor)
+        }
+      }
     }
   }
 }

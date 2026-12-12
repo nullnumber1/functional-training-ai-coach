@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.progress
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,10 +15,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
+import com.nullnumber1.aifit.core.ui.component.chart.barHeights
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
@@ -102,6 +105,42 @@ class ProgressScreenSemanticsTest {
     compose
       .onNodeWithContentDescription(label(R.string.progress_running_pace), substring = true)
       .assertDoesNotExist()
+  }
+
+  @Test
+  fun `a short run week keeps a visible bar and speaks its distance`() {
+    val shortWeek = ChartPoint("Dec 7", 0.4f)
+    val state =
+      runningProgress.copy(
+        running =
+          RunningProgressUi(
+            distanceByWeek =
+              List(ATTENDANCE_WEEKS - 2) { ChartPoint("${it + 1}", 0f) } +
+                ChartPoint("Nov 30", 12.4f) +
+                shortWeek,
+            pace = emptyList(),
+          ),
+      )
+    lateinit var density: Density
+    compose.setContent {
+      AppTheme {
+        density = LocalDensity.current
+        ProgressScreen(state, {}, {})
+      }
+    }
+
+    val spoken =
+      chart(label(R.string.progress_running_distance))
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.ContentDescription]
+        .single()
+    assertTrue(spoken.contains("0.4 km"))
+
+    val minBarHeight = with(density) { AppTheme.sizes.chartBarMin.toPx() }
+    val heights = barHeights(state.running!!.distanceByWeek.map { it.value }, 100f, minBarHeight)
+
+    assertEquals(minBarHeight, heights.last(), 0.01f)
+    assertTrue(heights.last() > 0f)
   }
 
   @Test

@@ -43,7 +43,15 @@
   <string name="settings_place_type_outdoor_park">Парк</string>
   <string name="settings_weather_matters">Учитывать погоду</string>
   <string name="settings_place_location">Местоположение</string>
-  <string name="settings_place_location_later">Местоположение можно изменить на отдельном экране</string>
+  <string name="settings_location_use_current">Использовать текущее местоположение</string>
+  <string name="settings_location_search">Поиск города или адреса</string>
+  <string name="settings_location_set">Местоположение задано</string>
+  <string name="settings_location_clear">Очистить местоположение</string>
+  <string name="settings_location_not_found">Ничего не найдено</string>
+  <string name="settings_location_error">Поиск не удался. Повторить ещё раз</string>
+  <string name="settings_location_denied">Доступ к местоположению выключен. Сохранённое местоположение остаётся без изменений</string>
+  <string name="settings_location_unavailable">Текущее местоположение недоступно. Сохранённое местоположение остаётся без изменений</string>
+  <string name="settings_location_retry">Повторить поиск</string>
   <string name="settings_inventory">Оборудование места</string>
   <string name="settings_add_equipment">Добавить оборудование</string>
   <string name="settings_remove_equipment">Удалить %1$s</string>

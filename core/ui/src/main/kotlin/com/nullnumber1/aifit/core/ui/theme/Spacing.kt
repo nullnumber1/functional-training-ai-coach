@@ -38,4 +38,6 @@ data class Sizes(
   val loadingDot: Dp = 5.dp,
   /** Swatch next to a legend label. */
   val legendSwatch: Dp = 8.dp,
+  /** Smallest drawn bar, so a week with a short run still has a visible bar. */
+  val chartBarMin: Dp = 8.dp,
 )

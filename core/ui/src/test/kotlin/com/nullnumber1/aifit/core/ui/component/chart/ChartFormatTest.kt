@@ -23,6 +23,14 @@ class ChartFormatTest {
   }
 
   @Test
+  fun `raw bar caption keeps the decimal when the caller asks for it`() {
+    val kmLabel: (Float) -> String = { "${formatChartValue(it)} km" }
+
+    assertEquals("12.4 km", formatBarValue(12.4f, kmLabel, { it }))
+    assertEquals("0.4 km", formatBarValue(0.4f, kmLabel, { it }))
+  }
+
+  @Test
   fun `spoken description pairs every value with its caption and unit`() {
     val kgLabel: (Float) -> String = { "${formatChartValue(it)} kg" }
 
