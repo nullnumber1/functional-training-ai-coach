@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -128,6 +129,22 @@ class TechniqueSheetTest {
 
     compose.onNodeWithText("Squat down.").assertIsDisplayed()
     compose.onAllNodesWithText("Source").assertCountEquals(0)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `Russian sheet keeps the edit gap with long steps`() {
+    setRussianSheet()
+    compose.onNodeWithText("Изменить").performScrollTo()
+    compose.onRoot().captureRoboImage("src/test/screenshots/technique_ru_light.png")
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `Russian sheet keeps the edit gap with long steps at double font size`() {
+    setRussianSheet()
+    compose.onNodeWithText("Изменить").performScrollTo()
+    compose.onRoot().captureRoboImage("src/test/screenshots/technique_ru_large_font_light.png")
   }
 
   @Test
@@ -250,6 +267,25 @@ class TechniqueSheetTest {
     WithImage,
     WithNote,
     Empty,
+  }
+
+  private fun setRussianSheet() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface {
+          TechniqueSheetContent(
+            "Растяжка сгибателей бедра стоя на одном колене",
+            emptyList(),
+            listOf(
+              "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута",
+              "Перенесите вес на переднюю ногу и мягко потяните бедро назад, не разворачивая таз",
+            ),
+            doseText = "3 подхода",
+            onEdit = {},
+          )
+        }
+      }
+    }
   }
 
   private fun setSheet(

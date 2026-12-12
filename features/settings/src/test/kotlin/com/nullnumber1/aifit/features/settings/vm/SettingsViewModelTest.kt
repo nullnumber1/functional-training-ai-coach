@@ -734,6 +734,9 @@ class SettingsViewModelTest {
       appScope = appScope,
       speechDownloads = downloads,
       appLocales = appLocales,
+      places = FakePlaces(),
+      pool = FakePool(),
+      carried = FakeCarried(),
     )
 }
 

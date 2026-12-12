@@ -46,6 +46,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
@@ -97,6 +100,9 @@ fun SettingsContent(
   onImportConfirm: () -> Unit = {},
   onImportDismiss: () -> Unit = {},
   onLanguage: (AppLocaleUi) -> Unit = {},
+  onAddPlace: () -> Unit = {},
+  onOpenPlace: (String) -> Unit = {},
+  onOpenCarried: () -> Unit = {},
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
   val locale = LocalConfiguration.current.locales[0]
@@ -227,12 +233,13 @@ fun SettingsContent(
             )
           }
         }
-        IslandGroup(
-          title = stringResource(R.string.settings_gym),
+        PlacesSection(
+          state = state,
+          onAddPlace = onAddPlace,
+          onOpenPlace = onOpenPlace,
+          onOpenCarried = onOpenCarried,
           modifier = Modifier.entrance(2),
-        ) {
-          row("equipment") { EquipmentRow(state.equipmentSummary, onEditEquipment) }
-        }
+        )
         IslandGroup(
           title = stringResource(R.string.settings_appearance),
           modifier = Modifier.entrance(3),
@@ -506,60 +513,71 @@ private fun SpeechStateText(text: String) {
   )
 }
 
-/** The gym row switches between separate badges and a single fallback label. */
+/** Places, their available-item counts and the carried set (F2, F17). */
 @Composable
-private fun EquipmentRow(summary: EquipmentSummary, onClick: () -> Unit) {
-  val hasAny = summary.available > 0 || summary.missing > 0 || summary.unverified > 0
-  IslandRow(
-    headline = stringResource(R.string.settings_equipment),
-    leading = Icons.Default.Build,
-    supporting = if (hasAny) null else stringResource(R.string.settings_equipment_not_set_up),
-    supportingContent =
-      if (hasAny) {
-        { EquipmentBadges(summary) }
-      } else null,
-    onClick = onClick,
-  )
-}
-
-/** Equipment counts as separate badges; a zero count is not worth a badge. */
-@Composable
-private fun EquipmentBadges(summary: EquipmentSummary) {
-  FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-  ) {
-    if (summary.available > 0) {
-      StatusBadge(
-        label =
-          pluralStringResource(
-            R.plurals.settings_equipment_available,
-            summary.available,
-            summary.available,
-          ),
-        tone = BadgeTone.Primary,
+private fun PlacesSection(
+  state: SettingsUiState,
+  onAddPlace: () -> Unit,
+  onOpenPlace: (String) -> Unit,
+  onOpenCarried: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  IslandGroup(title = stringResource(R.string.settings_places), modifier = modifier) {
+    state.places.forEach { place ->
+      row("place-${place.id}") {
+        val available = place.inventory.values.count { it == EquipmentStatus.Available }
+        IslandRow(
+          headline =
+            if (place.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
+            else place.name,
+          leading = Icons.Default.Place,
+          supporting = stringResource(place.type.labelRes()),
+          trailing = {
+            StatusBadge(
+              label =
+                pluralStringResource(
+                  R.plurals.settings_equipment_available,
+                  available,
+                  available,
+                ),
+              tone = BadgeTone.Primary,
+            )
+          },
+          modifier = Modifier.testTag(SettingsTags.placeRow(place.id)),
+          onClick = { onOpenPlace(place.id) },
+        )
+      }
+    }
+    row("add-place") {
+      IslandRow(
+        headline = stringResource(R.string.settings_add_place),
+        leading = Icons.Default.Add,
+        modifier = Modifier.testTag(SettingsTags.ADD_PLACE),
+        onClick = onAddPlace,
       )
     }
-    if (summary.missing > 0) {
-      StatusBadge(
-        label =
-          pluralStringResource(
-            R.plurals.settings_equipment_missing,
-            summary.missing,
-            summary.missing,
-          ),
-        tone = BadgeTone.Neutral,
-      )
-    }
-    if (summary.unverified > 0) {
-      StatusBadge(
-        label =
-          pluralStringResource(
-            R.plurals.settings_equipment_unverified,
-            summary.unverified,
-            summary.unverified,
-          ),
-        tone = BadgeTone.Tertiary,
+    row("carried") {
+      IslandRow(
+        headline = stringResource(R.string.settings_carried_equipment),
+        leading = Icons.Default.Build,
+        supporting =
+          if (state.carriedCount == 0) stringResource(R.string.settings_carried_not_set) else null,
+        trailing =
+          if (state.carriedCount > 0) {
+            {
+              StatusBadge(
+                label =
+                  pluralStringResource(
+                    R.plurals.settings_place_items,
+                    state.carriedCount,
+                    state.carriedCount,
+                  ),
+                tone = BadgeTone.Tertiary,
+              )
+            }
+          } else null,
+        modifier = Modifier.testTag(SettingsTags.CARRIED),
+        onClick = onOpenCarried,
       )
     }
   }
@@ -609,7 +627,19 @@ internal object SettingsTags {
   const val SPEECH_DOWNLOAD = "settings-speech-download"
   const val SPEECH_DELETE = "settings-speech-delete"
   const val SPEECH_DELETE_CONFIRM = "settings-speech-delete-confirm"
+  const val ADD_PLACE = "settings-add-place"
+  const val CARRIED = "settings-carried-equipment"
+
+  fun placeRow(id: String): String = "settings-place:$id"
 }
+
+private fun PlaceType.labelRes() =
+  when (this) {
+    PlaceType.Gym -> R.string.settings_place_type_gym
+    PlaceType.Home -> R.string.settings_place_type_home
+    PlaceType.Outdoors -> R.string.settings_place_type_outdoors
+    PlaceType.OutdoorPark -> R.string.settings_place_type_outdoor_park
+  }
 
 private fun ConnectionFailureUi.labelRes(): Int =
   when (this) {
@@ -712,6 +742,9 @@ internal fun NoOpSettingsContent(
   onImportConfirm: () -> Unit = {},
   onImportDismiss: () -> Unit = {},
   onLanguage: (AppLocaleUi) -> Unit = {},
+  onAddPlace: () -> Unit = {},
+  onOpenPlace: (String) -> Unit = {},
+  onOpenCarried: () -> Unit = {},
 ) {
   SettingsContent(
     state,
@@ -741,6 +774,9 @@ internal fun NoOpSettingsContent(
     onImportConfirm,
     onImportDismiss,
     onLanguage,
+    onAddPlace,
+    onOpenPlace,
+    onOpenCarried,
   )
 }
 
