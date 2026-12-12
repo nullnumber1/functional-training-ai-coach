@@ -24,15 +24,23 @@ class PlaceDeleteDialogScreenshotTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
-  fun russianLight() = capture(ThemeMode.Light, "place_delete_dialog_ru_light")
+  fun russianLight() = captureRussian("place_delete_dialog_ru_light")
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun russianLargeFontLight() = capture(ThemeMode.Light, "place_delete_dialog_ru_large_font_light")
+  fun russianLargeFontLight() = captureRussian("place_delete_dialog_ru_large_font_light")
 
-  private fun capture(mode: ThemeMode, name: String) {
+  private fun captureRussian(name: String) {
+    capture(
+      ThemeMode.Light,
+      name,
+      "Спортивный зал с зоной функциональной подготовки и тренажерами",
+    )
+  }
+
+  private fun capture(mode: ThemeMode, name: String, place: String = "Gym") {
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { PlaceDeleteDialog("Gym", {}, {}) }
+      AppTheme(ThemeSettings(mode = mode)) { PlaceDeleteDialog(place, {}, {}) }
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
