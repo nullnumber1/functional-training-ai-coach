@@ -116,6 +116,21 @@ class RollingNumbersTest {
   }
 
   @Test
+  fun `table dose chips are announced once by their spoken phrase`() {
+    useScale(0f)
+    compose.setContent {
+      AppTheme { SetLogTable(listOf(loggedRow(8)), onTap = {}, onLongPress = {}) }
+    }
+    compose.waitForIdle()
+
+    // The merged tree is what TalkBack reads: number and unit children must not be repeated.
+    compose.onAllNodesWithContentDescription("8 reps").assertCountEquals(1)
+    compose.onAllNodesWithText("8").assertCountEquals(0)
+    compose.onAllNodesWithText(" reps").assertCountEquals(0)
+    compose.onAllNodesWithText("5 reps").assertCountEquals(0)
+  }
+
+  @Test
   fun `zero animator scale shows the new logged dose at once`() {
     useScale(0f)
     var row by mutableStateOf(loggedRow(8))

@@ -12,9 +12,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -165,11 +167,22 @@ class WorkoutLogEditAuditGapsTest {
     cells.forEach { assertSameCenter(cells[0], it, true, "row") }
     val dose = if (russian()) "5 повторений" else "5 reps"
     val unit = if (russian()) " повторений" else " reps"
+    // The logged chip in the fact column, not the planned one: only it can reach the done column.
     val chip =
-      compose.onAllNodesWithContentDescription(dose, useUnmergedTree = true)[0].fetchSemanticsNode()
+      compose
+        .onAllNodes(
+          hasContentDescription(dose) and hasAnyAncestor(hasTestTag("set_log_cell_2")),
+          useUnmergedTree = true,
+        )[0]
+        .fetchSemanticsNode()
     assertTrue(
-      chip.boundsInRoot.right <= cells[2].boundsInRoot.right - px(AppTheme.spacing.xs) + 1f,
-      "$dose touches the fact column: ${chip.boundsInRoot}, ${cells[2].boundsInRoot}",
+      chip.boundsInRoot.left >= cells[2].boundsInRoot.left - 1f &&
+        chip.boundsInRoot.right <= cells[2].boundsInRoot.right + 1f,
+      "$dose leaves the fact column: ${chip.boundsInRoot}, ${cells[2].boundsInRoot}",
+    )
+    assertTrue(
+      chip.boundsInRoot.right <= cells[3].boundsInRoot.left - px(AppTheme.spacing.xs) + 1f,
+      "$dose touches the done column: ${chip.boundsInRoot}, ${cells[3].boundsInRoot}",
     )
     val unitLayout = mutableListOf<TextLayoutResult>()
     val unitNode = compose.onAllNodesWithText(unit, useUnmergedTree = true)[0].fetchSemanticsNode()

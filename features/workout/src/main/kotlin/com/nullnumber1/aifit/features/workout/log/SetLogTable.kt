@@ -23,8 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -285,7 +285,8 @@ private fun TableDoseChip(part: DosePart, logged: Boolean) {
     color = if (logged) colors.primary else colors.surfaceContainerHighest,
     contentColor = if (logged) colors.onPrimary else colors.onSurface,
     shape = MaterialTheme.shapes.small,
-    modifier = Modifier.semantics { contentDescription = spoken },
+    // One spoken phrase: the number and unit children must not be announced again.
+    modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
   ) {
     val padding = Modifier.padding(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs)
     if (!logged) {
