@@ -34,6 +34,12 @@ class WeatherSummaryRendererTest {
   }
 
   @Test
+  fun `gusts without wind speed keep the unit`() {
+    val line = WeatherSummaryRenderer.render(WeatherForecast(28.0, windGusts = 11.2), target, zone)
+    assertEquals("Weather at 10:00: 28 °C, gusts 11 m/s", line)
+  }
+
+  @Test
   fun `negative values use an ascii minus`() {
     val line = WeatherSummaryRenderer.render(WeatherForecast(-3.7), target, zone)
     assertEquals("Weather at 10:00: -4 °C", line)
