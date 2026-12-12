@@ -71,6 +71,14 @@ class TimerNotificationFactory(private val context: Context) {
       status.paused -> builder.setContentText(context.getString(R.string.timer_notification_paused))
       status.state.phase == TimerPhase.Finished ->
         builder.setContentText(context.getString(R.string.timer_notification_hint))
+      status.state.phaseRemaining.isInfinite() ->
+        builder
+          .setContentText(context.getString(R.string.timer_notification_hint))
+          .setUsesChronometer(true)
+          .setChronometerCountDown(false)
+          // Count up from the work already done, so rebuilding after a pause keeps the elapsed
+          // time.
+          .setWhen(System.currentTimeMillis() - status.state.phaseElapsed.inWholeMilliseconds)
       else ->
         builder
           .setContentText(context.getString(R.string.timer_notification_hint))

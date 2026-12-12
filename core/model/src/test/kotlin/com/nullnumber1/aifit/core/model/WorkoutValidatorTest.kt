@@ -100,15 +100,12 @@ class WorkoutValidatorTest {
   }
 
   @Test
-  fun `format specific timer fields are required`() {
+  fun `format specific timer fields are required except the optional for_time cap`() {
     assertEquals(
       listOf("blocks[0]: Emom needs timer.intervalSec", "blocks[0]: Emom needs timer.rounds"),
       problems(block(BlockFormat.Emom)),
     )
-    assertEquals(
-      listOf("blocks[0]: ForTime needs timer.timeCapSec"),
-      problems(block(BlockFormat.ForTime)),
-    )
+    assertEquals(emptyList(), problems(block(BlockFormat.ForTime)))
     assertEquals(
       listOf(
         "blocks[0]: Tabata needs timer.workSec",

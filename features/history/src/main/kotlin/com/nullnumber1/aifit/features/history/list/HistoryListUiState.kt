@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.list
 
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
@@ -16,6 +17,8 @@ data class HistoryRowUi(
   val status: WorkoutStatus,
   /** Resolved place label; null when the record has no place known to the catalog. */
   val place: PlaceLabel? = null,
+  /** Logged distance and time of a run session, shown as its own caption (F18). */
+  val runLog: SetLog? = null,
 )
 
 /** States of the history list. [Content] rows are ordered newest first. */

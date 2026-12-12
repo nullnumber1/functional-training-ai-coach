@@ -16,6 +16,8 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
+import com.nullnumber1.aifit.core.model.history.runSessionLog
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.timer.FinishReason
@@ -547,6 +549,15 @@ class WorkoutRunViewModel(
               navigation.send(RunEvent.OpenSummary(workoutId))
               return@launch
             }
+        // A run session cannot be completed without its manual distance and time: a dismissed
+        // entry sheet must come back when the owner tries to finish again (F18).
+        if (record.isRunSession() && record.runSessionLog() == null) {
+          val elapsed =
+            RunMapping.relevant(timer.status.value, workoutId, block)?.state?.totalElapsed
+              ?: Duration.ZERO
+          offerRunLog(block, elapsedWorkSeconds(elapsed))
+          return@launch
+        }
         if (!write { workouts.markBlockCompleted(workoutId, block) }) return@launch
         timer.stop()
         mutableSheet.value = null
@@ -611,6 +622,12 @@ class WorkoutRunViewModel(
       }
     val alreadyOffered = savedState.get<Int>(KEY_METCON_OFFERED) == block || sheet != null
     if (finished == null || target == null || alreadyOffered) return
+    if (record.isRunSession()) {
+      // A free run has no prescribed distance or time: ask for the manual fact instead of a metcon
+      // result, and finish the session once it is saved (F18).
+      offerRunLog(block, elapsedWorkSeconds(finished.state.totalElapsed))
+      return
+    }
     val (planBlock, mode) = target
     // A for_time result has no rounds to count, so prefill the work time the timer measured:
     // totalElapsed minus the start countdown. A run that reached its cap prefills the planned cap;
@@ -639,6 +656,35 @@ class WorkoutRunViewModel(
           timeSec = timeSec,
           cappedOut = finished.state.finishReason == FinishReason.TimeCap,
         ),
+      )
+  }
+
+  /** Work time of a finished clock, without the start countdown, as whole seconds. */
+  private fun elapsedWorkSeconds(totalElapsed: Duration): Int =
+    (totalElapsed - TimerEngine.COUNTDOWN)
+      .coerceAtLeast(Duration.ZERO)
+      .inWholeSeconds
+      .coerceAtMost(Int.MAX_VALUE.toLong())
+      .toInt()
+
+  /** Empty run entry of one finished session; the fact is always entered by the owner (F18). */
+  private fun offerRunLog(block: Int, elapsedSec: Int) {
+    savedState[KEY_METCON_OFFERED] = block
+    mutableSheet.value =
+      RunSheet.RunEdit(
+        SetRowUi(
+          itemIndex = 0,
+          setIndex = 0,
+          exerciseName = "",
+          plannedKg = null,
+          plannedReps = null,
+          loggedKg = null,
+          loggedReps = null,
+          done = false,
+          isRun = true,
+          blockIndex = block,
+        ),
+        RunLogState.freeRun(block, elapsedSec),
       )
   }
 
@@ -678,7 +724,15 @@ class WorkoutRunViewModel(
       } else {
         null
       }
-    if (log != null && write { workouts.logSet(workoutId, log) }) mutableSheet.value = null
+    if (log == null || !write { workouts.logSet(workoutId, log) }) return
+    mutableSheet.value = null
+    if (record.isRunSession()) {
+      // The run log is the last step before the summary; the block is marked done so the session
+      // enters history with its place and the logged fact (F18, F10).
+      if (!write { workouts.markBlockCompleted(workoutId, block) }) return
+      timer.stop()
+      navigation.send(RunEvent.OpenSummary(workoutId))
+    }
   }
 
   /** Item and set must exist in the current plan, so a stale row never writes a foreign fact. */

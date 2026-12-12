@@ -82,6 +82,16 @@ interface WorkoutCommands {
   suspend fun replaceAll(records: List<WorkoutRecord>)
 }
 
+/** Starting a run without generation uses its own insert path (F18). */
+interface RunSessionCreator {
+  /**
+   * Stores a run session as in progress, without a prompt, and never cancels a generated workout
+   * the owner may still want to do.
+   */
+  suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String =
+    throw UnsupportedOperationException("Run sessions need an in-progress insert")
+}
+
 /** One-off insertion of legacy records without replacing the owner's existing history (#33). */
 interface WorkoutInserter {
   /** Inserts [record] when its id is free; returns false and changes nothing when it is taken. */
@@ -95,7 +105,7 @@ interface WorkoutInserter {
  * Time columns hold epoch milliseconds. Every [Instant] entering the repository is truncated to
  * that precision, so an object held by a caller and the same record read back or exported match.
  */
-interface WorkoutRepository : WorkoutQueries, WorkoutCommands, WorkoutInserter
+interface WorkoutRepository : WorkoutQueries, WorkoutCommands, WorkoutInserter, RunSessionCreator
 
 /** Drops the sub-millisecond part that no Room time column can keep. */
 internal fun Instant.toStoredPrecision(): Instant =

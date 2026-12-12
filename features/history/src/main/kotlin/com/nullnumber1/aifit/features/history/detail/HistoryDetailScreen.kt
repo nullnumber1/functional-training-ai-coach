@@ -320,13 +320,14 @@ private fun ContentBody(
 ) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
+  val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
       // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
       // would register two shared elements with the same key and never settle after the transition.
       title = { expanded ->
         Text(
-          state.title,
+          title,
           style = MaterialTheme.typography.headlineLarge,
           modifier =
             if (expanded) {
@@ -382,7 +383,7 @@ private fun ContentBody(
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
       StatsHeader(state)
-      CoachNote(state.rationale)
+      if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks)
       if (state.edits.isNotEmpty()) EditsIsland(state.edits)

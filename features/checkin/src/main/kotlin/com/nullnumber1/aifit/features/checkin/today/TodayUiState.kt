@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.checkin.today
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 
 /** One line of the next workout preview, using the labels from `:core:ui`. */
@@ -15,6 +16,23 @@ data class NextWorkoutUi(
   val estimatedMinutes: Int,
   val blocks: List<BlockLine>,
   val inProgress: Boolean,
+  /** Run sessions use a localized headline; their stored plan title stays language-neutral. */
+  val isRunSession: Boolean = false,
+)
+
+/**
+ * Draft of the run place sheet (F18). Only places with a running route or a treadmill are offered;
+ * the preselection follows the same rule as a check-in.
+ */
+data class RunPlacesUi(
+  val places: List<Place>,
+  val selectedId: String?,
+  val noPlace: Boolean = false,
+  /** The options read failed; the sheet offers a retry and the place settings. */
+  val failed: Boolean = false,
+  /** Saving the session failed; the draft stays so the owner can retry. */
+  val saveFailed: Boolean = false,
+  val starting: Boolean = false,
 )
 
 /** Part of the day that picks the greeting on Today. */
@@ -59,5 +77,9 @@ sealed interface TodayUiState {
     val lateGenerating: Boolean = false,
     val generationProgress: WorkoutStreamProgress? = null,
     val generationElapsedSeconds: Int? = null,
+    /** Non-null while the run place sheet is open; never replaces the ready workout underneath. */
+    val runPlaces: RunPlacesUi? = null,
+    /** False while another workout is in progress: only one session can be active (F7, F18). */
+    val runAvailable: Boolean = true,
   ) : TodayUiState
 }
