@@ -19,7 +19,7 @@ object WeatherSummaryRenderer {
     if (wind != null) {
       parts += wind + forecast.windGusts?.let { " gusts ${whole(it)}" }.orEmpty()
     } else {
-      forecast.windGusts?.let { parts += "gusts ${whole(it)}" }
+      forecast.windGusts?.let { parts += "gusts ${whole(it)} m/s" }
     }
     forecast.precipitationProbability?.let { parts += "rain ${whole(it.toDouble())} %" }
     forecast.precipitation

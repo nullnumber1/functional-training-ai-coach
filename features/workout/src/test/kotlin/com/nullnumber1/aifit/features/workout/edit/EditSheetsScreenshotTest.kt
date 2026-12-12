@@ -34,6 +34,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.R as UiR
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -107,6 +108,7 @@ class EditSheetsScreenshotTest {
           label(id),
         )
       }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/edit_item_ru_large_font_light.png")
   }
 
@@ -340,6 +342,7 @@ class EditSheetsScreenshotTest {
         Surface { ItemEditSheetContent(state, {}, {}, {}, {}) }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -349,6 +352,7 @@ class EditSheetsScreenshotTest {
         Surface { TimerEditSheetContent(timerState(), {}, {}) }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -358,6 +362,7 @@ class EditSheetsScreenshotTest {
         Surface { ExercisePickerSheetContent(options(), "", {}, {}) }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

@@ -594,7 +594,7 @@ private fun TodayActions(
       onClick = onSecondary,
       modifier =
         Modifier.fillMaxWidth()
-          .padding(horizontal = AppTheme.spacing.l)
+          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
           .heightIn(min = AppTheme.sizes.touchTarget),
     ) {
       Text(text = secondaryLabel)
@@ -606,7 +606,7 @@ private fun TodayActions(
       enabled = runEnabled,
       modifier =
         Modifier.fillMaxWidth()
-          .padding(horizontal = AppTheme.spacing.l)
+          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
           .heightIn(min = AppTheme.sizes.touchTarget),
     ) {
       Text(text = runLabel)

@@ -38,6 +38,166 @@ class KtorWeatherClientTest {
     )
   }
 
+  private fun withField(original: String, replacement: String): String {
+    check(original in forecastJson) { "Missing fixture field: $original" }
+    return forecastJson.replace(original, replacement)
+  }
+
+  @Test
+  fun `a null sunset element drops only sunset`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          """{"sunset":["2026-12-06T21:40"]}""",
+          """{"sunset":[null]}""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    val forecast = KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target)
+    assertEquals(sampleForecast().copy(sunset = null), forecast)
+    val line = WeatherSummaryRenderer.render(checkNotNull(forecast), target, zone)
+    assert("sunset" !in line) { line }
+    assert("UV 7" in line) { line }
+  }
+
+  @Test
+  fun `a null sunset array drops only sunset`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          ""","daily":{"sunset":["2026-12-06T21:40"]}""",
+          ""","daily":{"sunset":null}""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    val forecast = KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target)
+    assertEquals(sampleForecast().copy(sunset = null), forecast)
+    val line = WeatherSummaryRenderer.render(checkNotNull(forecast), target, zone)
+    assert("sunset" !in line) { line }
+    assert("wind 6 m/s" in line) { line }
+  }
+
+  @Test
+  fun `a missing daily object drops only sunset`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        forecastJson.replace(""","daily":{"sunset":["2026-12-06T21:40"]}""", ""),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    assertEquals(
+      sampleForecast().copy(sunset = null),
+      KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target),
+    )
+  }
+
+  @Test
+  fun `a wrong typed used hourly value drops only that field`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          ""","uv_index":[6.0,7.2,7.5]""",
+          ""","uv_index":[6.0,"N/A",7.5]""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    val forecast = KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target)
+    assertEquals(sampleForecast().copy(uvIndex = null), forecast)
+    val line = WeatherSummaryRenderer.render(checkNotNull(forecast), target, zone)
+    assert("UV" !in line) { line }
+    assert("sunset 21:40" in line) { line }
+  }
+
+  @Test
+  fun `a wrong typed value in an unused hour does not affect the target hour`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          ""","uv_index":[6.0,7.2,7.5]""",
+          ""","uv_index":["N/A",7.2,7.5]""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    assertEquals(
+      sampleForecast(),
+      KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target),
+    )
+  }
+
+  @Test
+  fun `a null used hourly value drops only that field`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          ""","apparent_temperature":[29.0,31.2,32.0]""",
+          ""","apparent_temperature":[29.0,null,32.0]""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    val forecast = KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target)
+    assertEquals(sampleForecast().copy(apparentTemperature = null), forecast)
+    val line = WeatherSummaryRenderer.render(checkNotNull(forecast), target, zone)
+    assert("feels" !in line) { line }
+    assert("sunset 21:40" in line) { line }
+  }
+
+  @Test
+  fun `a non finite optional value drops only that field`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          ""","uv_index":[6.0,7.2,7.5]""",
+          ""","uv_index":[6.0,1e999,7.5]""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    val forecast = KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target)
+    assertEquals(sampleForecast().copy(uvIndex = null), forecast)
+    val line = WeatherSummaryRenderer.render(checkNotNull(forecast), target, zone)
+    assert("UV" !in line) { line }
+    assert("sunset 21:40" in line) { line }
+  }
+
+  @Test
+  fun `a non finite temperature is unavailable`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        withField(
+          ""","temperature_2m":[26.4,28.3,29.0]""",
+          ""","temperature_2m":[26.4,1e999,29.0]""",
+        ),
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    assertEquals(null, KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target))
+  }
+
+  @Test
+  fun `missing required arrays are unavailable`() = runBlocking {
+    val engine = MockEngine {
+      respond(
+        """{"hourly":{"time":["2026-12-06T09:00"],"temperature_2m":[26.4]}}""",
+        HttpStatusCode.OK,
+        jsonHeaders,
+      )
+    }
+    assertEquals(null, KtorWeatherClient(engine).forecast(GeoPoint(52.52, 13.4), zone, target))
+  }
+
   @Test
   fun `coordinates are rounded and use dot decimals under a ru locale`() = runBlocking {
     val previous = Locale.getDefault()

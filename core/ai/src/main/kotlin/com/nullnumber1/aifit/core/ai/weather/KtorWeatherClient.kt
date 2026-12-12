@@ -21,10 +21,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 internal const val WEATHER_ENDPOINT = "https://api.open-meteo.com/v1/forecast"
 internal const val WEATHER_TIMEOUT_MS = 3_000L
@@ -34,25 +35,7 @@ private const val HOURLY_FIELDS =
   "temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m," +
     "precipitation_probability,precipitation,uv_index"
 
-private val wireJson = Json { ignoreUnknownKeys = true }
 private val hourKey = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:00")
-
-@Serializable
-private data class ForecastResponse(val hourly: HourlyDto? = null, val daily: DailyDto? = null)
-
-@Serializable
-private data class HourlyDto(
-  val time: List<String> = emptyList(),
-  @SerialName("temperature_2m") val temperature: List<Double?>? = null,
-  @SerialName("apparent_temperature") val apparentTemperature: List<Double?>? = null,
-  @SerialName("wind_speed_10m") val windSpeed: List<Double?>? = null,
-  @SerialName("wind_gusts_10m") val windGusts: List<Double?>? = null,
-  @SerialName("precipitation_probability") val precipitationProbability: List<Int?>? = null,
-  val precipitation: List<Double?>? = null,
-  @SerialName("uv_index") val uvIndex: List<Double?>? = null,
-)
-
-@Serializable private data class DailyDto(val sunset: List<String> = emptyList())
 
 /** Ktor client for the keyless Open-Meteo forecast API; tests supply a `MockEngine`. */
 class KtorWeatherClient(engine: HttpClientEngine) : WeatherClient {
@@ -100,24 +83,25 @@ class KtorWeatherClient(engine: HttpClientEngine) : WeatherClient {
       if (!response.status.isSuccess()) {
         null
       } else {
-        val payload = wireJson.decodeFromString<ForecastResponse>(response.bodyAsText())
-        val hourly = payload.hourly
+        // Optional parts are read at the target index only: a bad value elsewhere must not
+        // invalidate the forecast, and a bad value in one field must not affect the others.
+        val payload = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject
+        val hourly = payload?.get("hourly") as? JsonObject
         val key = hourKey.format(target.atZone(zone).toLocalDateTime())
-        val index = hourly?.time?.indexOf(key) ?: -1
-        val temperature = hourly?.temperature?.getOrNull(index)
-        if (temperature == null) {
-          null
-        } else {
-          WeatherForecast(
-            temperature = temperature,
-            apparentTemperature = hourly.apparentTemperature?.getOrNull(index),
-            windSpeed = hourly.windSpeed?.getOrNull(index),
-            windGusts = hourly.windGusts?.getOrNull(index),
-            precipitationProbability = hourly.precipitationProbability?.getOrNull(index),
-            precipitation = hourly.precipitation?.getOrNull(index),
-            uvIndex = hourly.uvIndex?.getOrNull(index),
-            sunset = payload.daily?.sunset?.firstOrNull()?.let(::sunsetTime),
-          )
+        hourly?.let { hours ->
+          val index = hours.array("time")?.indexOfHour(key) ?: -1
+          hours.numberAt("temperature_2m", index)?.let { temperature ->
+            WeatherForecast(
+              temperature = temperature,
+              apparentTemperature = hours.numberAt("apparent_temperature", index),
+              windSpeed = hours.numberAt("wind_speed_10m", index),
+              windGusts = hours.numberAt("wind_gusts_10m", index),
+              precipitationProbability = hours.intAt("precipitation_probability", index),
+              precipitation = hours.numberAt("precipitation", index),
+              uvIndex = hours.numberAt("uv_index", index),
+              sunset = payload.sunset(),
+            )
+          }
         }
       }
     } catch (cancellation: CancellationException) {
@@ -139,6 +123,28 @@ class KtorWeatherClient(engine: HttpClientEngine) : WeatherClient {
 }
 
 private fun decimal(value: Double): String = String.format(Locale.US, "%.2f", value)
+
+private fun JsonObject.array(name: String): JsonArray? = this[name] as? JsonArray
+
+private fun JsonArray.indexOfHour(key: String): Int = indexOfFirst {
+  it is JsonPrimitive && it.isString && it.content == key
+}
+
+/** A missing, null, non-numeric or non-finite value is absent; it never fails the payload. */
+private fun JsonArray.numberAt(index: Int): Double? {
+  val element = getOrNull(index) as? JsonPrimitive
+  return element?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.takeIf { it.isFinite() }
+}
+
+private fun JsonObject.numberAt(name: String, index: Int): Double? = array(name)?.numberAt(index)
+
+private fun JsonObject.intAt(name: String, index: Int): Int? =
+  numberAt(name, index)?.takeIf { it % 1.0 == 0.0 }?.toInt()
+
+private fun JsonObject.sunset(): LocalTime? {
+  val value = (this["daily"] as? JsonObject)?.array("sunset")?.firstOrNull() as? JsonPrimitive
+  return value?.takeIf { it.isString }?.content?.let(::sunsetTime)
+}
 
 private fun sunsetTime(value: String): LocalTime? =
   try {

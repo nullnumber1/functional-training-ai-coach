@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -345,6 +346,7 @@ class ProgressScreenScreenshotTest {
       compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
     // The first card's caption is the first match; other cards repeat the same caption.
     if (scrollToTile != null) compose.onNodeWithContentDescription(scrollToTile).performScrollTo()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

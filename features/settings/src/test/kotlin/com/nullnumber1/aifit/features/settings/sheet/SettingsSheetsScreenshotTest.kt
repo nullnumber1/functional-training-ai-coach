@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -181,6 +182,7 @@ class SettingsSheetsScreenshotTest {
     compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { screen() } } }
     contents().forEach { (name, content) ->
       show(content)
+      compose.assertScreenLayout()
       compose.onRoot().captureRoboImage("src/test/screenshots/settings_${name}_$suffix.png")
     }
   }

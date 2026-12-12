@@ -283,7 +283,11 @@ private fun RunHeader(
 ) {
   var menuExpanded by remember { mutableStateOf(false) }
   var confirmation by remember { mutableStateOf<RunConfirmation?>(null) }
-  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+  Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Column(
       Modifier.weight(1f),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),

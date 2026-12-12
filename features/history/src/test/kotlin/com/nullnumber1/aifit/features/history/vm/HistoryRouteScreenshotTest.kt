@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -36,6 +37,7 @@ class HistoryRouteScreenshotTest {
       )
     compose.setContent { AppTheme { Surface { HistoryListRoute(viewModel, {}, {}) } } }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/history_list_route_light.png")
   }
 
@@ -50,6 +52,7 @@ class HistoryRouteScreenshotTest {
       )
     compose.setContent { AppTheme { Surface { HistoryDetailRoute(viewModel, {}) } } }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/history_detail_route_light.png")
   }
 
@@ -92,6 +95,7 @@ class HistoryRouteScreenshotTest {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressRoute(viewModel, {}) } }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
