@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_NAME
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
@@ -18,12 +19,12 @@ import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
 import com.nullnumber1.aifit.features.onboarding.OnboardingBaseUrlError
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
-import com.nullnumber1.aifit.features.onboarding.PlaceDraftUi
 import java.io.IOException
 import java.time.ZoneId
 import kotlin.test.AfterTest
@@ -65,8 +66,19 @@ class OnboardingViewModelTest {
   @Test
   fun `initial state comes from storage or defaults`() =
     runTest(dispatcher) {
-      val inventory = mapOf(Equipment.Barbell to EquipmentStatus.Available)
-      val stored = viewModel(PreviewDeps(Profile("stored seed", 3)), PreviewEquipment(inventory))
+      val inventory =
+        mapOf<EquipmentRef, EquipmentStatus>(
+          EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available,
+        )
+      val stored =
+        viewModel(
+          PreviewDeps(Profile("stored seed", 3)),
+          places =
+            PreviewPlaces(
+              initial =
+                listOf(Place(DEFAULT_PLACE_ID, DEFAULT_PLACE_NAME, PlaceType.Gym, inventory)),
+            ),
+        )
       val fresh = viewModel()
       advanceUntilIdle()
 
@@ -76,7 +88,7 @@ class OnboardingViewModelTest {
           frequency = 3,
           places =
             listOf(
-              PlaceDraftUi(
+              PlaceDraft(
                 id = DEFAULT_PLACE_ID,
                 name = DEFAULT_PLACE_NAME,
                 type = PlaceType.Gym,
@@ -567,7 +579,7 @@ class OnboardingViewModelTest {
 
   private fun TestScope.viewModel(
     deps: PreviewDeps = PreviewDeps(),
-    equipment: PreviewEquipment = PreviewEquipment(),
+    places: PreviewPlaces = PreviewPlaces(),
     ai: PreviewAi = PreviewAi(),
     dictation: Dictation? = null,
     speechModels: SpeechModelManager? = null,
@@ -577,8 +589,7 @@ class OnboardingViewModelTest {
     OnboardingViewModel(
       defaultSeed = DEFAULT_SEED,
       profile = deps,
-      equipment = equipment,
-      places = PreviewPlaces(),
+      places = places,
       settings = deps,
       checker = ai,
       clients = ai,

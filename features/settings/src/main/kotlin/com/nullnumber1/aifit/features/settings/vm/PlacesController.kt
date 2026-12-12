@@ -226,15 +226,4 @@ internal class PlacesController(
     val existing = content().places.firstOrNull { it.id == value.id }
     places.upsert(value.asPlace(existing))
   }
-
-  /** A blank draft name never reaches storage: an existing place keeps its stored name. */
-  private fun PlaceDraft.asPlace(existing: Place?) =
-    Place(
-      id = id,
-      name = name.trim().ifEmpty { existing?.name.orEmpty() },
-      type = type,
-      inventory = inventory,
-      location = existing?.location,
-      weatherMatters = weatherMatters,
-    )
 }

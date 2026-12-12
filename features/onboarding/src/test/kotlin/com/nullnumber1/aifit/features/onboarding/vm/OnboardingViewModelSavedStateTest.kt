@@ -6,9 +6,9 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingStep
-import com.nullnumber1.aifit.features.onboarding.PlaceDraftUi
 import java.time.ZoneId
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -44,7 +44,7 @@ class OnboardingViewModelSavedStateTest {
           set(
             KEY_PLACES,
             encodedPlaces(
-              PlaceDraftUi(
+              PlaceDraft(
                 id = "home",
                 name = "Apartment",
                 type = PlaceType.Home,
@@ -57,12 +57,7 @@ class OnboardingViewModelSavedStateTest {
           set(KEY_BASE_URL, "https://entered.invalid/v1")
           set(KEY_MODEL, "entered-model")
         }
-      val stored =
-        viewModel(
-          PreviewDeps(Profile("stored seed", 3)),
-          PreviewEquipment(mapOf(Equipment.Barbell to EquipmentStatus.Unverified)),
-          savedState = handle,
-        )
+      val stored = viewModel(PreviewDeps(Profile("stored seed", 3)), savedState = handle)
       advanceUntilIdle()
 
       val form = stored.state.value.form
@@ -84,12 +79,7 @@ class OnboardingViewModelSavedStateTest {
   fun `a cleared frequency stays cleared after process death`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle().apply { set(KEY_FREQUENCY, null) }
-      val restored =
-        viewModel(
-          PreviewDeps(Profile("stored seed", 3)),
-          PreviewEquipment(mapOf(Equipment.Barbell to EquipmentStatus.Unverified)),
-          savedState = handle,
-        )
+      val restored = viewModel(PreviewDeps(Profile("stored seed", 3)), savedState = handle)
       advanceUntilIdle()
 
       assertEquals(null, restored.state.value.form.frequency)
@@ -190,19 +180,18 @@ class OnboardingViewModelSavedStateTest {
       assertEquals(2_000, handle.get<String>(KEY_MODEL)?.length)
     }
 
-  private fun encodedPlaces(vararg places: PlaceDraftUi): String =
-    Json.encodeToString(places.toList())
+  private fun encodedPlaces(vararg places: PlaceDraft): ArrayList<String> =
+    ArrayList(places.map { Json.encodeToString(it) })
 
   private fun TestScope.viewModel(
     deps: PreviewDeps = PreviewDeps(),
-    equipment: PreviewEquipment = PreviewEquipment(),
+    places: PreviewPlaces = PreviewPlaces(),
     savedState: SavedStateHandle = SavedStateHandle(),
   ) =
     OnboardingViewModel(
       defaultSeed = "Synthetic seed from the onboarding module",
       profile = deps,
-      equipment = equipment,
-      places = PreviewPlaces(),
+      places = places,
       settings = deps,
       checker = PreviewAi(),
       clients = PreviewAi(),

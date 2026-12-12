@@ -15,21 +15,9 @@
     <item quantity="other">Около %1$d раз</item>
   </plurals>
 
-  <string name="onboarding_places_empty">Добавить хотя бы одно место</string>
+  <string name="onboarding_places_empty">Для продолжения нужно хотя бы одно место</string>
   <string name="onboarding_place_add">Добавить место</string>
-  <string name="onboarding_place_name">Название места</string>
-  <string name="onboarding_place_type_gym">Зал</string>
-  <string name="onboarding_place_type_home">Дом</string>
-  <string name="onboarding_place_type_outdoors">Улица</string>
-  <string name="onboarding_place_type_outdoor_park">Парк</string>
-  <string name="onboarding_place_weather">Учитывать погоду</string>
-  <string name="onboarding_place_inventory">Оборудование места</string>
-  <string name="onboarding_place_add_equipment">Добавить оборудование</string>
-  <string name="onboarding_place_remove_item">Удалить %1$s</string>
-  <string name="onboarding_place_remove">Удалить место</string>
   <string name="onboarding_picker_title">Оборудование</string>
-  <string name="onboarding_picker_search">Поиск оборудования</string>
-  <string name="onboarding_picker_done">Готово</string>
 
   <string name="onboarding_coach_base_url">Базовый адрес</string>
   <string name="onboarding_coach_base_url_error_empty">Ввести базовый адрес</string>

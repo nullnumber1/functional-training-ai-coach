@@ -144,6 +144,11 @@ internal class PreviewPlaces(
   initial: List<Place> = emptyList(),
 ) : PlaceRepository {
   val stored = MutableStateFlow(initial)
+  var upserts = 0
+    private set
+
+  var deletes = 0
+    private set
 
   override fun observeAll(): Flow<List<Place>> = stored
 
@@ -152,10 +157,12 @@ internal class PreviewPlaces(
   override suspend fun firstGym(): Place? = stored.value.firstOrNull { it.type == PlaceType.Gym }
 
   override suspend fun upsert(place: Place) {
+    upserts++
     stored.value = stored.value.filterNot { it.id == place.id } + place
   }
 
   override suspend fun delete(id: String) {
+    deletes++
     stored.value = stored.value.filterNot { it.id == id }
   }
 

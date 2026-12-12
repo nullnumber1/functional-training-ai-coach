@@ -1,0 +1,364 @@
+package com.nullnumber1.aifit.core.ui.place
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.model.suggestionsFor
+import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+
+/**
+ * Shared body of the place editor used by settings and onboarding (F1, F2, F17). The host owns
+ * [draft] and maps the callbacks to its own event type, so the two screens cannot drift in layout
+ * or in the defaults applied to a place.
+ */
+@Composable
+fun ColumnScope.PlaceEditorBody(
+  draft: PlaceDraft,
+  pool: List<EquipmentItemUi>,
+  onName: (String) -> Unit,
+  onNameDone: () -> Unit,
+  onType: (PlaceType) -> Unit,
+  onWeather: (Boolean) -> Unit,
+  onAddEquipment: () -> Unit,
+  onRemoveItem: (EquipmentRef) -> Unit,
+  onItemStatus: (EquipmentRef, EquipmentStatus) -> Unit,
+  onDelete: () -> Unit,
+  onSave: () -> Unit,
+  modifier: Modifier = Modifier,
+  showDelete: Boolean = true,
+  canDelete: Boolean = true,
+  showSave: Boolean = true,
+  locationRow: (@Composable () -> Unit)? = null,
+) {
+  // Only a real focus loss commits the name, not the unfocused state of the first composition.
+  var nameFocused by remember { mutableStateOf(false) }
+  OutlinedTextField(
+    value = draft.name,
+    onValueChange = onName,
+    label = { Text(stringResource(R.string.place_editor_name)) },
+    isError = draft.nameError,
+    supportingText =
+      if (draft.nameError) {
+        { Text(stringResource(R.string.place_editor_name_required)) }
+      } else null,
+    singleLine = true,
+    modifier =
+      Modifier.fillMaxWidth().then(modifier).testTag(PlaceEditorTags.NAME).onFocusChanged {
+        if (nameFocused && !it.isFocused) onNameDone()
+        nameFocused = it.isFocused
+      },
+  )
+  ChoiceButtonGroup(
+    options = PlaceType.entries,
+    selected = draft.type,
+    optionLabel = { stringResource(it.placeLabelRes()) },
+    optionDescription = { stringResource(it.placeLabelRes()) },
+    onSelect = onType,
+  )
+  SwitchRow(
+    headline = stringResource(R.string.place_editor_weather),
+    checked = draft.weatherMatters,
+    onCheckedChange = onWeather,
+  )
+  if (locationRow != null) {
+    IslandGroup(title = null) { row("location") { locationRow() } }
+  }
+  IslandGroup(title = stringResource(R.string.place_editor_inventory)) {
+    draft.inventory.forEach { (ref, status) ->
+      row(ref.asText()) {
+        val label = ref.labelFor(pool)
+        IslandRow(
+          headline = label,
+          supportingContent = {
+            StatusBadge(label = stringResource(status.labelRes()), tone = status.badgeTone())
+          },
+          modifier = Modifier.testTag(PlaceEditorTags.inventoryItem(ref)),
+          trailing = {
+            IconButton(onClick = { onRemoveItem(ref) }) {
+              Icon(
+                Icons.Default.Close,
+                contentDescription = stringResource(R.string.place_editor_remove_item, label),
+              )
+            }
+          },
+          onClick = {
+            onItemStatus(
+              ref,
+              if (status == EquipmentStatus.Available) EquipmentStatus.Unverified
+              else EquipmentStatus.Available,
+            )
+          },
+        )
+      }
+    }
+  }
+  Button(
+    onClick = onAddEquipment,
+    modifier = Modifier.fillMaxWidth().testTag(PlaceEditorTags.ADD_EQUIPMENT),
+  ) {
+    Text(stringResource(R.string.place_editor_add_equipment))
+  }
+  if (showDelete) {
+    OutlinedButton(
+      onClick = onDelete,
+      enabled = canDelete,
+      modifier = Modifier.fillMaxWidth().testTag(PlaceEditorTags.DELETE),
+    ) {
+      Text(stringResource(R.string.place_editor_delete))
+    }
+    if (!canDelete) {
+      Text(stringResource(R.string.place_editor_delete_last))
+    }
+  }
+  if (showSave) {
+    Button(
+      onClick = onSave,
+      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
+      enabled = draft.name.isNotBlank(),
+    ) {
+      Text(stringResource(R.string.place_editor_save))
+    }
+  }
+}
+
+/**
+ * Shared picker body: type suggestions, pool search and optional custom item. The host supplies the
+ * suggestions and results from its own pool, so first-run and Settings see the same control.
+ */
+@Composable
+fun ColumnScope.EquipmentPickerBody(
+  query: String,
+  suggestions: List<EquipmentItemUi>,
+  results: List<EquipmentItemUi>,
+  selected: Set<EquipmentRef>,
+  onQuery: (String) -> Unit,
+  onPick: (EquipmentRef) -> Unit,
+  onAddCustom: () -> Unit,
+  onDone: () -> Unit,
+  markSuggestions: Boolean = true,
+  showCustom: Boolean = true,
+  modifier: Modifier = Modifier,
+) {
+  OutlinedTextField(
+    value = query,
+    onValueChange = onQuery,
+    label = { Text(stringResource(R.string.place_editor_search)) },
+    singleLine = true,
+    modifier = Modifier.fillMaxWidth().then(modifier).testTag(PlaceEditorTags.SEARCH),
+  )
+  if (query.isBlank()) {
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
+      suggestions.forEach { item ->
+        PickerChip(item, markSuggestions && item.ref in selected, onPick)
+      }
+    }
+  } else {
+    IslandGroup(title = null) {
+      results.forEach { item ->
+        row(item.ref.asText()) {
+          IslandRow(
+            headline = item.label(),
+            supportingContent =
+              if (item.ref in selected) {
+                { StatusBadge(stringResource(R.string.place_editor_added), BadgeTone.Tertiary) }
+              } else null,
+            modifier = Modifier.testTag(PlaceEditorTags.pickerItem(item.ref)),
+            onClick = { onPick(item.ref) },
+          )
+        }
+      }
+      if (results.isEmpty() && showCustom) {
+        row("custom") {
+          IslandRow(
+            headline = stringResource(R.string.place_editor_add_custom, query.trim()),
+            leading = Icons.Default.Add,
+            onClick = onAddCustom,
+          )
+        }
+      }
+    }
+  }
+  Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+    Text(stringResource(R.string.place_editor_done))
+  }
+}
+
+@Composable
+private fun PickerChip(
+  item: EquipmentItemUi,
+  checked: Boolean,
+  onPick: (EquipmentRef) -> Unit,
+) {
+  FilterChip(
+    selected = checked,
+    onClick = { onPick(item.ref) },
+    label = { Text(item.label()) },
+    leadingIcon =
+      if (checked) {
+        { Icon(Icons.Default.Check, contentDescription = null) }
+      } else null,
+    colors =
+      FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+      ),
+    border =
+      FilterChipDefaults.filterChipBorder(
+        enabled = true,
+        selected = checked,
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
+        selectedBorderColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        borderWidth = AppTheme.spacing.xxs,
+        selectedBorderWidth = AppTheme.spacing.xxs,
+      ),
+    modifier =
+      Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+        .testTag(PlaceEditorTags.pickerItem(item.ref)),
+  )
+}
+
+/** Built-ins use the shared catalog names; custom items carry the name typed by the user. */
+@Composable
+fun EquipmentItemUi.label(): String =
+  customName
+    ?: when (val ref = ref) {
+      is EquipmentRef.BuiltIn -> stringResource(ref.equipment.labelRes())
+      is EquipmentRef.Custom -> ref.asText()
+    }
+
+/** Resolves a ref stored in an inventory using the pool already held in the screen state. */
+@Composable
+fun EquipmentRef.labelFor(pool: List<EquipmentItemUi>): String =
+  when (this) {
+    is EquipmentRef.BuiltIn -> stringResource(equipment.labelRes())
+    is EquipmentRef.Custom -> pool.firstOrNull { it.ref == this }?.customName ?: asText()
+  }
+
+/** Suggestions of the selected type, already excluding bodyweight (F2). */
+fun placeSuggestions(type: PlaceType): List<EquipmentItemUi> =
+  suggestionsFor(type).map { EquipmentItemUi(it) }
+
+@StringRes
+private fun PlaceType.placeLabelRes(): Int =
+  when (this) {
+    PlaceType.Gym -> R.string.place_editor_type_gym
+    PlaceType.Home -> R.string.place_editor_type_home
+    PlaceType.Outdoors -> R.string.place_editor_type_outdoors
+    PlaceType.OutdoorPark -> R.string.place_editor_type_outdoor_park
+  }
+
+private fun EquipmentStatus.badgeTone() =
+  when (this) {
+    EquipmentStatus.Available -> BadgeTone.Primary
+    EquipmentStatus.Missing -> BadgeTone.Neutral
+    EquipmentStatus.Unverified -> BadgeTone.Tertiary
+  }
+
+/** Tags shared by both hosts; settings and onboarding tests address the same nodes. */
+object PlaceEditorTags {
+  const val NAME = "place-sheet-name"
+  const val ADD_EQUIPMENT = "place-sheet-add-equipment"
+  const val DELETE = "place-sheet-delete"
+  const val SEARCH = "equipment-picker-search"
+
+  fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
+
+  fun pickerItem(ref: EquipmentRef): String = "equipment-picker-item:${ref.asText()}"
+}
+
+@Preview(name = "Shared equipment picker")
+@Composable
+private fun EquipmentPickerPreview() {
+  AppTheme {
+    Surface {
+      Column {
+        EquipmentPickerBody(
+          query = "",
+          suggestions = placeSuggestions(PlaceType.Home),
+          results = emptyList(),
+          selected = emptySet(),
+          onQuery = {},
+          onPick = {},
+          onAddCustom = {},
+          onDone = {},
+        )
+      }
+    }
+  }
+}
+
+@Preview(name = "Shared place editor")
+@Composable
+private fun PlaceEditorPreview() {
+  AppTheme {
+    Surface {
+      Column {
+        PlaceEditorBody(
+          draft =
+            PlaceDraft(
+              id = "gym",
+              name = "Gym",
+              type = PlaceType.Gym,
+              weatherMatters = false,
+              inventory =
+                mapOf(EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available),
+            ),
+          pool = emptyList(),
+          onName = {},
+          onNameDone = {},
+          onType = {},
+          onWeather = {},
+          onAddEquipment = {},
+          onRemoveItem = {},
+          onItemStatus = { _, _ -> },
+          onDelete = {},
+          onSave = {},
+        )
+      }
+    }
+  }
+}

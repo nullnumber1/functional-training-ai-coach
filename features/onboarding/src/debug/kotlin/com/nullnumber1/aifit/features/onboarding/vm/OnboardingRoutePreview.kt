@@ -27,7 +27,6 @@ private fun OnboardingRoutePreview() {
     OnboardingViewModel(
       defaultSeed = defaultSeed(context),
       profile = deps,
-      equipment = PreviewEquipment(),
       places = PreviewPlaces(),
       settings = deps,
       checker = ai,

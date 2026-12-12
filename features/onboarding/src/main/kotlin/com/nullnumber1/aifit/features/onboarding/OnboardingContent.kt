@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -21,11 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -57,18 +52,16 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
-import com.nullnumber1.aifit.core.model.suggestionsFor
-import com.nullnumber1.aifit.core.ui.component.BadgeTone
-import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
-import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
-import com.nullnumber1.aifit.core.ui.component.island.IslandRow
-import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
+import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
+import com.nullnumber1.aifit.core.ui.place.placeSuggestions
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /** Stateless first-run flow. The host owns [state] and reacts to the callbacks. */
@@ -176,7 +169,7 @@ private fun FrequencyStep(frequency: Int?, onEvent: (OnboardingEvent) -> Unit) {
 /** F1/F17: one or more places with a type and an inventory are required to continue. */
 @Composable
 private fun PlacesStep(
-  places: List<PlaceDraftUi>,
+  places: List<PlaceDraft>,
   onEvent: (OnboardingEvent) -> Unit,
   onPick: (String) -> Unit,
 ) {
@@ -199,91 +192,35 @@ private fun PlacesStep(
   }
 }
 
-/**
- * The shared island building blocks of the settings place editor, used without feature coupling.
- */
+/** One place rendered entirely with the shared editor used by Settings. */
 @Composable
-private fun PlaceCard(
-  place: PlaceDraftUi,
+private fun ColumnScope.PlaceCard(
+  place: PlaceDraft,
   onEvent: (OnboardingEvent) -> Unit,
   onPick: (String) -> Unit,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
-    OutlinedTextField(
-      value = place.name,
-      onValueChange = { onEvent(OnboardingEvent.PlaceName(place.id, it)) },
-      label = { Text(stringResource(R.string.onboarding_place_name)) },
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth().testTag(OnboardingPlacesTags.NAME),
-    )
-    ChoiceButtonGroup(
-      options = PlaceType.entries,
-      selected = place.type,
-      optionLabel = { stringResource(it.placeLabelRes()) },
-      optionDescription = { stringResource(it.placeLabelRes()) },
-      onSelect = { onEvent(OnboardingEvent.PlaceTypeChanged(place.id, it)) },
-      allowOverflow = false,
-    )
-    IslandGroup(title = null) {
-      row("weather") {
-        SwitchRow(
-          headline = stringResource(R.string.onboarding_place_weather),
-          checked = place.weatherMatters,
-          onCheckedChange = { onEvent(OnboardingEvent.PlaceWeatherChanged(place.id, it)) },
-        )
-      }
-    }
-    IslandGroup(title = stringResource(R.string.onboarding_place_inventory)) {
-      place.inventory.forEach { (ref, status) ->
-        row(ref.asText()) {
-          val label = ref.label()
-          IslandRow(
-            headline = label,
-            supportingContent = {
-              StatusBadge(label = stringResource(status.labelRes()), tone = status.tone())
-            },
-            modifier = Modifier.testTag(OnboardingPlacesTags.inventoryItem(ref)),
-            trailing = {
-              IconButton(
-                onClick = { onEvent(OnboardingEvent.PlaceEquipmentRemoved(place.id, ref)) },
-              ) {
-                Icon(
-                  Icons.Default.Close,
-                  contentDescription = stringResource(R.string.onboarding_place_remove_item, label),
-                )
-              }
-            },
-            onClick = {
-              val next =
-                if (status == EquipmentStatus.Available) EquipmentStatus.Unverified
-                else EquipmentStatus.Available
-              onEvent(OnboardingEvent.PlaceEquipmentStatus(place.id, ref, next))
-            },
-          )
-        }
-      }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-      Button(
-        onClick = { onPick(place.id) },
-        modifier = Modifier.weight(1f).testTag(OnboardingPlacesTags.ADD_EQUIPMENT),
-      ) {
-        Text(stringResource(R.string.onboarding_place_add_equipment))
-      }
-      OutlinedButton(
-        onClick = { onEvent(OnboardingEvent.RemovePlace(place.id)) },
-        modifier = Modifier.weight(1f),
-      ) {
-        Text(stringResource(R.string.onboarding_place_remove))
-      }
-    }
-  }
+  PlaceEditorBody(
+    draft = place,
+    pool = emptyList(),
+    onName = { onEvent(OnboardingEvent.PlaceName(place.id, it)) },
+    onNameDone = {},
+    onType = { onEvent(OnboardingEvent.PlaceTypeChanged(place.id, it)) },
+    onWeather = { onEvent(OnboardingEvent.PlaceWeatherChanged(place.id, it)) },
+    onAddEquipment = { onPick(place.id) },
+    onRemoveItem = { onEvent(OnboardingEvent.PlaceEquipmentRemoved(place.id, it)) },
+    onItemStatus = { ref, status ->
+      onEvent(OnboardingEvent.PlaceEquipmentStatus(place.id, ref, status))
+    },
+    onDelete = { onEvent(OnboardingEvent.RemovePlace(place.id)) },
+    onSave = {},
+    showSave = false,
+  )
 }
 
-/** Suggestions and pool search share the settings sheet's no-partially-expanded contract. */
+/** Suggestions and pool search use the same shared picker body as the settings sheet. */
 @Composable
 private fun EquipmentPickerSheet(
-  place: PlaceDraftUi,
+  place: PlaceDraft,
   onEvent: (OnboardingEvent) -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -296,6 +233,11 @@ private fun EquipmentPickerSheet(
       ),
   ) {
     var query by remember { mutableStateOf("") }
+    val pool =
+      Equipment.entries
+        .filter { it != Equipment.Bodyweight }
+        .map { it to stringResource(it.labelRes()) }
+        .filter { (_, label) -> label.contains(query.trim(), ignoreCase = true) }
     Column(
       Modifier.fillMaxWidth()
         .imePadding()
@@ -307,83 +249,19 @@ private fun EquipmentPickerSheet(
         stringResource(R.string.onboarding_picker_title),
         style = MaterialTheme.typography.headlineSmall,
       )
-      OutlinedTextField(
-        value = query,
-        onValueChange = { query = it },
-        label = { Text(stringResource(R.string.onboarding_picker_search)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth().testTag(OnboardingPlacesTags.PICKER_SEARCH),
+      EquipmentPickerBody(
+        query = query,
+        suggestions = placeSuggestions(place.type),
+        results = pool.map { (item, _) -> EquipmentItemUi(EquipmentRef.BuiltIn(item)) },
+        selected = place.inventory.keys,
+        onQuery = { query = it },
+        onPick = { onEvent(OnboardingEvent.PlaceEquipmentAdded(place.id, it)) },
+        onAddCustom = {},
+        onDone = onDismiss,
+        showCustom = false,
       )
-      if (query.isBlank()) {
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-        ) {
-          suggestionsFor(place.type).forEach { ref -> PickerChip(place, ref, onEvent) }
-        }
-      } else {
-        val pool =
-          Equipment.entries
-            .filter { it != Equipment.Bodyweight }
-            .map { it to stringResource(it.labelRes()) }
-            .filter { (_, label) -> label.contains(query.trim(), ignoreCase = true) }
-        IslandGroup(title = null) {
-          pool.forEach { (item, label) ->
-            row(item.name) {
-              IslandRow(
-                headline = label,
-                onClick = {
-                  onEvent(
-                    OnboardingEvent.PlaceEquipmentAdded(place.id, EquipmentRef.BuiltIn(item)),
-                  )
-                },
-              )
-            }
-          }
-        }
-      }
-      Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.onboarding_picker_done))
-      }
     }
   }
-}
-
-@Composable
-private fun PickerChip(
-  place: PlaceDraftUi,
-  ref: EquipmentRef,
-  onEvent: (OnboardingEvent) -> Unit,
-) {
-  val selected = ref in place.inventory
-  val label = ref.label()
-  FilterChip(
-    selected = selected,
-    onClick = { onEvent(OnboardingEvent.PlaceEquipmentAdded(place.id, ref)) },
-    label = { Text(label) },
-    leadingIcon =
-      if (selected) {
-        { Icon(Icons.Default.Check, contentDescription = null) }
-      } else null,
-    colors =
-      FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-      ),
-    border =
-      FilterChipDefaults.filterChipBorder(
-        enabled = true,
-        selected = selected,
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
-        selectedBorderColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        borderWidth = AppTheme.spacing.xxs,
-        selectedBorderWidth = AppTheme.spacing.xxs,
-      ),
-    modifier =
-      Modifier.heightIn(min = AppTheme.sizes.touchTarget)
-        .testTag(OnboardingPlacesTags.pickerItem(ref)),
-  )
 }
 
 @Composable
@@ -540,30 +418,6 @@ private fun Footer(
   }
 }
 
-/** Built-ins use the shared catalog names; custom items are managed in Settings. */
-@Composable
-private fun EquipmentRef.label(): String =
-  when (this) {
-    is EquipmentRef.BuiltIn -> stringResource(equipment.labelRes())
-    is EquipmentRef.Custom -> asText()
-  }
-
-private fun EquipmentStatus.tone() =
-  when (this) {
-    EquipmentStatus.Available -> BadgeTone.Primary
-    EquipmentStatus.Missing -> BadgeTone.Neutral
-    EquipmentStatus.Unverified -> BadgeTone.Tertiary
-  }
-
-@StringRes
-private fun PlaceType.placeLabelRes(): Int =
-  when (this) {
-    PlaceType.Gym -> R.string.onboarding_place_type_gym
-    PlaceType.Home -> R.string.onboarding_place_type_home
-    PlaceType.Outdoors -> R.string.onboarding_place_type_outdoors
-    PlaceType.OutdoorPark -> R.string.onboarding_place_type_outdoor_park
-  }
-
 @StringRes
 private fun ConnectionFailure.messageRes(): Int =
   when (this) {
@@ -577,14 +431,7 @@ private fun ConnectionFailure.messageRes(): Int =
   }
 
 internal object OnboardingPlacesTags {
-  const val NAME = "onboarding-place-name"
   const val ADD_PLACE = "onboarding-add-place"
-  const val ADD_EQUIPMENT = "onboarding-place-add-equipment"
-  const val PICKER_SEARCH = "onboarding-picker-search"
-
-  fun inventoryItem(ref: EquipmentRef): String = "onboarding-place-item:${ref.asText()}"
-
-  fun pickerItem(ref: EquipmentRef): String = "onboarding-picker-item:${ref.asText()}"
 }
 
 @Preview(name = "Onboarding, coach")
@@ -597,12 +444,7 @@ private fun OnboardingCoachPreview() {
       frequency = 2,
       places =
         listOf(
-          PlaceDraftUi(
-            id = "home",
-            name = "Home",
-            type = PlaceType.Home,
-            weatherMatters = false,
-          ),
+          PlaceDraft(id = "home", name = "Home", type = PlaceType.Home, weatherMatters = false),
         ),
     )
   AppTheme { Surface { OnboardingContent(state, {}, {}, {}) } }
@@ -618,15 +460,13 @@ private fun OnboardingPlacesPreview() {
       frequency = 2,
       places =
         listOf(
-          PlaceDraftUi(
+          PlaceDraft(
             id = "home",
             name = "Home",
             type = PlaceType.Home,
             weatherMatters = false,
             inventory =
-              mapOf(
-                EquipmentRef.BuiltIn(Equipment.Kettlebell) to EquipmentStatus.Unverified,
-              ),
+              mapOf(EquipmentRef.BuiltIn(Equipment.Kettlebell) to EquipmentStatus.Unverified),
           ),
         ),
     )

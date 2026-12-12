@@ -3,7 +3,8 @@ package com.nullnumber1.aifit.features.onboarding
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
-import com.nullnumber1.aifit.core.model.isOutdoors
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import java.util.UUID
 
 /** User actions of the onboarding flow. */
 sealed interface OnboardingEvent {
@@ -76,18 +77,13 @@ object OnboardingReducer {
   /** All place edits in one branch keeps [reduce] below the complexity limit. */
   private fun reducePlace(state: OnboardingUiState, event: OnboardingEvent): OnboardingUiState =
     when (event) {
-      OnboardingEvent.AddPlace -> state.copy(places = state.places + newPlaceDraft(""))
+      OnboardingEvent.AddPlace ->
+        state.copy(places = state.places + newPlaceDraft(UUID.randomUUID().toString()))
       is OnboardingEvent.RemovePlace ->
         state.copy(places = state.places.filterNot { it.id == event.id })
       is OnboardingEvent.PlaceName -> editPlace(state, event.id) { it.copy(name = event.value) }
       is OnboardingEvent.PlaceTypeChanged ->
-        editPlace(state, event.id) { place ->
-          val fresh = place.name.isEmpty()
-          place.copy(
-            type = event.value,
-            weatherMatters = if (fresh) event.value.isOutdoors else place.weatherMatters,
-          )
-        }
+        editPlace(state, event.id) { newPlaceDraft(it.id, event.value).copy(name = it.name) }
       is OnboardingEvent.PlaceWeatherChanged ->
         editPlace(state, event.id) { it.copy(weatherMatters = event.value) }
       is OnboardingEvent.PlaceEquipmentAdded ->
@@ -106,7 +102,7 @@ object OnboardingReducer {
   private fun editPlace(
     state: OnboardingUiState,
     id: String,
-    change: (PlaceDraftUi) -> PlaceDraftUi,
+    change: (PlaceDraft) -> PlaceDraft,
   ): OnboardingUiState =
     state.copy(places = state.places.map { if (it.id == id) change(it) else it })
 

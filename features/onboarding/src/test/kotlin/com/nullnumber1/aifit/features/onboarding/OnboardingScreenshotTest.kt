@@ -241,6 +241,25 @@ class OnboardingScreenshotTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placesLargeFontTextsFitTheScreen() {
+    compose.setContent {
+      AppTheme { Surface { OnboardingContent(state(OnboardingStep.Places), {}, {}, {}) } }
+    }
+    // The type choice and the name field are above the fold even at double font scale; the footer
+    // is pinned. Longer lists are covered by the recorded goldens below.
+    listOf(
+        label(com.nullnumber1.aifit.core.ui.R.string.place_editor_name),
+        label(com.nullnumber1.aifit.core.ui.R.string.place_editor_type_gym),
+        label(com.nullnumber1.aifit.core.ui.R.string.place_editor_type_home),
+        stepCount(OnboardingStep.Places),
+        label(R.string.onboarding_back),
+        label(R.string.onboarding_next),
+      )
+      .forEach { assertWithinScreen(it) }
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun boundaryCheckRejectsLongTextInFixedHeight() {
     // A long English string of the same length as a Russian one must not slip through a check
     // that only looks at the screen: the text is taller than its fixed-height container.
@@ -406,9 +425,9 @@ class OnboardingScreenshotTest {
       frequency = 2,
       places =
         listOf(
-          PlaceDraftUi(
+          com.nullnumber1.aifit.core.ui.place.PlaceDraft(
             id = "home",
-            name = label(R.string.onboarding_place_type_home),
+            name = "Home",
             type = PlaceType.Home,
             weatherMatters = false,
             inventory =

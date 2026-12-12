@@ -10,14 +10,12 @@ import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.settings.normalizeAiBaseUrl
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
@@ -28,14 +26,13 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import com.nullnumber1.aifit.features.onboarding.OnboardingReducer
 import com.nullnumber1.aifit.features.onboarding.OnboardingStep
 import com.nullnumber1.aifit.features.onboarding.OnboardingUiState
-import com.nullnumber1.aifit.features.onboarding.PlaceDraftUi
-import com.nullnumber1.aifit.features.onboarding.migratedGymPlace
 import com.nullnumber1.aifit.features.onboarding.validateBaseUrlUi
 import java.time.ZoneId
 import kotlin.time.Clock
@@ -93,7 +90,6 @@ data class OnboardingVmUiState(
 class OnboardingViewModel(
   private val defaultSeed: String,
   private val profile: ProfileRepository,
-  private val equipment: EquipmentRepository,
   private val places: PlaceRepository,
   private val settings: SettingsRepository,
   private val checker: ConnectionChecker,
@@ -121,6 +117,8 @@ class OnboardingViewModel(
 
   private var checkJob: Job? = null
   private var saving = false
+  /** Places as they were read from storage; Finish writes only the drafts that differ. */
+  private var originalPlaces: List<Place> = emptyList()
   private val dictationOwner = dictation?.let(::DictationOwner)
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
@@ -134,9 +132,9 @@ class OnboardingViewModel(
   }
 
   private suspend fun load() {
-    val (stored, ai, inventory) =
+    val (stored, ai, storedPlaces) =
       try {
-        Triple(profile.get(), settings.ai.first(), equipment.current())
+        Triple(profile.get(), settings.ai.first(), places.observeAll().first())
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
@@ -144,24 +142,14 @@ class OnboardingViewModel(
           OnboardingVmUiState(loading = false, loadError = true, form = defaultForm())
         return
       }
+    originalPlaces = storedPlaces
     val defaults =
       OnboardingUiState(
         seed = stored?.seed ?: defaultSeed,
         frequency = stored?.frequencyPerWeek,
-        // An existing profile migrates its legacy gym inventory into one place (F17); a fresh
-        // user starts with no places and must add at least one to continue (F1).
-        places =
-          if (stored == null) {
-            emptyList()
-          } else {
-            listOf(
-              migratedGymPlace(
-                inventory
-                  .filterKeys { it != Equipment.Bodyweight }
-                  .mapKeys { (item, _) -> EquipmentRef.BuiltIn(item) },
-              ),
-            )
-          },
+        // Read the real places: a fresh install already has the seeded gym and migrated stores keep
+        // their custom items and renamed places (F17). Nothing is duplicated or overwritten here.
+        places = storedPlaces.map { it.toDraft() },
         baseUrl = ai.baseUrl,
         model = ai.model,
       )
@@ -176,16 +164,26 @@ class OnboardingViewModel(
 
   private fun defaultForm() = OnboardingUiState(seed = defaultSeed)
 
+  private fun Place.toDraft() =
+    PlaceDraft(
+      id = id,
+      name = name,
+      type = type,
+      weatherMatters = weatherMatters,
+      inventory = inventory,
+    )
+
   /**
    * Replays the user's unfinished input on top of the values read from storage. Saved values win:
    * they are newer than storage and are what the owner last saw on screen. Transient state stays at
    * its default after process death.
    */
   private fun restoredForm(defaults: OnboardingUiState): OnboardingUiState {
+    // One JSON value per place: a truncated entry is dropped without losing the other drafts.
     val savedPlaces =
-      savedState.get<String>(KEY_PLACES)?.let { encoded ->
+      savedState.get<ArrayList<String>>(KEY_PLACES)?.mapNotNull { encoded ->
         try {
-          placeJson.decodeFromString<List<PlaceDraftUi>>(encoded.limitFreeText())
+          placeJson.decodeFromString<PlaceDraft>(encoded)
         } catch (_: SerializationException) {
           null
         }
@@ -218,7 +216,7 @@ class OnboardingViewModel(
     savedState[KEY_STEP] = form.step.name
     savedState[KEY_SEED] = form.seed.limitFreeText()
     savedState[KEY_FREQUENCY] = form.frequency
-    savedState[KEY_PLACES] = placeJson.encodeToString(form.places).limitFreeText()
+    savedState[KEY_PLACES] = ArrayList(form.places.map { placeJson.encodeToString(it) })
     savedState[KEY_BASE_URL] = form.baseUrl.limitFreeText()
     savedState[KEY_MODEL] = form.model.limitFreeText()
   }
@@ -251,6 +249,12 @@ class OnboardingViewModel(
           seed = form.seed.limitFreeText(),
           baseUrl = form.baseUrl.limitFreeText(),
           model = form.model.limitFreeText(),
+          places =
+            if (event is OnboardingEvent.PlaceName) {
+              form.places.map { it.copy(name = it.name.limitFreeText()) }
+            } else {
+              form.places
+            },
         )
       // The reducer derives the URL reason from the untrimmed event, so recompute it after a cap.
       val limited =
@@ -332,7 +336,7 @@ class OnboardingViewModel(
   private suspend fun persistOnFinish(form: OnboardingUiState) {
     try {
       profile.save(Profile(form.seed.trim(), checkNotNull(form.frequency)))
-      form.places.forEach { places.upsert(it.asPlace()) }
+      savePlaces(form.places)
       if (form.baseUrl.isNotBlank() && form.model.isNotBlank()) {
         settings.setAiEndpoint(normalizeAiBaseUrl(form.baseUrl), form.model.trim())
       }
@@ -351,6 +355,18 @@ class OnboardingViewModel(
       saving = false
       mutableState.update { it.copy(form = it.form.copy(saving = false), saveError = true) }
     }
+  }
+
+  /** Writes changed drafts first, then removes places the user deleted; the last place stays. */
+  private suspend fun savePlaces(drafts: List<PlaceDraft>) {
+    val stored = originalPlaces.associateBy { it.id }
+    drafts.forEach { draft ->
+      val existing = stored[draft.id]
+      val place = draft.asPlace(existing)
+      if (existing == null || place != existing) places.upsert(place)
+    }
+    val kept = drafts.map { it.id }.toSet()
+    originalPlaces.filterNot { it.id in kept }.forEach { places.delete(it.id) }
   }
 
   /** Starts dictation on the first tap and stops it on the second; busy states ignore taps. */

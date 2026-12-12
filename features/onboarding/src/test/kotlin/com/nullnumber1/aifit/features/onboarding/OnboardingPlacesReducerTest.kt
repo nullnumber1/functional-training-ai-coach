@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.startingInventory
 import com.nullnumber1.aifit.features.onboarding.OnboardingReducer.reduce
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,8 @@ class OnboardingPlacesReducerTest {
     assertEquals(1, added.places.size)
     assertEquals("", added.places.single().name)
     assertEquals(PlaceType.Gym, added.places.single().type)
+    // F2: a new gym starts from the current gym set.
+    assertEquals(startingInventory(PlaceType.Gym), added.places.single().inventory)
   }
 
   @Test
@@ -57,7 +60,8 @@ class OnboardingPlacesReducerTest {
       checked.places.single().inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
     )
     // The original state is untouched: the reducer never mutates its input.
-    assertEquals(emptyMap(), added.places.single().inventory)
+    assertEquals("", added.places.single().name)
+    assertEquals("Apartment", named.places.single().name)
   }
 
   @Test
