@@ -599,6 +599,9 @@ internal fun AppNavHost(
                               speechModels = graph.speechModels,
                               appScope = graph.applicationScope,
                               speechDownloads = graph.speechDownloads,
+                              places = graph.places,
+                              pool = graph.equipmentPool,
+                              carried = graph.carriedEquipment,
                             )
                           }
                         },

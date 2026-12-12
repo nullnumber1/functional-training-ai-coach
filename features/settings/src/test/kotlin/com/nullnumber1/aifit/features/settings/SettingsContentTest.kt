@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
@@ -75,30 +77,29 @@ class SettingsContentTest {
   }
 
   @Test
-  fun `equipment counts are separate badges and all zeros read Not set up`() {
+  fun `places show their type and available count and carried items have no status`() {
     val state = mutableStateOf(previewSettingsUiState)
     compose.setContent {
       AppTheme { Surface { NoOpSettingsContent(state = state.value) } }
     }
 
+    compose.onNodeWithText("Places").assertIsDisplayed()
+    compose.onNodeWithText("Gym").assertIsDisplayed()
     compose.onNodeWithText("11 available").assertExists()
-    compose.onNodeWithText("2 missing").assertExists()
-    compose.onNodeWithText("4 not checked").assertExists()
+    compose.onNodeWithText("2 items").assertExists()
     compose.onNodeWithText("\u00B7", substring = true).assertDoesNotExist()
 
-    state.value = previewSettingsUiState.copy(equipmentSummary = EquipmentSummary(12, 0, 3))
+    state.value =
+      previewSettingsUiState.copy(
+        places = listOf(Place("home", "Home", PlaceType.Home)),
+        carriedCount = 0,
+      )
     compose.waitForIdle()
 
-    compose.onNodeWithText("12 available").assertExists()
-    compose.onNodeWithText("0 missing").assertDoesNotExist()
-    compose.onNodeWithText("3 not checked").assertExists()
-
-    state.value = previewSettingsUiState.copy(equipmentSummary = EquipmentSummary(0, 0, 0))
-    compose.waitForIdle()
-
-    compose.onNodeWithText("Not set up").assertExists()
-    compose.onNodeWithText("available", substring = true).assertDoesNotExist()
-    compose.onNodeWithText("not checked", substring = true).assertDoesNotExist()
+    compose.onNodeWithText("Home").assertIsDisplayed()
+    compose.onNodeWithText("0 available").assertExists()
+    compose.onNodeWithText("None selected").assertExists()
+    compose.onNodeWithText("Gym").assertDoesNotExist()
   }
 
   @Test

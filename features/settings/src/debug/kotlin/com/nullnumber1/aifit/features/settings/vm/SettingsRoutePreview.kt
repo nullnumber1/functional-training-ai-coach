@@ -19,10 +19,10 @@ import kotlinx.coroutines.flow.asStateFlow
 @Preview(name = "Settings route")
 @Composable
 private fun SettingsRoutePreview() {
-  val deps = remember { SettingsPreviewDeps() }
-  val ai = remember { SettingsPreviewAi() }
-  val dictation = remember { SettingsPreviewDictation() }
-  val speechModels = remember { SettingsPreviewSpeechModels() }
+  val deps = SettingsPreviewDeps()
+  val ai = SettingsPreviewAi()
+  val dictation = SettingsPreviewDictation()
+  val speechModels = SettingsPreviewSpeechModels()
   val viewModel = remember {
     SettingsViewModel(
       settings = deps,
@@ -36,6 +36,9 @@ private fun SettingsRoutePreview() {
       zone = ZoneId.of("UTC"),
       dictation = dictation,
       speechModels = speechModels,
+      places = FakePlaces(),
+      pool = FakePool(),
+      carried = FakeCarried(),
     )
   }
   AppTheme { Surface { SettingsRoute(viewModel) } }

@@ -62,7 +62,8 @@ class RussianPluralsTest {
     listOf(
       Form(R.plurals.settings_budget, "токен", "токена", "токенов"),
       Form(R.plurals.settings_frequency_option, "раз", "раза", "раз"),
-      Form(R.plurals.settings_equipment_available, "доступен", "доступны", "доступны"),
+      Form(R.plurals.settings_equipment_available, "доступен", "доступны", "доступно"),
+      Form(R.plurals.settings_place_items, "позиция", "позиции", "позиций"),
       Form(R.plurals.settings_equipment_missing, "отсутствует", "отсутствуют", "отсутствуют"),
       Form(R.plurals.settings_equipment_unverified, "не проверен", "не проверены", "не проверены"),
       Form(R.plurals.settings_speech_size, "МБ", "МБ", "МБ"),
