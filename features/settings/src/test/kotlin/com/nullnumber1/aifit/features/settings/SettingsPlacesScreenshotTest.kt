@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -104,8 +105,11 @@ class SettingsPlacesScreenshotTest {
     compose.waitForIdle()
   }
 
-  private fun capture(name: String) =
+  private fun capture(name: String) {
+    compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
 }
 
 private val sampleDraft =
@@ -141,6 +145,7 @@ class SettingsPlacesRussianScreenshotTest {
       AppTheme { Surface(Modifier.fillMaxSize()) { PlaceSheetContent(sampleDraft, true, {}) } }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru.png")
   }
 
@@ -165,6 +170,62 @@ class SettingsPlacesRussianScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru.png")
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun placeSheetRussianFont1() = captureRussianPlace("places_sheet_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placeSheetRussianFont2() = captureRussianPlace("places_sheet_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun pickerRussianFont1() = captureRussianPicker("equipment_picker_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pickerRussianFont2() = captureRussianPicker("equipment_picker_ru_font_2")
+
+  private fun captureRussianPlace(name: String) {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          PlaceSheetContent(
+            sampleDraft.copy(
+              name = "Спортивный зал с зоной функциональной подготовки и тренажерами",
+            ),
+            canDelete = true,
+            onEvent = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureRussianPicker(name: String) {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          EquipmentPickerSheetContent(
+            target = PickerTarget.Place("ru-gym"),
+            query = "Гантели и гири для силовых тренировок",
+            suggestions = sampleSuggestions,
+            results = emptyList(),
+            selected = emptySet(),
+            onEvent = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
