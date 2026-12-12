@@ -169,6 +169,16 @@ class TodayScreenScreenshotTest {
     captureScrolledToBlocks(ready(nextWorkout), ThemeMode.Light, "today_blocks_ru_font_2")
 
   @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi")
+  fun readyBlocksRussianNarrow() =
+    captureScrolledToBlocks(ready(mobilityWorkout), ThemeMode.Light, "today_blocks_ru_w360_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun readyBlocksRussianNarrowLargeFont() =
+    captureScrolledToBlocks(ready(mobilityWorkout), ThemeMode.Light, "today_blocks_ru_w360_font_2")
+
+  @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun noWorkoutRussian() = capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_1")
 
@@ -295,6 +305,19 @@ class TodayScreenScreenshotTest {
       "Интервальная тренировка на беговой дорожке с гантелями",
       45,
       nextWorkout.blocks,
+      false,
+    )
+
+  private val mobilityWorkout =
+    NextWorkoutUi(
+      "synthetic-workout-mobility",
+      "Интервальная тренировка на беговой дорожке с гантелями",
+      45,
+      listOf(
+        BlockLine(BlockKind.Mobility, BlockFormat.Flow, 3),
+        BlockLine(BlockKind.Strength, BlockFormat.Sets, 2),
+        BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
+      ),
       false,
     )
 

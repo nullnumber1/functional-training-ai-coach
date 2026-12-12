@@ -3,7 +3,6 @@ package com.nullnumber1.aifit.features.checkin.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,13 +36,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Place
@@ -75,6 +77,7 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import com.nullnumber1.aifit.features.checkin.generation.bodyRes
 import com.nullnumber1.aifit.features.checkin.generation.needsSettings
+import kotlin.math.roundToInt
 
 /**
  * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
@@ -405,31 +408,77 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
   }
 }
 
+private enum class BlockRowSlot {
+  Icon,
+  Chip,
+  Text,
+}
+
+internal object BlockRowTags {
+  const val ROOT = "block-row"
+  const val TEXT = "block-row-text"
+}
+
+/**
+ * Icon, name with format and a dose chip: the chip is trailing when the whole name fits beside it.
+ */
 @Composable
 private fun BlockRow(block: BlockLine) {
-  // Every item is measured against the full row width, so a long name keeps its whole word and
-  // the chip flows onto the next line as soon as there is no room beside it.
-  FlowRow(
-    modifier =
-      Modifier.fillMaxWidth()
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
-        .heightIn(min = AppTheme.sizes.touchTarget),
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-  ) {
-    BlockKindIcon(block.kind)
-    Column {
-      Text(
-        text = stringResource(block.kind.labelRes()),
-        style = MaterialTheme.typography.titleMedium,
+  val name = stringResource(block.kind.labelRes())
+  val format = stringResource(block.format.labelRes())
+  val nameStyle = MaterialTheme.typography.titleMedium
+  val formatStyle = MaterialTheme.typography.bodyMedium
+  val measurer = rememberTextMeasurer()
+  SubcomposeLayout(
+    Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).testTag(BlockRowTags.ROOT),
+  ) { constraints ->
+    val inset = AppTheme.spacing.l.toPx().roundToInt()
+    val gap = AppTheme.spacing.m.toPx().roundToInt()
+    val innerGap = AppTheme.spacing.xs.toPx().roundToInt()
+    val contentWidth = (constraints.maxWidth - 2 * inset).coerceAtLeast(0)
+
+    val icon =
+      subcompose(BlockRowSlot.Icon) { BlockKindIcon(block.kind) }.single().measure(Constraints())
+    val chip =
+      subcompose(BlockRowSlot.Chip) { BlockDoseChip(block) }.single().measure(Constraints())
+    val nameWidth = measurer.measure(name, nameStyle).size.width
+    val formatWidth = measurer.measure(format, formatStyle).size.width
+
+    val besideIcon = contentWidth - icon.width - gap
+    val besideChip = besideIcon - chip.width - innerGap
+    val inline = maxOf(nameWidth, formatWidth) <= besideChip
+    val text =
+      subcompose(BlockRowSlot.Text) {
+          Column(Modifier.testTag(BlockRowTags.TEXT)) {
+            Text(text = name, style = MaterialTheme.typography.titleMedium)
+            Text(
+              text = format,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+        .single()
+        .measure(Constraints(maxWidth = (if (inline) besideChip else besideIcon).coerceAtLeast(0)))
+
+    val textX = inset + icon.width + gap
+    val stackedHeight = text.height + innerGap + chip.height
+    val height =
+      maxOf(
+        constraints.minHeight,
+        if (inline) maxOf(text.height, icon.height, chip.height)
+        else maxOf(stackedHeight, icon.height),
       )
-      Text(
-        text = stringResource(block.format.labelRes()),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+    val textY = if (inline) (height - text.height) / 2 else (height - stackedHeight) / 2
+    layout(constraints.maxWidth, height) {
+      icon.place(inset, (height - icon.height) / 2)
+      text.place(textX, textY)
+      if (inline) {
+        chip.place(inset + contentWidth - chip.width, (height - chip.height) / 2)
+      } else {
+        chip.place(textX, textY + text.height + innerGap)
+      }
     }
-    BlockDoseChip(block)
   }
 }
 

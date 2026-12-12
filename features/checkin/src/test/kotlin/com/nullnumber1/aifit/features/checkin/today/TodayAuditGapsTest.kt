@@ -7,9 +7,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -54,46 +54,70 @@ class TodayAuditGapsTest {
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
   }
 
-  // Item 1: the dose chip keeps the block name whole at every scale and width.
-  @Test fun `item 1 English normal font block chip clears the name`() = checkBlockChip(false)
-
+  // Item 1: en/ru at fontScale 1, 1.5, 1.75 and 2 on both w360dp and w411dp.
   @Test
-  @Config(fontScale = 2f)
-  fun `item 1 English double font block name stays whole`() = checkBlockChip(null)
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `item 1 Russian normal font block chip clears the name`() = checkBlockChip(false)
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 1 Russian double font block chip drops below the name`() = checkBlockChip(true)
-
-  @Test
-  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `item 1 narrow screen block chip drops below the name`() = checkBlockChip(true)
+  @Config(qualifiers = "en-w360dp-h800dp-xxhdpi")
+  fun `item 1 en w360 font 1 block row`() = checkBlockChip(inline = true)
 
   @Test
   @Config(qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 1.5f)
-  fun `item 1 English intermediate font block name stays whole`() = checkBlockChip(null)
+  fun `item 1 en w360 font 1 5 block row`() = checkBlockChip(inline = true)
 
   @Test
   @Config(qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 1.75f)
-  fun `item 1 English high intermediate font block name stays whole`() = checkBlockChip(null)
+  fun `item 1 en w360 font 1 75 block row`() = checkBlockChip(inline = false)
+
+  @Test
+  @Config(qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `item 1 en w360 font 2 block row`() = checkBlockChip(inline = false)
+
+  @Test fun `item 1 en w411 font 1 block row`() = checkBlockChip(inline = true)
+
+  @Test
+  @Config(fontScale = 1.5f)
+  fun `item 1 en w411 font 1 5 block row`() = checkBlockChip(inline = true)
+
+  @Test
+  @Config(fontScale = 1.75f)
+  fun `item 1 en w411 font 1 75 block row`() = checkBlockChip(inline = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun `item 1 en w411 font 2 block row`() = checkBlockChip(inline = true)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi")
+  fun `item 1 ru w360 font 1 block row`() = checkBlockChip(inline = true)
 
   @Test
   @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.5f)
-  fun `item 1 Russian intermediate font block name stays whole`() = checkBlockChip(null)
+  fun `item 1 ru w360 font 1 5 block row`() = checkBlockChip(inline = false)
 
   @Test
   @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.75f)
-  fun `item 1 Russian high intermediate font block name stays whole`() = checkBlockChip(null)
+  fun `item 1 ru w360 font 1 75 block row`() = checkBlockChip(inline = false)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `item 1 ru w360 font 2 block row`() = checkBlockChip(inline = false)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `item 1 ru w411 font 1 block row`() = checkBlockChip(inline = true)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1.5f)
+  fun `item 1 ru w411 font 1 5 block row`() = checkBlockChip(inline = true)
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1.75f)
-  fun `item 1 Russian wide intermediate font block name stays whole`() = checkBlockChip(null)
+  fun `item 1 ru w411 font 1 75 block row`() = checkBlockChip(inline = false)
 
-  private fun checkBlockChip(chipBelow: Boolean?) {
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `item 1 ru w411 font 2 block row`() = checkBlockChip(inline = false)
+
+  private fun checkBlockChip(inline: Boolean) {
     renderReady()
     val name = label(BlockKind.Warmup.labelRes())
     val chip =
@@ -102,28 +126,62 @@ class TodayAuditGapsTest {
         "3",
         context.resources.getQuantityString(CoreR.plurals.stat_unit_exercises, 3, 3),
       )
-    // At double font size the block row can sit below the fold; bring it into view first.
+    // At larger font sizes the block row sits below the fold; bring it and its neighbour into view
+    // so the whole row is inside the viewport and its bounds are not clipped.
     compose.onNodeWithContentDescription(chip, useUnmergedTree = true).performScrollTo()
+    compose
+      .onNodeWithContentDescription(
+        context.getString(
+          CoreR.string.value_with_unit,
+          "2",
+          context.resources.getQuantityString(CoreR.plurals.stat_unit_exercises, 2, 2),
+        ),
+        useUnmergedTree = true,
+      )
+      .performScrollTo()
+    val row =
+      compose
+        .onAllNodesWithTag(BlockRowTags.ROOT, useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
     val title = text(name)
     val dose = textByDescription(chip)
-    val screen = compose.onRoot().fetchSemanticsNode().size.width.toFloat()
+    val column =
+      compose
+        .onAllNodesWithTag(BlockRowTags.TEXT, useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val tolerance = px(1.dp)
+    assertWordsWhole(name)
+    assertGap(title.boundsInRoot, dose.boundsInRoot, "block name and dose chip")
+
+    // The text column keeps its place beside the icon in both layouts.
+    val textLeft =
+      row.left + px(AppTheme.spacing.l) + px(AppTheme.sizes.shapedIcon) + px(AppTheme.spacing.m)
     assertTrue(
-      "dose chip is off screen: ${dose.boundsInRoot}",
-      dose.boundsInRoot.right <= screen + 1f,
+      "text column left ${title.boundsInRoot.left} differs from $textLeft",
+      abs(title.boundsInRoot.left - textLeft) <= tolerance,
     )
-    if (chipBelow == true) {
+    if (inline) {
+      val rowEnd = row.right - px(AppTheme.spacing.l)
       assertTrue(
-        "chip stayed beside the block name: ${title.boundsInRoot}, ${dose.boundsInRoot}",
-        dose.boundsInRoot.top >= title.boundsInRoot.bottom - 1f,
+        "chip is not trailing: ${dose.boundsInRoot}, $rowEnd",
+        abs(dose.boundsInRoot.right - rowEnd) <= tolerance,
       )
-    } else if (chipBelow == false) {
       assertTrue(
-        "chip moved below the block name: ${title.boundsInRoot}, ${dose.boundsInRoot}",
-        dose.boundsInRoot.left >= title.boundsInRoot.right - 1f,
+        "chip is not vertically centered: ${dose.boundsInRoot}, $column",
+        abs(dose.boundsInRoot.center.y - column.center.y) <= tolerance,
+      )
+    } else {
+      assertTrue(
+        "wrapped chip does not start at the name: ${dose.boundsInRoot}, ${title.boundsInRoot}",
+        abs(dose.boundsInRoot.left - title.boundsInRoot.left) <= tolerance,
+      )
+      assertTrue(
+        "wrapped chip is not below the format line: ${dose.boundsInRoot}, ${title.boundsInRoot}",
+        dose.boundsInRoot.top >= title.boundsInRoot.bottom - tolerance,
       )
     }
-    assertGap(title.boundsInRoot, dose.boundsInRoot, "block name and dose chip")
-    assertWordsWhole(name)
   }
 
   // Item 2: wrapped lines in a centered column are centered on both empty and error states.
