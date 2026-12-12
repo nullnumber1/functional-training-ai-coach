@@ -1,6 +1,6 @@
 package com.nullnumber1.aifit.features.settings.vm
 
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingMatch
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -36,6 +36,9 @@ sealed interface LocationSearchUi {
 
   /** Coarse permission was refused: the explanation shows and the field stays empty. */
   data object Denied : LocationSearchUi
+
+  /** No fresh fix or the request timed out; the saved location is left as it was. */
+  data object Unavailable : LocationSearchUi
 }
 
 /** One item of the equipment pool; [customName] is present only for user-defined items. */

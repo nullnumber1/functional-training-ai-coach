@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.model
 
-import kotlin.math.roundToInt
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -38,14 +39,15 @@ val PlaceType.displayName: String
 /** Optional coarse location of a place (F17). */
 @Serializable data class GeoPoint(val lat: Double, val lon: Double)
 
-private const val DECIMAL_SCALE = 100.0
+private const val DECIMAL_PLACES = 2
 
-/** A stored point is rounded to about a kilometre before saving or sharing (F17). */
-fun GeoPoint.roundedToTwoDecimals(): GeoPoint =
-  GeoPoint(
-    (lat * DECIMAL_SCALE).roundToInt() / DECIMAL_SCALE,
-    (lon * DECIMAL_SCALE).roundToInt() / DECIMAL_SCALE,
-  )
+/** A stored point is rounded HALF_UP to about a kilometre, without a negative zero (F17). */
+fun GeoPoint.roundedToTwoDecimals(): GeoPoint = GeoPoint(halfUp(lat), halfUp(lon))
+
+private fun halfUp(value: Double): Double {
+  val rounded = BigDecimal.valueOf(value).setScale(DECIMAL_PLACES, RoundingMode.HALF_UP).toDouble()
+  return if (rounded == 0.0) 0.0 else rounded
+}
 
 /** One place with its own inventory (F2). Bodyweight is implied and never part of [inventory]. */
 @Serializable

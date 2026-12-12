@@ -38,6 +38,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -84,18 +85,44 @@ class SettingsLocationFlowTest {
     compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
     settle()
     compose.onNodeWithTag(PlaceSheetTags.LOCATION_VALUE).assertIsDisplayed()
-    compose.onNodeWithText("52.52, 13.40").assertIsDisplayed()
+    compose.onNodeWithText("52.52° N, 13.40° E").assertIsDisplayed()
 
     compose.onNodeWithTag(PlaceSheetTags.LOCATION_SEARCH).performTextInput("Berlin")
     settle()
     compose.onNodeWithTag(PlaceSheetTags.locationResult("Berlin")).performClick()
     settle()
-    compose.onNodeWithText("52.52, 13.41").assertIsDisplayed()
+    compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
 
     compose.onNodeWithContentDescription("Clear location").performClick()
     settle()
-    compose.onNodeWithTag(PlaceSheetTags.LOCATION_VALUE).assertIsNotDisplayed()
+    compose.onNodeWithText("Not set").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Clear location").assertIsNotDisplayed()
     assertNull(places.snapshot.single { it.id == "gym" }.location)
+  }
+
+  @Test
+  fun `a missing current position keeps the saved place location`() {
+    val stored = GeoPoint(52.52, 13.41)
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym, location = stored)))
+    val vm = viewModel(places = places)
+    compose.setContent {
+      AppTheme {
+        Surface { SettingsRoute(vm, currentLocation = FakeCurrentLocation(null)) }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+
+    compose
+      .onNodeWithText("No current location. The saved location stays unchanged")
+      .assertIsDisplayed()
+    compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
+    assertEquals(stored, places.snapshot.single { it.id == "gym" }.location)
   }
 
   private fun settle() {

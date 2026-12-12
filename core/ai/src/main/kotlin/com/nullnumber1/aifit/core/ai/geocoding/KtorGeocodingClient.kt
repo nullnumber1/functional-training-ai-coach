@@ -1,9 +1,8 @@
-package com.nullnumber1.aifit.core.data.geocoding
+package com.nullnumber1.aifit.core.ai.geocoding
 
 import com.nullnumber1.aifit.core.model.GeoPoint
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
@@ -19,9 +18,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-private const val ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search"
-private const val MAX_RESULTS = 8
-private const val TIMEOUT_MS = 10_000L
+internal const val GEOCODING_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search"
+internal const val GEOCODING_COUNT = 10
+internal const val GEOCODING_TIMEOUT_MS = 5_000L
 
 private val wireJson = Json { ignoreUnknownKeys = true }
 
@@ -36,16 +35,13 @@ private data class GeocodingDto(
   val country: String? = null,
 )
 
-/** Production entry point: no Ktor type appears in this signature, so callers need no engine. */
-fun defaultGeocodingClient(): GeocodingClient = KtorGeocodingClient(OkHttp.create())
-
-/** Ktor client for the keyless Open-Meteo geocoding API; tests supply a [MockEngine]. */
+/** Ktor client for the keyless Open-Meteo geocoding API; tests supply a `MockEngine`. */
 class KtorGeocodingClient(engine: HttpClientEngine) : GeocodingClient {
   internal val timeoutConfig =
     HttpTimeoutConfig().apply {
-      connectTimeoutMillis = TIMEOUT_MS
-      requestTimeoutMillis = TIMEOUT_MS
-      socketTimeoutMillis = TIMEOUT_MS
+      connectTimeoutMillis = GEOCODING_TIMEOUT_MS
+      requestTimeoutMillis = GEOCODING_TIMEOUT_MS
+      socketTimeoutMillis = GEOCODING_TIMEOUT_MS
     }
 
   private val client =
@@ -57,12 +53,13 @@ class KtorGeocodingClient(engine: HttpClientEngine) : GeocodingClient {
       }
     }
 
-  override suspend fun search(query: String): GeocodingOutcome =
+  override suspend fun search(query: String, language: String): GeocodingOutcome =
     try {
       val response =
-        client.get(ENDPOINT) {
+        client.get(GEOCODING_ENDPOINT) {
           parameter("name", query.trim())
-          parameter("count", MAX_RESULTS)
+          parameter("count", GEOCODING_COUNT)
+          parameter("language", language)
         }
       if (!response.status.isSuccess()) {
         GeocodingOutcome.Failed
@@ -87,7 +84,7 @@ class KtorGeocodingClient(engine: HttpClientEngine) : GeocodingClient {
     } catch (_: IOException) {
       GeocodingOutcome.Failed
     } catch (
-      // Failure boundary: an unexpected transport issue must not leave the editor without a state.
+      // Failure boundary: an unexpected transport issue must still produce an explicit state.
       @Suppress("TooGenericExceptionCaught") _: Exception,) {
       GeocodingOutcome.Failed
     }

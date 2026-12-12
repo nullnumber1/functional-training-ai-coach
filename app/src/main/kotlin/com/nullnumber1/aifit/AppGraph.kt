@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit
 
 import android.app.Application
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
@@ -66,6 +67,7 @@ interface AppGraph {
   val coachJournalUpdater: CoachJournalUpdater
   val connectionChecker: ConnectionChecker
   val chatClients: ChatClientProvider
+  val geocoder: GeocodingClient
   val documentIo: DocumentIo
 
   val speechModels: SpeechModelManager

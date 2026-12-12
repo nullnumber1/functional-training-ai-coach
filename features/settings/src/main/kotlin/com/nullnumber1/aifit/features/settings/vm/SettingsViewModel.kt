@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiError
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
@@ -11,8 +12,6 @@ import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
 import com.nullnumber1.aifit.core.data.backup.BackupService
 import com.nullnumber1.aifit.core.data.backup.ImportResult
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingClient
-import com.nullnumber1.aifit.core.data.geocoding.defaultGeocodingClient
 import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
@@ -174,8 +173,8 @@ class SettingsViewModel(
   private val places: PlaceRepository,
   private val pool: EquipmentPoolRepository,
   private val carried: CarriedEquipmentRepository,
-  /** Production uses the keyless client; tests pass a fake, never a real geocoding service. */
-  private val geocoder: GeocodingClient = defaultGeocodingClient(),
+  /** The host injects the app-scoped client; tests pass a fake, never a real service. */
+  private val geocoder: GeocodingClient? = null,
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
@@ -198,7 +197,7 @@ class SettingsViewModel(
       write = { block -> write(block) },
       closeSheet = { closeSheet() },
       showSheet = { sheet -> local.update { it.copy(sheet = sheet) } },
-      geocoder = geocoder,
+      geocoder = geocoder ?: UnavailableGeocoder,
       scope = viewModelScope,
     )
 

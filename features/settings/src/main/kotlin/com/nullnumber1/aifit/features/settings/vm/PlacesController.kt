@@ -1,10 +1,11 @@
 package com.nullnumber1.aifit.features.settings.vm
 
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingClient
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingMatch
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingOutcome
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingOutcome
 import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
+import com.nullnumber1.aifit.core.data.location.CurrentLocationSource
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.model.CustomEquipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -14,14 +15,24 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.model.roundedToTwoDecimals
+import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+private const val MIN_QUERY_LENGTH = 2
+
+/** Used only when a host constructs the ViewModel without an injected geocoder. */
+internal object UnavailableGeocoder : GeocodingClient {
+  override suspend fun search(query: String, language: String): GeocodingOutcome =
+    GeocodingOutcome.Failed
+}
 
 /**
  * Owns the place sheet drafts and all place, pool and carried writes (F2, F17). Kept out of
@@ -44,6 +55,7 @@ internal class PlacesController(
   val locationQuery = MutableStateFlow("")
   val locationSearch = MutableStateFlow<LocationSearchUi>(LocationSearchUi.Idle)
   private var searchJob: Job? = null
+  private var locationJob: Job? = null
   private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
 
   /** The host resolves built-in labels with its resources; search must use those exact strings. */
@@ -101,8 +113,8 @@ internal class PlacesController(
 
   private fun handleLocation(event: SettingsEvent): Boolean =
     when (event) {
-      is SettingsEvent.LocationFound -> {
-        setLocation(event.location)
+      is SettingsEvent.CurrentLocation -> {
+        requestCurrentLocation(event.source)
         true
       }
       SettingsEvent.LocationPermissionDenied -> {
@@ -166,8 +178,14 @@ internal class PlacesController(
   private fun clearLocationSearch() {
     searchJob?.cancel()
     searchJob = null
+    cancelLocationWork()
     locationQuery.value = ""
     locationSearch.value = LocationSearchUi.Idle
+  }
+
+  private fun cancelLocationWork() {
+    locationJob?.cancel()
+    locationJob = null
   }
 
   private fun addPlace() {
@@ -282,20 +300,52 @@ internal class PlacesController(
     clearLocationSearch()
   }
 
+  /** A missed fix never overwrites a stored point; the editor shows the explanation instead. */
+  private fun requestCurrentLocation(source: CurrentLocationSource) {
+    cancelLocationWork()
+    searchJob?.cancel()
+    locationJob = scope.launch {
+      val point =
+        try {
+          source.current()
+        } catch (_: TimeoutCancellationException) {
+          null
+        } catch (cancellation: CancellationException) {
+          throw cancellation
+        } catch (_: SecurityException) {
+          null
+        } catch (
+          // Failure boundary: a broken provider must still produce an explicit state.
+          @Suppress("TooGenericExceptionCaught") _: Exception,) {
+          null
+        }
+      if (point == null) {
+        locationSearch.value = LocationSearchUi.Unavailable
+      } else {
+        setLocation(point)
+        locationSearch.value = LocationSearchUi.Idle
+      }
+    }
+  }
+
   /** Only the latest query wins: an older response cannot overwrite a newer result list. */
   private fun search(value: String) {
+    cancelLocationWork()
     searchJob?.cancel()
     val query = value.limitFreeText()
     locationQuery.value = query
-    if (query.isBlank()) {
+    val trimmed = query.trim()
+    if (trimmed.length < MIN_QUERY_LENGTH) {
+      searchJob = null
       locationSearch.value = LocationSearchUi.Idle
       return
     }
     locationSearch.value = LocationSearchUi.Loading
+    val language = if (content().appLocale == AppLocaleUi.Russian) "ru" else "en"
     searchJob = scope.launch {
       val outcome =
         try {
-          geocoder.search(query.trim())
+          geocoder.search(trimmed, language)
         } catch (cancellation: CancellationException) {
           throw cancellation
         } catch (

@@ -1,4 +1,4 @@
-package com.nullnumber1.aifit.core.data.geocoding
+package com.nullnumber1.aifit.core.ai.geocoding
 
 import com.nullnumber1.aifit.core.model.GeoPoint
 
@@ -21,7 +21,7 @@ sealed interface GeocodingOutcome {
   data object Failed : GeocodingOutcome
 }
 
-/** City and address search used by the place editor; no key and no background access. */
+/** Keyless city and address search; [language] is the UI language tag, ru or en. */
 interface GeocodingClient {
-  suspend fun search(query: String): GeocodingOutcome
+  suspend fun search(query: String, language: String): GeocodingOutcome
 }

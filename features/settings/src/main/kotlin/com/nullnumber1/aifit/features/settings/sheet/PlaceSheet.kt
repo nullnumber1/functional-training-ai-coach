@@ -2,6 +2,8 @@ package com.nullnumber1.aifit.features.settings.sheet
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
@@ -15,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,10 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingMatch
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
@@ -37,6 +42,7 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.label.displayText
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
@@ -44,7 +50,6 @@ import com.nullnumber1.aifit.features.settings.vm.EquipmentItemUi
 import com.nullnumber1.aifit.features.settings.vm.LocationSearchUi
 import com.nullnumber1.aifit.features.settings.vm.PlaceDraft
 import com.nullnumber1.aifit.features.settings.vm.SettingsEvent
-import java.util.Locale
 
 /** One place and its inventory; a secondary choice, so it opens as a bottom sheet. */
 @Composable
@@ -182,9 +187,6 @@ internal fun PlaceSheetContent(
   }
 }
 
-/** A point is always shown with a dot; a locale comma would collide with the separator. */
-private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.2f", value)
-
 /** Coarse position, keyless search and its progress and error states (F17). */
 @Composable
 internal fun LocationSection(
@@ -193,6 +195,7 @@ internal fun LocationSection(
   search: LocationSearchUi,
   onEvent: (SettingsEvent) -> Unit,
 ) {
+  val locale = LocalResources.current.configuration.locales[0]
   IslandGroup(title = stringResource(R.string.settings_place_location)) {
     row("use-current") {
       IslandRow(
@@ -202,30 +205,26 @@ internal fun LocationSection(
         onClick = { onEvent(SettingsEvent.UseCurrentLocation) },
       )
     }
-    if (location != null) {
-      row("value") {
-        IslandRow(
-          headline =
-            stringResource(
-              R.string.settings_place_location_coordinates,
-              coordinate(location.lat),
-              coordinate(location.lon),
-            ),
-          supporting = stringResource(R.string.settings_location_set),
-          modifier = Modifier.testTag(PlaceSheetTags.LOCATION_VALUE),
-          trailing = {
-            IconButton(
-              onClick = { onEvent(SettingsEvent.ClearLocation) },
-              modifier = Modifier.testTag(PlaceSheetTags.CLEAR_LOCATION),
-            ) {
-              Icon(
-                Icons.Default.Close,
-                contentDescription = stringResource(R.string.settings_location_clear),
-              )
+    row("value") {
+      IslandRow(
+        headline = location?.displayText(locale) ?: stringResource(R.string.settings_not_set),
+        supporting = if (location != null) stringResource(R.string.settings_location_set) else null,
+        modifier = Modifier.testTag(PlaceSheetTags.LOCATION_VALUE),
+        trailing =
+          if (location != null) {
+            {
+              IconButton(
+                onClick = { onEvent(SettingsEvent.ClearLocation) },
+                modifier = Modifier.testTag(PlaceSheetTags.CLEAR_LOCATION),
+              ) {
+                Icon(
+                  Icons.Default.Close,
+                  contentDescription = stringResource(R.string.settings_location_clear),
+                )
+              }
             }
-          },
-        )
-      }
+          } else null,
+      )
     }
     row("query") {
       OutlinedTextField(
@@ -233,6 +232,9 @@ internal fun LocationSection(
         onValueChange = { onEvent(SettingsEvent.LocationQuery(it)) },
         label = { Text(stringResource(R.string.settings_location_search)) },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions =
+          KeyboardActions(onSearch = { onEvent(SettingsEvent.LocationQuery(query)) }),
         modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.LOCATION_SEARCH),
       )
     }
@@ -263,9 +265,21 @@ internal fun LocationSection(
       LocationSearchUi.Empty ->
         row("empty") { Text(stringResource(R.string.settings_location_not_found)) }
       LocationSearchUi.Error ->
-        row("error") { Text(stringResource(R.string.settings_location_error)) }
+        row("error") {
+          Column {
+            Text(stringResource(R.string.settings_location_error))
+            TextButton(
+              onClick = { onEvent(SettingsEvent.LocationQuery(query)) },
+              modifier = Modifier.testTag(PlaceSheetTags.RETRY_LOCATION),
+            ) {
+              Text(stringResource(R.string.settings_location_retry))
+            }
+          }
+        }
       LocationSearchUi.Denied ->
         row("denied") { Text(stringResource(R.string.settings_location_denied)) }
+      LocationSearchUi.Unavailable ->
+        row("unavailable") { Text(stringResource(R.string.settings_location_unavailable)) }
     }
   }
 }
@@ -282,6 +296,7 @@ internal object PlaceSheetTags {
   const val CLEAR_LOCATION = "place-sheet-clear-location"
   const val LOCATION_SEARCH = "place-sheet-location-search"
   const val LOCATION_PROGRESS = "place-sheet-location-progress"
+  const val RETRY_LOCATION = "place-sheet-retry-location"
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
 

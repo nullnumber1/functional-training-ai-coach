@@ -1,17 +1,21 @@
 package com.nullnumber1.aifit.features.settings.vm
 
-import com.nullnumber1.aifit.core.data.geocoding.GeocodingOutcome
+import com.nullnumber1.aifit.core.ai.geocoding.GeocodingOutcome
+import com.nullnumber1.aifit.core.data.settings.AppLocaleSource
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import com.nullnumber1.aifit.features.settings.vm.SettingsVmUiState.Ready
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -42,7 +46,7 @@ class SettingsLocationViewModelTest {
       advanceUntilIdle()
       val results = (vm.state.value as Ready).locationSearch as LocationSearchUi.Results
       assertEquals(listOf(berlinMatch), results.matches)
-      assertEquals(listOf("Berlin"), geocoder.queries)
+      assertEquals(listOf("Berlin" to "en"), geocoder.queries)
 
       vm.onEvent(SettingsEvent.PickLocation(results.matches.single()))
       advanceUntilIdle()
@@ -56,9 +60,10 @@ class SettingsLocationViewModelTest {
     }
 
   @Test
-  fun `a denied permission explains itself and keeps the field empty`() =
+  fun `a denied permission explains itself and keeps the stored location`() =
     runTest(dispatcher) {
-      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val stored = GeoPoint(52.52, 13.41)
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym, location = stored)))
       val vm = viewModel(places = places)
       advanceUntilIdle()
 
@@ -67,21 +72,78 @@ class SettingsLocationViewModelTest {
       advanceUntilIdle()
 
       assertEquals(LocationSearchUi.Denied, (vm.state.value as Ready).locationSearch)
-      assertNull((vm.state.value as Ready).placeDraft!!.location)
-      assertNull(places.get("gym")!!.location)
+      assertEquals(stored, (vm.state.value as Ready).placeDraft!!.location)
+      assertEquals(stored, places.get("gym")!!.location)
+    }
+
+  @Test
+  fun `a missing current position explains itself and keeps the stored location`() =
+    runTest(dispatcher) {
+      val stored = GeoPoint(52.52, 13.41)
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym, location = stored)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.CurrentLocation(FakeCurrentLocation(null)))
+      advanceUntilIdle()
+
+      assertEquals(LocationSearchUi.Unavailable, (vm.state.value as Ready).locationSearch)
+      assertEquals(stored, (vm.state.value as Ready).placeDraft!!.location)
+      assertEquals(stored, places.get("gym")!!.location)
     }
 
   @Test
   fun `a failed search shows an error and leaves the stored location alone`() =
     runTest(dispatcher) {
+      val stored = GeoPoint(52.52, 13.41)
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym, location = stored)))
       val geocoder = FakeGeocoder(GeocodingOutcome.Failed)
+      val vm = viewModel(places = places, geocoder = geocoder)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      advanceUntilIdle()
+      assertEquals(LocationSearchUi.Error, (vm.state.value as Ready).locationSearch)
+      assertEquals(stored, places.get("gym")!!.location)
+
+      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      advanceUntilIdle()
+      assertEquals(2, geocoder.queries.size)
+    }
+
+  @Test
+  fun `queries shorter than two characters never reach the geocoder`() =
+    runTest(dispatcher) {
+      val geocoder = FakeGeocoder()
       val vm = viewModel(geocoder = geocoder)
       advanceUntilIdle()
 
       vm.onEvent(SettingsEvent.AddPlace)
-      vm.onEvent(SettingsEvent.LocationQuery("Berlin"))
+      vm.onEvent(SettingsEvent.LocationQuery("B"))
       advanceUntilIdle()
-      assertEquals(LocationSearchUi.Error, (vm.state.value as Ready).locationSearch)
+
+      assertEquals(emptyList(), geocoder.queries)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
+  fun `the geocoder receives the UI language`() =
+    runTest(dispatcher) {
+      val locales = FakeLocaleSource()
+      val geocoder = FakeGeocoder()
+      val vm = viewModel(geocoder = geocoder, appLocales = locales)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.Language(AppLocaleUi.Russian))
+      advanceUntilIdle()
+      assertEquals(AppLocaleUi.Russian, (vm.state.value as Ready).content.appLocale)
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.LocationQuery("Берлин"))
+      advanceUntilIdle()
+
+      assertEquals(listOf("Берлин" to "ru"), geocoder.queries)
     }
 
   @Test
@@ -91,7 +153,7 @@ class SettingsLocationViewModelTest {
       advanceUntilIdle()
 
       vm.onEvent(SettingsEvent.AddPlace)
-      vm.onEvent(SettingsEvent.LocationFound(GeoPoint(52.52001, 13.40499)))
+      vm.onEvent(SettingsEvent.CurrentLocation(FakeCurrentLocation(GeoPoint(52.52001, 13.40499))))
       advanceUntilIdle()
 
       assertEquals(GeoPoint(52.52, 13.4), (vm.state.value as Ready).placeDraft!!.location)
@@ -119,6 +181,7 @@ class SettingsLocationViewModelTest {
   private fun viewModel(
     places: FakePlaces = FakePlaces(),
     geocoder: FakeGeocoder = FakeGeocoder(),
+    appLocales: AppLocaleSource = FakeLocaleSource(),
   ): SettingsViewModel {
     val deps = SettingsPreviewDeps()
     val ai = SettingsPreviewAi()
@@ -132,11 +195,20 @@ class SettingsLocationViewModelTest {
       SettingsPreviewDocumentIo(),
       Clock.System,
       ZoneId.of("UTC"),
+      appLocales = appLocales,
       places = places,
       pool = FakePool(),
       carried = FakeCarried(),
       appScope = CoroutineScope(dispatcher),
       geocoder = geocoder,
     )
+  }
+
+  private class FakeLocaleSource : AppLocaleSource {
+    override val appLocales = MutableStateFlow<List<Locale>>(emptyList())
+
+    override fun setAppLocales(locales: List<Locale>) {
+      appLocales.value = locales
+    }
   }
 }

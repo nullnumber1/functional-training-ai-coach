@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -62,7 +61,6 @@ import com.nullnumber1.aifit.features.settings.sheet.TokenBudgetSheet
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -82,13 +80,10 @@ fun SettingsRoute(
   val androidLocation =
     remember(context) { AndroidCurrentLocationSource(context.applicationContext) }
   val location = currentLocation ?: androidLocation
-  val locationScope = rememberCoroutineScope()
   val locationLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
       if (granted) {
-        locationScope.launch {
-          viewModel.onEvent(SettingsEvent.LocationFound(location.current()))
-        }
+        viewModel.onEvent(SettingsEvent.CurrentLocation(location))
       } else {
         viewModel.onEvent(SettingsEvent.LocationPermissionDenied)
       }
@@ -99,7 +94,7 @@ fun SettingsRoute(
         context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
           PackageManager.PERMISSION_GRANTED
       ) {
-        locationScope.launch { viewModel.onEvent(SettingsEvent.LocationFound(location.current())) }
+        viewModel.onEvent(SettingsEvent.CurrentLocation(location))
       } else {
         // The permission is requested only by this tap, never at startup or in the background.
         locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
