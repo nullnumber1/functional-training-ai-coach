@@ -26,6 +26,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -181,6 +182,63 @@ class TodayViewModelRunTest {
     }
 
   @Test
+  fun `a retry clears the stale run save error while the new save is in flight`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts().apply { failSessions = true }
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+      viewModel.startRun()
+      advanceUntilIdle()
+      assertTrue((viewModel.state.value as TodayUiState.Ready).runPlaces!!.saveFailed)
+
+      workouts.failSessions = false
+      workouts.deferSessions = true
+      viewModel.startRun()
+      advanceUntilIdle()
+
+      assertFalse((viewModel.state.value as TodayUiState.Ready).runPlaces!!.saveFailed)
+      workouts.releaseDeferred()
+
+      advanceUntilIdle()
+      assertNull((viewModel.state.value as TodayUiState.Ready).runPlaces)
+      assertEquals(1, workouts.sessions.size)
+      viewModel.events.test {
+        assertEquals(TodayEvent.OpenRun(CREATED_ID), awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `a dismissed run sheet reopens without the stale save error`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts().apply { failSessions = true }
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+      viewModel.startRun()
+      advanceUntilIdle()
+      assertTrue((viewModel.state.value as TodayUiState.Ready).runPlaces!!.saveFailed)
+
+      viewModel.closeRunSheet()
+      advanceUntilIdle()
+      assertNull((viewModel.state.value as TodayUiState.Ready).runPlaces)
+
+      workouts.failSessions = false
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+
+      assertFalse((viewModel.state.value as TodayUiState.Ready).runPlaces!!.saveFailed)
+      assertEquals(0, workouts.sessions.size)
+    }
+
+  @Test
   fun `a run is not offered while another workout is in progress`() =
     runTest(dispatcher) {
       val workouts =
@@ -258,13 +316,25 @@ private class RunWorkouts : WorkoutRepository by FakeWorkouts() {
   val started = mutableListOf<String>()
   val next = MutableStateFlow<WorkoutRecord?>(null)
   var failSessions = false
+  var deferSessions = false
+  private val gates = mutableListOf<CompletableDeferred<Unit>>()
 
   override fun observeNext(): Flow<WorkoutRecord?> = next
 
   override suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String {
     if (failSessions) error("synthetic write failure")
+    if (deferSessions) {
+      val gate = CompletableDeferred<Unit>()
+      gates += gate
+      gate.await()
+    }
     sessions += plan to placeId
     return "created-run"
+  }
+
+  fun releaseDeferred() {
+    gates.forEach { it.complete(Unit) }
+    gates.clear()
   }
 
   override suspend fun start(id: String) {
