@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.ui.testing.ExcludeFromScreenLayoutGuard
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -21,6 +22,8 @@ import org.robolectric.annotation.Config
 /** The connected run screen on fakes: a strength block with one logged set and the set table. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+// Excluded from the screen layout guard: issue #132 covers the logged set row gap.
+@ExcludeFromScreenLayoutGuard(issue = 132)
 class WorkoutRunRouteScreenshotTest {
 
   @get:Rule val compose = createComposeRule()

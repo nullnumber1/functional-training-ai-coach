@@ -1,7 +1,10 @@
 package com.nullnumber1.aifit.core.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
@@ -12,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -47,15 +52,15 @@ class LayoutGuardTest {
     assertTrue(failure.message!!.contains("Rect") || failure.message!!.contains("bounds"))
   }
 
-  @Test
-  fun `spaced buttons pass the sibling guard`() {
+  @Test fun `spaced buttons pass the sibling guard`() = assertButtons(AppTheme.spacing.l)
+
+  @Test fun `two dp island rows pass the sibling guard`() = assertButtons(AppTheme.spacing.xxs)
+
+  private fun assertButtons(gap: androidx.compose.ui.unit.Dp) {
     compose.setContent {
       AppTheme {
         Surface {
-          Row(
-            horizontalArrangement =
-              androidx.compose.foundation.layout.Arrangement.spacedBy(AppTheme.spacing.l),
-          ) {
+          Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             Button(onClick = {}) { Text("First button") }
             Button(onClick = {}) { Text("Second button") }
           }
@@ -66,13 +71,46 @@ class LayoutGuardTest {
   }
 
   @Test
-  fun `connected selectable group members are one composite control`() {
+  fun `touching selectable group members pass`() {
     compose.setContent {
       AppTheme {
         Surface {
           Row(Modifier.selectableGroup()) {
             RadioButton(selected = true, onClick = {})
             RadioButton(selected = false, onClick = {})
+          }
+        }
+      }
+    }
+    compose.assertNoTouchingSiblings()
+  }
+
+  @Test
+  fun `overlapping selectable group members are reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.selectableGroup()) {
+            RadioButton(selected = true, onClick = {})
+            RadioButton(selected = false, onClick = {})
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertNoTouchingSiblings() }.exceptionOrNull()
+    assertNotNull("overlapping selectable members were accepted", failure)
+  }
+
+  @Test
+  fun `diagonal neighbours are not a spacing defect`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Column(verticalArrangement = Arrangement.spacedBy(100.dp)) {
+            Button(onClick = {}) { Text("Left button") }
+            Button(onClick = {}, modifier = Modifier.padding(start = 100.dp)) {
+              Text("Right button")
+            }
           }
         }
       }
@@ -93,10 +131,40 @@ class LayoutGuardTest {
   }
 
   @Test
+  fun `clipped label with fitting words is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface { Box(Modifier.width(120.dp)) { Text("Make the metcon harder", maxLines = 1) } }
+      }
+    }
+    val failure = runCatching { compose.assertNoClippedSingleLineText() }.exceptionOrNull()
+    assertNotNull("a label whose words fit but whose line does not was accepted", failure)
+    assertTrue(failure!!.message!!.contains("Make the metcon harder"))
+  }
+
+  @Test
   fun `wrapped text passes the clipping guard`() {
     compose.setContent {
       AppTheme {
         Surface { Box(Modifier.width(40.dp)) { Text("A long line that wraps", maxLines = 2) } }
+      }
+    }
+    compose.assertNoClippedSingleLineText()
+  }
+
+  @Test
+  fun `faded overflowing text passes the clipping guard`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.width(40.dp)) {
+            Text(
+              "A long line that cannot fit",
+              maxLines = 1,
+              modifier = Modifier.fadeOverflow(true, FadeOverflowOrientation.End),
+            )
+          }
+        }
       }
     }
     compose.assertNoClippedSingleLineText()
