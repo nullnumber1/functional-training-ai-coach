@@ -59,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -229,6 +230,8 @@ private fun ErrorBody(message: String, onBack: () -> Unit) {
 /** A full-screen message with the full-width "Back" action at the bottom (DESIGN.md). */
 @Composable
 private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) {
+  // The action keeps a full primary target and grows with the text at large accessibility fonts.
+  val minHeight = AppTheme.sizes.primaryAction * LocalDensity.current.fontScale
   Column(
     Modifier.fillMaxSize()
       .windowInsetsPadding(
@@ -241,7 +244,7 @@ private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) 
       modifier =
         Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
           .fillMaxWidth()
-          .heightIn(min = AppTheme.sizes.primaryAction),
+          .heightIn(min = minHeight),
       contentPadding =
         PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {

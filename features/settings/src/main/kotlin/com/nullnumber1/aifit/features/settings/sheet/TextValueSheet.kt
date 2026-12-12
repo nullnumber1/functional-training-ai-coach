@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,11 +89,18 @@ internal fun SaveButton(
 ) {
   Button(
     onClick = onClick,
-    modifier = modifier.height(AppTheme.sizes.primaryAction),
+    modifier =
+      modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(SettingsSheetTags.SAVE),
     enabled = enabled,
   ) {
     Text(stringResource(R.string.settings_sheet_save))
   }
+}
+
+/** Tags of the shared sheet buttons, used by the layout audit at large font scales. */
+internal object SettingsSheetTags {
+  const val CLEAR = "settings-api-key-clear"
+  const val SAVE = "settings-save-button"
 }
 
 @Preview(name = "Text value sheet")
