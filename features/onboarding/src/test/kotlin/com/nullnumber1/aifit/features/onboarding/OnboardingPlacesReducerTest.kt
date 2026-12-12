@@ -73,6 +73,25 @@ class OnboardingPlacesReducerTest {
   }
 
   @Test
+  fun `re-adding an item already in the inventory does not change its status`() {
+    val added = reduce(OnboardingUiState(step = OnboardingStep.Places), OnboardingEvent.AddPlace)
+    val id = added.places.single().id
+    val home = reduce(added, OnboardingEvent.PlaceTypeChanged(id, PlaceType.Home))
+    val ref = EquipmentRef.Custom("outdoor_leg_press")
+    val first = reduce(home, OnboardingEvent.PlaceEquipmentAdded(id, ref))
+    val checked =
+      reduce(
+        first,
+        OnboardingEvent.PlaceEquipmentStatus(id, ref, EquipmentStatus.Available),
+      )
+
+    val again = reduce(checked, OnboardingEvent.PlaceEquipmentAdded(id, ref))
+
+    assertEquals(1, again.places.single().inventory.size)
+    assertEquals(EquipmentStatus.Available, again.places.single().inventory[ref])
+  }
+
+  @Test
   fun `removing the last place blocks Continue again`() {
     val added = reduce(OnboardingUiState(step = OnboardingStep.Places), OnboardingEvent.AddPlace)
     val id = added.places.single().id

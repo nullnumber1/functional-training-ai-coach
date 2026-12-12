@@ -4,10 +4,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -48,6 +58,19 @@ class OnboardingContentTest {
   }
 
   @Test
+  fun `empty places step shows the designed empty state instead of a line of text`() {
+    compose.setContent {
+      AppTheme {
+        Surface { OnboardingContent(OnboardingUiState(step = OnboardingStep.Places), {}, {}, {}) }
+      }
+    }
+
+    compose.onNodeWithText("Add your first place").assertExists()
+    compose.onNodeWithText("Train at the gym, at home or outdoors").assertExists()
+    compose.onNodeWithTag(OnboardingPlacesTags.ADD_PLACE).assertExists()
+  }
+
+  @Test
   fun `coach base url field shows the reason it cannot be saved`() {
     compose.setContent {
       AppTheme {
@@ -69,5 +92,54 @@ class OnboardingContentTest {
 
     compose.onNodeWithText("Base URL").assertExists()
     compose.onNodeWithText("Use an https address").assertExists()
+  }
+
+  @Test
+  fun `picker searches custom items by name and shows selected ones as added`() {
+    val custom = EquipmentRef.Custom("outdoor_leg_press")
+    val pool =
+      listOf(
+        EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+        EquipmentItemUi(custom, "Outdoor leg press"),
+      )
+    val state =
+      OnboardingUiState(
+        step = OnboardingStep.Places,
+        places =
+          listOf(
+            PlaceDraft(
+              id = "home",
+              name = "Home",
+              type = PlaceType.Home,
+              weatherMatters = false,
+              inventory = mapOf(custom to EquipmentStatus.Unverified),
+            ),
+          ),
+      )
+
+    compose.setContent {
+      AppTheme {
+        Surface {
+          OnboardingContent(
+            state = state,
+            onEvent = {},
+            onCheckConnection = {},
+            onFinish = {},
+            pool = pool,
+          )
+        }
+      }
+    }
+
+    // The place card resolves a stored custom ref through the pool, never as a raw id.
+    compose.onNodeWithText("Outdoor leg press").assertExists()
+    compose.onNodeWithText("custom:outdoor_leg_press").assertDoesNotExist()
+
+    compose.onNodeWithTag(PlaceEditorTags.ADD_EQUIPMENT).performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag(PlaceEditorTags.SEARCH).performTextInput("press")
+    compose.onNodeWithTag(PlaceEditorTags.pickerItem(custom)).assertExists()
+    compose.onNodeWithText("Added").assertExists()
+    compose.onNodeWithText("Add press as custom item").assertDoesNotExist()
   }
 }
