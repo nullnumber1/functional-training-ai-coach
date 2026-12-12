@@ -1,0 +1,48 @@
+name: CI
+
+# Runs on the self-hosted runner on the home Mini PC (user ghrunner, no sudo).
+# Security model, public repository:
+# - pull_request from branches of this repository runs automatically;
+# - pull_request from forks waits for owner approval
+#   (Settings > Actions > "Require approval for all external contributors");
+# - never use pull_request_target here: it would run fork code with repository secrets.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: [self-hosted, fitness-ci]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checks
+        # verifyRoborazziDebug is skipped: references are recorded on macOS and fonts differ on Linux.
+        run: >-
+          ./gradlew --max-workers=3 --build-cache --continue
+          ktfmtCheck detekt lintDebug testDebugUnitTest assembleDebug
+          -Paifit.diffBase=origin/main
+
+      - name: Reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            **/build/reports/**
+            **/build/test-results/**
+          retention-days: 7
