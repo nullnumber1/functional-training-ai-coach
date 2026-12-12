@@ -67,4 +67,5 @@ dependencies {
   implementation(libs.lifecycle.viewmodel.navigation3)
   implementation(libs.androidx.profileinstaller)
   baselineProfile(projects.baselineprofile)
+  testImplementation(testFixtures(projects.core.ui))
 }

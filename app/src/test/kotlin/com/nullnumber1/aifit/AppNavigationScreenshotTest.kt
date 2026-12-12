@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -32,10 +33,19 @@ class AppNavigationScreenshotTest {
   @Test
   fun bottomTabBarRuDoubleFont() = captureTabBar(ThemeMode.Light, "bottom_tab_bar_ru_font_scale_2")
 
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  @Test
+  fun russianLight() = capture(ThemeMode.Light, "app_navigation_ru_font_scale_1")
+
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  @Test
+  fun russianLargeFontLight() = capture(ThemeMode.Light, "app_navigation_ru_font_scale_2")
+
   private fun captureTabBar(mode: ThemeMode, name: String) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { BottomTabBar(Destination.Home) {} }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -45,6 +55,7 @@ class AppNavigationScreenshotTest {
     compose.waitUntil(timeoutMillis = 5_000) {
       compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().isNotEmpty()
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

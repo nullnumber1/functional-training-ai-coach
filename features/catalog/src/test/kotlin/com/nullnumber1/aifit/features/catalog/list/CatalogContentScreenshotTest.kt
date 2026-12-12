@@ -23,6 +23,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.R as coreR
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -254,6 +255,7 @@ class CatalogContentScreenshotTest {
 
     compose.onNodeWithText(name).performScrollTo().assertIsDisplayed()
     compose.onNodeWithText(caption).performScrollTo().assertIsDisplayed()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/catalog_localized_large_font_light.png")
   }
 
@@ -315,6 +317,7 @@ class CatalogContentScreenshotTest {
 
   private fun capture(mode: ThemeMode, state: CatalogUiState, name: String) {
     setContent(state, mode)
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -333,6 +336,7 @@ class CatalogContentScreenshotTest {
         }
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
