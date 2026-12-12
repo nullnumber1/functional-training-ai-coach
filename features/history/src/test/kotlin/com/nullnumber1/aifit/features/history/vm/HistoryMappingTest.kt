@@ -1,5 +1,11 @@
 package com.nullnumber1.aifit.features.history.vm
 
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.DoseField
@@ -15,6 +21,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import org.junit.Test
@@ -35,6 +42,27 @@ class HistoryMappingTest {
 
     assertEquals(listOf("w1"), rows.map { it.id })
     assertEquals(LocalDate.of(2026, 11, 30), rows.single().date)
+  }
+
+  @Test
+  fun `a run session row keeps its place and carries the logged distance and time`() {
+    val record =
+      completedWorkout.copy(
+        plan = runPlan(),
+        setLogs = listOf(SetLog(0, 0, 0, null, null, 1_660, true, 5_200.0)),
+        placeId = "outdoors",
+      )
+
+    val row = historyRows(listOf(record), historyZone, mapOf("outdoors" to "Outdoors")).single()
+
+    assertEquals("Run", row.title)
+    assertEquals(5_200.0, row.runLog?.distanceM)
+    assertEquals(1_660, row.runLog?.timeSec)
+    assertEquals(PlaceLabel.Named("Outdoors"), row.place)
+
+    val detail = detail(record)
+    assertTrue(detail.title == "Run")
+    assertTrue(detail.isRunSession)
   }
 
   @Test
@@ -312,4 +340,20 @@ class HistoryMappingTest {
   private fun detail(record: WorkoutRecord) =
     detailState(record, emptyMap(), historyZone).toUiState(errorText = "Synthetic error text")
       as HistoryDetailUiState.Content
+
+  private fun runPlan() =
+    WorkoutPlan(
+      "Run",
+      "",
+      60,
+      listOf(
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.ForTime,
+          TimerSpec(null, null, null, null, null, null),
+          listOf(Item("outdoor_run", null, 1, null, null, null, null, null, null, null)),
+          null,
+        ),
+      ),
+    )
 }

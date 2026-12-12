@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
@@ -58,6 +59,8 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.DosePart
+import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.runTimePart
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -196,6 +199,9 @@ private fun HistoryContent(
 
 @Composable
 private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
+  // A run session stores a language-neutral title; the row shows the localized name.
+  val headline =
+    if (entry.runLog != null) stringResource(R.string.history_run_session) else entry.title
   val nameLayouts = remember { mutableListOf<TextLayoutResult>() }
   val placeBreaks = remember { mutableListOf<Boolean>() }
   SubcomposeLayout { constraints ->
@@ -206,6 +212,7 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
     subcompose("measure") {
         MeasuredHistoryRow(
           entry,
+          headline,
           onNameLayout = { nameLayouts.add(it) },
           onPlaceLayout = { text, layout -> placeBreaks.add(layout.breaksWord(text)) },
         )
@@ -213,9 +220,9 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
       .first()
       .measure(constraints)
     val badgeCrowdsText =
-      nameLayouts.lastOrNull()?.breaksWord(entry.title) == true || placeBreaks.lastOrNull() == true
+      nameLayouts.lastOrNull()?.breaksWord(headline) == true || placeBreaks.lastOrNull() == true
     val row =
-      subcompose("row") { PlacedHistoryRow(entry, badgeCrowdsText, onOpen) }
+      subcompose("row") { PlacedHistoryRow(entry, headline, badgeCrowdsText, onOpen) }
         .first()
         .measure(constraints)
     layout(row.width, row.height) { row.placeRelative(0, 0) }
@@ -238,6 +245,7 @@ private fun TextLayoutResult.breaksWord(text: String): Boolean =
 @Composable
 private fun MeasuredHistoryRow(
   entry: HistoryRowUi,
+  headline: String,
   onNameLayout: (TextLayoutResult) -> Unit,
   onPlaceLayout: (String, TextLayoutResult) -> Unit,
 ) {
@@ -275,7 +283,7 @@ private fun MeasuredHistoryRow(
     modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).clearAndSetSemantics {},
   ) {
     Text(
-      text = entry.title,
+      text = headline,
       style = MaterialTheme.typography.titleMedium,
       modifier = Modifier.clearAndSetSemantics {},
       onTextLayout = onNameLayout,
@@ -309,11 +317,12 @@ private fun MeasuredBadge(status: WorkoutStatus) {
 @Composable
 private fun PlacedHistoryRow(
   entry: HistoryRowUi,
+  headline: String,
   badgeBelow: Boolean,
   onOpen: (String) -> Unit,
 ) {
   IslandRow(
-    headline = entry.title,
+    headline = headline,
     headlineStyle = MaterialTheme.typography.titleMedium,
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry),
@@ -322,12 +331,12 @@ private fun PlacedHistoryRow(
       if (badgeBelow) {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-            RowChips(entry.durationMinutes, entry.effort, entry.place)
+            RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog)
             WorkoutStatusBadge(entry.status)
           }
         }
       } else {
-        { RowChips(entry.durationMinutes, entry.effort, entry.place) }
+        { RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog) }
       },
     trailing =
       if (badgeBelow) null
@@ -356,7 +365,12 @@ private fun rowSupporting(row: HistoryRowUi): String = rowDate.format(row.date)
 
 /** Place reads first, then duration and effort; a missing value simply leaves no chip. */
 @Composable
-private fun RowChips(durationMinutes: Int?, effort: Int?, place: PlaceLabel?) {
+private fun RowChips(
+  durationMinutes: Int?,
+  effort: Int?,
+  place: PlaceLabel?,
+  runLog: SetLog? = null,
+) {
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -383,11 +397,28 @@ private fun RowChips(durationMinutes: Int?, effort: Int?, place: PlaceLabel?) {
         DosePart(durationMinutes.toString(), stringResource(CoreR.string.dose_unit_minutes)),
       )
     }
+    if (runLog != null) {
+      val distanceM = runLog.distanceM
+      val timeSec = runLog.timeSec
+      if (distanceM != null && distanceM > 0) {
+        DoseChip(
+          DosePart(
+            formatNumber(distanceM / METERS_PER_KM),
+            stringResource(R.string.history_run_km),
+          ),
+        )
+      }
+      if (timeSec != null && timeSec > 0) {
+        DoseChip(runTimePart(timeSec))
+      }
+    }
     if (effort != null) {
       EffortChip(effort)
     }
   }
 }
+
+private const val METERS_PER_KM = 1_000.0
 
 @Composable
 private fun EffortChip(effort: Int) {

@@ -26,7 +26,8 @@ private val COUNTDOWN_BEEP_OFFSETS =
   )
 
 /** A warning exists only when the phase is longer than the warning window. */
-private fun warnsAtEnd(segment: Segment): Boolean = segment.end - segment.start > WARNING
+private fun warnsAtEnd(segment: Segment): Boolean =
+  segment.end.isFinite() && segment.end - segment.start > WARNING
 
 /**
  * Everything a run needs besides its start mark to be rebuilt after process death.
@@ -119,7 +120,7 @@ private constructor(
           ),
         )
       }
-      COUNTDOWN_BEEP_OFFSETS.filter { it < segment.end - segment.start }
+      COUNTDOWN_BEEP_OFFSETS.filter { segment.end.isFinite() && it < segment.end - segment.start }
         .forEach { offset ->
           add(
             Scheduled(
@@ -299,7 +300,13 @@ private fun timedSegments(format: BlockFormat, spec: TimerSpec): List<Segment> {
     BlockFormat.Amrap ->
       builder.add(TimerPhase.Work, 1, requireSeconds(spec.durationSec, "durationSec", format))
     BlockFormat.ForTime ->
-      builder.add(TimerPhase.Work, 1, requireSeconds(spec.timeCapSec, "timeCapSec", format))
+      // A free run has no cap (F18): the work phase runs until the finish button is pressed.
+      builder.add(
+        TimerPhase.Work,
+        1,
+        if (spec.timeCapSec == null) Duration.INFINITE
+        else requireSeconds(spec.timeCapSec, "timeCapSec", format),
+      )
     BlockFormat.Emom -> {
       val interval = requireSeconds(spec.intervalSec, "intervalSec", format)
       repeat(requireCount(spec.rounds, format)) { builder.add(TimerPhase.Work, it + 1, interval) }
