@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.settings.map
 
 import android.content.res.Configuration
 import android.view.View
+import android.view.WindowInsetsController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -115,6 +117,8 @@ internal fun MapEditor(
     delay(PALETTE_SETTLE_MS)
     host.applyStyle(dark, palette)
   }
+  // The map runs under the status bar: light tiles need dark icons, dark tiles need light ones.
+  MapStatusBarAppearance(dark)
 
   Box(modifier.fillMaxSize().testTag(MapEditorTags.MAP)) {
     AndroidView({ host.view }, modifier = Modifier.matchParentSize())
@@ -150,7 +154,11 @@ internal fun MapEditor(
     ) {
       Button(
         onClick = onCancel,
-        colors = ButtonDefaults.textButtonColors(),
+        colors =
+          ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+          ),
         modifier =
           Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(MapEditorTags.CANCEL),
       ) {
@@ -165,6 +173,24 @@ internal fun MapEditor(
         Text(stringResource(R.string.settings_map_set))
       }
     }
+  }
+}
+
+/**
+ * The picker is edge to edge, so the status bar icons must match the map style. A light map wants
+ * dark icons (light status bar appearance); a dark map wants light icons. The appearance the screen
+ * had before opening is restored when the effect leaves composition, including on a style change,
+ * so closing the picker never leaves the underlying screen with the wrong icons.
+ */
+@Composable
+private fun MapStatusBarAppearance(dark: Boolean) {
+  val view = LocalView.current
+  DisposableEffect(view, dark) {
+    val controller = view.windowInsetsController
+    val lightStatusBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+    val previous = controller?.systemBarsAppearance ?: 0
+    controller?.setSystemBarsAppearance(if (dark) 0 else lightStatusBars, lightStatusBars)
+    onDispose { controller?.setSystemBarsAppearance(previous and lightStatusBars, lightStatusBars) }
   }
 }
 
