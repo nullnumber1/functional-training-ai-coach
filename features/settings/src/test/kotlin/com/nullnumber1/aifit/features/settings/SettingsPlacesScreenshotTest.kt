@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -102,6 +103,7 @@ class SettingsPlacesScreenshotTest {
       }
     }
     compose.waitForIdle()
+    if (scale == 2f) compose.assertNoMidWordLineBreaks()
   }
 
   private fun capture(name: String) =
