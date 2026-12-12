@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.TimerState
 import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
@@ -98,7 +99,11 @@ class TimerNotificationFactoryTest {
       assertEquals(TimerPhase.Work, status.state.phase)
       assertTrue(NotificationCompat.getUsesChronometer(notification))
       assertFalse(notification.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
-      assertEquals(start + 1.minutes, Instant.fromEpochMilliseconds(notification.`when`))
+      val whenInstant = Instant.fromEpochMilliseconds(notification.`when`)
+      // The run starts when the work phase starts, after the opening countdown: start + pause +
+      // countdown. The elapsed time shown in the shade must equal the screen's phaseElapsed.
+      assertEquals(start + 1.minutes + TimerEngine.COUNTDOWN, whenInstant)
+      assertEquals(status.state.phaseElapsed, start + 6.minutes - whenInstant)
       // A later build of the same status must not move the base: it is not read from now.
       clock.advance(10.minutes)
       assertEquals(notification.`when`, factory.build(status).`when`)
@@ -114,7 +119,7 @@ class TimerNotificationFactoryTest {
     assertEquals(start + 70.seconds, Instant.fromEpochMilliseconds(first.`when`))
 
     // Round 2 of a 30/30 interval: 80 s total, 10 s in the phase, 20 s left.
-    val later = factory.build(finiteStatus(start, 10.seconds, 20.seconds, 80.seconds))
+    val later = factory.build(finiteStatus(start, 10.seconds, 20.seconds, 80.seconds, round = 2))
     assertTrue(later.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
     assertEquals(start + 100.seconds, Instant.fromEpochMilliseconds(later.`when`))
   }
@@ -201,6 +206,7 @@ class TimerNotificationFactoryTest {
     phaseElapsed: Duration,
     phaseRemaining: Duration,
     totalElapsed: Duration,
+    round: Int = 1,
   ) =
     TimerStatus(
       workoutId = "workout",
@@ -212,7 +218,7 @@ class TimerNotificationFactoryTest {
           phaseElapsed = phaseElapsed,
           phaseRemaining = phaseRemaining,
           totalElapsed = totalElapsed,
-          round = 1,
+          round = round,
           totalRounds = 2,
           threeSecondWarning = false,
           finishReason = null,

@@ -78,9 +78,12 @@ class TimerNotificationFactory(private val context: Context) {
           .setContentText(context.getString(R.string.timer_notification_hint))
           .setUsesChronometer(true)
           .setChronometerCountDown(false)
-          // The state carries the run's wall-clock start shifted by pauses and skips, so a later
-          // rebuild of the same state keeps the same base instead of counting from now.
-          .setWhen(base.toEpochMilliseconds())
+          // The base is publishNow - totalElapsed. Adding the phase start (totalElapsed -
+          // phaseElapsed) gives the wall instant the work began, excluding the opening countdown,
+          // so the shade shows the same elapsed time as the screen without reading the clock.
+          .setWhen(
+            (base + (status.state.totalElapsed - status.state.phaseElapsed)).toEpochMilliseconds(),
+          )
       else ->
         builder
           .setContentText(context.getString(R.string.timer_notification_hint))
