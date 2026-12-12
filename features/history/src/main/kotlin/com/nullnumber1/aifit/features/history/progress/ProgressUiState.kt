@@ -156,6 +156,13 @@ internal fun distanceLabel(
 ): String =
   formatValueWithUnit(valuePattern, formatNumber(kilometers.toString().toDouble()), kmUnit)
 
+/** Distance in a wrapped title: a non-breaking space keeps the number attached to its unit. */
+internal fun titleDistanceLabel(
+  kilometers: Float,
+  kmUnit: String,
+  valuePattern: String = DEFAULT_VALUE_PATTERN,
+): String = distanceLabel(kilometers, kmUnit, valuePattern).replace(' ', '\u00A0')
+
 /**
  * Spoken and drawn pace label, e.g. "5 min 32 s per km". Seconds and minutes are separate units, so
  * no punctuation is used as a separator (F13).

@@ -44,6 +44,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.ui.R as CoreR
@@ -257,13 +259,22 @@ private fun RepeatedRunsIsland(runs: List<RepeatedRunUi>, modifier: Modifier = M
 private fun RepeatedRunCard(run: RepeatedRunUi) {
   val place = run.place.text()
   val distance = distanceLabel(run.distanceKm, stringResource(R.string.progress_running_km))
+  // Only the drawn title joins the number and the unit; the spoken description keeps a plain space.
+  val titleDistance =
+    titleDistanceLabel(run.distanceKm, stringResource(R.string.progress_running_km))
   Column(
     modifier = Modifier.padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
     Text(
-      text = stringResource(R.string.progress_repeated_run_title, place, distance),
-      style = MaterialTheme.typography.titleMedium,
+      text = stringResource(R.string.progress_repeated_run_title, place, titleDistance),
+      // ICU breaking keeps words whole and allows a split after an existing hyphen; a word that
+      // cannot fit on a line at all gets a visible hyphen from the text locale's hyphenation rules.
+      style =
+        MaterialTheme.typography.titleMedium.copy(
+          lineBreak = LineBreak.Paragraph,
+          hyphens = Hyphens.Auto,
+        ),
       modifier = Modifier.semantics { heading() },
     )
     Text(

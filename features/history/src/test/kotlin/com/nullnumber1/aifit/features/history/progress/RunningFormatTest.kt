@@ -22,4 +22,11 @@ class RunningFormatTest {
     assertEquals("0 min 50 s per km", state.paceLabel(49.6f, "min", "s", "per km"))
     assertEquals("6 min 0 s per km", state.paceLabel(360f, "min", "s", "per km"))
   }
+
+  @Test
+  fun `title distance joins the number and its unit`() {
+    assertEquals("5\u00A0km", titleDistanceLabel(5f, "km"))
+    assertEquals("5\u00A0км", titleDistanceLabel(5f, "км"))
+    assertEquals("12.4\u00A0km", titleDistanceLabel(12.4f, "km"))
+  }
 }

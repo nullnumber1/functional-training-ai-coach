@@ -345,8 +345,11 @@ class ProgressScreenSemanticsTest {
 
     val place = "Riverside Park"
     val distance = "5 km"
+    // The title keeps the number and the unit on one line; the chart description uses a plain
+    // space.
+    val titleDistance = titleDistanceLabel(5f, "km")
     compose
-      .onNodeWithText(label(R.string.progress_repeated_run_title, place, distance))
+      .onNodeWithText(label(R.string.progress_repeated_run_title, place, titleDistance))
       .assertExists()
     compose.onAllNodesWithText(label(R.string.progress_repeated_run_hint)).assertCountEquals(2)
     val title = label(R.string.progress_repeated_run_results, place, distance)
