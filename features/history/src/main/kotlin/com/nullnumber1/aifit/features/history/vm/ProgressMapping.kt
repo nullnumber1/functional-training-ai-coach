@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.features.history.progress.ExerciseProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
+import com.nullnumber1.aifit.features.history.progress.RepeatedRunUi
 import com.nullnumber1.aifit.features.history.progress.RunningProgressUi
 import com.nullnumber1.aifit.features.history.progress.attendanceWindow
 import com.nullnumber1.aifit.features.history.shortDateFormatter
@@ -20,6 +21,7 @@ import java.math.RoundingMode
 import java.time.format.DateTimeFormatter
 
 private const val MAX_KEY_EXERCISES = 6
+private const val MAX_REPEATED_RUNS = 5
 private const val MIN_WEIGHTED_SESSIONS = 2
 private const val REPS_SCALE = 100f
 
@@ -97,9 +99,24 @@ internal fun progressState(
 private fun oneDecimalKm(distanceKm: Double): Float =
   BigDecimal.valueOf(distanceKm).setScale(1, RoundingMode.HALF_UP).toFloat()
 
-/** A section exists only when at least one run was logged; pace drops weeks without a time. */
+/** A section exists when runs were logged; pace drops weeks without a time. */
 private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
-  if (summary.running.all { it.runs.isEmpty() }) return null
+  // Repeated runs can exist even when the weekly window holds no run at all.
+  val repeated =
+    summary.repeatedRuns
+      .sortedByDescending { it.latest.date }
+      .take(MAX_REPEATED_RUNS)
+      .map { run ->
+        RepeatedRunUi(
+          key = "${run.placeId ?: "none"}|${run.roundedDistanceKm}",
+          place = placeLabelOf(run.placeId, summary.placeNames),
+          distanceKm = run.roundedDistanceKm.toFloat(),
+          points = run.entries.map { ChartPoint(chartDate.format(it.date), it.timeSec.toFloat()) },
+          latestSec = run.latest.timeSec,
+          bestSec = run.best.timeSec,
+        )
+      }
+  if (summary.running.all { it.runs.isEmpty() } && repeated.isEmpty()) return null
   return RunningProgressUi(
     distanceByWeek =
       attendanceWindow(
@@ -112,6 +129,7 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
       summary.running.mapNotNull { week ->
         week.paceSecPerKm?.let { ChartPoint(chartDate.format(week.weekStart), it.toFloat()) }
       },
+    repeated = repeated,
   )
 }
 

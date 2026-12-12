@@ -338,6 +338,45 @@ class ProgressScreenSemanticsTest {
     assertEquals(listOf("back"), events)
   }
 
+  @Test
+  fun `each repeated run card speaks its place and its latest and best time`() {
+    setContent(repeatedRunsProgress)
+
+    val place = "Riverside Park"
+    val distance = "5 km"
+    compose
+      .onNodeWithText(label(R.string.progress_repeated_run_title, place, distance))
+      .assertExists()
+    compose.onAllNodesWithText(label(R.string.progress_repeated_run_hint)).assertCountEquals(2)
+    val title = label(R.string.progress_repeated_run_results, place, distance)
+    chart(
+      label(R.string.progress_chart_summary, title, "26 min 10 s", "27 min 40 s", "27 min 40 s"),
+      exact = true,
+    )
+    compose.onNodeWithContentDescription("27 min 40 s").assertExists()
+    compose.onNodeWithContentDescription("26 min 10 s").assertExists()
+  }
+
+  @Test
+  fun `a repeated run without a known place names no place from resources`() {
+    val running = requireNotNull(repeatedRunsProgress.running)
+    val state =
+      repeatedRunsProgress.copy(
+        running = running.copy(repeated = listOf(running.repeated.first().copy(place = null))),
+      )
+    setContent(state)
+
+    compose
+      .onNodeWithText(
+        label(
+          R.string.progress_repeated_run_title,
+          label(R.string.progress_repeated_run_no_place),
+          "5 km",
+        ),
+      )
+      .assertExists()
+  }
+
   private fun chart(description: String, exact: Boolean = false) =
     compose.onNodeWithContentDescription(description, substring = !exact).assertExists()
 

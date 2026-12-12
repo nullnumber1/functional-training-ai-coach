@@ -7,6 +7,8 @@ import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconEntry
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRun
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRunEntry
 import com.nullnumber1.aifit.core.model.history.summary.RunEntry
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
@@ -380,5 +382,41 @@ class ProgressMappingTest {
     assertEquals(ChartPoint("Dec 7", 0.4f), week)
     assertEquals("0.4 km", distanceLabel(week.value, "km"))
     assertEquals("0.4 км", distanceLabel(week.value, "км"))
+  }
+
+  @Test
+  fun `repeated runs are newest first and limited to five`() {
+    fun group(index: Int, date: LocalDate) =
+      RepeatedRun(
+        placeId = "place-$index",
+        roundedDistanceKm = 5.0,
+        entries =
+          listOf(
+            RepeatedRunEntry(date.minusDays(7), "older-$index", 1_700),
+            RepeatedRunEntry(date, "newer-$index", 1_600),
+          ),
+      )
+    val placeNames = (1..6).associate { "place-$it" to "Place $it" }
+    val dates = (1..6).associateWith { LocalDate.of(2026, 11, 2).plusDays(7L * (it - 1)) }
+    val summary =
+      summary(placeNames = placeNames)
+        .copy(
+          repeatedRuns = (1..6).reversed().map { index -> group(index, dates.getValue(index)) },
+        )
+
+    val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
+    val repeated = requireNotNull(ui.running).repeated
+    val newest = dates.getValue(6)
+
+    assertEquals((6 downTo 2).map { PlaceLabel.Named("Place $it") }, repeated.map { it.place })
+    assertEquals(
+      listOf(
+        ChartPoint(chartDate.format(newest.minusDays(7)), 1_700f),
+        ChartPoint(chartDate.format(newest), 1_600f),
+      ),
+      repeated.first().points,
+    )
+    assertEquals(1_600, repeated.first().latestSec)
+    assertEquals(1_600, repeated.first().bestSec)
   }
 }

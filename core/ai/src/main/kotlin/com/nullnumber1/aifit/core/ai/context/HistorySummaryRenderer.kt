@@ -3,10 +3,12 @@ package com.nullnumber1.aifit.core.ai.context
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.summary.AttendanceBucket
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRun
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.placeBuckets
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 import kotlinx.serialization.serializer
 
 /** Number of recent weeks broken down by place in the layer-2 summary. */
@@ -14,6 +16,9 @@ private const val ATTENDANCE_BY_PLACE_WEEKS = 4
 
 /** Two recent weeks of running distance reported to the AI (§5.3). */
 private const val RUNNING_WEEKS = 2
+
+private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 3_600
 
 /** Renders exact layer-2 aggregates as compact lines (requirements §5.3). */
 object HistorySummaryRenderer {
@@ -68,8 +73,23 @@ object HistorySummaryRenderer {
       val results = history.entries.joinToString("; ") { "${it.date} ${result(it.result)}" }
       add("${history.key}: $results")
     }
+    addAll(summary.repeatedRuns.map { run -> repeatedRunLine(summary, run) })
   }
     .joinToString("\n")
+
+  /** One line per repeated run: the place name, never its id, followed by latest and best times. */
+  private fun repeatedRunLine(summary: HistorySummary, run: RepeatedRun): String {
+    val place = summary.placeNames[run.placeId] ?: "no place"
+    val distance = BigDecimal.valueOf(run.roundedDistanceKm).stripTrailingZeros().toPlainString()
+    return String.format(
+      Locale.US,
+      "Repeated run %s %s km: latest %s, best %s",
+      place,
+      distance,
+      runTime(run.latest.timeSec),
+      runTime(run.best.timeSec),
+    )
+  }
 
   /** Kilometers with one decimal, so a whole number still reads as a distance ("8.0 km"). */
   private fun km1(value: Double): String =
@@ -85,6 +105,20 @@ object HistorySummaryRenderer {
       Trend.Down -> "down"
       null -> "-"
     }
+
+  /** Unit words, never a clock colon: the AI context stays the same under every device locale. */
+  private fun runTime(seconds: Int): String {
+    val hours = seconds / SECONDS_PER_HOUR
+    val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val remainder = seconds % SECONDS_PER_MINUTE
+    return when {
+      seconds < SECONDS_PER_MINUTE -> String.format(Locale.US, "%d s", seconds)
+      hours == 0 && remainder == 0 -> String.format(Locale.US, "%d min", minutes)
+      hours == 0 -> String.format(Locale.US, "%d min %02d s", minutes, remainder)
+      remainder == 0 -> String.format(Locale.US, "%d h %02d min", hours, minutes)
+      else -> String.format(Locale.US, "%d h %02d min %02d s", hours, minutes, remainder)
+    }
+  }
 
   private fun result(value: MetconResult): String =
     when {

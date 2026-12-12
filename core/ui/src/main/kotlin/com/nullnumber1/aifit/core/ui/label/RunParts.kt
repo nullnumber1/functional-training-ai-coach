@@ -46,6 +46,36 @@ fun runTimePart(seconds: Int): DosePart {
 private fun Int.twoDigits(): String = toString().padStart(2, '0')
 
 /**
+ * The same run time as [runTimePart] in one plain string, for chart axes drawn outside composition.
+ * Unit words and [valuePattern] come from resources at the call site.
+ */
+fun runTimeLabel(
+  seconds: Int,
+  hoursUnit: String,
+  minutesUnit: String,
+  secondsUnit: String,
+  valuePattern: String = DEFAULT_VALUE_PATTERN,
+): String {
+  val hours = seconds / RUN_SECONDS_PER_HOUR
+  val minutes = seconds % RUN_SECONDS_PER_HOUR / RUN_SECONDS_PER_MINUTE
+  val remainder = seconds % RUN_SECONDS_PER_MINUTE
+  val pair: (String, String) -> String = { value, unit ->
+    formatValueWithUnit(valuePattern, value, unit)
+  }
+  return when {
+    seconds < RUN_SECONDS_PER_MINUTE -> pair(seconds.toString(), secondsUnit)
+    hours == 0 -> {
+      val whole = pair(minutes.toString(), minutesUnit)
+      if (remainder == 0) whole else pair(whole, pair(remainder.toString(), secondsUnit))
+    }
+    else -> {
+      val whole = pair(pair(hours.toString(), hoursUnit), pair(minutes.twoDigits(), minutesUnit))
+      if (remainder == 0) whole else pair(whole, pair(remainder.twoDigits(), secondsUnit))
+    }
+  }
+}
+
+/**
  * Running pace as minutes and seconds with unit words, then [qualifier] ("per km"), without the
  * clock colon reserved for live timers and time inputs (DESIGN.md, "Data and numbers").
  */

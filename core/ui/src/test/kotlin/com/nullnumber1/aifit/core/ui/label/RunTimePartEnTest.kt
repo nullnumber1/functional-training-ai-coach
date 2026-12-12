@@ -28,6 +28,15 @@ class RunTimePartEnTest {
   @Test fun `hours minutes and seconds`() = assertTime(3_725, "1 h 02 min 05 s")
 
   @Test
+  fun `plain chart labels use the same words as the time parts`() {
+    compose.setContent {
+      assertEquals("45 s", runTimeLabel(45, "h", "min", "s"))
+      assertEquals("27 min 40 s", runTimeLabel(1_660, "h", "min", "s"))
+      assertEquals("1 h 02 min 05 s", runTimeLabel(3_725, "h", "min", "s"))
+    }
+  }
+
+  @Test
   fun `pace reads minutes and seconds per kilometre`() {
     var spoken = ""
     compose.setContent { spoken = pacePart(328, "per km").spoken() }

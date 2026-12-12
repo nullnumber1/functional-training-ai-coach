@@ -50,6 +50,7 @@ import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
+import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
@@ -62,6 +63,8 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.core.ui.label.runTimeLabel
+import com.nullnumber1.aifit.core.ui.label.runTimePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -227,6 +230,83 @@ private fun RunningIsland(state: RunningProgressUi, modifier: Modifier = Modifie
             modifier = Modifier.fillMaxWidth(),
           )
         }
+      }
+    }
+    if (state.repeated.isNotEmpty()) {
+      RepeatedRunsIsland(state.repeated)
+    }
+  }
+}
+
+/** One card per repeated run, newest first; finish time falls as the runner improves. */
+@Composable
+private fun RepeatedRunsIsland(runs: List<RepeatedRunUi>, modifier: Modifier = Modifier) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    SectionHeader(title = stringResource(R.string.progress_repeated_runs), count = runs.size)
+    IslandGroup(title = null) {
+      runs.forEach { run -> row(run.key) { RepeatedRunCard(run) } }
+    }
+  }
+}
+
+@Composable
+private fun RepeatedRunCard(run: RepeatedRunUi) {
+  val place = run.place?.text() ?: stringResource(R.string.progress_repeated_run_no_place)
+  val distance = distanceLabel(run.distanceKm, stringResource(R.string.progress_running_km))
+  Column(
+    modifier = Modifier.padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    Text(
+      text = stringResource(R.string.progress_repeated_run_title, place, distance),
+      style = MaterialTheme.typography.titleMedium,
+      modifier = Modifier.semantics { heading() },
+    )
+    Text(
+      text = stringResource(R.string.progress_repeated_run_hint),
+      style = MaterialTheme.typography.bodyMedium,
+    )
+    val pattern = stringResource(CoreR.string.value_with_unit)
+    val hoursUnit = stringResource(CoreR.string.dose_unit_hours)
+    val minutesUnit = stringResource(CoreR.string.dose_unit_minutes)
+    val secondsUnit = stringResource(CoreR.string.dose_unit_seconds)
+    val timeLabel: (Float) -> String = {
+      runTimeLabel(it.toInt().coerceAtLeast(0), hoursUnit, minutesUnit, secondsUnit, pattern)
+    }
+    LineChart(
+      points = run.points,
+      contentDescription =
+        spokenSummary(
+          stringResource(R.string.progress_repeated_run_results, place, distance),
+          run.points,
+          timeLabel,
+        ),
+      valueLabel = timeLabel,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+      ) {
+        Text(
+          text = stringResource(R.string.progress_repeated_run_latest),
+          style = MaterialTheme.typography.labelMedium,
+        )
+        StatTile(runTimePart(run.latestSec), modifier = Modifier.fillMaxWidth())
+      }
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+      ) {
+        Text(
+          text = stringResource(R.string.progress_repeated_run_best),
+          style = MaterialTheme.typography.labelMedium,
+        )
+        StatTile(runTimePart(run.bestSec), modifier = Modifier.fillMaxWidth())
       }
     }
   }
@@ -699,6 +779,33 @@ internal val paceWithShortRun =
       ),
   )
 
+/** Synthetic repeated runs for previews, screenshots and semantics tests (F13). */
+internal val repeatedRunsProgress =
+  runningProgress.copy(
+    running =
+      runningProgress.running!!.copy(
+        repeated =
+          listOf(
+            RepeatedRunUi(
+              key = "park-5",
+              place = PlaceLabel.Named("Riverside Park"),
+              distanceKm = 5f,
+              points = series("Nov" to 1_570f, "Dec" to 1_660f),
+              latestSec = 1_660,
+              bestSec = 1_570,
+            ),
+            RepeatedRunUi(
+              key = "track-4.5",
+              place = PlaceLabel.Named("Outdoor track"),
+              distanceKm = 4.5f,
+              points = series("Oct" to 2_010f, "Nov" to 1_950f),
+              latestSec = 1_950,
+              bestSec = 1_950,
+            ),
+          ),
+      ),
+  )
+
 /**
  * One lift logged once and no metcons: the trend hint and the empty-metcons caption are visible.
  */
@@ -803,6 +910,18 @@ private fun ProgressRunningLightPreview() {
 @Composable
 private fun ProgressRunningDarkPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(runningProgress, {}, {}) }
+}
+
+@Preview(name = "Progress, repeated runs, light")
+@Composable
+private fun ProgressRepeatedLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressScreen(repeatedRunsProgress, {}, {}) }
+}
+
+@Preview(name = "Progress, repeated runs, dark")
+@Composable
+private fun ProgressRepeatedDarkPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(repeatedRunsProgress, {}, {}) }
 }
 
 @Preview(name = "Progress, read error")
