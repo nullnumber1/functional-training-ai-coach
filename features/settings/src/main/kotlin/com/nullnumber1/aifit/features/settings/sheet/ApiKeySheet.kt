@@ -1,9 +1,9 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -79,11 +80,19 @@ internal fun ApiKeySheetContent(
       supportingText = { Text(stringResource(R.string.settings_sheet_api_key_stored)) },
       modifier = Modifier.fillMaxWidth(),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    // A FlowRow stacks the actions when a wrapped localized label makes them too wide for one
+    // line; heightIn lets a two-line label grow instead of being clipped at large font scales.
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
       if (onClear != null) {
         OutlinedButton(
           onClick = onClear,
-          modifier = Modifier.weight(1f).height(AppTheme.sizes.primaryAction),
+          modifier =
+            Modifier.weight(1f)
+              .heightIn(min = AppTheme.sizes.primaryAction)
+              .testTag(SettingsSheetTags.CLEAR),
         ) {
           Text(stringResource(R.string.settings_sheet_clear))
         }
