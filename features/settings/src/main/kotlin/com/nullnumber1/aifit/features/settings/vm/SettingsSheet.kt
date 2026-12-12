@@ -94,6 +94,9 @@ sealed interface SettingsEvent {
 
   data class LocationQuery(val value: String) : SettingsEvent
 
+  /** IME Search and Retry: send now, cancelling any pending debounce or running request. */
+  data object SubmitLocationSearch : SettingsEvent
+
   data class PickLocation(val match: GeocodingMatch) : SettingsEvent
 
   data object ClearLocation : SettingsEvent

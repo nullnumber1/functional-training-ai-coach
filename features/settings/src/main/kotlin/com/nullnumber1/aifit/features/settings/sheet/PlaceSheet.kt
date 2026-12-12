@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -192,7 +191,6 @@ internal fun LocationSection(
   search: LocationSearchUi,
   onEvent: (SettingsEvent) -> Unit,
 ) {
-  val locale = LocalResources.current.configuration.locales[0]
   IslandGroup(title = stringResource(R.string.settings_place_location)) {
     row("use-current") {
       IslandRow(
@@ -204,7 +202,7 @@ internal fun LocationSection(
     }
     row("value") {
       IslandRow(
-        headline = location?.displayText(locale) ?: stringResource(R.string.settings_not_set),
+        headline = location?.displayText() ?: stringResource(R.string.settings_not_set),
         supporting = if (location != null) stringResource(R.string.settings_location_set) else null,
         modifier = Modifier.testTag(PlaceSheetTags.LOCATION_VALUE),
         trailing =
@@ -231,7 +229,7 @@ internal fun LocationSection(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions =
-          KeyboardActions(onSearch = { onEvent(SettingsEvent.LocationQuery(query)) }),
+          KeyboardActions(onSearch = { onEvent(SettingsEvent.SubmitLocationSearch) }),
         modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.LOCATION_SEARCH),
       )
     }
@@ -266,7 +264,7 @@ internal fun LocationSection(
           Column {
             Text(stringResource(R.string.settings_location_error))
             TextButton(
-              onClick = { onEvent(SettingsEvent.LocationQuery(query)) },
+              onClick = { onEvent(SettingsEvent.SubmitLocationSearch) },
               modifier = Modifier.testTag(PlaceSheetTags.RETRY_LOCATION),
             ) {
               Text(stringResource(R.string.settings_location_retry))

@@ -5,7 +5,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
@@ -37,19 +36,12 @@ private data class GeocodingDto(
 
 /** Ktor client for the keyless Open-Meteo geocoding API; tests supply a `MockEngine`. */
 class KtorGeocodingClient(engine: HttpClientEngine) : GeocodingClient {
-  internal val timeoutConfig =
-    HttpTimeoutConfig().apply {
-      connectTimeoutMillis = GEOCODING_TIMEOUT_MS
-      requestTimeoutMillis = GEOCODING_TIMEOUT_MS
-      socketTimeoutMillis = GEOCODING_TIMEOUT_MS
-    }
-
   private val client =
     HttpClient(engine) {
       install(HttpTimeout) {
-        connectTimeoutMillis = timeoutConfig.connectTimeoutMillis
-        requestTimeoutMillis = timeoutConfig.requestTimeoutMillis
-        socketTimeoutMillis = timeoutConfig.socketTimeoutMillis
+        connectTimeoutMillis = GEOCODING_TIMEOUT_MS
+        requestTimeoutMillis = GEOCODING_TIMEOUT_MS
+        socketTimeoutMillis = GEOCODING_TIMEOUT_MS
       }
     }
 
