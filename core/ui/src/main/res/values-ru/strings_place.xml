@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="place_editor_name">Название места</string>
-  <string name="place_editor_name_required">Введите название места</string>
+  <string name="place_editor_name_required">Нужно название места</string>
   <string name="place_editor_type_gym">Зал</string>
   <string name="place_editor_type_home">Дом</string>
   <string name="place_editor_type_outdoors">Улица</string>

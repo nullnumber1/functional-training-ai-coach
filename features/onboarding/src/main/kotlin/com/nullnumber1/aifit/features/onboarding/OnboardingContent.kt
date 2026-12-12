@@ -61,6 +61,7 @@ import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
+import com.nullnumber1.aifit.core.ui.place.matches
 import com.nullnumber1.aifit.core.ui.place.placeSuggestions
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
@@ -236,8 +237,10 @@ private fun EquipmentPickerSheet(
     val pool =
       Equipment.entries
         .filter { it != Equipment.Bodyweight }
-        .map { it to stringResource(it.labelRes()) }
-        .filter { (_, label) -> label.contains(query.trim(), ignoreCase = true) }
+        .map { item ->
+          EquipmentItemUi(EquipmentRef.BuiltIn(item)) to stringResource(item.labelRes())
+        }
+        .filter { (item, label) -> item.matches(query, label) }
     Column(
       Modifier.fillMaxWidth()
         .imePadding()
@@ -252,7 +255,7 @@ private fun EquipmentPickerSheet(
       EquipmentPickerBody(
         query = query,
         suggestions = placeSuggestions(place.type),
-        results = pool.map { (item, _) -> EquipmentItemUi(EquipmentRef.BuiltIn(item)) },
+        results = pool.map { (item, _) -> item },
         selected = place.inventory.keys,
         onQuery = { query = it },
         onPick = { onEvent(OnboardingEvent.PlaceEquipmentAdded(place.id, it)) },

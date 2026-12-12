@@ -4,6 +4,8 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import com.nullnumber1.aifit.core.ui.place.defaultsFor
+import com.nullnumber1.aifit.core.ui.place.startingInventory
 import java.util.UUID
 
 /** User actions of the onboarding flow. */
@@ -81,20 +83,36 @@ object OnboardingReducer {
         state.copy(places = state.places + newPlaceDraft(UUID.randomUUID().toString()))
       is OnboardingEvent.RemovePlace ->
         state.copy(places = state.places.filterNot { it.id == event.id })
-      is OnboardingEvent.PlaceName -> editPlace(state, event.id) { it.copy(name = event.value) }
+      is OnboardingEvent.PlaceName ->
+        editPlace(state, event.id) {
+          it.copy(name = event.value, nameError = event.value.isBlank())
+        }
       is OnboardingEvent.PlaceTypeChanged ->
-        editPlace(state, event.id) { newPlaceDraft(it.id, event.value).copy(name = it.name) }
+        editPlace(state, event.id) { place ->
+          place.copy(
+            type = event.value,
+            weatherMatters =
+              if (place.weatherTouched) place.weatherMatters else defaultsFor(event.value),
+            inventory =
+              if (place.inventoryEdited) place.inventory else startingInventory(event.value),
+          )
+        }
       is OnboardingEvent.PlaceWeatherChanged ->
-        editPlace(state, event.id) { it.copy(weatherMatters = event.value) }
+        editPlace(state, event.id) { it.copy(weatherMatters = event.value, weatherTouched = true) }
       is OnboardingEvent.PlaceEquipmentAdded ->
         editPlace(state, event.id) {
-          it.copy(inventory = it.inventory + (event.ref to EquipmentStatus.Unverified))
+          it.copy(
+            inventory = it.inventory + (event.ref to EquipmentStatus.Unverified),
+            inventoryEdited = true,
+          )
         }
       is OnboardingEvent.PlaceEquipmentRemoved ->
-        editPlace(state, event.id) { it.copy(inventory = it.inventory - event.ref) }
+        editPlace(state, event.id) {
+          it.copy(inventory = it.inventory - event.ref, inventoryEdited = true)
+        }
       is OnboardingEvent.PlaceEquipmentStatus ->
         editPlace(state, event.id) {
-          it.copy(inventory = it.inventory + (event.ref to event.status))
+          it.copy(inventory = it.inventory + (event.ref to event.status), inventoryEdited = true)
         }
       else -> state
     }

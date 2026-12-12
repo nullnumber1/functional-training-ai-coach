@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ class OnboardingPlacesSaveTest {
     }
 
   @Test
-  fun `seeded gym is shown as is and finish does not rewrite it`() = run {
+  fun `stored profile shows the gym as is and finish does not rewrite it`() = run {
     val seeded = Place(DEFAULT_PLACE_ID, "Gym", PlaceType.Gym, startingInventory(PlaceType.Gym))
     val places = PreviewPlaces(initial = listOf(seeded))
     val viewModel = createViewModel(PreviewDeps(Profile("synthetic seed", 2)), places)
@@ -115,19 +116,69 @@ class OnboardingPlacesSaveTest {
   }
 
   @Test
-  fun `new gym place starts from the F2 set and type change reapplies defaults`() = run {
+  fun `fresh install hides the seeded gym and removes it when a home place is added`() = run {
+    val seeded = Place(DEFAULT_PLACE_ID, "Gym", PlaceType.Gym, startingInventory(PlaceType.Gym))
+    val places = PreviewPlaces(initial = listOf(seeded))
+    val viewModel = createViewModel(PreviewDeps(), places)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.state.value.form.places.isEmpty())
+
+    viewModel.onEvent(OnboardingEvent.Frequency(2))
+    viewModel.onEvent(OnboardingEvent.AddPlace)
+    val id = viewModel.state.value.form.places.single().id
+    viewModel.onEvent(OnboardingEvent.PlaceName(id, "Apartment"))
+    viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(id, PlaceType.Home))
+    viewModel.onEvent(
+      OnboardingEvent.PlaceEquipmentAdded(id, EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+    )
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertEquals(1, places.deletes)
+    val saved = places.stored.value.single()
+    assertEquals("Apartment", saved.name)
+    assertEquals(PlaceType.Home, saved.type)
+    assertEquals(
+      EquipmentStatus.Unverified,
+      saved.inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
+    )
+  }
+
+  @Test
+  fun `new gym starts from F2 items and a type change keeps the user edits`() = run {
     val viewModel = createViewModel(PreviewDeps(), PreviewPlaces())
     advanceUntilIdle()
 
     viewModel.onEvent(OnboardingEvent.AddPlace)
     val gym = viewModel.state.value.form.places.single()
-    assertEquals(startingInventory(PlaceType.Gym), gym.inventory)
+    assertEquals(
+      EquipmentStatus.Available,
+      gym.inventory[EquipmentRef.BuiltIn(Equipment.Barbell)],
+    )
+    assertEquals(
+      EquipmentStatus.Unverified,
+      gym.inventory[EquipmentRef.BuiltIn(Equipment.Rings)],
+    )
+    assertNull(gym.inventory[EquipmentRef.BuiltIn(Equipment.RunningRoute)])
 
     viewModel.onEvent(OnboardingEvent.PlaceName(gym.id, "Apartment"))
     viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(gym.id, PlaceType.Outdoors))
     val outdoors = viewModel.state.value.form.places.single()
     assertEquals(true, outdoors.weatherMatters)
     assertEquals(emptyMap(), outdoors.inventory)
+
+    viewModel.onEvent(OnboardingEvent.PlaceWeatherChanged(gym.id, false))
+    viewModel.onEvent(
+      OnboardingEvent.PlaceEquipmentAdded(gym.id, EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+    )
+    viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(gym.id, PlaceType.Gym))
+    val edited = viewModel.state.value.form.places.single()
+    assertEquals(false, edited.weatherMatters)
+    assertEquals(
+      EquipmentStatus.Unverified,
+      edited.inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
+    )
   }
 
   private fun createViewModel(deps: PreviewDeps, places: PreviewPlaces) =

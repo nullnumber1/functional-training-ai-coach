@@ -147,9 +147,12 @@ class OnboardingViewModel(
       OnboardingUiState(
         seed = stored?.seed ?: defaultSeed,
         frequency = stored?.frequencyPerWeek,
-        // Read the real places: a fresh install already has the seeded gym and migrated stores keep
-        // their custom items and renamed places (F17). Nothing is duplicated or overwritten here.
-        places = storedPlaces.map { it.toDraft() },
+        // A fresh install has a seeded gym the user never chose: hide it and delete it on Finish,
+        // so
+        // the store holds exactly the places added in the step. A returning profile keeps its
+        // places,
+        // including custom items, renames and locations (F17).
+        places = if (stored == null) emptyList() else storedPlaces.map { it.toDraft() },
         baseUrl = ai.baseUrl,
         model = ai.model,
       )
@@ -171,6 +174,10 @@ class OnboardingViewModel(
       type = type,
       weatherMatters = weatherMatters,
       inventory = inventory,
+      location = location,
+      // Stored values are user data: a later type change must not reset them.
+      inventoryEdited = true,
+      weatherTouched = true,
     )
 
   /**

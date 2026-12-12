@@ -4,11 +4,11 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
-import com.nullnumber1.aifit.core.ui.place.startingInventory
 import com.nullnumber1.aifit.features.onboarding.OnboardingReducer.reduce
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** F1/F17: the Places step requires at least one named place and edits it immutably. */
@@ -24,8 +24,16 @@ class OnboardingPlacesReducerTest {
     assertEquals(1, added.places.size)
     assertEquals("", added.places.single().name)
     assertEquals(PlaceType.Gym, added.places.single().type)
-    // F2: a new gym starts from the current gym set.
-    assertEquals(startingInventory(PlaceType.Gym), added.places.single().inventory)
+    // F2: pinned items from the documented starting gym set.
+    assertEquals(
+      EquipmentStatus.Available,
+      added.places.single().inventory[EquipmentRef.BuiltIn(Equipment.Barbell)],
+    )
+    assertEquals(
+      EquipmentStatus.Unverified,
+      added.places.single().inventory[EquipmentRef.BuiltIn(Equipment.Rings)],
+    )
+    assertNull(added.places.single().inventory[EquipmentRef.BuiltIn(Equipment.RunningRoute)])
   }
 
   @Test

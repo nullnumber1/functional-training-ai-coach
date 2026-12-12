@@ -95,6 +95,8 @@ class OnboardingViewModelTest {
                 weatherMatters = false,
                 inventory =
                   mapOf(EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available),
+                inventoryEdited = true,
+                weatherTouched = true,
               ),
             ),
           baseUrl = BASE_URL,
