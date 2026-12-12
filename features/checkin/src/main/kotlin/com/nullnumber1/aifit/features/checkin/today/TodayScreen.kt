@@ -31,10 +31,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -65,6 +67,8 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import com.nullnumber1.aifit.features.checkin.generation.bodyRes
 import com.nullnumber1.aifit.features.checkin.generation.needsSettings
+
+private const val CHIP_BELOW_FONT_SCALE = 2f
 
 /**
  * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
@@ -362,19 +366,26 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
 
 @Composable
 private fun BlockRow(block: BlockLine) {
+  val chip: @Composable () -> Unit = { BlockDoseChip(block) }
+  // At double font size a trailing chip would break a one-word name across two lines.
+  val chipBelow = LocalDensity.current.fontScale >= CHIP_BELOW_FONT_SCALE
   IslandRow(
     headline = stringResource(block.kind.labelRes()),
     headlineStyle = MaterialTheme.typography.titleMedium,
     supporting = stringResource(block.format.labelRes()),
     leadingContent = { BlockKindIcon(block.kind) },
-    trailing = {
-      DoseChip(
-        DosePart(
-          value = block.itemCount.toString(),
-          unit = pluralStringResource(CoreR.plurals.stat_unit_exercises, block.itemCount),
-        ),
-      )
-    },
+    trailing = if (chipBelow) null else chip,
+    supportingContent = if (chipBelow) chip else null,
+  )
+}
+
+@Composable
+private fun BlockDoseChip(block: BlockLine) {
+  DoseChip(
+    DosePart(
+      value = block.itemCount.toString(),
+      unit = pluralStringResource(CoreR.plurals.stat_unit_exercises, block.itemCount),
+    ),
   )
 }
 
@@ -393,6 +404,7 @@ private fun NoWorkoutBody(
       Text(
         text = stringResource(R.string.today_title),
         style = MaterialTheme.typography.headlineLarge,
+        textAlign = TextAlign.Center,
       )
       Text(
         text =
@@ -407,6 +419,7 @@ private fun NoWorkoutBody(
               )
           },
         style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
       )
     }
     TodayActions(

@@ -146,6 +146,35 @@ class TodayScreenScreenshotTest {
   }
 
   @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readyRussianLongData() =
+    capture(ready(longWorkout), ThemeMode.Light, "today_ready_ru_long_data_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readyRussianLongDataLargeFont() =
+    capture(ready(longWorkout), ThemeMode.Light, "today_ready_ru_long_data_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun noWorkoutRussian() = capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun noWorkoutRussianLargeFont() =
+    capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun readErrorRussian() =
+    capture(TodayUiState.Error, ThemeMode.Light, "today_read_error_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun readErrorRussianLargeFont() =
+    capture(TodayUiState.Error, ThemeMode.Light, "today_read_error_ru_font_2")
+
+  @Test
   fun generationProgressLight() {
     compose.setContent {
       AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
@@ -182,7 +211,17 @@ class TodayScreenScreenshotTest {
   fun generationProgressStreamingRuFont2() =
     captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_font_2")
 
-  private fun captureStreaming(mode: ThemeMode, name: String) {
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressStreamingRuLongFont1() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_1", long = true)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressStreamingRuLongFont2() =
+    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_2", long = true)
+
+  private fun captureStreaming(mode: ThemeMode, name: String, long: Boolean = false) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
         Surface {
@@ -190,10 +229,10 @@ class TodayScreenScreenshotTest {
             progress =
               WorkoutStreamProgress(
                 WorkoutStreamStage.Receiving,
-                receivedChars = 420,
-                completedBlocks = 2,
+                receivedChars = if (long) 1250 else 420,
+                completedBlocks = if (long) 6 else 2,
               ),
-            elapsedSeconds = 12,
+            elapsedSeconds = if (long) 125 else 12,
             onCancel = {},
           )
         }
@@ -234,6 +273,15 @@ class TodayScreenScreenshotTest {
         BlockLine(BlockKind.Strength, BlockFormat.Sets, 2),
         BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
       ),
+      false,
+    )
+
+  private val longWorkout =
+    NextWorkoutUi(
+      "synthetic-workout-long",
+      "Интервальная тренировка на беговой дорожке с гантелями",
+      45,
+      nextWorkout.blocks,
       false,
     )
 
