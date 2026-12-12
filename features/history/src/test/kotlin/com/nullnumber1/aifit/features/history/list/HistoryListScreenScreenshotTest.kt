@@ -80,6 +80,11 @@ class HistoryListScreenScreenshotTest {
   fun russianLongLight() = captureRussianLong(ThemeMode.Light, "history_list_ru_long_light")
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1.3f)
+  fun russianLongIntermediateFontLight() =
+    captureRussianLong(ThemeMode.Light, "history_list_ru_long_font_1_3_light")
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianLongDoubleFontLight() =
     captureRussianLong(ThemeMode.Light, "history_list_ru_long_large_font_light")

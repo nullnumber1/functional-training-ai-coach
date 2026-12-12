@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -20,6 +22,8 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -27,15 +31,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.SetLog
@@ -81,7 +87,6 @@ private fun formatMonthTitle(month: YearMonth): String =
   monthTitle.format(month).replaceFirstChar { it.uppercase(Locale.getDefault()) }
 
 private const val EFFORT_MAX = 10
-private const val LARGE_FONT_SCALE = 2f
 
 /** Test seams for the lazy history list: one tag per rendered row and per month header. */
 internal const val HISTORY_ROW_TAG = "history_row"
@@ -194,13 +199,128 @@ private fun HistoryContent(
 
 @Composable
 private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
-  val duration = entry.durationMinutes
-  val effort = entry.effort
-  val runLog = entry.runLog
-  val headline = if (runLog != null) stringResource(R.string.history_run_session) else entry.title
-  // A trailing badge reserves width from the headline. At double font that breaks the name inside
-  // a word, so the badge joins the supporting content and the name uses the full row width.
-  val badgeBelow = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+  // A run session stores a language-neutral title; the row shows the localized name.
+  val headline =
+    if (entry.runLog != null) stringResource(R.string.history_run_session) else entry.title
+  val nameLayouts = remember { mutableListOf<TextLayoutResult>() }
+  val placeBreaks = remember { mutableListOf<Boolean>() }
+  SubcomposeLayout { constraints ->
+    nameLayouts.clear()
+    placeBreaks.clear()
+    // The probe is the same row with the badge trailing. Reading the real text layouts tells us
+    // whether the badge splits a word in the name or in the place; the decision is measured.
+    subcompose("measure") {
+        MeasuredHistoryRow(
+          entry,
+          headline,
+          onNameLayout = { nameLayouts.add(it) },
+          onPlaceLayout = { text, layout -> placeBreaks.add(layout.breaksWord(text)) },
+        )
+      }
+      .first()
+      .measure(constraints)
+    val badgeCrowdsText =
+      nameLayouts.lastOrNull()?.breaksWord(headline) == true || placeBreaks.lastOrNull() == true
+    val row =
+      subcompose("row") { PlacedHistoryRow(entry, headline, badgeCrowdsText, onOpen) }
+        .first()
+        .measure(constraints)
+    layout(row.width, row.height) { row.placeRelative(0, 0) }
+  }
+}
+
+/** A line ending inside a word means the text needs the width the badge currently takes. */
+private fun TextLayoutResult.breaksWord(text: String): Boolean =
+  (0 until lineCount).any { line ->
+    val end = getLineEnd(line, visibleEnd = true)
+    end != text.length && !text[end].isWhitespace()
+  }
+
+/**
+ * Measurement-only copy of the row: same column widths and text styles, but the name reports its
+ * layout instead of carrying the shared-element modifier. Chips are left out because they do not
+ * affect those widths. The copy is measured and never placed; its semantics are cleared so no value
+ * appears twice.
+ */
+@Composable
+private fun MeasuredHistoryRow(
+  entry: HistoryRowUi,
+  headline: String,
+  onNameLayout: (TextLayoutResult) -> Unit,
+  onPlaceLayout: (String, TextLayoutResult) -> Unit,
+) {
+  ListItem(
+    supportingContent = {
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        Text(
+          text = rowSupporting(entry),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.clearAndSetSemantics {},
+        )
+        val place = entry.place
+        if (place != null) {
+          val placeText = place.text()
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          ) {
+            Box(Modifier.size(AppTheme.spacing.xl))
+            Text(
+              text = placeText,
+              style = MaterialTheme.typography.labelMedium,
+              modifier = Modifier.clearAndSetSemantics {},
+              onTextLayout = { onPlaceLayout(placeText, it) },
+            )
+          }
+        }
+      }
+    },
+    // Widths of the anchor and badge match the placed row; only the probe text is not exposed.
+    leadingContent = { Box(Modifier.size(AppTheme.sizes.shapedIcon)) },
+    trailingContent = { MeasuredBadge(entry.status) },
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).clearAndSetSemantics {},
+  ) {
+    Text(
+      text = headline,
+      style = MaterialTheme.typography.titleMedium,
+      modifier = Modifier.clearAndSetSemantics {},
+      onTextLayout = onNameLayout,
+    )
+  }
+}
+
+/** Badge geometry only: the icon is a box of the same size, and the label is not exposed. */
+@Composable
+private fun MeasuredBadge(status: WorkoutStatus) {
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    shape = MaterialTheme.shapes.extraLarge,
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(Modifier.size(AppTheme.spacing.l))
+      Text(
+        text = stringResource(status.labelRes()),
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        modifier = Modifier.clearAndSetSemantics {},
+      )
+    }
+  }
+}
+
+@Composable
+private fun PlacedHistoryRow(
+  entry: HistoryRowUi,
+  headline: String,
+  badgeBelow: Boolean,
+  onOpen: (String) -> Unit,
+) {
   IslandRow(
     headline = headline,
     headlineStyle = MaterialTheme.typography.titleMedium,
@@ -211,12 +331,12 @@ private fun HistoryRow(entry: HistoryRowUi, onOpen: (String) -> Unit) {
       if (badgeBelow) {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-            RowChips(duration, effort, entry.place, runLog)
+            RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog)
             WorkoutStatusBadge(entry.status)
           }
         }
       } else {
-        { RowChips(duration, effort, entry.place, runLog) }
+        { RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog) }
       },
     trailing =
       if (badgeBelow) null
