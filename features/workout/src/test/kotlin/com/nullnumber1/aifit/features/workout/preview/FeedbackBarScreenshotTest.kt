@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -26,6 +27,7 @@ import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustSheetContent
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
+import kotlin.math.abs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
@@ -186,16 +188,20 @@ class FeedbackBarScreenshotTest {
       compose.onNodeWithTag(LoadingDotsTags.ROOT, useUnmergedTree = true).fetchSemanticsNode()
     val caption = compose.onNodeWithText(captionText, useUnmergedTree = true).fetchSemanticsNode()
     assertTrue(dots.boundsInRoot.width > 0f, "progress dots have zero width at large fonts")
-    // The caption's bounds include the inline slot; compare with the last line of text instead.
+    // Compare with the last glyph and its baseline: dots on their own line would not be adjacent.
     val layout = layoutOf(captionText)
-    val slot = checkNotNull(layout.placeholderRects.single())
-    val textEnd = caption.boundsInRoot.left + slot.left
+    val lastLine = layout.lineCount - 1
+    val lastGlyph = checkNotNull(layout.getBoundingBox(captionText.length - 1))
+    val textEnd = caption.boundsInRoot.left + lastGlyph.right
     val gap = dots.boundsInRoot.left - textEnd
-    val minGap = with(compose.density) { AppTheme.spacing.xs.toPx() }
     assertTrue(
-      gap >= minGap - 1f,
-      "dots ${dots.boundsInRoot.left} are $gap px from the last text line ($textEnd), " +
-        "need $minGap; caption wraps to ${layout.lineCount} lines",
+      abs(gap) <= with(compose.density) { 8.dp.toPx() },
+      "dots are $gap px from the last glyph in $name",
+    )
+    val baseline = caption.boundsInRoot.top + layout.getLineBaseline(lastLine)
+    assertTrue(
+      abs(dots.boundsInRoot.bottom - baseline) <= with(compose.density) { 1.dp.toPx() },
+      "dots do not share the last text line in $name",
     )
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }

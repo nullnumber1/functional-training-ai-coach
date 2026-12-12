@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -22,24 +22,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.LoadingDots
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -184,52 +182,43 @@ private fun ReworkProgress(elapsedSeconds: Long) {
         R.string.preview_reworking
       },
     )
-  // The dots are inline content, not a trailing row slot: they wrap with the last word of the
-  // caption. The placeholder has a fixed width, so the wave never moves the text or rewraps it.
+  // The dots are placed from the caption's own last line, not in a trailing row slot: they follow
+  // the last word even when the caption wraps, at any width and font scale. The end padding is
+  // constant, so the wave never reflows the text.
   val dotSize = AppTheme.sizes.loadingDot
-  val slotWidth = AppTheme.spacing.xs + dotSize * 3 + AppTheme.spacing.xxs * 2
-  val slotHeight = dotSize * 1.5f
-  val density = LocalDensity.current
-  val placeholderWidth = with(density) { slotWidth.toSp() }
-  val placeholderHeight = with(density) { slotHeight.toSp() }
-  val dotsId = "rework-dots"
-  val inlineContent =
-    remember(captionColor, placeholderWidth, placeholderHeight) {
-      mapOf(
-        dotsId to
-          InlineTextContent(
-            Placeholder(
-              width = placeholderWidth,
-              height = placeholderHeight,
-              placeholderVerticalAlign = PlaceholderVerticalAlign.AboveBaseline,
-            ),
-          ) {
-            // Whitespace before the dots belongs to the slot, not to the caption's last line.
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-              LoadingDots(color = captionColor)
-            }
-          },
-      )
-    }
+  val dotsWidth = dotSize * 3 + AppTheme.spacing.xxs * 2
+  val (gapPx, dotsHeightPx) =
+    with(LocalDensity.current) { AppTheme.spacing.xs.toPx() to (dotSize * 1.5f).toPx() }
+  val captionLayout = remember(caption) { mutableStateOf<TextLayoutResult?>(null) }
   Row(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     LoadingIndicator()
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
-      Text(
-        // The inline placeholder is decorative: keep the caption readable to semantics and to
-        // lookups by its exact resource text.
-        modifier = Modifier.semantics { text = AnnotatedString(caption) },
-        text =
-          buildAnnotatedString {
-            append(caption)
-            appendInlineContent(dotsId)
-          },
-        inlineContent = inlineContent,
-        style = MaterialTheme.typography.bodyLarge,
-        color = captionColor,
-      )
+      Box {
+        Text(
+          text = caption,
+          style = MaterialTheme.typography.bodyLarge,
+          color = captionColor,
+          modifier = Modifier.padding(end = AppTheme.spacing.xs + dotsWidth),
+          onTextLayout = { captionLayout.value = it },
+        )
+        val layout = captionLayout.value
+        if (layout != null) {
+          val lastLine = layout.lineCount - 1
+          LoadingDots(
+            color = captionColor,
+            modifier =
+              Modifier.offset {
+                IntOffset(
+                  (layout.getLineRight(lastLine) + gapPx).roundToInt(),
+                  (layout.getLineBaseline(lastLine) - dotsHeightPx).roundToInt(),
+                )
+              },
+          )
+        }
+      }
       Text(
         text =
           pluralStringResource(

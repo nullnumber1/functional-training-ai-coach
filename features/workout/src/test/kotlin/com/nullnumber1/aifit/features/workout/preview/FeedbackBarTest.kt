@@ -1,7 +1,9 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -112,14 +114,18 @@ class FeedbackBarTest {
     compose.waitForIdle()
     assertTrue(layoutOf(caption).lineCount >= 2, "the caption does not wrap")
 
-    val dots =
-      compose.onNodeWithTag(LoadingDotsTags.ROOT, useUnmergedTree = true).fetchSemanticsNode()
-    val gap = dots.boundsInRoot.left - captionLastLineEnd(caption)
-    assertTrue(
-      abs(gap) <= with(compose.density) { 8.dp.toPx() },
-      "dots are $gap px away from the caption's last line of text",
-    )
+    assertDotsFollowLastWord(caption, "wrapped caption")
   }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `dots stay with the last word across narrow widths in English`() =
+    sweepWidths(label(R.string.preview_reworking))
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `dots stay with the last word across narrow widths in Russian`() =
+    sweepWidths(label(R.string.preview_reworking))
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
@@ -130,13 +136,18 @@ class FeedbackBarTest {
     compose.waitForIdle()
 
     fun snapshot(): Triple<Int, Float, Float> {
+      val text = compose.onNodeWithText(caption, useUnmergedTree = true).fetchSemanticsNode()
       val layout = layoutOf(caption)
-      val placeholders = layout.placeholderRects
-      assertTrue(placeholders.isNotEmpty(), "the caption does not reserve a slot for the dots")
-      val slot = checkNotNull(placeholders.single())
+      val lastLine = layout.lineCount - 1
+      val lastGlyph = checkNotNull(layout.getBoundingBox(caption.length - 1))
       val dots =
         compose.onNodeWithTag(LoadingDotsTags.ROOT, useUnmergedTree = true).fetchSemanticsNode()
-      return Triple(layout.lineCount, slot.width, dots.boundsInRoot.width)
+      val gap = dots.boundsInRoot.left - (text.boundsInRoot.left + lastGlyph.right)
+      assertTrue(
+        abs(gap) <= with(compose.density) { 8.dp.toPx() },
+        "dots are outside the caption's reserved space: $gap px",
+      )
+      return Triple(layout.lineCount, layout.getLineRight(lastLine), dots.boundsInRoot.width)
     }
 
     val start = snapshot()
@@ -258,14 +269,52 @@ class FeedbackBarTest {
     return layouts.single()
   }
 
-  /** Right edge of the last line of text, excluding the inline slot reserved for the dots. */
-  private fun captionLastLineEnd(caption: String): Float {
+  /**
+   * The dots must sit next to the last glyph and on that glyph's line, not on a line of their own.
+   */
+  private fun assertDotsFollowLastWord(caption: String, context: String) {
     val text = compose.onNodeWithText(caption, useUnmergedTree = true).fetchSemanticsNode()
     val layout = layoutOf(caption)
-    val slot = layout.placeholderRects.firstOrNull()
-    // With inline content the slot starts exactly where the last line of text ends. Without it,
-    // the line's right edge is the end of the last glyph.
-    val end = slot?.left ?: layout.getLineRight(layout.lineCount - 1)
-    return text.boundsInRoot.left + end
+    val lastLine = layout.lineCount - 1
+    val lastGlyph = checkNotNull(layout.getBoundingBox(caption.length - 1))
+    val dots =
+      compose.onNodeWithTag(LoadingDotsTags.ROOT, useUnmergedTree = true).fetchSemanticsNode()
+    val gap = dots.boundsInRoot.left - (text.boundsInRoot.left + lastGlyph.right)
+    assertTrue(
+      abs(gap) <= with(compose.density) { 8.dp.toPx() },
+      "dots are $gap px from the last glyph: $context",
+    )
+    val baseline = text.boundsInRoot.top + layout.getLineBaseline(lastLine)
+    assertTrue(
+      abs(dots.boundsInRoot.bottom - baseline) <= with(compose.density) { 1.dp.toPx() },
+      "dots do not share the last text line: $context",
+    )
+  }
+
+  private fun sweepWidths(caption: String) {
+    val width = mutableStateOf(200.dp)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.width(width.value)) {
+            FeedbackBar(
+              feedback = "Make the metcon harder",
+              reworking = true,
+              error = null,
+              confirmError = false,
+              onFeedbackChange = {},
+              onRework = {},
+              onDismissConfirmError = {},
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    for (value in 200..360 step 8) {
+      width.value = value.dp
+      compose.waitForIdle()
+      assertDotsFollowLastWord(caption, "width $value dp")
+    }
   }
 }
