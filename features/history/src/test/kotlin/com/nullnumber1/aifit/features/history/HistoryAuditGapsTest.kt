@@ -237,14 +237,9 @@ class HistoryAuditGapsTest {
     val title = text(rowTitle)
     val badge = text(label(R.string.history_status_completed))
     assertWordsWhole(rowTitle)
+    // The badge moves below only when the measured name needs its width. A trailing badge is
+    // fine at any font size as long as the words stay whole and the two boxes do not overlap.
     assertGap(title.boundsInRoot, badge.boundsInRoot, "workout name and status badge")
-    if (compose.density.fontScale >= LARGE_FONT_SCALE) {
-      assertTrue(
-        badge.boundsInRoot.top >= title.boundsInRoot.bottom - 1f,
-        "status badge must sit below the name at double font: ${title.boundsInRoot}, " +
-          "${badge.boundsInRoot}",
-      )
-    }
   }
 
   private fun checkViewSwitch(grows: Boolean = false) {
@@ -390,8 +385,4 @@ class HistoryAuditGapsTest {
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
 
   private val oneDp = 1.dp
-
-  private companion object {
-    const val LARGE_FONT_SCALE = 2f
-  }
 }

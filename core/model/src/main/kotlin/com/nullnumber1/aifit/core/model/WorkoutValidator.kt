@@ -89,7 +89,8 @@ class WorkoutValidator(
         need(t.intervalSec, "intervalSec")
         need(t.rounds, "rounds")
       }
-      BlockFormat.ForTime -> need(t.timeCapSec, "timeCapSec")
+      // A free run session is uncapped and counts up until the finish button (F18).
+      BlockFormat.ForTime -> Unit
       BlockFormat.Intervals,
       BlockFormat.Tabata -> {
         need(t.workSec, "workSec")

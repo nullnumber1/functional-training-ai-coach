@@ -126,6 +126,22 @@ class RoomWorkoutRepositoryInsertTest {
     assertEquals("home", db.workoutDao().get(id)!!.workout.placeId)
   }
 
+  @Test
+  fun `a run session leaves an existing generated workout untouched`() = runTest {
+    val at = Instant.parse("2026-12-14T10:00:00Z")
+    val generated = repo.createGenerated(plan("generated"), null, 1, at)
+
+    val run = repo.createRunSession(plan("run"), "park", at)
+
+    assertEquals(WorkoutStatus.Generated, repo.get(generated)!!.status)
+    val record = repo.get(run)!!
+    assertEquals(WorkoutStatus.InProgress, record.status)
+    assertEquals(0, record.promptVersion)
+    assertEquals(at.toStoredPrecision(), record.startedAt)
+    assertEquals("park", record.placeId)
+    assertNull(record.checkin)
+  }
+
   private fun plan(title: String) =
     WorkoutPlan(
       title = title,

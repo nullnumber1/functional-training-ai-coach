@@ -9,6 +9,8 @@
   <string name="history_effort_description">Effort %1$d of %2$d</string>
   <string name="history_effort_label">Effort</string>
   <string name="history_place">Place</string>
+  <string name="history_run_session">Run</string>
+  <string name="history_run_km">km</string>
   <string name="history_place_default">Gym</string>
   <string name="history_status_generated">Generated</string>
   <string name="history_status_in_progress">In progress</string>

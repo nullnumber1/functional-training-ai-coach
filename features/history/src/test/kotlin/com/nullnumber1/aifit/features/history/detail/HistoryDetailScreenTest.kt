@@ -73,6 +73,23 @@ class HistoryDetailScreenTest {
   }
 
   @Test
+  fun `a run session uses a localized title and hides an empty coach note`() {
+    setContent(sampleDetailContent.copy(title = "Run", rationale = "", isRunSession = true))
+
+    text("Run")
+    text(label(R.string.history_detail_why), 0)
+  }
+
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  @Test
+  fun `a run session title is localized in Russian`() {
+    setContent(sampleDetailContent.copy(title = "Run", rationale = "", isRunSession = true))
+
+    text("Бег")
+    text(label(R.string.history_detail_why), 0)
+  }
+
+  @Test
   fun `card shows the place of the workout`() {
     setContent(sampleDetailContent.copy(place = PlaceLabel.Named("Outdoors")))
 

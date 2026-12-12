@@ -59,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -229,6 +230,8 @@ private fun ErrorBody(message: String, onBack: () -> Unit) {
 /** A full-screen message with the full-width "Back" action at the bottom (DESIGN.md). */
 @Composable
 private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) {
+  // The action keeps a full primary target and grows with the text at large accessibility fonts.
+  val minHeight = AppTheme.sizes.primaryAction * LocalDensity.current.fontScale
   Column(
     Modifier.fillMaxSize()
       .windowInsetsPadding(
@@ -241,7 +244,7 @@ private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) 
       modifier =
         Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
           .fillMaxWidth()
-          .heightIn(min = AppTheme.sizes.primaryAction),
+          .heightIn(min = minHeight),
       contentPadding =
         PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {
@@ -317,13 +320,14 @@ private fun ContentBody(
 ) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
+  val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
       // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
       // would register two shared elements with the same key and never settle after the transition.
       title = { expanded ->
         Text(
-          state.title,
+          title,
           style = MaterialTheme.typography.headlineLarge,
           modifier =
             if (expanded) {
@@ -379,7 +383,7 @@ private fun ContentBody(
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
       StatsHeader(state)
-      CoachNote(state.rationale)
+      if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks)
       if (state.edits.isNotEmpty()) EditsIsland(state.edits)
