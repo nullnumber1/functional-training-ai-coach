@@ -105,6 +105,21 @@ class TimerNotificationFactoryTest {
     }
 
   @Test
+  fun `a finite phase counts down to its end measured from the run start`() {
+    val start = Instant.parse("2026-12-12T10:00:00Z")
+
+    // The first work phase starts after the 10 s countdown: 25 s total, 15 s in the phase.
+    val first = factory.build(finiteStatus(start, 15.seconds, 45.seconds, 25.seconds))
+    assertTrue(first.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+    assertEquals(start + 70.seconds, Instant.fromEpochMilliseconds(first.`when`))
+
+    // Round 2 of a 30/30 interval: 80 s total, 10 s in the phase, 20 s left.
+    val later = factory.build(finiteStatus(start, 10.seconds, 20.seconds, 80.seconds))
+    assertTrue(later.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+    assertEquals(start + 100.seconds, Instant.fromEpochMilliseconds(later.`when`))
+  }
+
+  @Test
   fun `pause shows Paused without a chronometer and a Resume control`() {
     val notification = factory.build(status(TimerPhase.Rest, round = 2, paused = true))
 
@@ -180,6 +195,31 @@ class TimerNotificationFactoryTest {
       instant += duration
     }
   }
+
+  private fun finiteStatus(
+    base: Instant,
+    phaseElapsed: Duration,
+    phaseRemaining: Duration,
+    totalElapsed: Duration,
+  ) =
+    TimerStatus(
+      workoutId = "workout",
+      blockIndex = 1,
+      restOnly = false,
+      state =
+        TimerState(
+          phase = TimerPhase.Work,
+          phaseElapsed = phaseElapsed,
+          phaseRemaining = phaseRemaining,
+          totalElapsed = totalElapsed,
+          round = 1,
+          totalRounds = 2,
+          threeSecondWarning = false,
+          finishReason = null,
+        ),
+      paused = false,
+      chronometerBase = base,
+    )
 
   private fun status(phase: TimerPhase, round: Int, paused: Boolean = false) =
     TimerStatus(

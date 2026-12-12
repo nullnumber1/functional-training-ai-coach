@@ -86,9 +86,10 @@ class TimerNotificationFactory(private val context: Context) {
           .setContentText(context.getString(R.string.timer_notification_hint))
           .setUsesChronometer(true)
           .setChronometerCountDown(true)
-          // Phase end on the same wall clock: no clock read at notification build time.
+          // The base is now minus totalElapsed, so adding it to totalElapsed restores now.
+          // Using phaseElapsed would end the countdown early by the time before this phase.
           .setWhen(
-            (base + status.state.phaseElapsed + status.state.phaseRemaining).toEpochMilliseconds(),
+            (base + status.state.totalElapsed + status.state.phaseRemaining).toEpochMilliseconds(),
           )
     }
   }
