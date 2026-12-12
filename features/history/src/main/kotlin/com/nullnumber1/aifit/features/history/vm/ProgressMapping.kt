@@ -15,8 +15,9 @@ import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.RunningProgressUi
 import com.nullnumber1.aifit.features.history.progress.attendanceWindow
 import com.nullnumber1.aifit.features.history.shortDateFormatter
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 private const val MAX_KEY_EXERCISES = 6
 private const val MIN_WEIGHTED_SESSIONS = 2
@@ -92,6 +93,10 @@ internal fun progressState(
   )
 }
 
+/** Same one-decimal rule as the layer-2 summary, so a short run never rounds away to zero. */
+private fun oneDecimalKm(distanceKm: Double): Float =
+  BigDecimal.valueOf(distanceKm).setScale(1, RoundingMode.HALF_UP).toFloat()
+
 /** A section exists only when at least one run was logged; pace drops weeks without a time. */
 private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
   if (summary.running.all { it.runs.isEmpty() }) return null
@@ -99,7 +104,7 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
     distanceByWeek =
       attendanceWindow(
         summary.running.map { week ->
-          ChartPoint(chartDate.format(week.weekStart), week.distanceKm.roundToInt().toFloat())
+          ChartPoint(chartDate.format(week.weekStart), oneDecimalKm(week.distanceKm))
         },
       ),
     // F13 reports both distance and pace by week; weeks without a timed run are not plotted.

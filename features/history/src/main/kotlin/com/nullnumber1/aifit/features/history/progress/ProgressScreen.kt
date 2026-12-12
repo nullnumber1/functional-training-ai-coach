@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -185,9 +186,7 @@ private fun RunningIsland(state: RunningProgressUi, modifier: Modifier = Modifie
         )
         val kmUnit = stringResource(R.string.progress_running_km)
         val pattern = stringResource(CoreR.string.value_with_unit)
-        val label: (Float) -> String = {
-          formatValueWithUnit(pattern, formatNumber(it.toDouble()), kmUnit)
-        }
+        val label: (Float) -> String = { distanceLabel(it, kmUnit, pattern) }
         WeeklyBarChart(
           bars = state.distanceByWeek,
           contentDescription =
@@ -197,6 +196,8 @@ private fun RunningIsland(state: RunningProgressUi, modifier: Modifier = Modifie
               label,
             ),
           valueLabel = label,
+          minBarHeight = with(LocalDensity.current) { AppTheme.sizes.chartBarMin.toPx() },
+          captionValue = { it },
           modifier = Modifier.fillMaxWidth(),
         )
       }
@@ -656,6 +657,44 @@ internal val runningProgress =
             ChartPoint("Oct", 315f),
             ChartPoint("Nov", 306f),
             ChartPoint("Dec", 300f),
+          ),
+      ),
+  )
+
+/**
+ * Several weeks of runs with one week holding a single 0.4 km run. Synthetic data for the pace
+ * chart references at both text languages and at double font scale.
+ */
+internal val paceWithShortRun =
+  sampleProgress.copy(
+    running =
+      RunningProgressUi(
+        distanceByWeek =
+          listOf(
+            ChartPoint("Sep 14", 0f),
+            ChartPoint("Sep 21", 5.2f),
+            ChartPoint("Sep 28", 8f),
+            ChartPoint("Oct 5", 0f),
+            ChartPoint("Oct 12", 10.4f),
+            ChartPoint("Oct 19", 6.3f),
+            ChartPoint("Oct 26", 9.1f),
+            ChartPoint("Nov 2", 0f),
+            ChartPoint("Nov 9", 12.4f),
+            ChartPoint("Nov 16", 7.5f),
+            ChartPoint("Nov 23", 11.2f),
+            ChartPoint("Nov 30", 0.4f),
+          ),
+        pace =
+          listOf(
+            ChartPoint("Sep 21", 335f),
+            ChartPoint("Sep 28", 321f),
+            ChartPoint("Oct 12", 342f),
+            ChartPoint("Oct 19", 329f),
+            ChartPoint("Oct 26", 313f),
+            ChartPoint("Nov 9", 306f),
+            ChartPoint("Nov 16", 331f),
+            ChartPoint("Nov 23", 298f),
+            ChartPoint("Nov 30", 320f),
           ),
       ),
   )
