@@ -1,11 +1,13 @@
 package com.nullnumber1.aifit.features.settings.map
 
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import androidx.compose.ui.graphics.toArgb
 import com.nullnumber1.aifit.core.model.GeoPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -21,14 +23,29 @@ private const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron"
 private const val DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 
 /** Production map: the only place that touches native MapLibre (F17). */
-internal object MapLibreMapHostFactory : MapHostFactory {
+internal val MapLibreMapHostFactory: MapHostFactory = MapLibreHostFactory()
+
+/**
+ * `MapView` throws until the MapLibre runtime exists, so [create] initializes it first with the
+ * application context (once per process, on the main thread). Both steps are injectable so a test
+ * can check the order without loading native code.
+ */
+internal class MapLibreHostFactory(
+  private val initRuntime: (Context) -> Unit = { MapLibre.getInstance(it) },
+  private val buildHost:
+    (Context, MapCamera, Boolean, MapPalette, (MapLoadState) -> Unit) -> MapHost =
+    ::MapLibreMapHost,
+) : MapHostFactory {
   override fun create(
     context: Context,
     initial: MapCamera,
     dark: Boolean,
     palette: MapPalette,
     onState: (MapLoadState) -> Unit,
-  ): MapHost = MapLibreMapHost(context, initial, dark, palette, onState)
+  ): MapHost {
+    initRuntime(context.applicationContext)
+    return buildHost(context, initial, dark, palette, onState)
+  }
 }
 
 private class MapLibreMapHost(
@@ -43,6 +60,10 @@ private class MapLibreMapHost(
   private var map: MapLibreMap? = null
   private var loadedStyle: Style? = null
   private var destroyed = false
+  /** Only the latest style request may publish its result; older callbacks are stale. */
+  private var styleRequest = 0
+  private var overlayInsets = OverlayInsets()
+  private var defaultOverlayMargin = 0
 
   override val view: View = mapView
   override val camera: StateFlow<MapCamera> = cameraFlow
@@ -53,8 +74,8 @@ private class MapLibreMapHost(
     mapView.getMapAsync { ready ->
       if (destroyed) return@getMapAsync
       map = ready
-      // The OpenStreetMap attribution control stays on; no key and no Play Services are used.
-      ready.uiSettings.setAttributionEnabled(true)
+      defaultOverlayMargin = ready.uiSettings.logoMarginTop
+      applyOverlayInsets(ready)
       val position =
         CameraUpdateFactory.newLatLngZoom(
           LatLng(initial.target.lat, initial.target.lon),
@@ -78,8 +99,9 @@ private class MapLibreMapHost(
     val ready = map ?: return
     onState(MapLoadState.Loading)
     loadedStyle = null
+    val request = ++styleRequest
     ready.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE else LIGHT_STYLE)) { style ->
-      if (destroyed) return@setStyle
+      if (destroyed || request != styleRequest) return@setStyle
       loadedStyle = style
       recolor(style, this.palette)
       onState(MapLoadState.Content)
@@ -99,6 +121,14 @@ private class MapLibreMapHost(
     loadedStyle?.let { recolor(it, palette) }
   }
 
+  override fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int) {
+    if (destroyed) return
+    val next = OverlayInsets(left, top, right, bottom)
+    if (overlayInsets == next) return
+    overlayInsets = next
+    map?.let(::applyOverlayInsets)
+  }
+
   override fun onStart() = mapView.onStart()
 
   override fun onResume() = mapView.onResume()
@@ -111,6 +141,26 @@ private class MapLibreMapHost(
     if (destroyed) return
     destroyed = true
     mapView.onDestroy()
+  }
+
+  /**
+   * Keeps the MapLibre logo and OpenStreetMap attribution visible at the top corners, clear of the
+   * bottom action bar and system safe-drawing insets.
+   */
+  private fun applyOverlayInsets(ready: MapLibreMap) {
+    val margin = defaultOverlayMargin
+    val ui = ready.uiSettings
+    ui.isLogoEnabled = true
+    ui.isAttributionEnabled = true
+    ui.logoGravity = Gravity.TOP or Gravity.START
+    ui.setLogoMargins(margin + overlayInsets.left, margin + overlayInsets.top, margin, margin)
+    ui.attributionGravity = Gravity.TOP or Gravity.END
+    ui.setAttributionMargins(
+      margin,
+      margin + overlayInsets.top,
+      margin + overlayInsets.right,
+      margin,
+    )
   }
 
   /** Applies the palette by known layer ids; anything the style adds later keeps its own color. */
@@ -148,3 +198,10 @@ private class MapLibreMapHost(
     }
   }
 }
+
+private data class OverlayInsets(
+  val left: Int = 0,
+  val top: Int = 0,
+  val right: Int = 0,
+  val bottom: Int = 0,
+)

@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,6 +73,8 @@ internal fun MapEditor(
   val host = remember(factory) { factory.create(context, camera, dark, palette) { loadState = it } }
   val currentCamera by host.camera.collectAsStateWithLifecycle()
 
+  // Declared before the lifecycle effect: Compose disposes effects in reverse order, so leaving
+  // composition pauses and stops the map before destroying it.
   DisposableEffect(host) { onDispose { host.onDestroy() } }
   val owner = LocalLifecycleOwner.current
   DisposableEffect(owner, host) {
@@ -86,7 +90,22 @@ internal fun MapEditor(
       }
     }
     owner.lifecycle.addObserver(observer)
-    onDispose { owner.lifecycle.removeObserver(observer) }
+    onDispose {
+      owner.lifecycle.removeObserver(observer)
+      val state = owner.lifecycle.currentState
+      if (state.isAtLeast(Lifecycle.State.RESUMED)) host.onPause()
+      if (state.isAtLeast(Lifecycle.State.STARTED)) host.onStop()
+    }
+  }
+  val density = LocalDensity.current
+  val layoutDirection = LocalLayoutDirection.current
+  val safeDrawing = WindowInsets.safeDrawing
+  val insetLeft = safeDrawing.getLeft(density, layoutDirection)
+  val insetTop = safeDrawing.getTop(density)
+  val insetRight = safeDrawing.getRight(density, layoutDirection)
+  val insetBottom = safeDrawing.getBottom(density)
+  LaunchedEffect(host, insetLeft, insetTop, insetRight, insetBottom) {
+    host.setOverlayInsets(insetLeft, insetTop, insetRight, insetBottom)
   }
   // Keep the live camera in the controller so rotation and theme changes do not lose a pan.
   LaunchedEffect(currentCamera) { onCameraMoved(currentCamera) }
@@ -196,6 +215,8 @@ private object PreviewMapHostFactory : MapHostFactory {
       override fun retry() = load(dark, palette)
 
       override fun applyStyle(dark: Boolean, palette: MapPalette) = Unit
+
+      override fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int) = Unit
 
       override fun onStart() = Unit
 

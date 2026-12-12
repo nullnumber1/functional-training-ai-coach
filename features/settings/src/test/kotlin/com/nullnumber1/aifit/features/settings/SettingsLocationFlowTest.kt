@@ -368,6 +368,38 @@ class SettingsLocationFlowTest {
     assertEquals(null, places.snapshot.single { it.id == "gym" }.location)
   }
 
+  @Test
+  fun `closing the map dialog with cancel pauses stops and destroys the host`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    val factory = FakeMapHostFactory()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SettingsRoute(
+            vm,
+            currentLocation = FakeCurrentLocation(null),
+            mapHostFactory = factory,
+          )
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    settle()
+
+    compose.onNodeWithTag(MapEditorTags.CANCEL).performClick()
+    settle()
+
+    assertEquals(
+      listOf("pause", "stop", "destroy"),
+      factory.hosts.single().lifecycleEvents.takeLast(3),
+    )
+  }
+
   private fun settle() {
     compose.waitForIdle()
     dispatcher.scheduler.advanceUntilIdle()

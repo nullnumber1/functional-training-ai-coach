@@ -33,6 +33,9 @@ interface MapHost {
 
   fun applyStyle(dark: Boolean, palette: MapPalette)
 
+  /** Sets safe-drawing insets in pixels so map overlays stay clear of system bars and controls. */
+  fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int)
+
   fun onStart()
 
   fun onResume()

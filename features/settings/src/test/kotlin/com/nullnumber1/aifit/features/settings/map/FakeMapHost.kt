@@ -59,6 +59,9 @@ internal class FakeMapHost(
   var lifecycleEvents = emptyList<String>()
     private set
 
+  var overlayInsets: FakeOverlayInsets? = null
+    private set
+
   /** Simulates the user panning or zooming the map. */
   fun pan(next: MapCamera) {
     cameraFlow.value = next
@@ -88,6 +91,10 @@ internal class FakeMapHost(
     applied = dark to palette
   }
 
+  override fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int) {
+    overlayInsets = FakeOverlayInsets(left, top, right, bottom)
+  }
+
   override fun onStart() = record("start")
 
   override fun onResume() = record("resume")
@@ -105,3 +112,5 @@ internal class FakeMapHost(
     lifecycleEvents = lifecycleEvents + event
   }
 }
+
+internal data class FakeOverlayInsets(val left: Int, val top: Int, val right: Int, val bottom: Int)
