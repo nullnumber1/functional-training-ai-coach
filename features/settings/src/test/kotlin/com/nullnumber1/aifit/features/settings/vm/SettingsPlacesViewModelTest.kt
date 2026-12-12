@@ -249,10 +249,126 @@ class SettingsPlacesViewModelTest {
       vm.onEvent(SettingsEvent.OpenPlace("home"))
       vm.onEvent(SettingsEvent.PlaceName("Garage"))
       vm.onEvent(SettingsEvent.DeletePlace)
+      vm.onEvent(SettingsEvent.DeletePlaceConfirm)
       advanceUntilIdle()
 
       assertNull(places.get("home"))
       assertEquals(listOf("gym"), places.snapshot.map { it.id })
+    }
+
+  @Test
+  fun `delete confirmation keeps the place until it is confirmed`() =
+    runTest(dispatcher) {
+      val places =
+        FakePlaces(
+          listOf(Place("gym", "Gym", PlaceType.Gym), Place("home", "Home", PlaceType.Home)),
+        )
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("home"))
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.DeletePlace)
+      advanceUntilIdle()
+      assertTrue((vm.state.value as Ready).placeDeleteConfirmation)
+      assertEquals(2, places.snapshot.size)
+
+      vm.onEvent(SettingsEvent.DeletePlaceDismiss)
+      advanceUntilIdle()
+      assertFalse((vm.state.value as Ready).placeDeleteConfirmation)
+      assertEquals(2, places.snapshot.size)
+
+      vm.onEvent(SettingsEvent.DeletePlace)
+      vm.onEvent(SettingsEvent.DeletePlaceConfirm)
+      advanceUntilIdle()
+      assertNull(places.get("home"))
+    }
+
+  @Test
+  fun `type change on an unedited new place resets inventory and weather default`() =
+    runTest(dispatcher) {
+      val vm = viewModel()
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.PlaceName("Park"))
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.Outdoors))
+      advanceUntilIdle()
+      val draft = (vm.state.value as Ready).placeDraft!!
+      assertTrue(draft.weatherMatters)
+      assertTrue(draft.inventory.isEmpty())
+      vm.onEvent(SettingsEvent.SavePlace)
+      advanceUntilIdle()
+      val stored = vm.content.places.single { it.name == "Park" }
+      assertTrue(stored.weatherMatters)
+      assertTrue(stored.inventory.isEmpty())
+    }
+
+  @Test
+  fun `type change after adding an item keeps the edited inventory`() =
+    runTest(dispatcher) {
+      val vm = viewModel()
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.AddPlace)
+      advanceUntilIdle()
+      val id = (vm.state.value as Ready).placeDraft!!.id
+      val treadmill = EquipmentRef.BuiltIn(Equipment.Treadmill)
+
+      vm.onEvent(SettingsEvent.OpenPicker(PickerTarget.Place(id)))
+      vm.onEvent(SettingsEvent.PickEquipment(treadmill))
+      vm.onEvent(SettingsEvent.ClosePicker)
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.Home))
+      advanceUntilIdle()
+
+      val draft = (vm.state.value as Ready).placeDraft!!
+      assertTrue(treadmill in draft.inventory)
+      assertEquals(PlaceType.Home, draft.type)
+    }
+
+  @Test
+  fun `type change after removing an item keeps the edited inventory`() =
+    runTest(dispatcher) {
+      val vm = viewModel()
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.AddPlace)
+      val barbell = EquipmentRef.BuiltIn(Equipment.Barbell)
+
+      vm.onEvent(SettingsEvent.PlaceItemRemoved(barbell))
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.Gym))
+      advanceUntilIdle()
+
+      val draft = (vm.state.value as Ready).placeDraft!!
+      assertFalse(barbell in draft.inventory)
+      assertEquals(PlaceType.Gym, draft.type)
+    }
+
+  @Test
+  fun `type change keeps the weather switch once the user touched it`() =
+    runTest(dispatcher) {
+      val vm = viewModel()
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.WeatherMatters(true))
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.Home))
+      advanceUntilIdle()
+
+      assertTrue((vm.state.value as Ready).placeDraft!!.weatherMatters)
+    }
+
+  @Test
+  fun `type change updates the weather default of an existing untouched place`() =
+    runTest(dispatcher) {
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.Outdoors))
+      advanceUntilIdle()
+
+      assertTrue((vm.state.value as Ready).placeDraft!!.weatherMatters)
+      assertTrue(places.get("gym")!!.weatherMatters)
     }
 
   @Test

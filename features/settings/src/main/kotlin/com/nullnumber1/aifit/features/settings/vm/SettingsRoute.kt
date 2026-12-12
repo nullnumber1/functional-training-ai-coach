@@ -48,7 +48,6 @@ import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheet
 import com.nullnumber1.aifit.features.settings.sheet.EquipmentPickerSheet
-import com.nullnumber1.aifit.features.settings.sheet.EquipmentSheet
 import com.nullnumber1.aifit.features.settings.sheet.PaletteSheet
 import com.nullnumber1.aifit.features.settings.sheet.PlaceSheet
 import com.nullnumber1.aifit.features.settings.sheet.SeedSheet
@@ -113,7 +112,6 @@ fun SettingsRoute(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
     onCheckConnection = viewModel::checkConnection,
     onEditSeed = { viewModel.onEvent(SettingsEvent.Open(SettingsSheet.Seed)) },
     onFrequency = { viewModel.onEvent(SettingsEvent.Frequency(it)) },
-    onEditEquipment = { viewModel.onEvent(SettingsEvent.Open(SettingsSheet.Equipment)) },
     onThemeMode = { viewModel.onEvent(SettingsEvent.Theme(it)) },
     onLanguage = { viewModel.onEvent(SettingsEvent.Language(it)) },
     onPalette = { viewModel.onEvent(SettingsEvent.Open(SettingsSheet.Palette)) },
@@ -210,12 +208,6 @@ private fun SettingsOverlays(
         canRetryDownload = canDownloadModel,
         onDictationRetry = onDownloadModel,
       )
-    SettingsSheet.Equipment ->
-      EquipmentSheet(
-        statuses = current.equipment,
-        onStatus = { item, status -> onEvent(SettingsEvent.EquipmentStatusChanged(item, status)) },
-        onDismiss = dismiss,
-      )
     SettingsSheet.Place,
     SettingsSheet.EquipmentPicker -> PlacesOverlays(current, onEvent, dismiss)
     SettingsSheet.Palette ->
@@ -255,6 +247,7 @@ private fun PlacesOverlays(
           draft = draft,
           canDelete = current.canDeletePlace,
           showDelete = current.placeExists,
+          confirmDelete = current.placeDeleteConfirmation,
           pool = current.pool,
           onEvent = onEvent,
           onDismiss = dismiss,

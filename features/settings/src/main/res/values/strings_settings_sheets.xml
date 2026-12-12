@@ -28,9 +28,12 @@
   <string name="settings_sheet_dictation_download_failed">Couldn\'t download the speech model</string>
   <string name="settings_sheet_dictation_retry">Retry</string>
   <string name="settings_sheet_model_download_progress">Downloading model %1$d of %2$d MB</string>
-  <string name="settings_sheet_equipment_title">Gym equipment</string>
   <string name="settings_sheet_place_title">Place</string>
   <string name="settings_sheet_new_place_title">New place</string>
+  <string name="settings_place_delete_title">Delete %1$s?</string>
+  <string name="settings_place_delete_body">Its inventory will be removed.</string>
+  <string name="settings_place_delete_confirm">Delete</string>
+  <string name="settings_place_delete_dismiss">Cancel</string>
   <string name="settings_sheet_picker_title">Equipment</string>
   <string name="settings_equipment_search">Search equipment</string>
   <string name="settings_add_custom_equipment">Add %1$s as custom item</string>
