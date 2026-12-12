@@ -1,517 +1,386 @@
 package com.nullnumber1.aifit.features.workout
 
 import android.content.Context
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
-import com.nullnumber1.aifit.core.model.Load
-import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
+import com.nullnumber1.aifit.core.ui.component.LoadingDotsTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import com.nullnumber1.aifit.core.ui.theme.ThemeMode
-import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import com.nullnumber1.aifit.features.workout.edit.ItemEditSheetContent
-import com.nullnumber1.aifit.features.workout.edit.ItemEditState
-import com.nullnumber1.aifit.features.workout.edit.Stepper
-import com.nullnumber1.aifit.features.workout.edit.StepperRow
-import com.nullnumber1.aifit.features.workout.edit.TimerEditSheetContent
-import com.nullnumber1.aifit.features.workout.edit.TimerEditState
-import com.nullnumber1.aifit.features.workout.log.MetconInputMode
-import com.nullnumber1.aifit.features.workout.log.MetconResultSheetContent
-import com.nullnumber1.aifit.features.workout.log.MetconResultState
-import com.nullnumber1.aifit.features.workout.log.SetEditSheetContent
-import com.nullnumber1.aifit.features.workout.log.SetEditState
-import com.nullnumber1.aifit.features.workout.log.SetLogTable
-import com.nullnumber1.aifit.features.workout.log.SetRowUi
+import com.nullnumber1.aifit.features.workout.model.BlockUi
+import com.nullnumber1.aifit.features.workout.model.ItemUi
+import com.nullnumber1.aifit.features.workout.preview.FeedbackBar
+import com.nullnumber1.aifit.features.workout.preview.PreviewUiState
+import com.nullnumber1.aifit.features.workout.preview.WorkoutPreviewScreen
+import com.nullnumber1.aifit.features.workout.technique.TechniqueSheetContent
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.test.assertEquals
+import kotlin.math.max
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** Node-bounds checks for the workout log and edit sheets UI audit of 11 December. */
+private const val EDIT_ICON_TAG = "technique_edit_icon"
+private const val LONG_RU_NAME =
+  "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
+private const val LONG_EN_NAME =
+  "Lying prone stretch with the bent leg pulled towards the opposite shoulder"
+private const val LONG_RU_STEP =
+  "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута"
+private const val LONG_EN_STEP =
+  "Stand upright with the feet shoulder width apart and the knees slightly bent"
+
+/** Node-bounds and alignment checks for the workout UI audit of 11 December. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class WorkoutAuditGapsTest {
+  private val dispatcher = StandardTestDispatcher()
 
-  @get:Rule val compose = createComposeRule()
+  @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
 
-  // Item 1: set table columns keep their gap and the large Russian dose stays inside its column.
+  // Item 1: the Edit icon and its label keep the button's icon spacing.
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `item 1 English normal font set table`() = checkSetTable()
+  fun `item 1 English normal font edit icon gap`() = checkEditIconGap()
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 1 English double font set table`() = checkSetTable()
+  fun `item 1 English double font edit icon gap`() = checkEditIconGap()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `item 1 Russian normal font set table`() = checkSetTable()
+  fun `item 1 Russian normal font edit icon gap`() = checkEditIconGap()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 1 Russian double font set table`() = checkSetTable()
+  fun `item 1 Russian double font edit icon gap`() = checkEditIconGap()
 
-  // Item 2: steppers grow with their value, minus buttons align and labels keep their gap.
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `item 1 narrow screen edit icon gap`() = checkEditIconGap()
+
+  // Item 2: the step number and the step text share their first baseline.
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `item 2 English normal font stepper`() = checkStepper()
+  fun `item 2 English normal font step baseline`() = checkStepBaseline()
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 2 English double font stepper`() = checkStepper()
+  fun `item 2 English double font step baseline`() = checkStepBaseline()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `item 2 Russian normal font stepper`() = checkStepper()
+  fun `item 2 Russian normal font step baseline`() = checkStepBaseline()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 2 Russian double font stepper`() = checkStepper()
+  fun `item 2 Russian double font step baseline`() = checkStepBaseline()
 
-  // Item 3: a long exercise name never pushes the picker icon off screen.
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `item 2 narrow screen step baseline`() = checkStepBaseline()
+
+  // Item 3: the catalog action sits below the name at both font sizes.
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `item 3 English normal font exercise name`() = checkExerciseName()
+  fun `item 3 English normal font suggestion action`() = checkSuggestionAction(normalFont = true)
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 3 English double font exercise name`() = checkExerciseName()
+  fun `item 3 English double font suggestion action`() = checkSuggestionAction(normalFont = false)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `item 3 Russian normal font exercise name`() = checkExerciseName()
+  fun `item 3 Russian normal font suggestion action`() = checkSuggestionAction(normalFont = true)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 3 Russian double font exercise name`() = checkExerciseName()
-
-  // Item 4: every tall sheet scrolls to its action at double font scale on a narrow screen.
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `item 4 narrow timer sheet scrolls to save`() =
-    checkScrollable({ TimerContent() }, R.string.workout_edit_save)
+  fun `item 3 Russian double font suggestion action`() = checkSuggestionAction(normalFont = false)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `item 4 narrow metcon sheet scrolls to save`() =
-    checkScrollable({ MetconContent() }, R.string.log_save)
+  fun `item 3 narrow screen suggestion action`() = checkSuggestionAction(normalFont = false)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h2600dp-xxhdpi", fontScale = 3f)
+  fun `item 3 English triple font start button grows`() = checkStartButtonGrows()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h2600dp-xxhdpi", fontScale = 3f)
+  fun `item 3 Russian triple font start button grows`() = checkStartButtonGrows()
+
+  // Item 4: loading dots follow the caption's last baseline when it wraps.
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `item 4 English normal font dots on last baseline`() =
+    checkDotsLastBaseline(late = false, wraps = false)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `item 4 English double font wide screen dots on last baseline`() =
+    checkDotsLastBaseline(late = true, wraps = false)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `item 4 English double font dots on last baseline`() =
+    checkDotsLastBaseline(late = true, wraps = true)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `item 4 Russian normal font dots on last baseline`() =
+    checkDotsLastBaseline(late = false, wraps = false)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `item 4 Russian double font dots on last baseline`() =
+    checkDotsLastBaseline(late = false, wraps = true)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `item 4 narrow set sheet scrolls to save`() =
-    checkScrollable({ SetContent() }, R.string.log_save)
+  fun `item 4 narrow screen dots on last baseline`() =
+    checkDotsLastBaseline(late = false, wraps = true)
 
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 4f)
-  fun `item 4 timer button grows with its label`() {
-    compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { TimerContent() } } }
-    val button = compose.onNode(actionButton(R.string.workout_edit_save))
+  private fun checkEditIconGap() {
+    setSheet()
+    val icon = compose.onNodeWithTag(EDIT_ICON_TAG, useUnmergedTree = true).fetchSemanticsNode()
+    val label = text(label(R.string.workout_technique_edit))
+    assertGap(icon.boundsInRoot, label.boundsInRoot, "edit icon and label")
+  }
+
+  private fun checkStepBaseline() {
+    val step = if (russian()) LONG_RU_STEP else LONG_EN_STEP
+    setSheet(steps = listOf(step))
+    val number = text("1")
+    val body = text(step)
+    val numberBaseline = number.boundsInRoot.top + layoutOf("1").getLineBaseline(0)
+    val bodyBaseline = body.boundsInRoot.top + layoutOf(step).getLineBaseline(0)
     assertTrue(
-      button.fetchSemanticsNode().size.height > px(AppTheme.sizes.primaryAction),
-      "Save button clips its large label: ${button.fetchSemanticsNode().size.height}",
+      abs(numberBaseline - bodyBaseline) <= px(1.dp),
+      "step number and text baselines differ by ${abs(numberBaseline - bodyBaseline)} px",
     )
   }
 
-  private fun checkSetTable() {
-    compose.setContent {
-      AppTheme { Surface(Modifier.fillMaxSize()) { SetLogTable(filledRows(), {}, {}) } }
-    }
-    val head =
-      (0..3).map {
-        compose.onNodeWithTag("set_log_head_$it", useUnmergedTree = true).fetchSemanticsNode()
-      }
-    val cells =
-      (0..3).map {
-        compose
-          .onAllNodesWithTag("set_log_cell_$it", useUnmergedTree = true)[0]
-          .fetchSemanticsNode()
-      }
-    for (index in 1..3) {
-      assertHorizontalGap(head[index - 1].boundsInRoot, head[index].boundsInRoot, "header $index")
-      assertHorizontalGap(cells[index - 1].boundsInRoot, cells[index].boundsInRoot, "row $index")
-    }
-    head.forEach { assertSameCenter(head[0], it, true, "header") }
-    cells.forEach { assertSameCenter(cells[0], it, true, "row") }
-    val dose = if (russian()) "5 повторений" else "5 reps"
-    val unit = if (russian()) " повторений" else " reps"
-    val chip =
-      compose.onAllNodesWithContentDescription(dose, useUnmergedTree = true)[0].fetchSemanticsNode()
-    assertTrue(
-      chip.boundsInRoot.right <= cells[2].boundsInRoot.right - px(AppTheme.spacing.xs) + 1f,
-      "$dose touches the fact column: ${chip.boundsInRoot}, ${cells[2].boundsInRoot}",
-    )
-    val unitLayout = mutableListOf<TextLayoutResult>()
-    val unitNode = compose.onAllNodesWithText(unit, useUnmergedTree = true)[0].fetchSemanticsNode()
-    assertEquals(
-      true,
-      unitNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(unitLayout),
-      "no text layout for $unit",
-    )
-    assertFalse(unitLayout.single().hasVisualOverflow, "$dose is clipped")
-  }
-
-  private fun checkStepper() {
-    compose.setContent {
-      AppTheme {
-        Surface(Modifier.fillMaxSize()) {
-          Column {
-            StepperRow(label(R.string.workout_edit_sets), "5", {}, {})
-            StepperRow(label(R.string.workout_edit_reps), "102.5", {}, {})
-            StepperRow(
-              label(R.string.workout_edit_rest),
-              secondsLabel(),
-              {},
-              {},
-            )
-            Stepper(
-              "value",
-              "8888\n8888\n8888",
-              {},
-              {},
-              Modifier.testTag("tall_stepper"),
-              placeholder = true,
-            )
-          }
-        }
-      }
-    }
-    val labels =
-      listOf(R.string.workout_edit_sets, R.string.workout_edit_reps, R.string.workout_edit_rest)
-        .map { label(it) }
-    val minus = labels.map {
+  private fun checkSuggestionAction(normalFont: Boolean) {
+    val name = if (russian()) LONG_RU_NAME else LONG_EN_NAME
+    setPreview(name)
+    compose.onNodeWithText(name, useUnmergedTree = true).performScrollTo()
+    val title = text(name)
+    val addLabel = label(R.string.preview_add_to_catalog)
+    val action =
       compose
-        .onNodeWithContentDescription(label(R.string.workout_edit_decrease, it))
+        .onNode(
+          hasText(addLabel) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+        )
+        .performScrollTo()
         .fetchSemanticsNode()
-    }
-    assertSteppersAligned(labels, minus)
-    assertStepperValues(minus[2].boundsInRoot.right)
-  }
-
-  private fun assertSteppersAligned(labels: List<String>, minus: List<SemanticsNode>) {
-    minus.forEach { assertSameCenter(minus[0], it, false, "minus button") }
-    labels.forEachIndexed { index, name ->
-      assertHorizontalGap(
-        compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot,
-        minus[index].boundsInRoot,
-        "$name and its stepper",
-        AppTheme.spacing.s,
-      )
-    }
-  }
-
-  private fun assertStepperValues(minusRight: Float) {
-    val tall = compose.onNodeWithTag("tall_stepper").fetchSemanticsNode()
     assertTrue(
-      tall.size.height > px(AppTheme.sizes.touchTarget),
-      "stepper clips its large value: ${tall.size.height}",
+      action.boundsInRoot.top >= title.boundsInRoot.bottom - 1f,
+      "action must sit below the name: ${title.boundsInRoot}, ${action.boundsInRoot}",
     )
-    val timed = secondsLabel()
-    val timedNode = compose.onNodeWithText(timed, useUnmergedTree = true).fetchSemanticsNode()
+    assertGap(title.boundsInRoot, action.boundsInRoot, "suggestion name and action")
     assertTrue(
-      timedNode.boundsInRoot.left >= minusRight,
-      "$timed overlaps the stepper buttons: ${timedNode.boundsInRoot}, $minusRight",
-    )
-    val layout = mutableListOf<TextLayoutResult>()
-    assertEquals(
-      true,
-      timedNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout),
-      "no text layout for $timed",
-    )
-    assertFalse(layout.single().hasVisualOverflow, "$timed is clipped")
-  }
-
-  private fun checkExerciseName() {
-    val name = if (russian()) LONG_RU_EXERCISE else LONG_EN_EXERCISE
-    compose.setContent {
-      AppTheme {
-        Surface(Modifier.fillMaxSize()) {
-          ItemEditSheetContent(auditItemState(name), {}, {}, {}, {})
-        }
-      }
-    }
-    val label =
-      compose
-        .onNodeWithTag("item_exercise_name", useUnmergedTree = true)
-        .fetchSemanticsNode()
-        .boundsInRoot
-    val icon =
-      compose
-        .onNodeWithTag("item_exercise_icon", useUnmergedTree = true)
-        .fetchSemanticsNode()
-        .boundsInRoot
-    val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-    assertHorizontalGap(label, icon, "exercise name and picker icon")
-    assertTrue(icon.right <= root.right + 1f, "picker icon is outside the screen: $icon, $root")
-  }
-
-  private fun checkScrollable(content: @Composable () -> Unit, action: Int) {
-    compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { content() } } }
-    val button = compose.onNode(actionButton(action)).performScrollTo()
-    button.assertExists()
-    assertTrue(
-      button.fetchSemanticsNode().size.height >= px(AppTheme.sizes.touchTarget) - 1f,
+      action.boundsInRoot.height >= px(AppTheme.sizes.touchTarget) - 1f,
       "action is shorter than the touch target",
     )
-    assertTrue(
-      button.fetchSemanticsNode().boundsInRoot.bottom <=
-        compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom + 1f,
-      "action stays below the viewport after scrolling",
-    )
-  }
-
-  @Composable private fun TimerContent() = TimerEditSheetContent(auditTimerState(), {}, {})
-
-  @Composable
-  private fun MetconContent() =
-    MetconResultSheetContent(
-      MetconResultState(1, MetconInputMode.RoundsAndReps, 600, 5, 7, 485, false),
-      {},
-      {},
-    )
-
-  @Composable private fun SetContent() = SetEditSheetContent(SetEditState(102.5, 12), {}, {})
-
-  private fun assertHorizontalGap(
-    first: Rect,
-    second: Rect,
-    name: String,
-    gap: Dp = AppTheme.spacing.xs,
-  ) {
-    assertFalse(first.overlaps(second), "$name overlap: $first, $second")
-    val distance = if (first.right <= second.left) second.left - first.right else 0f
-    assertTrue(distance >= px(gap) - 1f, "$name gap $distance is below $gap: $first, $second")
-  }
-
-  private fun assertSameCenter(
-    first: SemanticsNode,
-    second: SemanticsNode,
-    vertical: Boolean,
-    name: String,
-  ) {
-    val (a, b) =
-      if (vertical) {
-        first.boundsInRoot.top + first.boundsInRoot.bottom to
-          second.boundsInRoot.top + second.boundsInRoot.bottom
-      } else {
-        first.boundsInRoot.left + first.boundsInRoot.right to
-          second.boundsInRoot.left + second.boundsInRoot.right
-      }
-    assertTrue(abs((a - b) / 2f) < 1f, "$name is not aligned: $a, $b")
-  }
-
-  private fun filledRows() =
-    listOf(
-      SetRowUi(
-        0,
-        0,
-        if (russian()) "Приседания со штангой" else "Back squat",
-        60.0,
-        5,
-        60.0,
-        5,
-        true,
-      ),
-      SetRowUi(
-        0,
-        1,
-        if (russian()) "Приседания со штангой" else "Back squat",
-        60.0,
-        5,
-        62.5,
-        5,
-        true,
-      ),
-      SetRowUi(
-        1,
-        0,
-        if (russian()) "Отжимания на брусьях" else "Parallel bar dip",
-        null,
-        12,
-        null,
-        12,
-        true,
-      ),
-    )
-
-  private fun actionButton(id: Int) =
-    hasText(label(id)) and
-      SemanticsMatcher.expectValue(
-        SemanticsProperties.Role,
-        androidx.compose.ui.semantics.Role.Button,
+    if (normalFont) {
+      val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+      assertTrue(
+        action.boundsInRoot.width <= screen.width / 2f + 1f,
+        "action takes at least half the row: ${action.boundsInRoot}, $screen",
       )
+    } else {
+      assertWordsWhole(name)
+    }
+  }
+
+  private fun checkStartButtonGrows() {
+    setPreview(if (russian()) LONG_RU_NAME else LONG_EN_NAME)
+    val start = label(R.string.preview_start_workout)
+    val button =
+      compose
+        .onNode(
+          hasText(start) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+        )
+        .fetchSemanticsNode()
+    assertTrue(
+      button.boundsInRoot.height > px(AppTheme.sizes.primaryAction),
+      "start button does not grow with its glyphs: ${button.boundsInRoot.height} px",
+    )
+    val glyphs = text(start)
+    assertTrue(
+      glyphs.boundsInRoot.top >= button.boundsInRoot.top - 1f &&
+        glyphs.boundsInRoot.bottom <= button.boundsInRoot.bottom + 1f,
+      "start label is clipped by the button: ${button.boundsInRoot}, ${glyphs.boundsInRoot}",
+    )
+  }
+
+  private fun checkDotsLastBaseline(late: Boolean, wraps: Boolean) {
+    val source = ElapsedTimeSource { dispatcher.scheduler.currentTime * 1_000_000 }
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxWidth()) {
+          FeedbackBar(
+            feedback = "Make the metcon harder",
+            reworking = true,
+            error = null,
+            confirmError = false,
+            onFeedbackChange = {},
+            onRework = {},
+            onDismissConfirmError = {},
+            timeSource = source,
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    if (late) advance(11_000)
+    // The English late caption and the Russian early caption are the ones long enough to wrap.
+    val captionLabel = label(if (late) R.string.preview_rework_late else R.string.preview_reworking)
+    val caption = text(captionLabel)
+    val layout = layoutOf(captionLabel)
+    if (wraps) assertTrue(layout.lineCount >= 2, "caption does not wrap: $captionLabel")
+    val lastBaseline = caption.boundsInRoot.top + layout.getLineBaseline(layout.lineCount - 1)
+    val dots = compose.onNodeWithTag(LoadingDotsTags.ROOT).fetchSemanticsNode()
+    assertTrue(
+      abs(dots.boundsInRoot.bottom - lastBaseline) <= px(1.dp),
+      "dots are ${abs(dots.boundsInRoot.bottom - lastBaseline)} px away from the last baseline",
+    )
+  }
+
+  private fun advance(millis: Long) {
+    dispatcher.scheduler.advanceTimeBy(millis)
+    dispatcher.scheduler.runCurrent()
+    compose.waitForIdle()
+  }
+
+  private fun setSheet(steps: List<String> = listOf("Brace your core.")) {
+    compose.setContent {
+      AppTheme {
+        Surface { TechniqueSheetContent("Приседания", emptyList(), steps, onEdit = {}) }
+      }
+    }
+  }
+
+  private fun setPreview(name: String) {
+    val item =
+      ItemUi(
+        index = 0,
+        name = name,
+        item = Item(null, null, 3, 8, null, null, null, null, null, null),
+        suggestion = true,
+      )
+    val state =
+      PreviewUiState.Content(
+        title = "Full body strength",
+        rationale = "Push and pull in balance.",
+        estimatedMinutes = 45,
+        blocks =
+          listOf(
+            BlockUi(
+              index = 0,
+              kind = BlockKind.Warmup,
+              format = BlockFormat.Flow,
+              timer = TimerSpec(null, null, null, null, null, null),
+              items = listOf(item),
+              note = null,
+              completed = false,
+              locked = false,
+            ),
+          ),
+        feedback = "",
+        reworking = false,
+        reworkError = null,
+      )
+    compose.setContent {
+      AppTheme {
+        WorkoutPreviewScreen(
+          state,
+          {},
+          {},
+          { _, _ -> },
+          {},
+          {},
+          { _, _ -> },
+          {},
+          {},
+          {},
+        )
+      }
+    }
+  }
+
+  private fun assertGap(first: Rect, second: Rect, name: String) {
+    assertFalse(first.overlaps(second), "$name overlap: $first, $second")
+    val horizontal =
+      if (first.right <= second.left) second.left - first.right
+      else if (second.right <= first.left) first.left - second.right else 0f
+    val vertical =
+      if (first.bottom <= second.top) second.top - first.bottom
+      else if (second.bottom <= first.top) first.top - second.bottom else 0f
+    assertTrue(
+      max(horizontal, vertical) >= px(AppTheme.spacing.xs) - 1f,
+      "$name gap ${max(horizontal, vertical)} is below ${AppTheme.spacing.xs}",
+    )
+  }
+
+  private fun assertWordsWhole(value: String) {
+    val result = layoutOf(value)
+    for (line in 0 until result.lineCount) {
+      val end = result.getLineEnd(line, visibleEnd = true)
+      assertTrue(
+        end == value.length || value[end].isWhitespace(),
+        "$value breaks inside a word at $end",
+      )
+    }
+  }
+
+  private fun layoutOf(value: String): TextLayoutResult {
+    val node = compose.onAllNodesWithText(value, useUnmergedTree = true)[0].fetchSemanticsNode()
+    val results = mutableListOf<TextLayoutResult>()
+    assertTrue(
+      node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) == true,
+      "no text layout for $value",
+    )
+    return results.single()
+  }
+
+  private fun text(value: String): SemanticsNode {
+    val node = compose.onNodeWithText(value, useUnmergedTree = true).fetchSemanticsNode()
+    assertTrue(node.boundsInRoot.height > 0f, "text '$value' is outside the viewport")
+    return node
+  }
 
   private fun px(dp: Dp): Float = with(compose.density) { dp.toPx() }
 
   private fun russian(): Boolean = Locale.getDefault().language == "ru"
 
-  private fun label(id: Int, vararg args: Any): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
-
-  private fun secondsLabel(): String =
-    ApplicationProvider.getApplicationContext<Context>()
-      .resources
-      .getQuantityString(R.plurals.workout_edit_seconds, 120, 120)
-
-  internal companion object {
-    const val LONG_RU_EXERCISE = "Сгибания рук со штангой в положении лёжа на наклонной скамье"
-    const val LONG_EN_EXERCISE = "Incline bench barbell biceps curl with a narrow grip"
-  }
-}
-
-internal fun auditTimerState() =
-  TimerEditState(
-    BlockFormat.Intervals,
-    TimerSpec(
-      durationSec = null,
-      timeCapSec = null,
-      intervalSec = null,
-      workSec = 45,
-      restSec = 90,
-      rounds = 12,
-    ),
-  )
-
-internal fun auditItemState(name: String) =
-  ItemEditState(
-    exerciseId = "curl",
-    exerciseName = name,
-    pattern = MovementPattern.Squat,
-    sets = 4,
-    reps = 8,
-    kg = 60.0,
-    calories = null,
-    distanceM = null,
-    timeSec = null,
-    restSec = 90,
-    original =
-      Item(
-        exerciseId = "curl",
-        newExercise = null,
-        sets = 4,
-        reps = 8,
-        timeSec = null,
-        distanceM = null,
-        calories = null,
-        load = Load(60.0, null, null),
-        restSec = 90,
-        note = null,
-      ),
-  )
-
-/** Russian references for the log and edit surfaces of the 11 December UI audit. */
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-class WorkoutAuditRussianScreenshotTest {
-
-  @get:Rule val compose = createComposeRule()
-
-  @Test fun setTableRu() = capture("audit_set_table_ru_light") { SetLogTable(longRows(), {}, {}) }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun setTableRuLargeFont() =
-    capture("audit_set_table_ru_large_font_light") {
-      SetLogTable(longRows(), {}, {})
-    }
-
-  @Test
-  fun itemSheetRu() =
-    capture("audit_item_edit_ru_light") { ItemEditSheetContent(longItem(), {}, {}, {}, {}) }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun itemSheetRuLargeFont() =
-    capture("audit_item_edit_ru_large_font_light") {
-      ItemEditSheetContent(longItem(), {}, {}, {}, {})
-    }
-
-  @Test
-  fun timerSheetRu() =
-    capture("audit_timer_edit_ru_light") { TimerEditSheetContent(timer(), {}, {}) }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun timerSheetRuLargeFont() =
-    capture("audit_timer_edit_ru_large_font_light") {
-      TimerEditSheetContent(timer(), {}, {})
-    }
-
-  @Test fun metconSheetRu() = capture("audit_metcon_ru_light") { MetconContent() }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun metconSheetRuLargeFont() = capture("audit_metcon_ru_large_font_light") { MetconContent() }
-
-  @Test
-  fun setSheetRu() =
-    capture("audit_set_edit_ru_light") { SetEditSheetContent(SetEditState(102.5, 12), {}, {}) }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun setSheetRuLargeFont() =
-    capture("audit_set_edit_ru_large_font_light") {
-      SetEditSheetContent(SetEditState(102.5, 12), {}, {})
-    }
-
-  @Composable
-  private fun MetconContent() =
-    MetconResultSheetContent(
-      MetconResultState(1, MetconInputMode.RoundsAndReps, 600, 12, 24, 485, false),
-      {},
-      {},
-    )
-
-  private fun capture(name: String, content: @Composable () -> Unit) {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
-        Surface(Modifier.fillMaxSize()) { content() }
-      }
-    }
-    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
-  }
-
-  private fun longRows() =
-    listOf(
-      SetRowUi(0, 0, "Приседания со штангой на грудь", 102.5, 12, 102.5, 12, true),
-      SetRowUi(0, 1, "Приседания со штангой на грудь", 102.5, 12, 105.0, 12, true),
-      SetRowUi(1, 0, "Отжимания на параллельных брусьях", null, 15, null, 15, true),
-      SetRowUi(1, 1, "Отжимания на параллельных брусьях", null, 15, null, null, false),
-    )
-
-  private fun longItem() =
-    auditItemState(WorkoutAuditGapsTest.LONG_RU_EXERCISE)
-      .copy(sets = 5, reps = 12, kg = 102.5, restSec = 120)
-
-  private fun timer() = auditTimerState()
+  private fun label(resId: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
 }

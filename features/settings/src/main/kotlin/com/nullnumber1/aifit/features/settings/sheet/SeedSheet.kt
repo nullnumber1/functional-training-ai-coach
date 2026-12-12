@@ -1,9 +1,12 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -17,7 +20,6 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -107,49 +109,72 @@ internal fun SeedSheetContent(
       if (result == SnackbarResult.ActionPerformed) onDictationRetry()
     }
   }
-  Box(Modifier.fillMaxWidth()) {
-    SheetBody(stringResource(R.string.settings_sheet_seed_title)) {
-      OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.settings_sheet_seed_label)) },
-        trailingIcon =
-          dictationButton?.let { state -> { DictationButton(state = state, onClick = onDictate) } },
-        supportingText = {
-          Column {
-            Text(
-              text =
-                pluralStringResource(
-                  R.plurals.settings_sheet_seed_length,
-                  value.length,
-                  value.length,
-                  FREE_TEXT_MAX_LENGTH,
-                ),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            modelDownloadMb?.let { (downloaded, total) ->
+  // The host is a sibling below the body: a snackbar takes its own height and lifts the Save
+  // button instead of covering it. Empty hosts measure to zero.
+  Column(Modifier.fillMaxWidth()) {
+    Column(
+      Modifier.fillMaxWidth()
+        .then(
+          if (snackbarHostState.currentSnackbarData != null) {
+            Modifier.consumeWindowInsets(WindowInsets.ime)
+          } else {
+            Modifier
+          },
+        ),
+    ) {
+      SheetBody(stringResource(R.string.settings_sheet_seed_title)) {
+        OutlinedTextField(
+          value = value,
+          onValueChange = onValueChange,
+          label = { Text(stringResource(R.string.settings_sheet_seed_label)) },
+          trailingIcon =
+            dictationButton?.let { state ->
+              { DictationButton(state = state, onClick = onDictate) }
+            },
+          supportingText = {
+            Column {
               Text(
                 text =
-                  stringResource(
-                    R.string.settings_sheet_model_download_progress,
-                    downloaded,
-                    total,
+                  pluralStringResource(
+                    R.plurals.settings_sheet_seed_length,
+                    value.length,
+                    value.length,
+                    FREE_TEXT_MAX_LENGTH,
                   ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
               )
+              modelDownloadMb?.let { (downloaded, total) ->
+                Text(
+                  text =
+                    stringResource(
+                      R.string.settings_sheet_model_download_progress,
+                      downloaded,
+                      total,
+                    ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+              }
             }
-          }
-        },
-        minLines = 4,
-        modifier = Modifier.fillMaxWidth(),
-      )
-      SaveButton(onSave, Modifier.fillMaxWidth(), value.isNotBlank())
+          },
+          minLines = 4,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        SaveButton(onSave, Modifier.fillMaxWidth(), value.isNotBlank())
+      }
     }
     SnackbarHost(
       hostState = snackbarHostState,
-      modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+      modifier =
+        Modifier.fillMaxWidth()
+          .then(
+            if (snackbarHostState.currentSnackbarData != null) {
+              Modifier.imePadding().padding(top = AppTheme.spacing.xs)
+            } else {
+              Modifier
+            },
+          ),
     )
   }
 }

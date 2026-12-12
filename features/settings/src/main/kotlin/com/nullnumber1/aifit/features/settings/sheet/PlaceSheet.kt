@@ -1,0 +1,223 @@
+package com.nullnumber1.aifit.features.settings.sheet
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.settings.R
+import com.nullnumber1.aifit.features.settings.vm.EquipmentItemUi
+import com.nullnumber1.aifit.features.settings.vm.PlaceDraft
+import com.nullnumber1.aifit.features.settings.vm.SettingsEvent
+
+/** One place and its inventory; a secondary choice, so it opens as a bottom sheet. */
+@Composable
+fun PlaceSheet(
+  draft: PlaceDraft,
+  canDelete: Boolean,
+  showDelete: Boolean,
+  pool: List<EquipmentItemUi>,
+  onEvent: (SettingsEvent) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val sheetState = rememberPlaceSheetState()
+  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    PlaceSheetContent(draft, canDelete, onEvent, pool = pool, showDelete = showDelete)
+  }
+}
+
+/** The name field and Save stay above the keyboard: no partially expanded sheet. */
+@Composable
+internal fun rememberPlaceSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
+
+/** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
+@Composable
+internal fun PlaceSheetContent(
+  draft: PlaceDraft,
+  canDelete: Boolean,
+  onEvent: (SettingsEvent) -> Unit,
+  pool: List<EquipmentItemUi> = emptyList(),
+  showDelete: Boolean = true,
+) {
+  SheetBody(
+    stringResource(
+      if (showDelete) R.string.settings_sheet_place_title
+      else R.string.settings_sheet_new_place_title,
+    ),
+  ) {
+    // Only a real focus loss commits the name, not the unfocused state of the first composition.
+    var nameFocused by remember { mutableStateOf(false) }
+    OutlinedTextField(
+      value = draft.name,
+      onValueChange = { onEvent(SettingsEvent.PlaceName(it)) },
+      label = { Text(stringResource(R.string.settings_place_name)) },
+      isError = draft.nameError,
+      supportingText =
+        if (draft.nameError) {
+          { Text(stringResource(R.string.settings_place_name_required)) }
+        } else null,
+      singleLine = true,
+      modifier =
+        Modifier.fillMaxWidth().testTag(PlaceSheetTags.NAME).onFocusChanged {
+          if (nameFocused && !it.isFocused) onEvent(SettingsEvent.PlaceNameDone)
+          nameFocused = it.isFocused
+        },
+    )
+    ChoiceButtonGroup(
+      options = PlaceType.entries,
+      selected = draft.type,
+      optionLabel = { stringResource(it.labelRes()) },
+      optionDescription = { stringResource(it.labelRes()) },
+      onSelect = { onEvent(SettingsEvent.PlaceTypeChanged(it)) },
+    )
+    SwitchRow(
+      headline = stringResource(R.string.settings_weather_matters),
+      checked = draft.weatherMatters,
+      onCheckedChange = { onEvent(SettingsEvent.WeatherMatters(it)) },
+    )
+    IslandGroup(title = null) {
+      row("location") {
+        IslandRow(
+          headline = stringResource(R.string.settings_place_location),
+          supporting = stringResource(R.string.settings_place_location_later),
+        )
+      }
+    }
+    IslandGroup(title = stringResource(R.string.settings_inventory)) {
+      draft.inventory.forEach { (ref, status) ->
+        row(ref.asText()) {
+          val label = ref.labelFor(pool)
+          IslandRow(
+            headline = label,
+            supportingContent = {
+              StatusBadge(label = stringResource(status.labelRes()), tone = status.tone())
+            },
+            modifier = Modifier.testTag(PlaceSheetTags.inventoryItem(ref)),
+            trailing = {
+              IconButton(onClick = { onEvent(SettingsEvent.PlaceItemRemoved(ref)) }) {
+                Icon(
+                  Icons.Default.Close,
+                  contentDescription = stringResource(R.string.settings_remove_equipment, label),
+                )
+              }
+            },
+            onClick = {
+              val next =
+                if (status == EquipmentStatus.Available) EquipmentStatus.Unverified
+                else EquipmentStatus.Available
+              onEvent(SettingsEvent.PlaceItemStatus(ref, next))
+            },
+          )
+        }
+      }
+    }
+    Button(
+      onClick = { onEvent(SettingsEvent.OpenPicker(targetFor(draft))) },
+      modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.ADD_EQUIPMENT),
+    ) {
+      Text(stringResource(R.string.settings_add_equipment))
+    }
+    if (showDelete) {
+      OutlinedButton(
+        onClick = { onEvent(SettingsEvent.DeletePlace) },
+        enabled = canDelete,
+        modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.DELETE),
+      ) {
+        Text(stringResource(R.string.settings_delete_place))
+      }
+      if (!canDelete) {
+        Text(stringResource(R.string.settings_delete_place_last))
+      }
+    }
+    SaveButton(
+      onClick = { onEvent(SettingsEvent.SavePlace) },
+      modifier = Modifier.fillMaxWidth(),
+      enabled = draft.name.isNotBlank(),
+    )
+  }
+}
+
+private fun targetFor(draft: PlaceDraft) =
+  com.nullnumber1.aifit.features.settings.vm.PickerTarget.Place(draft.id)
+
+internal object PlaceSheetTags {
+  const val NAME = "place-sheet-name"
+  const val ADD_EQUIPMENT = "place-sheet-add-equipment"
+  const val DELETE = "place-sheet-delete"
+
+  fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
+}
+
+private fun EquipmentStatus.tone() =
+  when (this) {
+    EquipmentStatus.Available -> BadgeTone.Primary
+    EquipmentStatus.Missing -> BadgeTone.Neutral
+    EquipmentStatus.Unverified -> BadgeTone.Tertiary
+  }
+
+private fun PlaceType.labelRes() =
+  when (this) {
+    PlaceType.Gym -> R.string.settings_place_type_gym
+    PlaceType.Home -> R.string.settings_place_type_home
+    PlaceType.Outdoors -> R.string.settings_place_type_outdoors
+    PlaceType.OutdoorPark -> R.string.settings_place_type_outdoor_park
+  }
+
+@Preview(name = "Place sheet")
+@Composable
+private fun PlaceSheetPreview() {
+  AppTheme {
+    PlaceSheet(
+      draft =
+        PlaceDraft(
+          id = "gym",
+          name = "Gym",
+          type = PlaceType.Gym,
+          weatherMatters = false,
+          inventory =
+            mapOf(
+              EquipmentRef.BuiltIn(com.nullnumber1.aifit.core.model.Equipment.Barbell) to
+                EquipmentStatus.Available,
+            ),
+        ),
+      canDelete = true,
+      showDelete = true,
+      pool = emptyList(),
+      onEvent = {},
+      onDismiss = {},
+    )
+  }
+}

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -268,7 +267,7 @@ private fun ContentBody(
           modifier =
             Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
               .fillMaxWidth()
-              .height(AppTheme.sizes.primaryAction),
+              .heightIn(min = AppTheme.sizes.primaryAction),
         ) {
           Icon(Icons.Default.PlayArrow, contentDescription = null)
           Spacer(Modifier.width(AppTheme.spacing.s))
@@ -416,7 +415,7 @@ private fun ItemLine(
     headlineStyle = MaterialTheme.typography.titleMedium,
     supporting = if (item.suggestion) stringResource(R.string.preview_suggested_by_coach) else null,
     supportingContent =
-      if (dose.isEmpty() && item.nameEnglish == null) null
+      if (dose.isEmpty() && item.nameEnglish == null && !item.suggestion) null
       else {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -428,22 +427,22 @@ private fun ItemLine(
               )
             }
             if (dose.isNotEmpty()) DoseChipRow(dose)
+            // The action owns its line: a trailing button took half the row at normal font and
+            // squeezed the name into mid-word breaks at double font (audit of 11 December).
+            if (item.suggestion) {
+              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                  onClick = { onConfirmSuggestion(block.index, item.index) },
+                  enabled = !block.locked,
+                  modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+                ) {
+                  Text(stringResource(R.string.preview_add_to_catalog))
+                }
+              }
+            }
           }
         }
       },
-    trailing = {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        if (item.suggestion) {
-          TextButton(
-            onClick = { onConfirmSuggestion(block.index, item.index) },
-            enabled = !block.locked,
-            modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-          ) {
-            Text(stringResource(R.string.preview_add_to_catalog))
-          }
-        }
-      }
-    },
     onClick =
       if (block.locked) null
       else {

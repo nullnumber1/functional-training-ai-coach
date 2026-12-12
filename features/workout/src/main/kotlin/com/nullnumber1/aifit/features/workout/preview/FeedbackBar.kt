@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -176,7 +177,8 @@ private fun ReworkProgress(elapsedSeconds: Long) {
         Text(
           // Without a weight the caption takes the whole row at large fonts and squeezes the
           // dots to zero width; fill = false keeps them their intrinsic size and the row's gap.
-          modifier = Modifier.alignByBaseline().weight(1f, fill = false),
+          // LastBaseline follows a wrapped caption down to its final line (audit of 11 December).
+          modifier = Modifier.alignBy(LastBaseline).weight(1f, fill = false),
           text =
             stringResource(
               if (elapsedSeconds >= REWORK_LATE_AFTER_SECONDS) {

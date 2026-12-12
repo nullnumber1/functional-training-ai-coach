@@ -1,17 +1,21 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -93,6 +97,22 @@ class FeedbackBarTest {
   }
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `Russian rework progress at normal font`() {
+    renderRussian()
+    compose.onRoot().captureRoboImage("src/test/screenshots/feedback_bar_reworking_ru_light.png")
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `Russian rework progress at double font`() {
+    renderRussian()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/feedback_bar_reworking_ru_large_font_light.png")
+  }
+
+  @Test
   fun `dictation is inert and labelled Dictate during a rework`() {
     var dictated = 0
     // The host can still report Busy while it transitions; a rework must not speak as dictation.
@@ -118,6 +138,26 @@ class FeedbackBarTest {
     compose
       .onNodeWithContentDescription(label(CoreUiR.string.dictation_button_busy))
       .assertIsNotEnabled()
+  }
+
+  private fun renderRussian() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxWidth()) {
+          FeedbackBar(
+            feedback = "Сделать меткон сложнее и увеличить вес в основных подходах",
+            reworking = true,
+            error = null,
+            confirmError = false,
+            onFeedbackChange = {},
+            onRework = {},
+            onDismissConfirmError = {},
+            timeSource = ElapsedTimeSource { 0L },
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
   }
 
   private fun render(

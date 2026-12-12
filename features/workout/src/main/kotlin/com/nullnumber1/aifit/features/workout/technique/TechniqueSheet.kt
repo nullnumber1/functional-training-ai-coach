@@ -5,15 +5,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -24,6 +27,7 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,6 +48,9 @@ private const val IMAGE_WIDTH_TOKENS = 2
 
 /** Test hook: the sheet's vertical scroller, distinct from the image carousel's horizontal one. */
 internal const val TECHNIQUE_SCROLL_TAG = "technique_scroll"
+
+/** Test hook for the Edit button's icon, so its gap to the label can be measured. */
+internal const val TECHNIQUE_EDIT_ICON_TAG = "technique_edit_icon"
 
 /**
  * Secondary choice shared by the preview and the run screen: the technique of one position opens as
@@ -148,16 +155,18 @@ internal fun TechniqueSheetContent(
     }
     instructions.forEachIndexed { index, step ->
       Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
+        // Both lines share their first baseline: a larger numeral must not sit lower than the step.
         Text(
           (index + 1).toString(),
           style = AppTheme.numerals.metric,
           color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.alignBy(FirstBaseline),
         )
         Text(
           step,
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.weight(1f),
+          modifier = Modifier.weight(1f).alignBy(FirstBaseline),
         )
       }
     }
@@ -211,7 +220,12 @@ internal fun TechniqueSheetContent(
         onClick = onEdit,
         modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
       ) {
-        Icon(Icons.Default.Edit, contentDescription = null)
+        Icon(
+          Icons.Default.Edit,
+          contentDescription = null,
+          modifier = Modifier.testTag(TECHNIQUE_EDIT_ICON_TAG),
+        )
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(stringResource(R.string.workout_technique_edit))
       }
     }

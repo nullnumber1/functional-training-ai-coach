@@ -9,8 +9,6 @@ import com.nullnumber1.aifit.core.ai.context.input
 import com.nullnumber1.aifit.core.ai.context.record
 import com.nullnumber1.aifit.core.ai.context.testZone
 import com.nullnumber1.aifit.core.model.JsonSchema
-import com.nullnumber1.aifit.core.model.Place
-import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.SchemaDialect
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
@@ -50,7 +48,7 @@ class GenerationMessagesTest {
     val messages = GenerationMessages.build(context, fullCheckin, TODAY)
     assertEquals(2, messages.size)
     assertEquals(ChatRole.SYSTEM, messages[0].role)
-    assertEquals(SystemPrompts.generation(4), messages[0].content)
+    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages[0].content)
     assertEquals(SystemPrompts.generation(), messages[0].content)
     assertEquals(ChatRole.USER, messages[1].role)
   }
@@ -123,25 +121,10 @@ class GenerationMessagesTest {
   }
 
   @Test
-  fun `implicit generation still names the chosen place`() {
-    val content =
-      GenerationMessages.build(
-          context,
-          null,
-          TODAY,
-          Place("home", "Home", PlaceType.Home),
-        )[1]
-        .content
+  fun `checkin body does not repeat the place carried by the context`() {
+    val content = GenerationMessages.build(context, null, TODAY)[1].content
     assertTrue(content.contains("Not given. Plan for 60 minutes and say so in the rationale."))
-    assertTrue(content.endsWith("Place: Home"))
-    assertTrue(
-      GenerationMessages.contextBudget(
-        16_000,
-        null,
-        SchemaDialect.Anthropic,
-        Place("home", "Home", PlaceType.Home),
-      ) < GenerationMessages.contextBudget(16_000, null, SchemaDialect.Anthropic),
-    )
+    assertTrue("Place:" !in content)
   }
 
   @Test
@@ -162,7 +145,7 @@ class GenerationMessagesTest {
     val total = 5_000
     val expected =
       total -
-        TokenEstimator.estimate(SystemPrompts.generation(4)) -
+        TokenEstimator.estimate(SystemPrompts.generation(PromptVersion.CURRENT)) -
         TokenEstimator.estimate(
           """
           ## Check-in

@@ -8,8 +8,11 @@ import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.backup.BackupService
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.usecase.NewExerciseConfirmer
@@ -52,6 +55,9 @@ interface AppGraph {
   val equipment: EquipmentRepository
   val profile: ProfileRepository
   val coachJournal: CoachJournalRepository
+  val places: PlaceRepository
+  val equipmentPool: EquipmentPoolRepository
+  val carriedEquipment: CarriedEquipmentRepository
   val backup: BackupService
   val newExerciseConfirmer: NewExerciseConfirmer
 
