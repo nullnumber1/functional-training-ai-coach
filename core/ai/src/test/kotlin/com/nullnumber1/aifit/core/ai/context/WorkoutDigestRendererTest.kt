@@ -14,10 +14,12 @@ import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -178,6 +180,28 @@ class WorkoutDigestRendererTest {
     val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
 
     assertEquals("Run 5.2 km, 1:27:40", json.text("run_session"))
+  }
+
+  @Test
+  fun `a generated run session after start reaches the next prompt as a run session`() {
+    val generated =
+      record("w10", "2026-12-05T23:30:00Z", status = WorkoutStatus.Generated)
+        .copy(
+          plan = runPlan().copy(title = "Easy Run", rationale = "Cardio week."),
+          promptVersion = 6,
+        )
+    assertFalse(generated.isRunSession())
+
+    val started =
+      generated.copy(
+        status = WorkoutStatus.InProgress,
+        setLogs = listOf(SetLog(0, 0, 0, null, null, 1_660, true, 5_200.0)),
+        completedBlocks = setOf(0),
+      )
+
+    assertTrue(started.isRunSession())
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(started, testZone)).jsonObject
+    assertEquals("Run 5.2 km, 27:40", json.text("run_session"))
   }
 
   @Test

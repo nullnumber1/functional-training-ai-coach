@@ -1,5 +1,9 @@
 package com.nullnumber1.aifit.core.model
 
+import com.nullnumber1.aifit.core.model.history.isRunSession
+import com.nullnumber1.aifit.core.model.history.runSessionEquipment
+import java.util.Locale
+
 /**
  * Checks a parsed [WorkoutPlan] against the rules the JSON Schema cannot express (requirements
  * §5.2). An invalid plan is never shown; the problems are sent back to the model for a repair
@@ -52,6 +56,7 @@ class WorkoutValidator(
     if (plan.rationale.isBlank()) add("rationale is blank")
     if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
     addAll(validateStructure(plan))
+    if (plan.isRunSession()) addAll(runSessionProblems(plan, targetMinutes))
     plan.blocks.forEachIndexed { b, block ->
       block.items.forEachIndexed { i, item ->
         addAll(itemProblems(block, item, "blocks[$b].items[$i]"))
@@ -127,7 +132,8 @@ class WorkoutValidator(
     when {
       item.exerciseId != null && item.newExercise != null ->
         listOf("$at: set either exerciseId or newExercise, not both")
-      item.exerciseId != null -> catalogProblems(item.exerciseId, at)
+      item.exerciseId != null ->
+        runPlaceProblem(item.exerciseId, at)?.let(::listOf) ?: catalogProblems(item.exerciseId, at)
       item.newExercise != null -> newExerciseProblems(item.newExercise, at)
       else -> listOf("$at: exerciseId or newExercise is required")
     }
@@ -153,6 +159,39 @@ class WorkoutValidator(
     item.restSec?.let {
       if (it !in 0..limits.maxRestSeconds)
         add("$at: restSec $it is outside 0..${limits.maxRestSeconds}")
+    }
+  }
+
+  /**
+   * A run the place cannot support is rejected with the same kind of place reason as an exercise
+   * whose equipment is unavailable. This also covers a run id filtered out of the catalog.
+   */
+  private fun runPlaceProblem(id: String, at: String): String? =
+    runSessionEquipment(id)
+      ?.takeIf { it !in available }
+      ?.let { "$at: '$id' needs a ${it.displayName().lowercase(Locale.ROOT)} at this place" }
+
+  /** A run session is one Metcon For Time round with a prescribed distance or time (F18). */
+  private fun runSessionProblems(plan: WorkoutPlan, targetMinutes: Int?): List<String> = buildList {
+    val block = plan.blocks.single()
+    val item = block.items.single()
+    val at = "blocks[0]"
+    if (block.kind != BlockKind.Metcon) add("$at: run session needs kind metcon")
+    if (block.format != BlockFormat.ForTime) add("$at: run session needs format for_time")
+    if ((item.sets ?: 1) != 1 || (block.timer.rounds ?: 1) != 1) {
+      add("$at: run session needs one round")
+    }
+    if (item.distanceM == null && item.timeSec == null) {
+      add("$at.items[0]: run session needs distanceM or timeSec")
+    }
+    // A free run has no block estimate: its own time still has to fit the check-in (§5.2).
+    if (targetMinutes != null) {
+      val allowedSeconds = (targetMinutes + limits.minutesTolerance) * SECONDS_PER_MINUTE
+      listOfNotNull(
+          item.timeSec?.takeIf { it > allowedSeconds }?.let { "timeSec $it" },
+          block.timer.timeCapSec?.takeIf { it > allowedSeconds }?.let { "timeCapSec $it" },
+        )
+        .forEach { add("run session $it is outside the target $targetMinutes") }
     }
   }
 

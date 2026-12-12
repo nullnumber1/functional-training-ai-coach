@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.testing.ExcludeFromScreenLayoutGuard
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
@@ -28,6 +29,17 @@ class SettingsContentTest {
   private val dispatcher = StandardTestDispatcher()
 
   @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
+
+  @Test
+  fun `settings content screenshots are covered by the layout guard`() {
+    assertNull(
+      SettingsContentScreenshotTest::class
+        .java
+        .getAnnotation(
+          ExcludeFromScreenLayoutGuard::class.java,
+        ),
+    )
+  }
 
   @Test
   fun `snackbar is shown before the host clears the message`() {

@@ -23,6 +23,16 @@ private const val VERSION_4_SHA256 =
 private const val VERSION_5_SHA256 =
   "6ddfadc8ef14b69a39588104b3403c8730c5db0e5f693759001b39644863a25b"
 
+private const val VERSION_6_SHA256 =
+  "8dd0e8b18f6cb15673fecd5c8ada5dea1c024d3b4d08bedb6700c0a3eec7fc57"
+
+private const val RUN_SESSION_RULE =
+  "Use exactly one Metcon block in For Time format with one run item and one round"
+private const val RUN_SESSION_EXCEPTION_RULE =
+  "Exception to the rules above: a whole run session replaces the usual whole-body structure"
+private const val RUN_SESSION_DOSE_RULE = "Set distanceM or timeSec"
+private const val RUN_SESSION_PLACE_RULE =
+  "Do not return a run session when the place has neither a running route nor a treadmill"
 private const val ONE_M_RULE = "Use at most one M movement per metcon"
 private const val COMPLEMENTARY_PAIRS_RULE = "Pair complementary patterns"
 private const val RECHECK_BLOCKS_RULE = "re-check every block that is not done"
@@ -137,7 +147,7 @@ private val EXPECTED_VERSION_4 =
 class SystemPromptsTest {
   @Test
   fun `current version has its own text`() {
-    assertEquals(5, PromptVersion.CURRENT)
+    assertEquals(6, PromptVersion.CURRENT)
     assertTrue(SystemPrompts.generation(PromptVersion.CURRENT).isNotBlank())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
   }
@@ -295,6 +305,46 @@ class SystemPromptsTest {
     val text = SystemPrompts.generation(5)
     assertTrue("Weather in the Place section is context for your judgement" in text)
     assertTrue("not a fixed rule" in text)
+  }
+
+  @Test
+  fun `version 6 offers a run session only where running is possible`() {
+    val text = SystemPrompts.generation(6)
+    assertTrue(RUN_SESSION_RULE in text, RUN_SESSION_RULE)
+    assertTrue("weekly balance in the history calls for cardio or recovery" in text)
+    assertTrue("exerciseId outdoor_run when the place has a running route" in text)
+    assertTrue("treadmill_run when the place has a treadmill" in text)
+    assertTrue(RUN_SESSION_PLACE_RULE in text, RUN_SESSION_PLACE_RULE)
+    assertEquals(SystemPrompts.generation(6), SystemPrompts.generation())
+  }
+
+  @Test
+  fun `version 6 resolves the whole body and dose rules for run sessions`() {
+    val text = SystemPrompts.generation(6)
+    assertTrue(RUN_SESSION_EXCEPTION_RULE in text, RUN_SESSION_EXCEPTION_RULE)
+    assertTrue("Every session trains the whole body" in text)
+    assertTrue("\"keep loaded strength work in the same session\" do not apply" in text)
+    assertTrue(RUN_SESSION_DOSE_RULE in text, RUN_SESSION_DOSE_RULE)
+    assertTrue("a target pace only in the item note in words with units" in text)
+    assertTrue("five minutes per kilometre" in text)
+  }
+
+  @Test
+  fun `version 6 keeps version 5 rules byte-identically`() {
+    val v5 = SystemPrompts.generation(5).lines()
+    val v6 = SystemPrompts.generation(6).lines()
+    assertTrue(v6.size > v5.size)
+    assertTrue(v5.all { it in v6 }, "Released version 5 rules must survive byte-identically")
+  }
+
+  @Test
+  fun `version 6 text is pinned by its hash`() {
+    assertEquals(VERSION_6_SHA256, sha256(SystemPrompts.generation(6)))
+  }
+
+  @Test
+  fun `version 6 text is ASCII`() {
+    assertTrue(SystemPrompts.generation(6).all { it.code < 128 })
   }
 }
 
