@@ -8,8 +8,6 @@
   <string name="place_editor_type_outdoors">Outdoors</string>
   <string name="place_editor_type_outdoor_park">Outdoor park</string>
   <string name="place_editor_weather">Weather matters</string>
-  <string name="place_editor_location">Location</string>
-  <string name="place_editor_location_later">Location can be edited on a separate screen</string>
   <string name="place_editor_inventory">Inventory</string>
   <string name="place_editor_add_equipment">Add equipment</string>
   <string name="place_editor_remove_item">Remove %1$s</string>
@@ -17,7 +15,6 @@
   <string name="place_editor_delete_last">At least one place is required</string>
   <string name="place_editor_save">Save</string>
 
-  <string name="place_editor_picker_title">Equipment</string>
   <string name="place_editor_search">Search equipment</string>
   <string name="place_editor_add_custom">Add %1$s as custom item</string>
   <string name="place_editor_added">Added</string>
