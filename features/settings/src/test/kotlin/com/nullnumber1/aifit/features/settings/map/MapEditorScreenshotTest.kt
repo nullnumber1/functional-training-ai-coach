@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -52,9 +54,28 @@ class MapEditorScreenshotTest {
     show(MapLoadState.Content, ThemeMode.Light, 1f)
     val map = compose.onNodeWithTag(MapEditorTags.MAP).fetchSemanticsNode().boundsInRoot
     val pin = compose.onNodeWithTag(MapEditorTags.PIN).fetchSemanticsNode().boundsInRoot
+    val tipY = pin.top + pin.height * 22f / 24f
     assertEquals(map.center.x, pin.center.x, 1f)
-    assertEquals(map.center.y, pin.bottom, 1f)
+    assertEquals(map.center.y, tipY, 1f)
     compose.onNodeWithTag(MapEditorTags.PIN).assertIsDisplayed()
+  }
+
+  @Test
+  fun `set location is disabled while loading`() {
+    show(MapLoadState.Loading, ThemeMode.Light, 1f)
+    compose.onNodeWithTag(MapEditorTags.SET).assertIsNotEnabled()
+  }
+
+  @Test
+  fun `set location is disabled on error`() {
+    show(MapLoadState.Error, ThemeMode.Light, 1f)
+    compose.onNodeWithTag(MapEditorTags.SET).assertIsNotEnabled()
+  }
+
+  @Test
+  fun `set location is enabled with content`() {
+    show(MapLoadState.Content, ThemeMode.Light, 1f)
+    compose.onNodeWithTag(MapEditorTags.SET).assertIsEnabled()
   }
 
   private fun capture(state: MapLoadState, mode: ThemeMode, scale: Float, name: String) {

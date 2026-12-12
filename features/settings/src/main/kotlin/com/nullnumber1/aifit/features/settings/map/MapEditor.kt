@@ -48,6 +48,9 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.R
+import kotlinx.coroutines.delay
+
+private const val PALETTE_SETTLE_MS = 120L
 
 /** Full-screen location editor: the map fills the screen and the camera target is the pin tip. */
 @Composable
@@ -82,7 +85,12 @@ internal fun MapEditor(
     owner.lifecycle.addObserver(observer)
     onDispose { owner.lifecycle.removeObserver(observer) }
   }
-  LaunchedEffect(host, dark, palette) { host.load(dark, palette) }
+  // A mode change reloads the remote style; colors only repaint it after the theme settles.
+  LaunchedEffect(host, dark) { host.load(dark, palette) }
+  LaunchedEffect(host, palette) {
+    delay(PALETTE_SETTLE_MS)
+    host.applyStyle(dark, palette)
+  }
 
   Box(modifier.fillMaxSize().testTag(MapEditorTags.MAP)) {
     AndroidView({ host.view }, modifier = Modifier.matchParentSize())
@@ -91,7 +99,8 @@ internal fun MapEditor(
       MapLoadState.Error -> ErrorMap(Modifier.matchParentSize(), onRetry = host::retry)
       MapLoadState.Content -> Unit
     }
-    // Half the icon height above the center puts its tip exactly on the camera target.
+    // The Material pin glyph tip is at 22/24 of its box; shift so the tip, not the box, is
+    // centered.
     val pinSize = AppTheme.sizes.shapedIconLarge
     Icon(
       Icons.Filled.Place,
@@ -99,7 +108,7 @@ internal fun MapEditor(
       tint = MaterialTheme.colorScheme.primary,
       modifier =
         Modifier.align(Alignment.Center)
-          .offset(y = -pinSize / 2)
+          .offset(y = -pinSize * 5f / 12f)
           .size(pinSize)
           .testTag(
             MapEditorTags.PIN,
@@ -123,6 +132,7 @@ internal fun MapEditor(
       Spacer(Modifier.width(AppTheme.spacing.m))
       Button(
         onClick = { onSet(target) },
+        enabled = loadState == MapLoadState.Content,
         modifier = Modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(MapEditorTags.SET),
       ) {
         Text(stringResource(R.string.settings_map_set))

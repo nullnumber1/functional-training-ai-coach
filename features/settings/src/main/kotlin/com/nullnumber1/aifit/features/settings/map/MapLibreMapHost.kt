@@ -80,16 +80,22 @@ private class MapLibreMapHost(
     ready.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE else LIGHT_STYLE)) { style ->
       if (destroyed) return@setStyle
       loadedStyle = style
-      recolor(style, palette)
+      recolor(style, this.palette)
       onState(MapLoadState.Content)
     }
   }
 
   override fun retry() = load(dark, palette)
 
+  /** Palette-only changes repaint the loaded style; only a mode change reloads a remote style. */
   override fun applyStyle(dark: Boolean, palette: MapPalette) {
-    if (this.dark == dark && this.palette == palette) return
-    load(dark, palette)
+    if (this.dark != dark) {
+      load(dark, palette)
+      return
+    }
+    if (this.palette == palette) return
+    this.palette = palette
+    loadedStyle?.let { recolor(it, palette) }
   }
 
   override fun onStart() = mapView.onStart()
@@ -114,16 +120,24 @@ private class MapLibreMapHost(
       when (layer) {
         is BackgroundLayer ->
           layer.setProperties(PropertyFactory.backgroundColor(palette.background.toArgb()))
-        is FillLayer ->
-          layer.setProperties(
-            PropertyFactory.fillColor(
-              when (MapLayers.role(layer.id)) {
-                Role.Water -> palette.water
-                Role.Parks -> palette.parks
-                else -> palette.background
-              }.toArgb(),
-            ),
-          )
+        is FillLayer -> {
+          val role = MapLayers.role(layer.id)
+          val color =
+            when (role) {
+              Role.Water -> palette.water
+              Role.Parks -> palette.parks
+              else -> palette.background
+            }.toArgb()
+          // The dark style has a park pattern; a solid palette color must not keep it.
+          if (role == Role.Parks) {
+            layer.setProperties(
+              PropertyFactory.fillColor(color),
+              PropertyFactory.fillPattern(""),
+            )
+          } else {
+            layer.setProperties(PropertyFactory.fillColor(color))
+          }
+        }
         is LineLayer ->
           if (MapLayers.role(layer.id) == Role.Roads) {
             layer.setProperties(PropertyFactory.lineColor(palette.roads.toArgb()))

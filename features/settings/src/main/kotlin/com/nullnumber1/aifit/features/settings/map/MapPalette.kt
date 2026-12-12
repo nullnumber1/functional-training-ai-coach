@@ -27,14 +27,7 @@ fun mapPalette(scheme: ColorScheme): MapPalette =
 /** Layer id groups of the OpenFreeMap Positron and Dark styles; unknown ids keep their colors. */
 internal object MapLayers {
   val water = setOf("water", "waterway")
-  val parks =
-    setOf(
-      "park",
-      "landcover_wood",
-      "landcover_glacier",
-      "landcover_ice_shelf",
-      "landuse_residential",
-    )
+  val parks = setOf("park", "landuse_park", "landcover_wood")
   val roads =
     setOf(
       "road_area_pier",
@@ -49,23 +42,31 @@ internal object MapLayers {
       "highway_motorway_subtle",
       "highway_motorway_bridge_casing",
       "highway_motorway_bridge_inner",
+      "tunnel_motorway_casing",
+      "tunnel_motorway_inner",
       "railway",
+      "railway_dashline",
       "railway_transit",
+      "railway_transit_dashline",
       "railway_service",
+      "railway_service_dashline",
+      "railway_minor",
+      "railway_minor_dashline",
     )
-
-  /** Labels are the symbol layers whose paint uses text color. */
   val labels =
     setOf(
       "waterway_line_label",
+      "water_name",
       "water_name_point_label",
       "water_name_line_label",
       "highway-name-path",
       "highway-name-minor",
       "highway-name-major",
-      "highway-shield-non-us",
-      "highway-shield-us-interstate",
-      "road_shield_us",
+      "highway_name_other",
+      "highway_name_motorway",
+      "highway_name_path",
+      "highway_name_minor",
+      "highway_name_major",
       "airport",
       "label_other",
       "label_village",
@@ -76,8 +77,19 @@ internal object MapLayers {
       "label_country_1",
       "label_country_2",
       "label_country_3",
+      "place_other",
+      "place_suburb",
+      "place_village",
+      "place_town",
+      "place_city",
+      "place_city_large",
+      "place_state",
+      "place_country_other",
+      "place_country_minor",
+      "place_country_major",
     )
 
+  /** Shields and one-way icons are not text labels: they keep the style's own colors. */
   fun role(id: String): Role =
     when (id) {
       "background" -> Role.Background

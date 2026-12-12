@@ -376,6 +376,9 @@ internal class PlacesController(
   /** Opening the editor never asks for permission and never waits for a pending search or fix. */
   private fun openMap() {
     if (draft.value == null) return
+    cancelSearchWork()
+    cancelLocationWork()
+    locationSearch.value = LocationSearchUi.Idle
     mapCamera.value = MapDefaults.camera(draft.value?.location, Locale.getDefault())
     showSheet(SettingsSheet.Map)
   }

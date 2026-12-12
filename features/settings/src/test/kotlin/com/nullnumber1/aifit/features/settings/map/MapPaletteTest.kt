@@ -48,14 +48,28 @@ class MapPaletteTest {
   }
 
   @Test
-  fun `layer groups classify known ids and leave unknown ids alone`() {
+  fun `every grouped layer id maps to its role`() {
     assertEquals(Role.Background, MapLayers.role("background"))
-    assertEquals(Role.Water, MapLayers.role("water"))
-    assertEquals(Role.Parks, MapLayers.role("park"))
-    assertEquals(Role.Roads, MapLayers.role("highway_minor"))
-    assertEquals(Role.Labels, MapLayers.role("label_city"))
-    assertEquals(Role.Other, MapLayers.role("building"))
-    assertEquals(Role.Other, MapLayers.role("unlisted_layer"))
+    MapLayers.water.forEach { assertEquals(it, Role.Water, MapLayers.role(it)) }
+    MapLayers.parks.forEach { assertEquals(it, Role.Parks, MapLayers.role(it)) }
+    MapLayers.roads.forEach { assertEquals(it, Role.Roads, MapLayers.role(it)) }
+    MapLayers.labels.forEach { assertEquals(it, Role.Labels, MapLayers.role(it)) }
+  }
+
+  @Test
+  fun `land layers shields and unlisted ids keep their own colors`() {
+    listOf(
+        "landuse_residential",
+        "landcover_glacier",
+        "landcover_ice_shelf",
+        "highway-shield-non-us",
+        "highway-shield-us-interstate",
+        "road_shield_us",
+        "building",
+        "boundary_country_z0-4",
+        "unlisted_layer",
+      )
+      .forEach { assertEquals(it, Role.Other, MapLayers.role(it)) }
   }
 
   private fun assertRoles(scheme: ColorScheme) {

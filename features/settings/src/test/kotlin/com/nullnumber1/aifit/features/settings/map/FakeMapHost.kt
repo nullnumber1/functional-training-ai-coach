@@ -48,6 +48,12 @@ internal class FakeMapHost(
   var retries = 0
     private set
 
+  var loads = 0
+    private set
+
+  var applications = 0
+    private set
+
   var applied: Pair<Boolean, MapPalette>? = null
     private set
 
@@ -55,6 +61,7 @@ internal class FakeMapHost(
     private set
 
   override fun load(dark: Boolean, palette: MapPalette) {
+    loads++
     this.dark = dark
     this.palette = palette
     applied = dark to palette
@@ -67,8 +74,14 @@ internal class FakeMapHost(
   }
 
   override fun applyStyle(dark: Boolean, palette: MapPalette) {
-    if (this.dark == dark && this.palette == palette) return
-    load(dark, palette)
+    if (this.dark != dark) {
+      load(dark, palette)
+      return
+    }
+    if (this.palette == palette) return
+    this.palette = palette
+    applications++
+    applied = dark to palette
   }
 
   override fun onStart() = record("start")

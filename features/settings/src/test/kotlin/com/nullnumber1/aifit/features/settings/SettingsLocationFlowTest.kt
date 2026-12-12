@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.features.settings.vm.SettingsVmUiState
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -267,6 +268,39 @@ class SettingsLocationFlowTest {
         .target,
       places.snapshot.single { it.id == "gym" }.location,
     )
+  }
+
+  @Test
+  fun `opening the map cancels a current location request already in flight`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    val gate = CompletableDeferred<Unit>()
+    val fix = FakeCurrentLocation(GeoPoint(52.52, 13.41), gate)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SettingsRoute(
+            vm,
+            currentLocation = fix,
+            mapHostFactory = FakeMapHostFactory(),
+          )
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    vm.onEvent(SettingsEvent.CurrentLocation(fix))
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    gate.complete(Unit)
+    settle()
+
+    assertEquals(null, places.snapshot.single { it.id == "gym" }.location)
+    assertEquals(LocationSearchUi.Idle, (vm.state.value as SettingsVmUiState.Ready).locationSearch)
+    compose.onNodeWithTag(MapEditorTags.CANCEL).performClick()
+    settle()
+    assertEquals(null, places.snapshot.single { it.id == "gym" }.location)
   }
 
   private fun settle() {
