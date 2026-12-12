@@ -427,4 +427,37 @@ class ProgressMappingTest {
     assertEquals(1_600, repeated.first().latestSec)
     assertEquals(1_500, repeated.first().bestSec)
   }
+
+  @Test
+  fun `unnamed places do not consume a repeated run slot`() {
+    fun group(index: Int, date: LocalDate) =
+      RepeatedRun(
+        placeId = "place-$index",
+        roundedDistanceKm = 5.0,
+        entries =
+          listOf(
+            RepeatedRunEntry(
+              date.minusDays(7),
+              Instant.parse("${date.minusDays(7)}T09:00:00Z"),
+              "older-$index",
+              1_500,
+            ),
+            RepeatedRunEntry(date, Instant.parse("${date}T17:00:00Z"), "newer-$index", 1_600),
+          ),
+      )
+    val dates = (1..6).associateWith { LocalDate.of(2026, 11, 2).plusDays(7L * (it - 1)) }
+    // The newest place has an id but no stored name, so its group cannot be shown.
+    val summary =
+      summary(placeNames = (1..6).associate { "place-$it" to "Place $it" } - "place-6")
+        .copy(
+          repeatedRuns = (1..6).map { index -> group(index, dates.getValue(index)) },
+        )
+
+    val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
+
+    assertEquals(
+      (5 downTo 1).map { PlaceLabel.Named("Place $it") },
+      requireNotNull(ui.running).repeated.map { it.place },
+    )
+  }
 }

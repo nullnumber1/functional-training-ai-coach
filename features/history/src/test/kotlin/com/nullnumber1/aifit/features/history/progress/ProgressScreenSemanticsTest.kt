@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -375,17 +376,40 @@ class ProgressScreenSemanticsTest {
   }
 
   @Test
-  fun `long latest and best times stack instead of squeezing their captions`() {
+  fun `short latest and best times share one row at normal font scale`() {
+    setContent(repeatedRunsProgress)
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription("26 min 10 s").performScrollTo()
+
+    val latest = captionBounds(label(R.string.progress_repeated_run_latest))
+    val best = captionBounds(label(R.string.progress_repeated_run_best))
+
+    assertTrue(latest.width > 0f && best.width > 0f)
+    assertEquals(latest.top, best.top, 0.5f, "latest $latest, best $best")
+    assertTrue(latest.left < best.left, "latest $latest, best $best")
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `long latest and best times stack on a narrow screen at double font`() {
     val running = requireNotNull(repeatedRunsProgress.running)
     val repeated = running.repeated.first().copy(latestSec = 3_725, bestSec = 3_600)
     setContent(repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated))))
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription("1 ч 00 мин").performScrollTo()
 
-    val latest =
-      compose.onNodeWithContentDescription("1 h 02 min 05 s").fetchSemanticsNode().boundsInRoot
-    val best = compose.onNodeWithContentDescription("1 h 00 min").fetchSemanticsNode().boundsInRoot
+    val latest = captionBounds(label(R.string.progress_repeated_run_latest))
+    val best = captionBounds(label(R.string.progress_repeated_run_best))
 
-    assertTrue(latest.top >= best.bottom || best.top >= latest.bottom)
+    assertTrue(latest.width > 0f && best.width > 0f)
+    assertTrue(
+      latest.bottom <= best.top || best.bottom <= latest.top,
+      "latest $latest, best $best",
+    )
   }
+
+  private fun captionBounds(text: String) =
+    compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes()[0].boundsInRoot
 
   private fun chart(description: String, exact: Boolean = false) =
     compose.onNodeWithContentDescription(description, substring = !exact).assertExists()

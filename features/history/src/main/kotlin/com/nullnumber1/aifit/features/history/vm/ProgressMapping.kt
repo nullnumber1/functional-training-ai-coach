@@ -104,8 +104,7 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
   // Repeated runs can exist even when the weekly window holds no run at all.
   val repeated =
     summary.repeatedRuns
-      .sortedByDescending { it.latest.date }
-      .take(MAX_REPEATED_RUNS)
+      .sortedByDescending { it.latest.completedAt }
       .mapNotNull { run ->
         val place = placeLabelOf(run.placeId, summary.placeNames) ?: return@mapNotNull null
         RepeatedRunUi(
@@ -117,6 +116,8 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
           bestSec = run.best.timeSec,
         )
       }
+      // Drop unnamed places before the limit: they must not consume a visible card slot.
+      .take(MAX_REPEATED_RUNS)
   if (summary.running.all { it.runs.isEmpty() } && repeated.isEmpty()) return null
   return RunningProgressUi(
     distanceByWeek =

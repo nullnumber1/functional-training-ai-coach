@@ -16,6 +16,8 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import com.nullnumber1.aifit.features.history.shortDateFormatter
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -300,12 +302,17 @@ class ProgressScreenScreenshotTest {
     bestTime: String,
   ) {
     val running = requireNotNull(repeatedRunsProgress.running)
+    val dates = shortDateFormatter()
     val repeated =
       running.repeated
         .first()
         .copy(
           place = PlaceLabel.Named(place),
-          points = listOf(ChartPoint("Nov", 3_600f), ChartPoint("Dec", 3_725f)),
+          points =
+            listOf(
+              ChartPoint(dates.format(LocalDate.of(2026, 11, 2)), 3_600f),
+              ChartPoint(dates.format(LocalDate.of(2026, 12, 7)), 3_725f),
+            ),
           latestSec = 3_725,
           bestSec = 3_600,
         )

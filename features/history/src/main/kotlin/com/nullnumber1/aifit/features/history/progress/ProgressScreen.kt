@@ -288,8 +288,8 @@ private fun RepeatedRunCard(run: RepeatedRunUi) {
       valueLabel = timeLabel,
       modifier = Modifier.fillMaxWidth(),
     )
-    // FlowRow measures each labeled tile and stacks them when both cannot fit side by side, as
-    // StatTileFlowRow does; fixed weights would squeeze the captions at large font scales.
+    // FlowRow measures each tile at its natural width: two short tiles share a row, and only
+    // overflowing pairs wrap. A fixed weight would make both fill the row and always stack.
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -304,7 +304,7 @@ private fun RepeatedRunCard(run: RepeatedRunUi) {
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
           ) {
             Text(text = caption, style = MaterialTheme.typography.labelMedium)
-            StatTile(runTimePart(seconds), modifier = Modifier.fillMaxWidth(), inlineUnit = true)
+            StatTile(runTimePart(seconds), inlineUnit = true)
           }
         }
     }

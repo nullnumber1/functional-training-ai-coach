@@ -47,7 +47,7 @@ data class DosePart(
    * One spoken phrase for the whole chip, so TalkBack never splits a duration. [valuePattern] comes
    * from a string resource: a translation can put the unit before the number.
    */
-  fun spoken(valuePattern: String = DEFAULT_VALUE_PATTERN): String =
+  internal fun spoken(valuePattern: String = DEFAULT_VALUE_PATTERN): String =
     segments.joinToString(" ") { segment ->
       if (segment.unitFirst) formatValueWithUnit(valuePattern, segment.unit, segment.value)
       else formatValueWithUnit(valuePattern, segment.value, segment.unit)
