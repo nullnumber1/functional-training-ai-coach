@@ -148,6 +148,7 @@ private val VERSION_5_TEXT =
   - Use only catalog exercises, by exerciseId, that the listed equipment allows. If nothing in the catalog fits, set newExercise (name, pattern, equipment, description) and leave exerciseId null. Never set both.
   - Plan only with the equipment listed for this place and the carried items. Custom items from the pool are not equipment options for catalog exercises: when a session needs one, set newExercise, name the custom item in its name and description, and put the closest built-in equipment or bodyweight in its equipment field.
   - Balance load across the week using the places and the runs in the history: rotate where sessions happen and count runs as leg and conditioning load.
+  - Weather in the Place section is context for your judgement, not a fixed rule: decide for yourself how heat, wind, rain, UV and sunset change this session.
   - Loads are kilograms, RPE 1-10 or percent of 1RM. Times are seconds, distances metres.
   - Timer fields: amrap needs durationSec; emom needs intervalSec and rounds; for_time needs timeCapSec; intervals and tabata need workSec, restSec and rounds; sets and flow need none. Leave unused fields null. For EMOM use intervalSec 60 unless the history or check-in gives a reason; Tabata is workSec 20, restSec 10, rounds 8 unless there is a reason to change it.
   - estimatedMinutes must match the check-in time.

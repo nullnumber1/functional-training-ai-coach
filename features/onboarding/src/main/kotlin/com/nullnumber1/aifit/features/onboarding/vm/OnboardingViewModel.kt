@@ -10,13 +10,12 @@ import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
-import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.settings.normalizeAiBaseUrl
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
@@ -27,6 +26,7 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /** One-shot navigation out of the completed onboarding flow (F1). */
 enum class OnboardingNavigation {
@@ -57,7 +59,7 @@ enum class OnboardingNavigation {
 internal const val KEY_STEP = "step"
 internal const val KEY_SEED = "seed"
 internal const val KEY_FREQUENCY = "frequency"
-internal const val KEY_EQUIPMENT = "equipment"
+internal const val KEY_PLACES = "places"
 internal const val KEY_BASE_URL = "baseUrl"
 internal const val KEY_MODEL = "model"
 
@@ -88,7 +90,7 @@ data class OnboardingVmUiState(
 class OnboardingViewModel(
   private val defaultSeed: String,
   private val profile: ProfileRepository,
-  private val equipment: EquipmentRepository,
+  private val places: PlaceRepository,
   private val settings: SettingsRepository,
   private val checker: ConnectionChecker,
   private val clients: ChatClientProvider,
@@ -105,6 +107,8 @@ class OnboardingViewModel(
   private val mutableState = MutableStateFlow(OnboardingVmUiState())
   val state: StateFlow<OnboardingVmUiState> = mutableState.asStateFlow()
 
+  private val placeJson = Json { encodeDefaults = true }
+
   private val navigation = Channel<OnboardingNavigation>(Channel.BUFFERED)
   val events: Flow<OnboardingNavigation> = navigation.receiveAsFlow()
 
@@ -113,6 +117,8 @@ class OnboardingViewModel(
 
   private var checkJob: Job? = null
   private var saving = false
+  /** Places as they were read from storage; Finish writes only the drafts that differ. */
+  private var originalPlaces: List<Place> = emptyList()
   private val dictationOwner = dictation?.let(::DictationOwner)
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
@@ -126,9 +132,9 @@ class OnboardingViewModel(
   }
 
   private suspend fun load() {
-    val (stored, ai, inventory) =
+    val (stored, ai, storedPlaces) =
       try {
-        Triple(profile.get(), settings.ai.first(), equipment.current())
+        Triple(profile.get(), settings.ai.first(), places.observeAll().first())
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
@@ -136,11 +142,15 @@ class OnboardingViewModel(
           OnboardingVmUiState(loading = false, loadError = true, form = defaultForm())
         return
       }
+    originalPlaces = storedPlaces
     val defaults =
       OnboardingUiState(
         seed = stored?.seed ?: defaultSeed,
         frequency = stored?.frequencyPerWeek,
-        equipment = inventory,
+        // A fresh install has a seeded gym the user never chose: hide it and delete it on Finish,
+        // so the store holds exactly the places added in the step. A returning profile keeps its
+        // places, including custom items, renames and locations (F17).
+        places = if (stored == null) emptyList() else storedPlaces.map { it.toDraft() },
         baseUrl = ai.baseUrl,
         model = ai.model,
       )
@@ -153,10 +163,19 @@ class OnboardingViewModel(
     updateDictationButton()
   }
 
-  private fun defaultForm() =
-    OnboardingUiState(
-      seed = defaultSeed,
-      equipment = Equipment.entries.associateWith { EquipmentStatus.Unverified },
+  private fun defaultForm() = OnboardingUiState(seed = defaultSeed)
+
+  private fun Place.toDraft() =
+    PlaceDraft(
+      id = id,
+      name = name,
+      type = type,
+      weatherMatters = weatherMatters,
+      inventory = inventory,
+      location = location,
+      // Stored values are user data: a later type change must not reset them.
+      inventoryEdited = true,
+      weatherTouched = true,
     )
 
   /**
@@ -165,13 +184,15 @@ class OnboardingViewModel(
    * its default after process death.
    */
   private fun restoredForm(defaults: OnboardingUiState): OnboardingUiState {
-    val equipment = defaults.equipment.toMutableMap()
-    savedState.get<List<String>>(KEY_EQUIPMENT).orEmpty().forEach { entry ->
-      val parts = entry.split('|')
-      val item = Equipment.entries.firstOrNull { it.name == parts.getOrNull(0) }
-      val status = EquipmentStatus.entries.firstOrNull { it.name == parts.getOrNull(1) }
-      if (item != null && status != null) equipment[item] = status
-    }
+    // One JSON value per place: a truncated entry is dropped without losing the other drafts.
+    val savedPlaces =
+      savedState.get<ArrayList<String>>(KEY_PLACES)?.mapNotNull { encoded ->
+        try {
+          placeJson.decodeFromString<PlaceDraft>(encoded)
+        } catch (_: SerializationException) {
+          null
+        }
+      }
     val savedBaseUrl = savedState.get<String>(KEY_BASE_URL)?.limitFreeText()
     return defaults.copy(
       step =
@@ -184,7 +205,7 @@ class OnboardingViewModel(
       frequency =
         if (savedState.contains(KEY_FREQUENCY)) savedState.get<Int>(KEY_FREQUENCY)
         else defaults.frequency,
-      equipment = equipment,
+      places = savedPlaces ?: defaults.places,
       baseUrl = savedBaseUrl ?: defaults.baseUrl.limitFreeText(),
       // The field reason is derived, not saved: recompute it so a restored bad URL stays marked.
       baseUrlError =
@@ -200,7 +221,7 @@ class OnboardingViewModel(
     savedState[KEY_STEP] = form.step.name
     savedState[KEY_SEED] = form.seed.limitFreeText()
     savedState[KEY_FREQUENCY] = form.frequency
-    savedState[KEY_EQUIPMENT] = ArrayList(form.equipment.map { "${it.key.name}|${it.value.name}" })
+    savedState[KEY_PLACES] = ArrayList(form.places.map { placeJson.encodeToString(it) })
     savedState[KEY_BASE_URL] = form.baseUrl.limitFreeText()
     savedState[KEY_MODEL] = form.model.limitFreeText()
   }
@@ -233,6 +254,12 @@ class OnboardingViewModel(
           seed = form.seed.limitFreeText(),
           baseUrl = form.baseUrl.limitFreeText(),
           model = form.model.limitFreeText(),
+          places =
+            if (event is OnboardingEvent.PlaceName) {
+              form.places.map { it.copy(name = it.name.limitFreeText()) }
+            } else {
+              form.places
+            },
         )
       // The reducer derives the URL reason from the untrimmed event, so recompute it after a cap.
       val limited =
@@ -290,11 +317,11 @@ class OnboardingViewModel(
     val current = mutableState.value
     if (current.loading || saving) return
     val form = current.form
-    // Validate before any write: a bad endpoint must not leave a saved profile and inventory.
+    // Validate before any write: a bad endpoint must not leave a saved profile and places.
     // The Coach field carries the reason, so a storage failure stays the only generic saveError.
     val savesEndpoint = form.baseUrl.isNotBlank() && form.model.isNotBlank()
     val urlError = if (savesEndpoint) validateBaseUrlUi(form.baseUrl) else null
-    if (form.seed.isBlank() || form.frequency == null || urlError != null) {
+    if (!hasRequiredForm(form) || !hasRequiredPlaces(form) || urlError != null) {
       if (urlError != null) {
         mutableState.update { it.copy(form = it.form.copy(baseUrlError = urlError)) }
       }
@@ -302,30 +329,49 @@ class OnboardingViewModel(
     }
     saving = true
     mutableState.update { it.copy(form = it.form.copy(saving = true), saveError = false) }
-    viewModelScope.launch {
-      try {
-        profile.save(Profile(form.seed.trim(), checkNotNull(form.frequency)))
-        // Bodyweight is implied (DefaultInventory); the repository rejects it.
-        equipment.replaceAll(form.equipment - Equipment.Bodyweight)
-        if (form.baseUrl.isNotBlank() && form.model.isNotBlank()) {
-          settings.setAiEndpoint(normalizeAiBaseUrl(form.baseUrl), form.model.trim())
-        }
-        if (form.apiKey.isNotBlank()) {
-          settings.setApiKey(form.apiKey.trim())
-        }
-        settings.setOnboardingCompleted()
-        navigation.send(OnboardingNavigation.Done)
-        saving = false
-        mutableState.update { it.copy(form = it.form.copy(saving = false)) }
-      } catch (cancellation: CancellationException) {
-        saving = false
-        mutableState.update { it.copy(form = it.form.copy(saving = false)) }
-        throw cancellation
-      } catch (_: Exception) {
-        saving = false
-        mutableState.update { it.copy(form = it.form.copy(saving = false), saveError = true) }
+    viewModelScope.launch { persistOnFinish(form) }
+  }
+
+  private fun hasRequiredForm(form: OnboardingUiState): Boolean =
+    form.seed.isNotBlank() && form.frequency != null
+
+  private fun hasRequiredPlaces(form: OnboardingUiState): Boolean =
+    form.places.isNotEmpty() && form.places.all { it.name.isNotBlank() }
+
+  private suspend fun persistOnFinish(form: OnboardingUiState) {
+    try {
+      profile.save(Profile(form.seed.trim(), checkNotNull(form.frequency)))
+      savePlaces(form.places)
+      if (form.baseUrl.isNotBlank() && form.model.isNotBlank()) {
+        settings.setAiEndpoint(normalizeAiBaseUrl(form.baseUrl), form.model.trim())
       }
+      if (form.apiKey.isNotBlank()) {
+        settings.setApiKey(form.apiKey.trim())
+      }
+      settings.setOnboardingCompleted()
+      navigation.send(OnboardingNavigation.Done)
+      saving = false
+      mutableState.update { it.copy(form = it.form.copy(saving = false)) }
+    } catch (cancellation: CancellationException) {
+      saving = false
+      mutableState.update { it.copy(form = it.form.copy(saving = false)) }
+      throw cancellation
+    } catch (_: Exception) {
+      saving = false
+      mutableState.update { it.copy(form = it.form.copy(saving = false), saveError = true) }
     }
+  }
+
+  /** Writes changed drafts first, then removes places the user deleted; the last place stays. */
+  private suspend fun savePlaces(drafts: List<PlaceDraft>) {
+    val stored = originalPlaces.associateBy { it.id }
+    drafts.forEach { draft ->
+      val existing = stored[draft.id]
+      val place = draft.asPlace(existing)
+      if (existing == null || place != existing) places.upsert(place)
+    }
+    val kept = drafts.map { it.id }.toSet()
+    originalPlaces.filterNot { it.id in kept }.forEach { places.delete(it.id) }
   }
 
   /** Starts dictation on the first tap and stops it on the second; busy states ignore taps. */

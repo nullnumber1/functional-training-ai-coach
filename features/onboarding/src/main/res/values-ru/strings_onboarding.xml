@@ -15,11 +15,9 @@
     <item quantity="other">Около %1$d раз</item>
   </plurals>
 
-  <string name="onboarding_equipment_title">Оборудование в зале</string>
-  <!-- Onboarding-only availability labels; short wording keeps the chips on one line. -->
-  <string name="onboarding_equipment_status_available">Есть</string>
-  <string name="onboarding_equipment_status_missing">Нет</string>
-  <string name="onboarding_equipment_status_unverified">Не знаю</string>
+  <string name="onboarding_places_empty">Для продолжения нужно хотя бы одно место</string>
+  <string name="onboarding_place_add">Добавить место</string>
+  <string name="onboarding_picker_title">Оборудование</string>
 
   <string name="onboarding_coach_base_url">Базовый адрес</string>
   <string name="onboarding_coach_base_url_error_empty">Ввести базовый адрес</string>

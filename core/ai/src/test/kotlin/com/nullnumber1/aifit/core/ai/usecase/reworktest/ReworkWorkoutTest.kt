@@ -43,6 +43,8 @@ import com.nullnumber1.aifit.core.ai.usecase.profile
 import com.nullnumber1.aifit.core.ai.usecase.sseChatClient
 import com.nullnumber1.aifit.core.ai.usecase.success
 import com.nullnumber1.aifit.core.ai.usecase.zone
+import com.nullnumber1.aifit.core.ai.weather.FakeWeather
+import com.nullnumber1.aifit.core.ai.weather.sampleForecast
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
@@ -53,6 +55,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.Place
@@ -156,6 +159,7 @@ private class Env(
   places: FakePlaces = FakePlaces(listOf(placeWith(statuses))),
   /** What the repository returns once the model has been asked: a fact recorded meanwhile. */
   raced: WorkoutRecord? = record,
+  weather: FakeWeather = FakeWeather(),
 ) {
   val client = QueuedChatClient(answers)
   val edits = mutableListOf<Pair<String, Edit>>()
@@ -175,6 +179,7 @@ private class Env(
       workouts,
       FakeJournal(null),
       ChatClientProvider { client },
+      weather,
       fixedClock,
       zone,
     )
@@ -700,6 +705,7 @@ class ReworkWorkoutTest {
         FakeWorkouts(listOf(stored()), mutableListOf(), edits),
         FakeJournal(null),
         ChatClientProvider { streamClient },
+        FakeWeather(),
         fixedClock,
         zone,
       )
@@ -761,5 +767,33 @@ class ReworkWorkoutTest {
     val messages = ReworkMessages.build(reworkContext, stored(), emptySet(), "feedback", TODAY)
     assertEquals(5, PromptVersion.CURRENT)
     assertEquals(SystemPrompts.generation(5), messages.first().content)
+  }
+
+  @Test
+  fun `rework fetches weather for the record place`() = runTest {
+    val park =
+      placeWith(inventory)
+        .copy(
+          id = "park",
+          name = "Riverside",
+          type = PlaceType.Outdoors,
+          location = GeoPoint(52.52001, 13.40499),
+          weatherMatters = true,
+        )
+    val record = stored(recordCheckin = null).copy(placeId = "park")
+    val weather = FakeWeather(sampleForecast())
+    val env =
+      Env(
+        record = record,
+        places = FakePlaces(listOf(park)),
+        weather = weather,
+        answers = listOf(answer(planJson(samplePlan("Reworked")))),
+      )
+
+    assertEquals(ReworkOutcome.Reworked, env.reworker.rework(ID, "make it lighter"))
+    assertEquals(1, weather.calls)
+    assertEquals(GeoPoint(52.52001, 13.40499), weather.lastPoint)
+    val line = env.userMessage().lines().last { "Weather" in it }
+    assert(line.startsWith("Weather at 10:00: 28 °C")) { line }
   }
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="place_editor_name">Название места</string>
+  <string name="place_editor_name_required">Нужно название места</string>
+  <string name="place_editor_type_gym">Зал</string>
+  <string name="place_editor_type_home">Дом</string>
+  <string name="place_editor_type_outdoors">Улица</string>
+  <string name="place_editor_type_outdoor_park">Парк</string>
+  <string name="place_editor_weather">Учитывать погоду</string>
+  <string name="place_editor_inventory">Оборудование места</string>
+  <string name="place_editor_add_equipment">Добавить оборудование</string>
+  <string name="place_editor_remove_item">Удалить %1$s</string>
+  <string name="place_editor_delete">Удалить место</string>
+  <string name="place_editor_delete_last">Нужно хотя бы одно место</string>
+  <string name="place_editor_save">Сохранить</string>
+
+  <string name="place_editor_search">Поиск оборудования</string>
+  <string name="place_editor_add_custom">Добавить %1$s как пользовательский элемент</string>
+  <string name="place_editor_added">Добавлено</string>
+  <string name="place_editor_done">Готово</string>
+</resources>

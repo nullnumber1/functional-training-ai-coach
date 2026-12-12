@@ -22,9 +22,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -59,9 +60,9 @@ class OnboardingScreenshotTest {
 
   @Test fun frequencyDark() = captureStep(OnboardingStep.Frequency, ThemeMode.Dark)
 
-  @Test fun equipmentLight() = captureStep(OnboardingStep.Equipment, ThemeMode.Light)
+  @Test fun placesLight() = captureStep(OnboardingStep.Places, ThemeMode.Light)
 
-  @Test fun equipmentDark() = captureStep(OnboardingStep.Equipment, ThemeMode.Dark)
+  @Test fun placesDark() = captureStep(OnboardingStep.Places, ThemeMode.Dark)
 
   @Test
   fun frequencyPureBlack() =
@@ -70,9 +71,9 @@ class OnboardingScreenshotTest {
     }
 
   @Test
-  fun equipmentPureBlack() =
-    capture("onboarding_equipment_pure_black", pureBlack()) {
-      OnboardingContent(state(OnboardingStep.Equipment), {}, {}, {})
+  fun placesPureBlack() =
+    capture("onboarding_places_pure_black", pureBlack()) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
     }
 
   @Test fun coachLight() = captureStep(OnboardingStep.Coach, ThemeMode.Light)
@@ -193,30 +194,30 @@ class OnboardingScreenshotTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun equipmentRussian() =
-    capture("onboarding_equipment_ru_font_1_light", ThemeMode.Light) {
-      OnboardingContent(state(OnboardingStep.Equipment), {}, {}, {})
+  fun placesRussian() =
+    capture("onboarding_places_ru_font_1_light", ThemeMode.Light) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
     }
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun equipmentRussianDark() =
-    capture("onboarding_equipment_ru_font_1_dark", ThemeMode.Dark) {
-      OnboardingContent(state(OnboardingStep.Equipment), {}, {}, {})
+  fun placesRussianDark() =
+    capture("onboarding_places_ru_font_1_dark", ThemeMode.Dark) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
     }
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun equipmentRussianLargeFont() =
-    capture("onboarding_equipment_ru_font_2_light", ThemeMode.Light) {
-      OnboardingContent(state(OnboardingStep.Equipment), {}, {}, {})
+  fun placesRussianLargeFont() =
+    capture("onboarding_places_ru_font_2_light", ThemeMode.Light) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
     }
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun equipmentRussianLargeFontDark() =
-    capture("onboarding_equipment_ru_font_2_dark", ThemeMode.Dark) {
-      OnboardingContent(state(OnboardingStep.Equipment), {}, {}, {})
+  fun placesRussianLargeFontDark() =
+    capture("onboarding_places_ru_font_2_dark", ThemeMode.Dark) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
     }
 
   @Test
@@ -240,28 +241,21 @@ class OnboardingScreenshotTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun equipmentRussianBoundsAtLargeFont() {
+  fun placesLargeFontTextsFitTheScreen() {
     compose.setContent {
-      AppTheme { Surface { OnboardingContent(state(OnboardingStep.Equipment), {}, {}, {}) } }
+      AppTheme { Surface { OnboardingContent(state(OnboardingStep.Places), {}, {}, {}) } }
     }
-    buildList {
-      add(label(R.string.onboarding_equipment_title))
-      Equipment.entries.filter { it != Equipment.Bodyweight }.forEach { add(label(it.labelRes())) }
-    }
-      .forEach { assertWithinContainerAndScreen(it, scrollIntoView = true) }
-    EquipmentStatus.entries.forEach {
-      assertWithinContainerAndScreen(
-        onboardingStatusLabel(it),
-        scrollIntoView = true,
-        singleLine = true,
-      )
-    }
+    // The type choice and the name field are above the fold even at double font scale; the footer
+    // is pinned. Longer lists are covered by the recorded goldens below.
     listOf(
-        stepCount(OnboardingStep.Equipment),
+        label(com.nullnumber1.aifit.core.ui.R.string.place_editor_name),
+        label(com.nullnumber1.aifit.core.ui.R.string.place_editor_type_gym),
+        label(com.nullnumber1.aifit.core.ui.R.string.place_editor_type_home),
+        stepCount(OnboardingStep.Places),
         label(R.string.onboarding_back),
         label(R.string.onboarding_next),
       )
-      .forEach { assertWithinContainerAndScreen(it, singleLine = true) }
+      .forEach { assertWithinScreen(it) }
   }
 
   @Test
@@ -342,22 +336,13 @@ class OnboardingScreenshotTest {
     )
   }
 
-  private fun onboardingStatusLabel(status: EquipmentStatus): String =
-    label(
-      when (status) {
-        EquipmentStatus.Available -> R.string.onboarding_equipment_status_available
-        EquipmentStatus.Missing -> R.string.onboarding_equipment_status_missing
-        EquipmentStatus.Unverified -> R.string.onboarding_equipment_status_unverified
-      },
-    )
-
   private fun stepCount(step: OnboardingStep): String =
     ApplicationProvider.getApplicationContext<Context>()
       .getString(R.string.onboarding_step_count, step.ordinal + 1, OnboardingStep.entries.size)
 
   /**
-   * Checks every node with [text], scrolling rows inside the scrollable Equipment step into view.
-   * Both axes are compared with the node's own container and the screen; a top-clipped node fails.
+   * Checks every node with [text], scrolling rows inside the scrollable Places step into view. Both
+   * axes are compared with the node's own container and the screen; a top-clipped node fails.
    */
   private fun assertWithinContainerAndScreen(
     text: String,
@@ -438,7 +423,17 @@ class OnboardingScreenshotTest {
       step = step,
       seed = label(R.string.onboarding_seed_default),
       frequency = 2,
-      equipment = Equipment.entries.associateWith { EquipmentStatus.Unverified },
+      places =
+        listOf(
+          com.nullnumber1.aifit.core.ui.place.PlaceDraft(
+            id = "home",
+            name = "Home",
+            type = PlaceType.Home,
+            weatherMatters = false,
+            inventory =
+              mapOf(EquipmentRef.BuiltIn(Equipment.Kettlebell) to EquipmentStatus.Unverified),
+          ),
+        ),
       baseUrl = if (configured) "https://provider.invalid/v1" else "",
       model = if (configured) "model-1" else "",
       apiKey = if (configured) "synthetic-key" else "",
