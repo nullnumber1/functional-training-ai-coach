@@ -11,6 +11,8 @@ import com.nullnumber1.aifit.core.ai.usecase.ReworkWorkout
 import com.nullnumber1.aifit.core.ai.usecase.UpdateCoachJournal
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
+import com.nullnumber1.aifit.core.ai.weather.KtorWeatherClient
+import com.nullnumber1.aifit.core.ai.weather.WeatherClient
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
@@ -45,6 +47,10 @@ object AiBindings {
   }
 
   @Provides
+  @SingleIn(AppScope::class)
+  fun weatherClient(): WeatherClient = KtorWeatherClient(OkHttp.create())
+
+  @Provides
   fun workoutGenerator(
     settings: SettingsRepository,
     profile: ProfileRepository,
@@ -54,6 +60,7 @@ object AiBindings {
     workouts: WorkoutRepository,
     journal: CoachJournalRepository,
     clients: ChatClientProvider,
+    weather: WeatherClient,
     clock: Clock,
     zone: ZoneId,
     checkinSource: CheckinOptionsSource,
@@ -67,6 +74,7 @@ object AiBindings {
       workouts,
       journal,
       clients,
+      weather,
       clock,
       zone,
       checkinSource,
@@ -82,6 +90,7 @@ object AiBindings {
     workouts: WorkoutRepository,
     journal: CoachJournalRepository,
     clients: ChatClientProvider,
+    weather: WeatherClient,
     clock: Clock,
     zone: ZoneId,
   ): WorkoutReworker =
@@ -94,6 +103,7 @@ object AiBindings {
       workouts,
       journal,
       clients,
+      weather,
       clock,
       zone,
     )

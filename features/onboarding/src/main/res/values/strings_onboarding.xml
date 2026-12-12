@@ -13,11 +13,10 @@
     <item quantity="other">%1$d per week</item>
   </plurals>
 
-  <string name="onboarding_equipment_title">Gym equipment</string>
-  <!-- Onboarding-only availability labels; short ru wording fits the chips at large fonts. -->
-  <string name="onboarding_equipment_status_available">Available</string>
-  <string name="onboarding_equipment_status_missing">Missing</string>
-  <string name="onboarding_equipment_status_unverified">Not checked</string>
+  <!-- F1/F17: places replace the single gym inventory in onboarding. -->
+  <string name="onboarding_places_empty">At least one place is required to continue</string>
+  <string name="onboarding_place_add">Add place</string>
+  <string name="onboarding_picker_title">Equipment</string>
 
   <string name="onboarding_coach_base_url">Base URL</string>
   <string name="onboarding_coach_base_url_error_empty">Enter a base URL</string>

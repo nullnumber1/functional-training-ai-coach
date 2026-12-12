@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +51,8 @@ fun GenerationProgress(
     Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
       // A weighted caption cannot squeeze the dots to zero width at fontScale = 2f (#453).
       Text(
-        modifier = Modifier.alignByBaseline().weight(1f, fill = false),
+        // LastBaseline follows a wrapped caption down to its final line (audit of 11 December).
+        modifier = Modifier.alignBy(LastBaseline).weight(1f, fill = false),
         text = stringResource(caption),
         style = MaterialTheme.typography.bodyLarge,
         color = captionColor,
@@ -61,7 +63,10 @@ fun GenerationProgress(
     val detail = detailCount(progress)
     // No empty column in the idle state: existing golden screenshots keep their spacing.
     if (detail != null || elapsedSeconds != null) {
-      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+      ) {
         if (detail != null) {
           Text(
             modifier = Modifier.semantics { testTag = GenerationTags.DETAIL },

@@ -212,6 +212,8 @@ class TodayViewModel(
     val place = draft?.places?.firstOrNull { it.id == draft.selectedId } ?: return
     if (draft.starting || startingRun) return
     startingRun = true
+    // A retry is a new attempt: the previous failure must not stay on screen while it runs.
+    runPlaces.update { current -> current?.copy(saveFailed = false) }
     viewModelScope.launch {
       try {
         val id = workouts.createRunSession(runSessionPlan(place), place.id, clock.now())

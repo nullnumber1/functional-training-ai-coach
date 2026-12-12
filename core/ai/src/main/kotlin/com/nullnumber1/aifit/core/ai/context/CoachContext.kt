@@ -38,6 +38,8 @@ data class CoachContextInput(
   val tokenBudget: Int,
   /** Exercise ids seen in the owner's history; kept first when the catalog must be trimmed. */
   val usedExerciseIds: Set<String> = emptySet(),
+  /** Rendered Weather line, or null when this place has no weather to report. */
+  val weatherLine: String? = null,
 )
 
 /** One titled block of the prompt. */

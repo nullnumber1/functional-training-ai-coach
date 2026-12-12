@@ -1,7 +1,8 @@
 package com.nullnumber1.aifit.features.onboarding
 
-import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.features.onboarding.OnboardingReducer.reduce
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +21,7 @@ class OnboardingReducerTest {
     assertEquals(OnboardingStep.About, state.step)
     assertEquals("", state.seed)
     assertEquals(null, state.frequency)
-    assertEquals(emptyMap<Equipment, EquipmentStatus>(), state.equipment)
+    assertTrue(state.places.isEmpty())
     assertEquals(ConnectionCheckUi.Idle, state.connection)
     assertFalse(state.keyVisible)
     assertFalse(state.canContinue)
@@ -41,19 +42,26 @@ class OnboardingReducerTest {
   }
 
   @Test
-  fun `equipment status is stored per item and can be changed`() {
-    val initial = onStep(OnboardingStep.Equipment)
-    val selected =
-      reduce(initial, OnboardingEvent.EquipmentStatus(Equipment.Barbell, EquipmentStatus.Available))
+  fun `places gate Continue and edits stay inside one place`() {
+    val initial = onStep(OnboardingStep.Places)
+    assertFalse(initial.canContinue)
+    val added = reduce(initial, OnboardingEvent.AddPlace)
+    val id = added.places.single().id
+    val named = reduce(added, OnboardingEvent.PlaceName(id, "Apartment"))
+    val home = reduce(named, OnboardingEvent.PlaceTypeChanged(id, PlaceType.Home))
+    val kettlebell = EquipmentRef.BuiltIn(com.nullnumber1.aifit.core.model.Equipment.Kettlebell)
+    val withItem = reduce(home, OnboardingEvent.PlaceEquipmentAdded(id, kettlebell))
     val changed =
-      reduce(selected, OnboardingEvent.EquipmentStatus(Equipment.Barbell, EquipmentStatus.Missing))
-    val added =
-      reduce(changed, OnboardingEvent.EquipmentStatus(Equipment.Rings, EquipmentStatus.Unverified))
+      reduce(
+        withItem,
+        OnboardingEvent.PlaceEquipmentStatus(id, kettlebell, EquipmentStatus.Available),
+      )
 
-    assertEquals(EquipmentStatus.Available, selected.equipment[Equipment.Barbell])
-    assertEquals(EquipmentStatus.Missing, changed.equipment[Equipment.Barbell])
-    assertEquals(EquipmentStatus.Unverified, added.equipment[Equipment.Rings])
-    assertTrue(added.canContinue)
+    assertTrue(named.canContinue)
+    assertEquals(PlaceType.Home, withItem.places.single().type)
+    assertEquals(EquipmentStatus.Unverified, withItem.places.single().inventory[kettlebell])
+    assertEquals(EquipmentStatus.Available, changed.places.single().inventory[kettlebell])
+    assertFalse(added.places.single().name.isNotBlank())
   }
 
   @Test
@@ -118,11 +126,13 @@ class OnboardingReducerTest {
   fun `Next advances one step at a time and stops at the end`() {
     val about = onStep(OnboardingStep.About)
     val frequency = reduce(about, OnboardingEvent.Next)
-    val equipment = reduce(frequency, OnboardingEvent.Next)
-    val coach = reduce(equipment, OnboardingEvent.Next)
+    val places = reduce(frequency, OnboardingEvent.Next)
+    val added = reduce(places, OnboardingEvent.AddPlace)
+    val named = reduce(added, OnboardingEvent.PlaceName(added.places.single().id, "Home"))
+    val coach = reduce(named, OnboardingEvent.Next)
 
     assertEquals(OnboardingStep.Frequency, frequency.step)
-    assertEquals(OnboardingStep.Equipment, equipment.step)
+    assertEquals(OnboardingStep.Places, places.step)
     assertEquals(OnboardingStep.Coach, coach.step)
     val blank = OnboardingUiState()
     assertSame(coach, reduce(coach, OnboardingEvent.Next))
@@ -132,34 +142,29 @@ class OnboardingReducerTest {
   @Test
   fun `Back returns step by step and stops at the start`() {
     val coach = onStep(OnboardingStep.Coach)
-    val equipment = reduce(coach, OnboardingEvent.Back)
-    val frequency = reduce(equipment, OnboardingEvent.Back)
+    val places = reduce(coach, OnboardingEvent.Back)
+    val frequency = reduce(places, OnboardingEvent.Back)
     val about = reduce(frequency, OnboardingEvent.Back)
 
-    assertEquals(OnboardingStep.Equipment, equipment.step)
+    assertEquals(OnboardingStep.Places, places.step)
     assertEquals(OnboardingStep.Frequency, frequency.step)
     assertEquals(OnboardingStep.About, about.step)
     assertSame(about, reduce(about, OnboardingEvent.Back))
   }
 
   @Test
-  fun `Continue is always available on Equipment and Coach`() {
-    assertTrue(onStep(OnboardingStep.Equipment).canContinue)
+  fun `Continue is always available on Coach but gated on Places`() {
+    assertFalse(onStep(OnboardingStep.Places).canContinue)
     assertTrue(onStep(OnboardingStep.Coach).canContinue)
   }
 
   @Test
   fun `reduce never mutates the incoming state`() {
-    val state =
-      OnboardingUiState(
-        seed = "seed",
-        equipment = mapOf(Equipment.Barbell to EquipmentStatus.Unverified),
-      )
-    val next =
-      reduce(state, OnboardingEvent.EquipmentStatus(Equipment.Barbell, EquipmentStatus.Available))
+    val state = onStep(OnboardingStep.Places)
+    val next = reduce(state, OnboardingEvent.AddPlace)
 
     assertNotSame(state, next)
-    assertEquals(EquipmentStatus.Unverified, state.equipment[Equipment.Barbell])
+    assertTrue(state.places.isEmpty())
   }
 
   private fun onStep(step: OnboardingStep) =

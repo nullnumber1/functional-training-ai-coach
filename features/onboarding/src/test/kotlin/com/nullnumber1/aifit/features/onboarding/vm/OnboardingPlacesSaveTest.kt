@@ -1,0 +1,195 @@
+package com.nullnumber1.aifit.features.onboarding.vm
+
+import app.cash.turbine.test
+import com.nullnumber1.aifit.core.data.profile.Profile
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.startingInventory
+import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+
+/** F17: onboarding edits the real stored places, without duplicating or overwriting them. */
+class OnboardingPlacesSaveTest {
+
+  private val dispatcher = StandardTestDispatcher()
+
+  private fun run(block: suspend kotlinx.coroutines.test.TestScope.() -> Unit) =
+    runTest(dispatcher) {
+      Dispatchers.setMain(dispatcher)
+      try {
+        block()
+      } finally {
+        Dispatchers.resetMain()
+      }
+    }
+
+  @Test
+  fun `stored profile shows the gym as is and finish does not rewrite it`() = run {
+    val seeded = Place(DEFAULT_PLACE_ID, "Gym", PlaceType.Gym, startingInventory(PlaceType.Gym))
+    val places = PreviewPlaces(initial = listOf(seeded))
+    val viewModel = createViewModel(PreviewDeps(Profile("synthetic seed", 2)), places)
+    advanceUntilIdle()
+
+    assertEquals(seeded, viewModel.state.value.form.places.single().asPlace())
+
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertEquals(0, places.upserts)
+    assertEquals(0, places.deletes)
+    assertEquals(listOf(seeded), places.stored.value)
+  }
+
+  @Test
+  fun `stored gym keeps its custom item and renamed place on finish`() = run {
+    val custom = EquipmentRef.Custom("outdoor-leg-press")
+    val stored =
+      Place(
+        id = DEFAULT_PLACE_ID,
+        name = "My gym",
+        type = PlaceType.Gym,
+        inventory = startingInventory(PlaceType.Gym) + (custom to EquipmentStatus.Available),
+      )
+    val places = PreviewPlaces(initial = listOf(stored))
+    val viewModel = createViewModel(PreviewDeps(Profile("synthetic seed", 2)), places)
+    advanceUntilIdle()
+
+    val draft = viewModel.state.value.form.places.single()
+    assertEquals("My gym", draft.name)
+    assertEquals(EquipmentStatus.Available, draft.inventory[custom])
+
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertEquals(0, places.upserts)
+    assertEquals("My gym", places.stored.value.single().name)
+    assertEquals(EquipmentStatus.Available, places.stored.value.single().inventory[custom])
+  }
+
+  @Test
+  fun `removed stored place is deleted and a new home place is persisted`() = run {
+    val stored = Place(DEFAULT_PLACE_ID, "Gym", PlaceType.Gym, startingInventory(PlaceType.Gym))
+    val places = PreviewPlaces(initial = listOf(stored))
+    val deps = PreviewDeps(Profile("synthetic seed", 2))
+    val viewModel = createViewModel(deps, places)
+    advanceUntilIdle()
+
+    viewModel.onEvent(OnboardingEvent.RemovePlace(stored.id))
+    viewModel.onEvent(OnboardingEvent.AddPlace)
+    val id = viewModel.state.value.form.places.single().id
+    viewModel.onEvent(OnboardingEvent.PlaceName(id, "Home gym"))
+    viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(id, PlaceType.Home))
+    viewModel.onEvent(
+      OnboardingEvent.PlaceEquipmentAdded(id, EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+    )
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertEquals(1, places.deletes)
+    val saved = places.stored.value.single()
+    assertEquals("Home gym", saved.name)
+    assertEquals(PlaceType.Home, saved.type)
+    assertEquals(
+      EquipmentStatus.Unverified,
+      saved.inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
+    )
+    assertTrue(deps.completed)
+    viewModel.events.test {
+      assertEquals(OnboardingNavigation.Done, awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun `fresh install hides the seeded gym and removes it when a home place is added`() = run {
+    val seeded = Place(DEFAULT_PLACE_ID, "Gym", PlaceType.Gym, startingInventory(PlaceType.Gym))
+    val places = PreviewPlaces(initial = listOf(seeded))
+    val viewModel = createViewModel(PreviewDeps(), places)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.state.value.form.places.isEmpty())
+
+    viewModel.onEvent(OnboardingEvent.Frequency(2))
+    viewModel.onEvent(OnboardingEvent.AddPlace)
+    val id = viewModel.state.value.form.places.single().id
+    viewModel.onEvent(OnboardingEvent.PlaceName(id, "Apartment"))
+    viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(id, PlaceType.Home))
+    viewModel.onEvent(
+      OnboardingEvent.PlaceEquipmentAdded(id, EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+    )
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertEquals(1, places.deletes)
+    val saved = places.stored.value.single()
+    assertEquals("Apartment", saved.name)
+    assertEquals(PlaceType.Home, saved.type)
+    assertEquals(
+      EquipmentStatus.Unverified,
+      saved.inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
+    )
+  }
+
+  @Test
+  fun `new gym starts from F2 items and a type change keeps the user edits`() = run {
+    val viewModel = createViewModel(PreviewDeps(), PreviewPlaces())
+    advanceUntilIdle()
+
+    viewModel.onEvent(OnboardingEvent.AddPlace)
+    val gym = viewModel.state.value.form.places.single()
+    assertEquals(
+      EquipmentStatus.Available,
+      gym.inventory[EquipmentRef.BuiltIn(Equipment.Barbell)],
+    )
+    assertEquals(
+      EquipmentStatus.Unverified,
+      gym.inventory[EquipmentRef.BuiltIn(Equipment.Rings)],
+    )
+    assertNull(gym.inventory[EquipmentRef.BuiltIn(Equipment.RunningRoute)])
+
+    viewModel.onEvent(OnboardingEvent.PlaceName(gym.id, "Apartment"))
+    viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(gym.id, PlaceType.Outdoors))
+    val outdoors = viewModel.state.value.form.places.single()
+    assertEquals(true, outdoors.weatherMatters)
+    assertEquals(emptyMap(), outdoors.inventory)
+
+    viewModel.onEvent(OnboardingEvent.PlaceWeatherChanged(gym.id, false))
+    viewModel.onEvent(
+      OnboardingEvent.PlaceEquipmentAdded(gym.id, EquipmentRef.BuiltIn(Equipment.Kettlebell)),
+    )
+    viewModel.onEvent(OnboardingEvent.PlaceTypeChanged(gym.id, PlaceType.Gym))
+    val edited = viewModel.state.value.form.places.single()
+    assertEquals(false, edited.weatherMatters)
+    assertEquals(
+      EquipmentStatus.Unverified,
+      edited.inventory[EquipmentRef.BuiltIn(Equipment.Kettlebell)],
+    )
+  }
+
+  private fun createViewModel(deps: PreviewDeps, places: PreviewPlaces) =
+    OnboardingViewModel(
+      defaultSeed = "synthetic default seed",
+      profile = deps,
+      places = places,
+      settings = deps,
+      checker = PreviewAi(),
+      clients = PreviewAi(),
+      clock = Clock.System,
+      zone = ZoneId.of("UTC"),
+    )
+}

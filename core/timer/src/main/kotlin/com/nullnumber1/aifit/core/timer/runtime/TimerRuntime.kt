@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.timer.TimerState
 import com.nullnumber1.aifit.core.timer.active.ActiveTimer
 import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
 import java.util.logging.Logger
+import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -41,6 +42,7 @@ class TimerRuntime(
   private val sink: SignalSink,
   private val scope: CoroutineScope,
   private val tickMillis: Long = 100,
+  private val clock: Clock = Clock.System,
 ) : WorkoutTimerController {
   private val _status = MutableStateFlow<TimerStatus?>(null)
   override val status: StateFlow<TimerStatus?> = _status.asStateFlow()
@@ -159,6 +161,9 @@ class TimerRuntime(
         restOnly = running.restOnly,
         state = state,
         paused = running.timer.isPaused,
+        // One wall-clock read at publish: the elapsed time already excludes pauses, so this base
+        // survives a rebuild of the same status without reading the clock at notification build.
+        chronometerBase = clock.now() - state.totalElapsed,
       )
   }
 

@@ -9,12 +9,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -23,11 +21,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -35,25 +30,22 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
-import com.nullnumber1.aifit.core.ui.component.BadgeTone
-import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
-import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
-import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.label.displayText
-import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.vm.EquipmentItemUi
 import com.nullnumber1.aifit.features.settings.vm.LocationSearchUi
-import com.nullnumber1.aifit.features.settings.vm.PlaceDraft
 import com.nullnumber1.aifit.features.settings.vm.SettingsEvent
 
 /** One place and its inventory; a secondary choice, so it opens as a bottom sheet. */
@@ -110,87 +102,29 @@ internal fun PlaceSheetContent(
       else R.string.settings_sheet_new_place_title,
     ),
   ) {
-    // Only a real focus loss commits the name, not the unfocused state of the first composition.
-    var nameFocused by remember { mutableStateOf(false) }
-    OutlinedTextField(
-      value = draft.name,
-      onValueChange = { onEvent(SettingsEvent.PlaceName(it)) },
-      label = { Text(stringResource(R.string.settings_place_name)) },
-      isError = draft.nameError,
-      supportingText =
-        if (draft.nameError) {
-          { Text(stringResource(R.string.settings_place_name_required)) }
-        } else null,
-      singleLine = true,
-      modifier =
-        Modifier.fillMaxWidth().testTag(PlaceSheetTags.NAME).onFocusChanged {
-          if (nameFocused && !it.isFocused) onEvent(SettingsEvent.PlaceNameDone)
-          nameFocused = it.isFocused
-        },
-    )
-    ChoiceButtonGroup(
-      options = PlaceType.entries,
-      selected = draft.type,
-      optionLabel = { stringResource(it.labelRes()) },
-      optionDescription = { stringResource(it.labelRes()) },
-      onSelect = { onEvent(SettingsEvent.PlaceTypeChanged(it)) },
-    )
-    SwitchRow(
-      headline = stringResource(R.string.settings_weather_matters),
-      checked = draft.weatherMatters,
-      onCheckedChange = { onEvent(SettingsEvent.WeatherMatters(it)) },
-    )
-    LocationSection(draft.location, locationQuery, locationSearch, onEvent)
-    IslandGroup(title = stringResource(R.string.settings_inventory)) {
-      draft.inventory.forEach { (ref, status) ->
-        row(ref.asText()) {
-          val label = ref.labelFor(pool)
-          IslandRow(
-            headline = label,
-            supportingContent = {
-              StatusBadge(label = stringResource(status.labelRes()), tone = status.tone())
-            },
-            modifier = Modifier.testTag(PlaceSheetTags.inventoryItem(ref)),
-            trailing = {
-              IconButton(onClick = { onEvent(SettingsEvent.PlaceItemRemoved(ref)) }) {
-                Icon(
-                  Icons.Default.Close,
-                  contentDescription = stringResource(R.string.settings_remove_equipment, label),
-                )
-              }
-            },
-            onClick = {
-              val next =
-                if (status == EquipmentStatus.Available) EquipmentStatus.Unverified
-                else EquipmentStatus.Available
-              onEvent(SettingsEvent.PlaceItemStatus(ref, next))
-            },
-          )
-        }
-      }
-    }
-    Button(
-      onClick = { onEvent(SettingsEvent.OpenPicker(targetFor(draft))) },
-      modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.ADD_EQUIPMENT),
-    ) {
-      Text(stringResource(R.string.settings_add_equipment))
-    }
-    if (showDelete) {
-      OutlinedButton(
-        onClick = { onEvent(SettingsEvent.DeletePlace) },
-        enabled = canDelete,
-        modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.DELETE),
-      ) {
-        Text(stringResource(R.string.settings_delete_place))
-      }
-      if (!canDelete) {
-        Text(stringResource(R.string.settings_delete_place_last))
-      }
-    }
-    SaveButton(
-      onClick = { onEvent(SettingsEvent.SavePlace) },
-      modifier = Modifier.fillMaxWidth(),
-      enabled = draft.name.isNotBlank(),
+    PlaceEditorBody(
+      draft = draft,
+      pool = pool,
+      onName = { onEvent(SettingsEvent.PlaceName(it)) },
+      onNameDone = { onEvent(SettingsEvent.PlaceNameDone) },
+      onType = { onEvent(SettingsEvent.PlaceTypeChanged(it)) },
+      onWeather = { onEvent(SettingsEvent.WeatherMatters(it)) },
+      onAddEquipment = {
+        onEvent(
+          SettingsEvent.OpenPicker(
+            com.nullnumber1.aifit.features.settings.vm.PickerTarget.Place(draft.id),
+          ),
+        )
+      },
+      onRemoveItem = { onEvent(SettingsEvent.PlaceItemRemoved(it)) },
+      onItemStatus = { ref, status -> onEvent(SettingsEvent.PlaceItemStatus(ref, status)) },
+      onDelete = { onEvent(SettingsEvent.DeletePlace) },
+      onSave = { onEvent(SettingsEvent.SavePlace) },
+      showDelete = showDelete,
+      canDelete = canDelete,
+      locationRow = {
+        LocationSection(draft.location, locationQuery, locationSearch, onEvent)
+      },
     )
   }
   if (confirmDelete) {
@@ -347,9 +281,6 @@ internal fun LocationSection(
   }
 }
 
-private fun targetFor(draft: PlaceDraft) =
-  com.nullnumber1.aifit.features.settings.vm.PickerTarget.Place(draft.id)
-
 internal object PlaceSheetTags {
   const val NAME = "place-sheet-name"
   const val ADD_EQUIPMENT = "place-sheet-add-equipment"
@@ -373,21 +304,6 @@ internal object PlaceDeleteTags {
   const val CONFIRM = "place-delete-confirm"
   const val DISMISS = "place-delete-dismiss"
 }
-
-private fun EquipmentStatus.tone() =
-  when (this) {
-    EquipmentStatus.Available -> BadgeTone.Primary
-    EquipmentStatus.Missing -> BadgeTone.Neutral
-    EquipmentStatus.Unverified -> BadgeTone.Tertiary
-  }
-
-private fun PlaceType.labelRes() =
-  when (this) {
-    PlaceType.Gym -> R.string.settings_place_type_gym
-    PlaceType.Home -> R.string.settings_place_type_home
-    PlaceType.Outdoors -> R.string.settings_place_type_outdoors
-    PlaceType.OutdoorPark -> R.string.settings_place_type_outdoor_park
-  }
 
 @Preview(name = "Place location")
 @Composable
@@ -416,11 +332,7 @@ private fun PlaceSheetPreview() {
           name = "Gym",
           type = PlaceType.Gym,
           weatherMatters = false,
-          inventory =
-            mapOf(
-              EquipmentRef.BuiltIn(com.nullnumber1.aifit.core.model.Equipment.Barbell) to
-                EquipmentStatus.Available,
-            ),
+          inventory = mapOf(EquipmentRef.BuiltIn(Equipment.Barbell) to EquipmentStatus.Available),
         ),
       canDelete = true,
       showDelete = true,

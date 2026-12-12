@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutRequest
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutResult
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
+import com.nullnumber1.aifit.core.ai.weather.WeatherClient
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.journal.CoachJournalRepository
@@ -58,6 +59,7 @@ class GenerateWorkout(
   private val workouts: WorkoutRepository,
   private val journal: CoachJournalRepository,
   private val clients: ChatClientProvider,
+  private val weather: WeatherClient,
   private val clock: Clock,
   private val zone: ZoneId,
   private val checkinSource: CheckinOptionsSource = EmptyCheckinOptionsSource,
@@ -83,6 +85,7 @@ class GenerateWorkout(
         catalog,
         workouts,
         journal,
+        weather,
         clock,
         zone,
         checkin,

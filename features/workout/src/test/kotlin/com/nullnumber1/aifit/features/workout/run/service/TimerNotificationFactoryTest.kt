@@ -4,16 +4,29 @@ import android.app.Notification
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.TimerState
+import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
+import com.nullnumber1.aifit.core.timer.active.TimerSnapshot
+import com.nullnumber1.aifit.core.timer.runtime.SignalSink
+import com.nullnumber1.aifit.core.timer.runtime.TimerRuntime
+import com.nullnumber1.aifit.core.timer.runtime.TimerSnapshotStore
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.features.workout.R
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -50,18 +63,65 @@ class TimerNotificationFactoryTest {
   }
 
   @Test
-  fun `a resumed uncapped run counts up from its elapsed work time`() {
-    val elapsed = 1_200.seconds
-    val before = System.currentTimeMillis()
+  fun `uncapped run chronometer keeps the start plus pause base after pause and resume`() =
+    runTest(StandardTestDispatcher()) {
+      val start = Instant.parse("2026-12-12T10:00:00Z")
+      val clock = MutableClock(start)
+      var nowNanos = 0L
+      val source = ElapsedTimeSource { nowNanos }
+      fun advance(duration: Duration) {
+        nowNanos += duration.inWholeNanoseconds
+        clock.advance(duration)
+      }
+      val runtime =
+        TimerRuntime(
+          noStore,
+          source,
+          SignalSink {},
+          backgroundScope,
+          clock = clock,
+        )
+      runtime.startBlock(
+        "workout",
+        1,
+        BlockFormat.ForTime,
+        TimerSpec(null, null, null, null, null, null),
+      )
 
-    val notification = factory.build(uncappedStatus(elapsed))
+      advance(5.minutes)
+      runtime.pause()
+      advance(1.minutes)
+      runtime.resume()
+      val status = checkNotNull(runtime.status.value)
 
-    val after = System.currentTimeMillis()
-    assertFalse(notification.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
-    assertTrue(
-      notification.`when` in
-        before - elapsed.inWholeMilliseconds..after - elapsed.inWholeMilliseconds,
-    )
+      val notification = factory.build(status)
+
+      assertEquals(TimerPhase.Work, status.state.phase)
+      assertTrue(NotificationCompat.getUsesChronometer(notification))
+      assertFalse(notification.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+      val whenInstant = Instant.fromEpochMilliseconds(notification.`when`)
+      // The run starts when the work phase starts, after the opening countdown: start + pause +
+      // countdown. The elapsed time shown in the shade must equal the screen's phaseElapsed.
+      assertEquals(start + 1.minutes + TimerEngine.COUNTDOWN, whenInstant)
+      assertEquals(status.state.phaseElapsed, start + 6.minutes - whenInstant)
+      // A later build of the same status must not move the base: it is not read from now.
+      clock.advance(10.minutes)
+      assertEquals(notification.`when`, factory.build(status).`when`)
+    }
+
+  @Test
+  fun `a finite phase counts down to its end measured from the run start`() {
+    val start = Instant.parse("2026-12-12T10:00:00Z")
+
+    // The first work phase starts after the 10 s countdown: 25 s total, 15 s in the phase.
+    val first = factory.build(finiteStatus(start, 15.seconds, 45.seconds, 25.seconds))
+    assertTrue(first.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+    assertEquals(start + 70.seconds, Instant.fromEpochMilliseconds(first.`when`))
+
+    // Round 2 of a 30/30 interval: 80 s total, 10 s in the phase, 20 s left.
+    val later = factory.build(finiteStatus(start, 10.seconds, 20.seconds, 80.seconds, round = 2))
+    assertTrue(later.extras.getBoolean(NotificationCompat.EXTRA_CHRONOMETER_COUNT_DOWN))
+    assertEquals(start + 100.seconds, Instant.fromEpochMilliseconds(later.`when`))
   }
 
   @Test
@@ -124,7 +184,30 @@ class TimerNotificationFactoryTest {
     assertEquals(1, notification.actions.size)
   }
 
-  private fun uncappedStatus(elapsed: Duration) =
+  private val noStore =
+    object : TimerSnapshotStore {
+      override fun load(): TimerSnapshot? = null
+
+      override fun save(snapshot: TimerSnapshot) = Unit
+
+      override fun clear() = Unit
+    }
+
+  private class MutableClock(private var instant: Instant) : Clock {
+    override fun now(): Instant = instant
+
+    fun advance(duration: Duration) {
+      instant += duration
+    }
+  }
+
+  private fun finiteStatus(
+    base: Instant,
+    phaseElapsed: Duration,
+    phaseRemaining: Duration,
+    totalElapsed: Duration,
+    round: Int = 1,
+  ) =
     TimerStatus(
       workoutId = "workout",
       blockIndex = 1,
@@ -132,15 +215,16 @@ class TimerNotificationFactoryTest {
       state =
         TimerState(
           phase = TimerPhase.Work,
-          phaseElapsed = elapsed,
-          phaseRemaining = Duration.INFINITE,
-          totalElapsed = elapsed,
-          round = 1,
-          totalRounds = 1,
+          phaseElapsed = phaseElapsed,
+          phaseRemaining = phaseRemaining,
+          totalElapsed = totalElapsed,
+          round = round,
+          totalRounds = 2,
           threeSecondWarning = false,
           finishReason = null,
         ),
       paused = false,
+      chronometerBase = base,
     )
 
   private fun status(phase: TimerPhase, round: Int, paused: Boolean = false) =
@@ -160,5 +244,6 @@ class TimerNotificationFactoryTest {
           finishReason = null,
         ),
       paused = paused,
+      chronometerBase = Instant.parse("2026-12-12T10:00:00Z"),
     )
 }
