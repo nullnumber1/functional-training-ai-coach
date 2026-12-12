@@ -36,6 +36,9 @@ private fun SettingsRoutePreview() {
       zone = ZoneId.of("UTC"),
       dictation = dictation,
       speechModels = speechModels,
+      places = FakePlaces(),
+      pool = FakePool(),
+      carried = FakeCarried(),
     )
   }
   AppTheme { Surface { SettingsRoute(viewModel) } }

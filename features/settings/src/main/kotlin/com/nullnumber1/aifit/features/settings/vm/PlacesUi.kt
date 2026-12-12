@@ -14,6 +14,8 @@ data class PlaceDraft(
   val type: PlaceType,
   val weatherMatters: Boolean,
   val inventory: Map<EquipmentRef, EquipmentStatus>,
+  /** The name was edited to blank: the field shows an error and storage keeps the old name. */
+  val nameError: Boolean = false,
 )
 
 /** One item of the equipment pool; [customName] is present only for user-defined items. */

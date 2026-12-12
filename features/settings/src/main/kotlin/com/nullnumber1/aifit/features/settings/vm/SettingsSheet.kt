@@ -63,7 +63,11 @@ sealed interface SettingsEvent {
 
   data class OpenPlace(val id: String) : SettingsEvent
 
+  /** Edits the draft only; the name is stored when the field loses focus or the sheet closes. */
   data class PlaceName(val value: String) : SettingsEvent
+
+  /** The name field lost focus: an existing place stores the trimmed name unless it is blank. */
+  data object PlaceNameDone : SettingsEvent
 
   data class PlaceTypeChanged(val value: PlaceType) : SettingsEvent
 

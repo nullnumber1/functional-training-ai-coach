@@ -36,6 +36,7 @@
   <string name="settings_places">Места</string>
   <string name="settings_add_place">Добавить место</string>
   <string name="settings_place_name">Название места</string>
+  <string name="settings_place_name_required">Введите название места</string>
   <string name="settings_place_type_gym">Зал</string>
   <string name="settings_place_type_home">Дом</string>
   <string name="settings_place_type_outdoors">Улица</string>

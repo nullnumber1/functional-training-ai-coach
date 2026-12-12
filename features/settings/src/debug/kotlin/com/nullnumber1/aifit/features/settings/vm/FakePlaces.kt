@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** In-memory repositories: every write is immediate and observable without a database. */
+/**
+ * In-memory repositories for previews and tests: every write is immediate and observable without a
+ * database. Production code always receives the Room repositories from the app graph.
+ */
 internal class FakePlaces(initial: List<Place> = emptyList()) : PlaceRepository {
   private val flow = MutableStateFlow(initial)
 
@@ -25,7 +28,11 @@ internal class FakePlaces(initial: List<Place> = emptyList()) : PlaceRepository 
 
   override suspend fun firstGym(): Place? = flow.value.firstOrNull { it.type.name == "Gym" }
 
+  /** Every name passed to [upsert], in order, so tests can prove a blank name is never written. */
+  val upsertedNames = mutableListOf<String>()
+
   override suspend fun upsert(place: Place) {
+    upsertedNames += place.name
     flow.update { rows ->
       if (rows.any { it.id == place.id }) rows.map { if (it.id == place.id) place else it }
       else rows + place

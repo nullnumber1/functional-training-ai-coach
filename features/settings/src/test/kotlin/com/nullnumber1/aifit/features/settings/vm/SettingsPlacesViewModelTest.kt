@@ -159,7 +159,27 @@ class SettingsPlacesViewModelTest {
     }
 
   @Test
-  fun `renaming an existing place is stored`() =
+  fun `a typed name is stored trimmed only when the field loses focus`() =
+    runTest(dispatcher) {
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.PlaceName("Gar"))
+      vm.onEvent(SettingsEvent.PlaceName(" Garage "))
+      advanceUntilIdle()
+      assertEquals("Gym", places.get("gym")!!.name)
+      assertTrue(places.upsertedNames.isEmpty())
+
+      vm.onEvent(SettingsEvent.PlaceNameDone)
+      advanceUntilIdle()
+      assertEquals("Garage", places.get("gym")!!.name)
+      assertEquals(listOf("Garage"), places.upsertedNames)
+    }
+
+  @Test
+  fun `closing the sheet stores a pending name`() =
     runTest(dispatcher) {
       val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
       val vm = viewModel(places = places)
@@ -167,6 +187,7 @@ class SettingsPlacesViewModelTest {
 
       vm.onEvent(SettingsEvent.OpenPlace("gym"))
       vm.onEvent(SettingsEvent.PlaceName("Garage"))
+      vm.onEvent(SettingsEvent.Dismiss)
       advanceUntilIdle()
       assertEquals("Garage", places.get("gym")!!.name)
     }
@@ -185,6 +206,53 @@ class SettingsPlacesViewModelTest {
       assertEquals("Gym", places.get("gym")!!.name)
       assertNull((vm.state.value as Ready).content.message)
       assertEquals("", (vm.state.value as Ready).placeDraft!!.name)
+      assertTrue((vm.state.value as Ready).placeDraft!!.nameError)
+    }
+
+  @Test
+  fun `typing then clearing the name never writes a blank name`() =
+    runTest(dispatcher) {
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+      val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.PlaceName("Garage"))
+      vm.onEvent(SettingsEvent.PlaceName(" "))
+      vm.onEvent(SettingsEvent.PlaceNameDone)
+      vm.onEvent(SettingsEvent.PlaceTypeChanged(PlaceType.Home))
+      vm.onEvent(SettingsEvent.WeatherMatters(true))
+      vm.onEvent(SettingsEvent.PlaceItemStatus(kettlebell, EquipmentStatus.Available))
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.Dismiss)
+      advanceUntilIdle()
+
+      assertTrue(places.upsertedNames.isNotEmpty())
+      assertTrue(places.upsertedNames.all { it == "Gym" }, places.upsertedNames.toString())
+      val stored = places.get("gym")!!
+      assertEquals("Gym", stored.name)
+      assertEquals(PlaceType.Home, stored.type)
+      assertEquals(EquipmentStatus.Available, stored.inventory[kettlebell])
+    }
+
+  @Test
+  fun `a deleted place is not written back when its sheet closes`() =
+    runTest(dispatcher) {
+      val places =
+        FakePlaces(
+          listOf(Place("gym", "Gym", PlaceType.Gym), Place("home", "Home", PlaceType.Home)),
+        )
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("home"))
+      vm.onEvent(SettingsEvent.PlaceName("Garage"))
+      vm.onEvent(SettingsEvent.DeletePlace)
+      advanceUntilIdle()
+
+      assertNull(places.get("home"))
+      assertEquals(listOf("gym"), places.snapshot.map { it.id })
     }
 
   @Test

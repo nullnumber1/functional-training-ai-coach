@@ -136,6 +136,30 @@ class SettingsPlacesFlowTest {
     assertEquals(1, places.snapshot.size)
   }
 
+  @Test
+  fun `a cleared name shows an error and leaving the field stores only a real name`() {
+    val places =
+      FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym), Place("home", "Home", PlaceType.Home)))
+    val vm = viewModel(places = places)
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("home")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.NAME).performTextReplacement("")
+    settle()
+    compose.onNodeWithText("Enter a place name").assertIsDisplayed()
+    compose.onNodeWithTag(PlaceSheetTags.NAME).performTextReplacement("Garage")
+    settle()
+    assertEquals("Home", places.snapshot.first { it.id == "home" }.name)
+
+    // Toggling the weather switch moves focus out of the name field.
+    compose.onNodeWithText("Weather matters").performClick()
+    settle()
+    assertEquals("Garage", places.snapshot.first { it.id == "home" }.name)
+    assertTrue(places.upsertedNames.none { it.isBlank() })
+  }
+
   private fun settle() {
     compose.waitForIdle()
     dispatcher.scheduler.advanceUntilIdle()

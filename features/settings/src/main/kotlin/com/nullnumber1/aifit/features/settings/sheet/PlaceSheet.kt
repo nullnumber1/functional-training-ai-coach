@@ -14,7 +14,12 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -73,12 +78,23 @@ internal fun PlaceSheetContent(
       else R.string.settings_sheet_new_place_title,
     ),
   ) {
+    // Only a real focus loss commits the name, not the unfocused state of the first composition.
+    var nameFocused by remember { mutableStateOf(false) }
     OutlinedTextField(
       value = draft.name,
       onValueChange = { onEvent(SettingsEvent.PlaceName(it)) },
       label = { Text(stringResource(R.string.settings_place_name)) },
+      isError = draft.nameError,
+      supportingText =
+        if (draft.nameError) {
+          { Text(stringResource(R.string.settings_place_name_required)) }
+        } else null,
       singleLine = true,
-      modifier = Modifier.fillMaxWidth().testTag(PlaceSheetTags.NAME),
+      modifier =
+        Modifier.fillMaxWidth().testTag(PlaceSheetTags.NAME).onFocusChanged {
+          if (nameFocused && !it.isFocused) onEvent(SettingsEvent.PlaceNameDone)
+          nameFocused = it.isFocused
+        },
     )
     ChoiceButtonGroup(
       options = PlaceType.entries,

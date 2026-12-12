@@ -53,6 +53,7 @@ internal class PlacesController(
       is SettingsEvent.AddPlace -> addPlace()
       is SettingsEvent.OpenPlace -> openPlace(event.id)
       is SettingsEvent.PlaceName -> rename(event.value)
+      SettingsEvent.PlaceNameDone -> commitName()
       is SettingsEvent.PlaceTypeChanged -> changeType(event.value)
       is SettingsEvent.WeatherMatters -> changeWeather(event.value)
       SettingsEvent.SavePlace -> savePlace()
@@ -87,7 +88,9 @@ internal class PlacesController(
     }
   }
 
+  /** Closing the sheet commits a pending name, as losing focus would. */
   fun reset() {
+    commitName()
     draft.value = null
     target.value = null
     query.value = ""
@@ -117,12 +120,18 @@ internal class PlacesController(
     showSheet(SettingsSheet.Place)
   }
 
+  // Typing edits the draft only; a blank name is a draft state that storage never sees.
   private fun rename(value: String) {
     val current = draft.value ?: return
-    val updated = current.copy(name = value.limitFreeText())
-    draft.value = updated
-    // An empty name is a draft state: storage rejects it and the existing place keeps its name.
-    if (updated.name.isNotBlank() && !isNew(current.id)) persist(updated)
+    val name = value.limitFreeText()
+    draft.value = current.copy(name = name, nameError = name.isBlank())
+  }
+
+  private fun commitName() {
+    val current = draft.value ?: return
+    val stored = content().places.firstOrNull { it.id == current.id }?.name
+    val name = current.name.trim()
+    if (stored != null && name.isNotEmpty() && name != stored) persist(current)
   }
 
   private fun changeType(type: PlaceType) {
@@ -162,6 +171,8 @@ internal class PlacesController(
     if (content().places.size <= 1) return
     write {
       places.delete(current.id)
+      // The deleted place must not be written back by the name commit on close.
+      draft.value = null
       closeSheet()
     }
   }
@@ -216,10 +227,11 @@ internal class PlacesController(
     places.upsert(value.asPlace(existing))
   }
 
+  /** A blank draft name never reaches storage: an existing place keeps its stored name. */
   private fun PlaceDraft.asPlace(existing: Place?) =
     Place(
       id = id,
-      name = name.trim(),
+      name = name.trim().ifEmpty { existing?.name.orEmpty() },
       type = type,
       inventory = inventory,
       location = existing?.location,

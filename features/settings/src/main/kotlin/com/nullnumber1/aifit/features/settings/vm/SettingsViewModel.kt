@@ -166,9 +166,9 @@ class SettingsViewModel(
   speechDownloads: SpeechDownloadController? = null,
   /** The production repository delegates to LocaleManager; tests pass a fake source here. */
   private val appLocales: AppLocaleSource = settings,
-  private val places: PlaceRepository = FallbackPlaces,
-  private val pool: EquipmentPoolRepository = FallbackPool,
-  private val carried: CarriedEquipmentRepository = FallbackCarried,
+  private val places: PlaceRepository,
+  private val pool: EquipmentPoolRepository,
+  private val carried: CarriedEquipmentRepository,
 ) : ViewModel() {
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
