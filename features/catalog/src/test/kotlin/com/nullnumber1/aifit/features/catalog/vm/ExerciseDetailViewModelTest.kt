@@ -14,11 +14,12 @@ import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
-import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.features.catalog.detail.ExerciseDetailUiState
 import com.nullnumber1.aifit.features.catalog.detail.SessionFacts
 import com.nullnumber1.aifit.features.catalog.detail.SetFact
+import com.nullnumber1.aifit.features.catalog.detail.WeightPoint
 import java.io.IOException
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.CancellationException
@@ -98,11 +99,20 @@ class ExerciseDetailViewModelTest {
         val content = expectMostRecentItem() as ExerciseDetailUiState.Content
         assertEquals("Back squat", content.exercise.name)
         assertEquals(2, content.sessionCount)
-        assertEquals(listOf(ChartPoint("Dec 5", 60f), ChartPoint("Dec 12", 65f)), content.topKg)
         assertEquals(
           listOf(
-            SessionFacts("Dec 12", listOf(SetFact(65.0, 5))),
-            SessionFacts("Dec 5", listOf(SetFact(60.0, 5), SetFact(60.0, 5))),
+            WeightPoint(LocalDate.of(2026, 12, 5), 60f),
+            WeightPoint(LocalDate.of(2026, 12, 12), 65f),
+          ),
+          content.topKg,
+        )
+        assertEquals(
+          listOf(
+            SessionFacts(LocalDate.of(2026, 12, 12), listOf(SetFact(65.0, 5))),
+            SessionFacts(
+              LocalDate.of(2026, 12, 5),
+              listOf(SetFact(60.0, 5), SetFact(60.0, 5)),
+            ),
           ),
           content.lastSessions,
         )
@@ -133,8 +143,11 @@ class ExerciseDetailViewModelTest {
         assertEquals(2, content.sessionCount)
         assertEquals(
           listOf(
-            SessionFacts("Dec 12", emptyList()),
-            SessionFacts("Dec 5", listOf(SetFact(60.0, 5), SetFact(62.5, 3))),
+            SessionFacts(LocalDate.of(2026, 12, 12), emptyList()),
+            SessionFacts(
+              LocalDate.of(2026, 12, 5),
+              listOf(SetFact(60.0, 5), SetFact(62.5, 3)),
+            ),
           ),
           content.lastSessions,
         )
@@ -149,7 +162,7 @@ class ExerciseDetailViewModelTest {
         assertEquals(ExerciseDetailUiState.Loading, awaitItem())
         advanceUntilIdle()
         val content = expectMostRecentItem() as ExerciseDetailUiState.Content
-        assertEquals(emptyList<ChartPoint>(), content.topKg)
+        assertEquals(emptyList<WeightPoint>(), content.topKg)
         assertEquals(emptyList<SessionFacts>(), content.lastSessions)
         assertEquals(0, content.sessionCount)
         cancelAndIgnoreRemainingEvents()
@@ -185,7 +198,10 @@ class ExerciseDetailViewModelTest {
         assertEquals(7, content.sessionCount)
         assertEquals(5, content.lastSessions.size)
         assertEquals(7, content.topKg.size)
-        assertEquals(SessionFacts("Dec 7", listOf(SetFact(67.0, 5))), content.lastSessions.first())
+        assertEquals(
+          SessionFacts(LocalDate.of(2026, 12, 7), listOf(SetFact(67.0, 5))),
+          content.lastSessions.first(),
+        )
         cancelAndIgnoreRemainingEvents()
       }
     }

@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyRunning
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
@@ -21,6 +22,7 @@ import com.nullnumber1.aifit.features.history.progress.UnitWords
 import com.nullnumber1.aifit.features.history.progress.distanceLabel
 import com.nullnumber1.aifit.features.history.progress.formatValue
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import org.junit.Test
@@ -54,6 +56,8 @@ private fun metconSummary(
 ) = summary(metcons = listOf(MetconHistory("key", format, exerciseIds, entries.toList())))
 
 private val names = mapOf("squat" to "Back squat", "bench" to "Bench press", "burpee" to "Burpee")
+
+private val englishFormatter = AppDateFormatter(Locale.ENGLISH)
 
 class ProgressMappingTest {
 
@@ -89,7 +93,8 @@ class ProgressMappingTest {
             ),
       )
 
-    val state = progressState(summary, names) as ProgressVmState.Content
+    val state =
+      progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
 
     assertEquals(
       (1..5).map { "lift-$it" },
@@ -110,7 +115,8 @@ class ProgressMappingTest {
           },
       )
 
-    val state = progressState(summary, names) as ProgressVmState.Content
+    val state =
+      progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
 
     assertEquals((1..6).map { "lift-$it" }, state.exercises.map { it.exerciseId })
   }
@@ -127,7 +133,8 @@ class ProgressMappingTest {
         ),
       )
 
-    val content = progressState(summary, names) as ProgressVmState.Content
+    val content =
+      progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
     val lift = content.exercises.single()
 
     assertEquals("squat", content.selectedExerciseId)
@@ -141,15 +148,42 @@ class ProgressMappingTest {
       lift.volumeKg,
     )
     assertEquals(Trend.Up, lift.trend)
-    val unknown = progressState(summary, names, "missing") as ProgressVmState.Content
+    val unknown =
+      progressState(summary, names, "missing", englishFormatter) as ProgressVmState.Content
     assertEquals("squat", unknown.selectedExerciseId)
+  }
+
+  @Test
+  fun `chart captions follow an explicitly supplied locale`() {
+    val summary =
+      liftSummary(
+        stats(
+          "squat",
+          session("2026-11-02", 80.0, 3200.0),
+          session("2026-12-07", 82.5, 3500.0),
+        ),
+      )
+
+    val content =
+      progressState(
+        summary,
+        names,
+        formatter = AppDateFormatter(Locale.forLanguageTag("ru")),
+      )
+        as ProgressVmState.Content
+
+    assertEquals(
+      listOf(ChartPoint("2 нояб.", 80f), ChartPoint("7 дек.", 82.5f)),
+      content.exercises.single().topKg,
+    )
   }
 
   @Test
   fun `attendance is labelled by Monday`() {
     val summary = summary(attendance = listOf(WeeklyAttendance(LocalDate.of(2026, 11, 30), 3)))
 
-    val content = progressState(summary, names) as ProgressVmState.Content
+    val content =
+      progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
 
     assertEquals(listOf(ChartPoint("Nov 30", 3f)), content.attendance)
   }
@@ -169,7 +203,7 @@ class ProgressMappingTest {
         placeNames = mapOf("gym" to "Gym", "outdoors" to "Outdoors"),
       )
 
-    val vm = progressState(summary, names) as ProgressVmState.Content
+    val vm = progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
     val expected =
       listOf(
         AttendanceWeekUi(
@@ -204,7 +238,10 @@ class ProgressMappingTest {
         placeNames = mapOf("gym" to "Home gym", "outdoors" to "Outdoors"),
       )
 
-    val week = (progressState(summary, names) as ProgressVmState.Content).attendanceByPlace.single()
+    val week =
+      (progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content)
+        .attendanceByPlace
+        .single()
 
     assertEquals(
       AttendanceWeekUi(
@@ -229,8 +266,8 @@ class ProgressMappingTest {
       )
 
     val content =
-      progressState(summary, names).toUiState(mapOf(BlockFormat.Amrap to "AMRAP"))
-        as ProgressUiState.Content
+      progressState(summary, names, formatter = englishFormatter)
+        .toUiState(mapOf(BlockFormat.Amrap to "AMRAP")) as ProgressUiState.Content
     val metcon = content.metcons.single()
 
     assertEquals(MetconUnit.RoundsAndReps, metcon.unit)
@@ -253,7 +290,8 @@ class ProgressMappingTest {
         entry("2026-12-07", MetconResult(0, null, null, 300, true)),
       )
 
-    val content = progressState(summary, names) as ProgressVmState.Content
+    val content =
+      progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
     val metcon = content.metcons.single()
 
     assertEquals(MetconUnit.Seconds, metcon.unit)
@@ -271,8 +309,8 @@ class ProgressMappingTest {
       )
 
     val content =
-      progressState(summary, names).toUiState(mapOf(BlockFormat.Emom to "EMOM"))
-        as ProgressUiState.Content
+      progressState(summary, names, formatter = englishFormatter)
+        .toUiState(mapOf(BlockFormat.Emom to "EMOM")) as ProgressUiState.Content
     val metcon = content.metcons.single()
 
     assertEquals(MetconUnit.Rounds, metcon.unit)
@@ -299,7 +337,9 @@ class ProgressMappingTest {
           ),
       )
 
-    val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
+    val ui =
+      progressState(summary, names, formatter = englishFormatter).toUiState(emptyMap())
+        as ProgressUiState.Content
     val running = requireNotNull(ui.running)
 
     assertEquals(
@@ -312,8 +352,8 @@ class ProgressMappingTest {
     )
 
     val withoutRuns =
-      progressState(summary(running = emptyList()), names).toUiState(emptyMap())
-        as ProgressUiState.Content
+      progressState(summary(running = emptyList()), names, formatter = englishFormatter)
+        .toUiState(emptyMap()) as ProgressUiState.Content
     assertNull(withoutRuns.running)
   }
 
@@ -331,7 +371,9 @@ class ProgressMappingTest {
           ),
       )
 
-    val ui = progressState(summary, names).toUiState(emptyMap()) as ProgressUiState.Content
+    val ui =
+      progressState(summary, names, formatter = englishFormatter).toUiState(emptyMap())
+        as ProgressUiState.Content
     val running = requireNotNull(ui.running)
 
     assertEquals(ChartPoint("Dec 7", 3f), running.distanceByWeek.last())
@@ -352,7 +394,11 @@ class ProgressMappingTest {
           ),
       )
 
-    val running = requireNotNull((progressState(summary, names) as ProgressVmState.Content).running)
+    val running =
+      requireNotNull(
+        (progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content)
+          .running,
+      )
     val week = running.distanceByWeek.last()
 
     assertEquals(ChartPoint("Dec 7", 12.4f), week)
@@ -374,7 +420,11 @@ class ProgressMappingTest {
           ),
       )
 
-    val running = requireNotNull((progressState(summary, names) as ProgressVmState.Content).running)
+    val running =
+      requireNotNull(
+        (progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content)
+          .running,
+      )
     val week = running.distanceByWeek.last()
 
     assertEquals(ChartPoint("Dec 7", 0.4f), week)
