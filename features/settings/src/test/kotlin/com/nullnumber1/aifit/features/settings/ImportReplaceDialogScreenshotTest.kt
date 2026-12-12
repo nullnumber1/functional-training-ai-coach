@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -23,11 +24,17 @@ class ImportReplaceDialogScreenshotTest {
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun lightFont2() = capture(ThemeMode.Light, "settings_import_replace_dialog_light_font_2")
+  fun lightFont2() {
+    capture(ThemeMode.Light, "settings_import_replace_dialog_light_font_2")
+    compose.assertNoMidWordLineBreaks()
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun darkFont2() = capture(ThemeMode.Dark, "settings_import_replace_dialog_dark_font_2")
+  fun darkFont2() {
+    capture(ThemeMode.Dark, "settings_import_replace_dialog_dark_font_2")
+    compose.assertNoMidWordLineBreaks()
+  }
 
   private fun capture(mode: ThemeMode, name: String) {
     compose.setContent {

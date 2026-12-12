@@ -97,6 +97,9 @@ fun <T> ChoiceButtonGroup(
   val horizontalPadding = AppTheme.spacing.s
   val verticalPadding = AppTheme.spacing.xs
   val checkWidth = AppTheme.sizes.choiceCheck + AppTheme.spacing.xxs
+  // A checked label that wraps also reserves the end gap (see wrappedEndGap and CheckedEndGap);
+  // include it in the measured width so its widest word is not cut in two by the rounded cap.
+  val wrappedCheckWidth = checkWidth + AppTheme.spacing.s + AppTheme.spacing.xs
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val density = LocalDensity.current
     // Only the checked option carries a checkmark. Reserving its width for every option would
@@ -119,7 +122,7 @@ fun <T> ChoiceButtonGroup(
         singleLineWidths
       } else {
         labels.mapIndexed { index, label ->
-          val check = if (options[index] == selected) checkWidth else 0.dp
+          val check = if (options[index] == selected) wrappedCheckWidth else 0.dp
           textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = true) +
             horizontalPadding * 2 +
             check

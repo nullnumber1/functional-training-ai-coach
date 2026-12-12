@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -44,6 +45,7 @@ class SettingsLocationScreenshotTest {
       }
     }
     compose.waitForIdle()
+    if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

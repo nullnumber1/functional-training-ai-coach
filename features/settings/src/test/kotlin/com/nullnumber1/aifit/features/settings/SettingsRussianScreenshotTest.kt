@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
@@ -133,6 +134,7 @@ class SettingsRussianScreenshotTest {
       compose.assertScreenLayout()
       compose.onRoot().captureRoboImage("src/test/screenshots/${name}_font_${scale.toInt()}.png")
       if (scale == 2f) {
+        compose.assertNoMidWordLineBreaks()
         texts.forEach(::assertInsideScreen)
         assertTextsFit(ignored)
       }

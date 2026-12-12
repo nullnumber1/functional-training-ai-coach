@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
 import com.nullnumber1.aifit.features.settings.sheet.PaletteSheetContent
@@ -53,9 +54,27 @@ class SettingsAuditRussianScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/settings_ru_api_key_both_narrow_font_2.png")
+  }
+
+  /** Every other settings surface at the narrow double-font size keeps whole words. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowSurfacesHaveWholeWords() {
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
+        AppTheme { Surface { screen() } }
+      }
+    }
+    surfaces().forEach { (_, content) ->
+      screen = content
+      compose.waitForIdle()
+      compose.assertNoMidWordLineBreaks()
+    }
   }
 
   private fun captureAll(scale: Float, suffix: Int) {
@@ -68,6 +87,7 @@ class SettingsAuditRussianScreenshotTest {
     surfaces().forEach { (name, content) ->
       screen = content
       compose.waitForIdle()
+      if (scale == 2f) compose.assertNoMidWordLineBreaks()
       compose
         .onRoot()
         .captureRoboImage("src/test/screenshots/settings_ru_${name}_font_${suffix}.png")
