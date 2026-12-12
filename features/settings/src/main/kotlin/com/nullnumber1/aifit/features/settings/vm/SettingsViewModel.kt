@@ -130,6 +130,8 @@ sealed interface SettingsVmUiState {
     /** Search state of the place editor's location field. */
     val locationSearch: LocationSearchUi = LocationSearchUi.Idle,
     val locationQuery: String = "",
+    /** Initial camera of the map editor, set only while the full-screen editor is open. */
+    val mapCamera: com.nullnumber1.aifit.features.settings.map.MapCamera? = null,
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -314,6 +316,7 @@ class SettingsViewModel(
           .combine(placesController.locationSearch) { ready, value ->
             ready.copy(locationSearch = value)
           }
+          .combine(placesController.mapCamera) { ready, value -> ready.copy(mapCamera = value) }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
             if (failure is CancellationException) throw failure
@@ -673,6 +676,7 @@ class SettingsViewModel(
             SettingsSheet.Budget -> SettingsDraft(budget = content.tokenBudget)
             SettingsSheet.Seed -> SettingsDraft(seed = content.seedPreview.limitFreeText())
             SettingsSheet.Place -> SettingsDraft()
+            SettingsSheet.Map -> SettingsDraft()
             SettingsSheet.EquipmentPicker -> SettingsDraft()
             SettingsSheet.Palette -> SettingsDraft()
             SettingsSheet.Sources -> SettingsDraft()
@@ -695,6 +699,7 @@ class SettingsViewModel(
       SettingsSheet.Budget -> true
       SettingsSheet.Seed -> draft.seed.isNotBlank()
       SettingsSheet.Place -> false
+      SettingsSheet.Map -> false
       SettingsSheet.EquipmentPicker -> false
       SettingsSheet.Palette -> false
       SettingsSheet.Sources -> false

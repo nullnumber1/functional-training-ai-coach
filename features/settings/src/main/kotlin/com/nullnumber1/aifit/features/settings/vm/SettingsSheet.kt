@@ -6,11 +6,13 @@ import com.nullnumber1.aifit.core.data.settings.AiBaseUrlError
 import com.nullnumber1.aifit.core.data.settings.validateAiBaseUrl
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import com.nullnumber1.aifit.features.settings.PaletteUi
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
+import com.nullnumber1.aifit.features.settings.map.MapCamera
 
 /** The secondary choice currently open over the settings screen (F14). */
 enum class SettingsSheet {
@@ -20,6 +22,7 @@ enum class SettingsSheet {
   Budget,
   Seed,
   Place,
+  Map,
   EquipmentPicker,
   Palette,
   Sources,
@@ -100,6 +103,18 @@ sealed interface SettingsEvent {
   data class PickLocation(val match: GeocodingMatch) : SettingsEvent
 
   data object ClearLocation : SettingsEvent
+
+  /** Opens the full-screen map editor; its first camera comes from the current draft. */
+  data object OpenMap : SettingsEvent
+
+  /** Cancel or system Back: the map closes without touching the location. */
+  data object CloseMap : SettingsEvent
+
+  /** Set location: the editor's camera target is stored through the usual rounded path. */
+  data class SetMapLocation(val point: GeoPoint) : SettingsEvent
+
+  /** Reports a pan or zoom so the controller owns the live camera across recompositions. */
+  data class MapCameraMoved(val camera: MapCamera) : SettingsEvent
 
   data class OpenPicker(val target: PickerTarget) : SettingsEvent
 

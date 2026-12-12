@@ -48,6 +48,12 @@
   <string name="settings_location_denied">Location access is off. The saved location stays unchanged</string>
   <string name="settings_location_unavailable">No current location. The saved location stays unchanged</string>
   <string name="settings_location_retry">Retry search</string>
+  <string name="settings_location_pick_map">Pick on map</string>
+  <string name="settings_map_set">Set location</string>
+  <string name="settings_map_cancel">Cancel</string>
+  <string name="settings_map_pin">Map pin</string>
+  <string name="settings_map_error">Map could not be loaded</string>
+  <string name="settings_map_retry">Retry</string>
   <string name="settings_inventory">Inventory</string>
   <string name="settings_add_equipment">Add equipment</string>
   <string name="settings_remove_equipment">Remove %1$s</string>
