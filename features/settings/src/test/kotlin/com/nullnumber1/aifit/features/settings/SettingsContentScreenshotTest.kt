@@ -7,15 +7,24 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.nullnumber1.aifit.core.ui.testing.ExcludeFromScreenLayoutGuard
+import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,9 +32,6 @@ import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
-// Excluded from the screen layout guard: issue #131 covers clipping of the long base URL and model
-// labels.
-@ExcludeFromScreenLayoutGuard(issue = 131)
 class SettingsContentScreenshotTest {
   @get:Rule val compose = createComposeRule()
 
@@ -41,6 +47,7 @@ class SettingsContentScreenshotTest {
         ScreenshotContent(state = previewSettingsUiState)
       }
     }
+    compose.assertScreenLayout()
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/settings_content_preview_pure_black.png")
@@ -63,10 +70,58 @@ class SettingsContentScreenshotTest {
     listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f).forEach { value ->
       scale.value = value
       compose.waitForIdle()
+      compose.assertScreenLayout()
       val name = value.toString().replace('.', '_')
       compose
         .onRoot()
         .captureRoboImage("src/test/screenshots/settings_content_font_scale_$name.png")
+    }
+  }
+
+  /** Long AI values wrap at every character, so the whole endpoint and model stay readable. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi")
+  fun longValuesEnglish() = captureLongValues("en")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi")
+  fun longValuesRussian() = captureLongValues("ru")
+
+  private fun captureLongValues(locale: String) {
+    val scale = mutableStateOf(1f)
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale.value)) {
+        AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ScreenshotContent(state = longValues) }
+      }
+    }
+    listOf(1f, 2f).forEach { value ->
+      scale.value = value
+      compose.waitForIdle()
+      compose.assertScreenLayout()
+      compose
+        .onRoot()
+        .captureRoboImage(
+          "src/test/screenshots/settings_content_long_values_${locale}_font_${value.toInt()}.png",
+        )
+      if (value == 2f) assertValuesWrap()
+    }
+  }
+
+  /** The values are information: every character is laid out, on several lines if necessary. */
+  private fun assertValuesWrap() {
+    listOf(LONG_BASE_URL, LONG_MODEL_ID).forEach { value ->
+      val node = compose.onNodeWithText(value, useUnmergedTree = true).fetchSemanticsNode()
+      assertEquals(value, node.config.getOrNull(SemanticsProperties.Text)?.joinToString())
+      assertFalse("$value is faded", node.config.getOrNull(FadedOverflow) == true)
+      val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
+      assertTrue("$value has no layout result", action != null)
+      val layouts = mutableListOf<TextLayoutResult>()
+      assertTrue("$value has no layout result", action!!(layouts))
+      val layout = layouts.first()
+      assertEquals(value, layout.layoutInput.text.text)
+      assertTrue("$value did not wrap: ${layout.lineCount} line(s)", layout.lineCount > 1)
+      assertFalse("$value is clipped", layout.hasVisualOverflow)
     }
   }
 
@@ -86,6 +141,7 @@ class SettingsContentScreenshotTest {
         )
       }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_content_$name.png")
   }
 
@@ -93,9 +149,15 @@ class SettingsContentScreenshotTest {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { ScreenshotContent(state = state) }
     }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_content_$name.png")
   }
 }
+
+private const val LONG_BASE_URL = "https://openrouter.example.com/api/v1/chat/completions-long-path"
+private const val LONG_MODEL_ID = "org/model_identifier_40_chars_0123456789"
+
+private val longValues = previewSettingsUiState.copy(baseUrl = LONG_BASE_URL, model = LONG_MODEL_ID)
 
 private const val GENERIC_SEED =
   "I want to build full-body strength and endurance. I have some strength training experience " +

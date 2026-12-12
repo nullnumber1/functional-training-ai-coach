@@ -157,13 +157,14 @@ fun SettingsContent(
           title = stringResource(R.string.settings_coach),
           modifier = Modifier.entrance(0),
         ) {
+          // The endpoint and the model are the information itself: wrap them instead of fading a
+          // clipped line, down to a break inside a long token at a large font scale.
           row("base-url") {
             IslandRow(
               headline = stringResource(R.string.settings_base_url),
               leading = Icons.Default.Place,
               supporting = state.baseUrl.ifEmpty { stringResource(R.string.settings_not_set) },
               onClick = onEditBaseUrl,
-              supportingMaxLines = 1,
             )
           }
           row("model") {
@@ -172,7 +173,6 @@ fun SettingsContent(
               leading = Icons.Default.Face,
               supporting = state.model.ifEmpty { stringResource(R.string.settings_not_set) },
               onClick = onEditModel,
-              supportingMaxLines = 1,
             )
           }
           row("key") {

@@ -49,15 +49,9 @@ class SettingsRussianScreenshotTest {
       label(R.string.settings_base_url),
       label(R.string.settings_budget),
       label(R.string.settings_connected),
-      // Faded supporting fields and the badge's stale semantics layout are excluded; all other
-      // text nodes must fit their own layout.
-      ignored =
-        setOf(
-          previewSettingsUiState.baseUrl,
-          previewSettingsUiState.model,
-          previewSettingsUiState.seedPreview,
-          label(R.string.settings_connected),
-        ),
+      // A faded seed and the badge's stale semantics layout are excluded; every other text node,
+      // including the base URL and the model, must fit its own layout.
+      ignored = setOf(previewSettingsUiState.seedPreview, label(R.string.settings_connected)),
     )
 
   @Test
