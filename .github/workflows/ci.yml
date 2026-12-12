@@ -1,0 +1,66 @@
+name: CI
+
+# Runs on the self-hosted runner on the home Mini PC (user ghrunner, no sudo).
+# Security model, public repository:
+# - pull_request from branches of this repository runs automatically;
+# - pull_request from forks waits for owner approval
+#   (Settings > Actions > "Require approval for all external contributors");
+# - never use pull_request_target here: it would run fork code with repository secrets.
+# Fleet PR branches (wip/*) are skipped: the fleet gate already ran on them.
+# ci/batch/* branches carry batch candidates of the fleet driver (remote batch gate).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['ci/batch/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_ARGS: --max-workers=3 --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+
+jobs:
+  check:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'wip/')
+    runs-on: [self-hosted, fitness-ci]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Step names are Gradle task names: the fleet driver maps them to its gate report.
+      - name: ktfmtCheck
+        run: ./gradlew $GRADLE_ARGS ktfmtCheck
+
+      - name: detekt
+        run: ./gradlew $GRADLE_ARGS detekt -Paifit.diffBase=origin/main
+
+      - name: lintDebug
+        run: ./gradlew $GRADLE_ARGS lintDebug
+
+      - name: testDebugUnitTest
+        run: ./gradlew $GRADLE_ARGS testDebugUnitTest
+
+      - name: verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS verifyRoborazziDebug
+
+      - name: assembleDebug
+        run: ./gradlew $GRADLE_ARGS assembleDebug
+
+      - name: Reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            **/build/reports/**
+            **/build/test-results/**
+          retention-days: 7
