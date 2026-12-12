@@ -92,6 +92,7 @@ class MapEditorThemeTest {
           palette = palette.value,
           onCancel = {},
           onSet = {},
+          onCameraMoved = {},
           factory = factory,
         )
       }

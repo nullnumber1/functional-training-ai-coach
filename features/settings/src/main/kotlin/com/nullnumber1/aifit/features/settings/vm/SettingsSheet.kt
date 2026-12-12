@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.features.settings.AppLocaleUi
 import com.nullnumber1.aifit.features.settings.PaletteUi
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
+import com.nullnumber1.aifit.features.settings.map.MapCamera
 
 /** The secondary choice currently open over the settings screen (F14). */
 enum class SettingsSheet {
@@ -111,6 +112,9 @@ sealed interface SettingsEvent {
 
   /** Set location: the editor's camera target is stored through the usual rounded path. */
   data class SetMapLocation(val point: GeoPoint) : SettingsEvent
+
+  /** Reports a pan or zoom so the controller owns the live camera across recompositions. */
+  data class MapCameraMoved(val camera: MapCamera) : SettingsEvent
 
   data class OpenPicker(val target: PickerTarget) : SettingsEvent
 

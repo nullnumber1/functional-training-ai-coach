@@ -33,6 +33,19 @@ import kotlinx.coroutines.launch
 
 private const val MIN_QUERY_LENGTH = 2
 private const val SEARCH_DEBOUNCE_MS = 400L
+private const val MAX_LATITUDE = 90.0
+private const val MAX_LONGITUDE = 180.0
+private const val LONGITUDE_SPAN = 360.0
+
+/** Keeps a manually entered or provider point inside the geographic range before rounding. */
+internal fun normalizeGeoPoint(value: GeoPoint): GeoPoint {
+  val lon =
+    if (value.lon in -MAX_LONGITUDE..MAX_LONGITUDE) value.lon
+    else
+      (((value.lon + MAX_LONGITUDE) % LONGITUDE_SPAN + LONGITUDE_SPAN) % LONGITUDE_SPAN) -
+        MAX_LONGITUDE
+  return GeoPoint(value.lat.coerceIn(-MAX_LATITUDE, MAX_LATITUDE), lon)
+}
 
 /** Used only when a host constructs the ViewModel without an injected geocoder. */
 internal object UnavailableGeocoder : GeocodingClient {
@@ -163,6 +176,12 @@ internal class PlacesController(
       SettingsEvent.CloseMap -> {
         mapCamera.value = null
         showSheet(SettingsSheet.Place)
+        true
+      }
+      is SettingsEvent.MapCameraMoved -> {
+        if (mapCamera.value != null && mapCamera.value != event.camera) {
+          mapCamera.value = event.camera
+        }
         true
       }
       is SettingsEvent.SetMapLocation -> {
@@ -363,7 +382,7 @@ internal class PlacesController(
   /** Both entry paths write the same rounded point; an empty location removes it. */
   private fun setLocation(value: GeoPoint?) {
     val current = draft.value ?: return
-    val updated = current.copy(location = value?.roundedToTwoDecimals())
+    val updated = current.copy(location = value?.let(::normalizeGeoPoint)?.roundedToTwoDecimals())
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
   }

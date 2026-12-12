@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.settings.map
 
 import android.content.res.Configuration
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val PALETTE_SETTLE_MS = 120L
 
@@ -60,13 +62,14 @@ internal fun MapEditor(
   palette: MapPalette,
   onCancel: () -> Unit,
   onSet: (GeoPoint) -> Unit,
+  onCameraMoved: (MapCamera) -> Unit,
   modifier: Modifier = Modifier,
   factory: MapHostFactory = MapLibreMapHostFactory,
 ) {
   val context = LocalContext.current
   var loadState by remember { mutableStateOf<MapLoadState>(MapLoadState.Loading) }
   val host = remember(factory) { factory.create(context, camera, dark, palette) { loadState = it } }
-  val target by host.target.collectAsStateWithLifecycle()
+  val currentCamera by host.camera.collectAsStateWithLifecycle()
 
   DisposableEffect(host) { onDispose { host.onDestroy() } }
   val owner = LocalLifecycleOwner.current
@@ -85,6 +88,8 @@ internal fun MapEditor(
     owner.lifecycle.addObserver(observer)
     onDispose { owner.lifecycle.removeObserver(observer) }
   }
+  // Keep the live camera in the controller so rotation and theme changes do not lose a pan.
+  LaunchedEffect(currentCamera) { onCameraMoved(currentCamera) }
   // A mode change reloads the remote style; colors only repaint it after the theme settles.
   LaunchedEffect(host, dark) { host.load(dark, palette) }
   LaunchedEffect(host, palette) {
@@ -131,7 +136,7 @@ internal fun MapEditor(
       }
       Spacer(Modifier.width(AppTheme.spacing.m))
       Button(
-        onClick = { onSet(target) },
+        onClick = { onSet(currentCamera.target) },
         enabled = loadState == MapLoadState.Content,
         modifier = Modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(MapEditorTags.SET),
       ) {
@@ -173,6 +178,37 @@ internal object MapEditorTags {
   const val SET = "map-editor-set"
 }
 
+/** Studio previews must not construct a native MapView. */
+private object PreviewMapHostFactory : MapHostFactory {
+  override fun create(
+    context: android.content.Context,
+    initial: MapCamera,
+    dark: Boolean,
+    palette: MapPalette,
+    onState: (MapLoadState) -> Unit,
+  ): MapHost =
+    object : MapHost {
+      override val view = View(context)
+      override val camera = MutableStateFlow(initial)
+
+      override fun load(dark: Boolean, palette: MapPalette) = onState(MapLoadState.Content)
+
+      override fun retry() = load(dark, palette)
+
+      override fun applyStyle(dark: Boolean, palette: MapPalette) = Unit
+
+      override fun onStart() = Unit
+
+      override fun onResume() = Unit
+
+      override fun onPause() = Unit
+
+      override fun onStop() = Unit
+
+      override fun onDestroy() = Unit
+    }
+}
+
 @Preview(name = "Map editor, light")
 @Composable
 private fun MapEditorLightPreview() =
@@ -183,6 +219,8 @@ private fun MapEditorLightPreview() =
       palette = mapPalette(MaterialTheme.colorScheme),
       onCancel = {},
       onSet = {},
+      onCameraMoved = {},
+      factory = PreviewMapHostFactory,
     )
   }
 
@@ -196,5 +234,7 @@ private fun MapEditorDarkPreview() =
       palette = mapPalette(MaterialTheme.colorScheme),
       onCancel = {},
       onSet = {},
+      onCameraMoved = {},
+      factory = PreviewMapHostFactory,
     )
   }

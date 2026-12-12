@@ -24,8 +24,8 @@ sealed interface MapLoadState {
 interface MapHost {
   val view: View
 
-  /** Camera target after any pan or zoom performed by the user. */
-  val target: StateFlow<GeoPoint>
+  /** Camera target and zoom after any pan or zoom performed by the user. */
+  val camera: StateFlow<MapCamera>
 
   fun load(dark: Boolean, palette: MapPalette)
 
@@ -42,8 +42,6 @@ interface MapHost {
   fun onStop()
 
   fun onDestroy()
-
-  fun onLowMemory()
 }
 
 interface MapHostFactory {

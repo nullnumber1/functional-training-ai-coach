@@ -306,6 +306,7 @@ private fun MapLocationOverlay(
       palette = mapPalette(MaterialTheme.colorScheme),
       onCancel = { onEvent(SettingsEvent.CloseMap) },
       onSet = { onEvent(SettingsEvent.SetMapLocation(it)) },
+      onCameraMoved = { onEvent(SettingsEvent.MapCameraMoved(it)) },
       factory = mapHostFactory,
     )
   }

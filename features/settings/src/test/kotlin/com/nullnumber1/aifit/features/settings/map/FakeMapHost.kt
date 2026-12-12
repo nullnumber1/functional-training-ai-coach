@@ -5,7 +5,6 @@ import android.graphics.drawable.ColorDrawable
 import android.view.View
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.nullnumber1.aifit.core.model.GeoPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -39,8 +38,8 @@ internal class FakeMapHost(
   private val onState: (MapLoadState) -> Unit,
 ) : MapHost {
   override val view: View = View(context).apply { background = ColorDrawable(surface.toArgb()) }
-  private val targetFlow = MutableStateFlow(initial.target)
-  override val target: StateFlow<GeoPoint> = targetFlow
+  private val cameraFlow = MutableStateFlow(initial)
+  override val camera: StateFlow<MapCamera> = cameraFlow
 
   var destroyed = false
     private set
@@ -59,6 +58,11 @@ internal class FakeMapHost(
 
   var lifecycleEvents = emptyList<String>()
     private set
+
+  /** Simulates the user panning or zooming the map. */
+  fun pan(next: MapCamera) {
+    cameraFlow.value = next
+  }
 
   override fun load(dark: Boolean, palette: MapPalette) {
     loads++
@@ -96,8 +100,6 @@ internal class FakeMapHost(
     record("destroy")
     destroyed = true
   }
-
-  override fun onLowMemory() = record("low-memory")
 
   private fun record(event: String) {
     lifecycleEvents = lifecycleEvents + event

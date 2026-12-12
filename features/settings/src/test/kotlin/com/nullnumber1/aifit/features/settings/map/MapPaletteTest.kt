@@ -49,7 +49,7 @@ class MapPaletteTest {
 
   @Test
   fun `every grouped layer id maps to its role`() {
-    assertEquals(Role.Background, MapLayers.role("background"))
+    MapLayers.background.forEach { assertEquals(it, Role.Background, MapLayers.role(it)) }
     MapLayers.water.forEach { assertEquals(it, Role.Water, MapLayers.role(it)) }
     MapLayers.parks.forEach { assertEquals(it, Role.Parks, MapLayers.role(it)) }
     MapLayers.roads.forEach { assertEquals(it, Role.Roads, MapLayers.role(it)) }
@@ -57,19 +57,27 @@ class MapPaletteTest {
   }
 
   @Test
-  fun `land layers shields and unlisted ids keep their own colors`() {
+  fun `land and building fills use the background color`() {
+    val palette = mapPalette(paletteColorScheme(AppPalette.Classic, false))
+    MapLayers.background.forEach {
+      assertEquals(it, palette.background, palette.fillColor(MapLayers.role(it)))
+    }
+  }
+
+  @Test
+  fun `shields and unlisted ids keep their own colors`() {
+    val palette = mapPalette(paletteColorScheme(AppPalette.Classic, false))
     listOf(
-        "landuse_residential",
-        "landcover_glacier",
-        "landcover_ice_shelf",
         "highway-shield-non-us",
         "highway-shield-us-interstate",
         "road_shield_us",
-        "building",
         "boundary_country_z0-4",
         "unlisted_layer",
       )
-      .forEach { assertEquals(it, Role.Other, MapLayers.role(it)) }
+      .forEach {
+        assertEquals(it, Role.Other, MapLayers.role(it))
+        assertEquals(it, null, palette.fillColor(MapLayers.role(it)))
+      }
   }
 
   private fun assertRoles(scheme: ColorScheme) {

@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.settings
 import android.Manifest
 import android.app.Application
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -19,6 +20,7 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.map.FakeMapHostFactory
+import com.nullnumber1.aifit.features.settings.map.MapCamera
 import com.nullnumber1.aifit.features.settings.map.MapDefaults
 import com.nullnumber1.aifit.features.settings.map.MapEditorTags
 import com.nullnumber1.aifit.features.settings.sheet.PlaceSheetTags
@@ -268,6 +270,69 @@ class SettingsLocationFlowTest {
         .target,
       places.snapshot.single { it.id == "gym" }.location,
     )
+  }
+
+  @Test
+  fun `a panned camera survives editor recreation and is stored on set`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    val factory = FakeMapHostFactory()
+    val showRoute = mutableStateOf(true)
+    val panned = MapCamera(GeoPoint(52.55, 13.45), 16.0)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          if (showRoute.value) {
+            SettingsRoute(
+              vm,
+              currentLocation = FakeCurrentLocation(null),
+              mapHostFactory = factory,
+            )
+          }
+        }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    settle()
+    compose.runOnIdle { factory.hosts.single().pan(panned) }
+    settle()
+
+    assertEquals(panned, (vm.state.value as SettingsVmUiState.Ready).mapCamera)
+
+    compose.runOnIdle { showRoute.value = false }
+    settle()
+    compose.runOnIdle { showRoute.value = true }
+    settle()
+
+    assertEquals(2, factory.hosts.size)
+    assertEquals(true, factory.hosts.first().destroyed)
+    assertEquals(panned, factory.hosts.last().camera.value)
+    compose.onNodeWithTag(MapEditorTags.SET).performClick()
+    settle()
+    assertEquals(GeoPoint(52.55, 13.45), places.snapshot.single { it.id == "gym" }.location)
+  }
+
+  @Test
+  fun `out of range coordinates are normalized before they are stored`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    compose.setContent {
+      AppTheme {
+        Surface { SettingsRoute(vm, currentLocation = FakeCurrentLocation(GeoPoint(100.0, 200.0))) }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+
+    assertEquals(GeoPoint(90.0, -160.0), places.snapshot.single { it.id == "gym" }.location)
   }
 
   @Test

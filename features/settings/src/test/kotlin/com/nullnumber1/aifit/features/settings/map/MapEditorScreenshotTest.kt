@@ -97,6 +97,7 @@ class MapEditorScreenshotTest {
               palette = mapPalette(MaterialTheme.colorScheme),
               onCancel = {},
               onSet = {},
+              onCameraMoved = {},
               factory = FakeMapHostFactory(state, surface),
             )
           }
@@ -123,6 +124,7 @@ class MapEditorRussianScreenshotTest {
             palette = mapPalette(MaterialTheme.colorScheme),
             onCancel = {},
             onSet = {},
+            onCameraMoved = {},
             factory = FakeMapHostFactory(MapLoadState.Content),
           )
         }

@@ -39,13 +39,13 @@ private class MapLibreMapHost(
   private val onState: (MapLoadState) -> Unit,
 ) : MapHost {
   private val mapView = MapView(context)
-  private val targetFlow = MutableStateFlow(initial.target)
+  private val cameraFlow = MutableStateFlow(initial)
   private var map: MapLibreMap? = null
   private var loadedStyle: Style? = null
   private var destroyed = false
 
   override val view: View = mapView
-  override val target: StateFlow<GeoPoint> = targetFlow
+  override val camera: StateFlow<MapCamera> = cameraFlow
 
   init {
     mapView.onCreate(null)
@@ -63,7 +63,8 @@ private class MapLibreMapHost(
       ready.moveCamera(position)
       ready.addOnCameraMoveListener {
         ready.cameraPosition.target?.let { center ->
-          targetFlow.value = GeoPoint(center.latitude, center.longitude)
+          val position = ready.cameraPosition
+          cameraFlow.value = MapCamera(GeoPoint(center.latitude, center.longitude), position.zoom)
         }
       }
       load(dark, palette)
@@ -112,8 +113,6 @@ private class MapLibreMapHost(
     mapView.onDestroy()
   }
 
-  override fun onLowMemory() = mapView.onLowMemory()
-
   /** Applies the palette by known layer ids; anything the style adds later keeps its own color. */
   private fun recolor(style: Style, palette: MapPalette) {
     style.layers.forEach { layer ->
@@ -122,20 +121,15 @@ private class MapLibreMapHost(
           layer.setProperties(PropertyFactory.backgroundColor(palette.background.toArgb()))
         is FillLayer -> {
           val role = MapLayers.role(layer.id)
-          val color =
-            when (role) {
-              Role.Water -> palette.water
-              Role.Parks -> palette.parks
-              else -> palette.background
-            }.toArgb()
+          val color = palette.fillColor(role) ?: return@forEach
           // The dark style has a park pattern; a solid palette color must not keep it.
           if (role == Role.Parks) {
             layer.setProperties(
-              PropertyFactory.fillColor(color),
+              PropertyFactory.fillColor(color.toArgb()),
               PropertyFactory.fillPattern(""),
             )
           } else {
-            layer.setProperties(PropertyFactory.fillColor(color))
+            layer.setProperties(PropertyFactory.fillColor(color.toArgb()))
           }
         }
         is LineLayer ->

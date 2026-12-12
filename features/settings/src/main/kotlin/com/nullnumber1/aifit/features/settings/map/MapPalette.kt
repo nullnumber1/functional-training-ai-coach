@@ -24,8 +24,25 @@ fun mapPalette(scheme: ColorScheme): MapPalette =
     labelHalo = scheme.surface,
   )
 
+/** Fill color of a known role; null leaves unknown layers with the style's own color. */
+internal fun MapPalette.fillColor(role: Role): Color? =
+  when (role) {
+    Role.Background -> background
+    Role.Water -> water
+    Role.Parks -> parks
+    else -> null
+  }
+
 /** Layer id groups of the OpenFreeMap Positron and Dark styles; unknown ids keep their colors. */
 internal object MapLayers {
+  val background =
+    setOf(
+      "background",
+      "landuse_residential",
+      "landcover_glacier",
+      "landcover_ice_shelf",
+      "building",
+    )
   val water = setOf("water", "waterway")
   val parks = setOf("park", "landuse_park", "landcover_wood")
   val roads =
@@ -92,7 +109,7 @@ internal object MapLayers {
   /** Shields and one-way icons are not text labels: they keep the style's own colors. */
   fun role(id: String): Role =
     when (id) {
-      "background" -> Role.Background
+      in background -> Role.Background
       in labels -> Role.Labels
       in water -> Role.Water
       in parks -> Role.Parks
