@@ -110,22 +110,13 @@ class RunSessionFlowTest {
   @Test
   fun `a run from today is saved and appears in history with its distance and time`() {
     workouts = InMemoryWorkouts(now)
-    val today =
-      TodayViewModel(
-        workouts = workouts,
-        settings = FlowSettings(),
-        generator = RunGenerator,
-        clock = FixedClock(now),
-        zone = zone,
-      )
-    val history = HistoryListViewModel(workouts, zone, FixedClock(now))
     val completion = CompletableDeferred<Unit>()
 
     compose.setContent {
       CompositionLocalProvider(LocalActivityResultRegistryOwner provides NoPermissionsOwner()) {
         AppTheme {
           Surface {
-            Flow(today, history, completion)
+            Flow(completion)
           }
         }
       }
@@ -165,11 +156,17 @@ class RunSessionFlowTest {
 
   /** All four steps use the connected hosts; only navigation between them is stubbed. */
   @Composable
-  private fun Flow(
-    today: TodayViewModel,
-    history: HistoryListViewModel,
-    completion: CompletableDeferred<Unit>,
-  ) {
+  private fun Flow(completion: CompletableDeferred<Unit>) {
+    val today = remember {
+      TodayViewModel(
+        workouts = workouts,
+        settings = FlowSettings(),
+        generator = RunGenerator,
+        clock = FixedClock(now),
+        zone = zone,
+      )
+    }
+    val history = remember { HistoryListViewModel(workouts, zone, FixedClock(now)) }
     var step by remember { mutableStateOf(Step.Today) }
     var runId by remember { mutableStateOf("") }
     when (step) {
