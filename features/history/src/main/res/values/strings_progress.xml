@@ -35,6 +35,12 @@
   <string name="progress_running_pace">Running pace</string>
   <string name="progress_running_km">km</string>
   <string name="progress_running_per_km">per km</string>
+  <string name="progress_repeated_runs">Repeated runs</string>
+  <string name="progress_repeated_run_title">Repeated run at %1$s over %2$s</string>
+  <string name="progress_repeated_run_results">Results for %1$s %2$s</string>
+  <string name="progress_repeated_run_hint">Lower time is better</string>
+  <string name="progress_repeated_run_latest">Latest</string>
+  <string name="progress_repeated_run_best">Best</string>
 
   <string name="progress_metcons">Metcons</string>
   <string name="progress_metcon_description">Results for %1$s</string>

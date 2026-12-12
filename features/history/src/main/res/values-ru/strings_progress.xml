@@ -41,6 +41,12 @@
   <string name="progress_running_pace">Темп бега</string>
   <string name="progress_running_km">км</string>
   <string name="progress_running_per_km">на км</string>
+  <string name="progress_repeated_runs">Повторные забеги</string>
+  <string name="progress_repeated_run_title">Повторный забег в %1$s на %2$s</string>
+  <string name="progress_repeated_run_results">Результаты для %1$s %2$s</string>
+  <string name="progress_repeated_run_hint">Чем меньше время, тем лучше</string>
+  <string name="progress_repeated_run_latest">Последнее</string>
+  <string name="progress_repeated_run_best">Лучшее</string>
 
   <string name="progress_metcons">Метконы</string>
   <string name="progress_metcon_description">Результаты для %1$s</string>

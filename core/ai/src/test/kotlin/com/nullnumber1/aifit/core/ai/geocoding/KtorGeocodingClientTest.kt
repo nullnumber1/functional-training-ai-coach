@@ -2,8 +2,8 @@ package com.nullnumber1.aifit.core.ai.geocoding
 
 import com.nullnumber1.aifit.core.model.GeoPoint
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -11,7 +11,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 
 /** All geocoding responses are synthetic; no request leaves the test JVM. */
 class KtorGeocodingClientTest {
@@ -79,14 +82,39 @@ class KtorGeocodingClientTest {
   }
 
   @Test
-  fun `a timeout is reported and five second timeouts are configured`() = runBlocking {
-    val engine = MockEngine { throw HttpRequestTimeoutException("slow", 5_000L, null) }
-    val client = KtorGeocodingClient(engine)
+  fun `a response past the installed request timeout is a timeout`() {
+    val dispatcher = StandardTestDispatcher()
+    runTest(dispatcher) {
+      val engine =
+        MockEngine(
+          MockEngineConfig().apply {
+            this.dispatcher = dispatcher
+            addHandler {
+              delay(GEOCODING_TIMEOUT_MS + 1)
+              respond("{}", HttpStatusCode.OK, jsonHeaders)
+            }
+          },
+        )
+      assertEquals(GeocodingOutcome.Timeout, KtorGeocodingClient(engine).search("Berlin", "en"))
+    }
+  }
 
-    assertEquals(GeocodingOutcome.Timeout, client.search("Berlin", "en"))
-    assertEquals(GEOCODING_TIMEOUT_MS, client.timeoutConfig.requestTimeoutMillis)
-    assertEquals(GEOCODING_TIMEOUT_MS, client.timeoutConfig.connectTimeoutMillis)
-    assertEquals(GEOCODING_TIMEOUT_MS, client.timeoutConfig.socketTimeoutMillis)
+  @Test
+  fun `a response before the installed request timeout is not a timeout`() {
+    val dispatcher = StandardTestDispatcher()
+    runTest(dispatcher) {
+      val engine =
+        MockEngine(
+          MockEngineConfig().apply {
+            this.dispatcher = dispatcher
+            addHandler {
+              delay(GEOCODING_TIMEOUT_MS - 1)
+              respond("{}", HttpStatusCode.OK, jsonHeaders)
+            }
+          },
+        )
+      assertEquals(GeocodingOutcome.Empty, KtorGeocodingClient(engine).search("Berlin", "en"))
+    }
   }
 
   @Test

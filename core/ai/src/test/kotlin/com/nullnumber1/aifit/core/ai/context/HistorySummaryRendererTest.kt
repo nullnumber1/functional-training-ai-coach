@@ -9,6 +9,8 @@ import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconEntry
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
 import com.nullnumber1.aifit.core.model.history.summary.PatternRecency
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRun
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRunEntry
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyRunning
@@ -16,6 +18,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.time.Instant
 
 class HistorySummaryRendererTest {
   @Test
@@ -175,6 +178,45 @@ class HistorySummaryRendererTest {
     assertEquals("Running: 12.4 km this week, 8.0 km last week", lines.last())
     assertFalse(HistorySummaryRenderer.render(summary).contains("21.26"))
     assertFalse(HistorySummaryRenderer.render(emptySummary()).contains("Running:"))
+  }
+
+  @Test
+  fun `repeated runs render the latest and best time in unit words`() {
+    val summary =
+      emptySummary()
+        .copy(
+          placeNames = mapOf("place-42" to "Riverside Park"),
+          repeatedRuns =
+            listOf(
+              RepeatedRun(
+                placeId = "place-42",
+                roundedDistanceKm = 5.0,
+                entries =
+                  listOf(
+                    RepeatedRunEntry(
+                      LocalDate.of(2026, 11, 20),
+                      Instant.parse("2026-11-20T10:00:00Z"),
+                      "r1",
+                      1_570,
+                    ),
+                    RepeatedRunEntry(
+                      LocalDate.of(2026, 12, 1),
+                      Instant.parse("2026-12-01T10:00:00Z"),
+                      "r2",
+                      1_660,
+                    ),
+                  ),
+              ),
+            ),
+        )
+
+    val rendered = HistorySummaryRenderer.render(summary)
+
+    assertEquals(
+      "Repeated run Riverside Park 5 km: latest 27 min 40 s, best 26 min 10 s",
+      rendered.lines().last(),
+    )
+    assertFalse(rendered.contains("place-42"))
   }
 
   @Test

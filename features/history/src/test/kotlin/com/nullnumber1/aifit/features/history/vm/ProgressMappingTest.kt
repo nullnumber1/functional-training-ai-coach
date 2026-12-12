@@ -7,6 +7,8 @@ import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconEntry
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRun
+import com.nullnumber1.aifit.core.model.history.summary.RepeatedRunEntry
 import com.nullnumber1.aifit.core.model.history.summary.RunEntry
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.WeeklyAttendance
@@ -25,6 +27,7 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 import org.junit.Test
 
 private val ROUNDS = UnitWords("round", "rounds")
@@ -430,5 +433,85 @@ class ProgressMappingTest {
     assertEquals(ChartPoint("Dec 7", 0.4f), week)
     assertEquals("0.4 km", distanceLabel(week.value, "km"))
     assertEquals("0.4 км", distanceLabel(week.value, "км"))
+  }
+
+  @Test
+  fun `repeated runs are newest first and limited to five`() {
+    fun group(index: Int, date: LocalDate) =
+      RepeatedRun(
+        placeId = "place-$index",
+        roundedDistanceKm = 5.0,
+        entries =
+          listOf(
+            RepeatedRunEntry(
+              date.minusDays(7),
+              Instant.parse("${date.minusDays(7)}T09:00:00Z"),
+              "older-$index",
+              1_500,
+            ),
+            RepeatedRunEntry(date, Instant.parse("${date}T17:00:00Z"), "newer-$index", 1_600),
+          ),
+      )
+    val placeNames = (1..6).associate { "place-$it" to "Place $it" }
+    val dates = (1..6).associateWith { LocalDate.of(2026, 11, 2).plusDays(7L * (it - 1)) }
+    val summary =
+      summary(placeNames = placeNames)
+        .copy(
+          // Deliberately unsorted: the mapping, not the input, orders the cards.
+          repeatedRuns =
+            listOf(3, 6, 1, 5, 2, 4).map { index -> group(index, dates.getValue(index)) },
+        )
+
+    val ui =
+      progressState(summary, names, formatter = englishFormatter).toUiState(emptyMap())
+        as ProgressUiState.Content
+    val repeated = requireNotNull(ui.running).repeated
+    val newest = dates.getValue(6)
+
+    assertEquals((6 downTo 2).map { PlaceLabel.Named("Place $it") }, repeated.map { it.place })
+    assertEquals(
+      listOf(
+        ChartPoint(englishFormatter.short(newest.minusDays(7)), 1_500f),
+        ChartPoint(englishFormatter.short(newest), 1_600f),
+      ),
+      repeated.first().points,
+    )
+    assertEquals(1_600, repeated.first().latestSec)
+    assertEquals(1_500, repeated.first().bestSec)
+  }
+
+  @Test
+  fun `unnamed places do not consume a repeated run slot`() {
+    fun group(index: Int, date: LocalDate) =
+      RepeatedRun(
+        placeId = "place-$index",
+        roundedDistanceKm = 5.0,
+        entries =
+          listOf(
+            RepeatedRunEntry(
+              date.minusDays(7),
+              Instant.parse("${date.minusDays(7)}T09:00:00Z"),
+              "older-$index",
+              1_500,
+            ),
+            RepeatedRunEntry(date, Instant.parse("${date}T17:00:00Z"), "newer-$index", 1_600),
+          ),
+      )
+    val dates = (1..6).associateWith { LocalDate.of(2026, 11, 2).plusDays(7L * (it - 1)) }
+    // The newest place has an id but no stored name, so its group cannot be shown.
+    val summary =
+      summary(placeNames = (1..6).associate { "place-$it" to "Place $it" } - "place-6")
+        .copy(
+          repeatedRuns = (1..6).map { index -> group(index, dates.getValue(index)) },
+        )
+
+    val ui =
+      progressState(summary, names, formatter = englishFormatter).toUiState(emptyMap())
+        as ProgressUiState.Content
+
+    assertEquals(
+      (5 downTo 1).map { PlaceLabel.Named("Place $it") },
+      requireNotNull(ui.running).repeated.map { it.place },
+    )
   }
 }
