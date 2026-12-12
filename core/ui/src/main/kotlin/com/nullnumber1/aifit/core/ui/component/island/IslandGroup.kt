@@ -16,6 +16,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -29,6 +30,19 @@ private class IslandGroupScopeImpl : IslandGroupScope {
 
   override fun row(key: Any?, content: @Composable () -> Unit) {
     rows += IslandRowSpec(key, content)
+  }
+
+  override fun contentRow(key: Any?, content: @Composable () -> Unit) {
+    rows +=
+      IslandRowSpec(key) {
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+        ) {
+          content()
+        }
+      }
   }
 }
 
@@ -64,7 +78,8 @@ fun IslandGroup(
           modifier =
             Modifier.fillMaxWidth()
               .clip(segmentedShape(index, scope.rows.size))
-              .background(MaterialTheme.colorScheme.surfaceContainer),
+              .background(MaterialTheme.colorScheme.surfaceContainer)
+              .semantics { this[IslandContentInset] = AppTheme.spacing.l },
         ) {
           row.content()
         }
@@ -98,6 +113,33 @@ private fun IslandGroupFourRowsLightPreview() =
 @Composable
 private fun IslandGroupFourRowsDarkPreview() =
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { Surface { FourKindsIsland() } }
+
+@Preview(name = "Island group, content row, light")
+@Composable
+private fun IslandGroupContentRowLightPreview() =
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { ContentRowsIsland() } }
+
+@Preview(name = "Island group, content row, dark")
+@Composable
+private fun IslandGroupContentRowDarkPreview() =
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { Surface { ContentRowsIsland() } }
+
+/** A status line in a padded content row below a regular list row. */
+@Composable
+internal fun ContentRowsIsland() {
+  IslandGroup(title = stringResource(R.string.island_preview_session)) {
+    row("duration") {
+      IslandRow(headline = stringResource(R.string.island_preview_duration))
+    }
+    contentRow("status") {
+      Text(
+        text = stringResource(R.string.island_preview_duration_support),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
 
 @Composable
 private fun FourKindsIsland() {
