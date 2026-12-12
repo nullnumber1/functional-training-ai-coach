@@ -5,11 +5,14 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -34,6 +36,7 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.label.doseText
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
 import com.nullnumber1.aifit.features.workout.edit.ItemEditSheet
@@ -118,7 +121,11 @@ fun WorkoutRunRoute(
   }
   // No Scaffold: the run screen is full-bleed and applies its own navigationBarsPadding, so
   // Scaffold's default systemBars insets would pad it twice and clip the phase background.
-  Box(modifier = modifier.fillMaxSize()) {
+  // The host is a sibling below the screen: a snackbar takes its own height and lifts the
+  // toolbar instead of covering it. Empty hosts measure to zero.
+  // Every sheet has its own host; the Activity window sits under the modal scrim (F11).
+  val routeHost = adjust == null && sheet == null
+  Column(modifier = modifier.fillMaxSize()) {
     WorkoutRunScreen(
       state = state,
       onStartPause = {
@@ -162,15 +169,11 @@ fun WorkoutRunRoute(
           )
         }
       },
+      modifier =
+        Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState, routeHost),
     )
-    // Every sheet has its own host; the Activity window sits under the modal scrim (F11).
-    if (adjust == null && sheet == null) {
-      SnackbarHost(
-        hostState = snackbarHostState,
-        modifier =
-          Modifier.align(Alignment.BottomCenter)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
-      )
+    if (routeHost) {
+      RunSnackbarHost(snackbarHostState)
     }
   }
 
@@ -195,6 +198,41 @@ fun WorkoutRunRoute(
       onCancel = { onAdjustEvent(RunAdjustEvent.Dictation.DismissDownload) },
     )
   }
+}
+
+/**
+ * While the route's own host shows a snackbar, the screen consumes the bottom insets that host
+ * pads. A snackbar shown inside an open sheet leaves the screen's insets alone.
+ */
+@Composable
+private fun Modifier.consumeSnackbarInsets(
+  snackbarHostState: SnackbarHostState,
+  routeHost: Boolean,
+): Modifier =
+  then(
+    if (routeHost && snackbarHostState.currentSnackbarData != null) {
+      Modifier.consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+    } else {
+      Modifier
+    },
+  )
+
+/** Hosts the run snackbar below the screen; only a visible one reserves layout space. */
+@Composable
+private fun RunSnackbarHost(hostState: SnackbarHostState) {
+  SnackbarHost(
+    hostState = hostState,
+    modifier =
+      Modifier.fillMaxWidth()
+        .then(
+          if (hostState.currentSnackbarData != null) {
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+              .padding(top = AppTheme.spacing.xs)
+          } else {
+            Modifier
+          },
+        ),
+  )
 }
 
 /** Hoisted callbacks, so the sheet host never forwards the ViewModel itself. */
