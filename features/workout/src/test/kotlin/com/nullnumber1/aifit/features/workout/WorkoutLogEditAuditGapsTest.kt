@@ -21,7 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.test.core.app.ApplicationProvider
@@ -118,17 +118,17 @@ class WorkoutLogEditAuditGapsTest {
 
   // Item 4: every tall sheet scrolls to its action at double font scale on a narrow screen.
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h200dp-xxhdpi", fontScale = 2f)
   fun `item 4 narrow timer sheet scrolls to save`() =
     checkScrollable({ TimerContent() }, R.string.workout_edit_save)
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h200dp-xxhdpi", fontScale = 2f)
   fun `item 4 narrow metcon sheet scrolls to save`() =
     checkScrollable({ MetconContent() }, R.string.log_save)
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h200dp-xxhdpi", fontScale = 2f)
   fun `item 4 narrow set sheet scrolls to save`() =
     checkScrollable({ SetContent() }, R.string.log_save)
 
@@ -282,16 +282,28 @@ class WorkoutLogEditAuditGapsTest {
 
   private fun checkScrollable(content: @Composable () -> Unit, action: Int) {
     compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { content() } } }
-    val button = compose.onNode(actionButton(action)).performScrollTo()
-    button.assertExists()
+    val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
+    val button = compose.onNode(actionButton(action))
+    val before = button.fetchSemanticsNode().boundsInRoot
+    assertTrue(
+      before.height == 0f || before.top >= viewport.bottom - 1f,
+      "action was already inside the viewport, so the scroll check is vacuous: $before, $viewport",
+    )
+    compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).performSemanticsAction(
+      SemanticsActions.ScrollBy,
+    ) {
+      assertTrue(it.invoke(0f, 10_000f), "scroll action was rejected")
+    }
+    compose.waitForIdle()
+    val after = button.fetchSemanticsNode().boundsInRoot
+    assertTrue(after.height > 0f, "action never became visible after scrolling: $after")
+    assertTrue(
+      after.bottom <= viewport.bottom + 1f && after.top >= viewport.top - 1f,
+      "action is outside the viewport after scrolling: $after, $viewport",
+    )
     assertTrue(
       button.fetchSemanticsNode().size.height >= px(AppTheme.sizes.touchTarget) - 1f,
       "action is shorter than the touch target",
-    )
-    assertTrue(
-      button.fetchSemanticsNode().boundsInRoot.bottom <=
-        compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom + 1f,
-      "action stays below the viewport after scrolling",
     )
   }
 
