@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -31,6 +32,8 @@ import com.nullnumber1.aifit.core.data.backup.BackupService
 import com.nullnumber1.aifit.core.data.backup.ImportResult
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
+import com.nullnumber1.aifit.core.data.location.AndroidCurrentLocationSource
+import com.nullnumber1.aifit.core.data.location.CurrentLocationSource
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
@@ -64,9 +67,41 @@ import kotlinx.serialization.json.JsonObject
  * A cancelled picker delivers `null` and leaves the state untouched.
  */
 @Composable
-fun SettingsRoute(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+fun SettingsRoute(
+  viewModel: SettingsViewModel,
+  modifier: Modifier = Modifier,
+  /** A fixed coarse point for previews and tests; production reads the device once on tap. */
+  currentLocation: CurrentLocationSource? = null,
+) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val resources = LocalResources.current
+  val context = LocalContext.current
+  val androidLocation =
+    remember(context) { AndroidCurrentLocationSource(context.applicationContext) }
+  val location = currentLocation ?: androidLocation
+  val locationLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) {
+        viewModel.onEvent(SettingsEvent.CurrentLocation(location))
+      } else {
+        viewModel.onEvent(SettingsEvent.LocationPermissionDenied)
+      }
+    }
+  val handleEvent: (SettingsEvent) -> Unit = { event ->
+    if (event == SettingsEvent.UseCurrentLocation) {
+      if (
+        context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+          PackageManager.PERMISSION_GRANTED
+      ) {
+        viewModel.onEvent(SettingsEvent.CurrentLocation(location))
+      } else {
+        // The permission is requested only by this tap, never at startup or in the background.
+        locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+      }
+    } else {
+      viewModel.onEvent(event)
+    }
+  }
   LaunchedEffect(Unit) {
     viewModel.onEvent(
       SettingsEvent.EquipmentLabels(
@@ -138,7 +173,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
   SettingsOverlays(
     current = current,
     sources = sources,
-    onEvent = { viewModel.onEvent(it) },
+    onEvent = handleEvent,
     dictate = dictate,
     dictationMessages = viewModel.dictationMessageEvents,
     canDownloadModel = viewModel.canDownloadModel,
@@ -251,6 +286,8 @@ private fun PlacesOverlays(
           pool = current.pool,
           onEvent = onEvent,
           onDismiss = dismiss,
+          locationQuery = current.locationQuery,
+          locationSearch = current.locationSearch,
         )
       }
     SettingsSheet.EquipmentPicker -> {
