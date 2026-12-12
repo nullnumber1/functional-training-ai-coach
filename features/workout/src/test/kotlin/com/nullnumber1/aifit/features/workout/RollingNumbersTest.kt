@@ -27,6 +27,7 @@ import com.nullnumber1.aifit.features.workout.log.SetLogTable
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +93,11 @@ class RollingNumbersTest {
     compose.waitForIdle()
     compose.mainClock.advanceTimeByFrame()
     compose.onMergedText("45 s").assertIsDisplayed()
+    // At the normal font size a short unit stays on the number's line, as a plain value does.
+    val number = compose.onNodeWithText("45", useUnmergedTree = true).fetchSemanticsNode()
+    val unit = compose.onNodeWithText("s", useUnmergedTree = true).fetchSemanticsNode()
+    assertTrue(unit.boundsInRoot.left >= number.boundsInRoot.right)
+    assertTrue(unit.boundsInRoot.top < number.boundsInRoot.bottom)
 
     value = "46 s"
     compose.waitForIdle()
@@ -99,7 +105,7 @@ class RollingNumbersTest {
 
     compose.onAllNodesWithText("5", useUnmergedTree = true).assertCountEquals(1)
     compose.onAllNodesWithText("6", useUnmergedTree = true).assertCountEquals(1)
-    compose.onAllNodesWithText(" s", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText("s", useUnmergedTree = true).assertCountEquals(1)
   }
 
   @Test

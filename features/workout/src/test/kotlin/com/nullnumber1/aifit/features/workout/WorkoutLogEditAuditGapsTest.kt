@@ -251,7 +251,7 @@ class WorkoutLogEditAuditGapsTest {
     )
     val timed = secondsLabel()
     val number = timed.takeWhile { it.isDigit() }
-    val unit = timed.drop(number.length)
+    val unit = timed.drop(number.length).trim()
     val numberNode = compose.onNodeWithText(number, useUnmergedTree = true).fetchSemanticsNode()
     val unitNode = compose.onNodeWithText(unit, useUnmergedTree = true).fetchSemanticsNode()
     listOf(numberNode, unitNode).forEach { node ->

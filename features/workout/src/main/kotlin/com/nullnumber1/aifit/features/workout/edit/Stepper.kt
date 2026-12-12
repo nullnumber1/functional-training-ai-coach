@@ -2,7 +2,7 @@ package com.nullnumber1.aifit.features.workout.edit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,11 +20,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.RollingText
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -71,6 +75,63 @@ private fun splitValue(value: String): Pair<String, String> {
   return if (boundary <= 0) "" to value else value.take(boundary) to value.drop(boundary)
 }
 
+/**
+ * A value with a unit: the number rolls in the numeral font and the unit stays on its line while
+ * both fit the slot; otherwise the unit goes under the number. Both lines are centred, and the
+ * whole value is read as one phrase.
+ */
+@Composable
+private fun UnitValue(value: String, slotWidth: Dp) {
+  val (number, rawUnit) = splitValue(value)
+  val unit = rawUnit.trim()
+  val numberStyle = AppTheme.numerals.metric.copy(color = LocalContentColor.current)
+  val unitStyle = MaterialTheme.typography.labelLarge
+  val gap = AppTheme.spacing.xs
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val unitWidth = with(density) { measurer.measure(unit, unitStyle).size.width.toDp() }
+  val numberWidth =
+    if (number.isEmpty()) 0.dp
+    else {
+      // RollingText draws tabular digits, so measure the same glyphs.
+      val digits = numberStyle.copy(fontFeatureSettings = "tnum")
+      with(density) { measurer.measure(number, digits).size.width.toDp() }
+    }
+  val inline = number.isEmpty() || numberWidth + gap + unitWidth <= slotWidth
+  val modifier = Modifier.width(slotWidth).clearAndSetSemantics { text = AnnotatedString(value) }
+  if (inline) {
+    Row(
+      modifier = modifier,
+      horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+    ) {
+      if (number.isNotEmpty()) {
+        RollingText(number, style = numberStyle, modifier = Modifier.alignByBaseline())
+      }
+      // Measured above to fit, so it keeps that width on one line.
+      Text(
+        unit,
+        style = unitStyle,
+        maxLines = 1,
+        modifier = Modifier.alignByBaseline().width(unitWidth),
+      )
+    }
+  } else {
+    Column(
+      modifier = modifier,
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+      RollingText(number, style = numberStyle)
+      Text(
+        unit,
+        style = unitStyle,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.width(minOf(unitWidth, slotWidth)),
+      )
+    }
+  }
+}
+
 /** One stepper control. Both buttons are at least the minimum gym touch target. */
 @Composable
 internal fun Stepper(
@@ -114,26 +175,7 @@ internal fun Stepper(
         )
       }
     } else {
-      val (number, unit) = splitValue(value)
-      FlowRow(
-        modifier = Modifier.width(slotWidth).semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-      ) {
-        if (number.isNotEmpty()) {
-          RollingText(
-            number,
-            style = AppTheme.numerals.metric.copy(color = LocalContentColor.current),
-          )
-        }
-        // Full slot width: the unit drops to its own line instead of being squeezed next to the
-        // number, so a long localized word wraps without overflowing the control.
-        Text(
-          unit,
-          style = MaterialTheme.typography.labelLarge,
-          modifier = Modifier.width(slotWidth),
-        )
-      }
+      UnitValue(value, slotWidth)
     }
     IconButton(
       onClick = onIncrease,
