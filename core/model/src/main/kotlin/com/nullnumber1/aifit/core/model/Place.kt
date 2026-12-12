@@ -48,6 +48,13 @@ data class Place(
   val weatherMatters: Boolean = false,
 )
 
+/** A run can be prescribed or started here when the inventory has a route or a treadmill (F18). */
+fun Place.supportsRunning(): Boolean =
+  inventory.keys.any { ref ->
+    ref is EquipmentRef.BuiltIn &&
+      (ref.equipment == Equipment.RunningRoute || ref.equipment == Equipment.Treadmill)
+  }
+
 /** Five starting suggestions per place type from F2; the type never restricts the pool. */
 fun suggestionsFor(type: PlaceType): List<EquipmentRef> {
   fun builtIn(equipment: Equipment) = EquipmentRef.BuiltIn(equipment)
