@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.ui.component.island
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,7 +36,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  *
  * With [avoidCrowdedTrailing], a trailing badge that would split a word in the headline moves below
  * it and lets the headline take the full row width. The decision comes from the headline's own text
- * layout; a badge that leaves every word whole keeps its place at the end of the row.
+ * layout; a badge that leaves every word whole keeps its place at the end of the row. The decision
+ * is recomputed when the headline, the row width or the font scale changes.
  */
 @Composable
 fun IslandRow(
@@ -55,7 +58,6 @@ fun IslandRow(
   avoidCrowdedTrailing: Boolean = false,
 ) {
   var supportingOverflowing by remember { mutableStateOf(false) }
-  var badgeBelow by remember { mutableStateOf(false) }
   val supportingText: (@Composable () -> Unit)? =
     if (supporting != null) {
       {
@@ -77,40 +79,46 @@ fun IslandRow(
         )
       }
     } else null
-  val below = avoidCrowdedTrailing && badgeBelow && trailing != null
-  // Once the badge has moved, the headline has the full width. Keep it there: flipping back would
-  // put the badge beside the headline again and re-break the word on the next layout pass.
-  val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
-    if (avoidCrowdedTrailing && !badgeBelow) {
-      { if (it.breaksWord(headline)) badgeBelow = true }
-    } else null
+  // The decision depends on the width the headline gets, which changes with the row width, the
+  // headline itself and the font scale. Recompute it from a clean state whenever one of those
+  // inputs changes so a wider row, a shorter text or a smaller font can restore the trailing badge.
+  // Within one set of inputs the latch only moves false -> true: flipping back would put the badge
+  // beside the headline again and re-break the word on the next layout pass.
+  BoxWithConstraints {
+    var badgeBelow by remember(headline, maxWidth, LocalDensity.current) { mutableStateOf(false) }
+    val below = avoidCrowdedTrailing && badgeBelow && trailing != null
+    val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
+      if (avoidCrowdedTrailing && !badgeBelow) {
+        { if (it.breaksWord(headline)) badgeBelow = true }
+      } else null
 
-  IslandListItem(
-    headline = {
-      Text(
-        text = headline,
-        style = headlineStyle,
-        modifier = headlineModifier,
-        onTextLayout = onHeadlineLayout,
-      )
-    },
-    supportingText = if (below) null else supportingText,
-    supportingContent =
-      if (below) {
-        {
-          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-            supportingText?.invoke()
-            supportingContent?.invoke()
-            trailing()
+    IslandListItem(
+      headline = {
+        Text(
+          text = headline,
+          style = headlineStyle,
+          modifier = headlineModifier,
+          onTextLayout = onHeadlineLayout,
+        )
+      },
+      supportingText = if (below) null else supportingText,
+      supportingContent =
+        if (below) {
+          {
+            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+              supportingText?.invoke()
+              supportingContent?.invoke()
+              trailing()
+            }
           }
-        }
-      } else supportingContent,
-    leading = leading,
-    leadingContent = leadingContent,
-    trailing = if (below) null else trailing,
-    onClick = onClick,
-    modifier = modifier,
-  )
+        } else supportingContent,
+      leading = leading,
+      leadingContent = leadingContent,
+      trailing = if (below) null else trailing,
+      onClick = onClick,
+      modifier = modifier,
+    )
+  }
 }
 
 /** The single list item shared by the plain and the badge-below layouts. */
