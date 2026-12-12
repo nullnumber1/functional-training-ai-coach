@@ -146,6 +146,59 @@ class OnboardingPlacesSaveTest {
   }
 
   @Test
+  fun `a failed pool read sets load error and retry recovers`() = run {
+    val pool = PreviewPool().apply { failCustom = true }
+    val viewModel = createViewModel(PreviewDeps(), PreviewPlaces(), pool)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.state.value.loadError)
+
+    pool.failCustom = false
+    viewModel.retryLoad()
+    advanceUntilIdle()
+
+    assertEquals(false, viewModel.state.value.loadError)
+    assertEquals(false, viewModel.state.value.loading)
+  }
+
+  @Test
+  fun `a double tap on add custom writes only the first pool item`() = run {
+    val pool = PreviewPool()
+    val viewModel = createViewModel(PreviewDeps(), PreviewPlaces(), pool)
+    advanceUntilIdle()
+    viewModel.onEvent(OnboardingEvent.AddPlace)
+    val id = viewModel.state.value.form.places.single().id
+
+    viewModel.addCustomEquipment(id, "first item")
+    viewModel.addCustomEquipment(id, "second item")
+    advanceUntilIdle()
+
+    val state = viewModel.state.value
+    val refs = state.form.places.single().inventory.keys.filterIsInstance<EquipmentRef.Custom>()
+    assertEquals(1, refs.size)
+    assertEquals(EquipmentStatus.Unverified, state.form.places.single().inventory[refs.single()])
+    assertEquals(1, state.pool.count { it.ref is EquipmentRef.Custom })
+    assertEquals("first item", pool.nameOf(refs.single()))
+  }
+
+  @Test
+  fun `a failed custom add reports the save error and leaves the inventory unchanged`() = run {
+    val pool = PreviewPool().apply { failAdd = true }
+    val viewModel = createViewModel(PreviewDeps(), PreviewPlaces(), pool)
+    advanceUntilIdle()
+    viewModel.onEvent(OnboardingEvent.AddPlace)
+    val id = viewModel.state.value.form.places.single().id
+    val before = viewModel.state.value.form.places.single().inventory
+
+    viewModel.addCustomEquipment(id, "outdoor leg press")
+    advanceUntilIdle()
+
+    assertTrue(viewModel.state.value.saveError)
+    assertEquals(before, viewModel.state.value.form.places.single().inventory)
+    assertEquals(0, viewModel.state.value.pool.count { it.ref is EquipmentRef.Custom })
+  }
+
+  @Test
   fun `new gym starts from F2 items and a type change keeps the user edits`() = run {
     val viewModel = createViewModel(PreviewDeps(), PreviewPlaces())
     advanceUntilIdle()
@@ -181,7 +234,11 @@ class OnboardingPlacesSaveTest {
     )
   }
 
-  private fun createViewModel(deps: PreviewDeps, places: PreviewPlaces) =
+  private fun createViewModel(
+    deps: PreviewDeps,
+    places: PreviewPlaces,
+    pool: PreviewPool = PreviewPool(),
+  ) =
     OnboardingViewModel(
       defaultSeed = "synthetic default seed",
       profile = deps,
@@ -189,6 +246,7 @@ class OnboardingPlacesSaveTest {
       settings = deps,
       checker = PreviewAi(),
       clients = PreviewAi(),
+      equipmentPool = pool,
       clock = Clock.System,
       zone = ZoneId.of("UTC"),
     )

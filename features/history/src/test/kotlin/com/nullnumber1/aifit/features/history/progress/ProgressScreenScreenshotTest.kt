@@ -10,14 +10,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
-import com.nullnumber1.aifit.features.history.shortDateFormatter
 import java.time.LocalDate
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -302,7 +303,7 @@ class ProgressScreenScreenshotTest {
     bestTime: String,
   ) {
     val running = requireNotNull(repeatedRunsProgress.running)
-    val dates = shortDateFormatter()
+    val dates = AppDateFormatter(Locale.getDefault())
     val repeated =
       running.repeated
         .first()
@@ -310,8 +311,8 @@ class ProgressScreenScreenshotTest {
           place = PlaceLabel.Named(place),
           points =
             listOf(
-              ChartPoint(dates.format(LocalDate.of(2026, 11, 2)), 3_600f),
-              ChartPoint(dates.format(LocalDate.of(2026, 12, 7)), 3_725f),
+              ChartPoint(dates.short(LocalDate.of(2026, 11, 2)), 3_600f),
+              ChartPoint(dates.short(LocalDate.of(2026, 12, 7)), 3_725f),
             ),
           latestSec = 3_725,
           bestSec = 3_600,

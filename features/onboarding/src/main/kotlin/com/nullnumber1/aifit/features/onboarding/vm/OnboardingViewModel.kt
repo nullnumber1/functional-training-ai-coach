@@ -10,11 +10,16 @@ import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
+import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
+import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.data.settings.normalizeAiBaseUrl
+import com.nullnumber1.aifit.core.model.CustomEquipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -26,6 +31,7 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
@@ -70,10 +76,20 @@ enum class OnboardingMessage {
   RecognitionFailed,
 }
 
+/** Snapshot read once on load: storage values and the resolved equipment pool. */
+private data class InitialData(
+  val profile: Profile?,
+  val ai: AiSettings,
+  val places: List<Place>,
+  val pool: List<EquipmentItemUi>,
+)
+
 /** Form state from the reducer plus loading, save outcome and the transient load failure. */
 data class OnboardingVmUiState(
   val loading: Boolean = true,
   val loadError: Boolean = false,
+  /** Pool items with resolved custom names; built-ins keep a null name and use UI labels. */
+  val pool: List<EquipmentItemUi> = emptyList(),
   val form: OnboardingUiState = OnboardingUiState(),
   val saveError: Boolean = false,
   val dictationButton: DictationButtonState? = null,
@@ -92,6 +108,8 @@ class OnboardingViewModel(
   private val profile: ProfileRepository,
   private val places: PlaceRepository,
   private val settings: SettingsRepository,
+  // The default serves previews and tests; production passes the registry-backed pool.
+  private val equipmentPool: EquipmentPoolRepository = PreviewPool(),
   private val checker: ConnectionChecker,
   private val clients: ChatClientProvider,
   clock: Clock,
@@ -122,6 +140,8 @@ class OnboardingViewModel(
   private val dictationOwner = dictation?.let(::DictationOwner)
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
+  /** One in-flight custom add: a double tap must not create two pool items. */
+  private var customAddJob: Job? = null
 
   init {
     viewModelScope.launch { load() }
@@ -132,9 +152,19 @@ class OnboardingViewModel(
   }
 
   private suspend fun load() {
-    val (stored, ai, storedPlaces) =
+    val (stored, ai, storedPlaces, poolItems) =
       try {
-        Triple(profile.get(), settings.ai.first(), places.observeAll().first())
+        val custom = equipmentPool.custom()
+        val names = custom.associateBy(CustomEquipment::id, CustomEquipment::name)
+        val refs = equipmentPool.all()
+        InitialData(
+          profile.get(),
+          settings.ai.first(),
+          places.observeAll().first(),
+          refs.map { ref ->
+            EquipmentItemUi(ref, (ref as? EquipmentRef.Custom)?.id?.let(names::get))
+          },
+        )
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
@@ -155,7 +185,7 @@ class OnboardingViewModel(
         model = ai.model,
       )
     val form = restoredForm(defaults)
-    mutableState.value = OnboardingVmUiState(loading = false, form = form)
+    mutableState.value = OnboardingVmUiState(loading = false, pool = poolItems, form = form)
     // Write the clamped inherited draft back so a second process death cannot put an oversized
     // seed into the bundle again.
     persist(form)
@@ -271,6 +301,48 @@ class OnboardingViewModel(
       state.copy(form = limited, saveError = false)
     }
     persist(mutableState.value.form)
+  }
+
+  /**
+   * F2: writes a typed item to the pool and selects it in [placeId] as Unverified, the same path as
+   * Settings. The place itself is written only on Finish; an in-flight add ignores repeated taps.
+   */
+  fun addCustomEquipment(placeId: String, query: String) {
+    if (mutableState.value.loading || customAddJob?.isActive == true) return
+    val name = query.trim().limitFreeText()
+    if (name.isBlank()) return
+    customAddJob = viewModelScope.launch {
+      try {
+        val item = equipmentPool.add(name)
+        val ref = EquipmentRef.Custom(item.id)
+        mutableState.update { state ->
+          state.copy(
+            pool = state.pool + EquipmentItemUi(ref, item.name),
+            form =
+              state.form.copy(
+                places =
+                  state.form.places.map { place ->
+                    if (place.id != placeId || ref in place.inventory) {
+                      place
+                    } else {
+                      place.copy(
+                        inventory = place.inventory + (ref to EquipmentStatus.Unverified),
+                        inventoryEdited = true,
+                      )
+                    }
+                  },
+              ),
+          )
+        }
+        persist(mutableState.value.form)
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        mutableState.update { it.copy(saveError = true) }
+      } finally {
+        customAddJob = null
+      }
+    }
   }
 
   /** Sends the minimal schema-bound request; ignored unless all three AI fields are filled. */

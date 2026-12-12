@@ -64,6 +64,46 @@ class OnboardingScreenshotTest {
 
   @Test fun placesDark() = captureStep(OnboardingStep.Places, ThemeMode.Dark)
 
+  @Test fun emptyPlacesLight() = captureEmpty("onboarding_places_empty_light", ThemeMode.Light)
+
+  @Test fun emptyPlacesDark() = captureEmpty("onboarding_places_empty_dark", ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyPlacesLightLargeFont() =
+    captureEmpty("onboarding_places_empty_light_font_2", ThemeMode.Light)
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyPlacesDarkLargeFont() =
+    captureEmpty("onboarding_places_empty_dark_font_2", ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun emptyPlacesRussianLight() = captureEmpty("onboarding_places_empty_ru_light", ThemeMode.Light)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun emptyPlacesRussianDark() = captureEmpty("onboarding_places_empty_ru_dark", ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyPlacesRussianLightLargeFont() =
+    captureEmpty("onboarding_places_empty_ru_light_font_2", ThemeMode.Light)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyPlacesRussianDarkLargeFont() =
+    captureEmpty("onboarding_places_empty_ru_dark_font_2", ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyPlacesLargeFontFitsNarrowScreenEn() = assertEmptyStepFits()
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun emptyPlacesLargeFontFitsNarrowScreenRu() = assertEmptyStepFits()
+
   @Test
   fun frequencyPureBlack() =
     capture("onboarding_frequency_pure_black", pureBlack()) {
@@ -306,6 +346,21 @@ class OnboardingScreenshotTest {
       OnboardingContent(state(step), {}, {}, {})
     }
 
+  private fun captureEmpty(name: String, mode: ThemeMode) =
+    capture(name, mode) { OnboardingContent(emptyState(), {}, {}, {}) }
+
+  private fun assertEmptyStepFits() {
+    compose.setContent {
+      AppTheme { Surface { OnboardingContent(emptyState(), {}, {}, {}) } }
+    }
+    listOf(
+        label(R.string.onboarding_places_empty_title),
+        label(R.string.onboarding_places_empty_body),
+        label(R.string.onboarding_place_add),
+      )
+      .forEach { assertWithinContainerAndScreen(it) }
+  }
+
   private fun capture(name: String, mode: ThemeMode, content: @Composable () -> Unit) =
     capture(name, ThemeSettings(mode = mode), content)
 
@@ -410,6 +465,13 @@ class OnboardingScreenshotTest {
       )
     }
   }
+
+  private fun emptyState() =
+    OnboardingUiState(
+      step = OnboardingStep.Places,
+      seed = label(R.string.onboarding_seed_default),
+      frequency = 2,
+    )
 
   private fun pureBlack() = ThemeSettings(mode = ThemeMode.Dark, pureBlack = true)
 

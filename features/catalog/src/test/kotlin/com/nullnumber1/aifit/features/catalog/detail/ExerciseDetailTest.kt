@@ -18,9 +18,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.ExerciseLevel
 import com.nullnumber1.aifit.core.ui.R as CoreR
-import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.R
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -75,7 +75,7 @@ class ExerciseDetailTest {
     val state =
       sampleDetailContent.copy(
         topKg = emptyList(),
-        lastSessions = listOf(SessionFacts("Dec 5", emptyList())),
+        lastSessions = listOf(SessionFacts(LocalDate.of(2026, 12, 5), emptyList())),
       )
     compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
 
@@ -115,7 +115,8 @@ class ExerciseDetailTest {
       sampleDetailContent.copy(
         topKg = emptyList(),
         sessionCount = 7,
-        lastSessions = (1..5).map { SessionFacts("Dec $it", listOf(SetFact(60.0, 5))) },
+        lastSessions =
+          (1..5).map { SessionFacts(LocalDate.of(2026, 12, it), listOf(SetFact(60.0, 5))) },
       )
     compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
 
@@ -195,7 +196,13 @@ class ExerciseDetailTest {
   fun `repeated sets keep one chip row each without a folded set count`() {
     val state =
       sampleDetailContent.copy(
-        lastSessions = listOf(SessionFacts("Dec 12", listOf(SetFact(60.0, 5), SetFact(60.0, 5)))),
+        lastSessions =
+          listOf(
+            SessionFacts(
+              LocalDate.of(2026, 12, 12),
+              listOf(SetFact(60.0, 5), SetFact(60.0, 5)),
+            ),
+          ),
       )
     compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
 
@@ -205,7 +212,10 @@ class ExerciseDetailTest {
   }
 
   private fun singlePoint() =
-    sampleDetailContent.copy(topKg = listOf(ChartPoint("Dec 12", 65f)), lastSessions = emptyList())
+    sampleDetailContent.copy(
+      topKg = listOf(WeightPoint(LocalDate.of(2026, 12, 12), 65f)),
+      lastSessions = emptyList(),
+    )
 
   private fun label(resId: Int, vararg args: Any): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)

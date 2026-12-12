@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
 import com.nullnumber1.aifit.core.model.history.summary.placeBuckets
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
 import com.nullnumber1.aifit.features.history.progress.ExerciseProgressUi
@@ -15,18 +16,13 @@ import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.RepeatedRunUi
 import com.nullnumber1.aifit.features.history.progress.RunningProgressUi
 import com.nullnumber1.aifit.features.history.progress.attendanceWindow
-import com.nullnumber1.aifit.features.history.shortDateFormatter
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.format.DateTimeFormatter
 
 private const val MAX_KEY_EXERCISES = 6
 private const val MAX_REPEATED_RUNS = 5
 private const val MIN_WEIGHTED_SESSIONS = 2
 private const val REPS_SCALE = 100f
-
-internal val chartDate: DateTimeFormatter
-  get() = shortDateFormatter()
 
 /** A repeated metcon before the Route resolves the resource-backed format name (F13). */
 data class MetconVm(
@@ -64,19 +60,20 @@ internal fun progressState(
   summary: HistorySummary,
   names: Map<String, String>,
   selectedId: String? = null,
+  formatter: AppDateFormatter,
 ): ProgressVmState {
   if (summary.completedCount == 0) return ProgressVmState.Empty
-  val exercises = keyExercises(summary, names)
+  val exercises = keyExercises(summary, names, formatter)
   return ProgressVmState.Content(
     attendance =
       summary.attendance.map { week ->
-        ChartPoint(chartDate.format(week.weekStart), week.count.toFloat())
+        ChartPoint(formatter.short(week.weekStart), week.count.toFloat())
       },
     attendanceByPlace =
       summary.attendance.map { week ->
         val buckets = week.placeBuckets(summary.placeNames)
         AttendanceWeekUi(
-          label = chartDate.format(week.weekStart),
+          label = formatter.short(week.weekStart),
           byPlace =
             buckets.mapNotNull { bucket ->
               val id = bucket.placeId ?: return@mapNotNull null
@@ -90,8 +87,8 @@ internal fun progressState(
     selectedExerciseId =
       selectedId?.takeIf { id -> exercises.any { it.exerciseId == id } }
         ?: exercises.firstOrNull()?.exerciseId,
-    metcons = summary.metcons.mapNotNull { metcon -> metconVm(metcon, names) },
-    running = runningProgress(summary),
+    metcons = summary.metcons.mapNotNull { metcon -> metconVm(metcon, names, formatter) },
+    running = runningProgress(summary, formatter),
   )
 }
 
@@ -100,7 +97,10 @@ private fun oneDecimalKm(distanceKm: Double): Float =
   BigDecimal.valueOf(distanceKm).setScale(1, RoundingMode.HALF_UP).toFloat()
 
 /** A section exists when runs were logged; pace drops weeks without a time. */
-private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
+private fun runningProgress(
+  summary: HistorySummary,
+  formatter: AppDateFormatter,
+): RunningProgressUi? {
   // Repeated runs can exist even when the weekly window holds no run at all.
   val repeated =
     summary.repeatedRuns
@@ -111,7 +111,7 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
           key = "${run.placeId}|${run.roundedDistanceKm}",
           place = place,
           distanceKm = run.roundedDistanceKm.toFloat(),
-          points = run.entries.map { ChartPoint(chartDate.format(it.date), it.timeSec.toFloat()) },
+          points = run.entries.map { ChartPoint(formatter.short(it.date), it.timeSec.toFloat()) },
           latestSec = run.latest.timeSec,
           bestSec = run.best.timeSec,
         )
@@ -123,13 +123,13 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
     distanceByWeek =
       attendanceWindow(
         summary.running.map { week ->
-          ChartPoint(chartDate.format(week.weekStart), oneDecimalKm(week.distanceKm))
+          ChartPoint(formatter.short(week.weekStart), oneDecimalKm(week.distanceKm))
         },
       ),
     // F13 reports both distance and pace by week; weeks without a timed run are not plotted.
     pace =
       summary.running.mapNotNull { week ->
-        week.paceSecPerKm?.let { ChartPoint(chartDate.format(week.weekStart), it.toFloat()) }
+        week.paceSecPerKm?.let { ChartPoint(formatter.short(week.weekStart), it.toFloat()) }
       },
     repeated = repeated,
   )
@@ -138,6 +138,7 @@ private fun runningProgress(summary: HistorySummary): RunningProgressUi? {
 private fun keyExercises(
   summary: HistorySummary,
   names: Map<String, String>,
+  formatter: AppDateFormatter,
 ): List<ExerciseProgressUi> =
   summary.exercises
     .map { stats -> stats to stats.sessions.count { it.topKg != null } }
@@ -152,18 +153,22 @@ private fun keyExercises(
         name = names[stats.exerciseId] ?: stats.exerciseId,
         topKg =
           stats.sessions.mapNotNull { session ->
-            session.topKg?.let { ChartPoint(chartDate.format(session.date), it.toFloat()) }
+            session.topKg?.let { ChartPoint(formatter.short(session.date), it.toFloat()) }
           },
         volumeKg =
           stats.sessions.map { session ->
-            ChartPoint(chartDate.format(session.date), session.volumeKg.toFloat())
+            ChartPoint(formatter.short(session.date), session.volumeKg.toFloat())
           },
         trend = stats.trend,
       )
     }
 
 /** Unchartable entries (missing result fields, timed out `for_time`) are not plotted. */
-private fun metconVm(history: MetconHistory, names: Map<String, String>): MetconVm? {
+private fun metconVm(
+  history: MetconHistory,
+  names: Map<String, String>,
+  formatter: AppDateFormatter,
+): MetconVm? {
   val unit =
     when (history.format) {
       BlockFormat.Amrap -> MetconUnit.RoundsAndReps
@@ -184,7 +189,7 @@ private fun metconVm(history: MetconHistory, names: Map<String, String>): Metcon
           }
           MetconUnit.Rounds -> entry.result.rounds?.toFloat() ?: return@mapNotNull null
         }
-      ChartPoint(chartDate.format(entry.date), value)
+      ChartPoint(formatter.short(entry.date), value)
     }
   if (points.isEmpty()) return null
   return MetconVm(

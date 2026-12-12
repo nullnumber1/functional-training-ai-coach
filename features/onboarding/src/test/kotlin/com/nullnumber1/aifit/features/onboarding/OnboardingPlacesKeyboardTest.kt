@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -24,6 +25,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -112,6 +114,42 @@ class OnboardingPlacesKeyboardTest {
     assertTrue(
       "Done is covered by the keyboard: $doneBounds, top=$keyboardTop",
       doneBounds.bottom <= keyboardTop,
+    )
+  }
+
+  @Test
+  fun `picker keeps the search field and the add custom row above the keyboard`() {
+    lateinit var hostView: View
+    compose.setContent {
+      hostView = LocalView.current
+      AppTheme {
+        OnboardingContent(
+          state = placesState,
+          onEvent = {},
+          onCheckConnection = {},
+          onFinish = {},
+          pool = listOf(EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.Kettlebell))),
+        )
+      }
+    }
+    compose.waitForIdle()
+    val screenBottom = compose.onRoot().getBoundsInRoot().bottom
+
+    compose.onNodeWithTag(PlaceEditorTags.ADD_EQUIPMENT).performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag(PlaceEditorTags.SEARCH).performTextInput("zebra")
+    applyImeInsets(hostView)
+
+    val keyboardTop = keyboardTop(screenBottom)
+    val searchBounds = compose.onNodeWithTag(PlaceEditorTags.SEARCH).getBoundsInRoot()
+    val addBounds = compose.onNodeWithText("Add zebra as custom item").getBoundsInRoot()
+    assertTrue(
+      "picker search field is covered by the keyboard: $searchBounds, top=$keyboardTop",
+      searchBounds.bottom <= keyboardTop,
+    )
+    assertTrue(
+      "add custom row is covered by the keyboard: $addBounds, top=$keyboardTop",
+      addBounds.bottom <= keyboardTop,
     )
   }
 

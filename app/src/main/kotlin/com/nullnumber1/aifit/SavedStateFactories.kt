@@ -20,6 +20,7 @@ internal fun onboardingViewModelFactory(graph: AppGraph, seed: String): ViewMode
         profile = graph.profile,
         places = graph.places,
         settings = graph.settings,
+        equipmentPool = graph.equipmentPool,
         checker = graph.connectionChecker,
         clients = graph.chatClients,
         clock = graph.clock(),
