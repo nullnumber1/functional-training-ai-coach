@@ -106,7 +106,8 @@ sealed interface SettingsVmUiState {
     val content: SettingsUiState,
     val sheet: SettingsSheet? = null,
     val draft: SettingsDraft = SettingsDraft(),
-    val equipment: Map<Equipment, EquipmentStatus> = emptyMap(),
+    /** A delete waits for [SettingsEvent.DeletePlaceConfirm] before touching storage. */
+    val placeDeleteConfirmation: Boolean = false,
     /** Absent when no [Dictation] was supplied: the Seed field has no trailing button. */
     val dictationButton: DictationButtonState? = null,
     val modelDownloadMb: Pair<Int, Int>? = null,
@@ -283,7 +284,6 @@ class SettingsViewModel(
                 ),
               sheet = current.sheet,
               draft = current.draft,
-              equipment = inventory,
               dictationButton = current.dictationButton,
               modelDownloadMb = current.modelDownloadMb,
               speechDeleteConfirmation = current.speechDeleteConfirmation,
@@ -300,6 +300,9 @@ class SettingsViewModel(
           .combine(placesController.carriedRows) { ready, refs -> ready.withCarried(refs) }
           .combine(placesController.poolRows) { ready, items -> ready.copy(pool = items) }
           .combine(placesController.draft) { ready, draft -> ready.withDraft(draft) }
+          .combine(placesController.deleteConfirmation) { ready, confirm ->
+            ready.copy(placeDeleteConfirmation = confirm)
+          }
           .combine(placesController.target) { ready, target -> ready.copy(pickerTarget = target) }
           .combine(placesController.labelRows) { ready, labels ->
             ready.copy(equipmentLabels = labels).withQuery(ready.query)
@@ -360,8 +363,6 @@ class SettingsViewModel(
     if (onSpeechEvent(event)) return
     when (event) {
       is SettingsEvent.Frequency -> setFrequency(event.value)
-      is SettingsEvent.EquipmentStatusChanged ->
-        write { equipment.setStatus(event.item, event.status) }
       is SettingsEvent.Theme -> setTheme(event.mode)
       is SettingsEvent.PureBlack -> setAppearance { it.copy(pureBlack = event.value) }
       is SettingsEvent.DynamicColor -> setAppearance { it.copy(dynamicColor = event.value) }
@@ -671,7 +672,6 @@ class SettingsViewModel(
             SettingsSheet.Key -> SettingsDraft()
             SettingsSheet.Budget -> SettingsDraft(budget = content.tokenBudget)
             SettingsSheet.Seed -> SettingsDraft(seed = content.seedPreview.limitFreeText())
-            SettingsSheet.Equipment -> SettingsDraft()
             SettingsSheet.Place -> SettingsDraft()
             SettingsSheet.EquipmentPicker -> SettingsDraft()
             SettingsSheet.Palette -> SettingsDraft()
@@ -694,7 +694,6 @@ class SettingsViewModel(
       SettingsSheet.Key -> draft.apiKey.isNotBlank()
       SettingsSheet.Budget -> true
       SettingsSheet.Seed -> draft.seed.isNotBlank()
-      SettingsSheet.Equipment -> false
       SettingsSheet.Place -> false
       SettingsSheet.EquipmentPicker -> false
       SettingsSheet.Palette -> false

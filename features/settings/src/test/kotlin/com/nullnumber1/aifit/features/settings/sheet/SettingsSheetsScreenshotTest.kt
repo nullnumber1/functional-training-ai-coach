@@ -1,14 +1,12 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import android.content.Context
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -21,15 +19,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -174,48 +168,6 @@ class SettingsSheetsScreenshotTest {
   }
 
   @Test
-  fun `equipment rows skip bodyweight and apply a status immediately`() {
-    val changes = mutableListOf<Pair<Equipment, EquipmentStatus>>()
-    compose.setContent {
-      AppTheme {
-        Surface {
-          EquipmentSheetContent(mapOf(Equipment.Barbell to EquipmentStatus.Available)) {
-            equipment,
-            status ->
-            changes.add(equipment to status)
-          }
-        }
-      }
-    }
-    assertEquals(
-      0,
-      compose.onAllNodesWithText(label(Equipment.Bodyweight.labelRes())).fetchSemanticsNodes().size,
-    )
-    compose.onAllNodesWithText(label(EquipmentStatus.Missing.labelRes()))[0].performClick()
-    assertEquals(listOf(Equipment.Barbell to EquipmentStatus.Missing), changes)
-  }
-
-  @Test
-  fun `the last equipment row scrolls into view and applies a status`() {
-    val changes = mutableListOf<Pair<Equipment, EquipmentStatus>>()
-    compose.setContent {
-      AppTheme {
-        Surface(Modifier.fillMaxSize()) {
-          EquipmentSheetContent(emptyMap()) { equipment, status ->
-            changes.add(equipment to status)
-          }
-        }
-      }
-    }
-    val lastItem = Equipment.entries.last()
-    val available = compose.onAllNodesWithText(label(EquipmentStatus.Available.labelRes()))
-    val last = available[available.fetchSemanticsNodes().size - 1]
-    last.performScrollTo().assertIsDisplayed().performClick()
-    compose.onNodeWithText(label(lastItem.labelRes())).assertIsDisplayed()
-    assertEquals(listOf(lastItem to EquipmentStatus.Available), changes)
-  }
-
-  @Test
   fun `palette sheet reports the chosen seed`() {
     val choices = mutableListOf<PaletteUi>()
     compose.setContent {
@@ -267,7 +219,6 @@ class SettingsSheetsScreenshotTest {
             modelDownloadMb = 45 to 167,
           )
         },
-      "equipment" to @Composable { EquipmentSheetContent(emptyMap(), { _, _ -> }) },
       "palette" to @Composable { PaletteSheetContent(PaletteUi.Ocean) {} },
     )
 
@@ -280,8 +231,6 @@ class SettingsSheetsScreenshotTest {
         @Composable { TokenBudgetSheet(16_000, {}, {}, {}) },
       "I train three times a week." to
         @Composable { SeedSheet("I train three times a week.", {}, {}, {}) },
-      label(R.string.settings_sheet_equipment_title) to
-        @Composable { EquipmentSheet(emptyMap(), { _, _ -> }, {}) },
       label(R.string.settings_sheet_palette_title) to
         @Composable { PaletteSheet(PaletteUi.Classic, {}, {}) },
     )

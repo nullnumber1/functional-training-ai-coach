@@ -20,6 +20,10 @@ data class PlaceDraft(
   val nameError: Boolean = false,
   /** Rounded before it reaches this draft; null means the field is empty (F17). */
   val location: GeoPoint? = null,
+  /** An item was added, removed or had its status changed, so a type change keeps the inventory. */
+  val inventoryEdited: Boolean = false,
+  /** The weather switch was changed, so a type change keeps its value. */
+  val weatherTouched: Boolean = false,
 )
 
 /** State of the geocoding search inside the place sheet. */

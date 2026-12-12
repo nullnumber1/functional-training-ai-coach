@@ -41,6 +41,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -118,6 +120,8 @@ class SettingsPlacesFlowTest {
 
     compose.onNodeWithText("Delete place").performClick()
     settle()
+    compose.onNodeWithText("Delete").performClick()
+    settle()
     assertEquals(1, places.snapshot.size)
     compose.onNodeWithText("Home").assertIsNotDisplayed()
   }
@@ -134,6 +138,53 @@ class SettingsPlacesFlowTest {
     compose.onNodeWithText("Delete place").assertIsNotEnabled()
     compose.onNodeWithText("At least one place is required").assertIsDisplayed()
     assertEquals(1, places.snapshot.size)
+  }
+
+  @Test
+  fun `delete asks for confirmation and removes the place when confirmed`() {
+    val places =
+      FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym), Place("home", "Home", PlaceType.Home)))
+    val vm = viewModel(places = places)
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("home")).performClick()
+    settle()
+    compose.onNodeWithText("Delete place").performClick()
+    settle()
+
+    compose.onNodeWithText("Delete Home?").assertIsDisplayed()
+    compose.onNodeWithText("Its inventory will be removed.").assertIsDisplayed()
+    assertEquals(2, places.snapshot.size)
+
+    compose.onNodeWithText("Delete").performClick()
+    settle()
+    assertEquals(1, places.snapshot.size)
+    assertNull(places.snapshot.firstOrNull { it.id == "home" })
+    compose.onNodeWithTag(SettingsTags.placeRow("home")).assertIsNotDisplayed()
+  }
+
+  @Test
+  fun `cancel delete keeps the place unchanged`() {
+    val places =
+      FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym), Place("home", "Home", PlaceType.Home)))
+    val vm = viewModel(places = places)
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("home")).performClick()
+    settle()
+    compose.onNodeWithText("Delete place").performClick()
+    settle()
+
+    compose.onNodeWithText("Delete Home?").assertIsDisplayed()
+    compose.onNodeWithText("Cancel").performClick()
+    settle()
+
+    compose.onNodeWithText("Delete Home?").assertIsNotDisplayed()
+    assertEquals(2, places.snapshot.size)
+    assertNotNull(places.snapshot.firstOrNull { it.id == "home" })
+    compose.onNodeWithTag(PlaceSheetTags.NAME).assertIsDisplayed()
   }
 
   @Test

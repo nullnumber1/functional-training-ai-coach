@@ -61,6 +61,8 @@ internal class PlacesController(
   private var locationJob: Job? = null
   private var searchGeneration = 0
   private var locationGeneration = 0
+  /** A destructive delete only reaches storage after [SettingsEvent.DeletePlaceConfirm]. */
+  val deleteConfirmation = MutableStateFlow(false)
   private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
 
   /** The host resolves built-in labels with its resources; search must use those exact strings. */
@@ -98,7 +100,9 @@ internal class PlacesController(
       is SettingsEvent.PlaceTypeChanged -> changeType(event.value)
       is SettingsEvent.WeatherMatters -> changeWeather(event.value)
       SettingsEvent.SavePlace -> savePlace()
-      SettingsEvent.DeletePlace -> deletePlace()
+      SettingsEvent.DeletePlace,
+      SettingsEvent.DeletePlaceConfirm,
+      SettingsEvent.DeletePlaceDismiss -> handleDeleteEvent(event)
       else -> Unit
     }
   }
@@ -170,6 +174,15 @@ internal class PlacesController(
       else -> false
     }
 
+  private fun handleDeleteEvent(event: SettingsEvent) {
+    when (event) {
+      SettingsEvent.DeletePlace -> openDeleteConfirmation()
+      SettingsEvent.DeletePlaceConfirm -> deletePlace()
+      SettingsEvent.DeletePlaceDismiss -> deleteConfirmation.value = false
+      else -> Unit
+    }
+  }
+
   /** Closing the sheet commits a pending name, as losing focus would. */
   fun reset() {
     commitName()
@@ -177,6 +190,7 @@ internal class PlacesController(
     target.value = null
     query.value = ""
     clearLocationSearch()
+    deleteConfirmation.value = false
   }
 
   /** A stale search must never appear over a different place's sheet. */
@@ -221,6 +235,8 @@ internal class PlacesController(
         place.weatherMatters,
         place.inventory,
         location = place.location,
+        // A stored value different from the type default is a choice from an earlier visit.
+        weatherTouched = place.weatherMatters != defaultsFor(place.type),
       )
     target.value = null
     query.value = ""
@@ -245,18 +261,20 @@ internal class PlacesController(
   private fun changeType(type: PlaceType) {
     val current = draft.value ?: return
     val fresh = isNew(current.id)
-    draft.value =
+    val updated =
       current.copy(
         type = type,
-        weatherMatters = if (fresh) defaultsFor(type) else current.weatherMatters,
-        inventory = if (fresh) startingInventory(type) else current.inventory,
+        weatherMatters = if (current.weatherTouched) current.weatherMatters else defaultsFor(type),
+        inventory =
+          if (fresh && !current.inventoryEdited) startingInventory(type) else current.inventory,
       )
-    if (!fresh) persist(current.copy(type = type))
+    draft.value = updated
+    if (!fresh) persist(updated)
   }
 
   private fun changeWeather(value: Boolean) {
     val current = draft.value ?: return
-    val updated = current.copy(weatherMatters = value)
+    val updated = current.copy(weatherMatters = value, weatherTouched = true)
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
   }
@@ -274,9 +292,19 @@ internal class PlacesController(
     }
   }
 
+  private fun openDeleteConfirmation() {
+    val current = draft.value ?: return
+    if (content().places.none { it.id == current.id } || content().places.size <= 1) return
+    deleteConfirmation.value = true
+  }
+
   private fun deletePlace() {
     val current = draft.value ?: return
-    if (content().places.size <= 1) return
+    if (content().places.size <= 1) {
+      deleteConfirmation.value = false
+      return
+    }
+    deleteConfirmation.value = false
     write {
       places.delete(current.id)
       // The deleted place must not be written back by the name commit on close.
@@ -289,7 +317,7 @@ internal class PlacesController(
     change: (Map<EquipmentRef, EquipmentStatus>) -> Map<EquipmentRef, EquipmentStatus>,
   ) {
     val current = draft.value ?: return
-    val updated = current.copy(inventory = change(current.inventory))
+    val updated = current.copy(inventory = change(current.inventory), inventoryEdited = true)
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
   }
@@ -404,6 +432,7 @@ internal class PlacesController(
           val updated =
             currentDraft.copy(
               inventory = currentDraft.inventory + (ref to EquipmentStatus.Unverified),
+              inventoryEdited = true,
             )
           draft.value = updated
           if (!isNew(updated.id)) {

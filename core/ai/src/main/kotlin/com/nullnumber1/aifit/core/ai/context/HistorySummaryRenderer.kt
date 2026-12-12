@@ -6,10 +6,14 @@ import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.model.history.summary.placeBuckets
 import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlinx.serialization.serializer
 
 /** Number of recent weeks broken down by place in the layer-2 summary. */
 private const val ATTENDANCE_BY_PLACE_WEEKS = 4
+
+/** Two recent weeks of running distance reported to the AI (§5.3). */
+private const val RUNNING_WEEKS = 2
 
 /** Renders exact layer-2 aggregates as compact lines (requirements §5.3). */
 object HistorySummaryRenderer {
@@ -53,12 +57,23 @@ object HistorySummaryRenderer {
         add("${week.weekStart}: $breakdown")
       }
     }
+    val recentRuns = summary.running.takeLast(RUNNING_WEEKS)
+    if (recentRuns.any { it.distanceKm > 0.0 }) {
+      val lastWeek = recentRuns.getOrNull(recentRuns.size - 2)?.distanceKm ?: 0.0
+      add(
+        "Running: ${km1(recentRuns.last().distanceKm)} km this week, ${km1(lastWeek)} km last week",
+      )
+    }
     summary.metcons.forEach { history ->
       val results = history.entries.joinToString("; ") { "${it.date} ${result(it.result)}" }
       add("${history.key}: $results")
     }
   }
     .joinToString("\n")
+
+  /** Kilometers with one decimal, so a whole number still reads as a distance ("8.0 km"). */
+  private fun km1(value: Double): String =
+    BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP).toPlainString()
 
   private fun kg(value: Double?): String =
     value?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: "-"
