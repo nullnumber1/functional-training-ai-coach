@@ -151,35 +151,41 @@ class TodayAuditGapsTest {
         .onAllNodesWithTag(BlockRowTags.TEXT, useUnmergedTree = true)[0]
         .fetchSemanticsNode()
         .boundsInRoot
-    val tolerance = px(1.dp)
     assertWordsWhole(name)
     assertGap(title.boundsInRoot, dose.boundsInRoot, "block name and dose chip")
+    assertChipPlacement(inline, row, column, title.boundsInRoot, dose.boundsInRoot, px(1.dp))
+  }
 
+  private fun assertChipPlacement(
+    inline: Boolean,
+    row: Rect,
+    column: Rect,
+    title: Rect,
+    dose: Rect,
+    tolerance: Float,
+  ) {
     // The text column keeps its place beside the icon in both layouts.
     val textLeft =
       row.left + px(AppTheme.spacing.l) + px(AppTheme.sizes.shapedIcon) + px(AppTheme.spacing.m)
     assertTrue(
-      "text column left ${title.boundsInRoot.left} differs from $textLeft",
-      abs(title.boundsInRoot.left - textLeft) <= tolerance,
+      "text column left ${title.left} differs from $textLeft",
+      abs(title.left - textLeft) <= tolerance,
     )
     if (inline) {
       val rowEnd = row.right - px(AppTheme.spacing.l)
+      assertTrue("chip is not trailing: $dose, $rowEnd", abs(dose.right - rowEnd) <= tolerance)
       assertTrue(
-        "chip is not trailing: ${dose.boundsInRoot}, $rowEnd",
-        abs(dose.boundsInRoot.right - rowEnd) <= tolerance,
-      )
-      assertTrue(
-        "chip is not vertically centered: ${dose.boundsInRoot}, $column",
-        abs(dose.boundsInRoot.center.y - column.center.y) <= tolerance,
+        "chip is not vertically centered: $dose, $column",
+        abs(dose.center.y - column.center.y) <= tolerance,
       )
     } else {
       assertTrue(
-        "wrapped chip does not start at the name: ${dose.boundsInRoot}, ${title.boundsInRoot}",
-        abs(dose.boundsInRoot.left - title.boundsInRoot.left) <= tolerance,
+        "wrapped chip does not start at the name: $dose, $title",
+        abs(dose.left - title.left) <= tolerance,
       )
       assertTrue(
-        "wrapped chip is not below the format line: ${dose.boundsInRoot}, ${title.boundsInRoot}",
-        dose.boundsInRoot.top >= title.boundsInRoot.bottom - tolerance,
+        "wrapped chip is not below the format line: $dose, $title",
+        dose.top >= title.bottom - tolerance,
       )
     }
   }
