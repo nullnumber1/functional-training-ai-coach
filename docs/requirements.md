@@ -197,7 +197,7 @@ The screen uses `LargeFlexibleTopAppBar` and "island" sections, as in Voice.
 - **Run as an exercise.** The AI may prescribe a run inside a workout when the place has a running route or a treadmill: distance, time or target pace, intervals included (e.g. 6 × 400 m, rest 90 s). The Intervals and For Time timers (F7) run it. The actual distance and time come from the debrief (F19); pace is computed. No run log is entered during the workout (F8).
 - **Run session.** A separate workout of a single run block: the user starts it from Today without generation ("I'm going for a run") or the AI suggests one. Its distance and time are extracted in the debrief (F19), its effort and feedback come from the summary (F10), and it counts as cardio load in history.
 - The AI treats runs as load: legs and conditioning in the rotation, the weekly volume in layer 2 (5.3).
-- GPS tracking, Health Connect import and an external heart-rate monitor are separate follow-up tasks, in this order: Health Connect import, heart-rate monitor, GPS; without them everything above works with manual entry.
+- GPS tracking, Health Connect import and an external heart-rate monitor are separate follow-up tasks, in this order: Health Connect import, heart-rate monitor, GPS; without them distance and time come from the debrief (F19).
 
 ### F19. Voice debrief
 Actual results are written after the workout, not during it (F8). The summary screen (F10) is the entry point. The user dictates the debrief on device (F11) or types it, then continues.

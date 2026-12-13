@@ -1,8 +1,8 @@
 # Decision log
 
-Decisions that shape the product and the implementation. One record per decision, newest first. Numbering continues D9, referenced in the project rules.
+Product decisions that shape the app: one record per decision, newest first.
 
-## D10 — Voice debrief replaces logging during the workout (2026-12-13, #229)
+## D1 — Voice debrief replaces logging during the workout (2026-12-13, #229)
 
 **Context.** Filling in actual results against the plan during the workout is not viable: a workout lasts about an hour and data entry does not belong in it. The user reports the results by voice after the workout, and the AI can extract the actuals from that report. A person may not mention everything, so the AI asks follow-up questions about the missing required fields, for a limited number of dialogue turns. The docs were the source of truth and contradicted this: section 12 ruled out post-workout AI analysis and multi-turn chat, F6 ruled out multi-turn chat entirely, F7 started rest after a set was marked and F8 described tap and long-press logging.
 
@@ -10,6 +10,6 @@ Decisions that shape the product and the implementation. One record per decision
 
 **Consequences.**
 
-- Facts are written before the workout is complete: the debrief follows the workout, so `Workout` facts appear only afterwards, and history shows "Debrief pending" until then.
+- "Save" in the debrief review writes the facts and only then completes the workout (F10, F19); offline or without a key the workout completes first and its facts follow extraction, with "Debrief pending" shown until then.
 - `MetconResultSheet` and tap logging during the workout are removed: the run screen has no fact column, no set edit sheet and no hand-entered run-log gate before the next block.
 - Progression relies on debrief facts: the coach context and history consume results extracted from the debrief, not values entered during the workout.
