@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.location.CurrentLocationResult
+import com.nullnumber1.aifit.core.data.location.MAP_LOCATION_TIMEOUT_MS
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -23,6 +25,7 @@ import com.nullnumber1.aifit.features.settings.map.FakeMapHostFactory
 import com.nullnumber1.aifit.features.settings.map.MapCamera
 import com.nullnumber1.aifit.features.settings.map.MapDefaults
 import com.nullnumber1.aifit.features.settings.map.MapEditorTags
+import com.nullnumber1.aifit.features.settings.map.MapLoadState
 import com.nullnumber1.aifit.features.settings.sheet.PlaceSheetTags
 import com.nullnumber1.aifit.features.settings.vm.FakeCarried
 import com.nullnumber1.aifit.features.settings.vm.FakeCurrentLocation
@@ -131,10 +134,123 @@ class SettingsLocationFlowTest {
     settle()
 
     compose
-      .onNodeWithText("No current location. The saved location stays unchanged")
+      .onNodeWithText("Could not get your location. Try again or pick on the map")
       .assertIsDisplayed()
     compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
     assertEquals(stored, places.snapshot.single { it.id == "gym" }.location)
+  }
+
+  @Test
+  fun `the current location row shows progress and ignores a repeated tap`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    val gate = CompletableDeferred<Unit>()
+    val fix =
+      FakeCurrentLocation(
+        CurrentLocationResult.Located(GeoPoint(52.52, 13.41)),
+        gate,
+      )
+    compose.setContent {
+      AppTheme { Surface { SettingsRoute(vm, currentLocation = fix) } }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.CURRENT_LOCATION_PROGRESS).assertIsDisplayed()
+
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+    assertEquals(1, fix.calls)
+
+    compose.runOnIdle { gate.complete(Unit) }
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.CURRENT_LOCATION_PROGRESS).assertDoesNotExist()
+    compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
+  }
+
+  @Test
+  fun `location off explains itself and turns on the system settings`() {
+    val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
+    val fix = FakeCurrentLocation(CurrentLocationResult.LocationOff)
+    compose.setContent {
+      AppTheme { Surface { SettingsRoute(vm, currentLocation = fix) } }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+    compose.onNodeWithText("Location is off").assertIsDisplayed()
+    compose.onNodeWithText("Turn on").assertIsDisplayed()
+
+    compose.onNodeWithTag(PlaceSheetTags.TURN_ON_LOCATION).performClick()
+    val started =
+      shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+    assertEquals(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS, started?.action)
+  }
+
+  @Test
+  fun `an unavailable fix can be retried from the explanation under the row`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    val fix = FakeCurrentLocation(CurrentLocationResult.Unavailable)
+    compose.setContent {
+      AppTheme { Surface { SettingsRoute(vm, currentLocation = fix) } }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
+    settle()
+    compose
+      .onNodeWithText("Could not get your location. Try again or pick on the map")
+      .assertIsDisplayed()
+
+    fix.result = CurrentLocationResult.Located(GeoPoint(52.52, 13.41))
+    compose.onNodeWithTag(PlaceSheetTags.RETRY_CURRENT_LOCATION).performClick()
+    settle()
+    compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
+    assertEquals(GeoPoint(52.52, 13.41), places.snapshot.single { it.id == "gym" }.location)
+  }
+
+  @Test
+  fun `map opens at the locale fallback and moves to a coarse fix before the first frame`() {
+    val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
+    val gate = CompletableDeferred<Unit>()
+    val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)), gate)
+    val factory = FakeMapHostFactory(MapLoadState.Loading)
+    compose.setContent {
+      AppTheme {
+        Surface { SettingsRoute(vm, currentLocation = fix, mapHostFactory = factory) }
+      }
+    }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+    compose.onNodeWithTag(PlaceSheetTags.PICK_ON_MAP).performClick()
+    settle()
+    assertEquals(
+      MapDefaults.camera(null, Locale.getDefault()).target,
+      (vm.state.value as SettingsVmUiState.Ready).mapCamera?.target,
+    )
+
+    compose.runOnIdle { gate.complete(Unit) }
+    settle()
+    val camera = (vm.state.value as SettingsVmUiState.Ready).mapCamera
+    assertEquals(GeoPoint(52.5, 13.4), camera?.target)
+    assertEquals(MapDefaults.CURRENT_ZOOM, camera?.zoom)
+    assertEquals(1, fix.calls)
+    assertEquals(listOf(MAP_LOCATION_TIMEOUT_MS), fix.timeouts)
+    assertEquals(
+      listOf(GeoPoint(52.5, 13.4) to false),
+      factory.hosts.single().cameraMoves.map { it.first.target to it.second },
+    )
   }
 
   @Test

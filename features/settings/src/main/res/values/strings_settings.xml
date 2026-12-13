@@ -46,7 +46,10 @@
   <string name="settings_location_not_found">No places found</string>
   <string name="settings_location_error">Search failed. Try again</string>
   <string name="settings_location_denied">Location access is off. The saved location stays unchanged</string>
-  <string name="settings_location_unavailable">No current location. The saved location stays unchanged</string>
+  <string name="settings_location_off">Location is off</string>
+  <string name="settings_location_turn_on">Turn on</string>
+  <string name="settings_location_unavailable">Could not get your location. Try again or pick on the map</string>
+  <string name="settings_location_retry_current">Try again</string>
   <string name="settings_location_retry">Retry search</string>
   <string name="settings_location_pick_map">Pick on map</string>
   <string name="settings_map_set">Set location</string>

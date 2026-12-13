@@ -132,6 +132,8 @@ sealed interface SettingsVmUiState {
     val locationQuery: String = "",
     /** Initial camera of the map editor, set only while the full-screen editor is open. */
     val mapCamera: com.nullnumber1.aifit.features.settings.map.MapCamera? = null,
+    /** A coarse fix that arrived after the map opened; the open editor moves its camera there. */
+    val mapFollow: com.nullnumber1.aifit.features.settings.map.MapCamera? = null,
   ) : SettingsVmUiState
 
   /** Reading DataStore or a repository failed; retryLoad restarts the observation. */
@@ -317,6 +319,7 @@ class SettingsViewModel(
             ready.copy(locationSearch = value)
           }
           .combine(placesController.mapCamera) { ready, value -> ready.copy(mapCamera = value) }
+          .combine(placesController.mapFollow) { ready, value -> ready.copy(mapFollow = value) }
           .map<SettingsVmUiState.Ready, SettingsVmUiState> { it }
           .catch { failure ->
             if (failure is CancellationException) throw failure

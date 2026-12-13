@@ -56,6 +56,7 @@ private class MapLibreMapHost(
   private val onState: (MapLoadState) -> Unit,
 ) : MapHost {
   private val mapView = MapView(context)
+  private var initialCamera = initial
   private val cameraFlow = MutableStateFlow(initial)
   private var map: MapLibreMap? = null
   private var loadedStyle: Style? = null
@@ -78,8 +79,8 @@ private class MapLibreMapHost(
       applyOverlayInsets(ready)
       val position =
         CameraUpdateFactory.newLatLngZoom(
-          LatLng(initial.target.lat, initial.target.lon),
-          initial.zoom,
+          LatLng(initialCamera.target.lat, initialCamera.target.lon),
+          initialCamera.zoom,
         )
       ready.moveCamera(position)
       ready.addOnCameraMoveListener {
@@ -109,6 +110,19 @@ private class MapLibreMapHost(
   }
 
   override fun retry() = load(dark, palette)
+
+  override fun moveCamera(camera: MapCamera, animate: Boolean) {
+    if (destroyed) return
+    initialCamera = camera
+    val ready = map ?: return
+    val update =
+      CameraUpdateFactory.newLatLngZoom(
+        LatLng(camera.target.lat, camera.target.lon),
+        camera.zoom,
+      )
+    if (animate) ready.easeCamera(update) else ready.moveCamera(update)
+    cameraFlow.value = camera
+  }
 
   /** Palette-only changes repaint the loaded style; only a mode change reloads a remote style. */
   override fun applyStyle(dark: Boolean, palette: MapPalette) {

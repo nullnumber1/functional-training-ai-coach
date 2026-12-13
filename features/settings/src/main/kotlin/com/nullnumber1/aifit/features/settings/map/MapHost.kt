@@ -33,6 +33,12 @@ interface MapHost {
 
   fun applyStyle(dark: Boolean, palette: MapPalette)
 
+  /**
+   * Moves the camera to a later target, e.g. a coarse fix that arrived after the map opened.
+   * [animate] is false when the fix arrived before the first frame.
+   */
+  fun moveCamera(camera: MapCamera, animate: Boolean)
+
   /** Sets safe-drawing insets in pixels so map overlays stay clear of system bars and controls. */
   fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int)
 
@@ -60,6 +66,8 @@ interface MapHostFactory {
 /** First camera of a location editor: a stored point at street zoom, else the locale's country. */
 internal object MapDefaults {
   const val STREET_ZOOM = 15.0
+  /** City level: a current fix shows the neighborhood, not a whole country. */
+  const val CURRENT_ZOOM = 11.0
   const val COUNTRY_ZOOM = 5.0
   const val WORLD_ZOOM = 2.0
 
