@@ -3,6 +3,8 @@ package com.nullnumber1.aifit.core.ui.component.island
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -12,8 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /** A whole-row switch: the clickable area covers headline, supporting text and the switch. */
@@ -25,8 +29,11 @@ fun SwitchRow(
   modifier: Modifier = Modifier,
   supporting: String? = null,
   enabled: Boolean = true,
+  leading: ImageVector? = null,
 ) {
   ListItem(
+    leadingContent =
+      leading?.let { icon -> { ShapedIcon(icon, modifier = Modifier.islandRowAnchor()) } },
     supportingContent =
       if (supporting != null) {
         {
@@ -51,7 +58,11 @@ fun SwitchRow(
           onValueChange = onCheckedChange,
         ),
   ) {
-    Text(text = headline, style = MaterialTheme.typography.bodyLarge)
+    Text(
+      text = headline,
+      style = MaterialTheme.typography.bodyLarge,
+      modifier = Modifier.islandRowHeadline(),
+    )
   }
 }
 
@@ -68,6 +79,7 @@ private fun SwitchRowPreview() {
           checked = false,
           onCheckedChange = {},
           enabled = false,
+          leading = Icons.Default.Settings,
         )
       }
     }

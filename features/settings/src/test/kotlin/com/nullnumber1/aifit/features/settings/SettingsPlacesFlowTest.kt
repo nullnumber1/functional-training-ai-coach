@@ -241,7 +241,7 @@ class SettingsPlacesFlowTest {
 
 /** The connected screen must resolve labels with the current app locale before searching. */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "ru-w411dp-h1000dp-xxhdpi")
 class SettingsPlacesRussianSearchTest {
   private val dispatcher = StandardTestDispatcher()
 
