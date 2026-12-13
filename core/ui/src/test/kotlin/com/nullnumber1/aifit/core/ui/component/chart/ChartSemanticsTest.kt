@@ -148,6 +148,27 @@ class ChartSemanticsTest {
   }
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `russian bar chart ties every count to its week in the spoken description`() {
+    val spokenCount: (Float) -> String = { if (it == 2f) "2 тренировки" else "0 тренировок" }
+
+    compose.setContent {
+      AppTheme {
+        Surface {
+          WeeklyBarChart(
+            bars = listOf(ChartPoint("7 дек.", 2f), ChartPoint("14 дек.", 0f)),
+            valueLabel = spokenCount,
+          )
+        }
+      }
+    }
+
+    compose
+      .onNodeWithContentDescription("2 тренировки на 7 дек., 0 тренировок на 14 дек.")
+      .assertIsDisplayed()
+  }
+
+  @Test
   fun `explicit screen description is still announced`() {
     compose.setContent {
       AppTheme {

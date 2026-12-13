@@ -16,6 +16,25 @@
   <string name="catalog_detail_equipment">Equipment</string>
   <string name="catalog_detail_level">Level</string>
   <string name="catalog_detail_muscles">Muscles</string>
+  <!-- Muscle labels are sentence-style: they are joined into one comma-separated value. -->
+  <string name="label_muscle_abdominals">abdominals</string>
+  <string name="label_muscle_abductors">abductors</string>
+  <string name="label_muscle_adductors">adductors</string>
+  <string name="label_muscle_biceps">biceps</string>
+  <string name="label_muscle_calves">calves</string>
+  <string name="label_muscle_chest">chest</string>
+  <string name="label_muscle_deltoids">deltoids</string>
+  <string name="label_muscle_forearms">forearms</string>
+  <string name="label_muscle_glutes">glutes</string>
+  <string name="label_muscle_hamstrings">hamstrings</string>
+  <string name="label_muscle_lats">lats</string>
+  <string name="label_muscle_lower_back">lower back</string>
+  <string name="label_muscle_middle_back">middle back</string>
+  <string name="label_muscle_neck">neck</string>
+  <string name="label_muscle_quadriceps">quadriceps</string>
+  <string name="label_muscle_shoulders">shoulders</string>
+  <string name="label_muscle_trapezius">trapezius</string>
+  <string name="label_muscle_triceps">triceps</string>
   <string name="catalog_detail_history">History</string>
   <string name="catalog_detail_top_weight">Top weight</string>
   <string name="catalog_detail_chart_description">Weight history, best %1$s %2$s, latest %3$s %4$s</string>
