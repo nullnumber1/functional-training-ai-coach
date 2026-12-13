@@ -56,6 +56,17 @@ class MapEditorScreenshotTest {
       .captureRoboImage("src/test/screenshots/map_editor_content_en_narrow_font_2.png")
   }
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun contentRussianNarrowFontScaleTwo() {
+    show(MapLoadState.Content, ThemeMode.Light, 2f)
+    compose.assertScreenLayout()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/map_editor_content_ru_narrow_font_2.png")
+  }
+
   @Test fun loading() = capture(MapLoadState.Loading, ThemeMode.Light, 1f, "map_editor_loading")
 
   @Test fun error() = capture(MapLoadState.Error, ThemeMode.Light, 1f, "map_editor_error")
