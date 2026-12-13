@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -55,6 +56,7 @@ class WorkoutRunRouteScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     assertLoggedRowsDisplayed()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
   }
 
   /** No reference is recorded: the Russian guard checks the unchanged table at both font scales. */
@@ -62,6 +64,7 @@ class WorkoutRunRouteScreenshotTest {
     render(mode, setLogs)
     assertLoggedRowsDisplayed()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
   }
 
   private fun twoLoggedSets() =

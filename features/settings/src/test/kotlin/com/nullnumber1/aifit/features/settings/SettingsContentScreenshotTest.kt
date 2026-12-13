@@ -23,6 +23,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -53,6 +54,7 @@ class SettingsContentScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/settings_content_preview_pure_black.png")
@@ -76,6 +78,7 @@ class SettingsContentScreenshotTest {
       scale.value = value
       compose.waitForIdle()
       compose.assertScreenLayout()
+      compose.assertContrastGuard()
       if (value == 2f) compose.assertNoMidWordLineBreaks()
       val name = value.toString().replace('.', '_')
       compose
@@ -114,6 +117,7 @@ class SettingsContentScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     if (fontScale == 2f) compose.assertNoMidWordLineBreaks()
     compose
       .onRoot()
@@ -189,6 +193,7 @@ class SettingsContentScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.assertNoMidWordLineBreaks()
     compose
       .onRoot()
@@ -212,6 +217,7 @@ class SettingsContentScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_content_$name.png")
   }
 
@@ -220,6 +226,7 @@ class SettingsContentScreenshotTest {
       AppTheme(ThemeSettings(mode = mode)) { ScreenshotContent(state = state) }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_content_$name.png")
   }
 }

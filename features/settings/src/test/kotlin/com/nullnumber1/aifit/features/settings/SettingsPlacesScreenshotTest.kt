@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -68,6 +69,7 @@ class SettingsPlacesScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
   }
 
@@ -88,6 +90,7 @@ class SettingsPlacesScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
   }
 
@@ -152,6 +155,7 @@ class SettingsPlacesScreenshotTest {
   private fun capture(name: String) {
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
@@ -194,6 +198,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru.png")
   }
 
@@ -219,6 +224,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru.png")
   }
 
@@ -260,6 +266,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru_narrow_font_2.png")
   }
 
@@ -280,6 +287,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru_narrow_font_2.png")
   }
 
@@ -297,6 +305,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -317,6 +326,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
