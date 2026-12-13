@@ -226,7 +226,21 @@ class RunMappingTest {
     assertEquals(15, minutes(null))
     assertEquals(15, minutes(RunVmFixtures.status(0, TimerPhase.Countdown, remaining = 10.seconds)))
     assertEquals(15, minutes(RunVmFixtures.status(0, TimerPhase.Rest, remaining = 90.seconds)))
-    assertEquals(12, minutes(RunVmFixtures.status(0, TimerPhase.Work, remaining = 61.seconds)))
+    // A Work clock contributes the share of its scaled estimate that is still left. With no time
+    // elapsed the share is full, so the announced 15 minutes do not change; halfway through it
+    // only half of the 300-second estimate is left, which makes 13 minutes with the next block.
+    assertEquals(15, minutes(RunVmFixtures.status(0, TimerPhase.Work, remaining = 61.seconds)))
+    assertEquals(
+      13,
+      minutes(
+        RunVmFixtures.status(
+          0,
+          TimerPhase.Work,
+          elapsed = 150.seconds,
+          remaining = 150.seconds,
+        ),
+      ),
+    )
   }
 
   @Test
@@ -246,17 +260,57 @@ class RunMappingTest {
   }
 
   @Test
-  fun `running countdown of the last block shows its real time rounded up`() {
+  fun `starting a block timer on a scaled plan keeps the announced minutes`() {
     val blocks = listOf(timedBlock(370), timedBlock(555), timedBlock(740), timedBlock(555))
     val declared = WorkoutPlan("Four blocks", "Synthetic rationale.", 60, blocks)
 
-    // 61 s of real countdown is two minutes left, not the scaled 15-minute estimate.
+    fun minutes(timer: TimerUi?) =
+      RunMapping.remainingMinutes(declared.blocks, 0, timer, declared.estimatedMinutes)
+
+    // One tick before the start there is no running clock; on the first Work tick the whole
+    // countdown is left, so its share of the scaled 10-minute estimate is still the full estimate.
+    assertEquals(60, minutes(null))
+    assertEquals(60, minutes(clock(370)))
+  }
+
+  @Test
+  fun `half of a countdown contributes half of the scaled block estimate`() {
+    val blocks = listOf(timedBlock(370), timedBlock(555), timedBlock(740), timedBlock(555))
+    val declared = WorkoutPlan("Four blocks", "Synthetic rationale.", 60, blocks)
+    val half = TimerUi(RunPhase.Work, 185.seconds, 0.5f, null, null, false)
+
+    // The first block's scaled estimate is 10 minutes; half of it and 50 minutes of later blocks
+    // leave 55 minutes. A single block of the same declared length leaves exactly half of 60.
     assertEquals(
-      2,
+      55,
+      RunMapping.remainingMinutes(declared.blocks, 0, half, declared.estimatedMinutes),
+    )
+    assertEquals(30, RunMapping.remainingMinutes(listOf(timedBlock(2220)), 0, half, 60))
+  }
+
+  @Test
+  fun `running countdown of the last block follows the declared length`() {
+    val blocks = listOf(timedBlock(370), timedBlock(555), timedBlock(740), timedBlock(555))
+    val declared = WorkoutPlan("Four blocks", "Synthetic rationale.", 60, blocks)
+
+    // The last block's scaled estimate is 15 minutes. A 61-second clock with no elapsed time
+    // still has its whole share left, so the label keeps 15 minutes instead of two.
+    assertEquals(
+      15,
       RunMapping.remainingMinutes(
         declared.blocks,
         3,
         clock(61),
+        declared.estimatedMinutes,
+      ),
+    )
+    // Halfway through that clock only half of the scaled estimate is left: 7.5 minutes, rounded up.
+    assertEquals(
+      8,
+      RunMapping.remainingMinutes(
+        declared.blocks,
+        3,
+        TimerUi(RunPhase.Work, 30.seconds, 0.5f, null, null, false),
         declared.estimatedMinutes,
       ),
     )

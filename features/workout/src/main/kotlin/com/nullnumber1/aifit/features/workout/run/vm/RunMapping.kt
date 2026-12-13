@@ -59,7 +59,9 @@ internal object RunMapping {
    *
    * A declared [estimatedMinutes] is the total for the whole workout: the rough per-block estimates
    * are scaled to split it between blocks, so the run opens at the same length the plan announced.
-   * A running countdown still contributes its real remaining time. Durations are summed before
+   * A running countdown then contributes the same share of its scaled estimate as the share of the
+   * countdown that is left, so starting the timer does not change the announced length. Without a
+   * declared total the countdown contributes its real remaining time. Durations are summed before
    * rounding up. Nothing to show yields null.
    */
   fun remainingMinutes(
@@ -69,8 +71,13 @@ internal object RunMapping {
     estimatedMinutes: Int? = null,
   ): Int? {
     val estimates = scaledEstimates(blocks, estimatedMinutes)
+    val countdown = blockCountdown(timer)
     val current: Duration =
-      blockCountdown(timer) ?: estimates.getOrNull(blockIndex) ?: Duration.ZERO
+      when {
+        timer != null && countdown != null && estimatedMinutes != null && estimatedMinutes > 0 ->
+          (estimates.getOrNull(blockIndex) ?: Duration.ZERO) * countdownFractionLeft(timer)
+        else -> countdown ?: estimates.getOrNull(blockIndex) ?: Duration.ZERO
+      }
     val upcoming =
       estimates.drop(blockIndex + 1).fold(Duration.ZERO) { sum, estimate -> sum + estimate }
     val total = current.coerceAtLeast(Duration.ZERO) + upcoming
@@ -98,6 +105,13 @@ internal object RunMapping {
     if (timer == null || timer.phase != RunPhase.Work) return null
     return timer.remaining.takeIf { !timer.countUp && timer.totalRounds == null }
   }
+
+  /**
+   * Share of a running countdown that is left. The clock's progress is the elapsed share, so the
+   * remainder is the part of the block estimate the countdown still represents.
+   */
+  private fun countdownFractionLeft(timer: TimerUi): Double =
+    (1.0 - timer.progress.toDouble()).coerceIn(0.0, 1.0)
 
   /**
    * Rows of the in-workout log table: planned sets of a sets block and one row per round of a run
