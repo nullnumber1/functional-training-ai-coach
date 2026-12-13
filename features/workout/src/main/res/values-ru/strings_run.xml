@@ -19,7 +19,7 @@
   <string name="run_restart_confirm">Начать заново</string>
   <string name="run_cancel_confirm">Отменить тренировку</string>
   <string name="run_keep_workout">Оставить тренировку</string>
-  <string name="run_positions">Позиции</string>
+  <string name="run_exercises">Упражнения</string>
   <string name="run_current">Текущий блок</string>
   <string name="run_phase_ready">Готово</string>
   <string name="run_phase_countdown">Приготовиться</string>

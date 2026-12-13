@@ -225,6 +225,14 @@ class WorkoutRunScreenScreenshotTest {
       ThemeMode.Dark,
     )
 
+  /** The list section calls plan items exercises, as the Today and preview blocks do. */
+  @Test
+  fun `list header names items as exercises`() {
+    render({ sampleRunState() })
+    compose.onNodeWithText("Exercises").assertIsDisplayed()
+    compose.onNodeWithText("2").assertIsDisplayed()
+  }
+
   @Test
   fun `hero follows the current item index`() {
     compose.setContent {

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -39,6 +40,14 @@ class WorkoutRunRussianScreenshotTest {
     assertLongNames(state)
   }
 
+  /** The list section calls plan items exercises, as the Today and preview blocks do. */
+  @Test
+  fun `ru list header names items as exercises`() {
+    render(sampleRunState())
+    compose.onNodeWithText("Упражнения").assertIsDisplayed()
+    compose.onNodeWithText("2").assertIsDisplayed()
+  }
+
   @Test
   fun `ru amrap with round counter light`() =
     capture(
@@ -51,7 +60,7 @@ class WorkoutRunRussianScreenshotTest {
   fun `ru amrap with round counter large font light`() {
     val state = longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS))
     render(state)
-    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Позиции"))
+    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Упражнения"))
     assertLongNames(state)
     compose.onNodeWithText("раундов выполнено", useUnmergedTree = true).assertExists()
     compose.assertScreenLayout()
