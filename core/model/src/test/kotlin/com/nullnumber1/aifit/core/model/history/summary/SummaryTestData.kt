@@ -72,8 +72,10 @@ internal fun setLog(
   setIndex: Int = 0,
   kg: Double? = 50.0,
   reps: Int? = 5,
+  timeSec: Int? = null,
+  distanceM: Double? = null,
   done: Boolean = true,
-): SetLog = SetLog(blockIndex, itemIndex, setIndex, kg, reps, null, done)
+): SetLog = SetLog(blockIndex, itemIndex, setIndex, kg, reps, timeSec, done, distanceM)
 
 internal fun timer(
   durationSec: Int? = null,

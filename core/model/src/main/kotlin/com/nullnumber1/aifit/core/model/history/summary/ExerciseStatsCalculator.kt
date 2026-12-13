@@ -104,12 +104,28 @@ object ExerciseStatsCalculator {
       val reps = log.reps
       if (kg != null && reps != null && reps > 0) kg to reps else null
     }
+    val maxBodyweightReps =
+      logs
+        .filter { it.kg == null && it.distanceM == null }
+        .mapNotNull { it.reps }
+        .filter { it > 0 }
+        .maxOrNull()
+    val maxHoldSec =
+      logs.filter { it.distanceM == null }.mapNotNull { it.timeSec }.filter { it > 0 }.maxOrNull()
+    val distanceLogs = logs.filter { (it.distanceM ?: 0.0) > 0.0 }
+    val distanceM = distanceLogs.sumOf { it.distanceM ?: 0.0 }.takeIf { distanceLogs.isNotEmpty() }
+    val runSeconds = distanceLogs.mapNotNull { it.timeSec?.takeIf { seconds -> seconds > 0 } }
+    val runTimeSec = runSeconds.sum().takeIf { runSeconds.isNotEmpty() }
     return ExerciseSession(
       date = date,
       workoutId = record.id,
       topKg = weighed.maxOfOrNull { it.first },
       volumeKg = weighed.sumOf { (kg, reps) -> kg * reps },
       totalReps = logs.sumOf { it.reps ?: 0 },
+      maxBodyweightReps = maxBodyweightReps,
+      maxHoldSec = maxHoldSec,
+      distanceM = distanceM,
+      runTimeSec = runTimeSec,
     )
   }
 
@@ -121,12 +137,19 @@ object ExerciseStatsCalculator {
         .map { it.session }
     val tops = ordered.mapNotNull { session -> session.topKg?.let { session.date to it } }
     val best = tops.maxByOrNull { it.second }
+    // maxByOrNull keeps the first maximum; over the ascending list that is the earliest date.
+    val bodyweightReps = ordered.mapNotNull { session ->
+      session.maxBodyweightReps?.let { session.date to it }
+    }
+    val bestBodyweight = bodyweightReps.maxByOrNull { it.second }
     return ExerciseStats(
       exerciseId = exerciseId,
       sessions = ordered,
       bestTopKg = best?.second,
       bestTopKgDate = best?.first,
       trend = trend(tops.map { it.second }),
+      bestBodyweightReps = bestBodyweight?.second,
+      bestBodyweightRepsDate = bestBodyweight?.first,
     )
   }
 
