@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.data.workout
 import com.nullnumber1.aifit.core.data.db.DbJson
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
+import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.MetconResult
@@ -29,6 +30,9 @@ interface WorkoutQueries {
   suspend fun recent(limit: Int): List<WorkoutRecord>
 
   suspend fun completedCount(): Int
+
+  /** Completed workouts whose debrief facts are still waiting for extraction (F19). */
+  suspend fun pendingDebrief(): List<WorkoutRecord> = emptyList()
 
   /** All workouts, oldest first (export, F15). */
   suspend fun all(): List<WorkoutRecord>
@@ -82,6 +86,34 @@ interface WorkoutCommands {
   suspend fun replaceAll(records: List<WorkoutRecord>)
 }
 
+/**
+ * Facts written into a workout's history after the debrief (F7, F19). Kept apart from
+ * [WorkoutCommands] so each interface stays within the detekt function-count limit. Every method
+ * replaces all facts of one workout in a single transaction and stamps the origin itself.
+ */
+interface DebriefCommands {
+  /**
+   * Completes with feedback and no facts, leaving the debrief pending for offline extraction (F19).
+   */
+  suspend fun completePendingDebrief(id: String, feedback: Feedback, at: Instant): Unit =
+    throw UnsupportedOperationException("Offline debrief completion is not supported")
+
+  /** Saves the rounds and time a timed block's timer measured as a timer draft (F7). */
+  suspend fun saveTimerDraft(id: String, result: MetconResult): Unit =
+    throw UnsupportedOperationException("Timer drafts need a fact store")
+
+  /** Replaces all facts of an in-progress workout with extracted debrief facts (F19). */
+  suspend fun saveDebriefFacts(id: String, facts: DebriefFacts): Unit =
+    throw UnsupportedOperationException("Debrief facts need a fact store")
+
+  /**
+   * Writes facts of a completed workout whose debrief was pending and clears the flag. This is the
+   * only write path after completion; the offline task uses it on the next connected start (F19).
+   */
+  suspend fun savePendingDebriefFacts(id: String, facts: DebriefFacts): Unit =
+    throw UnsupportedOperationException("Pending debrief facts need a fact store")
+}
+
 /** Starting a run without generation uses its own insert path (F18). */
 interface RunSessionCreator {
   /**
@@ -105,7 +137,8 @@ interface WorkoutInserter {
  * Time columns hold epoch milliseconds. Every [Instant] entering the repository is truncated to
  * that precision, so an object held by a caller and the same record read back or exported match.
  */
-interface WorkoutRepository : WorkoutQueries, WorkoutCommands, WorkoutInserter, RunSessionCreator
+interface WorkoutRepository :
+  WorkoutQueries, WorkoutCommands, DebriefCommands, WorkoutInserter, RunSessionCreator
 
 /** Drops the sub-millisecond part that no Room time column can keep. */
 internal fun Instant.toStoredPrecision(): Instant =

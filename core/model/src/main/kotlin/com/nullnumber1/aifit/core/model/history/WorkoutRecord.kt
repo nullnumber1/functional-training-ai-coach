@@ -35,6 +35,8 @@ data class WorkoutRecord(
   @SerialName("started_at") val startedAt: Instant? = null,
   /** Place of the session, even when there was no check-in (F9, F17). Absent in old data. */
   @SerialName("place_id") val placeId: String? = null,
+  /** The debrief text was saved offline; its facts are still waiting for extraction (F19). */
+  @SerialName("debrief_pending") val debriefPending: Boolean = false,
 ) {
   init {
     require(completedBlocks.all { it >= 0 }) {
