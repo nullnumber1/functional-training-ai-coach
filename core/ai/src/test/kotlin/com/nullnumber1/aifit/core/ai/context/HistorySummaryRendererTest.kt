@@ -64,6 +64,56 @@ class HistorySummaryRendererTest {
   }
 
   @Test
+  fun `bodyweight hold and run facts extend the per exercise line`() {
+    val date = LocalDate.of(2026, 12, 1)
+    val summary =
+      emptySummary()
+        .copy(
+          exercises =
+            listOf(
+              ExerciseStats(
+                "pull_up",
+                listOf(ExerciseSession(date, "w1", null, 0.0, 25, maxBodyweightReps = 10)),
+                null,
+                null,
+                null,
+                bestBodyweightReps = 10,
+                bestBodyweightRepsDate = date,
+              ),
+              ExerciseStats(
+                "plank",
+                listOf(ExerciseSession(date, "w2", null, 0.0, 0, maxHoldSec = 60)),
+                null,
+                null,
+                null,
+              ),
+              ExerciseStats(
+                "run_outdoor",
+                listOf(
+                  ExerciseSession(date, "w3", null, 0.0, 0, distanceM = 3000.0, runTimeSec = 990),
+                ),
+                null,
+                null,
+                null,
+              ),
+            ),
+        )
+
+    assertEquals(
+      listOf(
+        "Completed workouts: 0",
+        "Days since last workout: never",
+        "pull_up: last 2026-12-01 top - vol 0 reps 25 bodyweight max 10 reps; " +
+          "best - on -; best bodyweight 10 reps on 2026-12-01; trend -",
+        "plank: last 2026-12-01 top - vol 0 reps 0 hold 1 min; best - on -; trend -",
+        "run_outdoor: last 2026-12-01 top - vol 0 reps 0 distance 3000 m in 16 min 30 s; " +
+          "best - on -; trend -",
+      ),
+      HistorySummaryRenderer.render(summary).lines(),
+    )
+  }
+
+  @Test
   fun `attendance by place is rendered for the last four weeks only`() {
     val weeks =
       listOf(

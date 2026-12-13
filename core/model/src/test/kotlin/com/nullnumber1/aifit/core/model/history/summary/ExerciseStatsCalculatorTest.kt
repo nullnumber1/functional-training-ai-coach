@@ -54,6 +54,125 @@ class ExerciseStatsCalculatorTest {
   }
 
   @Test
+  fun `max bodyweight reps is the best unweighted rep count`() {
+    val logs =
+      listOf(
+        setLog(setIndex = 0, kg = 60.0, reps = 20), // weighted does not count
+        setLog(setIndex = 1, kg = null, reps = 8),
+        setLog(setIndex = 2, kg = null, reps = 10),
+        setLog(setIndex = 3, kg = null, reps = 0), // zero reps does not count
+        setLog(setIndex = 4, kg = null, reps = 15, distanceM = 500.0), // distance does not count
+        setLog(setIndex = 5, kg = null, reps = 99, done = false), // not done
+      )
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", logs = logs)
+
+    assertEquals(
+      10,
+      ExerciseStatsCalculator.exercises(listOf(record), utc).single().last.maxBodyweightReps,
+    )
+  }
+
+  @Test
+  fun `max hold sec is the longest timed hold`() {
+    val logs =
+      listOf(
+        setLog(setIndex = 0, kg = null, reps = null, timeSec = 30),
+        setLog(setIndex = 1, kg = null, reps = null, timeSec = 60),
+        setLog(setIndex = 2, kg = null, reps = null, timeSec = 90, distanceM = 1000.0), // run
+        setLog(setIndex = 3, kg = null, reps = null, timeSec = 0), // zero does not count
+        setLog(setIndex = 4, kg = null, reps = null, timeSec = 600, done = false), // not done
+      )
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", logs = logs)
+
+    assertEquals(
+      60,
+      ExerciseStatsCalculator.exercises(listOf(record), utc).single().last.maxHoldSec,
+    )
+  }
+
+  @Test
+  fun `distance m sums logged distance`() {
+    val logs =
+      listOf(
+        setLog(setIndex = 0, kg = null, reps = null, distanceM = 1500.0, timeSec = 400),
+        setLog(setIndex = 1, kg = null, reps = null, distanceM = 1500.0, timeSec = 590),
+        setLog(setIndex = 2, kg = null, reps = 10), // no distance
+        setLog(setIndex = 3, kg = null, reps = null, distanceM = 0.0), // zero does not count
+      )
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", logs = logs)
+
+    assertEquals(
+      3000.0,
+      ExerciseStatsCalculator.exercises(listOf(record), utc).single().last.distanceM,
+    )
+  }
+
+  @Test
+  fun `run time sec sums time spent on logged distance`() {
+    val logs =
+      listOf(
+        setLog(setIndex = 0, kg = null, reps = null, distanceM = 1000.0, timeSec = 570),
+        setLog(setIndex = 1, kg = null, reps = null, distanceM = 2000.0, timeSec = 420),
+        setLog(setIndex = 2, kg = null, reps = null, distanceM = 500.0), // distance without time
+        setLog(setIndex = 3, kg = null, reps = null, timeSec = 600), // time without distance
+      )
+    val record = completedRecord("w1", "2026-12-01T10:00:00Z", logs = logs)
+
+    assertEquals(
+      990,
+      ExerciseStatsCalculator.exercises(listOf(record), utc).single().last.runTimeSec,
+    )
+  }
+
+  @Test
+  fun `a weighted only session leaves all four new fields null`() {
+    val record =
+      completedRecord(
+        "w1",
+        "2026-12-01T10:00:00Z",
+        logs = listOf(setLog(kg = 60.0, reps = 5)),
+      )
+
+    val session = ExerciseStatsCalculator.exercises(listOf(record), utc).single().last
+    assertNull(session.maxBodyweightReps)
+    assertNull(session.maxHoldSec)
+    assertNull(session.distanceM)
+    assertNull(session.runTimeSec)
+  }
+
+  @Test
+  fun `best bodyweight reps keeps the max and the earliest date on a tie`() {
+    val earlier =
+      completedRecord(
+        "earlier",
+        "2026-12-01T10:00:00Z",
+        logs = listOf(setLog(kg = null, reps = 10)),
+      )
+    val tiedLater =
+      completedRecord("later", "2026-12-02T10:00:00Z", logs = listOf(setLog(kg = null, reps = 10)))
+
+    val tied = ExerciseStatsCalculator.exercises(listOf(earlier, tiedLater), utc).single()
+    assertEquals(10, tied.bestBodyweightReps)
+    assertEquals(LocalDate.parse("2026-12-01"), tied.bestBodyweightRepsDate)
+
+    val higherLater =
+      completedRecord("later", "2026-12-02T10:00:00Z", logs = listOf(setLog(kg = null, reps = 12)))
+    val higher = ExerciseStatsCalculator.exercises(listOf(earlier, higherLater), utc).single()
+    assertEquals(12, higher.bestBodyweightReps)
+    assertEquals(LocalDate.parse("2026-12-02"), higher.bestBodyweightRepsDate)
+
+    val weighted =
+      completedRecord(
+        "weighted",
+        "2026-12-03T10:00:00Z",
+        logs = listOf(setLog(kg = 50.0, reps = 5)),
+      )
+    val none = ExerciseStatsCalculator.exercises(listOf(weighted), utc).single()
+    assertNull(none.bestBodyweightReps)
+    assertNull(none.bestBodyweightRepsDate)
+  }
+
+  @Test
   fun `set logs with indices outside the plan are ignored`() {
     val logs =
       listOf(
