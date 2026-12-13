@@ -14,9 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Every settings row carries a ShapedIcon anchor, and the text and the choice control of each row
- * start at the same x inside their section. The checks read semantics bounds, so they hold both for
- * list rows and for rows whose control sits below the headline.
+ * Every settings row carries a ShapedIcon anchor. The guard compares all islands at once from their
+ * semantics bounds: every measured headline shares one start x, each headline has an anchor to its
+ * left, and every choice control below a headline starts at that headline's x. The checks hold both
+ * for list rows and for rows whose control sits below the headline.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsRowAnchorTest {

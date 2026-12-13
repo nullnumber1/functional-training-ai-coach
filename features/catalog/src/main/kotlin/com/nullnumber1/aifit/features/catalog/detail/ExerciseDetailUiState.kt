@@ -24,8 +24,17 @@ data class ExerciseDetailUi(
   val source: Source? = null,
 )
 
-/** One done set of a past session, in planned order. */
-data class SetFact(val kg: Double, val reps: Int)
+/**
+ * One done set of a past session, in planned order. Weight alone is not a fact: at least one of
+ * [reps], [timeSec] or [distanceM] is present. A run carries [distanceM] and optionally [timeSec];
+ * a hold carries [timeSec]; a bodyweight set carries [reps].
+ */
+data class SetFact(
+  val kg: Double?,
+  val reps: Int?,
+  val timeSec: Int? = null,
+  val distanceM: Double? = null,
+)
 
 /** One point of the best-weight chart; the axis caption is built where the UI locale is known. */
 data class WeightPoint(val date: LocalDate, val kg: Float)
@@ -45,8 +54,8 @@ sealed interface ExerciseDetailUiState {
 
   /**
    * [topKg] is oldest first; [lastSessions] is newest first, holds at most five sessions, and keeps
-   * the date of a session even when it has no weighted sets. [sessionCount] counts every logged
-   * session, including those beyond that list.
+   * the date of a session even when it has no facts. [sessionCount] counts every logged session,
+   * including those beyond that list.
    */
   data class Content(
     val exercise: ExerciseDetailUi,

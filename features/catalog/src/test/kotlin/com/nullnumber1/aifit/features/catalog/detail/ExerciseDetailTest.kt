@@ -194,6 +194,27 @@ class ExerciseDetailTest {
   }
 
   @Test
+  fun `mixed facts show bodyweight reps hold minutes and run distance with pace`() {
+    compose.setContent {
+      AppTheme { Surface { ExerciseDetailScreen(sampleMixedFactsContent, {}, {}) } }
+    }
+
+    // Bodyweight session: two reps chips, no weight chip.
+    compose.onAllNodesWithContentDescription("8 reps", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithContentDescription("10 reps", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithContentDescription("kg", substring = true).assertCountEquals(0)
+    // A 60 s hold reads as one minute.
+    compose.onNodeWithContentDescription("1 min").assertExists()
+    // The run row shows distance, time and per-km pace as three separate chips.
+    compose.onNodeWithContentDescription("1 km").assertExists()
+    compose.onNodeWithContentDescription("5 min 30 s").assertExists()
+    compose.onNodeWithContentDescription("5 min 30 s per km").assertExists()
+    compose
+      .onAllNodesWithContentDescription("per km", substring = true, useUnmergedTree = true)
+      .assertCountEquals(1)
+  }
+
+  @Test
   fun `repeated sets keep one chip row each without a folded set count`() {
     val state =
       sampleDetailContent.copy(
