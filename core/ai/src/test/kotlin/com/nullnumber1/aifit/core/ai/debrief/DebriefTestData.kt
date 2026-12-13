@@ -46,6 +46,42 @@ internal val debriefPlan =
       ),
   )
 
+/** A plan whose load cannot be answered with "as planned": RPE gives no kilograms. */
+internal val rpePlan =
+  WorkoutPlan(
+    title = "Strength",
+    rationale = "A strength session.",
+    estimatedMinutes = 30,
+    blocks =
+      listOf(
+        Block(
+          kind = BlockKind.Strength,
+          format = BlockFormat.Sets,
+          timer = TimerSpec(null, null, null, null, null, null),
+          items = listOf(setItem("Barbell_Squat", 2, reps = 5, rpe = 8.0)),
+          note = null,
+        ),
+      ),
+  )
+
+/** A timed bodyweight item that has a time but is not a run. */
+internal val plankPlan =
+  WorkoutPlan(
+    title = "Core",
+    rationale = "A short core session.",
+    estimatedMinutes = 10,
+    blocks =
+      listOf(
+        Block(
+          kind = BlockKind.Mobility,
+          format = BlockFormat.Flow,
+          timer = TimerSpec(null, null, null, null, null, null),
+          items = listOf(setItem("plank", 1, timeSec = 60)),
+          note = null,
+        ),
+      ),
+  )
+
 /** Names from the bundled Russian catalog layer, used in the prompt fixtures. */
 internal val russianNames =
   mapOf(
@@ -71,6 +107,17 @@ internal fun debriefInput(
     exerciseNames = if (language == TextLanguage.RU) russianNames else emptyMap(),
   )
 
+internal fun rpeInput(exchange: DebriefExchange): DebriefInput =
+  DebriefInput(
+    plan = rpePlan,
+    exchange = exchange,
+    language = TextLanguage.RU,
+    exerciseNames = mapOf("Barbell_Squat" to "Приседания со штангой на плечах"),
+  )
+
+internal fun plankInput(exchange: DebriefExchange): DebriefInput =
+  DebriefInput(plan = plankPlan, exchange = exchange)
+
 internal fun completeResult(benchReps: Int = 8): DebriefResult =
   DebriefResult(
     sets =
@@ -91,6 +138,7 @@ private fun setItem(
   sets: Int,
   reps: Int? = null,
   kg: Double? = null,
+  rpe: Double? = null,
   timeSec: Int? = null,
   distanceM: Int? = null,
 ): Item =
@@ -102,7 +150,12 @@ private fun setItem(
     timeSec = timeSec,
     distanceM = distanceM,
     calories = null,
-    load = kg?.let { Load(kg = it, rpe = null, percent1rm = null) },
+    load =
+      when {
+        kg != null -> Load(kg = kg, rpe = null, percent1rm = null)
+        rpe != null -> Load(kg = null, rpe = rpe, percent1rm = null)
+        else -> null
+      },
     restSec = null,
     note = null,
   )

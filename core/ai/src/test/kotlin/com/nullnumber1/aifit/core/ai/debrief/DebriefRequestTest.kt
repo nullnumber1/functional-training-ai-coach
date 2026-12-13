@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.ai.structured.StructuredFailureReason
 import com.nullnumber1.aifit.core.model.JsonSchema
 import com.nullnumber1.aifit.core.model.SchemaDialect
 import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.history.MetconResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -191,6 +192,10 @@ class DebriefRequestTest {
     val result =
       completeResult()
         .copy(
+          sets =
+            completeResult().sets.map {
+              if (it.itemIndex == 0 && it.setIndex == 2) it.copy(reps = null) else it
+            },
           missing = listOf(MissingField(0, 0, 2, "reps")),
           question = "Any advice for the next workout?",
         )
@@ -235,11 +240,14 @@ class DebriefRequestTest {
   }
 
   @Test
-  fun `facts for fields the plan does not have are dropped`() = runTest {
+  fun `stated kg is kept while facts for absent fields are dropped`() = runTest {
     val result =
       completeResult()
         .copy(
-          sets = completeResult().sets + SetFact(0, 1, 0, true, reps = 10, kg = 50.0),
+          sets =
+            completeResult().sets.map {
+              if (it.itemIndex == 1 && it.setIndex == 0) it.copy(kg = 50.0) else it
+            },
           blocks = completeResult().blocks + BlockFact(0, rounds = 4),
           runs = completeResult().runs + RunFact(0, 0, distanceM = 100.0),
         )
@@ -248,7 +256,7 @@ class DebriefRequestTest {
     val outcome = DebriefRequest(client)(debriefInput(DebriefExchange("Done.")))
 
     assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
-    assertEquals(null, outcome.result.sets.last { it.itemIndex == 1 }.kg)
+    assertEquals(50.0, outcome.result.sets.first { it.itemIndex == 1 }.kg)
     assertEquals(listOf(1), outcome.result.blocks.map { it.blockIndex })
     assertEquals(listOf(2), outcome.result.runs.map { it.blockIndex })
   }
@@ -319,5 +327,115 @@ ${json(completeResult())}
     assertEquals(StructuredFailureReason.ClientError(AiError.Timeout), outcome.reason)
     assertEquals(1, outcome.attempts)
     assertEquals(1, client.calls.size)
+  }
+
+  @Test
+  fun `stated kg on an RPE loaded set is kept and the RPE dose is in the prompt`() = runTest {
+    val result =
+      DebriefResult(
+        sets =
+          listOf(
+            SetFact(0, 0, 0, true, reps = 5, kg = 100.0),
+            SetFact(0, 0, 1, true, reps = 5, kg = 100.0),
+          ),
+      )
+    val client = FakeChatClient(answer(json(result)))
+
+    val outcome =
+      DebriefRequest(client)(rpeInput(DebriefExchange("Приседал по 100 кг в обоих подходах.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(listOf(100.0, 100.0), outcome.result.sets.map { it.kg })
+    assertEquals(emptyList<MissingField>(), outcome.result.missing)
+    val user = client.calls.single().messages.last().content
+    assertTrue("rpe=8.0" in user, user)
+    assertTrue("Set 1: planned reps=5 rpe=8.0" in user, user)
+  }
+
+  @Test
+  fun `RPE load without a stated kg is missing and asked for`() = runTest {
+    val result =
+      DebriefResult(
+        sets = listOf(SetFact(0, 0, 0, true, reps = 5), SetFact(0, 0, 1, true, reps = 5)),
+        question = "Какой вес был в приседаниях со штангой на плечах?",
+      )
+    val client = FakeChatClient(answer(json(result)))
+
+    val outcome = DebriefRequest(client)(rpeInput(DebriefExchange("Приседания по 5 повторений.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(
+      listOf(MissingField(0, 0, 0, "kg"), MissingField(0, 0, 1, "kg")),
+      outcome.result.missing,
+    )
+    assertEquals("Какой вес был в приседаниях со штангой на плечах?", outcome.result.question)
+  }
+
+  @Test
+  fun `missing references are dropped when inapplicable or already answered`() = runTest {
+    val result =
+      completeResult()
+        .copy(
+          sets =
+            completeResult().sets.map {
+              if (it.itemIndex == 0 && it.setIndex == 2) it.copy(reps = null) else it
+            },
+          missing =
+            listOf(
+              MissingField(0, 1, 0, "kg"),
+              MissingField(0, 0, 0, "reps"),
+              MissingField(0, 0, 2, "kg"),
+              MissingField(0, null, null, "rounds"),
+              MissingField(0, 0, 2, "reps"),
+            ),
+          question = "Сколько повторений в последнем подходе жима?",
+        )
+    val client = FakeChatClient(answer(json(result)))
+
+    val outcome = DebriefRequest(client)(debriefInput(DebriefExchange("Done.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(listOf(MissingField(0, 0, 2, "reps")), outcome.result.missing)
+    assertEquals("Сколько повторений в последнем подходе жима?", outcome.result.question)
+  }
+
+  @Test
+  fun `duplicate facts are rejected into the repair retry`() = runTest {
+    val rejected =
+      completeResult().copy(sets = completeResult().sets + SetFact(0, 0, 0, true, 8, 60.0))
+    val client = FakeChatClient(answer(json(rejected)), answer(json(completeResult())))
+
+    val outcome = DebriefRequest(client)(debriefInput(DebriefExchange("Done.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(2, outcome.attempts)
+    assertTrue("duplicate set fact for block 0 item 0 set 0" in added(client.calls[1])[1].content)
+  }
+
+  @Test
+  fun `run fact on a timed non-run item is dropped`() = runTest {
+    val client =
+      FakeChatClient(answer(json(DebriefResult(runs = listOf(RunFact(0, 0, distanceM = 100.0))))))
+
+    val outcome = DebriefRequest(client)(plankInput(DebriefExchange("Планка 60 секунд.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(emptyList<RunFact>(), outcome.result.runs)
+  }
+
+  @Test
+  fun `drafts with no measured fields omit null values`() = runTest {
+    val input =
+      debriefInput(DebriefExchange("Done."))
+        .copy(
+          metconDrafts = listOf(MetconResult(1, null, null, null, false)),
+        )
+    val client = FakeChatClient(answer(json(completeResult())))
+
+    DebriefRequest(client)(input)
+
+    val user = client.calls.single().messages.last().content
+    assertTrue("Block 1: cappedOut=false" in user, user)
+    assertTrue("null" !in user, user)
   }
 }

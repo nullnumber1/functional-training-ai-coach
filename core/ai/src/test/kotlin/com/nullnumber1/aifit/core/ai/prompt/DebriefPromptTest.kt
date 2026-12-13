@@ -10,6 +10,9 @@ import kotlin.test.assertTrue
 private const val DEBRIEF_VERSION_1_SHA256 =
   "6f008ba4463bb7272ae49376f63b1a4e4b200d593f7b656df65b24817d3099cc"
 
+private const val DEBRIEF_VERSION_2_SHA256 =
+  "97274214f6f1775d4e9960cc5f6e432a8bebf186eaad963295c99c2de5ef8f6c"
+
 class DebriefPromptTest {
 
   @Test
@@ -18,9 +21,13 @@ class DebriefPromptTest {
   }
 
   @Test
+  fun `debrief prompt version 2 is pinned by its hash`() {
+    assertEquals(DEBRIEF_VERSION_2_SHA256, sha256(SystemPrompts.debrief(2)))
+  }
+
+  @Test
   fun `debrief prompt version 1 states the extraction rules`() {
-    val text = SystemPrompts.debrief()
-    assertEquals(SystemPrompts.debrief(1), text)
+    val text = SystemPrompts.debrief(1)
     assertTrue("Never invent a value." in text)
     assertTrue("As planned" in text)
     assertTrue("ask exactly one short question in the user's language" in text)
@@ -29,9 +36,21 @@ class DebriefPromptTest {
   }
 
   @Test
+  fun `debrief prompt version 2 keeps version 1 and adds load and run rules`() {
+    val v1 = SystemPrompts.debrief(1)
+    val v2 = SystemPrompts.debrief()
+    assertEquals(SystemPrompts.debrief(2), v2)
+    assertTrue(v2.startsWith(v1))
+    assertTrue("A plan load may be kilograms, RPE or percent of one-rep max" in v2)
+    assertTrue("As planned\" cannot fill a kg for an RPE or percent load" in v2)
+    assertTrue("Record a run fact only for a run item" in v2)
+    assertTrue(v2.all { it.code < 128 })
+  }
+
+  @Test
   fun `unknown debrief version is rejected`() {
     assertFailsWith<IllegalArgumentException> { SystemPrompts.debrief(0) }
-    assertFailsWith<IllegalArgumentException> { SystemPrompts.debrief(2) }
+    assertFailsWith<IllegalArgumentException> { SystemPrompts.debrief(3) }
   }
 }
 

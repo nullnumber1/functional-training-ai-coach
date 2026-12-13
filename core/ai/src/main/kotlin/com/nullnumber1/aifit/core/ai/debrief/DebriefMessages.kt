@@ -63,29 +63,18 @@ private fun planBody(input: DebriefInput): String =
         append(block.format.name).append('\n')
         block.items.indices.forEach { itemIndex ->
           val item = block.items[itemIndex]
+          val dose = plannedDose(item)
           append("  Item ")
             .append(itemIndex)
             .append(": \"")
             .append(itemName(input, item))
             .append("\"")
           append(" planned sets=").append(item.sets ?: 0)
-          item.reps?.let { append(" reps=").append(it) }
-          item.timeSec?.let { append(" time=").append(it).append("s") }
-          item.distanceM?.let { append(" distance=").append(it).append("m") }
-          val kg = item.load?.kg
-          kg?.let { append(" kg=").append(it) }
+          if (dose.isNotEmpty()) append(' ').append(dose)
           append('\n')
           repeat(item.sets ?: 0) { setIndex ->
-            append("    Set ").append(setIndex).append(": planned ")
-            if (item.reps != null) append("reps=").append(item.reps)
-            if (item.timeSec != null) {
-              if (item.reps != null) append(' ')
-              append("time=").append(item.timeSec).append("s")
-            }
-            if (kg != null) {
-              if (item.reps != null || item.timeSec != null) append(' ')
-              append("kg=").append(kg)
-            }
+            append("    Set ").append(setIndex).append(": planned")
+            if (dose.isNotEmpty()) append(' ').append(dose)
             append('\n')
           }
         }
@@ -97,15 +86,29 @@ private fun planBody(input: DebriefInput): String =
 private fun itemName(input: DebriefInput, item: Item): String =
   input.exerciseNames[item.exerciseId] ?: item.newExercise?.name ?: item.exerciseId ?: "unnamed"
 
+/** Every dose the plan prescribes, including a load that is RPE or percent of one-rep max. */
+private fun plannedDose(item: Item): String = buildList {
+  item.reps?.let { add("reps=$it") }
+  item.timeSec?.let { add("time=${it}s") }
+  item.distanceM?.let { add("distance=${it}m") }
+  val load = item.load
+  load?.kg?.let { add("kg=$it") }
+  load?.rpe?.let { add("rpe=$it") }
+  load?.percent1rm?.let { add("percent1rm=$it") }
+}
+  .joinToString(" ")
+
 private fun draftsBody(input: DebriefInput): String =
   input.metconDrafts
     .joinToString("\n") { draft ->
-      buildString {
-        append("Block ").append(draft.blockIndex).append(": rounds=").append(draft.rounds)
-        append(" extraReps=").append(draft.extraReps)
-        append(" time=").append(draft.timeSec).append("s")
-        append(" cappedOut=").append(draft.cappedOut)
-      }
+      buildList {
+          draft.rounds?.let { add("rounds=$it") }
+          draft.extraReps?.let { add("extraReps=$it") }
+          draft.timeSec?.let { add("time=${it}s") }
+          add("cappedOut=${draft.cappedOut}")
+        }
+        .joinToString(" ")
+        .let { "Block ${draft.blockIndex}: $it" }
     }
     .ifEmpty { NONE }
 
