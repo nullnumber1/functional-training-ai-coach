@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.ui.label.DEFAULT_VALUE_PATTERN
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Spoken chart summary (lowest, highest, latest) for the `LineChart` content description. */
@@ -152,16 +153,22 @@ data class RunningProgressUi(
 internal fun distanceLabel(
   kilometers: Float,
   kmUnit: String,
+  locale: Locale,
   valuePattern: String = DEFAULT_VALUE_PATTERN,
 ): String =
-  formatValueWithUnit(valuePattern, formatNumber(kilometers.toString().toDouble()), kmUnit)
+  formatValueWithUnit(
+    valuePattern,
+    formatNumber(kilometers.toString().toDouble(), locale),
+    kmUnit,
+  )
 
 /** Distance in a wrapped title: a non-breaking space keeps the number attached to its unit. */
 internal fun titleDistanceLabel(
   kilometers: Float,
   kmUnit: String,
+  locale: Locale,
   valuePattern: String = DEFAULT_VALUE_PATTERN,
-): String = distanceLabel(kilometers, kmUnit, valuePattern).replace(' ', '\u00A0')
+): String = distanceLabel(kilometers, kmUnit, locale, valuePattern).replace(' ', '\u00A0')
 
 /**
  * Spoken and drawn pace label, e.g. "5 min 32 s per km". Seconds and minutes are separate units, so

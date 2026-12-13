@@ -21,6 +21,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.R
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -187,9 +188,9 @@ class ExerciseDetailTest {
 
   @Test
   fun `kg labels drop the binary tail of a float`() {
-    assertEquals("62.3", 62.3f.kgLabel())
-    assertEquals("60", 60f.kgLabel())
-    assertEquals("102.5", 102.5f.kgLabel())
+    assertEquals("62.3", 62.3f.kgLabel(Locale.ENGLISH))
+    assertEquals("60", 60f.kgLabel(Locale.ENGLISH))
+    assertEquals("102.5", 102.5f.kgLabel(Locale.ENGLISH))
   }
 
   @Test

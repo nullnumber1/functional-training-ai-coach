@@ -4,7 +4,8 @@
   <string name="workout_edit_exercise">Упражнение</string>
   <string name="workout_edit_pick_exercise">Выбрать упражнение</string>
   <string name="workout_edit_sets">Подходы</string>
-  <string name="workout_edit_reps">Повторения</string>
+  <!-- A short counter word keeps this label on one line at fontScale 2. -->
+  <string name="workout_edit_reps">Повторы</string>
   <string name="workout_edit_calories">Калории</string>
   <string name="workout_edit_distance">Метры</string>
   <string name="workout_edit_kg">Вес, кг</string>

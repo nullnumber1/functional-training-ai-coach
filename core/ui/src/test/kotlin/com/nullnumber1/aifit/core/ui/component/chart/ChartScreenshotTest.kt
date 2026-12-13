@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,7 +125,7 @@ class ChartScreenshotTest {
         Surface {
           LineChart(
             points = points,
-            valueLabel = { "${formatChartValue(it)} $kgUnit" },
+            valueLabel = { "${formatChartValue(it, Locale.ENGLISH)} $kgUnit" },
             modifier = Modifier.fillMaxWidth(),
           )
         }
@@ -144,7 +145,7 @@ class ChartScreenshotTest {
         Surface {
           WeeklyBarChart(
             bars = bars,
-            valueLabel = { "${formatChartValue(it)} $minutesUnit" },
+            valueLabel = { "${formatChartValue(it, Locale.ENGLISH)} $minutesUnit" },
             modifier = Modifier.fillMaxWidth(),
           )
         }

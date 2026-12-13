@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -102,7 +103,7 @@ class RepeatedRunTitleLineBreakTest {
   private data class Title(val text: String, val layout: TextLayoutResult)
 
   private fun showTitle(place: String): Title {
-    val distance = titleDistanceLabel(5f, label(R.string.progress_running_km))
+    val distance = titleDistanceLabel(5f, label(R.string.progress_running_km), Locale.ENGLISH)
     val text = label(R.string.progress_repeated_run_title, place, distance)
     val running = requireNotNull(repeatedRunsProgress.running)
     val repeated = running.repeated.first().copy(place = PlaceLabel.Named(place))

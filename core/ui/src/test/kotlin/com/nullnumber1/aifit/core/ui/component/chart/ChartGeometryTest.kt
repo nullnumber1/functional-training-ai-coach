@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
 import androidx.compose.ui.geometry.Offset
+import java.util.Locale
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -99,8 +100,8 @@ class ChartGeometryTest {
 
   @Test
   fun `chart value label keeps the decimal representation`() {
-    assertEquals("62.3", formatChartValue(62.3f))
-    assertEquals("72.4", formatChartValue(72.4f))
+    assertEquals("62.3", formatChartValue(62.3f, Locale.ENGLISH))
+    assertEquals("72.4", formatChartValue(72.4f, Locale.ENGLISH))
   }
 
   private fun assertOffset(expected: Offset, actual: Offset) {

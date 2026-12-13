@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.progress
 
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
+import java.util.Locale
 import kotlin.test.assertEquals
 import org.junit.Test
 
@@ -25,8 +26,8 @@ class RunningFormatTest {
 
   @Test
   fun `title distance joins the number and its unit`() {
-    assertEquals("5\u00A0km", titleDistanceLabel(5f, "km"))
-    assertEquals("5\u00A0км", titleDistanceLabel(5f, "км"))
-    assertEquals("12.4\u00A0km", titleDistanceLabel(12.4f, "km"))
+    assertEquals("5\u00A0km", titleDistanceLabel(5f, "km", Locale.ENGLISH))
+    assertEquals("5\u00A0км", titleDistanceLabel(5f, "км", Locale.ENGLISH))
+    assertEquals("12.4\u00A0km", titleDistanceLabel(12.4f, "km", Locale.ENGLISH))
   }
 }

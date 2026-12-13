@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -88,7 +89,7 @@ internal fun SetEditSheetContent(
       Text(stringResource(R.string.log_edit_set), style = MaterialTheme.typography.titleLarge)
       StepperRow(
         label = stringResource(R.string.log_kg),
-        value = state.kg?.let(::formatNumber).orEmpty(),
+        value = state.kg?.let { formatNumber(it, LocalConfiguration.current.locales[0]) }.orEmpty(),
         onDecrease = { onEvent(SetEditEvent.KgDecremented) },
         onIncrease = { onEvent(SetEditEvent.KgIncremented) },
         compact = compact,

@@ -40,6 +40,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.onMergedText
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -173,7 +174,9 @@ class EditSheetsScreenshotTest {
     }
     compose.onNode(hasSetTextAction()).performTextReplacement("401")
     compose
-      .onNodeWithText(label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg)))
+      .onNodeWithText(
+        label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg, Locale.getDefault())),
+      )
       .assertIsDisplayed()
     compose.onNodeWithText(label(R.string.workout_edit_save)).assertIsNotEnabled()
 
@@ -188,7 +191,9 @@ class EditSheetsScreenshotTest {
     }
     compose.onAllNodesWithText(label(R.string.workout_edit_kg)).assertCountEquals(0)
     compose
-      .onAllNodesWithText(label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg)))
+      .onAllNodesWithText(
+        label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg, Locale.getDefault())),
+      )
       .assertCountEquals(0)
     compose.onNodeWithText(label(R.string.workout_edit_save)).assertIsEnabled()
   }
@@ -301,7 +306,9 @@ class EditSheetsScreenshotTest {
     compose.onNodeWithText(label(R.string.workout_edit_kg)).assertExists()
     compose.onNodeWithText("60").performTextReplacement("401")
     compose
-      .onNodeWithText(label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg)))
+      .onNodeWithText(
+        label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg, Locale.getDefault())),
+      )
       .assertIsDisplayed()
     compose.onNodeWithText(label(R.string.workout_edit_save)).assertIsNotEnabled()
     assertEquals(0, saves)
@@ -309,7 +316,12 @@ class EditSheetsScreenshotTest {
     assertEquals(
       0,
       compose
-        .onAllNodesWithText(label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg)))
+        .onAllNodesWithText(
+          label(
+            R.string.workout_edit_kg_error,
+            formatNumber(editLimits.maxKg, Locale.getDefault()),
+          ),
+        )
         .fetchSemanticsNodes()
         .size,
     )
@@ -329,7 +341,12 @@ class EditSheetsScreenshotTest {
     assertEquals(
       0,
       compose
-        .onAllNodesWithText(label(R.string.workout_edit_kg_error, formatNumber(editLimits.maxKg)))
+        .onAllNodesWithText(
+          label(
+            R.string.workout_edit_kg_error,
+            formatNumber(editLimits.maxKg, Locale.getDefault()),
+          ),
+        )
         .fetchSemanticsNodes()
         .size,
     )

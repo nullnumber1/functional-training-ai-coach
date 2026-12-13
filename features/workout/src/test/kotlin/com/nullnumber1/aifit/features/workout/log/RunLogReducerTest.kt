@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.log
 
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,8 +30,8 @@ class RunLogReducerTest {
     val row =
       SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 3_600)
 
-    assertEquals("1:00:00", RunLogState.from(row).timeInput)
-    assertEquals(3_600, RunLogState.from(row).timeSec)
+    assertEquals("1:00:00", RunLogState.from(row, Locale.ENGLISH).timeInput)
+    assertEquals(3_600, RunLogState.from(row, Locale.ENGLISH).timeSec)
   }
 
   @Test
@@ -38,8 +39,8 @@ class RunLogReducerTest {
     val row =
       SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 3_720)
 
-    assertEquals("1:02:00", RunLogState.from(row).timeInput)
-    assertEquals(3_720, RunLogState.from(row).timeSec)
+    assertEquals("1:02:00", RunLogState.from(row, Locale.ENGLISH).timeInput)
+    assertEquals(3_720, RunLogState.from(row, Locale.ENGLISH).timeSec)
   }
 
   @Test
@@ -47,7 +48,7 @@ class RunLogReducerTest {
     val row =
       SetRowUi(0, 0, "Outdoor run", null, null, null, null, false, true, plannedTimeSec = 2_730)
 
-    assertEquals("45:30", RunLogState.from(row).timeInput)
+    assertEquals("45:30", RunLogState.from(row, Locale.ENGLISH).timeInput)
   }
 
   @Test
@@ -76,6 +77,68 @@ class RunLogReducerTest {
 
     val metres = km.copy(unit = RunDistanceUnit.Meters, distanceInput = "400")
     assertEquals(400.0, metres.distanceM)
+  }
+
+  @Test
+  fun `planned distance with two fraction digits round-trips through the draft and the saved fact`() {
+    val row =
+      SetRowUi(
+        0,
+        0,
+        "Outdoor run",
+        null,
+        null,
+        null,
+        null,
+        false,
+        true,
+        plannedDistanceM = 1_230.0,
+        plannedTimeSec = 690,
+      )
+    val draft = RunLogState.from(row, Locale.ENGLISH)
+
+    assertEquals(1_230.0, draft.distanceM)
+    assertEquals(1_230.0, draft.toLog()?.distanceM)
+  }
+
+  @Test
+  fun `draft distance is written in the app language when the process default is English`() {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.ENGLISH)
+    try {
+      val row =
+        SetRowUi(
+          0,
+          0,
+          "Outdoor run",
+          null,
+          null,
+          null,
+          null,
+          false,
+          true,
+          plannedDistanceM = 1_230.0,
+          plannedTimeSec = 690,
+        )
+      val draft = RunLogState.from(row, Locale.forLanguageTag("ru"))
+      val metres = RunLogReducer.reduce(draft, RunLogEvent.UnitChanged(RunDistanceUnit.Meters))
+      val back = RunLogReducer.reduce(metres, RunLogEvent.UnitChanged(RunDistanceUnit.Kilometers))
+
+      assertEquals("1,23", draft.distanceInput)
+      assertEquals("1230", metres.distanceInput)
+      assertEquals("1,23", back.distanceInput)
+      assertEquals(1_230.0, back.toLog()?.distanceM)
+    } finally {
+      Locale.setDefault(previous)
+    }
+  }
+
+  @Test
+  fun `unit switch keeps a distance with two fraction digits`() {
+    val km = RunLogState(0, 0, 0, RunDistanceUnit.Kilometers, "1.23", "11:30")
+    val metres = RunLogReducer.reduce(km, RunLogEvent.UnitChanged(RunDistanceUnit.Meters))
+
+    assertEquals(1_230.0, metres.distanceM)
   }
 
   @Test

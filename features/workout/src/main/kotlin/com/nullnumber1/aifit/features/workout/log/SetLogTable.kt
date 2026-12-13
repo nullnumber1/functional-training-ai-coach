@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
@@ -21,7 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -30,14 +35,18 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.R as UiR
 import com.nullnumber1.aifit.core.ui.component.RollingText
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.DoseSegment
-import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.pacePart
 import com.nullnumber1.aifit.core.ui.label.runTimePart
@@ -47,6 +56,9 @@ import com.nullnumber1.aifit.features.workout.R
 private const val INDEX_WEIGHT = 1f
 private const val DOSE_WEIGHT = 2.5f
 private const val CHECK_WEIGHT = 0.5f
+
+/** A number and its unit are one unbreakable group (DESIGN.md, "Data and numbers"). */
+private const val NBSP = '\u00A0'
 
 /** Tag of a logged run line, so a UI test can long press the round it needs. */
 internal const val RUN_LOG_ROW_TAG = "run_log_row"
@@ -226,11 +238,12 @@ private fun runParts(distanceM: Double?, timeSec: Int?, paceSecondsPerKm: Long?)
   val km = stringResource(R.string.log_unit_km)
   val metres = stringResource(R.string.log_unit_m)
   val paceUnit = stringResource(R.string.log_pace_unit)
+  val locale = LocalConfiguration.current.locales[0]
   val distance = distanceM?.let { value ->
     if (value >= RunLogState.METERS_PER_KM && value % RunLogState.METERS_PER_KM == 0.0) {
-      DosePart(formatNumber(value / RunLogState.METERS_PER_KM), km)
+      DosePart(formatNumber(value / RunLogState.METERS_PER_KM, locale), km)
     } else {
-      DosePart(formatNumber(value), metres)
+      DosePart(formatNumber(value, locale), metres)
     }
   }
   val time = timeSec?.takeIf { it > 0 }?.let { runTimePart(it) }
@@ -241,10 +254,23 @@ private fun runParts(distanceM: Double?, timeSec: Int?, paceSecondsPerKm: Long?)
   )
 }
 
-/** Plan is a neutral chip, the logged fact a bold primary one; both keep their unit words. */
+/**
+ * Plan is a neutral chip, the logged fact a bold primary one. The log's plural for reps is shorter
+ * than the generic dose word, so a large-font value stays inside its column without a mid-word
+ * break.
+ */
 @Composable
 private fun RowScope.DoseCell(kg: Double?, reps: Int?, logged: Boolean, tag: String) =
-  DoseCell(doseParts(kg, reps), logged, tag)
+  DoseCell(weightAndReps(kg, reps), logged, tag)
+
+@Composable
+private fun weightAndReps(kg: Double?, reps: Int?): List<DosePart> {
+  val locale = LocalConfiguration.current.locales[0]
+  return listOfNotNull(
+    kg?.let { DosePart(formatNumber(it, locale), stringResource(R.string.log_kg)) },
+    reps?.let { DosePart(it.toString(), pluralStringResource(R.plurals.log_unit_reps, it)) },
+  )
+}
 
 @Composable
 private fun RowScope.DoseCell(parts: List<DosePart>, logged: Boolean, tag: String) {
@@ -267,29 +293,23 @@ private fun RowScope.DoseCell(parts: List<DosePart>, logged: Boolean, tag: Strin
 }
 
 /**
- * A dose chip whose number and unit may wrap onto a second line: a Russian unit such as
- * "повторений" is wider than a column at fontScale 2 and must never be clipped or cross into the
- * neighbouring column. The spoken phrase still names the number and the unit together.
+ * One dose chip: a number and its unit are joined by a non-breaking space, while composite
+ * durations and paces keep a normal space between their groups and wrap only there. A Russian unit
+ * such as "раз" then stays inside one log column at fontScale 2. The spoken phrase still names the
+ * number and the unit together.
  */
 @Composable
 private fun TableDoseChip(part: DosePart, logged: Boolean) {
   val colors = MaterialTheme.colorScheme
   val segments = listOf(DoseSegment(part.value, part.unit, part.unitFirst)) + part.followers
+  val qualifier = if (part.qualifier.isEmpty()) "" else " ${part.qualifier}"
   val number = AppTheme.numerals.chip.toSpanStyle()
   val text = buildAnnotatedString {
     segments.forEachIndexed { index, segment ->
       if (index > 0) append(' ')
-      if (segment.unitFirst) {
-        append(segment.unit)
-        append(' ')
-        withStyle(number) { append(segment.value) }
-      } else {
-        withStyle(number) { append(segment.value) }
-        append(' ')
-        append(segment.unit)
-      }
+      appendJoined(segment, number)
     }
-    if (part.qualifier.isNotEmpty()) append(' ').append(part.qualifier)
+    append(qualifier)
   }
   val spoken = buildString {
     segments.forEachIndexed { index, segment ->
@@ -300,7 +320,7 @@ private fun TableDoseChip(part: DosePart, logged: Boolean) {
         append(stringResource(UiR.string.value_with_unit, segment.value, segment.unit))
       }
     }
-    if (part.qualifier.isNotEmpty()) append(' ').append(part.qualifier)
+    append(qualifier)
   }
   Surface(
     color = if (logged) colors.primary else colors.surfaceContainerHighest,
@@ -313,53 +333,74 @@ private fun TableDoseChip(part: DosePart, logged: Boolean) {
     if (!logged) {
       Text(text, style = MaterialTheme.typography.labelLarge, modifier = padding)
     } else {
-      // The logged number rolls in its own node; only the unit word wraps onto the next line.
+      // Each group is one FlowRow child, so a wrapping row never separates a number from its unit.
+      // Groups on one line keep a word space between them, as in the plan chip; a wrapped line
+      // starts flush with no leading space.
       FlowRow(
         modifier = padding,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+        horizontalArrangement =
+          Arrangement.spacedBy(wordSpace(MaterialTheme.typography.labelLarge)),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
-        segments.forEachIndexed { index, segment ->
-          val gap = index != segments.lastIndex
-          if (segment.unitFirst) {
-            Text(
-              buildAnnotatedString {
-                append(segment.unit)
-                append(' ')
-                if (gap) append(' ')
-              },
-              style = MaterialTheme.typography.labelLarge,
-            )
-            RollingText(
-              segment.value,
-              style = AppTheme.numerals.chip.copy(color = colors.onPrimary),
-            )
-          } else {
-            RollingText(
-              segment.value,
-              style = AppTheme.numerals.chip.copy(color = colors.onPrimary),
-            )
-            Text(
-              buildAnnotatedString {
-                append(' ')
-                append(segment.unit)
-                if (gap) append(' ')
-              },
-              style = MaterialTheme.typography.labelLarge,
-            )
-          }
-        }
+        segments.forEach { segment -> RollingSegment(segment, colors.onPrimary) }
         if (part.qualifier.isNotEmpty()) {
-          Text(
-            buildAnnotatedString {
-              append(' ')
-              append(part.qualifier)
-            },
-            style = MaterialTheme.typography.labelLarge,
-          )
+          Text(part.qualifier, style = MaterialTheme.typography.labelLarge)
         }
       }
     }
+  }
+}
+
+/**
+ * Width of one space in [style]; a lone trailing space measures zero, so it is taken between
+ * letters.
+ */
+@Composable
+private fun wordSpace(style: TextStyle): Dp {
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val spaced = measurer.measure("a a", style).size.width
+  val joined = measurer.measure("aa", style).size.width
+  return with(density) { (spaced - joined).coerceAtLeast(0).toDp() }
+}
+
+/** One unbreakable group: the rolling number and its unit, each measured to its exact width. */
+@Composable
+private fun RollingSegment(segment: DoseSegment, contentColor: Color) {
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val unitStyle = MaterialTheme.typography.labelLarge
+  val numberStyle = AppTheme.numerals.chip.copy(color = contentColor)
+  val unit = if (segment.unitFirst) "${segment.unit}$NBSP" else "$NBSP${segment.unit}"
+  val unitWidth = with(density) { measurer.measure(unit, unitStyle).size.width.toDp() }
+  val numberWidth =
+    with(density) {
+      measurer
+        .measure(segment.value, numberStyle.copy(fontFeatureSettings = "tnum"))
+        .size
+        .width
+        .toDp()
+    }
+  Row {
+    if (segment.unitFirst) {
+      Text(unit, style = unitStyle, maxLines = 1, modifier = Modifier.width(unitWidth))
+    }
+    RollingText(segment.value, style = numberStyle, modifier = Modifier.width(numberWidth))
+    if (!segment.unitFirst) {
+      Text(unit, style = unitStyle, maxLines = 1, modifier = Modifier.width(unitWidth))
+    }
+  }
+}
+
+private fun AnnotatedString.Builder.appendJoined(segment: DoseSegment, number: SpanStyle) {
+  if (segment.unitFirst) {
+    append(segment.unit)
+    append(NBSP)
+    withStyle(number) { append(segment.value) }
+  } else {
+    withStyle(number) { append(segment.value) }
+    append(NBSP)
+    append(segment.unit)
   }
 }
 

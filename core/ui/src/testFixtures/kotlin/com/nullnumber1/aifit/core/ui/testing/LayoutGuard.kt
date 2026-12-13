@@ -70,7 +70,8 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
  * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception. A
  * break at a slash or a query delimiter of a URL or path is legal too: both halves stay readable.
  * With [useUnmergedTree], text merged into a parent node (for example the supporting line of a list
- * item) is checked as well; the default merged tree only sees the node that carries the text.
+ * item, or a chip whose spoken phrase clears descendant semantics) is checked as well; the default
+ * merged tree only sees the node that carries the text.
  */
 fun ComposeTestRule.assertNoMidWordLineBreaks(useUnmergedTree: Boolean = false) {
   val violations =
