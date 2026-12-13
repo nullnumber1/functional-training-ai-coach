@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +73,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -639,45 +642,142 @@ private fun BlocksSection(blocks: List<DetailBlockUi>) {
   }
 }
 
+/**
+ * A block heading keeps its kind and format labels whole. The rating pill is measured as a trailing
+ * item first; when it squeezes a word in either label it moves below them, where the full width is
+ * available. This is the same measured fallback as the history list row, so the header is unchanged
+ * at font sizes where the trailing pill fits.
+ */
 @Composable
 private fun BlockHeader(block: DetailBlockUi) {
-  Row(
+  val kind = stringResource(block.kind.labelRes())
+  val format = stringResource(block.format.labelRes())
+  val rating = block.rating
+  val ratingLabel = rating?.let { stringResource(it.labelRes()) }
+  val description =
+    if (rating != null && ratingLabel != null) {
+      stringResource(R.string.history_detail_rating_description, kind, ratingLabel)
+    } else {
+      ""
+    }
+  val kindLayouts = remember { mutableListOf<TextLayoutResult>() }
+  val formatLayouts = remember { mutableListOf<TextLayoutResult>() }
+  SubcomposeLayout(
     Modifier.padding(horizontal = AppTheme.spacing.xs).semantics(mergeDescendants = true) {
       heading()
     },
+  ) { constraints ->
+    kindLayouts.clear()
+    formatLayouts.clear()
+    // Probe with the pill trailing. Its semantics are cleared so the heading reads only once.
+    subcompose("probe") {
+        BlockHeaderContent(
+          block,
+          kind,
+          format,
+          rating,
+          ratingLabel,
+          description,
+          badgeBelow = false,
+          probe = true,
+          onKindLayout = { kindLayouts.add(it) },
+          onFormatLayout = { formatLayouts.add(it) },
+        )
+      }
+      .first()
+      .measure(constraints)
+    val badgeBelow =
+      kindLayouts.lastOrNull()?.breaksWord(kind) == true ||
+        formatLayouts.lastOrNull()?.breaksWord(format) == true
+    val header =
+      subcompose("header") {
+          BlockHeaderContent(
+            block,
+            kind,
+            format,
+            rating,
+            ratingLabel,
+            description,
+            badgeBelow = badgeBelow,
+            probe = false,
+          )
+        }
+        .first()
+        .measure(constraints)
+    layout(header.width, header.height) { header.placeRelative(0, 0) }
+  }
+}
+
+@Composable
+private fun BlockHeaderContent(
+  block: DetailBlockUi,
+  kind: String,
+  format: String,
+  rating: BlockRating?,
+  ratingLabel: String?,
+  ratingDescription: String,
+  badgeBelow: Boolean,
+  probe: Boolean,
+  onKindLayout: (TextLayoutResult) -> Unit = {},
+  onFormatLayout: (TextLayoutResult) -> Unit = {},
+) {
+  // The probe is measured but never placed; clearing each node keeps its text out of the heading.
+  val clear = if (probe) Modifier.clearAndSetSemantics {} else Modifier
+  val badgeModifier =
+    if (probe) clear else Modifier.clearAndSetSemantics { contentDescription = ratingDescription }
+  val badge: @Composable () -> Unit = {
+    if (rating != null && ratingLabel != null) {
+      RatingBadge(rating, ratingLabel, badgeModifier)
+    }
+  }
+  Row(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge)
+    if (probe) {
+      Box(Modifier.size(AppTheme.sizes.shapedIconLarge))
+    } else {
+      BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge)
+    }
     Column(Modifier.weight(1f)) {
-      Text(stringResource(block.kind.labelRes()), style = MaterialTheme.typography.titleLarge)
       Text(
-        stringResource(block.format.labelRes()),
+        kind,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = clear,
+        onTextLayout = onKindLayout,
+      )
+      Text(
+        format,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = clear,
+        onTextLayout = onFormatLayout,
       )
+      if (badgeBelow) badge()
     }
-    val rating = block.rating
-    if (rating != null) {
-      val ratingLabel = stringResource(rating.labelRes())
-      val description =
-        stringResource(
-          R.string.history_detail_rating_description,
-          stringResource(block.kind.labelRes()),
-          ratingLabel,
-        )
-      StatusBadge(
-        ratingLabel,
-        when (rating) {
-          BlockRating.Easy -> BadgeTone.Tertiary
-          BlockRating.Ok -> BadgeTone.Neutral
-          BlockRating.Hard -> BadgeTone.Secondary
-        },
-        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-      )
-    }
+    if (!badgeBelow) badge()
   }
 }
+
+@Composable
+private fun RatingBadge(rating: BlockRating, label: String, modifier: Modifier = Modifier) {
+  StatusBadge(
+    label,
+    when (rating) {
+      BlockRating.Easy -> BadgeTone.Tertiary
+      BlockRating.Ok -> BadgeTone.Neutral
+      BlockRating.Hard -> BadgeTone.Secondary
+    },
+    modifier = modifier,
+  )
+}
+
+/** A line ending inside a word means the trailing pill squeezed the label. */
+private fun TextLayoutResult.breaksWord(text: String): Boolean =
+  (0 until lineCount).any { line ->
+    val end = getLineEnd(line, visibleEnd = true)
+    end != text.length && !text[end].isWhitespace()
+  }
 
 /**
  * A logged item is filled with `primaryContainer`, so all of its text uses `onPrimaryContainer`.
