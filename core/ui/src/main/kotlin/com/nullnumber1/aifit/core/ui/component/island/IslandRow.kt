@@ -110,7 +110,7 @@ fun IslandRow(
           Text(
             text = headline,
             style = headlineStyle,
-            modifier = headlineModifier,
+            modifier = headlineModifier.islandRowHeadline(),
             onTextLayout = onHeadlineLayout,
           )
         },
@@ -127,7 +127,11 @@ fun IslandRow(
   } else {
     IslandRowContent(
       headline = {
-        Text(text = headline, style = headlineStyle, modifier = headlineModifier)
+        Text(
+          text = headline,
+          style = headlineStyle,
+          modifier = headlineModifier.islandRowHeadline(),
+        )
       },
       supportingText = supportingText?.let { content -> { content(null) } },
       supportingContent = supportingContent,

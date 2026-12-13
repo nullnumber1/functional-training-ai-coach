@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,10 +35,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.testing.assertIslandContentInset
+import com.nullnumber1.aifit.core.ui.testing.assertIslandRowAnchors
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
@@ -578,5 +583,54 @@ class LayoutGuardTest {
     val failure = runCatching { compose.assertScreenLayout() }.exceptionOrNull()
     assertNotNull("assertScreenLayout did not check island rows", failure)
     assertTrue(failure!!.message!!.contains("Location unavailable"))
+  }
+
+  @Test
+  fun `a row without an anchor is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandGroup(title = null) {
+            row("duration") { IslandRow(headline = "Duration") }
+            row("note") {
+              IslandRow(
+                headline = "Note",
+                leadingContent = {
+                  ShapedIcon(Icons.Default.Settings, modifier = Modifier.islandRowAnchor())
+                },
+              )
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val failure = runCatching { compose.assertIslandRowAnchors() }.exceptionOrNull()
+    assertNotNull("a bare row was accepted", failure)
+    assertTrue(failure!!.message!!.contains("Duration"))
+  }
+
+  @Test
+  fun `anchored rows share one text start`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandGroup(title = null) {
+            listOf("Duration", "Note").forEach { label ->
+              row(label) {
+                IslandRow(
+                  headline = label,
+                  leadingContent = {
+                    ShapedIcon(Icons.Default.Settings, modifier = Modifier.islandRowAnchor())
+                  },
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertIslandRowAnchors()
   }
 }

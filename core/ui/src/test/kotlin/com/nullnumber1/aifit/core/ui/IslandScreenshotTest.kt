@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,9 +22,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.component.island.ContentRowsIsland
+import com.nullnumber1.aifit.core.ui.component.island.IslandChoiceRow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.testing.assertIslandRowAnchors
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -51,6 +54,13 @@ class IslandScreenshotTest {
   @Test fun contentRowLight() = captureContentRow(ThemeMode.Light, "island_content_row_light")
 
   @Test fun contentRowDark() = captureContentRow(ThemeMode.Dark, "island_content_row_dark")
+
+  @Test
+  fun anchoredChoiceRowLight() =
+    captureAnchoredChoice(ThemeMode.Light, "island_choice_anchored_light")
+
+  @Test
+  fun anchoredChoiceRowDark() = captureAnchoredChoice(ThemeMode.Dark, "island_choice_anchored_dark")
 
   @Test
   fun `switch row toggles from both headline and supporting text`() {
@@ -108,6 +118,30 @@ class IslandScreenshotTest {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ContentRowsIsland() } }
     }
     compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureAnchoredChoice(mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface {
+          IslandGroup(title = "Session") {
+            row("frequency") {
+              IslandChoiceRow(
+                leading = Icons.Default.DateRange,
+                headline = "Training frequency",
+                options = listOf(1, 2, 3),
+                selected = 2,
+                optionLabel = { "$it per week" },
+                onSelect = {},
+              )
+            }
+          }
+        }
+      }
+    }
+    compose.assertScreenLayout()
+    compose.assertIslandRowAnchors()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
