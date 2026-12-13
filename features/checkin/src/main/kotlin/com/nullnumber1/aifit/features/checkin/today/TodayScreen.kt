@@ -257,7 +257,7 @@ private fun NextWorkoutBody(
           Modifier.entrance(0),
         )
       }
-      Greeting(dayPart, daysSinceLast, Modifier.entrance(1))
+      Greeting(dayPart, daysSinceLast, next.inProgress, Modifier.entrance(1))
       WorkoutHero(next, Modifier.entrance(2))
       Column(
         modifier = Modifier.entrance(3),
@@ -349,7 +349,12 @@ private fun GenerationErrorBanner(
 }
 
 @Composable
-private fun Greeting(dayPart: DayPart, daysSinceLast: Int?, modifier: Modifier = Modifier) {
+private fun Greeting(
+  dayPart: DayPart,
+  daysSinceLast: Int?,
+  inProgress: Boolean,
+  modifier: Modifier = Modifier,
+) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
     Text(
       text =
@@ -366,6 +371,8 @@ private fun Greeting(dayPart: DayPart, daysSinceLast: Int?, modifier: Modifier =
     Text(
       text =
         when {
+          daysSinceLast == null && inProgress ->
+            stringResource(R.string.today_first_workout_in_progress)
           daysSinceLast == null -> stringResource(R.string.today_first_workout)
           daysSinceLast == 0 -> stringResource(R.string.today_last_workout_today)
           else ->

@@ -5,6 +5,7 @@
   <string name="today_greeting_afternoon">Good afternoon</string>
   <string name="today_greeting_evening">Good evening</string>
   <string name="today_first_workout">Your first workout is ready</string>
+  <string name="today_first_workout_in_progress">Your first workout is in progress</string>
   <string name="today_workout_of_the_day">Workout of the day</string>
   <string name="today_in_progress">In progress</string>
   <string name="today_blocks">Blocks</string>
