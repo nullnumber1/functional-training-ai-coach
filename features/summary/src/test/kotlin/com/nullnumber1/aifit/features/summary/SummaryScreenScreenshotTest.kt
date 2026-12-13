@@ -13,8 +13,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -96,6 +104,15 @@ class SummaryScreenScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun debriefQuestionRu() = captureDebrief(question(), "summary_debrief_question_ru", ru = true)
 
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefQuestionLargeFont() = captureDebrief(question(), "summary_debrief_question_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefQuestionRuLargeFont() =
+    captureDebrief(question(), "summary_debrief_question_ru_font_2", ru = true)
+
   @Test fun debriefReview() = captureDebrief(review(), "summary_debrief_review")
 
   @Test
@@ -117,6 +134,15 @@ class SummaryScreenScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun debriefErrorRu() = captureDebrief(error(), "summary_debrief_error_ru", ru = true)
 
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefErrorLargeFont() = captureDebrief(error(), "summary_debrief_error_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefErrorRuLargeFont() =
+    captureDebrief(error(), "summary_debrief_error_ru_font_2", ru = true)
+
   private fun question() =
     DebriefUiState.Question(
       "How many reps did you do on the squats?",
@@ -127,20 +153,36 @@ class SummaryScreenScreenshotTest {
 
   private fun review() =
     DebriefUiState.Review(
-      listOf(
-        ReviewRow(
-          "s:0:0:0",
-          "Back squat",
-          ReviewValues(kg = 60.0, reps = 8),
-          ReviewValues(kg = 62.5, reps = 6, done = true),
-          editableKg = true,
+      buildReviewRows(
+        WorkoutPlan(
+          "Voice session",
+          "Synthetic rationale.",
+          40,
+          listOf(
+            Block(
+              BlockKind.Strength,
+              BlockFormat.Sets,
+              TimerSpec(null, null, null, null, null, null),
+              listOf(
+                Item(
+                  "Barbell_Squat",
+                  null,
+                  2,
+                  8,
+                  null,
+                  null,
+                  null,
+                  Load(60.0, null, null),
+                  null,
+                  null,
+                ),
+              ),
+              null,
+            ),
+          ),
         ),
-        ReviewRow(
-          "s:0:0:1",
-          "Back squat",
-          ReviewValues(kg = 60.0, reps = 8),
-          null,
-        ),
+        DebriefFacts(setLogs = listOf(SetLog(0, 0, 0, 62.5, 6, null, true))),
+        mapOf("Barbell_Squat" to "Back squat"),
       ),
     )
 

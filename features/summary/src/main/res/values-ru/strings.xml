@@ -38,6 +38,7 @@
   <string name="summary_debrief_plan">План</string>
   <string name="summary_debrief_actual">Факт</string>
   <string name="summary_debrief_not_recorded">Не записано</string>
+  <string name="summary_debrief_exercise_unknown">Упражнение</string>
   <string name="summary_debrief_skipped">Пропущено</string>
   <string name="summary_debrief_kg">%1$s кг</string>
   <string name="summary_debrief_kg_label">кг</string>

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -139,6 +140,13 @@ private fun QuestionBody(
   }
 }
 
+@Composable
+private fun ReviewTitle.resolve(): String =
+  when (this) {
+    is ReviewTitle.Text -> value
+    is ReviewTitle.Resource -> stringResource(res)
+  }
+
 /** The single dense plan-versus-actual table; groups share the exercise title (DESIGN.md). */
 @Composable
 private fun ReviewTable(
@@ -160,11 +168,11 @@ private fun ReviewTable(
       )
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    var previousTitle: String? = null
+    var previousTitle: ReviewTitle? = null
     rows.forEach { row ->
       if (row.title != previousTitle) {
         Text(
-          text = row.title,
+          text = row.title.resolve(),
           style = MaterialTheme.typography.titleMedium,
           modifier = Modifier.padding(top = AppTheme.spacing.s),
         )
@@ -206,10 +214,12 @@ private fun RowScope.ValueCell(
         color = MaterialTheme.colorScheme.onSurface,
       )
     }
-    values.kg?.let { kg ->
-      if (editable && values.done) {
-        EditableKg(kg = kg, locale = locale) { onKgChanged(key, it) }
-      } else {
+    // Every done set has a weight cell, even when the debrief did not extract a kg value. A skipped
+    // set has no cell and is not reported as missing a weight.
+    if (editable && values.done) {
+      EditableKg(key = key, kg = values.kg, locale = locale) { onKgChanged(key, it) }
+    } else {
+      values.kg?.let { kg ->
         Text(
           text = stringResource(R.string.summary_debrief_kg, formatNumber(kg, locale)),
           style = MaterialTheme.typography.bodyMedium,
@@ -263,8 +273,16 @@ private fun RowScope.ValueCell(
 }
 
 @Composable
-private fun EditableKg(kg: Double, locale: Locale, onChange: (Double?) -> Unit) {
-  var text by remember(kg, locale) { mutableStateOf(formatEditableNumber(kg, locale)) }
+private fun EditableKg(
+  key: String,
+  kg: Double?,
+  locale: Locale,
+  onChange: (Double?) -> Unit,
+) {
+  var text by
+    remember(key, locale) {
+      mutableStateOf(kg?.let { formatEditableNumber(it, locale) }.orEmpty())
+    }
   OutlinedTextField(
     value = text,
     onValueChange = { value ->
@@ -273,7 +291,7 @@ private fun EditableKg(kg: Double, locale: Locale, onChange: (Double?) -> Unit) 
     },
     label = { Text(stringResource(R.string.summary_debrief_kg_label)) },
     singleLine = true,
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
   )
 }
 
@@ -351,12 +369,17 @@ private fun ReviewPreview() {
             listOf(
               ReviewRow(
                 "s:0:0:0",
-                "Back squat",
+                ReviewTitle.Text("Back squat"),
                 ReviewValues(60.0, 8),
                 ReviewValues(62.5, 6, done = true),
                 editableKg = true,
               ),
-              ReviewRow("s:0:0:1", "Back squat", ReviewValues(60.0, 8), null),
+              ReviewRow(
+                "s:0:0:1",
+                ReviewTitle.Text("Back squat"),
+                ReviewValues(60.0, 8),
+                null,
+              ),
             ),
           ),
         callbacks = previewCallbacks,

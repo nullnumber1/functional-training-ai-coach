@@ -36,6 +36,7 @@
   <string name="summary_debrief_plan">Plan</string>
   <string name="summary_debrief_actual">Actual</string>
   <string name="summary_debrief_not_recorded">Not recorded</string>
+  <string name="summary_debrief_exercise_unknown">Exercise</string>
   <string name="summary_debrief_skipped">Skipped</string>
   <string name="summary_debrief_kg">%1$s kg</string>
   <string name="summary_debrief_kg_label">kg</string>

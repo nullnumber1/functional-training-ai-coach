@@ -20,10 +20,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -432,10 +434,47 @@ class SummaryScreenTest {
     return values
   }
 
+  @Test
+  fun `a done set without extracted kg keeps an editable weight cell`() {
+    val row =
+      ReviewRow(
+        key = "s:0:0:0",
+        title = ReviewTitle.Text("Back squat"),
+        plan = ReviewValues(kg = 60.0, reps = 8),
+        actual = ReviewValues(reps = 6, done = true),
+        editableKg = true,
+      )
+    val phase = DebriefUiState.Review(listOf(row))
+    val edited = mutableListOf<Pair<String, Double?>>()
+    render(
+      state = sampleState(debrief = phase),
+      debrief = phase,
+      debriefCallbacks =
+        DebriefCallbacks(
+          onContinue = {},
+          onAnswer = {},
+          onSend = {},
+          onEnough = {},
+          onKgChanged = { key, kg -> edited += key to kg },
+          onRetry = {},
+          onSaveWithoutDetails = {},
+          onSave = {},
+          onDictate = {},
+        ),
+    )
+
+    compose.onNodeWithTag("summary-review-kg-s:0:0:0").assertExists().performTextReplacement("62.5")
+
+    assertEquals(listOf("s:0:0:0" to 62.5), edited)
+  }
+
   private fun render(
     state: SummaryUiState = sampleState(),
     onBlockRating: (Int, BlockRating?) -> Unit = { _, _ -> },
     onDictate: () -> Unit = {},
+    debrief: DebriefUiState? = null,
+    debriefCallbacks: DebriefCallbacks =
+      DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}),
   ) {
     testState.value = state
     compose.setContent {
@@ -448,6 +487,8 @@ class SummaryScreenTest {
             onHowItWent = {},
             onDictate = onDictate,
             onSave = {},
+            debrief = debrief,
+            debriefCallbacks = debriefCallbacks,
           )
         }
       }
@@ -471,12 +512,14 @@ class SummaryScreenTest {
     fun sampleState(
       effort: Int? = 8,
       blocks: List<BlockSummary> = sampleBlocks(),
+      debrief: DebriefUiState? = null,
     ) =
       SummaryUiState(
         workoutTitle = "Morning strength",
         blocks = blocks,
         effort = effort,
         howItWent = "Felt strong, squats were heavy.",
+        debrief = debrief,
       )
   }
 }

@@ -1,10 +1,14 @@
 package com.nullnumber1.aifit.features.summary
 
+import androidx.annotation.StringRes
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.ui.label.labelRes
 
 /**
  * Phases of the bounded voice debrief (F19). Null on the screen means the debrief is not active.
@@ -43,10 +47,17 @@ data class ReviewValues(
   val done: Boolean = true,
 )
 
+/** User-facing title of a review row: resolved catalog text or a localized label. */
+sealed interface ReviewTitle {
+  data class Text(val value: String) : ReviewTitle
+
+  data class Resource(@StringRes val res: Int) : ReviewTitle
+}
+
 /** One line of the compact plan-versus-actual table. [key] identifies a fact that can be edited. */
 data class ReviewRow(
   val key: String,
-  val title: String,
+  val title: ReviewTitle,
   val plan: ReviewValues,
   val actual: ReviewValues?,
   /** A done set has an editable weight cell; a skipped set has none (F19 clarification). */
@@ -66,62 +77,93 @@ data class DebriefCallbacks(
   val onDictate: () -> Unit,
 )
 
-/** Builds the review table from the plan and the extracted facts (F19). */
-internal fun buildReviewRows(plan: WorkoutPlan, facts: DebriefFacts): List<ReviewRow> = buildList {
+/**
+ * Builds the review table from the plan and the extracted facts (F19). [names] holds resolved,
+ * localized catalog names by exercise id; a missing name falls back to a resource label, never to a
+ * raw catalog id.
+ */
+internal fun buildReviewRows(
+  plan: WorkoutPlan,
+  facts: DebriefFacts,
+  names: Map<String, String> = emptyMap(),
+): List<ReviewRow> = buildList {
   plan.blocks.forEachIndexed { blockIndex, block ->
     block.items.forEachIndexed { itemIndex, item ->
-      val title = item.newExercise?.name ?: item.exerciseId ?: "Item"
+      val title = titleFor(item, names)
       repeat(item.sets ?: 0) { setIndex ->
-        val fact =
-          facts.setLogs.firstOrNull {
-            it.blockIndex == blockIndex && it.itemIndex == itemIndex && it.setIndex == setIndex
-          }
-        add(
-          ReviewRow(
-            key = "s:$blockIndex:$itemIndex:$setIndex",
-            title = title,
-            plan =
-              ReviewValues(
-                kg = item.load?.kg,
-                reps = item.reps,
-                timeSec = item.timeSec,
-                distanceM = item.distanceM?.toDouble(),
-              ),
-            actual =
-              fact?.let {
-                ReviewValues(
-                  kg = it.kg,
-                  reps = it.reps,
-                  timeSec = it.timeSec,
-                  distanceM = it.distanceM,
-                  done = it.done,
-                )
-              },
-            editableKg = fact?.done == true,
-          ),
-        )
+        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title))
       }
     }
-    if (block.format in SCORE_FORMATS) {
-      val fact = facts.metconResults.firstOrNull { it.blockIndex == blockIndex }
-      add(
-        ReviewRow(
-          key = "b:$blockIndex",
-          title = block.format.name,
-          plan = ReviewValues(),
-          actual =
-            fact?.let {
-              ReviewValues(
-                rounds = it.rounds,
-                extraReps = it.extraReps,
-                timeSec = it.timeSec,
-                cappedOut = it.cappedOut,
-              )
-            },
-        ),
-      )
-    }
+    if (block.format in SCORE_FORMATS) add(scoreRow(blockIndex, block, facts))
   }
+}
+
+private fun titleFor(item: Item, names: Map<String, String>): ReviewTitle {
+  val resolved = item.exerciseId?.let { names[it] }
+  val proposed = item.newExercise?.name?.takeIf { it.isNotBlank() }
+  return when {
+    !resolved.isNullOrBlank() -> ReviewTitle.Text(resolved)
+    proposed != null -> ReviewTitle.Text(proposed)
+    else -> ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown)
+  }
+}
+
+private fun setRow(
+  blockIndex: Int,
+  itemIndex: Int,
+  setIndex: Int,
+  item: Item,
+  facts: DebriefFacts,
+  title: ReviewTitle,
+): ReviewRow {
+  val fact =
+    facts.setLogs.firstOrNull {
+      it.blockIndex == blockIndex && it.itemIndex == itemIndex && it.setIndex == setIndex
+    }
+  return ReviewRow(
+    key = "s:$blockIndex:$itemIndex:$setIndex",
+    title = title,
+    plan =
+      ReviewValues(
+        kg = item.load?.kg,
+        reps = item.reps,
+        timeSec = item.timeSec,
+        distanceM = item.distanceM?.toDouble(),
+      ),
+    actual =
+      fact?.let {
+        ReviewValues(
+          kg = it.kg,
+          reps = it.reps,
+          timeSec = it.timeSec,
+          distanceM = it.distanceM,
+          done = it.done,
+        )
+      },
+    editableKg = fact?.done == true,
+  )
+}
+
+private fun scoreRow(blockIndex: Int, block: Block, facts: DebriefFacts): ReviewRow {
+  val fact = facts.metconResults.firstOrNull { it.blockIndex == blockIndex }
+  return ReviewRow(
+    key = "b:$blockIndex",
+    title = ReviewTitle.Resource(block.format.labelRes()),
+    plan =
+      ReviewValues(
+        rounds = block.timer.rounds,
+        timeSec = block.timer.durationSec ?: block.timer.timeCapSec,
+      ),
+    actual =
+      fact?.let {
+        ReviewValues(
+          rounds = it.rounds,
+          extraReps = it.extraReps,
+          timeSec = it.timeSec,
+          cappedOut = it.cappedOut,
+        )
+      },
+  )
 }
 
 private val SCORE_FORMATS =

@@ -503,6 +503,7 @@ internal fun AppNavHost(
                               dictation = graph.dictation,
                               speechModels = graph.speechModels,
                               debriefRunnerFactory = graph.debriefRunnerFactory,
+                              catalog = graph.catalog,
                               language = {
                                 if (
                                   graph.settings.resolvedLocales.value.firstOrNull()?.language ==

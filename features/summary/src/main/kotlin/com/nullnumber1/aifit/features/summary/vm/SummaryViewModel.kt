@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
 import com.nullnumber1.aifit.core.ai.usecase.DebriefExtraction
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.TextLanguage
@@ -104,6 +105,8 @@ class SummaryViewModel(
   /** Null keeps the legacy save path; a factory turns on the voice debrief (F19). */
   private val debriefRunnerFactory: DebriefRunnerFactory? = null,
   private val language: () -> TextLanguage = { TextLanguage.EN },
+  /** Resolves exercise ids to the names shown in review and used in follow-up questions (F19). */
+  private val catalog: CatalogRepository? = null,
 ) : ViewModel() {
 
   private val mutableState = MutableStateFlow<SummaryVmUiState>(SummaryVmUiState.Loading)
@@ -128,6 +131,7 @@ class SummaryViewModel(
   private var exchange: DebriefExchange? = null
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
+  private var exerciseNames: Map<String, String> = emptyMap()
   private val editedKg = mutableMapOf<String, Double?>()
   private var busy = false
 
@@ -240,11 +244,13 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
+      exerciseNames = resolveExerciseNames()
       runner =
         factory.create(
           plan = record.plan,
           metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
           language = language(),
+          exerciseNames = exerciseNames,
         )
     }
     mutableState.value =
@@ -267,6 +273,20 @@ class SummaryViewModel(
     updateDictationButton()
     if (alreadyCompleted) {
       navigation.send(SummaryNavigation.Done)
+    }
+  }
+
+  /** Localized catalog names for review titles and follow-up questions; ids never reach the UI. */
+  private suspend fun resolveExerciseNames(): Map<String, String> {
+    val source = catalog ?: return emptyMap()
+    return try {
+      source.texts(language()).mapValues { (_, text) ->
+        text.nameLocal.ifBlank { text.nameEnglish }
+      }
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      emptyMap()
     }
   }
 
@@ -317,7 +337,11 @@ class SummaryViewModel(
         if (question == null) {
           val currentPlan = plan
           if (currentPlan != null) {
-            updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, extraction.facts)))
+            updateDebrief(
+              DebriefUiState.Review(
+                buildReviewRows(currentPlan, extraction.facts, exerciseNames),
+              ),
+            )
           }
         } else {
           updateDebrief(
@@ -343,7 +367,7 @@ class SummaryViewModel(
     val currentPlan = plan
     val facts = debriefFacts
     if (busy || currentPlan == null || facts == null) return
-    updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, facts)))
+    updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, facts, exerciseNames)))
   }
 
   /** Writes the reviewed facts first, then completes the workout (F19). */

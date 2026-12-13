@@ -262,6 +262,37 @@ class SummaryDebriefViewModelTest {
     }
 
   @Test
+  fun `a missing weight can be entered after Enough and saved`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory {
+        DebriefExtraction.Extracted(
+          facts(kg = null),
+          "How much weight?",
+          listOf(MissingField(0, 0, 0, "kg")),
+        )
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.Enough)
+      advanceUntilIdle()
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(null, review.rows.single().actual?.kg)
+      assertTrue(review.rows.single().editableKg)
+
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", 62.5))
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      assertEquals(62.5, workouts.facts.single().setLogs.single().kg)
+      assertEquals(listOf("facts", "complete"), log.take(2))
+    }
+
+  @Test
   fun `an RPE weight edited in review is saved`() =
     runTest(dispatcher) {
       val log = mutableListOf<String>()
