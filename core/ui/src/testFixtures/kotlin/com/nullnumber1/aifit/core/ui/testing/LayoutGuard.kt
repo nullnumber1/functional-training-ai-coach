@@ -69,10 +69,12 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
  * Fails when a text node wraps inside a word that would fit on a line. A line may end at whitespace
  * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception. A
  * break at a slash or a query delimiter of a URL or path is legal too: both halves stay readable.
+ * With [useUnmergedTree], text merged into a parent node (for example the supporting line of a list
+ * item) is checked as well; the default merged tree only sees the node that carries the text.
  */
-fun ComposeTestRule.assertNoMidWordLineBreaks() {
+fun ComposeTestRule.assertNoMidWordLineBreaks(useUnmergedTree: Boolean = false) {
   val violations =
-    allRoots().flatMap { (root, nodes) ->
+    allRoots(useUnmergedTree = useUnmergedTree).flatMap { (root, nodes) ->
       val lineWidth = root.width
       nodes
         .filter { it.isText() && it.boundsInRoot.isValid() && !it.isInsideTextField() }
@@ -354,8 +356,9 @@ private fun Char.isWordBreak(): Boolean = isWhitespace() || this == '-'
 private val queryDelimiters = setOf('?', '&', '=')
 
 /**
- * A slash or a query delimiter is a legal break only inside a token that looks like a URL or a
- * path. Plain words have none of these characters, so splitting one still fails the guard.
+ * A slash is a legal boundary on either side of the break; a query delimiter starts one. Both are
+ * accepted only inside a token that looks like a URL or a path. Plain words have none of these
+ * characters, so splitting one still fails the guard.
  */
 private fun isUrlBoundary(text: String, end: Int): Boolean {
   val legal = text[end] == '/' || text[end] in queryDelimiters || text[end - 1] == '/'

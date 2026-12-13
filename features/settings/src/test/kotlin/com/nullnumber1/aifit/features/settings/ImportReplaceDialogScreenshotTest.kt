@@ -77,4 +77,5 @@ class ImportReplaceDialogScreenshotTest {
   }
 }
 
+/** The URI only gates the dialog; its own resource strings are the text these variants check. */
 private const val LONG_URI = "content://com.synthetic.provider/backups/2026/12/settings-export.json"

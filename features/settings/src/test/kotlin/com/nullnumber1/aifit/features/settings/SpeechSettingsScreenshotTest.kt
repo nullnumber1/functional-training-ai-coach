@@ -56,7 +56,7 @@ class SpeechSettingsScreenshotTest {
     confirm = false
     compose.setContent { AppTheme { Section() } }
     compose.waitForIdle()
-    compose.assertNoMidWordLineBreaks()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

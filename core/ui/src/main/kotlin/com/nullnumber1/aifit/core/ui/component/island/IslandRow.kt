@@ -34,11 +34,11 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * Settings row with a transparent container: the island supplies the surface and the shape.
  * [supportingMaxLines] clips long free text (a seed, a URL) with a fade, never an ellipsis.
  *
- * With [avoidCrowdedTrailing], a trailing badge that would split a word in the headline moves below
- * it and lets the headline take the full row width. The decision comes from the headline's own text
- * layout; a badge that leaves every word whole keeps its place at the end of the row. The decision
- * is recomputed when the headline, the row width or the font scale changes. Only rows that opt in
- * measure their width through subcomposition; the rest lay out directly.
+ * With [avoidCrowdedTrailing], a trailing badge that would split a word in the headline or in the
+ * supporting text moves below it and lets the text take the full row width. The decision comes from
+ * the text's own layout; a badge that leaves every word whole keeps its place at the end of the
+ * row. The decision is recomputed when either text, the row width or the font scale changes. Only
+ * rows that opt in measure their width through subcomposition; the rest lay out directly.
  */
 @Composable
 fun IslandRow(
@@ -59,9 +59,9 @@ fun IslandRow(
   avoidCrowdedTrailing: Boolean = false,
 ) {
   var supportingOverflowing by remember { mutableStateOf(false) }
-  val supportingText: (@Composable () -> Unit)? =
+  val supportingText: (@Composable (((TextLayoutResult) -> Unit)?) -> Unit)? =
     if (supporting != null) {
-      {
+      { onLayout ->
         Text(
           text = supporting,
           style = MaterialTheme.typography.bodyMedium,
@@ -70,7 +70,10 @@ fun IslandRow(
           // One line is clipped by width, not at a word boundary: the fade must land on ink.
           softWrap = supportingMaxLines != 1,
           overflow = TextOverflow.Clip,
-          onTextLayout = { supportingOverflowing = it.hasVisualOverflow },
+          onTextLayout = { result ->
+            supportingOverflowing = result.hasVisualOverflow
+            onLayout?.invoke(result)
+          },
           modifier =
             Modifier.fadeOverflow(
               supportingOverflowing,
@@ -85,15 +88,22 @@ fun IslandRow(
   // measurement (e.g. Modifier.height(IntrinsicSize.Min)) throw for callers that need it.
   if (avoidCrowdedTrailing && trailing != null) {
     BoxWithConstraints {
-      // The decision depends on the width the headline gets, which changes with the row width, the
-      // headline itself and the font scale. Recompute it from a clean state whenever one of those
+      // The decision depends on the width the texts get, which changes with the row width, the
+      // texts themselves and the font scale. Recompute it from a clean state whenever one of those
       // inputs changes so a wider row, a shorter text or a smaller font can restore the trailing
       // badge. Within one set of inputs the latch only moves false -> true: flipping back would put
-      // the badge beside the headline again and re-break the word on the next layout pass.
-      var badgeBelow by remember(headline, maxWidth, LocalDensity.current) { mutableStateOf(false) }
+      // the badge beside the text again and re-break the word on the next layout pass.
+      var badgeBelow by
+        remember(headline, supporting, maxWidth, LocalDensity.current) {
+          mutableStateOf(false)
+        }
       val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
         if (!badgeBelow) {
           { if (it.breaksWord(headline)) badgeBelow = true }
+        } else null
+      val onSupportingLayout: ((TextLayoutResult) -> Unit)? =
+        if (!badgeBelow && supporting != null) {
+          { if (it.breaksWord(supporting)) badgeBelow = true }
         } else null
       IslandRowContent(
         headline = {
@@ -104,7 +114,7 @@ fun IslandRow(
             onTextLayout = onHeadlineLayout,
           )
         },
-        supportingText = supportingText,
+        supportingText = supportingText?.let { content -> { content(onSupportingLayout) } },
         supportingContent = supportingContent,
         leading = leading,
         leadingContent = leadingContent,
@@ -119,7 +129,7 @@ fun IslandRow(
       headline = {
         Text(text = headline, style = headlineStyle, modifier = headlineModifier)
       },
-      supportingText = supportingText,
+      supportingText = supportingText?.let { content -> { content(null) } },
       supportingContent = supportingContent,
       leading = leading,
       leadingContent = leadingContent,
@@ -131,7 +141,7 @@ fun IslandRow(
   }
 }
 
-/** Places the row, moving the trailing badge below the headline when [below] is set. */
+/** Places the row, moving the trailing badge below the text when [below] is set. */
 @Composable
 private fun IslandRowContent(
   headline: @Composable () -> Unit,
