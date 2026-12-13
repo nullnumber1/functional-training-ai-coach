@@ -103,7 +103,7 @@ class ExerciseDetailViewModel(
     restart.value++
   }
 
-  /** Newest first, at most five; a session with no weighted sets still gets its date. */
+  /** Newest first, at most five; a session with no facts still gets its date. */
   private fun lastSessions(
     records: List<WorkoutRecord>,
     stats: ExerciseStats?,
@@ -115,7 +115,7 @@ class ExerciseDetailViewModel(
     }
   }
 
-  /** Done weighted sets of every position of this exercise in one workout, in setIndex order. */
+  /** Done facts of every position of this exercise in one workout, in setIndex order. */
   private fun sets(record: WorkoutRecord): List<SetFact> {
     val positions =
       record.plan.blocks
@@ -130,9 +130,15 @@ class ExerciseDetailViewModel(
       .filter { log -> log.done && (log.blockIndex to log.itemIndex) in positions }
       .sortedBy { it.setIndex }
       .mapNotNull { log ->
-        val kg = log.kg
-        val reps = log.reps
-        if (kg != null && reps != null && reps > 0) SetFact(kg, reps) else null
+        val reps = log.reps?.takeIf { it > 0 }
+        val timeSec = log.timeSec?.takeIf { it > 0 }
+        val distanceM = log.distanceM?.takeIf { it > 0 }
+        if (reps == null && timeSec == null && distanceM == null) {
+          // A weight with no reps, time or distance is not a fact.
+          null
+        } else {
+          SetFact(kg = log.kg, reps = reps, timeSec = timeSec, distanceM = distanceM)
+        }
       }
   }
 }

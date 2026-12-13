@@ -121,7 +121,7 @@ class ExerciseDetailViewModelTest {
     }
 
   @Test
-  fun `sessions keep the date and drop unweighted sets in setIndex order`() =
+  fun `sessions keep bodyweight reps in setIndex order and drop weight-only and undone logs`() =
     runTest(dispatcher) {
       val records =
         listOf(
@@ -143,10 +143,61 @@ class ExerciseDetailViewModelTest {
         assertEquals(2, content.sessionCount)
         assertEquals(
           listOf(
-            SessionFacts(LocalDate.of(2026, 12, 12), emptyList()),
+            SessionFacts(LocalDate.of(2026, 12, 12), listOf(SetFact(kg = null, reps = 10))),
             SessionFacts(
               LocalDate.of(2026, 12, 5),
-              listOf(SetFact(60.0, 5), SetFact(62.5, 3)),
+              listOf(SetFact(60.0, 5), SetFact(kg = null, reps = 8), SetFact(62.5, 3)),
+            ),
+          ),
+          content.lastSessions,
+        )
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `history maps bodyweight reps hold time and run distance into facts`() =
+    runTest(dispatcher) {
+      val records =
+        listOf(
+          completed(
+            "pullup",
+            "2026-12-03T12:00:00Z",
+            SetLog(0, 0, 0, null, 8, null, true),
+            SetLog(0, 0, 1, null, 10, null, true),
+          ),
+          completed("plank", "2026-12-08T12:00:00Z", SetLog(0, 0, 0, null, null, 60, true)),
+          completed(
+            "run",
+            "2026-12-12T12:00:00Z",
+            SetLog(0, 0, 0, null, null, 330, true, 1_000.0),
+          ),
+          completed(
+            "weight_only",
+            "2026-12-11T12:00:00Z",
+            SetLog(0, 0, 0, 60.0, null, null, true),
+          ),
+        )
+      viewModel(records).state.test {
+        assertEquals(ExerciseDetailUiState.Loading, awaitItem())
+        advanceUntilIdle()
+        val content = expectMostRecentItem() as ExerciseDetailUiState.Content
+        assertEquals(4, content.sessionCount)
+        assertEquals(
+          listOf(
+            SessionFacts(
+              LocalDate.of(2026, 12, 12),
+              listOf(SetFact(kg = null, reps = null, timeSec = 330, distanceM = 1_000.0)),
+            ),
+            // Weight with no reps keeps the date but is not a fact.
+            SessionFacts(LocalDate.of(2026, 12, 11), emptyList()),
+            SessionFacts(
+              LocalDate.of(2026, 12, 8),
+              listOf(SetFact(kg = null, reps = null, timeSec = 60)),
+            ),
+            SessionFacts(
+              LocalDate.of(2026, 12, 3),
+              listOf(SetFact(kg = null, reps = 8), SetFact(kg = null, reps = 10)),
             ),
           ),
           content.lastSessions,
