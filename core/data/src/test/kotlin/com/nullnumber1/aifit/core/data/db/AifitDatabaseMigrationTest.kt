@@ -16,9 +16,11 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -156,6 +158,57 @@ class AifitDatabaseMigrationTest {
     } finally {
       db.close()
       fresh.close()
+    }
+  }
+
+  @Test
+  fun `a version 3 workout keeps its set logs and gains fact sources`() = runTest {
+    val name = "v3-facts.db"
+    val planJson =
+      DbJson.encodeToString(
+        WorkoutPlan.serializer(),
+        WorkoutPlan("Migrated session", "Synthetic rationale.", 40, emptyList()),
+      )
+    helper.createDatabase(name, 3).use { db ->
+      db.execSQL(
+        "INSERT INTO `workout` (`id`, `created_at`, `status`, `checkin_json`, `plan_json`, " +
+          "`prompt_version`, `completed_at`, `completed_blocks_json`, `started_at`, `place_id`) " +
+          "VALUES ('old', 1796000000000, 'in_progress', NULL, ?, 1, NULL, '[]', NULL, 'gym')",
+        arrayOf(planJson),
+      )
+      db.execSQL(
+        "INSERT INTO `set_log` (`workout_id`, `block_index`, `item_index`, `set_index`, " +
+          "`kg`, `reps`, `time_sec`, `done`, `distance_m`) " +
+          "VALUES ('old', 0, 1, 2, 45.0, 6, NULL, 1, NULL)",
+      )
+      db.execSQL(
+        "INSERT INTO `metcon_result` (`workout_id`, `block_index`, `rounds`, `extra_reps`, " +
+          "`time_sec`, `capped_out`) VALUES ('old', 0, 5, 2, NULL, 0)",
+      )
+    }
+    helper
+      .runMigrationsAndValidate(name, AifitDatabase.VERSION, true, AifitDatabase.MIGRATION_3_4)
+      .close()
+
+    val db =
+      Room.databaseBuilder(context, AifitDatabase::class.java, name)
+        .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
+        .build()
+    try {
+      val record = db.workoutDao().get("old")!!.toRecord()
+      assertEquals(1, record.setLogs.size)
+      assertEquals(45.0, record.setLogs.single().kg)
+      assertEquals(FactSource.Manual, record.setLogs.single().source)
+      assertEquals(5, record.metconResults.single().rounds)
+      assertEquals(FactSource.Manual, record.metconResults.single().source)
+      assertTrue(!record.debriefPending)
+      db.openHelper.writableDatabase.query("SELECT `debrief_pending` FROM `workout`").use { cursor
+        ->
+        check(cursor.moveToFirst())
+        assertEquals(0, cursor.getInt(0))
+      }
+    } finally {
+      db.close()
     }
   }
 

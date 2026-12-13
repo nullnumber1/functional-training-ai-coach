@@ -35,7 +35,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
-/** A run session finishes into manual distance and time entry and then the summary (F18). */
+/**
+ * A run session reaches the summary without a hand-entered log; facts come from the debrief (F18).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class WorkoutRunSessionTest {
   private val dispatcher = StandardTestDispatcher()
@@ -77,7 +79,7 @@ internal class WorkoutRunSessionTest {
     }
 
   @Test
-  fun `finishing without a logged run reopens the distance and time entry`() =
+  fun `finishing a run without a log completes the block and opens the summary`() =
     runTest(dispatcher) {
       val workouts = FakeRunWorkouts(runRecord())
       val vm = viewModel(workouts, FakeTimer())
@@ -86,9 +88,13 @@ internal class WorkoutRunSessionTest {
       vm.nextBlock()
       advanceUntilIdle()
 
-      assertIs<RunSheet.RunEdit>(vm.sheet.value)
-      assertTrue(workouts.completedWrites.isEmpty())
+      assertNull(vm.sheet.value)
       assertTrue(workouts.setWrites.isEmpty())
+      assertEquals(listOf(0), workouts.completedWrites)
+      vm.events.test {
+        assertEquals(RunEvent.OpenSummary(RunVmFixtures.ID), awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
     }
 
   @Test

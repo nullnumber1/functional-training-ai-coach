@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.history.FactSource
 
 /**
  * The app database. The schema of every version is exported to `core/data/schemas/` and committed.
@@ -36,6 +37,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 @TypeConverters(
   TimeConverters::class,
   EnumConverters::class,
+  FactConverters::class,
   JsonConverters::class,
   PlaceTypeConverters::class,
   EquipmentRefConverters::class,
@@ -60,7 +62,7 @@ abstract class AifitDatabase : RoomDatabase() {
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 3
+    const val VERSION = 4
     const val NAME = "aifit.db"
 
     /**
@@ -133,8 +135,27 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
+    /**
+     * F8/F19: facts gain an origin, and a workout can be completed with its debrief still pending.
+     * Rows written before the debrief flow were entered by hand, so they keep their values and are
+     * marked [FactSource.Manual]; no fact is dropped.
+     */
+    val MIGRATION_3_4 =
+      object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          val manual = enumText(FactSource.Manual)
+          db.execSQL(
+            "ALTER TABLE `workout` ADD COLUMN `debrief_pending` INTEGER NOT NULL DEFAULT 0",
+          )
+          db.execSQL("ALTER TABLE `set_log` ADD COLUMN `source` TEXT NOT NULL DEFAULT '$manual'")
+          db.execSQL(
+            "ALTER TABLE `metcon_result` ADD COLUMN `source` TEXT NOT NULL DEFAULT '$manual'",
+          )
+        }
+      }
+
     /** Every migration, oldest first; the builder must add all of them. */
-    val MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3)
+    val MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
     /** The one place of a fresh install, with the starting inventory of F2. */
     private fun seedGym(db: SupportSQLiteDatabase) {

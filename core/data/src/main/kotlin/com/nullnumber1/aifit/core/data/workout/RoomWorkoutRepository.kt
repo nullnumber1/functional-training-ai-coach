@@ -34,6 +34,7 @@ class RoomWorkoutRepository(
 ) :
   WorkoutRepository,
   WorkoutCommands by NormalizingWorkoutCommands(RoomWorkoutCommands(db, newId, clock)),
+  DebriefCommands by RoomDebriefCommands(db),
   WorkoutInserter by RoomWorkoutImporter(db) {
   private val workouts = db.workoutDao()
 
@@ -51,6 +52,9 @@ class RoomWorkoutRepository(
     workouts.recent(limit).map { it.toRecord() }
 
   override suspend fun completedCount(): Int = workouts.completedCount()
+
+  override suspend fun pendingDebrief(): List<WorkoutRecord> =
+    workouts.pendingDebrief().map { it.toRecord() }
 
   override suspend fun all(): List<WorkoutRecord> = workouts.all().map { it.toRecord() }
 
