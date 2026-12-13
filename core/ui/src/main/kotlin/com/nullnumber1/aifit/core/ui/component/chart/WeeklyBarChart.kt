@@ -115,6 +115,9 @@ data class ChartSegment(val value: Float, val color: Color)
 /** Tolerance when comparing a stack's total with the value of its bar. */
 private const val STACK_EPSILON = 0.0001f
 
+/** Rounding allowance when a caption box touches the unit's exclusion zone. */
+private const val CROWD_EPSILON = 0.01f
+
 /**
  * Segments aligned with [bars] by index, or null when the caller's data is inconsistent: every
  * stack must sum to its bar value. Non-finite bars get no segments and are skipped by the chart. A
@@ -282,9 +285,9 @@ internal data class PlacedWeeklyValueLabel(
 
 /**
  * Value captions to draw: the [visibleWeeklyValueLabels] layout, except that the current (last)
- * week drops its unit when it cannot stay attached to its own bar. A unit wider than its slot with
- * [minGap] to spare has to be pushed over a neighbouring bar, where it reads as that bar's value; a
- * unit that fits but hides a neighbouring number is dropped for the same reason.
+ * week drops its unit when keeping it would crowd a neighbouring number on the same row. A unit
+ * wider than its slot is fine when it has a row of its own; when a tall neighbour's number has to
+ * leave its place to clear the unit, the two captions read as one value.
  */
 internal fun weeklyValueLabels(
   captions: List<WeeklyValueCaption>,
@@ -300,15 +303,22 @@ internal fun weeklyValueLabels(
       current.copy(withUnit = current.number, withUnitWidth = current.numberWidth)
   val numberOnly =
     visibleWeeklyValueLabels(numberCaptions, slotWidth, minGap, canvasWidth, topRowIndices)
-  // The unit has to fit its slot: otherwise it is clamped over the neighbour's bar and its caption
-  // reads as that neighbour's value instead of the current week's.
-  val unitFits = current.withUnitWidth + minGap <= slotWidth
-  val withUnit =
-    if (unitFits) visibleWeeklyValueLabels(captions, slotWidth, minGap, canvasWidth, topRowIndices)
-    else numberOnly
+  val withUnit = visibleWeeklyValueLabels(captions, slotWidth, minGap, canvasWidth, topRowIndices)
   val kept = withUnit.map { it.index }.toSet()
   val hidesNeighbour = numberOnly.any { it.index != captions.lastIndex && it.index !in kept }
-  return if (unitFits && !hidesNeighbour) withUnit else numberOnly
+  val unitOnTopRow = withUnit.firstOrNull { it.index == captions.lastIndex }?.topRow == true
+  // A tall neighbour in the unit's exclusion zone is the "5 3 workouts" shape: keeping the unit has
+  // taken the place of that neighbour's value. A unit on a row of its own keeps its caption.
+  val unitLeft = weeklyLabelX(captions.lastIndex, current.withUnitWidth, slotWidth, canvasWidth)
+  val exclusionStart = unitLeft - 2 * minGap
+  val crowdsNeighbour =
+    unitOnTopRow &&
+      withUnit.any { label ->
+        label.index != captions.lastIndex &&
+          label.index in topRowIndices &&
+          label.left + label.width >= exclusionStart - CROWD_EPSILON
+      }
+  return if (hidesNeighbour || crowdsNeighbour) numberOnly else withUnit
 }
 
 /**
