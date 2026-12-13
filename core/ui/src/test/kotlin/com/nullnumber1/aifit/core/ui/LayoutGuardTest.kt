@@ -438,6 +438,45 @@ class LayoutGuardTest {
   }
 
   @Test
+  fun `a mid-word break in island row supporting text is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          Box(Modifier.fillMaxSize()) {
+            Box(Modifier.width(120.dp)) {
+              IslandRow(
+                headline = "Note",
+                supporting = "longunbreakablesupportingtextwordthatislongerthantherow",
+              )
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val failure = runCatching { compose.assertNoMidWordLineBreaks() }.exceptionOrNull()
+    assertNotNull("a split supporting word was accepted", failure)
+    assertTrue(failure!!.message!!.contains("longunbreakablesupportingtextword"))
+  }
+
+  @Test
+  fun `a whole-word wrap in island row supporting text passes`() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          Box(Modifier.fillMaxSize()) {
+            Box(Modifier.width(160.dp)) {
+              IslandRow(headline = "Note", supporting = "Short words wrap cleanly here")
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
   fun `bare text in an island row is reported`() {
     compose.setContent {
       AppTheme {

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -46,6 +49,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.em
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -157,21 +161,21 @@ fun SettingsContent(
           title = stringResource(R.string.settings_coach),
           modifier = Modifier.entrance(0),
         ) {
-          // The endpoint and the model are the information itself: wrap them instead of fading a
-          // clipped line, down to a break inside a long token at a large font scale.
-          row("base-url") {
-            IslandRow(
-              headline = stringResource(R.string.settings_base_url),
-              leading = Icons.Default.Place,
-              supporting = state.baseUrl.ifEmpty { stringResource(R.string.settings_not_set) },
+          // The endpoint and the model are the information itself: they get the full row width so
+          // every character stays readable and a wrap lands on a slash or a hyphen, not in a word.
+          contentRow("base-url") {
+            SettingsValueRow(
+              label = stringResource(R.string.settings_base_url),
+              icon = Icons.Default.Place,
+              value = state.baseUrl.ifEmpty { stringResource(R.string.settings_not_set) },
               onClick = onEditBaseUrl,
             )
           }
-          row("model") {
-            IslandRow(
-              headline = stringResource(R.string.settings_model),
-              leading = Icons.Default.Face,
-              supporting = state.model.ifEmpty { stringResource(R.string.settings_not_set) },
+          contentRow("model") {
+            SettingsValueRow(
+              label = stringResource(R.string.settings_model),
+              icon = Icons.Default.Face,
+              value = state.model.ifEmpty { stringResource(R.string.settings_not_set) },
               onClick = onEditModel,
             )
           }
@@ -329,6 +333,40 @@ fun SettingsContent(
     onConfirm = onImportConfirm,
     onDismiss = onImportDismiss,
   )
+}
+
+/**
+ * A settings value that owns the whole row width, so a long identifier wraps without splitting
+ * words.
+ */
+@Composable
+private fun SettingsValueRow(
+  label: String,
+  icon: ImageVector,
+  value: String,
+  onClick: () -> Unit,
+) {
+  Column(
+    Modifier.clickable { onClick() }.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    }
+    Text(
+      text = value,
+      // Tighter tracking keeps a long endpoint's slash-delimited parts on one line at a large font.
+      style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = (-0.08).em),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
 }
 
 /** One island for the speech model (F14): a download, its progress, or a confirmed delete. */
@@ -512,7 +550,8 @@ private fun SpeechStatus(state: String, size: String) {
 private fun SpeechStateText(text: String) {
   Text(
     text,
-    style = MaterialTheme.typography.bodyMedium,
+    // A slightly tighter track keeps the localized status word whole in a narrow row.
+    style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = (-0.08).em),
     color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
 }
