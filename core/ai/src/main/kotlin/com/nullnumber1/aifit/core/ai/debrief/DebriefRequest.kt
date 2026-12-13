@@ -38,7 +38,15 @@ private const val MAX_EXTRA_REPS = 2_000
 private val MISSING_FIELDS =
   setOf("done", "reps", "kg", "timeSec", "distanceM", "rounds", "extraReps", "cappedOut")
 
-private val RUN_EXERCISE_IDS = setOf("outdoor_run", "treadmill_run")
+// Exact catalog ids of run items. A substring would also match crunches and runner's stretch.
+private val RUN_EXERCISE_IDS =
+  setOf(
+    "outdoor_run",
+    "treadmill_run",
+    "air_runner_run",
+    "Running_Treadmill",
+    "Trail_Running_Walking",
+  )
 private val RUN_FIELDS = setOf("distanceM", "timeSec")
 private val BLOCK_SCORE_FIELDS = setOf("rounds", "extraReps", "timeSec", "cappedOut")
 
@@ -190,12 +198,14 @@ class DebriefRequest(
     val runs = validateRuns(plan, result.runs, errors)
     val provided = providedFields(sets, blocks, runs)
     val missing = validateMissing(plan, result.missing, provided, errors)
-    addRequiredKg(plan, provided, missing)
+    addRequiredKg(plan, sets, provided, missing)
     val question =
       when {
         forbidQuestion || missing.isEmpty() -> null
         result.question.isNullOrBlank() -> {
-          errors += "missing fields require one short question"
+          errors +=
+            "missing fields require one short question about " +
+              missing.joinToString { it.describe() }
           null
         }
         else -> result.question
@@ -331,10 +341,13 @@ class DebriefRequest(
     }
   }
 
-  private fun isRunItem(item: Item): Boolean {
-    val id = item.exerciseId.orEmpty()
-    val name = item.newExercise?.name.orEmpty()
-    return id in RUN_EXERCISE_IDS || id.contains("run", true) || name.contains("run", true)
+  private fun isRunItem(item: Item): Boolean = item.exerciseId in RUN_EXERCISE_IDS
+
+  /** Names the exact field in repair messages, including references added by validation. */
+  private fun MissingField.describe(): String = buildString {
+    append(field).append(" for block ").append(blockIndex)
+    itemIndex?.let { append(" item ").append(it) }
+    setIndex?.let { append(" set ").append(it) }
   }
 
   /**
@@ -395,12 +408,21 @@ class DebriefRequest(
 
   private fun blockField(field: String): Boolean = field in BLOCK_SCORE_FIELDS
 
-  /** An RPE or percent load cannot be answered with "as planned": its kg must be asked for. */
+  /**
+   * An RPE or percent load cannot be answered with "as planned": its kg must be asked for. A set
+   * the athlete reported as skipped has no weight to ask about.
+   */
   private fun addRequiredKg(
     plan: WorkoutPlan,
+    sets: List<SetFact>,
     provided: Set<FieldKey>,
     missing: MutableList<MissingField>,
   ) {
+    val skipped =
+      sets
+        .filterNot { it.done }
+        .map { Triple(it.blockIndex, it.itemIndex, it.setIndex) }
+        .toHashSet()
     plan.blocks.forEachIndexed { blockIndex, block ->
       block.items.forEachIndexed { itemIndex, item ->
         val load = item.load
@@ -408,6 +430,7 @@ class DebriefRequest(
           return@forEachIndexed
         }
         repeat(item.sets ?: 0) { setIndex ->
+          if (Triple(blockIndex, itemIndex, setIndex) in skipped) return@repeat
           val ref = MissingField(blockIndex, itemIndex, setIndex, "kg")
           if (FieldKey(blockIndex, itemIndex, setIndex, "kg") !in provided && ref !in missing) {
             missing += ref

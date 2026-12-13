@@ -82,6 +82,24 @@ internal val plankPlan =
       ),
   )
 
+/** A timed crunch has "run" inside its id but is not a run. */
+internal val crunchPlan =
+  WorkoutPlan(
+    title = "Core",
+    rationale = "A short core session.",
+    estimatedMinutes = 10,
+    blocks =
+      listOf(
+        Block(
+          kind = BlockKind.Mobility,
+          format = BlockFormat.Flow,
+          timer = TimerSpec(null, null, null, null, null, null),
+          items = listOf(setItem("Crunches", 1, timeSec = 60)),
+          note = null,
+        ),
+      ),
+  )
+
 /** Names from the bundled Russian catalog layer, used in the prompt fixtures. */
 internal val russianNames =
   mapOf(
@@ -117,6 +135,9 @@ internal fun rpeInput(exchange: DebriefExchange): DebriefInput =
 
 internal fun plankInput(exchange: DebriefExchange): DebriefInput =
   DebriefInput(plan = plankPlan, exchange = exchange)
+
+internal fun crunchInput(exchange: DebriefExchange): DebriefInput =
+  DebriefInput(plan = crunchPlan, exchange = exchange)
 
 internal fun completeResult(benchReps: Int = 8): DebriefResult =
   DebriefResult(

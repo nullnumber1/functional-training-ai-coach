@@ -438,4 +438,69 @@ ${json(completeResult())}
     assertTrue("Block 1: cappedOut=false" in user, user)
     assertTrue("null" !in user, user)
   }
+
+  @Test
+  fun `skipped RPE set does not add a kg question`() = runTest {
+    val result =
+      DebriefResult(
+        sets =
+          listOf(
+            SetFact(0, 0, 0, true, reps = 5, kg = 100.0),
+            SetFact(0, 0, 1, false),
+          ),
+      )
+    val client = FakeChatClient(answer(json(result)))
+
+    val outcome =
+      DebriefRequest(client)(rpeInput(DebriefExchange("Один подход сделал, второй пропустил.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(emptyList<MissingField>(), outcome.result.missing)
+    assertEquals(null, outcome.result.question)
+    assertEquals(1, outcome.attempts)
+  }
+
+  @Test
+  fun `injected kg reference is named in the repair message`() = runTest {
+    val rejected =
+      DebriefResult(
+        sets =
+          listOf(
+            SetFact(0, 0, 0, true, reps = 5, kg = 100.0),
+            SetFact(0, 0, 1, true, reps = 5),
+          ),
+      )
+    val corrected =
+      DebriefResult(
+        sets =
+          listOf(
+            SetFact(0, 0, 0, true, reps = 5, kg = 100.0),
+            SetFact(0, 0, 1, true, reps = 5, kg = 100.0),
+          ),
+      )
+    val client = FakeChatClient(answer(json(rejected)), answer(json(corrected)))
+
+    val outcome = DebriefRequest(client)(rpeInput(DebriefExchange("Приседал по 5 повторений.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(2, outcome.attempts)
+    val repair = added(client.calls[1])[1]
+    assertTrue("kg for block 0 item 0 set 1" in repair.content, repair.content)
+  }
+
+  @Test
+  fun `timed crunch is not treated as a run`() = runTest {
+    val result =
+      DebriefResult(
+        runs = listOf(RunFact(0, 0, distanceM = 100.0)),
+        missing = listOf(MissingField(0, 0, null, "timeSec")),
+      )
+    val client = FakeChatClient(answer(json(result)))
+
+    val outcome = DebriefRequest(client)(crunchInput(DebriefExchange("Скручивания 60 секунд.")))
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(emptyList<RunFact>(), outcome.result.runs)
+    assertEquals(emptyList<MissingField>(), outcome.result.missing)
+  }
 }
