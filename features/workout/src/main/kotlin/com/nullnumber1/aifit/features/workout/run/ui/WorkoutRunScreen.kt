@@ -229,7 +229,7 @@ internal fun WorkoutRunScreenContent(
           workoutId,
         )
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-          SectionHeader(stringResource(R.string.run_positions), count = state.block.items.size)
+          SectionHeader(stringResource(R.string.run_exercises), count = state.block.items.size)
           IslandGroup(title = null) {
             state.block.items.forEach { item ->
               row("item:${item.index}") {

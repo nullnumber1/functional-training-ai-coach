@@ -77,6 +77,16 @@ class EditSheetsScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun itemRuLight() = captureItem(ThemeMode.Light, "edit_item_ru_light", cardioState())
 
+  /** The Russian edit sheet calls a plan item an exercise, not a position. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `ru item sheet title names an exercise`() {
+    compose.setContent {
+      AppTheme { Surface { ItemEditSheetContent(cardioState(), {}, {}, {}, {}) } }
+    }
+    compose.onNodeWithText("Изменить упражнение").assertIsDisplayed()
+  }
+
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru large font keeps the stepper inside the screen`() {

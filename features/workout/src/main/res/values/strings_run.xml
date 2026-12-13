@@ -17,7 +17,7 @@
   <string name="run_restart_confirm">Start over</string>
   <string name="run_cancel_confirm">Cancel workout</string>
   <string name="run_keep_workout">Keep workout</string>
-  <string name="run_positions">Positions</string>
+  <string name="run_exercises">Exercises</string>
   <string name="run_current">Current block</string>
   <string name="run_phase_ready">Ready</string>
   <string name="run_phase_countdown">Get ready</string>

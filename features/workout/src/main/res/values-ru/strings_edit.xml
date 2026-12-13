@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="workout_edit_item_title">Изменить позицию</string>
+  <string name="workout_edit_item_title">Изменить упражнение</string>
   <string name="workout_edit_exercise">Упражнение</string>
   <string name="workout_edit_pick_exercise">Выбрать упражнение</string>
   <string name="workout_edit_sets">Подходы</string>
