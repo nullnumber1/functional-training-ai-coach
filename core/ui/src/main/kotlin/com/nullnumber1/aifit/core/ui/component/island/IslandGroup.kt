@@ -79,7 +79,10 @@ fun IslandGroup(
             Modifier.fillMaxWidth()
               .clip(segmentedShape(index, scope.rows.size))
               .background(MaterialTheme.colorScheme.surfaceContainer)
-              .semantics { this[IslandContentInset] = AppTheme.spacing.l },
+              .semantics {
+                this[IslandContentInset] = AppTheme.spacing.l
+                this[IslandSegmentKey] = islandSegmentOf(index, scope.rows.size)
+              },
         ) {
           row.content()
         }
