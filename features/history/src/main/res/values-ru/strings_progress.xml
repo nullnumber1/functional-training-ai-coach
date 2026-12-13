@@ -29,7 +29,7 @@
   <string name="progress_top_description">Вес в лучшем подходе для %1$s</string>
   <string name="progress_volume">Объём</string>
   <string name="progress_volume_description">Объём для %1$s</string>
-  <string name="progress_trend_hint">Записать упражнение дважды, чтобы увидеть динамику</string>
+  <string name="progress_trend_hint">Запишите упражнение дважды, чтобы увидеть динамику</string>
   <string name="progress_trend_up">Растёт</string>
   <string name="progress_trend_flat">Без изменений</string>
   <string name="progress_trend_down">Падает</string>
@@ -50,10 +50,10 @@
 
   <string name="progress_metcons">Метконы</string>
   <string name="progress_metcon_description">Результаты для %1$s</string>
-  <string name="progress_metcons_hint">Повторить меткон, чтобы сравнить результаты</string>
+  <string name="progress_metcons_hint">Повторите меткон, чтобы сравнить результаты</string>
 
   <string name="progress_empty_title">Прогресса пока нет</string>
-  <string name="progress_empty_body">Завершить тренировки, чтобы увидеть графики</string>
+  <string name="progress_empty_body">Завершите тренировки, чтобы увидеть графики</string>
   <string name="progress_error_title">Не удалось загрузить прогресс</string>
-  <string name="progress_error_body">Повторить попытку позже</string>
+  <string name="progress_error_body">Повторите попытку позже</string>
 </resources>

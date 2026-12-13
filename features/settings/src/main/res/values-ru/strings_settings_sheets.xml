@@ -44,7 +44,7 @@
   <string name="settings_add_custom_equipment">Добавить %1$s как пользовательский элемент</string>
   <string name="settings_equipment_added">Добавлено</string>
   <string name="settings_picker_done">Готово</string>
-  <string name="settings_sheet_base_url_error_empty">Ввести базовый адрес</string>
-  <string name="settings_sheet_base_url_error_https">Использовать адрес https://</string>
-  <string name="settings_sheet_base_url_error_malformed">Ввести корректный адрес с хостом</string>
+  <string name="settings_sheet_base_url_error_empty">Введите базовый адрес</string>
+  <string name="settings_sheet_base_url_error_https">Используйте адрес https://</string>
+  <string name="settings_sheet_base_url_error_malformed">Введите корректный адрес с хостом</string>
 </resources>
