@@ -66,6 +66,7 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
@@ -247,6 +248,7 @@ private fun ContentBody(
                 .then(reveal)
                 .clip(segmentedShape(index, state.rows.size))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
+                .islandSegment(index, state.rows.size)
                 .testTag(EXERCISE_ROW_TAG),
           ) {
             ExerciseRow(row, onOpen)

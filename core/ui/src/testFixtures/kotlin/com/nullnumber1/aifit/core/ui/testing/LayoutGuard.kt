@@ -1,20 +1,28 @@
 package com.nullnumber1.aifit.core.ui.testing
 
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.core.graphics.get
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandContentInset
 import com.nullnumber1.aifit.core.ui.component.island.IslandRowAnchorKey
 import com.nullnumber1.aifit.core.ui.component.island.IslandRowHeadlineKey
+import com.nullnumber1.aifit.core.ui.component.island.IslandSegment
+import com.nullnumber1.aifit.core.ui.component.island.IslandSegmentKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -191,11 +199,122 @@ private fun anchorViolations(rows: List<SemanticsNode>): List<String> {
   return problems
 }
 
+/**
+ * Fails when the outer corners of a segmented row group are square: the corner pixel must show the
+ * background behind the island, not its fill. The first row's top corners and the last row's bottom
+ * corners are checked; a lone row is rounded on all four sides. Rows whose corners fall outside the
+ * captured root are skipped. Groups whose fill matches the background have no visible corner and
+ * are skipped as well.
+ */
+fun ComposeTestRule.assertSegmentedRowCorners() {
+  val rows =
+    onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap { root ->
+      root.allNodes().filter {
+        it.config.getOrNull(IslandSegmentKey) in
+          listOf(IslandSegment.Single, IslandSegment.First, IslandSegment.Last) &&
+          it.boundsInRoot.isValid()
+      }
+    }
+  if (rows.isEmpty()) return
+  // An entrance animation moves the drawn row with a graphics layer but leaves its semantics bounds
+  // final. Sample only once the drawn content has settled onto those bounds.
+  waitForIdle()
+  val bitmap = onRoot().captureToImage().asAndroidBitmap()
+  val violations = rows.flatMap { cornerViolations(it, bitmap) }
+  check(violations.isEmpty()) {
+    "Segmented rows have square outer corners:\n" + violations.joinToString("\n")
+  }
+}
+
+private data class CornerSample(
+  val name: String,
+  val x: Float,
+  val y: Float,
+  val outsideY: Float,
+  val fillY: Float,
+)
+
+private fun cornerViolations(row: SemanticsNode, bitmap: Bitmap): List<String> {
+  val bounds = row.boundsInRoot
+  val inset = 2f
+  val outside = 4f
+  val centerY = (bounds.top + bounds.bottom) / 2
+  val samples = mutableListOf<CornerSample>()
+  fun add(name: String, x: Float, y: Float, outsideY: Float) {
+    samples += CornerSample(name, x, y, outsideY, centerY)
+  }
+  val position = row.config.getOrNull(IslandSegmentKey) ?: return emptyList()
+  if (
+    (position == IslandSegment.Single || position == IslandSegment.First) &&
+      !row.isClippedByViewport(top = true)
+  ) {
+    add("top start", bounds.left + inset, bounds.top + inset, bounds.top - outside)
+    add("top end", bounds.right - inset, bounds.top + inset, bounds.top - outside)
+  }
+  if (
+    (position == IslandSegment.Single || position == IslandSegment.Last) &&
+      !row.isClippedByViewport(top = false)
+  ) {
+    add("bottom start", bounds.left + inset, bounds.bottom - inset, bounds.bottom + outside)
+    add("bottom end", bounds.right - inset, bounds.bottom - inset, bounds.bottom + outside)
+  }
+  return samples.mapNotNull { sample ->
+    val x = sample.x.roundToInt()
+    val y = sample.y.roundToInt()
+    val outsideY = sample.outsideY.roundToInt()
+    val fillY = sample.fillY.roundToInt()
+    if (
+      x !in 0 until bitmap.width ||
+        y !in 0 until bitmap.height ||
+        outsideY !in 0 until bitmap.height ||
+        fillY !in 0 until bitmap.height
+    ) {
+      return@mapNotNull null
+    }
+    val corner = Color(bitmap[x, y])
+    val background = Color(bitmap[x, outsideY])
+    if (!sameColor(corner, background)) {
+      "${row.describe()} ${sample.name} corner shows ${corner.toHex()}, background at y=$outsideY is ${background.toHex()}"
+    } else null
+  }
+}
+
+/**
+ * A row can start above a scroll viewport's top edge (or end below its bottom edge). Its visible
+ * edge is a straight cut, not the row's own corner, so that edge carries no shape information.
+ */
+private fun SemanticsNode.isClippedByViewport(top: Boolean): Boolean {
+  var current = parent
+  while (current != null) {
+    if (current.isScrollContainer()) {
+      val viewport = current.boundsInRoot
+      if (top && boundsInRoot.top <= viewport.top + 1f) return true
+      if (!top && boundsInRoot.bottom >= viewport.bottom - 1f) return true
+    }
+    current = current.parent
+  }
+  return false
+}
+
+/** Compares drawn pixels with a small tolerance for a slowly changing tonal background. */
+private fun sameColor(first: Color, second: Color, tolerance: Float = 6f): Boolean =
+  maxOf(
+    abs(first.red - second.red),
+    abs(first.green - second.green),
+    abs(first.blue - second.blue),
+  ) * 255f <= tolerance
+
+private fun Color.toHex(): String =
+  "${(red * 255).roundToInt().toString(16).padStart(2, '0')}" +
+    "${(green * 255).roundToInt().toString(16).padStart(2, '0')}" +
+    "${(blue * 255).roundToInt().toString(16).padStart(2, '0')}"
+
 /** Runs the layout guards with the shared spacing tokens. */
 fun ComposeTestRule.assertScreenLayout(minGap: Dp = AppTheme.spacing.xxs) {
   assertNoTouchingSiblings(minGap)
   assertNoClippedSingleLineText()
   assertIslandContentInset()
+  assertSegmentedRowCorners()
 }
 
 private fun SemanticsNode.isDescendantOf(ancestor: SemanticsNode): Boolean {

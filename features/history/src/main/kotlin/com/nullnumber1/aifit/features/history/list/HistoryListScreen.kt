@@ -57,6 +57,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
@@ -178,6 +179,7 @@ private fun HistoryRows(
                 .then(reveal)
                 .clip(segmentedShape(rowIndex, rows.size))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
+                .islandSegment(rowIndex, rows.size)
                 .testTag(HISTORY_ROW_TAG),
           ) {
             HistoryRow(entry, onOpen, formatter)
