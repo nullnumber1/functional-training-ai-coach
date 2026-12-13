@@ -22,6 +22,13 @@ interface AppLocaleSource {
   val resolvedLocales: StateFlow<List<Locale>>
     get() = appLocales
 
+  /**
+   * The device's own locale list, independent of the per-app selection. Sources without a platform
+   * locale manager see the JVM default; production reads the system list from LocaleManager.
+   */
+  val deviceLocales: List<Locale>
+    get() = listOf(Locale.getDefault())
+
   fun setAppLocales(locales: List<Locale>) = Unit
 }
 

@@ -105,6 +105,20 @@ class LocaleManagerAppLocaleSourceTest {
     assertEquals(listOf(RU), source.resolvedLocales.value)
   }
 
+  @Test
+  fun `device locales stay separate from the app selection`() {
+    val device = Locale.forLanguageTag("en-US")
+    val source =
+      LocaleManagerAppLocaleSource(
+        application,
+        readSystem = { listOf(device) },
+        readApp = { listOf(RU) },
+      )
+
+    assertEquals(listOf(device), source.deviceLocales)
+    assertEquals(listOf(RU), source.resolvedLocales.value)
+  }
+
   private companion object {
     val EN = Locale.forLanguageTag("en")
     val RU = Locale.forLanguageTag("ru")

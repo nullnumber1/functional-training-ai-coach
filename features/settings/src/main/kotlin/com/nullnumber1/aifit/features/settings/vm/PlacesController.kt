@@ -71,6 +71,8 @@ internal class PlacesController(
   private val scope: CoroutineScope,
   /** Effective UI language tag, including the system locale when no app locale is selected. */
   private val language: () -> String,
+  /** Locale whose country resolves the no-fix map camera, built from the app and device lists. */
+  private val cameraLocale: () -> Locale,
 ) {
   val draft = MutableStateFlow<PlaceDraft?>(null)
   val target = MutableStateFlow<PickerTarget?>(null)
@@ -425,7 +427,7 @@ internal class PlacesController(
     cancelMapLocationWork()
     locationSearch.value = LocationSearchUi.Idle
     val saved = draft.value?.location
-    mapCamera.value = MapDefaults.camera(saved, Locale.getDefault())
+    mapCamera.value = MapDefaults.camera(saved, cameraLocale())
     showSheet(SettingsSheet.Map)
     if (saved == null && source != null) {
       val generation = mapLocationGeneration

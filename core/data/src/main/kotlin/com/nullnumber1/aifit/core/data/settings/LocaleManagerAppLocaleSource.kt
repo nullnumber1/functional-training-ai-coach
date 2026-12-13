@@ -28,6 +28,9 @@ class LocaleManagerAppLocaleSource(
   override val resolvedLocales: MutableStateFlow<List<Locale>> =
     MutableStateFlow(resolve(appLocales.value))
 
+  override val deviceLocales: List<Locale>
+    get() = readSystem()
+
   init {
     application.registerComponentCallbacks(
       object : ComponentCallbacks {
