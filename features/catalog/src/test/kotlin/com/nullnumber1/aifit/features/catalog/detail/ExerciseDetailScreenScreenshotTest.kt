@@ -10,7 +10,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.ExerciseLevel
+import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
@@ -114,6 +116,22 @@ class ExerciseDetailScreenScreenshotTest {
       "exercise_detail_mixed_facts_ru_large_font_light",
     )
 
+  @Test fun rowCaloriesDetailsIslandEn() = captureDetailsIsland("exercise_detail_muscles_island_en")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun rowCaloriesDetailsIslandRu() = captureDetailsIsland("exercise_detail_muscles_island_ru")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun rowCaloriesDetailsIslandEnLargeFont() =
+    captureDetailsIsland("exercise_detail_muscles_island_en_large_font")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun rowCaloriesDetailsIslandRuLargeFont() =
+    captureDetailsIsland("exercise_detail_muscles_island_ru_large_font")
+
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun russianLight() = captureRussian(ThemeMode.Light, "exercise_detail_ru_light")
@@ -186,6 +204,25 @@ class ExerciseDetailScreenScreenshotTest {
     }
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/exercise_asset_image_missing.png")
+  }
+
+  /** Row (Calories) from functional.json: its raw keys must render as localized muscle names. */
+  private val rowCaloriesExercise =
+    ExerciseDetailUi(
+      id = "row_calories",
+      name = "Row (Calories)",
+      pattern = MovementPattern.Cardio,
+      equipment = listOf(Equipment.Rower),
+      muscles = listOf("lower_back", "quadriceps", "lats"),
+      instructions = emptyList(),
+      images = emptyList(),
+      custom = false,
+    )
+
+  private fun captureDetailsIsland(name: String) {
+    compose.setContent { AppTheme { Surface { MetadataIsland(rowCaloriesExercise) } } }
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
   private fun withLevel() =

@@ -16,6 +16,25 @@
   <string name="catalog_detail_equipment">Оборудование</string>
   <string name="catalog_detail_level">Уровень</string>
   <string name="catalog_detail_muscles">Мышцы</string>
+  <!-- Muscle labels are sentence-style: they are joined into one comma-separated value. -->
+  <string name="label_muscle_abdominals">мышцы живота</string>
+  <string name="label_muscle_abductors">отводящие мышцы</string>
+  <string name="label_muscle_adductors">приводящие мышцы</string>
+  <string name="label_muscle_biceps">бицепсы</string>
+  <string name="label_muscle_calves">икры</string>
+  <string name="label_muscle_chest">грудные мышцы</string>
+  <string name="label_muscle_deltoids">дельтовидные мышцы</string>
+  <string name="label_muscle_forearms">предплечья</string>
+  <string name="label_muscle_glutes">ягодичные мышцы</string>
+  <string name="label_muscle_hamstrings">задние мышцы бедра</string>
+  <string name="label_muscle_lats">широчайшие</string>
+  <string name="label_muscle_lower_back">поясница</string>
+  <string name="label_muscle_middle_back">средняя часть спины</string>
+  <string name="label_muscle_neck">шея</string>
+  <string name="label_muscle_quadriceps">квадрицепсы</string>
+  <string name="label_muscle_shoulders">плечи</string>
+  <string name="label_muscle_trapezius">трапеции</string>
+  <string name="label_muscle_triceps">трицепсы</string>
   <string name="catalog_detail_history">История</string>
   <string name="catalog_detail_top_weight">Лучший вес</string>
   <string name="catalog_detail_chart_description">Лучший вес %1$s %2$s, последний %3$s %4$s</string>
