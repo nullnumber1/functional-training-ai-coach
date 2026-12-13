@@ -398,6 +398,45 @@ class LayoutGuardTest {
     compose.assertNoMidWordLineBreaks()
   }
 
+  /** A URL keeps every character when it breaks at a slash, so that is not a mid-word break. */
+  @Test
+  fun `a URL broken at a slash passes the mid-word guard`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.fillMaxSize()) {
+          Box(Modifier.width(200.dp)) { Text("https://api.anthropic.com/v1/") }
+        }
+      }
+    }
+    compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
+  fun `a URL broken before a query delimiter passes the mid-word guard`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.fillMaxSize()) {
+          Box(Modifier.width(240.dp)) {
+            Text("https://api.example.com/v1?model=test&limit=10")
+          }
+        }
+      }
+    }
+    compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
+  fun `a plain word broken mid-word still fails the mid-word guard`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.fillMaxSize()) { Box(Modifier.width(40.dp)) { Text("Conversation") } }
+      }
+    }
+    val failure = runCatching { compose.assertNoMidWordLineBreaks() }.exceptionOrNull()
+    assertNotNull("a split plain word was accepted", failure)
+    assertTrue(failure!!.message!!.contains("Conversation"))
+  }
+
   @Test
   fun `bare text in an island row is reported`() {
     compose.setContent {

@@ -46,6 +46,25 @@ class ImportReplaceDialogScreenshotTest {
   fun russianLargeFontLight() =
     capture(ThemeMode.Light, "settings_import_replace_dialog_ru_large_font_light")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun lightNarrowFont2() =
+    captureNarrow(ThemeMode.Light, "settings_import_replace_dialog_en_narrow_font_2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianNarrowFont2() =
+    captureNarrow(ThemeMode.Light, "settings_import_replace_dialog_ru_narrow_font_2")
+
+  private fun captureNarrow(mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { ImportReplaceDialog(LONG_URI, {}, {}) }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
   private fun capture(mode: ThemeMode, name: String) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
@@ -57,3 +76,5 @@ class ImportReplaceDialogScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
+
+private const val LONG_URI = "content://com.synthetic.provider/backups/2026/12/settings-export.json"

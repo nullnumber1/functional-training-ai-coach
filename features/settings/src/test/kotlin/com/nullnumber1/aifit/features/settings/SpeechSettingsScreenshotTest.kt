@@ -43,6 +43,23 @@ class SpeechSettingsScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_speech_downloading_font_2.png")
   }
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowFontScaleTwo() = captureNarrow("settings_speech_failed_en_narrow_font_2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianNarrowFontScaleTwo() = captureNarrow("settings_speech_failed_ru_narrow_font_2")
+
+  private fun captureNarrow(name: String) {
+    state = SpeechModelUi.Failed(SpeechFailureUi.Network, SpeechModel.GigaAmV4.totalBytes)
+    confirm = false
+    compose.setContent { AppTheme { Section() } }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
   private fun captureAll(mode: ThemeMode, suffix: String) {
     val archive = SpeechModel.GigaAmV4.totalBytes
     val cases =

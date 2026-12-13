@@ -4,6 +4,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -22,6 +23,28 @@ class ImportReplaceDialogBoundsTest {
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `double font keeps the dialog parts inside its bounds`() = checkBounds()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `narrow English screen keeps words whole`() = checkNarrowWords()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `narrow Russian screen keeps words whole`() = checkNarrowWords()
+
+  private fun checkNarrowWords() {
+    compose.setContent {
+      AppTheme {
+        ImportReplaceDialog(
+          "content://com.synthetic.provider/backups/2026/12/settings-export.json",
+          {},
+          {},
+        )
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+  }
 
   private fun checkBounds() {
     compose.setContent { AppTheme { ImportReplaceDialog(uri, {}, {}) } }
