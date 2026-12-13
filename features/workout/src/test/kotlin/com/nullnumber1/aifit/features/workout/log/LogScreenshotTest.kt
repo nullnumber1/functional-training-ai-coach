@@ -156,6 +156,35 @@ class LogScreenshotTest {
   }
 
   @Test
+  fun `an all-run table keeps the run column heading`() {
+    compose.setContent {
+      AppTheme { SetLogTable(allRunRows(), onTap = {}, onLongPress = {}) }
+    }
+
+    compose.onNodeWithText(label(R.string.log_column_round)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.log_column_set)).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `an all-run table keeps the run column heading in russian at double font scale`() {
+    compose.setContent {
+      AppTheme { SetLogTable(allRunRows(), onTap = {}, onLongPress = {}) }
+    }
+
+    compose.onNodeWithText(label(R.string.log_column_round)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.log_column_set)).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a jump row in a mixed table shows its planned reps`() {
+    compose.setContent { AppTheme { SetLogTable(mixedRows(), onTap = {}, onLongPress = {}) } }
+
+    compose.onNodeWithContentDescription("8 reps", useUnmergedTree = true).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.log_column_set)).assertIsDisplayed()
+  }
+
+  @Test
   fun `set table labels weight and reps with unit words`() {
     compose.setContent { AppTheme { SetLogTable(sampleRows(), onTap = {}, onLongPress = {}) } }
 
@@ -586,6 +615,9 @@ class LogScreenshotTest {
       SetRowUi(0, 1, "Приседания со штангой на груди", 60.0, 5, 62.5, 5, true),
       SetRowUi(1, 0, "Отжимания на параллельных брусьях", null, 12, null, 12, true),
     )
+
+  /** The first row of [mixedRows] is a real run, so an all-run table is one row of it. */
+  private fun allRunRows() = mixedRows().take(1)
 
   private fun mixedRows() =
     listOf(
