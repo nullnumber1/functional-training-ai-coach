@@ -1,10 +1,15 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -36,11 +41,13 @@ class RunPhaseGoldenTest {
 
   private fun phases(language: String, scale: String) {
     var current by mutableStateOf(sampleRunState(withTimer = false))
+    var scroll: ScrollState? = null
     compose.setContent {
+      val state = rememberScrollState()
+      scroll = state
       AppTheme {
-        WorkoutRunScreen(
-          RunScreenState.Ready(current),
-          {},
+        WorkoutRunScreenContent(
+          current,
           {},
           {},
           {},
@@ -50,6 +57,7 @@ class RunPhaseGoldenTest {
           logContent = {
             RunPlanList(current.block.items.map { it.copy(item = it.item.copy(restSec = 90)) })
           },
+          scrollState = state,
         )
       }
     }
@@ -66,5 +74,20 @@ class RunPhaseGoldenTest {
           .onRoot()
           .captureRoboImage("src/test/screenshots/run_plan_${phase}_${language}_${scale}.png")
       }
+
+    // The last row must stay clear of the bottom controls once the list is scrolled to the end.
+    current = sampleRunState(withTimer = false)
+    compose.waitForIdle()
+    val scrollState = checkNotNull(scroll)
+    repeat(20) {
+      if (scrollState.value >= scrollState.maxValue) return@repeat
+      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+      compose.waitForIdle()
+    }
+    check(scrollState.value >= scrollState.maxValue) { "the plan list did not reach its end" }
+    compose.assertScreenLayout()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/run_plan_scrolled_${language}_${scale}.png")
   }
 }

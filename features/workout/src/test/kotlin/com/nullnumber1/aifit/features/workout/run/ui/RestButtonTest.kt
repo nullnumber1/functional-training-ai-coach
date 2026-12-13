@@ -31,13 +31,14 @@ class RestButtonTest {
     assertEquals(listOf("rest"), events)
   }
 
+  /** During a rest the bar reports the phase, so the Rest control leaves the way clear. */
   @Test
-  fun `a rest is disabled while one runs`() {
+  fun `the Rest control collapses while a rest runs`() {
     val resting = sampleRestState()
     render(resting, mutableListOf())
 
-    compose.onNodeWithTag(RUN_REST_BUTTON_TAG).assertIsNotEnabled()
-    compose.onNodeWithContentDescription("Rest 90 seconds").assertIsDisplayed()
+    compose.onNodeWithTag(RUN_REST_BUTTON_TAG).assertDoesNotExist()
+    compose.onNodeWithContentDescription("Rest 90 seconds").assertDoesNotExist()
   }
 
   @Test

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -159,7 +160,9 @@ internal const val RUN_REST_BUTTON_TAG = "run_rest_button"
 /**
  * Large Rest action of the current exercise (F8). It starts only the prescribed rest through the
  * timer controller and writes no fact; the button stays visible with zero rest so the missing dose
- * is explainable, and is disabled while a rest is already running. TalkBack names the full length.
+ * is explainable. While a rest runs the control collapses: the rest bar already reports the phase,
+ * and a translucent disabled button would sit on top of the scrolling dose chips. TalkBack names
+ * the full length.
  */
 @Composable
 internal fun RestButton(
@@ -168,14 +171,22 @@ internal fun RestButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  if (restSec == null) return
+  if (restSec == null || resting) return
   val label = stringResource(R.string.run_rest)
   val spoken =
     if (restSec > 0) pluralStringResource(R.plurals.run_rest_duration, restSec, restSec)
     else stringResource(R.string.run_rest_unavailable)
   Button(
     onClick = onClick,
-    enabled = restSec > 0 && !resting,
+    enabled = restSec > 0,
+    colors =
+      ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        // An opaque disabled container keeps the label readable over the scrolling plan list.
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        disabledContentColor = MaterialTheme.colorScheme.onSurface,
+      ),
     modifier =
       modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(RUN_REST_BUTTON_TAG).semantics(
         mergeDescendants = true,
