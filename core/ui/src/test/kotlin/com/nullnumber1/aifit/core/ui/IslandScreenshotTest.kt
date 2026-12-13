@@ -102,6 +102,7 @@ class IslandScreenshotTest {
       }
     }
     options.forEach { compose.onNodeWithText(it).assertIsDisplayed().assertHasClickAction() }
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/choice_row_large_font_light.png")
     options.drop(1).forEach { compose.onNodeWithText(it).performClick() }
     assertEquals(options.drop(1), selected)
@@ -111,6 +112,7 @@ class IslandScreenshotTest {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { IslandContent(fourRows) } }
     }
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

@@ -52,6 +52,7 @@ class MapEditorScreenshotTest {
   fun contentNarrowFontScaleTwo() {
     show(MapLoadState.Content, ThemeMode.Light, 2f)
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/map_editor_content_en_narrow_font_2.png")

@@ -69,6 +69,7 @@ class SettingsPlacesScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
   }
 
@@ -89,6 +90,7 @@ class SettingsPlacesScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
   }
 
@@ -264,6 +266,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru_narrow_font_2.png")
   }
 
@@ -284,6 +287,7 @@ class SettingsPlacesRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru_narrow_font_2.png")
   }
 

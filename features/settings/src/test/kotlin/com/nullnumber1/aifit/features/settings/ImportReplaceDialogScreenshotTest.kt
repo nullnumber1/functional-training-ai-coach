@@ -63,6 +63,8 @@ class ImportReplaceDialogScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

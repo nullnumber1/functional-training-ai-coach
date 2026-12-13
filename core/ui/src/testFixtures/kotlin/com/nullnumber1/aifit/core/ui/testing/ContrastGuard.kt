@@ -158,6 +158,8 @@ private fun SemanticsNode.toContrastNode(viewport: Rect): ContrastNode? {
     )
   }
   val description = config.getOrNull(SemanticsProperties.ContentDescription)
+  // Content-described nodes bigger than an icon are illustrations or images: their whole-area
+  // pixels are not a glyph-over-background pair, so they are not measured here.
   if (
     !description.isNullOrEmpty() &&
       boundsInRoot.width <= MAX_ICON_PX &&

@@ -438,6 +438,7 @@ class WorkoutRunScreenScreenshotTest {
     compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_large_font_scrolled_light.png")
   }
 
@@ -507,6 +508,7 @@ class WorkoutRunScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_toolbar_light.png")
   }
 
@@ -632,6 +634,7 @@ class WorkoutRunScreenScreenshotTest {
   private fun capture(mode: ThemeMode, state: RunUiState, name: String) {
     render({ state }, { mode })
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -656,6 +659,7 @@ class WorkoutRunScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -666,6 +670,7 @@ class WorkoutRunScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

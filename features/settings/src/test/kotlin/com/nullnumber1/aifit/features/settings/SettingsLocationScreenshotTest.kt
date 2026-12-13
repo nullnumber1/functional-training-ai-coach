@@ -43,6 +43,7 @@ class SettingsLocationScreenshotTest {
     compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LongEnglishLocation() } } }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_en_narrow_font_2.png")
   }
 
@@ -169,6 +170,7 @@ class SettingsLocationRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru_narrow_font_2.png")
   }
 
