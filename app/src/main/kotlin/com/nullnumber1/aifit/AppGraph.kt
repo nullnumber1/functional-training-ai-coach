@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
+import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutGenerator
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.backup.BackupService
@@ -66,6 +67,7 @@ interface AppGraph {
   val workoutReworker: WorkoutReworker
   val coachJournalUpdater: CoachJournalUpdater
   val connectionChecker: ConnectionChecker
+  val debriefRunnerFactory: DebriefRunnerFactory
   val chatClients: ChatClientProvider
   val geocoder: GeocodingClient
   val documentIo: DocumentIo

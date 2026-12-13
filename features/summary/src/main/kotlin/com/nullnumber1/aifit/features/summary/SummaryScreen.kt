@@ -56,6 +56,20 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import kotlin.math.roundToInt
 
+/** No-op callbacks keep the standalone preview and the legacy screen unchanged. */
+private val noDebriefCallbacks =
+  DebriefCallbacks(
+    onContinue = {},
+    onAnswer = {},
+    onSend = {},
+    onEnough = {},
+    onKgChanged = { _, _ -> },
+    onRetry = {},
+    onSaveWithoutDetails = {},
+    onSave = {},
+    onDictate = {},
+  )
+
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
 @Composable
 fun SummaryScreen(modifier: Modifier = Modifier) {
@@ -82,6 +96,9 @@ fun SummaryScreen(
   modifier: Modifier = Modifier,
   dictationButton: DictationButtonState = DictationButtonState.Idle,
   modelDownloadMb: Pair<Int, Int>? = null,
+  /** Null keeps the legacy summary; a non-null phase enables the voice debrief (F19). */
+  debrief: DebriefUiState? = null,
+  debriefCallbacks: DebriefCallbacks = noDebriefCallbacks,
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Column(
@@ -116,19 +133,43 @@ fun SummaryScreen(
           modelDownloadMb = modelDownloadMb,
           modifier = Modifier.entrance(if (state.blocks.isEmpty()) 1 else 2),
         )
+        if (debrief != null) {
+          DebriefSection(
+            phase = debrief,
+            callbacks = debriefCallbacks,
+            dictationButton = dictationButton,
+            modelDownloadMb = modelDownloadMb,
+          )
+        }
       }
-      Button(
-        onClick = onSave,
-        enabled = state.canSave,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
-      ) {
-        Icon(imageVector = Icons.Default.Check, contentDescription = null)
-        Spacer(Modifier.width(AppTheme.spacing.s))
-        Text(
-          text = stringResource(R.string.summary_save),
-          style = MaterialTheme.typography.titleMedium,
-        )
+      val bottomAction: (() -> Unit)? =
+        when (debrief) {
+          null -> onSave
+          DebriefUiState.Idle -> debriefCallbacks.onContinue
+          is DebriefUiState.Review -> debriefCallbacks.onSave
+          else -> null
+        }
+      if (bottomAction != null) {
+        Button(
+          onClick = bottomAction,
+          enabled = state.canSave,
+          shape = MaterialTheme.shapes.extraLarge,
+          modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
+        ) {
+          Icon(imageVector = Icons.Default.Check, contentDescription = null)
+          Spacer(Modifier.width(AppTheme.spacing.s))
+          Text(
+            text =
+              stringResource(
+                if (debrief == null || debrief is DebriefUiState.Review) {
+                  R.string.summary_save
+                } else {
+                  R.string.summary_debrief_continue
+                },
+              ),
+            style = MaterialTheme.typography.titleMedium,
+          )
+        }
       }
     }
   }

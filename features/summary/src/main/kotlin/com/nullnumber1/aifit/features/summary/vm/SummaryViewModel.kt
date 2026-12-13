@@ -3,10 +3,21 @@ package com.nullnumber1.aifit.features.summary.vm
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nullnumber1.aifit.core.ai.debrief.DebriefExchange
+import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
+import com.nullnumber1.aifit.core.ai.debrief.MAX_FOLLOW_UPS
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
+import com.nullnumber1.aifit.core.ai.usecase.DebriefExtraction
+import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
+import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.limitFreeText
@@ -20,11 +31,13 @@ import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.summary.BlockSummary
+import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.SummaryReducer
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import com.nullnumber1.aifit.features.summary.SummaryUiState
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MIN_EFFORT
+import com.nullnumber1.aifit.features.summary.buildReviewRows
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -88,6 +101,9 @@ class SummaryViewModel(
   private val appScope: CoroutineScope,
   private val dictation: Dictation,
   private val speechModels: SpeechModelManager,
+  /** Null keeps the legacy save path; a factory turns on the voice debrief (F19). */
+  private val debriefRunnerFactory: DebriefRunnerFactory? = null,
+  private val language: () -> TextLanguage = { TextLanguage.EN },
 ) : ViewModel() {
 
   private val mutableState = MutableStateFlow<SummaryVmUiState>(SummaryVmUiState.Loading)
@@ -107,6 +123,14 @@ class SummaryViewModel(
   private var modelDownloadMb: Pair<Int, Int>? = null
   private var downloadRequested = false
 
+  private var runner: DebriefRunner? = null
+  private var plan: WorkoutPlan? = null
+  private var exchange: DebriefExchange? = null
+  private var followUps = 0
+  private var debriefFacts: DebriefFacts? = null
+  private val editedKg = mutableMapOf<String, Double?>()
+  private var busy = false
+
   init {
     viewModelScope.launch { load() }
     viewModelScope.launch { dictationOwner.state.collect(::onDictationState) }
@@ -120,11 +144,15 @@ class SummaryViewModel(
     viewModelScope.launch { load() }
   }
 
-  /** Applies one user action; only [Event.Save] needs a coroutine. */
+  /** Applies one user action; the debrief and save actions need a coroutine. */
   fun onEvent(event: Event) {
-    if (event == Event.Save) {
-      viewModelScope.launch { save() }
+    if (event in COROUTINE_EVENTS) {
+      if (busy) return
+      viewModelScope.launch { handleCoroutineEvent(event) }
       return
+    }
+    if (event is Event.ReviewKgChanged) {
+      editedKg[event.key] = event.kg
     }
     val current = mutableState.value
     if (current is SummaryVmUiState.Ready) {
@@ -132,6 +160,29 @@ class SummaryViewModel(
       mutableState.value = updated
       persist(updated.summary)
     }
+  }
+
+  private suspend fun handleCoroutineEvent(event: Event) =
+    when (event) {
+      Event.Save -> save()
+      Event.Continue -> continueDebrief()
+      Event.SendAnswer -> sendAnswer()
+      Event.Enough -> enough()
+      Event.Retry -> sendDebrief()
+      Event.SaveWithoutDetails -> saveAsPending()
+      else -> Unit
+    }
+
+  companion object {
+    private val COROUTINE_EVENTS =
+      setOf<Event>(
+        Event.Save,
+        Event.Continue,
+        Event.SendAnswer,
+        Event.Enough,
+        Event.Retry,
+        Event.SaveWithoutDetails,
+      )
   }
 
   fun onDictate() {
@@ -186,6 +237,16 @@ class SummaryViewModel(
     if (savedHowItWent != null && savedHowItWent != howItWent) {
       savedStateHandle[KEY_HOW_IT_WENT] = howItWent
     }
+    val factory = debriefRunnerFactory
+    if (factory != null) {
+      plan = record.plan
+      runner =
+        factory.create(
+          plan = record.plan,
+          metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
+          language = language(),
+        )
+    }
     mutableState.value =
       SummaryVmUiState.Ready(
         summary =
@@ -197,6 +258,7 @@ class SummaryViewModel(
               },
             effort = savedStateHandle.get<Int>(KEY_EFFORT)?.takeIf { it in MIN_EFFORT..MAX_EFFORT },
             howItWent = howItWent,
+            debrief = if (runner != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
         modelDownloadMb = modelDownloadMb,
@@ -211,8 +273,165 @@ class SummaryViewModel(
   private suspend fun save() {
     val current = mutableState.value
     if (alreadyCompleted || saving) return
-    if (current !is SummaryVmUiState.Ready || !current.summary.canSave) return
-    save(current)
+    if (current !is SummaryVmUiState.Ready || !canFinish(current)) return
+    if (runner != null) saveExtracted(current) else save(current)
+  }
+
+  /** The debrief must reach the review table before extracted facts can be written. */
+  private fun canFinish(current: SummaryVmUiState.Ready): Boolean =
+    current.summary.canSave && (runner == null || current.summary.debrief is DebriefUiState.Review)
+
+  /** Starts the bounded exchange from the dictated note (F19). */
+  private suspend fun continueDebrief() {
+    val current = mutableState.value as? SummaryVmUiState.Ready ?: return
+    if (runner == null || !current.summary.canSave) return
+    exchange = DebriefExchange(current.summary.howItWent)
+    followUps = 0
+    sendDebrief()
+  }
+
+  /** Sends the whole exchange again, including every earlier question and answer (F19). */
+  private suspend fun sendDebrief() {
+    val active = runner
+    val currentExchange = exchange
+    if (active == null || currentExchange == null) return
+    busy = true
+    updateDebrief(DebriefUiState.Working)
+    val extraction =
+      try {
+        active(currentExchange)
+      } catch (cancellation: CancellationException) {
+        busy = false
+        throw cancellation
+      } catch (_: Exception) {
+        DebriefExtraction.Failed(AiFailureKind.Offline)
+      }
+    busy = false
+    when (extraction) {
+      DebriefExtraction.NotConfigured -> saveAsPending()
+      is DebriefExtraction.Failed -> updateDebrief(DebriefUiState.Failed(extraction.kind))
+      is DebriefExtraction.Extracted -> {
+        debriefFacts = extraction.facts
+        editedKg.clear()
+        val question = extraction.question?.takeIf { it.isNotBlank() && followUps < MAX_FOLLOW_UPS }
+        if (question == null) {
+          val currentPlan = plan
+          if (currentPlan != null) {
+            updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, extraction.facts)))
+          }
+        } else {
+          updateDebrief(
+            DebriefUiState.Question(question, currentExchange.turns, "", followUps),
+          )
+        }
+      }
+    }
+  }
+
+  /** Records one bounded follow-up and resends the whole exchange. */
+  private suspend fun sendAnswer() {
+    val phase = (mutableState.value as? SummaryVmUiState.Ready)?.summary?.debrief
+    if (phase !is DebriefUiState.Question || phase.answer.isBlank() || busy) return
+    val previous = exchange ?: return
+    exchange = previous.copy(turns = previous.turns + DebriefTurn(phase.text, phase.answer.trim()))
+    followUps++
+    sendDebrief()
+  }
+
+  /** Stops asking and reviews the facts collected so far, even when a question is open. */
+  private fun enough() {
+    val currentPlan = plan
+    val facts = debriefFacts
+    if (busy || currentPlan == null || facts == null) return
+    updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, facts)))
+  }
+
+  /** Writes the reviewed facts first, then completes the workout (F19). */
+  private suspend fun saveExtracted(current: SummaryVmUiState.Ready) {
+    saving = true
+    mutableState.value = current.copy(saveError = false)
+    val effort = checkNotNull(current.summary.effort) { "invariant: canSave requires an effort" }
+    val feedback =
+      Feedback(
+        effort = effort,
+        howItWent = current.summary.howItWent.ifBlank { null },
+        blockRatings = ratings(current.summary),
+      )
+    val facts = factsWithEdits()
+    val written =
+      try {
+        workouts.saveDebriefFacts(workoutId, facts)
+        workouts.complete(workoutId, feedback, clock.now())
+        true
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        false
+      }
+    if (!written) {
+      saving = false
+      updateSaveError(failed = true)
+      return
+    }
+    finish()
+  }
+
+  /** No key or an explicit choice to stop: the workout completes with its debrief pending (F19). */
+  private suspend fun saveAsPending() {
+    val current = mutableState.value
+    if (current !is SummaryVmUiState.Ready || alreadyCompleted || saving) return
+    saving = true
+    val effort = checkNotNull(current.summary.effort) { "invariant: canSave requires an effort" }
+    val feedback =
+      Feedback(
+        effort = effort,
+        howItWent = current.summary.howItWent.ifBlank { null },
+        blockRatings = ratings(current.summary),
+      )
+    val written =
+      try {
+        workouts.completePendingDebrief(workoutId, feedback, clock.now())
+        true
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        false
+      }
+    if (!written) {
+      saving = false
+      updateDebrief(DebriefUiState.Failed(AiFailureKind.Offline))
+    } else {
+      finish()
+    }
+  }
+
+  private fun factsWithEdits(): DebriefFacts {
+    val facts = debriefFacts ?: DebriefFacts()
+    if (editedKg.isEmpty()) return facts
+    return facts.copy(
+      setLogs =
+        facts.setLogs.map { log ->
+          val key = "s:${log.blockIndex}:${log.itemIndex}:${log.setIndex}"
+          editedKg[key]?.let { log.copy(kg = it) } ?: log
+        },
+    )
+  }
+
+  private suspend fun finish() {
+    appScope.launch {
+      try {
+        journal.updateIfDue()
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        // F10 ignores the journal outcome; a background failure must not escape appScope.
+      }
+    }
+    navigation.send(SummaryNavigation.Done)
+  }
+
+  private fun updateDebrief(phase: DebriefUiState) {
+    updateReady { current -> current.copy(summary = current.summary.copy(debrief = phase)) }
   }
 
   private suspend fun save(current: SummaryVmUiState.Ready) {
@@ -313,9 +532,17 @@ class SummaryViewModel(
 
   private fun appendRecognized(text: String) {
     val current = mutableState.value as? SummaryVmUiState.Ready ?: return
-    val existing = current.summary.howItWent
-    val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
-    onEvent(Event.HowItWentChanged(appended))
+    when (val phase = current.summary.debrief) {
+      is DebriefUiState.Question -> {
+        val appended = if (phase.answer.isBlank()) text else "${phase.answer.trimEnd()} $text"
+        onEvent(Event.DebriefAnswerChanged(appended))
+      }
+      else -> {
+        val existing = current.summary.howItWent
+        val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
+        onEvent(Event.HowItWentChanged(appended))
+      }
+    }
   }
 
   private fun reportFailure(reason: DictationFailure) {

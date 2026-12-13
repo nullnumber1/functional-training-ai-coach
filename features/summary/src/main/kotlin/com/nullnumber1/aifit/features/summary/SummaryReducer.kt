@@ -18,6 +18,23 @@ object SummaryReducer {
 
     data class HowItWentChanged(val howItWent: String) : Event
 
+    /** Edits the answer of the current follow-up question before it is sent. */
+    data class DebriefAnswerChanged(val answer: String) : Event
+
+    /** Edits the weight of one done set directly in the review table. */
+    data class ReviewKgChanged(val key: String, val kg: Double?) : Event
+
+    /** Events below start a coroutine and are handled by the ViewModel. */
+    data object Continue : Event
+
+    data object SendAnswer : Event
+
+    data object Enough : Event
+
+    data object Retry : Event
+
+    data object SaveWithoutDetails : Event
+
     data object Save : Event
   }
 
@@ -42,6 +59,39 @@ object SummaryReducer {
           state
         }
       is Event.HowItWentChanged -> state.copy(howItWent = event.howItWent.limitFreeText())
+      is Event.DebriefAnswerChanged -> withAnswer(state, event.answer)
+      is Event.ReviewKgChanged -> withKg(state, event.key, event.kg)
+      Event.Continue,
+      Event.SendAnswer,
+      Event.Enough,
+      Event.Retry,
+      Event.SaveWithoutDetails,
       Event.Save -> state
+    }
+
+  private fun withAnswer(state: SummaryUiState, answer: String): SummaryUiState =
+    when (val phase = state.debrief) {
+      is DebriefUiState.Question ->
+        state.copy(debrief = phase.copy(answer = answer.limitFreeText()))
+      else -> state
+    }
+
+  private fun withKg(state: SummaryUiState, key: String, kg: Double?): SummaryUiState =
+    when (val phase = state.debrief) {
+      is DebriefUiState.Review ->
+        state.copy(
+          debrief =
+            phase.copy(
+              rows =
+                phase.rows.map { row ->
+                  if (row.key == key && row.editableKg) {
+                    row.copy(actual = row.actual?.copy(kg = kg))
+                  } else {
+                    row
+                  }
+                },
+            ),
+        )
+      else -> state
     }
 }

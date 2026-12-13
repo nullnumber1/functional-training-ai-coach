@@ -11,6 +11,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -87,6 +89,90 @@ class SummaryScreenScreenshotTest {
       "summary_model_download_progress",
       modelDownloadMb = 45 to 167,
     )
+
+  @Test fun debriefQuestion() = captureDebrief(question(), "summary_debrief_question")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefQuestionRu() = captureDebrief(question(), "summary_debrief_question_ru", ru = true)
+
+  @Test fun debriefReview() = captureDebrief(review(), "summary_debrief_review")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewRu() = captureDebrief(review(), "summary_debrief_review_ru", ru = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefReviewLargeFont() = captureDebrief(review(), "summary_debrief_review_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefReviewRuLargeFont() =
+    captureDebrief(review(), "summary_debrief_review_ru_font_2", ru = true)
+
+  @Test fun debriefError() = captureDebrief(error(), "summary_debrief_error")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefErrorRu() = captureDebrief(error(), "summary_debrief_error_ru", ru = true)
+
+  private fun question() =
+    DebriefUiState.Question(
+      "How many reps did you do on the squats?",
+      listOf(DebriefTurn("How was the metcon?", "Five rounds.")),
+      "",
+      0,
+    )
+
+  private fun review() =
+    DebriefUiState.Review(
+      listOf(
+        ReviewRow(
+          "s:0:0:0",
+          "Back squat",
+          ReviewValues(kg = 60.0, reps = 8),
+          ReviewValues(kg = 62.5, reps = 6, done = true),
+          editableKg = true,
+        ),
+        ReviewRow(
+          "s:0:0:1",
+          "Back squat",
+          ReviewValues(kg = 60.0, reps = 8),
+          null,
+        ),
+      ),
+    )
+
+  private fun error() = DebriefUiState.Failed(AiFailureKind.Offline)
+
+  private fun captureDebrief(phase: DebriefUiState, name: String, ru: Boolean = false) {
+    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface {
+          SummaryScreen(
+            state =
+              SummaryUiState(
+                workoutTitle =
+                  if (ru) label(R.string.summary_preview_workout) else "Morning strength",
+                effort = 8,
+                howItWent = if (ru) label(R.string.summary_preview_note) else "Felt strong.",
+              ),
+            onEffort = {},
+            onBlockRating = { _, _ -> },
+            onHowItWent = {},
+            onDictate = {},
+            onSave = {},
+            debrief = phase,
+            debriefCallbacks = callbacks,
+          )
+        }
+      }
+    }
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
 
   private fun label(id: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id)

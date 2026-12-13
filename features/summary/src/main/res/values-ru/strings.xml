@@ -31,4 +31,32 @@
   <string name="summary_preview_block_warmup">Разминка</string>
   <string name="summary_preview_block_strength">Силовая</string>
   <string name="summary_preview_note">Самочувствие хорошее, приседания были тяжёлыми.</string>
+  <string name="summary_debrief_continue">Продолжить</string>
+  <string name="summary_debrief_answer">Ответ</string>
+  <string name="summary_debrief_send">Отправить</string>
+  <string name="summary_debrief_enough">Хватит</string>
+  <string name="summary_debrief_plan">План</string>
+  <string name="summary_debrief_actual">Факт</string>
+  <string name="summary_debrief_not_recorded">Не записано</string>
+  <string name="summary_debrief_skipped">Пропущено</string>
+  <string name="summary_debrief_kg">%1$s кг</string>
+  <string name="summary_debrief_kg_label">кг</string>
+  <string name="summary_debrief_time">%1$d с</string>
+  <string name="summary_debrief_distance">%1$s м</string>
+  <string name="summary_debrief_capped">Лимит времени</string>
+  <string name="summary_debrief_error_title">Не удалось определить результаты</string>
+  <string name="summary_debrief_error_body">Проверьте соединение и повторите попытку или сохраните тренировку без деталей.</string>
+  <string name="summary_debrief_save_without">Сохранить без деталей</string>
+  <plurals name="summary_debrief_reps">
+    <item quantity="one">%1$d повторение</item>
+    <item quantity="few">%1$d повторения</item>
+    <item quantity="many">%1$d повторений</item>
+    <item quantity="other">%1$d повторения</item>
+  </plurals>
+  <plurals name="summary_debrief_rounds">
+    <item quantity="one">%1$d раунд</item>
+    <item quantity="few">%1$d раунда</item>
+    <item quantity="many">%1$d раундов</item>
+    <item quantity="other">%1$d раунда</item>
+  </plurals>
 </resources>

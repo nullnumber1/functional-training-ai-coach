@@ -1,0 +1,393 @@
+package com.nullnumber1.aifit.features.summary.vm
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
+import com.nullnumber1.aifit.core.ai.debrief.DebriefExchange
+import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
+import com.nullnumber1.aifit.core.ai.debrief.MissingField
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
+import com.nullnumber1.aifit.core.ai.usecase.DebriefExtraction
+import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
+import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
+import com.nullnumber1.aifit.core.ai.usecase.JournalOutcome
+import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.features.summary.DebriefUiState
+import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
+import java.time.ZoneId
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+@OptIn(ExperimentalCoroutinesApi::class)
+class SummaryDebriefViewModelTest {
+  private val dispatcher = StandardTestDispatcher()
+  private val appDispatcher = StandardTestDispatcher()
+  private val appScope = CoroutineScope(appDispatcher)
+
+  @Before fun setUp() = Dispatchers.setMain(dispatcher)
+
+  @After
+  fun tearDown() {
+    appScope.cancel()
+    Dispatchers.resetMain()
+  }
+
+  private class ScriptedFactory(
+    private val answer: (DebriefExchange) -> DebriefExtraction,
+  ) : DebriefRunnerFactory {
+    val exchanges = mutableListOf<DebriefExchange>()
+
+    override fun create(
+      plan: WorkoutPlan,
+      metconDrafts: List<MetconResult>,
+      runElapsedSec: Int?,
+      language: TextLanguage,
+      exerciseNames: Map<String, String>,
+    ): DebriefRunner = DebriefRunner { exchange ->
+      exchanges += exchange
+      answer(exchange)
+    }
+  }
+
+  private class DebriefWorkouts(
+    private val record: WorkoutRecord,
+    private val log: MutableList<String>,
+  ) : WorkoutRepository by SummaryPreviewFixtures.workouts {
+    val facts = mutableListOf<DebriefFacts>()
+    val completions = mutableListOf<Pair<Feedback, Instant>>()
+    val pending = mutableListOf<Pair<Feedback, Instant>>()
+
+    override suspend fun get(id: String): WorkoutRecord? = record.takeIf { it.id == id }
+
+    override suspend fun saveDebriefFacts(id: String, facts: DebriefFacts) {
+      this.facts += facts
+      log += "facts"
+    }
+
+    override suspend fun complete(id: String, feedback: Feedback, at: Instant) {
+      log += "complete"
+      completions += feedback to at
+    }
+
+    override suspend fun completePendingDebrief(id: String, feedback: Feedback, at: Instant) {
+      log += "pending"
+      pending += feedback to at
+    }
+  }
+
+  private val record =
+    SummaryPreviewFixtures.record.copy(
+      plan =
+        WorkoutPlan(
+          "Voice session",
+          "Synthetic rationale.",
+          40,
+          listOf(
+            Block(
+              BlockKind.Strength,
+              BlockFormat.Sets,
+              TimerSpec(null, null, null, null, null, null),
+              listOf(
+                Item(
+                  "synthetic_rpe",
+                  null,
+                  1,
+                  8,
+                  null,
+                  null,
+                  null,
+                  Load(null, 8.0, null),
+                  null,
+                  null,
+                ),
+              ),
+              null,
+            ),
+          ),
+        ),
+    )
+
+  private fun facts(kg: Double? = 60.0) =
+    DebriefFacts(setLogs = listOf(SetLog(0, 0, 0, kg, 8, null, true)))
+
+  private fun viewModel(
+    workouts: DebriefWorkouts,
+    factory: DebriefRunnerFactory,
+    log: MutableList<String> = mutableListOf(),
+  ): SummaryViewModel =
+    SummaryViewModel(
+      record.id,
+      workouts,
+      CoachJournalUpdater {
+        log += "journal"
+        JournalOutcome.NotDue
+      },
+      DebriefClock(COMPLETED_AT),
+      ZoneId.of("UTC"),
+      SavedStateHandle(),
+      appScope,
+      FakeDictation(),
+      FakeSpeechModels(),
+      factory,
+    )
+
+  private fun ready(viewModel: SummaryViewModel): SummaryVmUiState.Ready =
+    viewModel.state.value as SummaryVmUiState.Ready
+
+  private fun start(viewModel: SummaryViewModel) {
+    viewModel.onEvent(Event.EffortChanged(7))
+    viewModel.onEvent(Event.HowItWentChanged("One set done at 60 kg."))
+    viewModel.onEvent(Event.Continue)
+  }
+
+  @Test
+  fun `full debrief in one turn saves facts before it completes`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(1, review.rows.size)
+      assertEquals(60.0, review.rows.single().actual?.kg)
+
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+      appDispatcher.scheduler.advanceUntilIdle()
+
+      assertEquals(listOf("facts", "complete", "journal"), log)
+      assertEquals(facts().setLogs, workouts.facts.single().setLogs)
+      assertEquals(7, workouts.completions.single().first.effort)
+      viewModel.events.test {
+        assertEquals(SummaryNavigation.Done, awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `one follow-up resends the whole exchange`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { exchange ->
+        if (exchange.turns.isEmpty()) {
+          DebriefExtraction.Extracted(
+            DebriefFacts(),
+            "How much weight?",
+            listOf(MissingField(0, 0, 0, "kg")),
+          )
+        } else {
+          DebriefExtraction.Extracted(facts(62.5), null, emptyList())
+        }
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      val question = ready(viewModel).summary.debrief as DebriefUiState.Question
+      assertEquals("How much weight?", question.text)
+
+      viewModel.onEvent(Event.DebriefAnswerChanged("62.5 kg"))
+      viewModel.onEvent(Event.SendAnswer)
+      advanceUntilIdle()
+
+      assertTrue(ready(viewModel).summary.debrief is DebriefUiState.Review)
+      assertEquals(2, factory.exchanges.size)
+      assertEquals(
+        DebriefTurn("How much weight?", "62.5 kg"),
+        factory.exchanges[1].turns.single(),
+      )
+    }
+
+  @Test
+  fun `enough after the first question reviews known fields`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory {
+        DebriefExtraction.Extracted(
+          DebriefFacts(),
+          "How much weight?",
+          listOf(MissingField(0, 0, 0, "kg")),
+        )
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.Enough)
+      advanceUntilIdle()
+
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(null, review.rows.single().actual?.kg)
+      assertEquals(1, factory.exchanges.size)
+    }
+
+  @Test
+  fun `an RPE weight edited in review is saved`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(60.0), null, emptyList()) }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", 62.5))
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(62.5, review.rows.single().actual?.kg)
+
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+      assertEquals(62.5, workouts.facts.single().setLogs.single().kg)
+    }
+
+  @Test
+  fun `a failed send offers retry and saving without details`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      var calls = 0
+      val factory = ScriptedFactory {
+        calls++
+        if (calls == 1) {
+          DebriefExtraction.Failed(AiFailureKind.Offline)
+        } else {
+          DebriefExtraction.Extracted(facts(), null, emptyList())
+        }
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      assertEquals(
+        AiFailureKind.Offline,
+        (ready(viewModel).summary.debrief as DebriefUiState.Failed).kind,
+      )
+
+      viewModel.onEvent(Event.Retry)
+      advanceUntilIdle()
+      assertTrue(ready(viewModel).summary.debrief is DebriefUiState.Review)
+      assertEquals(2, calls)
+    }
+
+  @Test
+  fun `save without details completes as a pending debrief`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Failed(AiFailureKind.Offline) }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.SaveWithoutDetails)
+      advanceUntilIdle()
+      appDispatcher.scheduler.advanceUntilIdle()
+
+      assertEquals(listOf("pending", "journal"), log)
+      assertTrue(workouts.facts.isEmpty())
+      assertEquals(1, workouts.pending.size)
+      assertEquals("One set done at 60 kg.", workouts.pending.single().first.howItWent)
+      viewModel.events.test {
+        assertEquals(SummaryNavigation.Done, awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `no key completes as pending without asking questions`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.NotConfigured }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      appDispatcher.scheduler.advanceUntilIdle()
+
+      assertEquals(listOf("pending", "journal"), log)
+      assertEquals(1, factory.exchanges.size)
+      viewModel.events.test {
+        assertEquals(SummaryNavigation.Done, awaitItem())
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `at most three follow-ups are sent`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory {
+        DebriefExtraction.Extracted(
+          facts(),
+          "How much weight?",
+          listOf(MissingField(0, 0, 0, "kg")),
+        )
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      repeat(3) {
+        viewModel.onEvent(Event.DebriefAnswerChanged("60 kg"))
+        viewModel.onEvent(Event.SendAnswer)
+        advanceUntilIdle()
+      }
+
+      assertTrue(ready(viewModel).summary.debrief is DebriefUiState.Review)
+      assertEquals(4, factory.exchanges.size)
+      assertEquals(3, factory.exchanges.last().turns.size)
+    }
+}
+
+private class DebriefClock(private val instant: Instant) : Clock {
+  override fun now(): Instant = instant
+}
+
+private val COMPLETED_AT = Instant.fromEpochMilliseconds(1_796_000_300_000L)

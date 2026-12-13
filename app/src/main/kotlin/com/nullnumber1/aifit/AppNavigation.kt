@@ -53,6 +53,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.ui.motion.LocalSharedTransitionScope
 import com.nullnumber1.aifit.core.ui.motion.ScreenNavDisplay
 import com.nullnumber1.aifit.core.ui.motion.TabTransitionMetadata
@@ -501,6 +502,17 @@ internal fun AppNavHost(
                               appScope = graph.applicationScope,
                               dictation = graph.dictation,
                               speechModels = graph.speechModels,
+                              debriefRunnerFactory = graph.debriefRunnerFactory,
+                              language = {
+                                if (
+                                  graph.settings.resolvedLocales.value.firstOrNull()?.language ==
+                                    "ru"
+                                ) {
+                                  TextLanguage.RU
+                                } else {
+                                  TextLanguage.EN
+                                }
+                              },
                             )
                           }
                         },
