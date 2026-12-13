@@ -37,10 +37,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.R as UiR
 import com.nullnumber1.aifit.core.ui.component.RollingText
 import com.nullnumber1.aifit.core.ui.label.DosePart
@@ -332,18 +334,34 @@ private fun TableDoseChip(part: DosePart, logged: Boolean) {
       Text(text, style = MaterialTheme.typography.labelLarge, modifier = padding)
     } else {
       // Each group is one FlowRow child, so a wrapping row never separates a number from its unit.
+      // Groups on one line keep a word space between them, as in the plan chip; a wrapped line
+      // starts flush with no leading space.
       FlowRow(
         modifier = padding,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+        horizontalArrangement =
+          Arrangement.spacedBy(wordSpace(MaterialTheme.typography.labelLarge)),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
         segments.forEach { segment -> RollingSegment(segment, colors.onPrimary) }
-        if (qualifier.isNotEmpty()) {
-          Text(qualifier, style = MaterialTheme.typography.labelLarge)
+        if (part.qualifier.isNotEmpty()) {
+          Text(part.qualifier, style = MaterialTheme.typography.labelLarge)
         }
       }
     }
   }
+}
+
+/**
+ * Width of one space in [style]; a lone trailing space measures zero, so it is taken between
+ * letters.
+ */
+@Composable
+private fun wordSpace(style: TextStyle): Dp {
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val spaced = measurer.measure("a a", style).size.width
+  val joined = measurer.measure("aa", style).size.width
+  return with(density) { (spaced - joined).coerceAtLeast(0).toDp() }
 }
 
 /** One unbreakable group: the rolling number and its unit, each measured to its exact width. */
