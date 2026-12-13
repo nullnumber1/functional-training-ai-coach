@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -202,12 +203,17 @@ internal fun WorkoutRunScreenContent(
   val density = LocalDensity.current
   PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
+      // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
+      // inside the scroll would scroll away and let exercise names overlap the clock and icons.
+      // Clipping the viewport keeps the phase background full-bleed while hiding scrolled content
+      // below the inset on every background colour.
       Column(
         Modifier.fillMaxSize()
-          .verticalScroll(scrollState)
           .windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
           )
+          .clipToBounds()
+          .verticalScroll(scrollState)
           .padding(horizontal = AppTheme.spacing.l)
           .padding(top = AppTheme.spacing.m)
           .padding(bottom = toolbarSpace + AppTheme.spacing.l),
