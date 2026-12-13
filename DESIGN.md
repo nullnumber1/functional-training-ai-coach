@@ -90,7 +90,7 @@ The entire screen background is recolored (`animateColorAsState`); hardcoding gr
 | events in time | timeline with `ShapedIcon` nodes |
 | row groups, settings | segmented shapes, island sections, `LargeFlexibleTopAppBar` |
 | secondary choice | `ModalBottomSheet`, not a dialog |
-| set log | dense table with separators, no cards |
+| set log | dense table of segmented row groups per exercise, no outer card |
 
 Edge-to-edge, predictive back, Navigation3 shared-element transitions.
 

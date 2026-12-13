@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -16,12 +18,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -45,6 +49,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.R as UiR
 import com.nullnumber1.aifit.core.ui.component.RollingText
+import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.DoseSegment
 import com.nullnumber1.aifit.core.ui.label.formatNumber
@@ -97,32 +102,47 @@ fun SetLogTable(
         Icon(
           Icons.Default.Check,
           contentDescription = stringResource(R.string.log_column_done),
-          tint = MaterialTheme.colorScheme.onSurface,
+          tint = LocalContentColor.current,
         )
       }
     }
     HorizontalDivider()
-    rows.forEachIndexed { index, row ->
-      if (index == 0 || row.itemIndex != rows[index - 1].itemIndex) {
-        Text(
-          row.exerciseName,
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.onSurface,
-          modifier =
-            Modifier.padding(
-              horizontal = AppTheme.spacing.m,
-              vertical = AppTheme.spacing.xs,
-            ),
-        )
+    groupRows(rows).forEachIndexed { groupIndex, group ->
+      if (groupIndex > 0) Spacer(Modifier.height(AppTheme.spacing.m))
+      Text(
+        group.rows.first().exerciseName,
+        style = MaterialTheme.typography.titleSmall,
+        color = LocalContentColor.current,
+        modifier =
+          Modifier.padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
+      )
+      // Rows of one exercise are one segmented island: only the outer corners are large.
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
+        group.rows.forEachIndexed { indexInGroup, row ->
+          val index = group.startIndex + indexInGroup
+          if (row.isRun) {
+            RunTableRow(row, index, indexInGroup, group.rows.size, onTap, onLongPress)
+          } else {
+            SetTableRow(row, index, indexInGroup, group.rows.size, onTap, onLongPress)
+          }
+        }
       }
-      if (row.isRun) {
-        RunTableRow(row, index, onTap, onLongPress)
-      } else {
-        SetTableRow(row, index, onTap, onLongPress)
-      }
-      HorizontalDivider()
     }
   }
+}
+
+/** Consecutive rows of one exercise, counted as a segmented group (including run rows). */
+private data class SetRowGroup(val startIndex: Int, val rows: List<SetRowUi>)
+
+private fun groupRows(rows: List<SetRowUi>): List<SetRowGroup> = buildList {
+  var start = 0
+  rows.forEachIndexed { index, row ->
+    if (index > 0 && row.itemIndex != rows[index - 1].itemIndex) {
+      add(SetRowGroup(start, rows.subList(start, index)))
+      start = index
+    }
+  }
+  if (rows.isNotEmpty()) add(SetRowGroup(start, rows.subList(start, rows.size)))
 }
 
 @Composable
@@ -130,7 +150,7 @@ private fun RowScope.TableHeading(text: String, weight: Float, tag: String) {
   Text(
     text,
     style = MaterialTheme.typography.labelMedium,
-    color = MaterialTheme.colorScheme.onSurface,
+    color = LocalContentColor.current,
     modifier = Modifier.weight(weight).testTag(tag),
   )
 }
@@ -139,6 +159,8 @@ private fun RowScope.TableHeading(text: String, weight: Float, tag: String) {
 private fun SetTableRow(
   row: SetRowUi,
   index: Int,
+  groupIndex: Int,
+  groupCount: Int,
   onTap: (SetRowUi) -> Unit,
   onLongPress: (SetRowUi) -> Unit,
 ) {
@@ -159,6 +181,7 @@ private fun SetTableRow(
   Row(
     modifier =
       Modifier.fillMaxWidth()
+        .clip(segmentedShape(groupIndex, groupCount))
         .background(background)
         .heightIn(min = AppTheme.sizes.touchTarget)
         .then(interaction)
@@ -192,6 +215,8 @@ private fun SetTableRow(
 private fun RunTableRow(
   row: SetRowUi,
   index: Int,
+  groupIndex: Int,
+  groupCount: Int,
   onTap: (SetRowUi) -> Unit,
   onLongPress: (SetRowUi) -> Unit,
 ) {
@@ -201,6 +226,7 @@ private fun RunTableRow(
   Row(
     modifier =
       Modifier.fillMaxWidth()
+        .clip(segmentedShape(groupIndex, groupCount))
         .background(background)
         .heightIn(min = AppTheme.sizes.touchTarget)
         .testTag(RUN_LOG_ROW_TAG)

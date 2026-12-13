@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.workout.run.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,17 +18,18 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 
 /** The one mapping from a run phase to colour roles (DESIGN.md, "Timer phase colors"). */
-@Composable
-internal fun phaseColors(phase: RunPhase): PhaseColors {
-  val scheme = MaterialTheme.colorScheme
-  return when (phase) {
+internal fun phaseColors(scheme: ColorScheme, phase: RunPhase): PhaseColors =
+  when (phase) {
     RunPhase.Work -> PhaseColors(scheme.primaryContainer, scheme.onPrimaryContainer)
     RunPhase.Rest -> PhaseColors(scheme.tertiaryContainer, scheme.onTertiaryContainer)
     RunPhase.Countdown -> PhaseColors(scheme.surfaceContainerHighest, scheme.onSurface)
     RunPhase.Ready,
     RunPhase.Finished -> PhaseColors(scheme.surface, scheme.onSurface)
   }
-}
+
+@Composable
+internal fun phaseColors(phase: RunPhase): PhaseColors =
+  phaseColors(MaterialTheme.colorScheme, phase)
 
 /**
  * Recolours the whole screen when the timer phase changes. Content reads its text colour from
