@@ -77,4 +77,12 @@ interface WorkoutDaoBase {
 interface WorkoutDao : WorkoutDaoBase {
   /** `delete`: one workout; children go with it by ON DELETE CASCADE (#403). */
   @Query("DELETE FROM workout WHERE id = :id") suspend fun delete(id: String)
+
+  /** `pendingDebrief`: completed workouts whose facts are still waiting for extraction (F19). */
+  @Transaction
+  @Query(
+    "SELECT * FROM workout WHERE status = 'completed' AND debrief_pending = 1 " +
+      "ORDER BY completed_at DESC",
+  )
+  suspend fun pendingDebrief(): List<WorkoutWithDetails>
 }
