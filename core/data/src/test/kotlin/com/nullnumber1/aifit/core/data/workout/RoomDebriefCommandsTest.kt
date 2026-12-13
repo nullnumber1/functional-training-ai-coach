@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
@@ -114,6 +115,36 @@ class RoomDebriefCommandsTest {
       record.setLogs,
     )
     assertEquals(listOf(blockFact.copy(source = FactSource.Debrief)), record.metconResults)
+  }
+
+  @Test
+  fun `debrief kg survives on RPE and percent of one rep max sets`() = runTest {
+    // A prescribed load is not a kg value, but the debrief still reports the weight actually used.
+    val rpe = Item("synthetic_rpe", null, 1, 8, null, null, null, Load(null, 8.0, null), null, null)
+    val percent =
+      Item("synthetic_pct", null, 1, 6, null, null, null, Load(null, null, 70.0), null, null)
+    val base = plan("mixed load")
+    val mixed =
+      base.copy(blocks = listOf(base.blocks[0].copy(items = listOf(rpe, percent)), base.blocks[1]))
+    val id = repo.createGenerated(mixed, null, 1, at(0))
+    repo.start(id)
+
+    repo.saveDebriefFacts(
+      id,
+      DebriefFacts(
+        setLogs =
+          listOf(
+            SetLog(0, 0, 0, 52.5, 8, null, true),
+            SetLog(0, 1, 0, 37.5, 6, null, true),
+          ),
+      ),
+    )
+
+    val logs = checkNotNull(repo.get(id)).setLogs
+    assertEquals(2, logs.size)
+    assertEquals(52.5, logs[0].kg)
+    assertEquals(37.5, logs[1].kg)
+    assertEquals(listOf(FactSource.Debrief, FactSource.Debrief), logs.map { it.source })
   }
 
   @Test

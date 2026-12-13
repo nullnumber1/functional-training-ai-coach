@@ -32,7 +32,8 @@ interface WorkoutQueries {
   suspend fun completedCount(): Int
 
   /** Completed workouts whose debrief facts are still waiting for extraction (F19). */
-  suspend fun pendingDebrief(): List<WorkoutRecord> = emptyList()
+  suspend fun pendingDebrief(): List<WorkoutRecord> =
+    throw UnsupportedOperationException("Pending debriefs need a workout store")
 
   /** All workouts, oldest first (export, F15). */
   suspend fun all(): List<WorkoutRecord>
