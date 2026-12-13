@@ -61,7 +61,8 @@
   "images": [
    "catalog/free_exercise_db/Adductor_Groin.jpg"
   ],
-  "level": "intermediate"
+  "level": "intermediate",
+  "partner": "required"
  },
  {
   "id": "Advanced_Kettlebell_Windmill",
@@ -1193,7 +1194,8 @@
   "images": [
    "catalog/free_exercise_db/Behind_Head_Chest_Stretch.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Bench_Dips",
@@ -7447,7 +7449,8 @@
   "images": [
    "catalog/free_exercise_db/Lying_Bent_Leg_Groin.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Lying_Cable_Curl",
@@ -7560,7 +7563,8 @@
   "images": [
    "catalog/free_exercise_db/Lying_Crossover.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Lying_Dumbbell_Tricep_Extension",
@@ -7603,7 +7607,8 @@
   "images": [
    "catalog/free_exercise_db/Lying_Glute.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Lying_Hamstring",
@@ -7623,7 +7628,8 @@
   "images": [
    "catalog/free_exercise_db/Lying_Hamstring.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Lying_High_Bench_Barbell_Curl",
@@ -7689,7 +7695,8 @@
   "images": [
    "catalog/free_exercise_db/Lying_Prone_Quadriceps.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Lying_Rear_Delt_Raise",
@@ -7778,7 +7785,8 @@
   "images": [
    "catalog/free_exercise_db/Medicine_Ball_Full_Twist.jpg"
   ],
-  "level": "beginner"
+  "level": "beginner",
+  "partner": "required"
  },
  {
   "id": "Medicine_Ball_Scoop_Throw",
@@ -8702,7 +8710,8 @@
   "images": [
    "catalog/free_exercise_db/One_Arm_Floor_Press.jpg"
   ],
-  "level": "intermediate"
+  "level": "intermediate",
+  "partner": "required"
  },
  {
   "id": "One_Arm_Lat_Pulldown",
@@ -8917,7 +8926,8 @@
   "images": [
    "catalog/free_exercise_db/Overhead_Lat.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Overhead_Slam",
@@ -9000,7 +9010,8 @@
   "images": [
    "catalog/free_exercise_db/Overhead_Triceps.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Pallof_Press",
@@ -9595,7 +9606,8 @@
   "images": [
    "catalog/free_exercise_db/Prone_Manual_Hamstring.jpg"
   ],
-  "level": "beginner"
+  "level": "beginner",
+  "partner": "required"
  },
  {
   "id": "Pull_Through",
@@ -9905,7 +9917,8 @@
   "images": [
    "catalog/free_exercise_db/Return_Push_from_Stance.jpg"
   ],
-  "level": "beginner"
+  "level": "beginner",
+  "partner": "required"
  },
  {
   "id": "Reverse_Band_Bench_Press",
@@ -10714,7 +10727,8 @@
   "images": [
    "catalog/free_exercise_db/Seated_Biceps.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Seated_Cable_Rows",
@@ -10982,7 +10996,8 @@
   "images": [
    "catalog/free_exercise_db/Seated_Front_Deltoid.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Seated_Glute",
@@ -11002,7 +11017,8 @@
   "images": [
    "catalog/free_exercise_db/Seated_Glute.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Seated_Good_Mornings",
@@ -11044,7 +11060,8 @@
   "images": [
    "catalog/free_exercise_db/Seated_Hamstring.jpg"
   ],
-  "level": "expert"
+  "level": "expert",
+  "partner": "required"
  },
  {
   "id": "Seated_Hamstring_and_Calf_Stretch",
@@ -13163,7 +13180,8 @@
   "images": [
    "catalog/free_exercise_db/Standing_Towel_Triceps_Extension.jpg"
   ],
-  "level": "beginner"
+  "level": "beginner",
+  "partner": "required"
  },
  {
   "id": "Standing_Two-Arm_Overhead_Throw",

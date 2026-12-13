@@ -12,7 +12,8 @@ project's inventory (`Equipment` in `:core:model`) can perform, assigns each a
 - `tools/catalog/free_exercise_db_report.txt`: every source exercise that was left out and why.
 
 The source difficulty is copied as `level` when it is `beginner`, `intermediate` or `expert`;
-unknown and missing values leave the key out so old backups still decode.
+unknown and missing values leave the key out so old backups still decode. Exercises from a reviewed
+id list get `partner: required` when their instructions cannot be done alone; all others omit it.
 
 Attribution and the Unlicense text live in `catalog/free_exercise_db_LICENSE.txt` next to the asset.
 
@@ -129,6 +130,31 @@ OVERRIDES: dict[str, dict] = {
     # The bar hangs from the rack on straps, not from a pull-up bar.
     "Hanging_Bar_Good_Morning": {"equipment": ["barbell"]},
 }
+
+# Exercises whose source instructions cannot be done alone: the instructions require a partner to
+# hold, brace or pass. Reviewed by id on purpose — entries that merely offer a partner as one option
+# among others (a wall, a band, an anchor or self-bracing) are deliberately not listed here. The
+# generation pipeline drops these from AI requests because workouts are solo by default.
+PARTNER_REQUIRED = frozenset({
+    "Adductor_Groin",
+    "Behind_Head_Chest_Stretch",
+    "Lying_Bent_Leg_Groin",
+    "Lying_Crossover",
+    "Lying_Glute",
+    "Lying_Hamstring",
+    "Lying_Prone_Quadriceps",
+    "Medicine_Ball_Full_Twist",
+    "One_Arm_Floor_Press",
+    "Overhead_Lat",
+    "Overhead_Triceps",
+    "Prone_Manual_Hamstring",
+    "Return_Push_from_Stance",
+    "Seated_Biceps",
+    "Seated_Front_Deltoid",
+    "Seated_Glute",
+    "Seated_Hamstring",
+    "Standing_Towel_Triceps_Extension",
+})
 
 # Ordered: the first matching rule wins. Each rule is (pattern, name regex, categories or None).
 PATTERN_RULES = [
@@ -316,6 +342,8 @@ def convert(exercise: dict) -> dict | Rejection:
     level = exercise.get("level")
     if level in LEVELS:
         result["level"] = level
+    if ex_id in PARTNER_REQUIRED:
+        result["partner"] = "required"
     return result
 
 

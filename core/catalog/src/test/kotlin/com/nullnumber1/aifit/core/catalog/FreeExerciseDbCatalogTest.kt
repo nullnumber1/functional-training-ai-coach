@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -48,6 +49,35 @@ class FreeExerciseDbCatalogTest {
       assertNotNull(exercise.level, "No level for ${exercise.id.value}")
     }
     assertEquals(ExerciseLevel.Beginner, byId.getValue("3_4_Sit-Up").level)
+  }
+
+  @Test
+  fun `partner exercises decode the field and optional partner exercises stay solo`() {
+    val expected =
+      setOf(
+        "Adductor_Groin",
+        "Behind_Head_Chest_Stretch",
+        "Lying_Bent_Leg_Groin",
+        "Lying_Crossover",
+        "Lying_Glute",
+        "Lying_Hamstring",
+        "Lying_Prone_Quadriceps",
+        "Medicine_Ball_Full_Twist",
+        "One_Arm_Floor_Press",
+        "Overhead_Lat",
+        "Overhead_Triceps",
+        "Prone_Manual_Hamstring",
+        "Return_Push_from_Stance",
+        "Seated_Biceps",
+        "Seated_Front_Deltoid",
+        "Seated_Glute",
+        "Seated_Hamstring",
+        "Standing_Towel_Triceps_Extension",
+      )
+    assertEquals(expected, exercises.filter { it.requiresPartner }.map { it.id.value }.toSet())
+    // A wall is an alternative here, so the movement can still be done alone.
+    assertFalse(byId.getValue("Backward_Medicine_Ball_Throw").requiresPartner)
+    assertFalse(byId.getValue("Barbell_Squat").requiresPartner)
   }
 
   @Test
