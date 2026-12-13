@@ -15,6 +15,8 @@ data class SetLog(
   val done: Boolean,
   /** Actual distance in meters, entered for a run item (F18); null for strength sets. */
   @SerialName("distance_m") val distanceM: Double? = null,
+  /** Origin of the fact: a run is a set log with a distance or a time (F7, F19). */
+  val source: FactSource = FactSource.Manual,
 ) {
   init {
     require(blockIndex >= 0 && itemIndex >= 0 && setIndex >= 0) {
@@ -31,6 +33,8 @@ data class MetconResult(
   @SerialName("extra_reps") val extraReps: Int?,
   @SerialName("time_sec") val timeSec: Int?,
   @SerialName("capped_out") val cappedOut: Boolean,
+  /** Origin of the fact: a timer draft or an extracted debrief result (F7, F19). */
+  val source: FactSource = FactSource.Manual,
 ) {
   init {
     require(blockIndex >= 0) { "MetconResult.blockIndex must be non-negative, got $blockIndex" }

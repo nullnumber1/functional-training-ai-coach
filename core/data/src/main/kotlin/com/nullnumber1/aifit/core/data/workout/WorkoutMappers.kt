@@ -48,6 +48,7 @@ internal fun WorkoutWithDetails.toRecord(): WorkoutRecord =
             log.timeSec,
             log.done,
             log.distanceM,
+            log.source,
           )
         },
     metconResults =
@@ -60,6 +61,7 @@ internal fun WorkoutWithDetails.toRecord(): WorkoutRecord =
             result.extraReps,
             result.timeSec,
             result.cappedOut,
+            result.source,
           )
         },
     feedback = feedback?.let { Feedback(it.effort, it.howItWent, it.blockRatings) },
@@ -67,6 +69,7 @@ internal fun WorkoutWithDetails.toRecord(): WorkoutRecord =
     completedBlocks = workout.completedBlocks,
     startedAt = workout.startedAt,
     placeId = workout.placeId,
+    debriefPending = workout.debriefPending,
   )
 
 internal fun WorkoutRecord.toWorkoutEntity(): WorkoutEntity =
@@ -81,6 +84,7 @@ internal fun WorkoutRecord.toWorkoutEntity(): WorkoutEntity =
     completedBlocks = completedBlocks,
     startedAt = startedAt,
     placeId = placeId,
+    debriefPending = debriefPending,
   )
 
 internal fun Edit.toEntity(workoutId: String): WorkoutEditEntity =
@@ -104,6 +108,7 @@ internal fun SetLog.toEntity(workoutId: String): SetLogEntity =
     timeSec = timeSec,
     done = done,
     distanceM = distanceM,
+    source = source,
   )
 
 internal fun MetconResult.toEntity(workoutId: String): MetconResultEntity =
@@ -114,6 +119,7 @@ internal fun MetconResult.toEntity(workoutId: String): MetconResultEntity =
     extraReps = extraReps,
     timeSec = timeSec,
     cappedOut = cappedOut,
+    source = source,
   )
 
 internal fun Feedback.toEntity(workoutId: String): FeedbackEntity =

@@ -185,6 +185,16 @@ class WorkoutValidatorTest {
   }
 
   @Test
+  fun `a plan naming Lying_Hamstring is rejected when partner exercises are not in the catalog`() {
+    val problems =
+      problems(block(BlockFormat.Amrap, amrap10.timer, listOf(item(id = "Lying_Hamstring"))))
+    assertTrue(
+      problems.any { "unknown exerciseId 'Lying_Hamstring'" in it },
+      "$problems",
+    )
+  }
+
+  @Test
   fun `catalog problems accept the exercise when any option is available`() {
     val withKettlebell = WorkoutValidator(catalog, setOf(Equipment.Kettlebell))
     assertEquals(

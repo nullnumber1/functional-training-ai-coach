@@ -1,7 +1,13 @@
 package com.nullnumber1.aifit.core.model
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /** Movement pattern used to balance whole-body sessions. */
 @Serializable
@@ -79,6 +85,21 @@ value class ExerciseId(val value: String) {
   }
 }
 
+/**
+ * The generated catalog writes `partner: "required"` for exercises that cannot be done alone. The
+ * field is absent everywhere else, including custom movements, which decodes as false.
+ */
+object PartnerRequirementSerializer : KSerializer<Boolean> {
+  override val descriptor: SerialDescriptor =
+    PrimitiveSerialDescriptor("PartnerRequirement", PrimitiveKind.STRING)
+
+  override fun deserialize(decoder: Decoder): Boolean = decoder.decodeString() == "required"
+
+  override fun serialize(encoder: Encoder, value: Boolean) {
+    encoder.encodeString(if (value) "required" else "optional")
+  }
+}
+
 @Serializable
 data class Exercise(
   val id: ExerciseId,
@@ -97,4 +118,10 @@ data class Exercise(
   val images: List<String> = emptyList(),
   /** Difficulty from the source; null for handwritten, custom and legacy entries. */
   val level: ExerciseLevel? = null,
+  /**
+   * True when the source instructions need a partner; such exercises are not planned by default.
+   */
+  @Serializable(with = PartnerRequirementSerializer::class)
+  @SerialName("partner")
+  val requiresPartner: Boolean = false,
 )

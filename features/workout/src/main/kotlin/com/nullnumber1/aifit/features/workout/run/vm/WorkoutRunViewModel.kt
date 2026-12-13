@@ -17,7 +17,6 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
-import com.nullnumber1.aifit.core.model.history.runSessionLog
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.timer.FinishReason
@@ -555,15 +554,8 @@ class WorkoutRunViewModel(
               navigation.send(RunEvent.OpenSummary(workoutId))
               return@launch
             }
-        // A run session cannot be completed without its manual distance and time: a dismissed
-        // entry sheet must come back when the owner tries to finish again (F18).
-        if (record.isRunSession() && record.runSessionLog() == null) {
-          val elapsed =
-            RunMapping.relevant(timer.status.value, workoutId, block)?.state?.totalElapsed
-              ?: Duration.ZERO
-          offerRunLog(block, elapsedWorkSeconds(elapsed))
-          return@launch
-        }
+        // A run session advances without a hand-entered log (F8, F18): its distance and time come
+        // from the debrief, so no result sheet blocks the way to the summary.
         if (!write { workouts.markBlockCompleted(workoutId, block) }) return@launch
         timer.stop()
         mutableSheet.value = null

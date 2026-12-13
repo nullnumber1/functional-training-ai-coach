@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s tools/catalog
 """
 
+import json
 import unittest
 
 import free_exercise_db as gen
@@ -158,6 +159,52 @@ class ConvertTest(unittest.TestCase):
         squat = exercise("Barbell Squat", equipment="barbell", muscles=["quadriceps"])
         with self.assertRaises(SystemExit):
             gen.select([squat, squat])
+
+
+class PartnerRequiredTest(unittest.TestCase):
+    EXPECTED_IDS = {
+        "Adductor_Groin",
+        "Behind_Head_Chest_Stretch",
+        "Lying_Bent_Leg_Groin",
+        "Lying_Crossover",
+        "Lying_Glute",
+        "Lying_Hamstring",
+        "Lying_Prone_Quadriceps",
+        "Medicine_Ball_Full_Twist",
+        "One_Arm_Floor_Press",
+        "Overhead_Lat",
+        "Overhead_Triceps",
+        "Prone_Manual_Hamstring",
+        "Return_Push_from_Stance",
+        "Seated_Biceps",
+        "Seated_Front_Deltoid",
+        "Seated_Glute",
+        "Seated_Hamstring",
+        "Standing_Towel_Triceps_Extension",
+    }
+
+    def test_the_list_is_exactly_the_reviewed_ids(self):
+        self.assertEqual(self.EXPECTED_IDS, set(gen.PARTNER_REQUIRED))
+        self.assertEqual(len(self.EXPECTED_IDS), len(gen.PARTNER_REQUIRED))
+
+    def test_every_listed_id_exists_in_the_generated_asset_and_carries_the_field(self):
+        asset = json.loads((gen.ASSETS / gen.CATALOG_ASSET).read_text(encoding="utf-8"))
+        by_id = {entry["id"]: entry for entry in asset}
+        for ex_id in gen.PARTNER_REQUIRED:
+            self.assertIn(ex_id, by_id, ex_id)
+            self.assertEqual("required", by_id[ex_id].get("partner"), ex_id)
+        tagged = {entry["id"] for entry in asset if entry.get("partner") == "required"}
+        self.assertEqual(set(gen.PARTNER_REQUIRED), tagged)
+
+    def test_convert_tags_only_a_listed_id(self):
+        tagged = gen.convert(dict(exercise("Lying Hamstring"), id="Lying_Hamstring"))
+        self.assertEqual("required", tagged["partner"])
+        self.assertNotIn("partner", gen.convert(exercise("Barbell Squat")))
+
+    def test_an_optional_partner_is_untagged(self):
+        # The instructions offer a partner or a wall; the movement can be done alone.
+        source = dict(exercise("Backward Medicine Ball Throw"), id="Backward_Medicine_Ball_Throw")
+        self.assertNotIn("partner", gen.convert(source))
 
 
 if __name__ == "__main__":

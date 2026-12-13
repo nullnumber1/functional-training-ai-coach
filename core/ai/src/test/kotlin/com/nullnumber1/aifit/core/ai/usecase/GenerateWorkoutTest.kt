@@ -65,6 +65,7 @@ import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -530,6 +531,53 @@ class GenerateWorkoutTest {
     assertTrue("shoulders" in user)
     assertTrue("synthetic journal" in user)
     assertTrue("2026-12-06" in user)
+  }
+
+  @Test
+  fun `partner exercises stay out of the catalog text and the validator`() = runTest {
+    val setup =
+      assembleAiRequest(
+        FakeSettings(ai, KEY),
+        FakeProfile(profile),
+        FakePlaces(listOf(placeWith(inventory))),
+        FakeEquipmentPool(),
+        FakeCatalog(
+          listOf(exercise("squat"), exercise("Lying_Hamstring").copy(requiresPartner = true)),
+        ),
+        FakeWorkouts(emptyList(), mutableListOf()),
+        FakeJournal(null),
+        FakeWeather(),
+        fixedClock,
+        zone,
+        checkin,
+      )
+    assertNotNull(setup)
+    val prompt = setup.context.render()
+    assertFalse("Lying_Hamstring" in prompt)
+    assertTrue("squat" in prompt)
+    assertTrue(
+      setup.validator.validate(plan(exerciseId = "Lying_Hamstring"), null).any {
+        "Lying_Hamstring" in it
+      },
+    )
+    assertEquals(emptyList(), setup.validator.validate(plan(), null))
+  }
+
+  @Test
+  fun `a plan naming a partner exercise is repaired like any unavailable one`() = runTest {
+    val env =
+      Env(
+        exercises =
+          listOf(exercise("squat"), exercise("Lying_Hamstring").copy(requiresPartner = true)),
+        answers = listOf(success(planJson(exerciseId = "Lying_Hamstring")), success()),
+      )
+
+    val outcome = env.generator.generate(checkin)
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    assertEquals(2, env.client.calls.size)
+    assertEquals("squat", env.saved.single().plan.blocks.single().items.single().exerciseId)
+    assertFalse("Lying_Hamstring" in env.userMessage())
   }
 
   @Test

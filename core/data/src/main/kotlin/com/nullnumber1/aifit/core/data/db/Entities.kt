@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.time.Instant
 
@@ -36,6 +37,7 @@ data class WorkoutEntity(
   @ColumnInfo(name = "completed_blocks_json") val completedBlocks: Set<Int>,
   @ColumnInfo(name = "started_at") val startedAt: Instant? = null,
   @ColumnInfo(name = "place_id") val placeId: String? = null,
+  @ColumnInfo(name = "debrief_pending") val debriefPending: Boolean = false,
 )
 
 @Entity(
@@ -84,6 +86,8 @@ data class SetLogEntity(
   @ColumnInfo(name = "time_sec") val timeSec: Int?,
   val done: Boolean,
   @ColumnInfo(name = "distance_m") val distanceM: Double? = null,
+  /** Who wrote the fact: a run is a set log with a distance or a time (v4, F19). */
+  val source: FactSource = FactSource.Manual,
 )
 
 @Entity(
@@ -106,6 +110,8 @@ data class MetconResultEntity(
   @ColumnInfo(name = "extra_reps") val extraReps: Int?,
   @ColumnInfo(name = "time_sec") val timeSec: Int?,
   @ColumnInfo(name = "capped_out") val cappedOut: Boolean,
+  /** Who wrote the result: an automatic timer draft or a debrief result (v4, F19). */
+  val source: FactSource = FactSource.Manual,
 )
 
 @Entity(
