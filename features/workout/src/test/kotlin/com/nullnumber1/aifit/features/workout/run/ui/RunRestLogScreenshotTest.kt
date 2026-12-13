@@ -1,7 +1,14 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
@@ -11,6 +18,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.log.SetLogTable
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,12 +42,17 @@ class RunRestLogScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log large font light`() =
-    capture(ThemeMode.Light, englishRows(), "run_rest_log_en_large_font_light")
+    capture(
+      ThemeMode.Light,
+      englishRows(),
+      "run_rest_log_en_large_font_light",
+      scrollToTable = true,
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log large font dark`() =
-    capture(ThemeMode.Dark, englishRows(), "run_rest_log_en_large_font_dark")
+    capture(ThemeMode.Dark, englishRows(), "run_rest_log_en_large_font_dark", scrollToTable = true)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -54,18 +67,31 @@ class RunRestLogScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log russian large font light`() =
-    capture(ThemeMode.Light, russianRows(), "run_rest_log_ru_large_font_light", russianState())
+    capture(
+      ThemeMode.Light,
+      russianRows(),
+      "run_rest_log_ru_large_font_light",
+      russianState(),
+      scrollToTable = true,
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log russian large font dark`() =
-    capture(ThemeMode.Dark, russianRows(), "run_rest_log_ru_large_font_dark", russianState())
+    capture(
+      ThemeMode.Dark,
+      russianRows(),
+      "run_rest_log_ru_large_font_dark",
+      russianState(),
+      scrollToTable = true,
+    )
 
   private fun capture(
     mode: ThemeMode,
     rows: List<SetRowUi>,
     name: String,
     state: RunUiState = sampleRestState(),
+    scrollToTable: Boolean = false,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
@@ -83,6 +109,24 @@ class RunRestLogScreenshotTest {
       }
     }
     compose.waitForIdle()
+    if (scrollToTable) {
+      // At double font scale the table starts below the fold; scroll it into view so the golden
+      // actually guards the headings and the segmented groups.
+      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+      compose.waitForIdle()
+      compose.onNodeWithTag("set_log_head_0").assertIsDisplayed()
+      val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+      val rowBounds =
+        compose
+          .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionItemInfo))
+          .fetchSemanticsNodes()
+          .map { it.boundsInRoot }
+      assertTrue(rowBounds.size == rows.size, "not all log rows were measured")
+      assertTrue(
+        rowBounds.all { it.top >= root.top && it.bottom <= root.bottom },
+        "log table is not fully in frame: $rowBounds",
+      )
+    }
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
