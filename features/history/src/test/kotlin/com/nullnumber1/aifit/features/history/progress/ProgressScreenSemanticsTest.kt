@@ -25,6 +25,7 @@ import com.nullnumber1.aifit.core.ui.component.chart.barHeights
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -347,7 +348,7 @@ class ProgressScreenSemanticsTest {
     val distance = "5 km"
     // The title keeps the number and the unit on one line; the chart description uses a plain
     // space.
-    val titleDistance = titleDistanceLabel(5f, "km")
+    val titleDistance = titleDistanceLabel(5f, "km", Locale.ENGLISH)
     compose
       .onNodeWithText(label(R.string.progress_repeated_run_title, place, titleDistance))
       .assertExists()

@@ -59,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -424,7 +425,12 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         }
         add(DosePart(sets.toString(), pluralStringResource(CoreR.plurals.dose_unit_sets, sets)))
         if (tonnage != null) {
-          add(DosePart(formatNumber(tonnage), stringResource(CoreR.string.dose_unit_kg)))
+          add(
+            DosePart(
+              formatNumber(tonnage, LocalConfiguration.current.locales[0]),
+              stringResource(CoreR.string.dose_unit_kg),
+            ),
+          )
         }
       },
       containerColor = MaterialTheme.colorScheme.surfaceBright,

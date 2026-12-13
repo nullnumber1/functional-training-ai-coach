@@ -35,6 +35,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -226,6 +227,28 @@ class LogScreenshotTest {
     compose
       .onNodeWithContentDescription("4 мин 14 с на км", useUnmergedTree = true)
       .assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `configuration locale formats log numbers when the process default is English`() {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.US)
+    try {
+      compose.setContent {
+        AppTheme { Surface { SetLogTable(russianRows(), onTap = {}, onLongPress = {}) } }
+      }
+      compose.waitForIdle()
+      compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
+      compose
+        .onAllNodesWithText("62.5", substring = true, useUnmergedTree = true)
+        .assertCountEquals(0)
+      compose
+        .onAllNodesWithText("62,5", substring = true, useUnmergedTree = true)
+        .assertCountEquals(1)
+    } finally {
+      Locale.setDefault(previous)
+    }
   }
 
   @Test fun editContentLight() = capture("log_set_edit_light", ThemeMode.Light) { EditContent() }

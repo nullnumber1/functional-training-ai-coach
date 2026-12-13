@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.workout.log
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.formatRunClock
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import java.util.Locale
 import kotlin.math.floor
 
 private const val SECONDS_PER_MINUTE = 60
@@ -76,8 +77,12 @@ data class RunLogState(
         timeInput = formatRunClock(elapsedSec),
       )
 
+    // Raw input is edited, not a displayed chip: both decimal separators parse back to one value.
     private fun displayedDistance(distanceM: Double, unit: RunDistanceUnit): String =
-      formatNumber(if (unit == RunDistanceUnit.Meters) distanceM else distanceM / METERS_PER_KM)
+      formatNumber(
+        if (unit == RunDistanceUnit.Meters) distanceM else distanceM / METERS_PER_KM,
+        Locale.getDefault(),
+      )
 
     private fun parseDistance(text: String, unit: RunDistanceUnit): Double? =
       text.trim().replace(',', '.').toDoubleOrNull()?.let {
@@ -135,6 +140,7 @@ object RunLogReducer {
     else
       formatNumber(
         if (unit == RunDistanceUnit.Meters) distanceM else distanceM / RunLogState.METERS_PER_KM,
+        Locale.getDefault(),
       )
 }
 

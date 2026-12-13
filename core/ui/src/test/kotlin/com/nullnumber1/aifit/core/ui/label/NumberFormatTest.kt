@@ -8,16 +8,23 @@ class NumberFormatTest {
 
   private val russian = Locale.forLanguageTag("ru")
 
-  @Test fun `whole number drops the trailing zero`() = assertEquals("60", formatNumber(60.0))
-
-  @Test fun `fraction keeps one significant digit`() = assertEquals("62.5", formatNumber(62.5))
+  @Test
+  fun `whole number drops the trailing zero`() =
+    assertEquals("60", formatNumber(60.0, Locale.ENGLISH))
 
   @Test
-  fun `fractional part with trailing zeros is dropped`() = assertEquals("7", formatNumber(7.0))
+  fun `fraction keeps one significant digit`() =
+    assertEquals("62.5", formatNumber(62.5, Locale.ENGLISH))
 
-  @Test fun `fraction beyond one digit is rounded`() = assertEquals("0.1", formatNumber(0.125))
+  @Test
+  fun `fractional part with trailing zeros is dropped`() =
+    assertEquals("7", formatNumber(7.0, Locale.ENGLISH))
 
-  @Test fun `zero`() = assertEquals("0", formatNumber(0.0))
+  @Test
+  fun `fraction beyond one digit is rounded`() =
+    assertEquals("0.1", formatNumber(0.125, Locale.ENGLISH))
+
+  @Test fun `zero`() = assertEquals("0", formatNumber(0.0, Locale.ENGLISH))
 
   @Test
   fun `Russian locale uses a comma decimal separator`() =

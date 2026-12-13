@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -235,11 +236,12 @@ private fun runParts(distanceM: Double?, timeSec: Int?, paceSecondsPerKm: Long?)
   val km = stringResource(R.string.log_unit_km)
   val metres = stringResource(R.string.log_unit_m)
   val paceUnit = stringResource(R.string.log_pace_unit)
+  val locale = LocalConfiguration.current.locales[0]
   val distance = distanceM?.let { value ->
     if (value >= RunLogState.METERS_PER_KM && value % RunLogState.METERS_PER_KM == 0.0) {
-      DosePart(formatNumber(value / RunLogState.METERS_PER_KM), km)
+      DosePart(formatNumber(value / RunLogState.METERS_PER_KM, locale), km)
     } else {
-      DosePart(formatNumber(value), metres)
+      DosePart(formatNumber(value, locale), metres)
     }
   }
   val time = timeSec?.takeIf { it > 0 }?.let { runTimePart(it) }
@@ -260,11 +262,13 @@ private fun RowScope.DoseCell(kg: Double?, reps: Int?, logged: Boolean, tag: Str
   DoseCell(weightAndReps(kg, reps), logged, tag)
 
 @Composable
-private fun weightAndReps(kg: Double?, reps: Int?): List<DosePart> =
-  listOfNotNull(
-    kg?.let { DosePart(formatNumber(it), stringResource(R.string.log_kg)) },
+private fun weightAndReps(kg: Double?, reps: Int?): List<DosePart> {
+  val locale = LocalConfiguration.current.locales[0]
+  return listOfNotNull(
+    kg?.let { DosePart(formatNumber(it, locale), stringResource(R.string.log_kg)) },
     reps?.let { DosePart(it.toString(), pluralStringResource(R.plurals.log_unit_reps, it)) },
   )
+}
 
 @Composable
 private fun RowScope.DoseCell(parts: List<DosePart>, logged: Boolean, tag: String) {

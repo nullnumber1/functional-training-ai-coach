@@ -132,7 +132,7 @@ class WorkoutLogEditAuditGapsTest {
     checkScrollable({ MetconContent() }, R.string.log_save)
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h200dp-xxhdpi", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h120dp-xxhdpi", fontScale = 2f)
   fun `item 4 narrow set sheet scrolls to save`() =
     checkScrollable({ SetContent() }, R.string.log_save)
 
@@ -233,6 +233,8 @@ class WorkoutLogEditAuditGapsTest {
     }
     assertSteppersAligned(labels, minus)
     assertStepperValues(minus[2].boundsInRoot.right)
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun assertSteppersAligned(labels: List<String>, minus: List<SemanticsNode>) {
@@ -295,6 +297,8 @@ class WorkoutLogEditAuditGapsTest {
     val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
     assertHorizontalGap(label, icon, "exercise name and picker icon")
     assertTrue(icon.right <= root.right + 1f, "picker icon is outside the screen: $icon, $root")
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun checkScrollable(content: @Composable () -> Unit, action: Int) {
@@ -322,6 +326,7 @@ class WorkoutLogEditAuditGapsTest {
       button.fetchSemanticsNode().size.height >= px(AppTheme.sizes.touchTarget) - 1f,
       "action is shorter than the touch target",
     )
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   @Composable private fun TimerContent() = TimerEditSheetContent(auditTimerState(), {}, {})
@@ -533,6 +538,7 @@ class WorkoutAuditRussianScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -194,7 +195,8 @@ private fun RunningIsland(state: RunningProgressUi, modifier: Modifier = Modifie
           )
           val kmUnit = stringResource(R.string.progress_running_km)
           val pattern = stringResource(CoreR.string.value_with_unit)
-          val label: (Float) -> String = { distanceLabel(it, kmUnit, pattern) }
+          val locale = LocalConfiguration.current.locales[0]
+          val label: (Float) -> String = { distanceLabel(it, kmUnit, locale, pattern) }
           WeeklyBarChart(
             bars = state.distanceByWeek,
             contentDescription =
@@ -258,10 +260,11 @@ private fun RepeatedRunsIsland(runs: List<RepeatedRunUi>, modifier: Modifier = M
 @Composable
 private fun RepeatedRunCard(run: RepeatedRunUi) {
   val place = run.place.text()
-  val distance = distanceLabel(run.distanceKm, stringResource(R.string.progress_running_km))
+  val locale = LocalConfiguration.current.locales[0]
+  val distance = distanceLabel(run.distanceKm, stringResource(R.string.progress_running_km), locale)
   // Only the drawn title joins the number and the unit; the spoken description keeps a plain space.
   val titleDistance =
-    titleDistanceLabel(run.distanceKm, stringResource(R.string.progress_running_km))
+    titleDistanceLabel(run.distanceKm, stringResource(R.string.progress_running_km), locale)
   Column(
     modifier = Modifier.padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -559,8 +562,9 @@ private fun LiftChart(
     }
     val kgUnit = stringResource(CoreR.string.dose_unit_kg)
     val pattern = stringResource(CoreR.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     val kgLabel: (Float) -> String = {
-      formatValueWithUnit(pattern, formatNumber(it.toString().toDouble()), kgUnit)
+      formatValueWithUnit(pattern, formatNumber(it.toString().toDouble(), locale), kgUnit)
     }
     LineChart(
       points = points,

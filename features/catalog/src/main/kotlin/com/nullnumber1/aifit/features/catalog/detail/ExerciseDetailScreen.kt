@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -88,12 +89,13 @@ import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.R
 import java.time.LocalDate
+import java.util.Locale
 
 private const val IMAGE_WIDTH_TOKENS = 2
 private const val LARGE_FONT_SCALE = 1.5f
 
 /** "62.3", not the binary tail of the float ("62.29999923706055"). */
-internal fun Float.kgLabel(): String = formatNumber(toString().toDouble())
+internal fun Float.kgLabel(locale: Locale): String = formatNumber(toString().toDouble(), locale)
 
 /**
  * Stateless exercise card (F12/F13): bundled technique images, movement metadata and weight
@@ -271,11 +273,22 @@ private fun ExerciseHero(
   weights: List<Float>,
   sessions: Int,
 ) {
+  val locale = LocalConfiguration.current.locales[0]
   val parts = buildList {
     if (weights.isNotEmpty()) {
       // Two bare "65 kg" tiles would not say which is which: the unit names the figure.
-      add(DosePart(weights.max().kgLabel(), stringResource(R.string.catalog_detail_unit_best_kg)))
-      add(DosePart(weights.last().kgLabel(), stringResource(R.string.catalog_detail_unit_last_kg)))
+      add(
+        DosePart(
+          weights.max().kgLabel(locale),
+          stringResource(R.string.catalog_detail_unit_best_kg),
+        ),
+      )
+      add(
+        DosePart(
+          weights.last().kgLabel(locale),
+          stringResource(R.string.catalog_detail_unit_last_kg),
+        ),
+      )
     }
     add(
       DosePart(
@@ -431,8 +444,9 @@ private fun WeightChart(
   kgUnit: String,
   formatter: AppDateFormatter,
 ) {
-  val best = weights.max().kgLabel()
-  val latest = weights.last().kgLabel()
+  val locale = LocalConfiguration.current.locales[0]
+  val best = weights.max().kgLabel(locale)
+  val latest = weights.last().kgLabel(locale)
   val chartPoints = points.map { ChartPoint(formatter.short(it.date), it.kg) }
   Column(
     Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
@@ -447,7 +461,9 @@ private fun WeightChart(
       chartPoints,
       stringResource(R.string.catalog_detail_chart_description, best, kgUnit, latest, kgUnit),
       Modifier.fillMaxWidth(),
-      valueLabel = { formatValueWithUnit(pattern, it.kgLabel(), kgUnit) },
+      valueLabel = {
+        formatValueWithUnit(pattern, it.kgLabel(locale), kgUnit)
+      },
     )
   }
 }
@@ -459,7 +475,9 @@ private fun SingleWeight(kg: Float, kgUnit: String) {
     stringResource(R.string.catalog_detail_top_weight),
     headlineStyle = MaterialTheme.typography.titleMedium,
     leadingContent = { ShapedIcon(Icons.Filled.DateRange) },
-    trailing = { StatTile(DosePart(kg.kgLabel(), kgUnit)) },
+    trailing = {
+      StatTile(DosePart(kg.kgLabel(LocalConfiguration.current.locales[0]), kgUnit))
+    },
   )
 }
 

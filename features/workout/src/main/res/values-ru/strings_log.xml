@@ -9,7 +9,7 @@
   <string name="log_log_set">Записать подход по плану</string>
   <string name="log_edit_set">Изменить подход</string>
   <string name="log_kg">кг</string>
-  <string name="log_reps">повторения</string>
+  <string name="log_reps">повторы</string>
   <!-- A short counter word keeps the reps value inside one log column at fontScale 2. -->
   <plurals name="log_unit_reps" tools:ignore="ImpliedQuantity">
     <item quantity="one">раз</item>
@@ -22,7 +22,7 @@
   <string name="log_save">Сохранить</string>
   <string name="log_metcon_result">Результат меткона</string>
   <string name="log_rounds">Раунды</string>
-  <string name="log_extra_reps">Лишние повторения</string>
+  <string name="log_extra_reps">Лишние повторы</string>
   <string name="log_minutes">Минуты</string>
   <string name="log_seconds">Секунды</string>
   <string name="log_hit_time_cap">Достигнут лимит времени</string>
