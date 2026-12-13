@@ -55,6 +55,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private const val PALETTE_SETTLE_MS = 120L
 
@@ -117,6 +118,8 @@ internal fun MapEditor(
     delay(PALETTE_SETTLE_MS)
     host.applyStyle(dark, palette)
   }
+  // A coarse fix may arrive after the editor opened; before the first frame it needs no animation.
+  CameraFollowEffect(host, camera, loadState)
   // The map runs under the status bar: light tiles need dark icons, dark tiles need light ones.
   MapStatusBarAppearance(dark)
 
@@ -172,6 +175,16 @@ internal fun MapEditor(
       ) {
         Text(stringResource(R.string.settings_map_set))
       }
+    }
+  }
+}
+
+/** Keeps the native camera in step with a later coarse fix without re-creating the map host. */
+@Composable
+private fun CameraFollowEffect(host: MapHost, camera: MapCamera, loadState: MapLoadState) {
+  LaunchedEffect(camera, loadState) {
+    if (camera != host.camera.value) {
+      host.moveCamera(camera, animate = loadState == MapLoadState.Content)
     }
   }
 }
@@ -237,13 +250,18 @@ private object PreviewMapHostFactory : MapHostFactory {
   ): MapHost =
     object : MapHost {
       override val view = View(context)
-      override val camera = MutableStateFlow(initial)
+      private val cameraFlow = MutableStateFlow(initial)
+      override val camera: StateFlow<MapCamera> = cameraFlow
 
       override fun load(dark: Boolean, palette: MapPalette) = onState(MapLoadState.Content)
 
       override fun retry() = load(dark, palette)
 
       override fun applyStyle(dark: Boolean, palette: MapPalette) = Unit
+
+      override fun moveCamera(camera: MapCamera, animate: Boolean) {
+        cameraFlow.value = camera
+      }
 
       override fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int) = Unit
 

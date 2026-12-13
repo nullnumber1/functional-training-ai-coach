@@ -5,7 +5,10 @@ import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingOutcome
 import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
+import com.nullnumber1.aifit.core.data.location.CURRENT_LOCATION_TIMEOUT_MS
+import com.nullnumber1.aifit.core.data.location.CurrentLocationResult
 import com.nullnumber1.aifit.core.data.location.CurrentLocationSource
+import com.nullnumber1.aifit.core.data.location.MAP_LOCATION_TIMEOUT_MS
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
 import com.nullnumber1.aifit.core.model.CustomEquipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -22,7 +25,6 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -79,8 +81,10 @@ internal class PlacesController(
   val mapCamera = MutableStateFlow<MapCamera?>(null)
   private var searchJob: Job? = null
   private var locationJob: Job? = null
+  private var mapLocationJob: Job? = null
   private var searchGeneration = 0
   private var locationGeneration = 0
+  private var mapLocationGeneration = 0
   /** A destructive delete only reaches storage after [SettingsEvent.DeletePlaceConfirm]. */
   val deleteConfirmation = MutableStateFlow(false)
   private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
@@ -148,6 +152,7 @@ internal class PlacesController(
       }
       SettingsEvent.LocationPermissionDenied -> {
         cancelSearchWork()
+        cancelLocationWork()
         locationSearch.value = LocationSearchUi.Denied
         true
       }
@@ -169,11 +174,12 @@ internal class PlacesController(
         setLocation(null)
         true
       }
-      SettingsEvent.OpenMap -> {
-        openMap()
+      is SettingsEvent.OpenMap -> {
+        openMap(event.source)
         true
       }
       SettingsEvent.CloseMap -> {
+        cancelMapLocationWork()
         mapCamera.value = null
         showSheet(SettingsSheet.Place)
         true
@@ -187,6 +193,7 @@ internal class PlacesController(
       is SettingsEvent.SetMapLocation -> {
         cancelSearchWork()
         cancelLocationWork()
+        cancelMapLocationWork()
         locationSearch.value = LocationSearchUi.Idle
         setLocation(event.point)
         mapCamera.value = null
@@ -249,6 +256,7 @@ internal class PlacesController(
   private fun clearLocationSearch() {
     cancelSearchWork()
     cancelLocationWork()
+    cancelMapLocationWork()
     locationQuery.value = ""
     locationSearch.value = LocationSearchUi.Idle
   }
@@ -264,6 +272,13 @@ internal class PlacesController(
     locationJob?.cancel()
     locationJob = null
     locationGeneration++
+  }
+
+  /** A fix requested for the map must not move a camera the user has already left. */
+  private fun cancelMapLocationWork() {
+    mapLocationJob?.cancel()
+    mapLocationJob = null
+    mapLocationGeneration++
   }
 
   private fun addPlace() {
@@ -392,48 +407,74 @@ internal class PlacesController(
     clearLocationSearch()
   }
 
-  /** Opening the editor never asks for permission and never waits for a pending search or fix. */
-  private fun openMap() {
+  /**
+   * Saved point, then a short coarse fix (only when permission is already granted), then the locale
+   * centroid. The editor opens at the fallback at once; a late fix just moves its camera.
+   */
+  private fun openMap(source: CurrentLocationSource?) {
     if (draft.value == null) return
     cancelSearchWork()
     cancelLocationWork()
+    cancelMapLocationWork()
     locationSearch.value = LocationSearchUi.Idle
-    mapCamera.value = MapDefaults.camera(draft.value?.location, Locale.getDefault())
+    val saved = draft.value?.location
+    mapCamera.value = MapDefaults.camera(saved, Locale.getDefault())
     showSheet(SettingsSheet.Map)
+    if (saved == null && source != null) {
+      val generation = mapLocationGeneration
+      mapLocationJob = scope.launch {
+        val result = coarseResult(source, MAP_LOCATION_TIMEOUT_MS)
+        currentCoroutineContext().ensureActive()
+        if (generation != mapLocationGeneration || mapCamera.value == null) return@launch
+        if (result is CurrentLocationResult.Located) {
+          mapCamera.value = MapCamera(result.point, MapDefaults.CURRENT_ZOOM)
+        }
+      }
+    }
   }
 
   /** A missed fix never overwrites a stored point; the editor shows the explanation instead. */
   private fun requestCurrentLocation(source: CurrentLocationSource) {
+    if (locationJob?.isActive == true) return
     cancelLocationWork()
     cancelSearchWork()
     val generation = locationGeneration
     val draftId = draft.value?.id ?: return
+    locationSearch.value = LocationSearchUi.CurrentLocationLoading
     locationJob = scope.launch {
-      val point =
-        try {
-          source.current()
-        } catch (_: TimeoutCancellationException) {
-          null
-        } catch (cancellation: CancellationException) {
-          throw cancellation
-        } catch (_: SecurityException) {
-          null
-        } catch (
-          // Failure boundary: a broken provider must still produce an explicit state.
-          @Suppress("TooGenericExceptionCaught") _: Exception,) {
-          null
-        }
+      val result = coarseResult(source)
       // Cancellation is cooperative: a late fix must not land in a different draft.
       currentCoroutineContext().ensureActive()
       if (generation != locationGeneration || draft.value?.id != draftId) return@launch
-      if (point == null) {
-        locationSearch.value = LocationSearchUi.Unavailable
-      } else {
-        setLocation(point)
-        locationSearch.value = LocationSearchUi.Idle
+      locationJob = null
+      when (result) {
+        is CurrentLocationResult.Located -> {
+          setLocation(result.point)
+          locationSearch.value = LocationSearchUi.Idle
+        }
+        CurrentLocationResult.PermissionDenied -> locationSearch.value = LocationSearchUi.Denied
+        CurrentLocationResult.LocationOff -> locationSearch.value = LocationSearchUi.LocationOff
+        CurrentLocationResult.Unavailable -> locationSearch.value = LocationSearchUi.Unavailable
       }
     }
   }
+
+  /** Failure boundary: a broken provider must still produce an explicit outcome. */
+  private suspend fun coarseResult(
+    source: CurrentLocationSource,
+    timeoutMs: Long = CURRENT_LOCATION_TIMEOUT_MS,
+  ): CurrentLocationResult =
+    try {
+      source.current(timeoutMs)
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: SecurityException) {
+      CurrentLocationResult.PermissionDenied
+    } catch (
+      // Failure boundary: a broken provider must still produce an explicit outcome.
+      @Suppress("TooGenericExceptionCaught") _: Exception,) {
+      CurrentLocationResult.Unavailable
+    }
 
   /** Typing waits for a pause; the new query cancels both the wait and any running request. */
   private fun search(value: String) {

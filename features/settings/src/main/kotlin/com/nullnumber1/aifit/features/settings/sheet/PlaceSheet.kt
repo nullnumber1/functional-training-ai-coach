@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.label.displayText
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
@@ -199,16 +200,18 @@ internal fun LocationSection(
       IslandRow(
         headline = stringResource(R.string.settings_location_use_current),
         leading = Icons.Default.LocationOn,
+        trailing = currentLocationTrailing(search),
         modifier = Modifier.testTag(PlaceSheetTags.USE_CURRENT),
-        onClick = { onEvent(SettingsEvent.UseCurrentLocation) },
+        onClick = currentLocationClick(search, onEvent),
       )
     }
+    currentLocationFeedback(search, onEvent)
     row("pick-map") {
       IslandRow(
         headline = stringResource(R.string.settings_location_pick_map),
         leading = Icons.Default.Place,
         modifier = Modifier.testTag(PlaceSheetTags.PICK_ON_MAP),
-        onClick = { onEvent(SettingsEvent.OpenMap) },
+        onClick = { onEvent(SettingsEvent.OpenMap()) },
       )
     }
     row("value") {
@@ -245,7 +248,11 @@ internal fun LocationSection(
       )
     }
     when (search) {
-      LocationSearchUi.Idle -> Unit
+      LocationSearchUi.Idle,
+      LocationSearchUi.CurrentLocationLoading,
+      LocationSearchUi.Denied,
+      LocationSearchUi.Unavailable,
+      LocationSearchUi.LocationOff -> Unit
       LocationSearchUi.Loading ->
         contentRow("progress") {
           LoadingIndicator(modifier = Modifier.testTag(PlaceSheetTags.LOCATION_PROGRESS))
@@ -282,13 +289,56 @@ internal fun LocationSection(
             }
           }
         }
-      LocationSearchUi.Denied ->
-        contentRow("denied") { StatusText(stringResource(R.string.settings_location_denied)) }
-      LocationSearchUi.Unavailable ->
-        contentRow("unavailable") {
-          StatusText(stringResource(R.string.settings_location_unavailable))
-        }
     }
+  }
+}
+
+/** The running request owns the row's trailing slot; a tap then does nothing. */
+private fun currentLocationTrailing(search: LocationSearchUi): (@Composable () -> Unit)? =
+  if (search == LocationSearchUi.CurrentLocationLoading) {
+    { LoadingIndicator(modifier = Modifier.testTag(PlaceSheetTags.CURRENT_LOCATION_PROGRESS)) }
+  } else null
+
+private fun currentLocationClick(
+  search: LocationSearchUi,
+  onEvent: (SettingsEvent) -> Unit,
+): (() -> Unit)? =
+  if (search == LocationSearchUi.CurrentLocationLoading) null
+  else ({ onEvent(SettingsEvent.UseCurrentLocation) })
+
+/** Feedback for the button sits directly under its row, separate from geocoding search states. */
+private fun IslandGroupScope.currentLocationFeedback(
+  search: LocationSearchUi,
+  onEvent: (SettingsEvent) -> Unit,
+) {
+  when (search) {
+    LocationSearchUi.LocationOff ->
+      contentRow("location-off") {
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+          StatusText(stringResource(R.string.settings_location_off))
+          TextButton(
+            onClick = { onEvent(SettingsEvent.TurnOnLocation) },
+            modifier = Modifier.testTag(PlaceSheetTags.TURN_ON_LOCATION),
+          ) {
+            Text(stringResource(R.string.settings_location_turn_on))
+          }
+        }
+      }
+    LocationSearchUi.Unavailable ->
+      contentRow("current-unavailable") {
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+          StatusText(stringResource(R.string.settings_location_unavailable))
+          TextButton(
+            onClick = { onEvent(SettingsEvent.UseCurrentLocation) },
+            modifier = Modifier.testTag(PlaceSheetTags.RETRY_CURRENT_LOCATION),
+          ) {
+            Text(stringResource(R.string.settings_location_retry_current))
+          }
+        }
+      }
+    LocationSearchUi.Denied ->
+      contentRow("denied") { StatusText(stringResource(R.string.settings_location_denied)) }
+    else -> Unit
   }
 }
 
@@ -312,6 +362,9 @@ internal object PlaceSheetTags {
   const val CLEAR_LOCATION = "place-sheet-clear-location"
   const val LOCATION_SEARCH = "place-sheet-location-search"
   const val LOCATION_PROGRESS = "place-sheet-location-progress"
+  const val CURRENT_LOCATION_PROGRESS = "place-sheet-current-location-progress"
+  const val TURN_ON_LOCATION = "place-sheet-turn-on-location"
+  const val RETRY_CURRENT_LOCATION = "place-sheet-retry-current-location"
   const val RETRY_LOCATION = "place-sheet-retry-location"
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
