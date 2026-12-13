@@ -371,6 +371,7 @@ internal fun SpeechSection(
                 Text(stringResource(CoreUiR.string.speech_model_download))
               }
             },
+            avoidCrowdedTrailing = true,
           )
         is SpeechModelUi.Downloading -> {
           val progress =
@@ -403,6 +404,7 @@ internal fun SpeechSection(
                 Text(stringResource(R.string.settings_speech_cancel))
               }
             },
+            avoidCrowdedTrailing = true,
           )
         }
         SpeechModelUi.Installing ->
@@ -443,6 +445,7 @@ internal fun SpeechSection(
                 Text(stringResource(R.string.settings_speech_delete))
               }
             },
+            avoidCrowdedTrailing = true,
           )
         is SpeechModelUi.Failed ->
           IslandRow(
@@ -460,6 +463,7 @@ internal fun SpeechSection(
                 Text(stringResource(R.string.settings_speech_delete))
               }
             },
+            avoidCrowdedTrailing = true,
           )
       }
     }
@@ -545,6 +549,7 @@ private fun PlacesSection(
           },
           modifier = Modifier.testTag(SettingsTags.placeRow(place.id)),
           onClick = { onOpenPlace(place.id) },
+          avoidCrowdedTrailing = true,
         )
       }
     }

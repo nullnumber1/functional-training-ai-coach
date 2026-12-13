@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -126,6 +127,38 @@ class SourcesSheetTest {
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianLargeFontLight() = captureRussian("sources_sheet_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowFontScaleTwoEnglish() = captureNarrow("sources_sheet_en_narrow_font_2", false)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowFontScaleTwoRussian() = captureNarrow("sources_sheet_ru_narrow_font_2", true)
+
+  private fun captureNarrow(name: String, russian: Boolean) {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SourcesSheetContent(SourcesUiState.Ready(listOf(longSource(russian))), {}, {})
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun longSource(russian: Boolean) =
+    if (russian) {
+      longRussianSource()
+    } else {
+      Source(
+        title = "Functional fitness standards and training rules for beginners 2026",
+        url = "https://example.invalid/en/fm-2019-rules-and-standards-with-a-long-path",
+        license = "Open document, version 2019",
+      )
+    }
 
   private fun captureRussian(name: String) {
     compose.setContent {
