@@ -112,6 +112,7 @@ fun WorkoutRunScreen(
   onAdjust: () -> Unit,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
+  onRest: () -> Unit = {},
   onPositionClick: (Int) -> Unit = onItemClick,
   onTechnique: () -> Unit = {},
   logContent: @Composable () -> Unit = {},
@@ -137,6 +138,7 @@ fun WorkoutRunScreen(
         logContent,
         onRestart = onRestart,
         onCancelWorkout = onCancelWorkout,
+        onRest = onRest,
         workoutId = workoutId,
       )
   }
@@ -189,6 +191,7 @@ internal fun WorkoutRunScreenContent(
   logContent: @Composable () -> Unit = {},
   onRestart: () -> Unit = {},
   onCancelWorkout: () -> Unit = {},
+  onRest: () -> Unit = {},
   onTitleLayout: (TextLayoutResult) -> Unit = {},
   onExerciseLayout: (TextLayoutResult) -> Unit = {},
   /** Test hook: owns the scroll position so a test can scroll to a known offset. */
@@ -253,6 +256,12 @@ internal fun WorkoutRunScreenContent(
         },
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
+        RestButton(
+          restSec = state.restSec,
+          resting = state.timer?.phase == RunPhase.Rest,
+          onClick = onRest,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+        )
         RestBar(
           timer = state.timer,
           visible = state.timer?.phase == RunPhase.Rest && !blockHasOwnTimer(state.block.format),
@@ -661,6 +670,7 @@ private const val SAMPLE_REPS_MORE = 10
 private const val SAMPLE_KG = 60.0
 private const val SAMPLE_REMAINING = 45
 private const val SAMPLE_REST_REMAINING = 75
+private const val SAMPLE_REST_SEC = 90
 private const val SAMPLE_REMAINING_MINUTES = 18
 private const val SAMPLE_PROGRESS = 0.6f
 private const val SAMPLE_ROUND = 3
@@ -688,7 +698,7 @@ internal fun sampleBlock(): BlockUi =
           null,
           null,
           Load(SAMPLE_KG, null, null),
-          null,
+          SAMPLE_REST_SEC,
           null,
         ),
         false,
@@ -728,6 +738,8 @@ internal fun sampleRunState(
     false,
     false,
     null,
+    false,
+    SAMPLE_REST_SEC,
   )
 
 /** Strength block (Sets) resting after a set: 75 s left, shown as a bar instead of a ring. */
@@ -742,6 +754,7 @@ internal fun sampleAmrapState(): RunUiState =
   sampleRunState()
     .copy(
       block = sampleBlock().copy(kind = BlockKind.Metcon, format = BlockFormat.Amrap),
+      restSec = null,
       timer =
         TimerUi(RunPhase.Work, AMRAP_REMAINING.seconds, AMRAP_PROGRESS, AMRAP_ROUNDS, null, false),
       roundsCounted = AMRAP_ROUNDS,

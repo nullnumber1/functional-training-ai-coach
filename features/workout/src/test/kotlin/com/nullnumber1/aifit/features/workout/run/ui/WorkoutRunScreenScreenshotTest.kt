@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
@@ -320,7 +321,15 @@ class WorkoutRunScreenScreenshotTest {
     }
     compose.waitForIdle()
     val colors = checkNotNull(scheme)
-    // The name also appears in the hero; index 1 is the highlighted position row.
+    // The name also appears in the hero; index 1 is the highlighted position row. The bottom bar
+    // covers the lower part of the scroll viewport, so bring the row into the clear area first.
+    compose.onAllNodes(hasText("Romanian deadlift"))[1].performScrollTo()
+    // Lift the row above the bottom bar: performScrollTo aligns it with the viewport edge, which
+    // the Rest button and toolbar now cover.
+    compose.onNode(hasScrollAction()).performTouchInput {
+      swipeUp(startY = height * 0.7f, endY = height * 0.45f)
+    }
+    compose.waitForIdle()
     assertEquals(colors.onSecondaryContainer, textColor("Romanian deadlift", 1))
     assertEquals(colors.secondaryContainer, rowBackground("Romanian deadlift", 1))
     // "Back squat" is now only in the list; the hero follows itemIndex.
