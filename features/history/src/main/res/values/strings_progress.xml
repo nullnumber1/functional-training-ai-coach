@@ -4,9 +4,9 @@
   <string name="progress_back">Back</string>
 
   <string name="progress_attendance">Attendance</string>
-  <!-- Unit captions under a separately rendered number: no %d by design. English stays unchanged. -->
+  <!-- Unit captions under a separately rendered number: no %d by design. Singular for one. -->
   <plurals name="progress_stat_workouts" tools:ignore="ImpliedQuantity">
-    <item quantity="one">workouts</item>
+    <item quantity="one">workout</item>
     <item quantity="other">workouts</item>
   </plurals>
   <plurals name="progress_attendance_workouts">
@@ -14,7 +14,7 @@
     <item quantity="other">%d workouts</item>
   </plurals>
   <plurals name="progress_stat_active_weeks" tools:ignore="ImpliedQuantity">
-    <item quantity="one">active weeks</item>
+    <item quantity="one">active week</item>
     <item quantity="other">active weeks</item>
   </plurals>
 
