@@ -20,9 +20,11 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
+import com.nullnumber1.aifit.core.ui.component.island.ContentRowsIsland
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -45,6 +47,10 @@ class IslandScreenshotTest {
   @Test fun groupLight() = capture(ThemeMode.Light, fourRows = true, "island_group_light")
 
   @Test fun groupDark() = capture(ThemeMode.Dark, fourRows = true, "island_group_dark")
+
+  @Test fun contentRowLight() = captureContentRow(ThemeMode.Light, "island_content_row_light")
+
+  @Test fun contentRowDark() = captureContentRow(ThemeMode.Dark, "island_content_row_dark")
 
   @Test
   fun `switch row toggles from both headline and supporting text`() {
@@ -94,6 +100,14 @@ class IslandScreenshotTest {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { IslandContent(fourRows) } }
     }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureContentRow(mode: ThemeMode, name: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { ContentRowsIsland() } }
+    }
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

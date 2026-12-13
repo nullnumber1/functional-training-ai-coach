@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.core.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +53,26 @@ class IslandRowTest {
     compose.waitForIdle()
 
     assertTrue(!badgeIsBelow(), "a short headline must return the badge to the trailing position")
+  }
+
+  @Test
+  fun `row without badge avoidance renders inside intrinsic height`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.height(IntrinsicSize.Min)) {
+            IslandRow(
+              headline = "Note",
+              trailing = { Text("Add") },
+              avoidCrowdedTrailing = false,
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+
+    compose.onNodeWithText("Note").assertExists()
   }
 
   private fun render() {

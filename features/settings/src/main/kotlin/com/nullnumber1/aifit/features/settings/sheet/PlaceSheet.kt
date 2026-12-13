@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -232,7 +234,7 @@ internal fun LocationSection(
           } else null,
       )
     }
-    row("query") {
+    contentRow("query") {
       OutlinedTextField(
         value = query,
         onValueChange = { onEvent(SettingsEvent.LocationQuery(it)) },
@@ -247,7 +249,7 @@ internal fun LocationSection(
     when (search) {
       LocationSearchUi.Idle -> Unit
       LocationSearchUi.Loading ->
-        row("progress") {
+        contentRow("progress") {
           LoadingIndicator(modifier = Modifier.testTag(PlaceSheetTags.LOCATION_PROGRESS))
         }
       is LocationSearchUi.Results ->
@@ -269,11 +271,11 @@ internal fun LocationSection(
           }
         }
       LocationSearchUi.Empty ->
-        row("empty") { Text(stringResource(R.string.settings_location_not_found)) }
+        contentRow("empty") { StatusText(stringResource(R.string.settings_location_not_found)) }
       LocationSearchUi.Error ->
-        row("error") {
-          Column {
-            Text(
+        contentRow("error") {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            StatusText(
               stringResource(R.string.settings_location_error),
               modifier = Modifier.testTag(PlaceSheetTags.LOCATION_ERROR_TEXT),
             )
@@ -299,11 +301,24 @@ internal fun LocationSection(
           }
         }
       LocationSearchUi.Denied ->
-        row("denied") { Text(stringResource(R.string.settings_location_denied)) }
+        contentRow("denied") { StatusText(stringResource(R.string.settings_location_denied)) }
       LocationSearchUi.Unavailable ->
-        row("unavailable") { Text(stringResource(R.string.settings_location_unavailable)) }
+        contentRow("unavailable") {
+          StatusText(stringResource(R.string.settings_location_unavailable))
+        }
     }
   }
+}
+
+/** Status copy uses the island's supporting-text style so it reads like the rows above it. */
+@Composable
+private fun StatusText(text: String, modifier: Modifier = Modifier) {
+  Text(
+    text = text,
+    modifier = modifier,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+  )
 }
 
 internal object PlaceSheetTags {
