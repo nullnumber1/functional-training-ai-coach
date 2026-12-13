@@ -1,17 +1,22 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import java.time.LocalDate
 import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
@@ -113,10 +118,38 @@ class ChartScreenshotTest {
       },
     )
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun weeklyAttendanceLargeFontNarrowEn() =
+    captureBars(
+      ThemeMode.Light,
+      "bars_weekly_font_scale_2_narrow_en_light",
+      weeklyDatePoints(),
+      CHART_WIDTH,
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun weeklyAttendanceLargeFontNarrowRu() =
+    captureBars(
+      ThemeMode.Light,
+      "bars_weekly_font_scale_2_narrow_ru_light",
+      weeklyRuDatePoints(),
+      CHART_WIDTH,
+    )
+
   private fun weeklyDatePoints(): List<ChartPoint> =
     previewWeeklyPoints().mapIndexed { index, point ->
       ChartPoint(WEEK_DATES[index], point.value)
     }
+
+  private fun weeklyRuDatePoints(): List<ChartPoint> {
+    val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
+    val first = LocalDate.of(2026, 9, 21)
+    return previewWeeklyPoints().mapIndexed { index, point ->
+      ChartPoint(formatter.short(first.plusWeeks(index.toLong())), point.value)
+    }
+  }
 
   private fun captureLine(mode: ThemeMode, points: List<ChartPoint>, name: String) {
     compose.setContent {
@@ -138,6 +171,7 @@ class ChartScreenshotTest {
     mode: ThemeMode,
     name: String,
     bars: List<ChartPoint> = previewWeeklyPoints(),
+    width: Dp? = null,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
@@ -146,11 +180,16 @@ class ChartScreenshotTest {
           WeeklyBarChart(
             bars = bars,
             valueLabel = { "${formatChartValue(it, Locale.ENGLISH)} $minutesUnit" },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (width != null) Modifier.width(width) else Modifier.fillMaxWidth(),
           )
         }
       }
     }
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private companion object {
+    /** Chart width inside an island at 411 dp, where the date captions are tightest. */
+    val CHART_WIDTH = 320.dp
   }
 }

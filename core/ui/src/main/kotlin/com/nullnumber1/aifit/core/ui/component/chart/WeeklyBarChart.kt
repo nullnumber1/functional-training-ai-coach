@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -34,17 +36,27 @@ private const val BAR_WIDTH_FRACTION = 0.6f
 private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5f, 4f, 3f)
 
 /**
+ * Clear space kept between two X-axis captions. The value captions use `spacing.xs`, but at
+ * fontScale 2 that is about one word space: two date captions such as "Nov 16" and "Dec 7" then
+ * read as one string. Axis captions use `spacing.s` and are dropped when they cannot keep it.
+ */
+internal val AXIS_LABEL_GAP: Dp = AppTheme.spacing.s
+
+/** [AXIS_LABEL_GAP] in pixels at the current density. */
+internal fun axisLabelGapPx(density: Density): Float = with(density) { AXIS_LABEL_GAP.toPx() }
+
+/**
  * Weekly attendance as bars: the current (last) week uses `primary`, earlier weeks use
  * `primaryContainer`. Positive bars carry a whole-number value label above them: only the current
  * (last) week shows the unit from [valueLabel] unless that would hide a neighbour's number, while
  * earlier weeks show the number alone and drop it when it cannot fit the slot with the gap. Axis
- * captions are thinned out by [visibleWeeklyLabelIndices] so they never overlap, and the current
- * week is always labeled. The whole chart is announced as one semantics node with
- * [contentDescription]; pass a screen-specific summary, or use the overload without it to announce
- * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
- * ignored; an empty result draws nothing. [minBarHeight] (in pixels) lifts a positive bar that a
- * much larger neighbour would otherwise flatten; [captionValue] keeps whole-number captions for
- * counts, while fractional data passes it through unchanged.
+ * captions are thinned out by [visibleWeeklyLabelIndices] so they keep [AXIS_LABEL_GAP] clear and
+ * never read as one string; the current week is always labeled. The whole chart is announced as one
+ * semantics node with [contentDescription]; pass a screen-specific summary, or use the overload
+ * without it to announce every value with its unit and week caption. Canvas has no text semantics.
+ * Non-finite values are ignored; an empty result draws nothing. [minBarHeight] (in pixels) lifts a
+ * positive bar that a much larger neighbour would otherwise flatten; [captionValue] keeps
+ * whole-number captions for counts, while fractional data passes it through unchanged.
  *
  * When [segmentsByBar] carries more than one distinct color, every bar is drawn from its segments
  * in the given order and the value caption stays the total. This covers both several places in one
@@ -152,7 +164,9 @@ private fun WeeklyBarChartContent(
   val colors = MaterialTheme.colorScheme
   val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
   val measurer = rememberTextMeasurer()
-  val gap = with(LocalDensity.current) { AppTheme.spacing.xs.toPx() }
+  val density = LocalDensity.current
+  val gap = with(density) { AppTheme.spacing.xs.toPx() }
+  val axisGap = axisLabelGapPx(density)
   val valueCaptions = finiteBars.map { bar ->
     val number = formatChartValue(captionValue(bar.value), LocalConfiguration.current.locales[0])
     val withUnit = formatBarValue(bar.value, valueLabel, captionValue)
@@ -192,7 +206,7 @@ private fun WeeklyBarChartContent(
         visibleWeeklyLabelIndices(
           labelMeasurements.map { it.size.width.toFloat() },
           slotWidth,
-          gap,
+          axisGap,
           size.width,
         )
       finiteBars.forEachIndexed { index, bar ->
