@@ -4,14 +4,14 @@
   <string name="history_detail_not_found_title">Тренировка не найдена</string>
   <string name="history_detail_not_found_body">Эта тренировка больше недоступна</string>
   <string name="history_detail_error_title">Не удалось загрузить тренировку</string>
-  <string name="history_detail_error_body">Что-то пошло не так. Повторить попытку.</string>
+  <string name="history_detail_error_body">Что-то пошло не так. Повторите попытку.</string>
 
   <string name="history_detail_delete">Удалить тренировку</string>
   <string name="history_detail_delete_title">Удалить эту тренировку?</string>
   <string name="history_detail_delete_body">Тренировка и её результаты будут удалены из истории и из данных тренера. Это действие нельзя отменить.</string>
   <string name="history_detail_delete_confirm">Удалить</string>
   <string name="history_detail_delete_cancel">Отмена</string>
-  <string name="history_detail_delete_error">Не удалось удалить тренировку. Повторить попытку.</string>
+  <string name="history_detail_delete_error">Не удалось удалить тренировку. Повторите попытку.</string>
 
   <string name="history_detail_why">Почему эта тренировка</string>
   <string name="history_detail_checkin">Чекин</string>

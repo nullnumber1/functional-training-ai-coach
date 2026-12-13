@@ -6,7 +6,7 @@
   <string name="catalog_detail_not_found_title">Упражнение не найдено</string>
   <string name="catalog_detail_not_found_body">Этого движения больше нет в каталоге.</string>
   <string name="catalog_detail_error_title">Не удалось загрузить упражнение</string>
-  <string name="catalog_detail_error_body">Данные упражнения не прочитаны. Повторить попытку.</string>
+  <string name="catalog_detail_error_body">Данные упражнения не прочитаны. Повторите попытку.</string>
   <string name="catalog_detail_images">Изображения техники</string>
   <string name="catalog_detail_image">Изображение техники %1$d</string>
   <string name="catalog_detail_custom">Своё упражнение</string>

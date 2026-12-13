@@ -18,7 +18,7 @@
   <string name="today_run_place">Место</string>
   <string name="today_run_no_place">Нет места с маршрутом для бега или беговой дорожкой</string>
   <string name="today_run_read_error">Не удалось загрузить места для бега</string>
-  <string name="today_run_save_error">Не удалось сохранить бег. Повторить попытку</string>
+  <string name="today_run_save_error">Не удалось сохранить бег. Повторите попытку</string>
   <string name="today_no_workouts">Тренировок пока нет</string>
   <string name="today_last_workout_today">Последняя тренировка сегодня</string>
   <plurals name="today_last_workout_days">
@@ -54,20 +54,20 @@
   <string name="today_error_with_workout">Не удалось составить тренировку. Сохранённая тренировка готова.</string>
   <string name="today_dismiss_error">Скрыть</string>
   <string name="today_read_error_title">Не удалось загрузить данные дня</string>
-  <string name="today_read_error_body">Сохранённая тренировка не пострадала. Проверить соединение и повторить.</string>
+  <string name="today_read_error_body">Сохранённая тренировка не пострадала. Проверьте соединение и повторите.</string>
   <string name="today_setup_title">Подключить тренера ИИ</string>
-  <string name="today_setup_body">Добавить поставщика ИИ в настройках, чтобы получить тренировку.</string>
+  <string name="today_setup_body">Добавьте поставщика ИИ в настройках, чтобы получить тренировку.</string>
   <string name="today_open_settings">Открыть настройки</string>
   <string name="today_error_title">Не удалось составить тренировку</string>
   <string name="today_settings">Настройки</string>
   <string name="today_retry">Повторить</string>
-  <string name="today_error_not_configured">Указать поставщика ИИ в настройках</string>
+  <string name="today_error_not_configured">Укажите поставщика ИИ в настройках</string>
   <string name="today_error_offline">Нет связи с поставщиком ИИ</string>
   <string name="today_error_timeout">Сервис ИИ слишком долго отвечает</string>
   <string name="today_error_unauthorized">Ключ API отклонён</string>
-  <string name="today_error_rate_limited">Слишком много запросов. Повторить через минуту</string>
+  <string name="today_error_rate_limited">Слишком много запросов. Повторите через минуту</string>
   <string name="today_error_rejected">Сервис отклонил запрос</string>
   <string name="today_error_server">Сервис ИИ работает с ошибками</string>
   <string name="today_error_invalid_answer">Тренер вернул некорректную тренировку</string>
-  <string name="today_error_catalog_unavailable">Нет упражнений для выбранного оборудования. Изменить оборудование в настройках</string>
+  <string name="today_error_catalog_unavailable">Нет упражнений для выбранного оборудования. Измените оборудование в настройках</string>
 </resources>

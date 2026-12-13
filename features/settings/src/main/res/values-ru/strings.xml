@@ -3,5 +3,5 @@
   <string name="settings_title">Настройки</string>
   <string name="settings_placeholder">Тренер, оборудование, тема и резервная копия.</string>
   <string name="settings_read_error_title">Не удалось загрузить настройки</string>
-  <string name="settings_read_error_body">Настройки не потеряны. Проверить хранилище и повторить.</string>
+  <string name="settings_read_error_body">Настройки не потеряны. Проверьте хранилище и повторите.</string>
 </resources>
