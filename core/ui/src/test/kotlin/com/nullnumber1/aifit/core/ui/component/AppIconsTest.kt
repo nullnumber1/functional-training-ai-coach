@@ -34,6 +34,23 @@ class AppIconsTest {
     assertTrue(AppIcons.LocalFireDepartment !== AppIcons.SelfImprovement)
   }
 
+  @Test
+  fun `appearance symbols fill the 24 dp viewport`() {
+    listOf(
+        "Palette" to AppIcons.Palette,
+        "Contrast" to AppIcons.Contrast,
+        "Colorize" to AppIcons.Colorize,
+        "Language" to AppIcons.Language,
+      )
+      .forEach { (name, icon) ->
+        assertEquals(name, icon.name)
+        assertEquals(24.dp, icon.defaultWidth)
+        assertEquals(24.dp, icon.defaultHeight)
+        assertEquals(SYMBOL_VIEWPORT, icon.viewportWidth)
+        assertEquals(SYMBOL_VIEWPORT, icon.viewportHeight)
+      }
+  }
+
   private fun PathNode.points(): List<Pair<Float, Float>> =
     when (this) {
       is PathNode.MoveTo -> listOf(x to y)

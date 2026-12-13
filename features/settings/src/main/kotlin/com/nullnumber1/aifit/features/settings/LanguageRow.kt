@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
@@ -30,8 +29,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
-import com.nullnumber1.aifit.core.ui.component.ShapedIcon
-import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.island.islandRowHeadline
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
@@ -46,11 +44,11 @@ internal fun LanguageRow(
   selected: AppLocaleUi,
   onSelect: (AppLocaleUi) -> Unit,
   modifier: Modifier = Modifier,
-  leading: ImageVector = Icons.AutoMirrored.Filled.List,
+  leading: ImageVector = AppIcons.Language,
   onLabelLayout: (String, TextLayoutResult) -> Unit = { _, _ -> },
 ) {
   ListItem(
-    leadingContent = { ShapedIcon(leading, modifier = Modifier.islandRowAnchor()) },
+    leadingContent = { SettingsRowAnchor(leading) },
     supportingContent = {
       FlowRow(
         modifier = Modifier.selectableGroup(),
