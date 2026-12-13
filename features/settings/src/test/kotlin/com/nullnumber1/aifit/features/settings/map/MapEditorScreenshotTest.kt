@@ -83,6 +83,14 @@ class MapEditorScreenshotTest {
   }
 
   @Test
+  fun `actions share the centre line when they fit side by side`() {
+    show(MapLoadState.Content, ThemeMode.Light, 1f)
+    val cancel = compose.onNodeWithTag(MapEditorTags.CANCEL).fetchSemanticsNode().boundsInRoot
+    val set = compose.onNodeWithTag(MapEditorTags.SET).fetchSemanticsNode().boundsInRoot
+    assertEquals(cancel.center.y, set.center.y, 1f)
+  }
+
+  @Test
   fun `set location is disabled while loading`() {
     show(MapLoadState.Loading, ThemeMode.Light, 1f)
     compose.onNodeWithTag(MapEditorTags.SET).assertIsNotEnabled()

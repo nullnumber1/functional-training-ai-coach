@@ -160,6 +160,7 @@ internal fun MapEditor(
           .padding(AppTheme.spacing.l),
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      itemVerticalAlignment = Alignment.CenterVertically,
     ) {
       Button(
         onClick = onCancel,
