@@ -50,7 +50,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -70,6 +73,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -89,12 +93,14 @@ import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.HeroCard
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
@@ -127,8 +133,14 @@ private const val SAMPLE_RUN_TITLE = "Run"
 private const val SAMPLE_RUN_DISTANCE_M = 1_000
 private const val SAMPLE_RUN_TIME_SEC = 330
 
+/** A collapsed title never grows past two lines, even at the largest accessibility font. */
+private const val COLLAPSED_TITLE_MAX_LINES = 2
+
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
+internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
+internal const val DETAIL_TITLE_EXPANDED = "detail_title_expanded"
+internal const val DETAIL_TITLE_COLLAPSED = "detail_title_collapsed"
 
 /** Stateless card of one stored workout (F13); dose captions come from core:ui (#73, #195). */
 @Composable
@@ -320,19 +332,38 @@ private fun ContentBody(
   val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
+      modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
       // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
       // would register two shared elements with the same key and never settle after the transition.
       title = { expanded ->
-        Text(
-          title,
-          style = MaterialTheme.typography.headlineLarge,
-          modifier =
-            if (expanded) {
-              Modifier.headerTitle(headerMetrics).sharedTitle(historyTitleKey(state.id))
-            } else {
-              Modifier
-            },
-        )
+        if (expanded) {
+          Text(
+            title,
+            style = MaterialTheme.typography.headlineLarge,
+            // The expanded title keeps wrapping in full; only the collapsed row is limited.
+            modifier =
+              Modifier.headerTitle(headerMetrics)
+                .sharedTitle(historyTitleKey(state.id))
+                .testTag(DETAIL_TITLE_EXPANDED),
+          )
+        } else {
+          var titleOverflowing by remember { mutableStateOf(false) }
+          Text(
+            title,
+            style = MaterialTheme.typography.headlineLarge,
+            // The collapsed title stays a compact two-line header at fontScale 2. Truncation is a
+            // fade, not ellipsis: DESIGN.md forbids text markup on visible text.
+            maxLines = COLLAPSED_TITLE_MAX_LINES,
+            overflow = TextOverflow.Clip,
+            onTextLayout = { titleOverflowing = it.hasVisualOverflow },
+            modifier =
+              Modifier.testTag(DETAIL_TITLE_COLLAPSED)
+                .fadeOverflow(
+                  titleOverflowing,
+                  FadeOverflowOrientation.End,
+                ),
+          )
+        }
       },
       subtitle = { expanded ->
         Text(

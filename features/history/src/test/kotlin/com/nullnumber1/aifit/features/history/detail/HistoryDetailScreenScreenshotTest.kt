@@ -3,8 +3,10 @@ package com.nullnumber1.aifit.features.history.detail
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -30,6 +32,10 @@ import org.robolectric.annotation.Config
 private const val LONG_COACH_FEEDBACK =
   "Shoulder hurts when I press overhead, so swap the press for dumbbell rows " +
     "and keep the rest short today and finish light"
+private const val COLLAPSED_LONG_TITLE =
+  "Push, Row and Jump: Upper Horizontal Focus with a Long Mobility Finisher"
+private const val DETAIL_FOOTER = "Heavy squats, finisher felt fast."
+private const val RU_DETAIL_FOOTER = "Тяжёлые приседания, финиш прошёл быстро"
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -147,6 +153,28 @@ class HistoryDetailScreenScreenshotTest {
       ThemeMode.Light,
       "history_detail_ru_long_large_font_light",
     )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun collapsedLongEnglishTitleDoubleFontLight() {
+    captureCollapsed(
+      sampleDetailContent.copy(title = COLLAPSED_LONG_TITLE),
+      DETAIL_FOOTER,
+      ThemeMode.Light,
+      "history_detail_collapsed_long_en_double_font_light",
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun collapsedLongRussianTitleDoubleFontLight() {
+    captureCollapsed(
+      russianLongDetail(),
+      RU_DETAIL_FOOTER,
+      ThemeMode.Light,
+      "history_detail_collapsed_long_ru_double_font_light",
+    )
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -316,6 +344,24 @@ class HistoryDetailScreenScreenshotTest {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { HistoryDetailScreen(state, {}) } }
     }
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  /** Scrolls past the expanded title, then captures the pinned two-line header. */
+  private fun captureCollapsed(
+    state: HistoryDetailUiState,
+    footer: String,
+    mode: ThemeMode,
+    name: String,
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) { Surface { HistoryDetailScreen(state, {}) } }
+    }
+    compose.waitForIdle()
+    compose.onNodeWithText(footer).performScrollTo()
+    compose.waitForIdle()
+    compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).assertExists()
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
