@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,15 +13,9 @@ import org.junit.Test
 class RussianBodyCopyTest {
   @Test
   fun `body hint and error texts do not start with an infinitive`() {
-    val violations =
-      russianStrings()
-        .filter { (_, key, text) ->
-          isUserFacingText(key) && !isAllowed(key) && startsWithInfinitive(text)
-        }
-        .map { (file, key, text) -> "$key (${file.name}): $text" }
-
+    val violations = findViolations(russianStrings())
     val report = buildString {
-      appendLine("Russian body/hint/error texts must use the polite imperative:")
+      appendLine("Russian body/hint/error sentences must use the polite imperative:")
       violations.forEach(::appendLine)
       appendLine("Allowed infinitives (button labels and content descriptions):")
       ALLOWED_INFINITIVES.forEach { (key, reason) -> appendLine("$key: $reason") }
@@ -41,6 +36,43 @@ class RussianBodyCopyTest {
     }
   }
 
+  @Test
+  fun `infinitive at the start of a later sentence is detected`() {
+    val bad = fakeResources("fake_error" to "Нет соединения. Повторить попытку.")
+    val good = fakeResources("fake_error" to "Нет соединения. Повторите попытку.")
+
+    assertTrue(
+      "The infinitive in the second sentence must be reported",
+      findViolations(bad).isNotEmpty(),
+    )
+    assertTrue("The imperative in the second sentence must pass", findViolations(good).isEmpty())
+  }
+
+  @Test
+  fun `format arguments and quoted names are skipped before the first word`() {
+    val violations =
+      findViolations(
+        fakeResources(
+          "fake_format_error" to "Нет соединения. %1${'$'}s повторить.",
+          "fake_quoted_error" to "Нет соединения. «Скрыть» недоступно.",
+        ),
+      )
+
+    assertEquals(1, violations.size)
+    assertTrue(violations.single().startsWith("fake_format_error"))
+  }
+
+  private fun findViolations(strings: List<Triple<File, String, String>>): List<String> =
+    strings
+      .filter { (_, key, text) ->
+        isUserFacingText(key) && !isAllowed(key) && hasInfinitiveSentence(text)
+      }
+      .map { (file, key, text) -> "$key (${file.name}): $text" }
+
+  private fun fakeResources(vararg entries: Pair<String, String>) = entries.map { (key, text) ->
+    Triple(File("fake.xml"), key, text)
+  }
+
   private fun isUserFacingText(key: String) =
     key.endsWith("_body") ||
       key.endsWith("_hint") ||
@@ -49,9 +81,15 @@ class RussianBodyCopyTest {
 
   private fun isAllowed(key: String) = key in ALLOWED_INFINITIVES
 
+  private fun hasInfinitiveSentence(text: String) =
+    text.split(SENTENCE_BREAK).any(::startsWithInfinitive)
+
   private fun startsWithInfinitive(text: String): Boolean {
-    val first = text.split(WHITESPACE).firstOrNull()?.lowercase() ?: return false
-    return INFINITIVE_SUFFIXES.any(first::endsWith)
+    val first =
+      FIRST_WORD.find(QUOTED_NAME.replace(FORMAT_ARGUMENT.replace(text, ""), ""))?.value
+        ?: return false
+    val word = first.lowercase()
+    return INFINITIVE_SUFFIXES.any(word::endsWith)
   }
 
   private fun russianStrings(): List<Triple<File, String, String>> {
@@ -102,7 +140,10 @@ class RussianBodyCopyTest {
       .replace("&#160;", "\u00a0")
 
   private companion object {
-    val WHITESPACE = Regex("\\s+")
+    val SENTENCE_BREAK = Regex("""(?<=[.!?])\s+""")
+    val FIRST_WORD = Regex("""[\p{L}\p{N}][\p{L}\p{N}-]*""")
+    val FORMAT_ARGUMENT = Regex("""%[0-9$]*[a-zA-Z]""")
+    val QUOTED_NAME = Regex("""«[^«»]*»|\x22[^\x22]*\x22""")
     val STRING_TAG = Regex("""<string\s+name="([^"]+)"[^>]*>([\s\S]*?)</string>""")
     val TAG = Regex("""<[^>]+>""")
     val INFINITIVE_SUFFIXES = listOf("ться", "тись", "ть", "ти")
