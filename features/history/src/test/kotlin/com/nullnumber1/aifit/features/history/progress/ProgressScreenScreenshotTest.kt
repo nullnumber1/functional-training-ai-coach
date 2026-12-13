@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -148,6 +149,25 @@ class ProgressScreenScreenshotTest {
   @Test fun sparseLight() = capture(ThemeMode.Light, sparseProgress, "progress_sparse_light")
 
   @Test fun sparseDark() = capture(ThemeMode.Dark, sparseProgress, "progress_sparse_dark")
+
+  @Test
+  fun strengthEmptyLight() =
+    capture(
+      ThemeMode.Light,
+      strengthEmptyProgress,
+      "progress_strength_empty_light",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun strengthEmptyRussianLight() =
+    capture(
+      ThemeMode.Light,
+      strengthEmptyProgress,
+      "progress_strength_empty_ru_light",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
 
   @Test fun emptyLight() = capture(ThemeMode.Light, ProgressUiState.Empty, "progress_empty_light")
 
@@ -338,6 +358,7 @@ class ProgressScreenScreenshotTest {
     name: String,
     scrollToChart: String? = null,
     scrollToTile: String? = null,
+    scrollToText: String? = null,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressScreen(state, {}, {}) } }
@@ -346,6 +367,7 @@ class ProgressScreenScreenshotTest {
       compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
     // The first card's caption is the first match; other cards repeat the same caption.
     if (scrollToTile != null) compose.onNodeWithContentDescription(scrollToTile).performScrollTo()
+    if (scrollToText != null) compose.onNodeWithText(scrollToText).performScrollTo()
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }

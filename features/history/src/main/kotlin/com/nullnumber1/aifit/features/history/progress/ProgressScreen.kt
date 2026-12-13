@@ -447,69 +447,77 @@ private fun StrengthIsland(
       title = stringResource(R.string.progress_strength),
       count = exercises.size.takeIf { it > 0 },
     )
-    Row(
-      modifier = Modifier.horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-    ) {
-      exercises.forEach { exercise ->
-        val selected = exercise.exerciseId == selectedId
-        FilterChip(
-          selected = selected,
-          onClick = { onSelectExercise(exercise.exerciseId) },
-          label = { Text(exercise.name) },
-          // Single choice: primary fill with an onPrimary check, as required by DESIGN.md.
-          leadingIcon =
-            if (selected) {
-              { Icon(Icons.Filled.Check, contentDescription = null) }
-            } else null,
-          colors =
-            FilterChipDefaults.filterChipColors(
-              selectedContainerColor = MaterialTheme.colorScheme.primary,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-              selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-          border =
-            FilterChipDefaults.filterChipBorder(
-              enabled = true,
-              selected = selected,
-              borderColor = MaterialTheme.colorScheme.outlineVariant,
-              selectedBorderColor = MaterialTheme.colorScheme.primary,
-              borderWidth = AppTheme.spacing.xxs,
-              selectedBorderWidth = AppTheme.spacing.xxs,
-            ),
-          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-        )
-      }
-    }
-    val selected = exercises.firstOrNull { it.exerciseId == selectedId }
-    if (selected != null) {
-      IslandChart {
-        LiftChart(
-          title = stringResource(R.string.progress_top_set),
-          points = selected.topKg,
-          description = stringResource(R.string.progress_top_description, selected.name),
-          hint =
-            stringResource(R.string.progress_trend_hint).takeIf {
-              selected.topKg.size < COUNT_FOR_TREND
-            },
-          trend = selected.trend,
-        )
-      }
-      IslandChart {
-        LiftChart(
-          title = stringResource(R.string.progress_volume),
-          points = selected.volumeKg,
-          description = stringResource(R.string.progress_volume_description, selected.name),
-          hint = null,
-          trend = null,
-        )
-      }
-    } else if (exercises.isNotEmpty()) {
+    if (exercises.isEmpty()) {
       Text(
-        text = stringResource(R.string.progress_select_lift),
+        text = stringResource(R.string.progress_strength_hint),
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
       )
+    } else {
+      Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      ) {
+        exercises.forEach { exercise ->
+          val selected = exercise.exerciseId == selectedId
+          FilterChip(
+            selected = selected,
+            onClick = { onSelectExercise(exercise.exerciseId) },
+            label = { Text(exercise.name) },
+            // Single choice: primary fill with an onPrimary check, as required by DESIGN.md.
+            leadingIcon =
+              if (selected) {
+                { Icon(Icons.Filled.Check, contentDescription = null) }
+              } else null,
+            colors =
+              FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+            border =
+              FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                selectedBorderColor = MaterialTheme.colorScheme.primary,
+                borderWidth = AppTheme.spacing.xxs,
+                selectedBorderWidth = AppTheme.spacing.xxs,
+              ),
+            modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+          )
+        }
+      }
+      val selected = exercises.firstOrNull { it.exerciseId == selectedId }
+      if (selected != null) {
+        IslandChart {
+          LiftChart(
+            title = stringResource(R.string.progress_top_set),
+            points = selected.topKg,
+            description = stringResource(R.string.progress_top_description, selected.name),
+            hint =
+              stringResource(R.string.progress_trend_hint).takeIf {
+                selected.topKg.size < COUNT_FOR_TREND
+              },
+            trend = selected.trend,
+          )
+        }
+        IslandChart {
+          LiftChart(
+            title = stringResource(R.string.progress_volume),
+            points = selected.volumeKg,
+            description = stringResource(R.string.progress_volume_description, selected.name),
+            hint = null,
+            trend = null,
+          )
+        }
+      } else {
+        Text(
+          text = stringResource(R.string.progress_select_lift),
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
+        )
+      }
     }
   }
 }
@@ -830,6 +838,10 @@ internal val sparseProgress =
     selectedExerciseId = "deadlift",
     metcons = emptyList(),
   )
+
+/** Finished workouts with no weighted sets: the Strength section explains its empty state. */
+internal val strengthEmptyProgress =
+  sampleProgress.copy(exercises = emptyList(), selectedExerciseId = null)
 
 /** One place in every week: the chart keeps its original bars and shows no legend. */
 internal val singlePlaceProgress =
