@@ -25,6 +25,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -49,6 +50,26 @@ class RunLogScreenshotTest {
   @Test fun runSheetLight() = capture("log_run_sheet_light", ThemeMode.Light) { RunSheetContent() }
 
   @Test fun runSheetDark() = capture("log_run_sheet_dark", ThemeMode.Dark) { RunSheetContent() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun runTableRussianFont1() =
+    capture("log_run_table_ru_font_1", ThemeMode.Light) { RussianRunTable() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun runTableRussianFont2() =
+    capture("log_run_table_ru_font_2", ThemeMode.Light) { RussianRunTable() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun runSheetRussianFont1() =
+    capture("log_run_sheet_ru_font_1", ThemeMode.Light) { RussianRunSheetContent() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun runSheetRussianFont2() =
+    capture("log_run_sheet_ru_font_2", ThemeMode.Light) { RussianRunSheetContent() }
 
   @Test
   fun `the modal run sheet composes`() {
@@ -131,6 +152,43 @@ class RunLogScreenshotTest {
     )
   }
 
+  @Composable
+  private fun RussianRunTable() {
+    SetLogTable(
+      rows =
+        listOf(russianRunRow(setIndex = 0, done = true), russianRunRow(setIndex = 1, done = false)),
+      onTap = {},
+      onLongPress = {},
+    )
+  }
+
+  @Composable
+  private fun RussianRunSheetContent() {
+    RunLogSheetContent(
+      RunLogState(0, 0, 0, RunDistanceUnit.Kilometers, "21,1", "1:29:37"),
+      {},
+      {},
+    )
+  }
+
+  private fun russianRunRow(setIndex: Int, done: Boolean) =
+    SetRowUi(
+      itemIndex = 0,
+      setIndex = setIndex,
+      exerciseName = "Бег по пересечённой местности с рюкзаком",
+      plannedKg = null,
+      plannedReps = null,
+      loggedKg = null,
+      loggedReps = null,
+      done = done,
+      isRun = true,
+      blockIndex = 0,
+      plannedDistanceM = 21_100.0,
+      plannedTimeSec = 5_377,
+      loggedDistanceM = 21_100.0.takeIf { done },
+      loggedTimeSec = 5_377.takeIf { done },
+    )
+
   private fun runRow(setIndex: Int, done: Boolean) =
     SetRowUi(
       itemIndex = 0,
@@ -154,6 +212,8 @@ class RunLogScreenshotTest {
 
   private fun capture(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
     compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { content() } } }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
