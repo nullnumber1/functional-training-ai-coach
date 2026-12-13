@@ -785,7 +785,7 @@ class WorkoutRunViewModel(
 private fun isPlannedRun(record: WorkoutRecord, block: Int, row: SetRowUi): Boolean {
   val planBlock = record.plan.blocks.getOrNull(block)
   val item = planBlock?.items?.getOrNull(row.itemIndex)
-  val rounds = if (planBlock != null && item != null) RunMapping.runRounds(planBlock, item) else 0
+  val rounds = if (planBlock != null && item != null) RunMapping.logRounds(planBlock, item) else 0
   return row.isRun && row.setIndex in 0 until rounds
 }
 

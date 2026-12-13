@@ -63,7 +63,10 @@ private const val NBSP = '\u00A0'
 /** Tag of a logged run line, so a UI test can long press the round it needs. */
 internal const val RUN_LOG_ROW_TAG = "run_log_row"
 
-/** Dense, card-free set table of a strength block (F8). Tap logs the plan, long press edits it. */
+/**
+ * Dense, card-free log table (F8). Planned sets can be tapped and long pressed; plan-only rows of a
+ * timed block are informational because its result is entered once, through the block result.
+ */
 @Composable
 fun SetLogTable(
   rows: List<SetRowUi>,
@@ -78,8 +81,10 @@ fun SetLogTable(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
       verticalAlignment = Alignment.CenterVertically,
     ) {
+      // "Run" describes the whole table, not just its first line: a jump or a carry beside a run
+      // leaves the neutral heading in both languages.
       val firstColumn =
-        if (rows.firstOrNull()?.isRun == true) R.string.log_column_round
+        if (rows.isNotEmpty() && rows.all { it.isRun }) R.string.log_column_round
         else R.string.log_column_set
       TableHeading(stringResource(firstColumn), INDEX_WEIGHT, "set_log_head_0")
       TableHeading(stringResource(R.string.log_column_plan), DOSE_WEIGHT, "set_log_head_1")
@@ -140,17 +145,23 @@ private fun SetTableRow(
   val colors = MaterialTheme.colorScheme
   val background = if (row.done) colors.secondaryContainer else colors.surface
   val content = if (row.done) colors.onSecondaryContainer else colors.onSurface
+  val tapLabel = stringResource(R.string.log_log_set)
+  val editLabel = stringResource(R.string.log_edit_set)
+  val interaction =
+    if (row.interactive) {
+      Modifier.combinedClickable(
+        onClick = { onTap(row) },
+        onClickLabel = tapLabel,
+        onLongClick = { onLongPress(row) },
+        onLongClickLabel = editLabel,
+      )
+    } else Modifier
   Row(
     modifier =
       Modifier.fillMaxWidth()
         .background(background)
         .heightIn(min = AppTheme.sizes.touchTarget)
-        .combinedClickable(
-          onClick = { onTap(row) },
-          onClickLabel = stringResource(R.string.log_log_set),
-          onLongClick = { onLongPress(row) },
-          onLongClickLabel = stringResource(R.string.log_edit_set),
-        )
+        .then(interaction)
         .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
         .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -162,7 +173,7 @@ private fun SetTableRow(
       color = if (row.done) content else colors.primary,
       modifier = Modifier.weight(INDEX_WEIGHT).testTag("set_log_cell_0"),
     )
-    DoseCell(row.plannedKg, row.plannedReps, logged = false, "set_log_cell_1")
+    DoseCell(plannedDose(row), logged = false, "set_log_cell_1")
     DoseCell(row.loggedKg, row.loggedReps, logged = true, "set_log_cell_2")
     Box(Modifier.weight(CHECK_WEIGHT).testTag("set_log_cell_3"), Alignment.Center) {
       if (row.done) {
@@ -271,6 +282,12 @@ private fun weightAndReps(kg: Double?, reps: Int?): List<DosePart> {
     reps?.let { DosePart(it.toString(), pluralStringResource(R.plurals.log_unit_reps, it)) },
   )
 }
+
+/** A non-run row keeps its prescribed distance or time, so a carry still shows its dose. */
+@Composable
+private fun plannedDose(row: SetRowUi): List<DosePart> =
+  weightAndReps(row.plannedKg, row.plannedReps) +
+    runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null)
 
 @Composable
 private fun RowScope.DoseCell(parts: List<DosePart>, logged: Boolean, tag: String) {

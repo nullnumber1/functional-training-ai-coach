@@ -34,7 +34,7 @@ class RunLogMappingTest {
     val rows = RunMapping.setRows(block, blockUi(block), 0, emptyList())
 
     assertEquals(listOf("Outdoor run"), rows.map { it.exerciseName })
-    assertEquals(1, RunMapping.runRounds(block, block.items[0]))
+    assertEquals(1, RunMapping.logRounds(block, block.items[0]))
   }
 
   @Test
@@ -59,7 +59,9 @@ class RunLogMappingTest {
 
     assertEquals(1, withPattern.size)
     assertTrue(withPattern.single().isRun)
-    assertEquals(emptyList(), withoutPattern)
+    // Without the catalog pattern the time is not a run: the item still has its own log line.
+    assertEquals(1, withoutPattern.size)
+    assertTrue(withoutPattern.none { it.isRun })
   }
 
   @Test

@@ -19,6 +19,8 @@ data class SetRowUi(
   val plannedTimeSec: Int? = null,
   val loggedDistanceM: Double? = null,
   val loggedTimeSec: Int? = null,
+  /** False for a plan-only row in a timed block, where facts are entered by the block result. */
+  val interactive: Boolean = true,
 ) {
 
   /** Pace of the logged run in seconds per km, or null until distance and time are both entered. */

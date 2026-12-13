@@ -3,11 +3,16 @@ package com.nullnumber1.aifit.features.workout.run.vm
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
+import com.nullnumber1.aifit.features.workout.model.BlockUi
+import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import com.nullnumber1.aifit.features.workout.run.ui.TimerUi
@@ -325,6 +330,63 @@ class RunMappingTest {
     // A non-positive total is treated as absent.
     assertEquals(10, RunMapping.remainingMinutes(blocks, 0, null, 0))
   }
+
+  @Test
+  fun `an amrap logs box jump reps and a distance carry as non-run rows`() {
+    val boxJump = Item("box_jump", null, null, 8, null, null, null, null, null, null)
+    val carry =
+      Item("sandbag_medicine_ball_carry", null, null, null, null, 40, null, null, null, null)
+    val block = Block(BlockKind.Metcon, BlockFormat.Amrap, amrapSpec, listOf(boxJump, carry), null)
+    val names = listOf("Box Jump", "Sandbag / Medicine Ball Carry")
+    val exercises =
+      listOf(
+        Exercise(ExerciseId("box_jump"), names[0], MovementPattern.Locomotion, emptyList()),
+        Exercise(
+          ExerciseId("sandbag_medicine_ball_carry"),
+          names[1],
+          MovementPattern.Carry,
+          emptyList(),
+        ),
+      )
+
+    val rows = RunMapping.setRows(block, logBlockUi(block, names), 0, emptyList(), exercises)
+
+    assertEquals(names, rows.map { it.exerciseName })
+    assertFalse(rows.any { it.isRun })
+    assertEquals(8, rows[0].plannedReps)
+    assertEquals(40.0, checkNotNull(rows[1].plannedDistanceM), 0.0001)
+  }
+
+  @Test
+  fun `an emom lists each plan-only item once and a run once per round`() {
+    val burpee = Item("burpee", null, null, 10, null, null, null, null, null, null)
+    val squat = Item("air_squat", null, null, 15, null, null, null, null, null, null)
+    val run = Item("outdoor_run", null, null, null, null, 200, null, null, null, null)
+    val spec = TimerSpec(null, null, 60, null, null, 10)
+    val block = Block(BlockKind.Metcon, BlockFormat.Emom, spec, listOf(burpee, squat, run), null)
+    val names = listOf("Burpee", "Air Squat", "Outdoor run")
+
+    val rows = RunMapping.setRows(block, logBlockUi(block, names), 0, emptyList())
+
+    assertEquals(
+      listOf(1, 1, 10),
+      names.indices.map { index -> rows.count { it.itemIndex == index } },
+    )
+    assertFalse(rows.filter { it.itemIndex < 2 }.any { it.isRun || it.interactive })
+    assertTrue(rows.filter { it.itemIndex == 2 }.all { it.isRun })
+  }
+
+  private fun logBlockUi(block: Block, names: List<String>) =
+    BlockUi(
+      index = 0,
+      kind = block.kind,
+      format = block.format,
+      timer = block.timer,
+      items = names.mapIndexed { index, name -> ItemUi(index, name, block.items[index], false) },
+      note = null,
+      completed = false,
+      locked = false,
+    )
 
   private fun timedBlock(seconds: Int) =
     Block(
