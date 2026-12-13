@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -253,7 +254,7 @@ fun CheckinScreen(
         }
         CheckinSection(
           stringResource(R.string.checkin_sore_label),
-          Icons.Default.Person,
+          Icons.Default.Warning,
           Modifier.entrance(5),
         ) {
           FlowRow(
