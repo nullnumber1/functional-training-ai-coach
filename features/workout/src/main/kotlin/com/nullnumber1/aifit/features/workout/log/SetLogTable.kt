@@ -248,7 +248,8 @@ private fun RunTableRow(
       modifier = Modifier.weight(INDEX_WEIGHT).testTag("set_log_cell_0"),
     )
     DoseCell(
-      runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null),
+      runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null) +
+        caloriesPart(row.plannedCalories),
       logged = false,
       tag = "set_log_cell_1",
     )
@@ -309,11 +310,19 @@ private fun weightAndReps(kg: Double?, reps: Int?): List<DosePart> {
   )
 }
 
+/** Calories use the shared dose unit, so the chip reads the same as in the plan (F8). */
+@Composable
+private fun caloriesPart(calories: Int?): List<DosePart> =
+  calories?.let {
+    listOf(DosePart(it.toString(), pluralStringResource(UiR.plurals.dose_unit_calories, it)))
+  } ?: emptyList()
+
 /** A non-run row keeps its prescribed distance or time, so a carry still shows its dose. */
 @Composable
 private fun plannedDose(row: SetRowUi): List<DosePart> =
   weightAndReps(row.plannedKg, row.plannedReps) +
-    runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null)
+    runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null) +
+    caloriesPart(row.plannedCalories)
 
 @Composable
 private fun RowScope.DoseCell(parts: List<DosePart>, logged: Boolean, tag: String) {
@@ -460,6 +469,44 @@ private fun SetLogTablePreview() {
             SetRowUi(0, 2, "Back squat", 60.0, 5, null, null, false),
             SetRowUi(1, 0, "Push-up", null, 12, null, 12, true),
             SetRowUi(1, 1, "Push-up", null, 12, null, null, false),
+          ),
+        onTap = {},
+        onLongPress = {},
+      )
+    }
+  }
+}
+
+@Preview
+@Composable
+private fun CalorieLogTablePreview() {
+  AppTheme {
+    Surface {
+      SetLogTable(
+        rows =
+          listOf(
+            SetRowUi(
+              0,
+              0,
+              "Air Bike (Calories)",
+              null,
+              null,
+              null,
+              null,
+              false,
+              plannedCalories = 15,
+            ),
+            SetRowUi(
+              0,
+              1,
+              "Air Bike (Calories)",
+              null,
+              null,
+              null,
+              null,
+              true,
+              plannedCalories = 15,
+            ),
           ),
         onTap = {},
         onLongPress = {},

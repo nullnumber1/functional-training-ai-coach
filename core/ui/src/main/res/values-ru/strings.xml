@@ -17,7 +17,7 @@
   <string name="block_header_state_current">Текущий блок</string>
   <string name="block_header_state_locked">Заблокированный блок</string>
   <string name="block_header_state_completed">Блок завершён</string>
-  <string name="chart_point_spoken">%1$s, %2$s</string>
+  <string name="chart_point_spoken">%1$s на %2$s</string>
   <string name="error_state_retry">Повторить</string>
   <string name="dictation_button_start">Диктовать</string>
   <string name="dictation_button_stop">Остановить диктовку</string>

@@ -152,6 +152,44 @@ class ExerciseDetailTest {
   }
 
   @Test
+  fun `muscles row shows localized names instead of catalog keys`() {
+    val state =
+      sampleDetailContent.copy(
+        exercise =
+          sampleDetailContent.exercise.copy(muscles = listOf("lower_back", "quadriceps", "lats")),
+      )
+    compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
+
+    compose.onNodeWithText("Lower back, quadriceps, lats").assertExists()
+    compose.onNodeWithText("lower_back, quadriceps, lats").assertDoesNotExist()
+  }
+
+  @Test
+  fun `muscles row falls back to a readable form for an unknown key`() {
+    val state =
+      sampleDetailContent.copy(
+        exercise = sampleDetailContent.exercise.copy(muscles = listOf("some_obscure_muscle")),
+      )
+    compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
+
+    compose.onNodeWithText("Some obscure muscle").assertExists()
+    compose.onNodeWithText("some_obscure_muscle").assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `muscles row shows Russian names for catalog keys`() {
+    val state =
+      sampleDetailContent.copy(
+        exercise =
+          sampleDetailContent.exercise.copy(muscles = listOf("lower_back", "quadriceps", "lats")),
+      )
+    compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
+
+    compose.onNodeWithText("Поясница, квадрицепсы, широчайшие").assertExists()
+  }
+
+  @Test
   fun `an exercise without muscles drops the whole muscles row`() {
     val state =
       sampleDetailContent.copy(

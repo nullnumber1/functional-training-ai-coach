@@ -158,6 +158,7 @@ internal object RunMapping {
             plannedTimeSec = item.timeSec,
             loggedDistanceM = log?.distanceM,
             loggedTimeSec = log?.timeSec,
+            plannedCalories = item.calories,
           )
         } else {
           SetRowUi(
@@ -174,6 +175,7 @@ internal object RunMapping {
             plannedTimeSec = item.timeSec,
             // A timed block records its result once, through the block result sheet, not per item.
             interactive = block.format == BlockFormat.Sets,
+            plannedCalories = item.calories,
           )
         }
       }

@@ -358,6 +358,23 @@ class RunMappingTest {
   }
 
   @Test
+  fun `a calorie only item maps its planned calories into the log row`() {
+    val airBike = Item("air_bike_calories", null, null, null, null, null, 15, null, null, null)
+    val block = Block(BlockKind.Metcon, BlockFormat.Amrap, amrapSpec, listOf(airBike), null)
+    val names = listOf("Air Bike (Calories)")
+
+    val rows = RunMapping.setRows(block, logBlockUi(block, names), 0, emptyList())
+
+    val row = rows.single()
+    assertEquals(15, row.plannedCalories)
+    assertNull(row.plannedKg)
+    assertNull(row.plannedReps)
+    assertNull(row.plannedDistanceM)
+    assertNull(row.plannedTimeSec)
+    assertFalse(row.isRun)
+  }
+
+  @Test
   fun `an emom lists each plan-only item once and a run once per round`() {
     val burpee = Item("burpee", null, null, 10, null, null, null, null, null, null)
     val squat = Item("air_squat", null, null, 15, null, null, null, null, null, null)
