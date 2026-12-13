@@ -392,6 +392,9 @@ private fun ContentBody(
             Icon(
               Icons.Outlined.Delete,
               contentDescription = stringResource(R.string.history_detail_delete),
+              // The transparent app bar sits over a tonal surface spot: `onSurfaceVariant` (the
+              // action default) drops below 3:1 there, while `onSurface` stays readable.
+              tint = MaterialTheme.colorScheme.onSurface,
             )
           }
         }

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -61,6 +62,7 @@ class MapEditorScreenshotTest {
   fun contentRussianNarrowFontScaleTwo() {
     show(MapLoadState.Content, ThemeMode.Light, 2f)
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose
       .onRoot()
@@ -113,6 +115,7 @@ class MapEditorScreenshotTest {
   private fun capture(state: MapLoadState, mode: ThemeMode, scale: Float, name: String) {
     show(state, mode, scale)
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -164,6 +167,7 @@ class MapEditorRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/map_editor_content_ru.png")
   }
 }
