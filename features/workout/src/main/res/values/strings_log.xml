@@ -10,6 +10,7 @@
   <string name="log_edit_set">Edit set</string>
   <string name="log_kg">kg</string>
   <string name="log_reps">reps</string>
+  <!-- ImpliedQuantity: the count is in its own Text, so the plural carries only the unit word. -->
   <plurals name="log_unit_reps" tools:ignore="ImpliedQuantity">
     <item quantity="one">rep</item>
     <item quantity="few">reps</item>

@@ -40,4 +40,16 @@ class NumberFormatTest {
   @Test
   fun `Russian locale keeps numbers compact without grouping`() =
     assertEquals("21100", formatNumber(21_100.0, russian))
+
+  @Test
+  fun `editable number keeps every fraction digit in English`() =
+    assertEquals("1.23", formatEditableNumber(1.23, Locale.ENGLISH))
+
+  @Test
+  fun `editable number keeps every fraction digit in Russian`() =
+    assertEquals("1,23", formatEditableNumber(1.23, russian))
+
+  @Test
+  fun `editable whole number drops trailing zeros`() =
+    assertEquals("60", formatEditableNumber(60.0, russian))
 }

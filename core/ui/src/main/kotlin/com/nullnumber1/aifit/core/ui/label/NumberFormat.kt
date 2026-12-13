@@ -1,5 +1,7 @@
 package com.nullnumber1.aifit.core.ui.label
 
+import java.math.BigDecimal
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -16,3 +18,14 @@ fun formatNumber(value: Double, locale: Locale): String =
       maximumFractionDigits = 1
     }
     .format(value)
+
+/**
+ * Full-precision number for an editable field: no rounding or grouping, only the locale decimal
+ * separator. Unlike [formatNumber], this keeps a value such as 1.23 km intact for the parser, so
+ * saving an edited draft does not change the stored distance.
+ */
+fun formatEditableNumber(value: Double, locale: Locale): String {
+  val plain = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+  val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
+  return if (separator == '.') plain else plain.replace('.', separator)
+}

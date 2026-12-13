@@ -79,6 +79,36 @@ class RunLogReducerTest {
   }
 
   @Test
+  fun `planned distance with two fraction digits round-trips through the draft and the saved fact`() {
+    val row =
+      SetRowUi(
+        0,
+        0,
+        "Outdoor run",
+        null,
+        null,
+        null,
+        null,
+        false,
+        true,
+        plannedDistanceM = 1_230.0,
+        plannedTimeSec = 690,
+      )
+    val draft = RunLogState.from(row)
+
+    assertEquals(1_230.0, draft.distanceM)
+    assertEquals(1_230.0, draft.toLog()?.distanceM)
+  }
+
+  @Test
+  fun `unit switch keeps a distance with two fraction digits`() {
+    val km = RunLogState(0, 0, 0, RunDistanceUnit.Kilometers, "1.23", "11:30")
+    val metres = RunLogReducer.reduce(km, RunLogEvent.UnitChanged(RunDistanceUnit.Meters))
+
+    assertEquals(1_230.0, metres.distanceM)
+  }
+
+  @Test
   fun `switching units converts the visible value but keeps the same distance`() {
     val km = RunLogState(0, 0, 0, RunDistanceUnit.Kilometers, "2.1", "11:30")
     val metres = RunLogReducer.reduce(km, RunLogEvent.UnitChanged(RunDistanceUnit.Meters))

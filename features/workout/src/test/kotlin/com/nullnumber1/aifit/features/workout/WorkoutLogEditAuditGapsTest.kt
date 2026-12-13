@@ -145,6 +145,8 @@ class WorkoutLogEditAuditGapsTest {
       button.fetchSemanticsNode().size.height > px(AppTheme.sizes.primaryAction),
       "Save button clips its large label: ${button.fetchSemanticsNode().size.height}",
     )
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun checkSetTable() {
