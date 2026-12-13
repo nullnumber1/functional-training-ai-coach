@@ -77,6 +77,24 @@ class HistoryListScreenScreenshotTest {
   fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "history_list_ru_large_font_light")
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun cardMetaDoubleFontLight() =
+    capture(
+      HistoryListUiState.Content(listOf(sampleHistoryRows.first())),
+      ThemeMode.Light,
+      "history_card_meta_double_font_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun cardMetaDoubleFontRuLight() =
+    capture(
+      HistoryListUiState.Content(listOf(sampleHistoryRows.first())),
+      ThemeMode.Light,
+      "history_card_meta_double_font_ru_light",
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun russianLongLight() = captureRussianLong(ThemeMode.Light, "history_list_ru_long_light")
 
