@@ -37,7 +37,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * With [avoidCrowdedTrailing], a trailing badge that would split a word in the headline moves below
  * it and lets the headline take the full row width. The decision comes from the headline's own text
  * layout; a badge that leaves every word whole keeps its place at the end of the row. The decision
- * is recomputed when the headline, the row width or the font scale changes.
+ * is recomputed when the headline, the row width or the font scale changes. Only rows that opt in
+ * measure their width through subcomposition; the rest lay out directly.
  */
 @Composable
 fun IslandRow(
@@ -79,46 +80,89 @@ fun IslandRow(
         )
       }
     } else null
-  // The decision depends on the width the headline gets, which changes with the row width, the
-  // headline itself and the font scale. Recompute it from a clean state whenever one of those
-  // inputs changes so a wider row, a shorter text or a smaller font can restore the trailing badge.
-  // Within one set of inputs the latch only moves false -> true: flipping back would put the badge
-  // beside the headline again and re-break the word on the next layout pass.
-  BoxWithConstraints {
-    var badgeBelow by remember(headline, maxWidth, LocalDensity.current) { mutableStateOf(false) }
-    val below = avoidCrowdedTrailing && badgeBelow && trailing != null
-    val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
-      if (avoidCrowdedTrailing && !badgeBelow) {
-        { if (it.breaksWord(headline)) badgeBelow = true }
-      } else null
-
-    IslandListItem(
+  // Only rows that can move a trailing badge need the available width. BoxWithConstraints is a
+  // SubcomposeLayout: wrapping every row costs an extra subcomposition and makes intrinsic
+  // measurement (e.g. Modifier.height(IntrinsicSize.Min)) throw for callers that need it.
+  if (avoidCrowdedTrailing && trailing != null) {
+    BoxWithConstraints {
+      // The decision depends on the width the headline gets, which changes with the row width, the
+      // headline itself and the font scale. Recompute it from a clean state whenever one of those
+      // inputs changes so a wider row, a shorter text or a smaller font can restore the trailing
+      // badge. Within one set of inputs the latch only moves false -> true: flipping back would put
+      // the badge beside the headline again and re-break the word on the next layout pass.
+      var badgeBelow by remember(headline, maxWidth, LocalDensity.current) { mutableStateOf(false) }
+      val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
+        if (!badgeBelow) {
+          { if (it.breaksWord(headline)) badgeBelow = true }
+        } else null
+      IslandRowContent(
+        headline = {
+          Text(
+            text = headline,
+            style = headlineStyle,
+            modifier = headlineModifier,
+            onTextLayout = onHeadlineLayout,
+          )
+        },
+        supportingText = supportingText,
+        supportingContent = supportingContent,
+        leading = leading,
+        leadingContent = leadingContent,
+        trailing = trailing,
+        onClick = onClick,
+        below = badgeBelow,
+        modifier = modifier,
+      )
+    }
+  } else {
+    IslandRowContent(
       headline = {
-        Text(
-          text = headline,
-          style = headlineStyle,
-          modifier = headlineModifier,
-          onTextLayout = onHeadlineLayout,
-        )
+        Text(text = headline, style = headlineStyle, modifier = headlineModifier)
       },
-      supportingText = if (below) null else supportingText,
-      supportingContent =
-        if (below) {
-          {
-            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-              supportingText?.invoke()
-              supportingContent?.invoke()
-              trailing()
-            }
-          }
-        } else supportingContent,
+      supportingText = supportingText,
+      supportingContent = supportingContent,
       leading = leading,
       leadingContent = leadingContent,
-      trailing = if (below) null else trailing,
+      trailing = trailing,
       onClick = onClick,
+      below = false,
       modifier = modifier,
     )
   }
+}
+
+/** Places the row, moving the trailing badge below the headline when [below] is set. */
+@Composable
+private fun IslandRowContent(
+  headline: @Composable () -> Unit,
+  supportingText: (@Composable () -> Unit)?,
+  supportingContent: (@Composable () -> Unit)?,
+  leading: ImageVector?,
+  leadingContent: (@Composable () -> Unit)?,
+  trailing: (@Composable () -> Unit)?,
+  onClick: (() -> Unit)?,
+  below: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  IslandListItem(
+    headline = headline,
+    supportingText = if (below) null else supportingText,
+    supportingContent =
+      if (below) {
+        {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            supportingText?.invoke()
+            supportingContent?.invoke()
+            trailing?.invoke()
+          }
+        }
+      } else supportingContent,
+    leading = leading,
+    leadingContent = leadingContent,
+    trailing = if (below) null else trailing,
+    onClick = onClick,
+    modifier = modifier,
+  )
 }
 
 /** The single list item shared by the plain and the badge-below layouts. */
