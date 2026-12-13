@@ -324,6 +324,7 @@ private fun MapLocationOverlay(
       onCancel = { onEvent(SettingsEvent.CloseMap) },
       onSet = { onEvent(SettingsEvent.SetMapLocation(it)) },
       onCameraMoved = { onEvent(SettingsEvent.MapCameraMoved(it)) },
+      follow = current.mapFollow,
       factory = mapHostFactory,
     )
   }

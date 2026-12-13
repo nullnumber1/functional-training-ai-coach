@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ internal fun MapEditor(
   onSet: (GeoPoint) -> Unit,
   onCameraMoved: (MapCamera) -> Unit,
   modifier: Modifier = Modifier,
+  follow: MapCamera? = null,
   factory: MapHostFactory = MapLibreMapHostFactory,
 ) {
   val context = LocalContext.current
@@ -119,7 +121,7 @@ internal fun MapEditor(
     host.applyStyle(dark, palette)
   }
   // A coarse fix may arrive after the editor opened; before the first frame it needs no animation.
-  CameraFollowEffect(host, camera, loadState)
+  CameraFollowEffect(host, follow, loadState)
   // The map runs under the status bar: light tiles need dark icons, dark tiles need light ones.
   MapStatusBarAppearance(dark)
 
@@ -179,13 +181,15 @@ internal fun MapEditor(
   }
 }
 
-/** Keeps the native camera in step with a later coarse fix without re-creating the map host. */
+/**
+ * Moves the native camera to a later coarse fix without re-creating the map host. Only [follow]
+ * drives it: the live camera echoed back from the controller lags a drag and must not pull it back.
+ */
 @Composable
-private fun CameraFollowEffect(host: MapHost, camera: MapCamera, loadState: MapLoadState) {
-  LaunchedEffect(camera, loadState) {
-    if (camera != host.camera.value) {
-      host.moveCamera(camera, animate = loadState == MapLoadState.Content)
-    }
+private fun CameraFollowEffect(host: MapHost, follow: MapCamera?, loadState: MapLoadState) {
+  val shown by rememberUpdatedState(loadState == MapLoadState.Content)
+  LaunchedEffect(host, follow) {
+    if (follow != null && follow != host.camera.value) host.moveCamera(follow, animate = shown)
   }
 }
 

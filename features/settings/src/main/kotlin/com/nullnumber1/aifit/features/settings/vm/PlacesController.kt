@@ -79,6 +79,8 @@ internal class PlacesController(
   val locationSearch = MutableStateFlow<LocationSearchUi>(LocationSearchUi.Idle)
   /** First camera of the open map editor; null when no editor is open. */
   val mapCamera = MutableStateFlow<MapCamera?>(null)
+  /** Set only by a late coarse fix; the pan echo in [mapCamera] must never move the camera. */
+  val mapFollow = MutableStateFlow<MapCamera?>(null)
   private var searchJob: Job? = null
   private var locationJob: Job? = null
   private var mapLocationJob: Job? = null
@@ -185,9 +187,7 @@ internal class PlacesController(
         true
       }
       is SettingsEvent.MapCameraMoved -> {
-        if (mapCamera.value != null && mapCamera.value != event.camera) {
-          mapCamera.value = event.camera
-        }
+        onMapCameraMoved(event.camera)
         true
       }
       is SettingsEvent.SetMapLocation -> {
@@ -274,11 +274,18 @@ internal class PlacesController(
     locationGeneration++
   }
 
+  /** The live camera survives rotation; once it reaches the fix, the fix is no longer followed. */
+  private fun onMapCameraMoved(camera: MapCamera) {
+    if (camera == mapFollow.value) mapFollow.value = null
+    if (mapCamera.value != null && mapCamera.value != camera) mapCamera.value = camera
+  }
+
   /** A fix requested for the map must not move a camera the user has already left. */
   private fun cancelMapLocationWork() {
     mapLocationJob?.cancel()
     mapLocationJob = null
     mapLocationGeneration++
+    mapFollow.value = null
   }
 
   private fun addPlace() {
@@ -427,7 +434,9 @@ internal class PlacesController(
         currentCoroutineContext().ensureActive()
         if (generation != mapLocationGeneration || mapCamera.value == null) return@launch
         if (result is CurrentLocationResult.Located) {
-          mapCamera.value = MapCamera(result.point, MapDefaults.CURRENT_ZOOM)
+          val fix = MapCamera(result.point, MapDefaults.CURRENT_ZOOM)
+          mapCamera.value = fix
+          mapFollow.value = fix
         }
       }
     }

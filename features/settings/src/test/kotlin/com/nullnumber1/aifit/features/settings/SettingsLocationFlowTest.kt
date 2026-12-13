@@ -134,7 +134,7 @@ class SettingsLocationFlowTest {
     settle()
 
     compose
-      .onNodeWithText("Could not get your location. Try again or pick on map")
+      .onNodeWithText("Could not get your location. Try again or pick on the map")
       .assertIsDisplayed()
     compose.onNodeWithText("52.52° N, 13.41° E").assertIsDisplayed()
     assertEquals(stored, places.snapshot.single { it.id == "gym" }.location)
@@ -208,7 +208,7 @@ class SettingsLocationFlowTest {
     compose.onNodeWithTag(PlaceSheetTags.USE_CURRENT).performClick()
     settle()
     compose
-      .onNodeWithText("Could not get your location. Try again or pick on map")
+      .onNodeWithText("Could not get your location. Try again or pick on the map")
       .assertIsDisplayed()
 
     fix.result = CurrentLocationResult.Located(GeoPoint(52.52, 13.41))

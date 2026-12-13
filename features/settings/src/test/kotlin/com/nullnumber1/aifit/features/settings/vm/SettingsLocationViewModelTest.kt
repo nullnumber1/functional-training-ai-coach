@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.features.settings.AppLocaleUi
+import com.nullnumber1.aifit.features.settings.map.MapCamera
 import com.nullnumber1.aifit.features.settings.map.MapDefaults
 import com.nullnumber1.aifit.features.settings.vm.SettingsVmUiState.Ready
 import java.time.ZoneId
@@ -189,6 +190,33 @@ class SettingsLocationViewModelTest {
         MapDefaults.camera(null, Locale.getDefault()).zoom,
         (vm.state.value as Ready).mapCamera?.zoom,
       )
+    }
+
+  @Test
+  fun `a late fix is followed once and a pan or close drops it`() =
+    runTest(dispatcher) {
+      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)))
+      val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      val target = MapCamera(GeoPoint(52.5, 13.4), MapDefaults.CURRENT_ZOOM)
+      assertEquals(target, (vm.state.value as Ready).mapFollow)
+
+      // The editor reached the fix: a re-created editor must keep the user's later pan.
+      vm.onEvent(SettingsEvent.MapCameraMoved(target))
+      advanceUntilIdle()
+      assertEquals(null, (vm.state.value as Ready).mapFollow)
+
+      vm.onEvent(SettingsEvent.CloseMap)
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      assertEquals(target, (vm.state.value as Ready).mapFollow)
+      vm.onEvent(SettingsEvent.CloseMap)
+      advanceUntilIdle()
+      assertEquals(null, (vm.state.value as Ready).mapFollow)
     }
 
   @Test
