@@ -82,6 +82,7 @@ import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
@@ -493,7 +494,10 @@ private fun SessionRow(session: SessionFacts, formatter: AppDateFormatter) {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             session.sets.forEach { fact ->
-              DoseChipRow(setFactParts(fact.kg, fact.reps, timeSec = null))
+              DoseChipRow(
+                if (fact.distanceM != null) runFactParts(fact.distanceM, fact.timeSec)
+                else setFactParts(fact.kg, fact.reps, fact.timeSec),
+              )
             }
           }
         }
@@ -605,8 +609,47 @@ internal val sampleCustomContent =
     sessionCount = 0,
   )
 
+/** Bodyweight reps, a timed hold and a run: the three non-weight fact kinds of a session. */
+internal val sampleMixedFactsContent =
+  ExerciseDetailUiState.Content(
+    exercise =
+      ExerciseDetailUi(
+        "mixed_facts",
+        "Bodyweight Circuit",
+        MovementPattern.PullVertical,
+        listOf(Equipment.Bodyweight),
+        listOf("Latissimus dorsi", "Core"),
+        listOf("Pull up.", "Hold the plank.", "Run one kilometre."),
+        emptyList(),
+        false,
+      ),
+    topKg = emptyList(),
+    lastSessions =
+      listOf(
+        SessionFacts(
+          LocalDate.of(2026, 12, 12),
+          listOf(SetFact(kg = null, reps = null, timeSec = 330, distanceM = 1_000.0)),
+        ),
+        SessionFacts(
+          LocalDate.of(2026, 12, 8),
+          listOf(SetFact(kg = null, reps = null, timeSec = 60)),
+        ),
+        SessionFacts(
+          LocalDate.of(2026, 12, 3),
+          listOf(SetFact(kg = null, reps = 8), SetFact(kg = null, reps = 10)),
+        ),
+      ),
+    sessionCount = 3,
+  )
+
 @Preview(name = "Exercise detail with history")
 @Composable
 private fun DetailPreview() {
   AppTheme { Surface { ExerciseDetailScreen(sampleDetailContent, {}, {}) } }
+}
+
+@Preview(name = "Exercise detail with mixed facts")
+@Composable
+private fun MixedFactsPreview() {
+  AppTheme { Surface { ExerciseDetailScreen(sampleMixedFactsContent, {}, {}) } }
 }

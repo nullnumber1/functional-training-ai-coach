@@ -98,6 +98,23 @@ class ExerciseDetailScreenScreenshotTest {
     capture(sampleDetailContent, ThemeMode.Light, "exercise_detail_large_font_light")
 
   @Test
+  fun mixedFactsLight() =
+    capture(sampleMixedFactsContent, ThemeMode.Light, "exercise_detail_mixed_facts_light")
+
+  @Test
+  fun mixedFactsDark() =
+    capture(sampleMixedFactsContent, ThemeMode.Dark, "exercise_detail_mixed_facts_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun mixedFactsRuLargeFontLight() =
+    capture(
+      sampleMixedFactsContent,
+      ThemeMode.Light,
+      "exercise_detail_mixed_facts_ru_large_font_light",
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun russianLight() = captureRussian(ThemeMode.Light, "exercise_detail_ru_light")
 
