@@ -14,10 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Info
@@ -25,8 +23,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -49,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -183,7 +180,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_base_url),
               leadingContent = {
-                ShapedIcon(Icons.Default.Place, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Place)
               },
               supporting = endpoint.takeIf { state.baseUrl.isEmpty() },
               supportingContent =
@@ -198,7 +195,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_model),
               leadingContent = {
-                ShapedIcon(Icons.Default.Face, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Face)
               },
               supporting = state.model.ifEmpty { stringResource(R.string.settings_not_set) },
               supportingMaxLines = 1,
@@ -209,7 +206,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_api_key),
               leadingContent = {
-                ShapedIcon(Icons.Default.Lock, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Lock)
               },
               supporting =
                 stringResource(
@@ -222,7 +219,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_budget),
               leadingContent = {
-                ShapedIcon(Icons.Default.Info, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Info)
               },
               supporting =
                 pluralStringResource(
@@ -237,7 +234,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_test_connection),
               leadingContent = {
-                ShapedIcon(Icons.Default.Refresh, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Refresh)
               },
               trailing = { ConnectionTrailing(state.connection) },
               onClick = onCheckConnection,
@@ -253,7 +250,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_seed),
               leadingContent = {
-                ShapedIcon(Icons.Default.Person, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Person)
               },
               supporting =
                 state.seedPreview.trim().ifEmpty { stringResource(R.string.settings_not_set) },
@@ -285,7 +282,7 @@ fun SettingsContent(
         ) {
           row("theme") {
             IslandChoiceRow(
-              leading = Icons.Default.Settings,
+              leading = AppIcons.Palette,
               headline = stringResource(R.string.settings_theme),
               options = ThemeModeUi.entries,
               selected = state.themeMode,
@@ -294,7 +291,7 @@ fun SettingsContent(
             )
           }
           row("language") {
-            LanguageRow(state.appLocale, onLanguage, leading = Icons.AutoMirrored.Filled.List)
+            LanguageRow(state.appLocale, onLanguage)
           }
           row("palette") {
             IslandRow(
@@ -318,7 +315,7 @@ fun SettingsContent(
               supporting = stringResource(R.string.settings_pure_black_support),
               checked = state.pureBlack,
               onCheckedChange = onPureBlack,
-              leading = Icons.Default.CheckCircle,
+              leading = AppIcons.Contrast,
             )
           }
           row("dynamic-color") {
@@ -326,7 +323,7 @@ fun SettingsContent(
               headline = stringResource(R.string.settings_dynamic_color),
               checked = state.dynamicColor,
               onCheckedChange = onDynamicColor,
-              leading = Icons.Default.Star,
+              leading = AppIcons.Colorize,
             )
           }
         }
@@ -348,10 +345,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_export),
               leadingContent = {
-                ShapedIcon(
-                  Icons.AutoMirrored.Filled.ExitToApp,
-                  modifier = Modifier.islandRowAnchor(),
-                )
+                SettingsRowAnchor(Icons.AutoMirrored.Filled.ExitToApp)
               },
               onClick = onExport,
             )
@@ -360,7 +354,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_import),
               leadingContent = {
-                ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Add)
               },
               supporting = stringResource(R.string.settings_import_support),
               onClick = onImport,
@@ -370,7 +364,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_sources),
               leadingContent = {
-                ShapedIcon(Icons.Default.Info, modifier = Modifier.islandRowAnchor())
+                SettingsRowAnchor(Icons.Default.Info)
               },
               onClick = onSources,
             )
@@ -384,6 +378,15 @@ fun SettingsContent(
     onConfirm = onImportConfirm,
     onDismiss = onImportDismiss,
   )
+}
+
+/**
+ * The shared anchor of a settings row: one shaped glyph with the island's anchor semantics. Module
+ * visible so the Language row in this package uses the same setup as the rows above it.
+ */
+@Composable
+internal fun SettingsRowAnchor(icon: ImageVector, modifier: Modifier = Modifier) {
+  ShapedIcon(icon, modifier = modifier.islandRowAnchor())
 }
 
 /**
@@ -446,7 +449,7 @@ internal fun SpeechSection(
           IslandRow(
             headline = headline,
             leadingContent = {
-              ShapedIcon(AppIcons.Mic, modifier = Modifier.islandRowAnchor())
+              SettingsRowAnchor(AppIcons.Mic)
             },
             supportingContent = {
               SpeechStatus(
@@ -476,7 +479,7 @@ internal fun SpeechSection(
           IslandRow(
             headline = headline,
             leadingContent = {
-              ShapedIcon(AppIcons.Mic, modifier = Modifier.islandRowAnchor())
+              SettingsRowAnchor(AppIcons.Mic)
             },
             supportingContent = {
               SpeechStatus(
@@ -505,7 +508,7 @@ internal fun SpeechSection(
           IslandRow(
             headline = headline,
             leadingContent = {
-              ShapedIcon(AppIcons.Mic, modifier = Modifier.islandRowAnchor())
+              SettingsRowAnchor(AppIcons.Mic)
             },
             supportingContent = {
               Row(
@@ -522,7 +525,7 @@ internal fun SpeechSection(
             headline = headline,
             headlineModifier = Modifier.testTag(SettingsTags.SPEECH_ROW_TEXT),
             leadingContent = {
-              ShapedIcon(AppIcons.Mic, modifier = Modifier.islandRowAnchor())
+              SettingsRowAnchor(AppIcons.Mic)
             },
             // The state word is the measured supporting line: when it would break, the trailing
             // action moves below and the whole row width becomes available for the word.
@@ -553,7 +556,7 @@ internal fun SpeechSection(
             headline = headline,
             headlineModifier = Modifier.testTag(SettingsTags.SPEECH_ROW_TEXT),
             leadingContent = {
-              ShapedIcon(AppIcons.Mic, modifier = Modifier.islandRowAnchor())
+              SettingsRowAnchor(AppIcons.Mic)
             },
             supporting = stringResource(speech.reason.labelRes()),
             onClick = onDownload,
@@ -658,7 +661,7 @@ private fun PlacesSection(
             if (place.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
             else place.name,
           leadingContent = {
-            ShapedIcon(Icons.Default.Place, modifier = Modifier.islandRowAnchor())
+            SettingsRowAnchor(Icons.Default.Place)
           },
           supporting = stringResource(place.type.labelRes()),
           trailing = {
@@ -682,7 +685,7 @@ private fun PlacesSection(
       IslandRow(
         headline = stringResource(R.string.settings_add_place),
         leadingContent = {
-          ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor())
+          SettingsRowAnchor(Icons.Default.Add)
         },
         modifier = Modifier.testTag(SettingsTags.ADD_PLACE),
         onClick = onAddPlace,
@@ -692,7 +695,7 @@ private fun PlacesSection(
       IslandRow(
         headline = stringResource(R.string.settings_carried_equipment),
         leadingContent = {
-          ShapedIcon(Icons.Default.Build, modifier = Modifier.islandRowAnchor())
+          SettingsRowAnchor(Icons.Default.Build)
         },
         supporting =
           if (state.carriedCount == 0) stringResource(R.string.settings_carried_not_set) else null,
