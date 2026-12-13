@@ -5,6 +5,7 @@ allprojects {
     filter {
       excludeTestsMatching('*SettingsContentScreenshotTest.fontScaleSteps')
       excludeTestsMatching('*SettingsRussianScreenshotTest.settings screen')
+      excludeTestsMatching('*SettingsContentScreenshotTest.longValues*LargeFont')
     }
   }
 }

@@ -87,33 +87,41 @@ class SettingsContentScreenshotTest {
   /** Long AI values split at legal break points; overlong segments fade instead of splitting. */
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi")
-  fun longValuesEnglish() = captureLongValues("en")
+  fun longValuesEnglish() = captureLongValues("en", 1f)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi")
-  fun longValuesRussian() = captureLongValues("ru")
+  fun longValuesRussian() = captureLongValues("ru", 1f)
 
-  private fun captureLongValues(locale: String) {
-    val scale = mutableStateOf(1f)
+  /**
+   * At double font scale the endpoint and model id fade at the row edge. These frames render
+   * differently on Linux (issue #144), so CI on Linux skips them; the macOS gate verifies them.
+   */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi")
+  fun longValuesEnglishLargeFont() = captureLongValues("en", 2f)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi")
+  fun longValuesRussianLargeFont() = captureLongValues("ru", 2f)
+
+  private fun captureLongValues(locale: String, fontScale: Float) {
     compose.setContent {
       val density = LocalDensity.current.density
-      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale.value)) {
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = fontScale)) {
         AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ScreenshotContent(state = longValues) }
       }
     }
-    listOf(1f, 2f).forEach { value ->
-      scale.value = value
-      compose.waitForIdle()
-      compose.assertScreenLayout()
-      if (value == 2f) compose.assertNoMidWordLineBreaks()
-      compose
-        .onRoot()
-        .captureRoboImage(
-          "src/test/screenshots/settings_content_long_values_${locale}_font_${value.toInt()}.png",
-        )
-      assertEndpointSegmentsAdjacent()
-      if (value == 2f) assertValuesClipped()
-    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    if (fontScale == 2f) compose.assertNoMidWordLineBreaks()
+    compose
+      .onRoot()
+      .captureRoboImage(
+        "src/test/screenshots/settings_content_long_values_${locale}_font_${fontScale.toInt()}.png",
+      )
+    assertEndpointSegmentsAdjacent()
+    if (fontScale == 2f) assertValuesClipped()
   }
 
   /** Segments on one line touch, so the endpoint reads as typed, with no gap after a slash. */
