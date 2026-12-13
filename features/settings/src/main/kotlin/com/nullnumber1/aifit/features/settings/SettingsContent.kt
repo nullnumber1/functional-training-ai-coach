@@ -49,6 +49,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -349,11 +352,12 @@ fun SettingsContent(
 
 /**
  * An endpoint that wraps only after a slash: segments sit next to each other with no gap, so a line
- * reads as the original text, and a segment wider than the row fades at its edge.
+ * reads as the original text, and a segment wider than the row fades at its edge. Accessibility
+ * reads the whole value at once: the visual segments are merged into one text node.
  */
 @Composable
 private fun EndpointValue(value: String) {
-  FlowRow {
+  FlowRow(Modifier.clearAndSetSemantics { text = AnnotatedString(value) }) {
     splitEndpoint(value).forEach { segment ->
       var overflowing by remember { mutableStateOf(false) }
       Text(
