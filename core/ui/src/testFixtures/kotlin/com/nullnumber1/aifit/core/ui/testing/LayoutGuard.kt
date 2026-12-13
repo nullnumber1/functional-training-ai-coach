@@ -71,9 +71,10 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
  * break at a slash or a query delimiter of a URL or path is legal too: both halves stay readable.
  * Both trees are walked: the merged tree holds text that a parent combines with its siblings, while
  * the unmerged tree holds every individual text node (for example the supporting line of a list
- * item, which is merged into the row in the default tree).
+ * item, which is merged into the row in the default tree). [useUnmergedTree] is kept for callers
+ * written against the earlier opt-in API; the check now always walks both trees.
  */
-fun ComposeTestRule.assertNoMidWordLineBreaks() {
+fun ComposeTestRule.assertNoMidWordLineBreaks(useUnmergedTree: Boolean = false) {
   val violations =
     listOf(false, true)
       .flatMap { useUnmergedTree ->

@@ -51,6 +51,7 @@ fun IslandRow(
   trailing: (@Composable () -> Unit)? = null,
   onClick: (() -> Unit)? = null,
   supportingMaxLines: Int = Int.MAX_VALUE,
+  supportingStyle: TextStyle = MaterialTheme.typography.bodyMedium,
   headlineStyle: TextStyle = MaterialTheme.typography.bodyLarge,
   /** Replaces the plain [leading] icon, e.g. with a `ShapedIcon` anchor. */
   leadingContent: (@Composable () -> Unit)? = null,
@@ -64,7 +65,7 @@ fun IslandRow(
       { onLayout ->
         Text(
           text = supporting,
-          style = MaterialTheme.typography.bodyMedium,
+          style = supportingStyle,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = supportingMaxLines,
           // One line is clipped by width, not at a word boundary: the fade must land on ink.
