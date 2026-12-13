@@ -132,6 +132,18 @@ class EditSheetsScreenshotTest {
   @Test fun pickerContentDark() = capturePicker(ThemeMode.Dark, "edit_picker_content_dark")
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pickerLargeFontLight() = capturePicker(ThemeMode.Light, "edit_picker_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun pickerRuLight() = capturePicker(ThemeMode.Light, "edit_picker_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pickerRuLargeFontLight() = capturePicker(ThemeMode.Light, "edit_picker_ru_large_font_light")
+
+  @Test
   fun `item sheet mounts its content`() {
     compose.setContent { AppTheme { ItemEditSheet(itemState(), {}, {}, {}, {}, {}) } }
     compose.onNodeWithText(label(R.string.workout_edit_item_title)).assertExists()
