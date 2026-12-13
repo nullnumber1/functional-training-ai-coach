@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -214,6 +216,51 @@ class WeeklyBarChartTest {
 
     assertEquals(setOf(11, 7, 5, 3, 1), indices)
     assertClampedGaps(widths, indices.sorted(), 24f, 4f, 288f)
+  }
+
+  @Test
+  fun `axis captions keep a wider gap than value captions at double font scale`() {
+    val density = Density(density = 3f, fontScale = 2f)
+    val axisGap = axisLabelGapPx(density)
+    val valueGap = with(density) { AppTheme.spacing.xs.toPx() }
+
+    assertTrue("axis gap $axisGap is no wider than the value gap $valueGap", axisGap > valueGap)
+    assertEquals(with(density) { AppTheme.spacing.s.toPx() }, axisGap, delta)
+  }
+
+  @Test
+  fun `en date caption a word space from the last date is dropped`() {
+    val gap = axisLabelGapPx(Density(density = 3f, fontScale = 2f))
+    val slot = 79f
+    val canvas = 12 * slot
+    // "Nov 16" would sit 14 px from "Dec 7" under the old 4 dp gap and read as one string.
+    val widths = List(12) { index -> if (index == 8) 185f else 170f }
+
+    val indices = visibleWeeklyLabelIndices(widths, slot, gap, canvas).sorted()
+
+    assertFalse("caption a word space from the last date is still drawn", 8 in indices)
+    assertClampedGaps(widths, indices, slot, gap, canvas)
+  }
+
+  @Test
+  fun `ru date caption a word space from the last date is dropped`() {
+    val gap = axisLabelGapPx(Density(density = 3f, fontScale = 2f))
+    val slot = 100f
+    val canvas = 12 * slot
+    // Russian short dates are longer: index 8 would sit 17 px from index 11 under the old gap.
+    val widths =
+      List(12) { index ->
+        when (index) {
+          8 -> 225f
+          11 -> 220f
+          else -> 200f
+        }
+      }
+
+    val indices = visibleWeeklyLabelIndices(widths, slot, gap, canvas).sorted()
+
+    assertFalse("caption a word space from the last date is still drawn", 8 in indices)
+    assertClampedGaps(widths, indices, slot, gap, canvas)
   }
 
   private fun assertRawGaps(
