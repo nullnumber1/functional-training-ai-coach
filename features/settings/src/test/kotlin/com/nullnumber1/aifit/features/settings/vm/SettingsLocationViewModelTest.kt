@@ -193,6 +193,30 @@ class SettingsLocationViewModelTest {
     }
 
   @Test
+  fun `a regionless app locale opens the map at the device region`() =
+    runTest(dispatcher) {
+      val previous = Locale.getDefault()
+      Locale.setDefault(Locale.forLanguageTag("ru"))
+      try {
+        val locales = FakeLocaleSource(device = listOf(Locale.forLanguageTag("en-US")))
+        val vm = viewModel(appLocales = locales)
+        advanceUntilIdle()
+
+        vm.onEvent(SettingsEvent.Language(AppLocaleUi.Russian))
+        advanceUntilIdle()
+        vm.onEvent(SettingsEvent.AddPlace)
+        vm.onEvent(SettingsEvent.OpenMap(null))
+        advanceUntilIdle()
+
+        val camera = (vm.state.value as Ready).mapCamera
+        assertEquals(GeoPoint(39.0, -98.0), camera?.target)
+        assertEquals(MapDefaults.COUNTRY_ZOOM, camera?.zoom)
+      } finally {
+        Locale.setDefault(previous)
+      }
+    }
+
+  @Test
   fun `a late fix is followed once and a pan or close drops it`() =
     runTest(dispatcher) {
       val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)))
@@ -547,13 +571,15 @@ class SettingsLocationViewModelTest {
     )
   }
 
-  private class FakeLocaleSource(private val system: List<Locale> = emptyList()) : AppLocaleSource {
+  private class FakeLocaleSource(private val device: List<Locale> = emptyList()) : AppLocaleSource {
     override val appLocales = MutableStateFlow<List<Locale>>(emptyList())
-    override val resolvedLocales = MutableStateFlow(system)
+    override val resolvedLocales = MutableStateFlow(device)
+    override val deviceLocales: List<Locale>
+      get() = device
 
     override fun setAppLocales(locales: List<Locale>) {
       appLocales.value = locales
-      resolvedLocales.value = locales.ifEmpty { system }
+      resolvedLocales.value = locales.ifEmpty { device }
     }
   }
 }

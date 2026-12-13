@@ -50,6 +50,7 @@ import com.nullnumber1.aifit.features.settings.SettingsUiState
 import com.nullnumber1.aifit.features.settings.SpeechFailureUi
 import com.nullnumber1.aifit.features.settings.SpeechModelUi
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
+import com.nullnumber1.aifit.features.settings.map.resolvedCameraLocale
 import com.nullnumber1.aifit.features.settings.sheet.setting
 import com.nullnumber1.aifit.features.settings.toAppLocaleUi
 import java.time.ZoneId
@@ -208,6 +209,9 @@ class SettingsViewModel(
       language = {
         val resolved = appLocales.resolvedLocales.value.firstOrNull() ?: Locale.getDefault()
         if (resolved.language.lowercase(Locale.ROOT) == "ru") "ru" else "en"
+      },
+      cameraLocale = {
+        resolvedCameraLocale(appLocales.resolvedLocales.value, appLocales.deviceLocales)
       },
     )
 
