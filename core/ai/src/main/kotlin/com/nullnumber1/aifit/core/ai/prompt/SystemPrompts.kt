@@ -19,7 +19,36 @@ object SystemPrompts {
       VERSION_6_NUMBER -> VERSION_6_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
+
+  /**
+   * Versioned instructions for debrief extraction (F19). Separate from [generation]: this prompt
+   * extracts facts the user stated, never plans a workout. A new text is a new numbered branch.
+   */
+  fun debrief(version: Int = DEBRIEF_VERSION_1_NUMBER): String =
+    when (version) {
+      DEBRIEF_VERSION_1_NUMBER -> DEBRIEF_VERSION_1_TEXT
+      else -> throw IllegalArgumentException("Unknown debrief prompt version: $version")
+    }
 }
+
+private const val DEBRIEF_VERSION_1_NUMBER = 1
+
+private val DEBRIEF_VERSION_1_TEXT =
+  """
+  You extract workout facts from a post-workout debrief. Answer with one JSON object that matches the provided schema and nothing else.
+
+  - Read the plan with its zero-based block, item and set indices, the timer drafts, the run time and the whole exchange: the debrief text followed by all question and answer pairs.
+  - Extract only what the user stated or clearly implied. Never invent a value.
+  - "As planned" for a set, an item, a block or the whole workout fills its fields with the planned values from the plan.
+  - Record one set fact for each planned set the user mentions, with its done flag and only the fields the user stated or implied.
+  - Record a block fact for each timed block whose score the user states: rounds, extra reps, time or capped out.
+  - Record a run fact for a run item with its distance and time.
+  - Use null for a required field the user did not state or imply, and add its reference to missing.
+  - If missing is not empty, ask exactly one short question in the user's language and name every exercise that has a missing field. Give no advice and no chat.
+  - If missing is empty, set question to null.
+  - Distances are meters, times are seconds and loads are kilograms.
+  """
+    .trimIndent()
 
 private const val VERSION_1_NUMBER = 1
 
