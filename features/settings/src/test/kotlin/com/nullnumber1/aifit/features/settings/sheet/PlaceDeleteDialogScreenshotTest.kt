@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -30,13 +31,26 @@ class PlaceDeleteDialogScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianLargeFontLight() = captureRussian("place_delete_dialog_ru_large_font_light")
 
-  private fun captureRussian(name: String) {
-    capture(
-      ThemeMode.Light,
-      name,
-      "Спортивный зал с зоной функциональной подготовки и тренажерами",
-    )
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowFontScaleTwoEnglish() =
+    captureNarrow("place_delete_dialog_en_narrow_font_2", LONG_PLACE_EN)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun narrowFontScaleTwoRussian() =
+    captureNarrow("place_delete_dialog_ru_narrow_font_2", LONG_PLACE_RU)
+
+  private fun captureNarrow(name: String, place: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) { PlaceDeleteDialog(place, {}, {}) }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
+
+  private fun captureRussian(name: String) = capture(ThemeMode.Light, name, LONG_PLACE_RU)
 
   private fun capture(mode: ThemeMode, name: String, place: String = "Gym") {
     compose.setContent {
@@ -47,3 +61,6 @@ class PlaceDeleteDialogScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
+
+private const val LONG_PLACE_EN = "Fitness room with functional training zone and machines"
+private const val LONG_PLACE_RU = "Спортивный зал с зоной функциональной подготовки и тренажерами"

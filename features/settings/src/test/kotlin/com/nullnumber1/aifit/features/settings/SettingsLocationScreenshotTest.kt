@@ -36,6 +36,15 @@ class SettingsLocationScreenshotTest {
 
   @Test fun locationResultsFontScaleTwo() = capture(ThemeMode.Light, 2f, "location_results_font_2")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun locationNarrowFontScaleTwo() {
+    compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LongEnglishLocation() } } }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/location_results_en_narrow_font_2.png")
+  }
+
   @Test fun locationEmpty() = captureState(LocationSearchUi.Empty, "location_empty_light")
 
   @Test fun locationError() = captureState(LocationSearchUi.Error, "location_error_light")
@@ -148,6 +157,17 @@ class SettingsLocationRussianScreenshotTest {
   fun locationUnavailableRussianFont2() =
     captureRussianState(LocationSearchUi.Unavailable, 2f, "location_unavailable_ru_font_2")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun locationNarrowRussianFont2() {
+    compose.setContent {
+      AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru_narrow_font_2.png")
+  }
+
   private fun captureRussianLocation(name: String) {
     compose.setContent {
       AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
@@ -184,6 +204,26 @@ private fun RussianLocationReference() {
             "Спортивный комплекс с залом и бассейном",
             "Россия",
             GeoPoint(55.7558, 37.6173),
+          ),
+        ),
+      ),
+    onEvent = {},
+  )
+}
+
+@Composable
+private fun LongEnglishLocation() {
+  LocationSection(
+    location = GeoPoint(52.52, 13.41),
+    query = "Berlin, Friedrichstrasse 123",
+    search =
+      LocationSearchUi.Results(
+        listOf(
+          GeocodingMatch(
+            "Berlin, Friedrichstrasse 123, business center",
+            "Sports complex with a training hall and a pool",
+            "Germany",
+            GeoPoint(52.52, 13.405),
           ),
         ),
       ),

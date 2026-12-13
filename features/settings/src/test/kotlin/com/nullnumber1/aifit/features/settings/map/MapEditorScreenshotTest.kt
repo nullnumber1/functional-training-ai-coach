@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -44,6 +45,16 @@ class MapEditorScreenshotTest {
   @Test
   fun contentFontScaleTwo() =
     capture(MapLoadState.Content, ThemeMode.Light, 2f, "map_editor_content_font_2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun contentNarrowFontScaleTwo() {
+    show(MapLoadState.Content, ThemeMode.Light, 2f)
+    compose.assertNoMidWordLineBreaks()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/map_editor_content_en_narrow_font_2.png")
+  }
 
   @Test fun loading() = capture(MapLoadState.Loading, ThemeMode.Light, 1f, "map_editor_loading")
 
