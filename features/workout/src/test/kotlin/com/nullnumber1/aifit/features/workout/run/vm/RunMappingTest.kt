@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
@@ -203,37 +204,72 @@ class RunMappingTest {
 
   @Test
   fun `run data ignores phase clocks outside the work phase`() {
-    val record = RunVmFixtures.record()
+    // The declared total equals the raw estimates (300 + 600 = 900 s), so scaling is neutral.
+    val record =
+      RunVmFixtures.record()
+        .copy(
+          plan =
+            WorkoutPlan(
+              title = "Two blocks",
+              rationale = "Synthetic rationale.",
+              estimatedMinutes = 15,
+              blocks = listOf(timedBlock(300), forTimeBlock(600)),
+            ),
+        )
     fun minutes(status: TimerStatus?) =
-      (buildRunData(
-            record,
-            emptyList(),
-            emptyMap(),
-            status,
-            RunVmFixtures.AMRAP,
-            0,
-            RunVmFixtures.ID,
-          )
-          .screen as RunScreenState.Ready)
+      (buildRunData(record, emptyList(), emptyMap(), status, 0, 0, RunVmFixtures.ID).screen
+          as RunScreenState.Ready)
         .run
         .remainingMinutes
 
     // The AMRAP estimates 300 s and the following For Time block 600 s: both are 15 minutes.
     assertEquals(15, minutes(null))
+    assertEquals(15, minutes(RunVmFixtures.status(0, TimerPhase.Countdown, remaining = 10.seconds)))
+    assertEquals(15, minutes(RunVmFixtures.status(0, TimerPhase.Rest, remaining = 90.seconds)))
+    assertEquals(12, minutes(RunVmFixtures.status(0, TimerPhase.Work, remaining = 61.seconds)))
+  }
+
+  @Test
+  fun `declared total scales block estimates to the planned workout length`() {
+    // Raw estimates 370 + 555 + 740 + 555 = 2220 s (37 min); the plan declares 60 min, so the
+    // scaled shares are 10, 15, 20 and 15 minutes.
+    val blocks = listOf(timedBlock(370), timedBlock(555), timedBlock(740), timedBlock(555))
+    val declared = WorkoutPlan("Four blocks", "Synthetic rationale.", 60, blocks)
+
+    fun minutes(index: Int) =
+      RunMapping.remainingMinutes(declared.blocks, index, null, declared.estimatedMinutes)
+
+    assertEquals(60, minutes(0))
+    assertEquals(50, minutes(1))
+    assertEquals(35, minutes(2))
+    assertEquals(15, minutes(3))
+  }
+
+  @Test
+  fun `running countdown of the last block shows its real time rounded up`() {
+    val blocks = listOf(timedBlock(370), timedBlock(555), timedBlock(740), timedBlock(555))
+    val declared = WorkoutPlan("Four blocks", "Synthetic rationale.", 60, blocks)
+
+    // 61 s of real countdown is two minutes left, not the scaled 15-minute estimate.
     assertEquals(
-      15,
-      minutes(
-        RunVmFixtures.status(RunVmFixtures.AMRAP, TimerPhase.Countdown, remaining = 10.seconds),
+      2,
+      RunMapping.remainingMinutes(
+        declared.blocks,
+        3,
+        clock(61),
+        declared.estimatedMinutes,
       ),
     )
-    assertEquals(
-      15,
-      minutes(RunVmFixtures.status(RunVmFixtures.AMRAP, TimerPhase.Rest, remaining = 90.seconds)),
-    )
-    assertEquals(
-      12,
-      minutes(RunVmFixtures.status(RunVmFixtures.AMRAP, TimerPhase.Work, remaining = 61.seconds)),
-    )
+  }
+
+  @Test
+  fun `without a declared total block estimates keep their raw values`() {
+    val blocks = listOf(timedBlock(300), timedBlock(300))
+    assertEquals(10, RunMapping.remainingMinutes(blocks, 0, null))
+    assertEquals(5, RunMapping.remainingMinutes(blocks, 1, null))
+    assertEquals(7, RunMapping.remainingMinutes(blocks, 0, clock(61)))
+    // A non-positive total is treated as absent.
+    assertEquals(10, RunMapping.remainingMinutes(blocks, 0, null, 0))
   }
 
   private fun timedBlock(seconds: Int) =

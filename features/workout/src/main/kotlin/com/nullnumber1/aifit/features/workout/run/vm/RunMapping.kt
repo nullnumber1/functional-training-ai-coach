@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
 import com.nullnumber1.aifit.features.workout.run.ui.TimerUi
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Pure mapping from the stored workout and the timer status to the run screen (F7, F8). */
@@ -54,20 +55,39 @@ internal object RunMapping {
    * block is used: a phase clock is the remainder of a phase, not of a block, so the initial
    * countdown, rest, a count-up clock, a multi-round work phase (EMOM, Intervals, Tabata) and a
    * finished or absent timer all fall back to the block's estimate. Later blocks always use
-   * estimates. Durations are summed before rounding up. Nothing to show yields null.
+   * estimates.
+   *
+   * A declared [estimatedMinutes] is the total for the whole workout: the rough per-block estimates
+   * are scaled to split it between blocks, so the run opens at the same length the plan announced.
+   * A running countdown still contributes its real remaining time. Durations are summed before
+   * rounding up. Nothing to show yields null.
    */
-  fun remainingMinutes(blocks: List<Block>, blockIndex: Int, timer: TimerUi?): Int? {
+  fun remainingMinutes(
+    blocks: List<Block>,
+    blockIndex: Int,
+    timer: TimerUi?,
+    estimatedMinutes: Int? = null,
+  ): Int? {
+    val estimates = scaledEstimates(blocks, estimatedMinutes)
     val current: Duration =
-      blockCountdown(timer)
-        ?: blocks.getOrNull(blockIndex)?.estimatedSeconds()?.seconds
-        ?: Duration.ZERO
+      blockCountdown(timer) ?: estimates.getOrNull(blockIndex) ?: Duration.ZERO
     val upcoming =
-      blocks.drop(blockIndex + 1).fold(Duration.ZERO) { sum, block ->
-        sum + block.estimatedSeconds().seconds
-      }
+      estimates.drop(blockIndex + 1).fold(Duration.ZERO) { sum, estimate -> sum + estimate }
     val total = current.coerceAtLeast(Duration.ZERO) + upcoming
     return if (total <= Duration.ZERO) null
     else ((total.inWholeMilliseconds + MILLIS_PER_MINUTE - 1) / MILLIS_PER_MINUTE).toInt()
+  }
+
+  /**
+   * Raw block estimates, scaled so their sum equals [estimatedMinutes] when it is a positive total.
+   * Without a declared total, or when the estimates add up to nothing, they are used unchanged.
+   */
+  private fun scaledEstimates(blocks: List<Block>, estimatedMinutes: Int?): List<Duration> {
+    val raw = blocks.map { it.estimatedSeconds().seconds }
+    val total = raw.fold(Duration.ZERO) { sum, estimate -> sum + estimate }
+    val declared = estimatedMinutes?.takeIf { it > 0 }?.minutes
+    val scale = if (declared != null && total > Duration.ZERO) declared / total else 1.0
+    return raw.map { estimate -> estimate * scale }
   }
 
   /**
