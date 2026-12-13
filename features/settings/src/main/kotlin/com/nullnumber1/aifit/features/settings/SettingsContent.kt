@@ -165,9 +165,9 @@ fun SettingsContent(
           title = stringResource(R.string.settings_coach),
           modifier = Modifier.entrance(0),
         ) {
-          // The endpoint is information that must stay readable: each slash-delimited segment gets
-          // its own line and a segment too wide for the row is clipped with a fade. The edit sheet
-          // shows the full value. The model id is one line with the same fade.
+          // The endpoint is information that must stay readable: it wraps only after a slash and a
+          // segment too wide for the row is clipped with a fade. The edit sheet shows the full
+          // value. The model id is one line with the same fade.
           row("base-url") {
             val endpoint = state.baseUrl.ifEmpty { stringResource(R.string.settings_not_set) }
             IslandRow(
@@ -347,13 +347,13 @@ fun SettingsContent(
   )
 }
 
-/** One line per slash-delimited segment of an endpoint; an overlong segment fades at its edge. */
+/**
+ * An endpoint that wraps only after a slash: segments sit next to each other with no gap, so a line
+ * reads as the original text, and a segment wider than the row fades at its edge.
+ */
 @Composable
 private fun EndpointValue(value: String) {
-  FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-  ) {
+  FlowRow {
     splitEndpoint(value).forEach { segment ->
       var overflowing by remember { mutableStateOf(false) }
       Text(

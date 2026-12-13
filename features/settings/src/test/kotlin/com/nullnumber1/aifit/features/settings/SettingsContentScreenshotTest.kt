@@ -111,13 +111,28 @@ class SettingsContentScreenshotTest {
         .captureRoboImage(
           "src/test/screenshots/settings_content_long_values_${locale}_font_${value.toInt()}.png",
         )
+      assertEndpointSegmentsAdjacent()
       if (value == 2f) assertValuesClipped()
     }
   }
 
+  /** Segments on one line touch, so the endpoint reads as typed, with no gap after a slash. */
+  private fun assertEndpointSegmentsAdjacent() {
+    val bounds =
+      compose
+        .onAllNodesWithTag(SettingsTags.BASE_URL_SEGMENT, useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .map { it.boundsInRoot }
+    bounds.zipWithNext().forEach { (previous, next) ->
+      if (next.top == previous.top) {
+        assertEquals("gap after an endpoint segment", previous.right, next.left, 0.5f)
+      }
+    }
+  }
+
   /**
-   * The endpoint keeps one slash-delimited segment per line and fades a segment that cannot fit.
-   * The model id is one clipped line. The edit sheet keeps the full value in both cases.
+   * The endpoint wraps only after a slash and fades a segment that cannot fit. The model id is one
+   * clipped line. The edit sheet keeps the full value in both cases.
    */
   private fun assertValuesClipped() {
     val segments =
