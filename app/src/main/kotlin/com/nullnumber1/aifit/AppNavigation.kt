@@ -25,7 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,10 +65,11 @@ import com.nullnumber1.aifit.features.checkin.vm.CheckinRoute
 import com.nullnumber1.aifit.features.checkin.vm.CheckinViewModel
 import com.nullnumber1.aifit.features.checkin.vm.TodayRoute
 import com.nullnumber1.aifit.features.checkin.vm.TodayViewModel
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailRoute
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailViewModel
-import com.nullnumber1.aifit.features.history.vm.HistoryListRoute
 import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
+import com.nullnumber1.aifit.features.history.vm.HistoryRoute
 import com.nullnumber1.aifit.features.history.vm.ProgressRoute
 import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.onboarding.vm.OnboardingRoute
@@ -241,6 +245,18 @@ internal fun selectTab(backStack: MutableList<NavKey>, tab: NavKey) {
   if (tab != Destination.Home) backStack.add(tab)
 }
 
+/** Reselecting the History tab returns its shared view to Workouts; any other tab keeps it. */
+internal fun historyViewAfterTabSelect(
+  tab: Destination,
+  top: NavKey?,
+  current: HistoryView,
+): HistoryView =
+  if (tab == Destination.History && top == Destination.History) {
+    HistoryView.Workouts
+  } else {
+    current
+  }
+
 /** ViewModels read their dependencies from the Metro graph of the application. */
 @Composable
 private fun appGraph(): AppGraph {
@@ -320,6 +336,9 @@ internal fun AppNavHost(
 ) {
   val graph = appGraph()
   val backStack = rememberNavBackStack(start)
+  // Both History views share one destination; keeping the selection here lets a tab reselection
+  // return to Workouts while preserving it across navigation to a workout detail and back.
+  var historyView by rememberSaveable { mutableStateOf(HistoryView.Workouts) }
   LaunchedEffect(widgetLaunch?.id) {
     val event = widgetLaunch ?: return@LaunchedEffect
     val destination = resolveWidgetDestination(event.launch, graph.workouts)
@@ -336,7 +355,10 @@ internal fun AppNavHost(
     contentWindowInsets = WindowInsets(0),
     bottomBar = {
       if (selectedTab != null) {
-        BottomTabBar(selectedTab) { selectTab(backStack, it) }
+        BottomTabBar(selectedTab) { tab ->
+          selectTab(backStack, tab)
+          historyView = historyViewAfterTabSelect(tab, backStack.lastOrNull(), historyView)
+        }
       }
     },
   ) { padding ->
@@ -483,7 +505,7 @@ internal fun AppNavHost(
               }
               entry<Destination.History>(metadata = TabTransitionMetadata) {
                 val graph = appGraph()
-                HistoryListRoute(
+                HistoryRoute(
                   viewModel =
                     viewModel(
                       factory =
@@ -491,8 +513,23 @@ internal fun AppNavHost(
                           initializer { HistoryListViewModel(graph.workouts, graph.zone()) }
                         },
                     ),
+                  progressViewModel =
+                    viewModel(
+                      factory =
+                        viewModelFactory {
+                          initializer {
+                            ProgressViewModel(
+                              workouts = graph.workouts,
+                              catalog = graph.catalog,
+                              clock = graph.clock(),
+                              zone = graph.zone(),
+                            )
+                          }
+                        },
+                    ),
+                  view = historyView,
+                  onViewChange = { historyView = it },
                   onOpen = { id -> addIfNotTop(backStack, Destination.HistoryDetail(id)) },
-                  onOpenProgress = { addIfNotTop(backStack, Destination.Progress) },
                 )
               }
               entry<Destination.HistoryDetail> { key ->

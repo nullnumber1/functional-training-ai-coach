@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private const val PALETTE_SETTLE_MS = 120L
 
@@ -68,6 +70,7 @@ internal fun MapEditor(
   onSet: (GeoPoint) -> Unit,
   onCameraMoved: (MapCamera) -> Unit,
   modifier: Modifier = Modifier,
+  follow: MapCamera? = null,
   factory: MapHostFactory = MapLibreMapHostFactory,
 ) {
   val context = LocalContext.current
@@ -117,6 +120,8 @@ internal fun MapEditor(
     delay(PALETTE_SETTLE_MS)
     host.applyStyle(dark, palette)
   }
+  // A coarse fix may arrive after the editor opened; before the first frame it needs no animation.
+  CameraFollowEffect(host, follow, loadState)
   // The map runs under the status bar: light tiles need dark icons, dark tiles need light ones.
   MapStatusBarAppearance(dark)
 
@@ -176,6 +181,18 @@ internal fun MapEditor(
         Text(stringResource(R.string.settings_map_set))
       }
     }
+  }
+}
+
+/**
+ * Moves the native camera to a later coarse fix without re-creating the map host. Only [follow]
+ * drives it: the live camera echoed back from the controller lags a drag and must not pull it back.
+ */
+@Composable
+private fun CameraFollowEffect(host: MapHost, follow: MapCamera?, loadState: MapLoadState) {
+  val shown by rememberUpdatedState(loadState == MapLoadState.Content)
+  LaunchedEffect(host, follow) {
+    if (follow != null && follow != host.camera.value) host.moveCamera(follow, animate = shown)
   }
 }
 
@@ -240,13 +257,18 @@ private object PreviewMapHostFactory : MapHostFactory {
   ): MapHost =
     object : MapHost {
       override val view = View(context)
-      override val camera = MutableStateFlow(initial)
+      private val cameraFlow = MutableStateFlow(initial)
+      override val camera: StateFlow<MapCamera> = cameraFlow
 
       override fun load(dark: Boolean, palette: MapPalette) = onState(MapLoadState.Content)
 
       override fun retry() = load(dark, palette)
 
       override fun applyStyle(dark: Boolean, palette: MapPalette) = Unit
+
+      override fun moveCamera(camera: MapCamera, animate: Boolean) {
+        cameraFlow.value = camera
+      }
 
       override fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int) = Unit
 

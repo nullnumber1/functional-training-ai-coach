@@ -56,6 +56,10 @@ internal class FakeMapHost(
   var applied: Pair<Boolean, MapPalette>? = null
     private set
 
+  /** Camera moves requested after creation, with the animation flag the editor chose. */
+  var cameraMoves = emptyList<Pair<MapCamera, Boolean>>()
+    private set
+
   var lifecycleEvents = emptyList<String>()
     private set
 
@@ -89,6 +93,11 @@ internal class FakeMapHost(
     this.palette = palette
     applications++
     applied = dark to palette
+  }
+
+  override fun moveCamera(camera: MapCamera, animate: Boolean) {
+    cameraMoves = cameraMoves + (camera to animate)
+    cameraFlow.value = camera
   }
 
   override fun setOverlayInsets(left: Int, top: Int, right: Int, bottom: Int) {
