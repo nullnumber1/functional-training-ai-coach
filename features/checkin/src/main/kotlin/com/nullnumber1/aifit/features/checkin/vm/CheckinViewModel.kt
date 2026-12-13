@@ -207,6 +207,7 @@ class CheckinViewModel(
       note = note.ifBlank { null },
       placeId = selectedPlaceId,
       carried = carried,
+      withPartner = withPartner,
     )
 
   /** Nothing is sent while the duration is missing or a request is in flight. */

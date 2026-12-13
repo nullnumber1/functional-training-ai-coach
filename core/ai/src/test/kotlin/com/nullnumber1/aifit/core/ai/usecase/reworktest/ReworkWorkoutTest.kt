@@ -55,9 +55,11 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
@@ -263,6 +265,57 @@ class ReworkWorkoutTest {
     assertEquals(samplePlan("Reworked"), edit.after)
     assertEquals(Instant.fromEpochMilliseconds(fixedClock.millis()), edit.at)
     assertEquals(1, env.client.calls.size)
+  }
+
+  @Test
+  fun `rework uses the partner flag stored with the workout`() = runTest {
+    val original = samplePlan()
+    val reworked =
+      original.copy(
+        blocks =
+          original.blocks.mapIndexed { index, block ->
+            if (index == 1) {
+              block.copy(items = block.items.map { it.copy(exerciseId = "Lying_Hamstring") })
+            } else {
+              block
+            }
+          },
+      )
+    val exercises =
+      listOf(
+        Exercise(ExerciseId("squat"), "Squat", MovementPattern.Squat, listOf(Equipment.Barbell)),
+        Exercise(
+          ExerciseId("Lying_Hamstring"),
+          "Lying Hamstring",
+          MovementPattern.Hinge,
+          listOf(Equipment.Barbell),
+          requiresPartner = true,
+        ),
+      )
+
+    val withPartner =
+      Env(
+        record = stored(recordCheckin = checkin.copy(withPartner = true)),
+        exercises = exercises,
+        answers = listOf(answer(planJson(reworked))),
+      )
+    assertEquals(ReworkOutcome.Reworked, withPartner.reworker.rework(ID, "use a partner lift"))
+    assertTrue("Lying_Hamstring" in withPartner.userMessage())
+    assertEquals(
+      "Lying_Hamstring",
+      withPartner.edits.single().second.after.blocks[1].items.single().exerciseId,
+    )
+
+    // The same answer is rejected without the stored flag and repaired on the retry.
+    val solo =
+      Env(
+        record = stored(recordCheckin = checkin),
+        exercises = exercises,
+        answers = listOf(answer(planJson(reworked)), answer(planJson(original))),
+      )
+    assertEquals(ReworkOutcome.Reworked, solo.reworker.rework(ID, "use a partner lift"))
+    assertEquals(2, solo.client.calls.size)
+    assertFalse("Lying_Hamstring" in solo.userMessage())
   }
 
   @Test

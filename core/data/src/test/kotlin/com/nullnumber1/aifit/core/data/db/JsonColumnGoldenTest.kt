@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.model.history.Checkin
 import kotlin.enums.enumEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlinx.serialization.KSerializer
 
 /**
@@ -51,6 +52,13 @@ class JsonColumnGoldenTest {
       converters::checkinToJson,
       converters::jsonToCheckin,
     )
+
+  @Test
+  fun `a stored checkin from before the partner flag decodes as a solo session`() {
+    val legacy = fixture("v1", "checkin_json.json")
+
+    assertFalse(converters.jsonToCheckin(legacy).withPartner)
+  }
 
   @Test
   fun `block ratings json keeps the index and rating pair form`() =

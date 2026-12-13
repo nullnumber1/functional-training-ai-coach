@@ -23,7 +23,18 @@ class CheckinReducerTest {
     assertEquals(null, state.energy)
     assertEquals(emptySet<BodyArea>(), state.soreAreas)
     assertEquals("", state.note)
+    assertFalse(state.withPartner)
     assertFalse(state.canGenerate)
+  }
+
+  @Test
+  fun `partner chip toggles on and off independently of the other fields`() {
+    val on = reduce(CheckinUiState(minutes = 40), Event.PartnerToggled)
+    val off = reduce(on, Event.PartnerToggled)
+
+    assertTrue(on.withPartner)
+    assertEquals(40, on.minutes)
+    assertFalse(off.withPartner)
   }
 
   @Test
