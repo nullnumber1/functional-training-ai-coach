@@ -357,9 +357,26 @@ private fun ImageCarousel(paths: List<String>) {
   }
 }
 
+/** Resolves raw catalog keys to localized names; unknown keys get a readable fallback. */
 @Composable
-private fun MetadataIsland(exercise: ExerciseDetailUi) {
+private fun musclesValue(muscles: List<String>): String {
+  val labels = ArrayList<String>(muscles.size)
+  for (key in muscles) {
+    val resId = key.muscleLabelRes()
+    labels.add(if (resId == null) key.readableMuscleLabel() else stringResource(resId))
+  }
+  // Labels are sentence-style so the joined value reads as one phrase; only its first letter is
+  // capitalized: "lower back, quadriceps, lats".
+  val locale = LocalConfiguration.current.locales[0]
+  return labels.joinToString(", ").replaceFirstChar {
+    if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+  }
+}
+
+@Composable
+internal fun MetadataIsland(exercise: ExerciseDetailUi) {
   // A missing muscles list is not an empty value: the whole row is omitted.
+  val localizedMuscles = if (exercise.muscles.isEmpty()) "" else musclesValue(exercise.muscles)
   val rows = buildList {
     add(
       Triple(
@@ -385,11 +402,11 @@ private fun MetadataIsland(exercise: ExerciseDetailUi) {
         ),
       )
     }
-    if (exercise.muscles.isNotEmpty()) {
+    if (localizedMuscles.isNotEmpty()) {
       add(
         Triple(
           stringResource(R.string.catalog_detail_muscles),
-          exercise.muscles.joinToString(", "),
+          localizedMuscles,
           Icons.Filled.Person,
         ),
       )
