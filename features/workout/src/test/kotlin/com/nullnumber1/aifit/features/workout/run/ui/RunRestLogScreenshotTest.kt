@@ -43,27 +43,34 @@ class RunRestLogScreenshotTest {
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `rest log russian light`() = capture(ThemeMode.Light, russianRows(), "run_rest_log_ru_light")
+  fun `rest log russian light`() =
+    capture(ThemeMode.Light, russianRows(), "run_rest_log_ru_light", russianState())
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `rest log russian dark`() = capture(ThemeMode.Dark, russianRows(), "run_rest_log_ru_dark")
+  fun `rest log russian dark`() =
+    capture(ThemeMode.Dark, russianRows(), "run_rest_log_ru_dark", russianState())
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log russian large font light`() =
-    capture(ThemeMode.Light, russianRows(), "run_rest_log_ru_large_font_light")
+    capture(ThemeMode.Light, russianRows(), "run_rest_log_ru_large_font_light", russianState())
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log russian large font dark`() =
-    capture(ThemeMode.Dark, russianRows(), "run_rest_log_ru_large_font_dark")
+    capture(ThemeMode.Dark, russianRows(), "run_rest_log_ru_large_font_dark", russianState())
 
-  private fun capture(mode: ThemeMode, rows: List<SetRowUi>, name: String) {
+  private fun capture(
+    mode: ThemeMode,
+    rows: List<SetRowUi>,
+    name: String,
+    state: RunUiState = sampleRestState(),
+  ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
         WorkoutRunScreen(
-          RunScreenState.Ready(sampleRestState()),
+          RunScreenState.Ready(state),
           {},
           {},
           {},
@@ -86,8 +93,8 @@ class RunRestLogScreenshotTest {
       SetRowUi(0, 0, "Back squat", 60.0, 5, 60.0, 5, true),
       SetRowUi(0, 1, "Back squat", 60.0, 5, 62.5, 5, true),
       SetRowUi(0, 2, "Back squat", 60.0, 5, null, null, false),
-      SetRowUi(1, 0, "Push-up", null, 12, null, 12, true),
-      SetRowUi(1, 1, "Push-up", null, 12, null, null, false),
+      SetRowUi(1, 0, "Romanian deadlift", null, 10, null, 10, true),
+      SetRowUi(1, 1, "Romanian deadlift", null, 10, null, null, false),
     )
 
   private fun russianRows() =
@@ -95,7 +102,22 @@ class RunRestLogScreenshotTest {
       SetRowUi(0, 0, "Приседания со штангой", 60.0, 5, 60.0, 5, true),
       SetRowUi(0, 1, "Приседания со штангой", 60.0, 5, 62.5, 5, true),
       SetRowUi(0, 2, "Приседания со штангой", 60.0, 5, null, null, false),
-      SetRowUi(1, 0, "Отжимания", null, 12, null, 12, true),
-      SetRowUi(1, 1, "Отжимания", null, 12, null, null, false),
+      SetRowUi(1, 0, "Румынская тяга", null, 10, null, 10, true),
+      SetRowUi(1, 1, "Румынская тяга", null, 10, null, null, false),
     )
+
+  /** The plan island and the log table must name the same two exercises. */
+  private fun russianState(): RunUiState {
+    val state = sampleRestState()
+    val names = listOf("Приседания со штангой", "Румынская тяга")
+    return state.copy(
+      block =
+        state.block.copy(
+          items =
+            state.block.items.mapIndexed { index, item ->
+              item.copy(name = names[index % names.size], nameEnglish = null)
+            },
+        ),
+    )
+  }
 }

@@ -10,7 +10,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -20,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.testing.contrastRatio
 import com.nullnumber1.aifit.core.ui.theme.AppPalette
 import com.nullnumber1.aifit.core.ui.theme.paletteColorScheme
 import com.nullnumber1.aifit.features.workout.R
@@ -27,8 +27,6 @@ import com.nullnumber1.aifit.features.workout.run.ui.PhaseColors
 import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
 import com.nullnumber1.aifit.features.workout.run.ui.phaseColors
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -37,8 +35,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The log headings, exercise names and the heading check icon sit straight on the phase-tinted run
- * screen, so they must follow [LocalContentColor] instead of `onSurface`. Same WCAG 2.x formula as
- * the `ContrastTest` helper in `:core:ui`; here it is applied to the real rendered colours of this
+ * screen, so they must follow [LocalContentColor] instead of `onSurface`. The WCAG 2.x formula is
+ * shared with `ContrastTest` in `:core:ui`; here it is applied to the real rendered colours of this
  * table in every run phase, palette and scheme.
  */
 @RunWith(AndroidJUnit4::class)
@@ -128,7 +126,7 @@ class SetLogTableContrastTest {
     name: String,
     failures: MutableList<String>,
   ) {
-    val ratio = contrast(foreground, container)
+    val ratio = contrastRatio(foreground, container)
     if (ratio < required) {
       failures += "$name $what %.2f:1 is below $required:1".format(ratio)
     }
@@ -185,13 +183,6 @@ class SetLogTableContrastTest {
     return best
   }
 
-  /** Relative luminance of linearised sRGB and the (L1 + 0.05) / (L2 + 0.05) ratio. */
-  private fun contrast(a: Color, b: Color): Double {
-    val la = a.luminance().toDouble()
-    val lb = b.luminance().toDouble()
-    return (max(la, lb) + FLARE) / (min(la, lb) + FLARE)
-  }
-
   private data class ContrastCase(val scheme: ColorScheme, val colors: PhaseColors)
 
   private companion object {
@@ -199,6 +190,5 @@ class SetLogTableContrastTest {
     val HEADING_TAGS = listOf("set_log_head_0", "set_log_head_1", "set_log_head_2")
     const val AA_TEXT = 4.5
     const val AA_GRAPHICS = 3.0
-    const val FLARE = 0.05
   }
 }
