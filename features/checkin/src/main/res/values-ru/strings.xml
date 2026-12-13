@@ -8,6 +8,8 @@
   <string name="checkin_options_error_body">Загрузка мест и снаряжения недоступна.</string>
   <string name="checkin_time_label">Сколько времени?</string>
   <string name="checkin_energy_label">Энергия сегодня</string>
+  <string name="checkin_partner_section">Формат тренировки</string>
+  <string name="checkin_partner_label">С партнёром</string>
   <string name="checkin_sore_label">Что болит?</string>
   <string name="checkin_note_label">Заметка</string>
   <plurals name="checkin_note_length">

@@ -16,6 +16,8 @@ data class CheckinUiState(
   val carriedPool: Set<EquipmentRef> = emptySet(),
   val customNames: Map<String, String> = emptyMap(),
   val carried: Set<EquipmentRef> = emptySet(),
+  /** Opt-in for this session only: never restored from saved state or stored as a setting. */
+  val withPartner: Boolean = false,
   /** Last carried items per place, read once with the other options. */
   val lastCarried: Map<String, Set<EquipmentRef>> = emptyMap(),
   /** No generation without a place once reading the options has failed. */

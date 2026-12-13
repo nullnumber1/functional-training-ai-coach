@@ -74,6 +74,7 @@ fun CheckinScreen(modifier: Modifier = Modifier) {
     onToggleArea = {},
     onNote = {},
     onGenerate = {},
+    onTogglePartner = {},
     modifier = modifier,
   )
 }
@@ -93,6 +94,7 @@ fun CheckinScreen(
   modelDownloadMb: Pair<Int, Int>? = null,
   onPlace: (String) -> Unit = {},
   onToggleCarried: (EquipmentRef) -> Unit = {},
+  onTogglePartner: () -> Unit = {},
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Scaffold(
@@ -226,9 +228,33 @@ fun CheckinScreen(
           )
         }
         CheckinSection(
-          stringResource(R.string.checkin_sore_label),
+          stringResource(R.string.checkin_partner_section),
           Icons.Default.Person,
           Modifier.entrance(4),
+        ) {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          ) {
+            val selected = state.withPartner
+            FilterChip(
+              selected = selected,
+              onClick = onTogglePartner,
+              label = { Text(stringResource(R.string.checkin_partner_label)) },
+              leadingIcon =
+                if (selected) {
+                  { Icon(Icons.Default.Check, contentDescription = null) }
+                } else null,
+              colors = filterChipColors(),
+              border = filterChipBorder(selected),
+              modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+            )
+          }
+        }
+        CheckinSection(
+          stringResource(R.string.checkin_sore_label),
+          Icons.Default.Person,
+          Modifier.entrance(5),
         ) {
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -254,7 +280,7 @@ fun CheckinScreen(
         CheckinSection(
           stringResource(R.string.checkin_note_label),
           Icons.Default.Edit,
-          Modifier.entrance(5),
+          Modifier.entrance(6),
         ) {
           OutlinedTextField(
             value = state.note,

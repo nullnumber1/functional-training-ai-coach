@@ -9,7 +9,9 @@ import com.nullnumber1.aifit.core.ai.client.ChatMessage
 import com.nullnumber1.aifit.core.ai.client.ChatRole
 import com.nullnumber1.aifit.core.ai.client.KtorChatClient
 import com.nullnumber1.aifit.core.ai.client.Usage
+import com.nullnumber1.aifit.core.ai.prompt.GenerationMessages
 import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
+import com.nullnumber1.aifit.core.ai.prompt.WITH_PARTNER_LINE
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.ai.weather.FakeWeather
@@ -561,6 +563,36 @@ class GenerateWorkoutTest {
       },
     )
     assertEquals(emptyList(), setup.validator.validate(plan(), null))
+  }
+
+  @Test
+  fun `a partner check-in includes partner exercises in the catalog and the validator`() = runTest {
+    val withPartner = checkin.copy(withPartner = true)
+    val setup =
+      assembleAiRequest(
+        FakeSettings(ai, KEY),
+        FakeProfile(profile),
+        FakePlaces(listOf(placeWith(inventory))),
+        FakeEquipmentPool(),
+        FakeCatalog(
+          listOf(exercise("squat"), exercise("Lying_Hamstring").copy(requiresPartner = true)),
+        ),
+        FakeWorkouts(emptyList(), mutableListOf()),
+        FakeJournal(null),
+        FakeWeather(),
+        fixedClock,
+        zone,
+        withPartner,
+      )
+    assertNotNull(setup)
+    val prompt = setup.context.render()
+    assertTrue("Lying_Hamstring" in prompt)
+    assertTrue("squat" in prompt)
+    assertTrue(
+      WITH_PARTNER_LINE in
+        GenerationMessages.build(setup.context, withPartner, setup.today)[1].content,
+    )
+    assertEquals(emptyList(), setup.validator.validate(plan(exerciseId = "Lying_Hamstring"), null))
   }
 
   @Test

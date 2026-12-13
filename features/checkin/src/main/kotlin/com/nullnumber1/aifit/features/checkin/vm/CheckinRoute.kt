@@ -140,6 +140,7 @@ fun CheckinRoute(
           onGenerate = viewModel::generate,
           onPlace = { viewModel.onEvent(CheckinReducer.Event.PlaceSelected(it)) },
           onToggleCarried = { viewModel.onEvent(CheckinReducer.Event.CarriedToggled(it)) },
+          onTogglePartner = { viewModel.onEvent(CheckinReducer.Event.PartnerToggled) },
           onDictate = {
             if (
               context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==

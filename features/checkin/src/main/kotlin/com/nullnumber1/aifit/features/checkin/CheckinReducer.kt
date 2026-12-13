@@ -43,6 +43,9 @@ object CheckinReducer {
 
     data class CarriedToggled(val item: EquipmentRef) : Event
 
+    /** A one-session choice: partner exercises are allowed only for this generated plan. */
+    data object PartnerToggled : Event
+
     /** Draft values replayed before the options arrive; they are validated when options load. */
     data class CarriedRestored(val items: Set<EquipmentRef>) : Event
 
@@ -61,6 +64,7 @@ object CheckinReducer {
       is Event.OptionsLoaded -> optionsLoaded(state, event)
       is Event.PlaceSelected -> placeSelected(state, event.placeId)
       is Event.CarriedToggled -> carriedToggled(state, event.item)
+      Event.PartnerToggled -> state.copy(withPartner = !state.withPartner)
       is Event.CarriedRestored -> state.copy(carried = event.items)
       Event.Generate -> state
     }
