@@ -345,4 +345,99 @@ class WeeklyBarChartTest {
     assertEquals(12, labels.size)
     assertTrue(labels.none { it.text == "3 workouts" })
   }
+
+  @Test
+  fun `sample progress drops the unit when the tall neighbour leaves its place`() {
+    val density = Density(density = 1f, fontScale = 1f)
+    val slot = 48f
+
+    val labels =
+      weeklyValueLabels(
+        sampleProgressCaptions(20f, 100f),
+        slot,
+        axisLabelGapPx(density),
+        12 * slot,
+        setOf(9),
+      )
+
+    assertEquals("5", labels.first { it.index == 9 }.text)
+    assertEquals("3", labels.first { it.index == 11 }.text)
+    assertTrue("unit still drawn", labels.none { "workouts" in it.text })
+    assertValueGaps(labels, axisLabelGapPx(density))
+  }
+
+  @Test
+  fun `wider ru unit at double font scale drops when the tall neighbour leaves its place`() {
+    val density = Density(density = 1f, fontScale = 2f)
+    val slot = 64f
+
+    val labels =
+      weeklyValueLabels(
+        sampleProgressCaptions(28f, 140f, unit = "тренировки"),
+        slot,
+        axisLabelGapPx(density),
+        12 * slot,
+        setOf(9),
+      )
+
+    assertEquals("5", labels.first { it.index == 9 }.text)
+    assertEquals("3", labels.first { it.index == 11 }.text)
+    assertTrue("unit still drawn", labels.none { "тренировки" in it.text })
+    assertValueGaps(labels, axisLabelGapPx(density))
+  }
+
+  @Test
+  fun `a wide unit stays when no neighbour shares its row`() {
+    val density = Density(density = 1f, fontScale = 1f)
+    val slot = 48f
+    val captions =
+      List(12) { index ->
+        val current = index == 11
+        WeeklyValueCaption(
+          number = if (current) "12" else "8",
+          withUnit = if (current) "12 km" else "8 km",
+          numberWidth = 20f,
+          withUnitWidth = if (current) 100f else 20f,
+        )
+      }
+
+    val labels = weeklyValueLabels(captions, slot, axisLabelGapPx(density), 12 * slot)
+
+    assertEquals("12 km", labels.first { it.index == 11 }.text)
+    assertTrue(labels.first { it.index == 11 }.topRow)
+    assertValueGaps(labels, axisLabelGapPx(density))
+  }
+
+  /** Captions shaped like the sample attendance: tall week 10, shorter current week 12. */
+  private fun sampleProgressCaptions(
+    numberWidth: Float,
+    unitWidth: Float,
+    unit: String = "workouts",
+  ): List<WeeklyValueCaption> =
+    listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
+      val number = value.toInt().toString()
+      WeeklyValueCaption(
+        number = number,
+        withUnit = "$number $unit",
+        numberWidth = numberWidth,
+        withUnitWidth = if (index == 11) unitWidth else numberWidth,
+      )
+    }
+
+  /** Captions sharing a row keep the gap; captions on different rows cannot read as one string. */
+  private fun assertValueGaps(
+    labels: Collection<PlacedWeeklyValueLabel>,
+    gap: Float,
+  ) {
+    assertTrue(labels.isNotEmpty())
+    listOf(true, false).forEach { topRow ->
+      val row = labels.filter { it.topRow == topRow }.sortedBy { it.left }
+      for (i in 0 until row.size - 1) {
+        assertTrue(
+          "caption ${row[i + 1].index} starts too close to ${row[i].index}",
+          row[i + 1].left - (row[i].left + row[i].width) >= gap - delta,
+        )
+      }
+    }
+  }
 }

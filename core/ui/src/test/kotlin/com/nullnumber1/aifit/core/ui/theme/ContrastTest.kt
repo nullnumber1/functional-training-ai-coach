@@ -3,10 +3,8 @@ package com.nullnumber1.aifit.core.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import com.nullnumber1.aifit.core.ui.component.heroGradient
-import kotlin.math.max
-import kotlin.math.min
+import com.nullnumber1.aifit.core.ui.testing.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -47,7 +45,7 @@ class ContrastTest {
   private fun assertPairs(scheme: ColorScheme) {
     val failures =
       textPairs(scheme)
-        .map { (name, pair) -> Triple(name, pair, contrast(pair.first, pair.second)) }
+        .map { (name, pair) -> Triple(name, pair, contrastRatio(pair.first, pair.second)) }
         .filter { (_, _, ratio) -> ratio < AA_TEXT }
         .map { (name, _, ratio) -> "$name %.2f".format(ratio) }
     assertTrue(failures.isEmpty(), "pairs below $AA_TEXT:1: $failures")
@@ -63,7 +61,7 @@ class ContrastTest {
         .map { (name, phase) ->
           val (background, content) = phase
           val track = content.copy(alpha = TRACK_ALPHA).compositeOver(background)
-          name to contrast(content, track)
+          name to contrastRatio(content, track)
         }
         .filter { (_, ratio) -> ratio < AA_GRAPHICS }
         .map { (name, ratio) -> "$name %.2f".format(ratio) }
@@ -106,16 +104,9 @@ class ContrastTest {
       "primary/surfaceContainer" to (s.primary to s.surfaceContainer),
     )
 
-  private fun contrast(a: Color, b: Color): Double {
-    val la = a.luminance().toDouble()
-    val lb = b.luminance().toDouble()
-    return (max(la, lb) + FLARE) / (min(la, lb) + FLARE)
-  }
-
   private companion object {
     const val AA_TEXT = 4.5
     const val AA_GRAPHICS = 3.0
-    const val FLARE = 0.05
     const val SATURATED_SPREAD = 0.3f
   }
 }
