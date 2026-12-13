@@ -83,7 +83,7 @@ class LogScreenshotTest {
     }
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
   fun setTableRussianDark() =
     capture("log_set_table_ru_dark", ThemeMode.Dark) {
       SetLogTable(russianRows(), onTap = {}, onLongPress = {})
@@ -179,6 +179,44 @@ class LogScreenshotTest {
   @Test fun editContentLight() = capture("log_set_edit_light", ThemeMode.Light) { EditContent() }
 
   @Test fun editContentDark() = capture("log_set_edit_dark", ThemeMode.Dark) { EditContent() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun editContentRussianFont1() =
+    capture("log_set_edit_ru_font_1", ThemeMode.Light) { EditContent() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun editContentRussianFont2() =
+    capture("log_set_edit_ru_font_2", ThemeMode.Light) { EditContent() }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun metconRoundsAndRepsRussianFont1() =
+    capture("log_metcon_rounds_reps_ru_font_1", ThemeMode.Light) {
+      MetconContent(MetconInputMode.RoundsAndReps)
+    }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun metconRoundsAndRepsRussianFont2() =
+    capture("log_metcon_rounds_reps_ru_font_2", ThemeMode.Light) {
+      MetconContent(MetconInputMode.RoundsAndReps)
+    }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun metconTimeCappedRussianFont1() =
+    capture("log_metcon_time_capped_ru_font_1", ThemeMode.Light) {
+      MetconContent(MetconInputMode.Time, capped = true)
+    }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun metconTimeCappedRussianFont2() =
+    capture("log_metcon_time_capped_ru_font_2", ThemeMode.Light) {
+      MetconContent(MetconInputMode.Time, capped = true)
+    }
 
   @Test
   fun metconRoundsAndRepsLight() =

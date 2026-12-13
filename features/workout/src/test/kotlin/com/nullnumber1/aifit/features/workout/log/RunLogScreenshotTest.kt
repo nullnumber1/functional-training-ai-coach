@@ -175,7 +175,7 @@ class RunLogScreenshotTest {
     SetRowUi(
       itemIndex = 0,
       setIndex = setIndex,
-      exerciseName = "Бег по пересеченной местности с рюкзаком",
+      exerciseName = "Бег по пересечённой местности с рюкзаком",
       plannedKg = null,
       plannedReps = null,
       loggedKg = null,
