@@ -36,6 +36,16 @@ class SettingsLocationScreenshotTest {
 
   @Test fun locationResultsFontScaleTwo() = capture(ThemeMode.Light, 2f, "location_results_font_2")
 
+  @Test fun locationEmpty() = captureState(LocationSearchUi.Empty, "location_empty_light")
+
+  @Test fun locationError() = captureState(LocationSearchUi.Error, "location_error_light")
+
+  @Test fun locationDenied() = captureState(LocationSearchUi.Denied, "location_denied_light")
+
+  @Test
+  fun locationUnavailable() =
+    captureState(LocationSearchUi.Unavailable, "location_unavailable_light")
+
   private fun capture(mode: ThemeMode, scale: Float, name: String) {
     compose.setContent {
       val density = LocalDensity.current.density
@@ -50,6 +60,20 @@ class SettingsLocationScreenshotTest {
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
+
+  private fun captureState(search: LocationSearchUi, name: String) {
+    compose.setContent {
+      AppTheme { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+}
+
+@Composable
+private fun LocationStatus(search: LocationSearchUi) {
+  LocationSection(location = null, query = "", search = search, onEvent = {})
 }
 
 @RunWith(AndroidJUnit4::class)

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,9 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.testing.assertIslandContentInset
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertNoTouchingSiblings
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.testing.sameCollectionOwner
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.roundToInt
@@ -390,5 +396,76 @@ class LayoutGuardTest {
       }
     }
     compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
+  fun `bare text in an island row is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface { IslandGroup(title = null) { row("status") { Text("Location unavailable") } } }
+      }
+    }
+    val failure = runCatching { compose.assertIslandContentInset() }.exceptionOrNull()
+    assertNotNull("bare text at the island edge was accepted", failure)
+    assertTrue(failure!!.message!!.contains("Location unavailable"))
+  }
+
+  @Test
+  fun `a bare text field in an island row is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandGroup(title = null) {
+            row("query") { OutlinedTextField(value = "", onValueChange = {}, singleLine = true) }
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertIslandContentInset() }.exceptionOrNull()
+    assertNotNull("a text field at the island edge was accepted", failure)
+  }
+
+  @Test
+  fun `an island row keeps the content inset`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandGroup(title = null) { row("value") { IslandRow(headline = "Location set") } }
+        }
+      }
+    }
+    compose.assertIslandContentInset()
+  }
+
+  @Test
+  fun `a padded content row keeps the content inset`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandGroup(title = null) {
+            contentRow("status") {
+              Text(
+                "Location unavailable",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
+    }
+    compose.assertIslandContentInset()
+  }
+
+  @Test
+  fun `assertScreenLayout checks the island content inset`() {
+    compose.setContent {
+      AppTheme {
+        Surface { IslandGroup(title = null) { row("status") { Text("Location unavailable") } } }
+      }
+    }
+    val failure = runCatching { compose.assertScreenLayout() }.exceptionOrNull()
+    assertNotNull("assertScreenLayout did not check island rows", failure)
+    assertTrue(failure!!.message!!.contains("Location unavailable"))
   }
 }

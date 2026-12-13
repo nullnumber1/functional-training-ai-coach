@@ -12,7 +12,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.component.island.IslandContentInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.roundToInt
 
 private val interactiveRoles =
   setOf(Role.Button, Role.Checkbox, Role.RadioButton, Role.Switch, Role.Tab)
@@ -80,14 +82,95 @@ fun ComposeTestRule.assertNoMidWordLineBreaks() {
   }
 }
 
-/** Runs both layout guards with the shared spacing tokens. */
+/**
+ * Fails when text or a text field inside a row marked as an island row is closer to that row's edge
+ * than the inset the island declares. Bare content touches the clipped rounded edge; an `IslandRow`
+ * and a padded content row keep the inset.
+ */
+fun ComposeTestRule.assertIslandContentInset() {
+  // Text bounds must be measured on the text node itself: a merged list item reports the bounds
+  // of the whole row, which would hide both a clipped label and a correctly padded one.
+  val violations =
+    allRoots(useUnmergedTree = true).flatMap { (_, nodes) ->
+      nodes
+        .filter { it.config.getOrNull(IslandContentInset) != null }
+        .flatMap { island ->
+          val inset = island.config.getOrNull(IslandContentInset) ?: return@flatMap emptyList()
+          val required = with(density) { inset.toPx() }
+          val row = island.boundsInRoot
+          nodes
+            .filter { node ->
+              node.id != island.id &&
+                node.isContentInRow() &&
+                !node.isClearedFromSemantics() &&
+                node.isDescendantOf(island)
+            }
+            .flatMap { node -> node.insetViolations(row, required) }
+        }
+    }
+  check(violations.isEmpty()) {
+    "Island content is closer than the content inset:\n" + violations.joinToString("\n")
+  }
+}
+
+/** Runs the layout guards with the shared spacing tokens. */
 fun ComposeTestRule.assertScreenLayout(minGap: Dp = AppTheme.spacing.xxs) {
   assertNoTouchingSiblings(minGap)
   assertNoClippedSingleLineText()
+  assertIslandContentInset()
 }
 
-private fun ComposeTestRule.allRoots(): List<Pair<Rect, List<SemanticsNode>>> =
-  onAllNodes(isRoot()).fetchSemanticsNodes().map { root ->
+private fun SemanticsNode.isDescendantOf(ancestor: SemanticsNode): Boolean {
+  var current = parent
+  while (current != null) {
+    if (current.id == ancestor.id) return true
+    current = current.parent
+  }
+  return false
+}
+
+/**
+ * Text under `clearAndSetSemantics` (for example a measurement-only copy in a `SubcomposeLayout`)
+ * is hidden from the semantics tree. The unmerged tree still holds it, but it is not part of the
+ * screen this guard inspects.
+ */
+private fun SemanticsNode.isClearedFromSemantics(): Boolean {
+  var current: SemanticsNode? = this
+  while (current != null) {
+    if (current.config.isClearingSemantics) return true
+    current = current.parent
+  }
+  return false
+}
+
+/** A text field is checked as a whole; its own label and placeholder are inside that node. */
+private fun SemanticsNode.isContentInRow(): Boolean =
+  (isText() && !isInsideTextField()) || isTextField()
+
+private fun SemanticsNode.isTextField(): Boolean =
+  config.getOrNull(SemanticsProperties.EditableText) != null ||
+    config.getOrNull(SemanticsActions.SetText) != null ||
+    config.getOrNull(SemanticsProperties.Password) != null
+
+private fun SemanticsNode.insetViolations(row: Rect, required: Float): List<String> {
+  val bounds = boundsInRoot
+  if (!bounds.isValid() || !bounds.intersectsRoot(row)) return emptyList()
+  val left = bounds.left - row.left
+  val right = row.right - bounds.right
+  return buildList {
+    if (left < required - tolerancePx) {
+      add("${describe()} is ${left.roundToInt()}px from the island's left edge")
+    }
+    if (right < required - tolerancePx) {
+      add("${describe()} is ${right.roundToInt()}px from the island's right edge")
+    }
+  }
+}
+
+private fun ComposeTestRule.allRoots(
+  useUnmergedTree: Boolean = false,
+): List<Pair<Rect, List<SemanticsNode>>> =
+  onAllNodes(isRoot(), useUnmergedTree = useUnmergedTree).fetchSemanticsNodes().map { root ->
     val bounds = Rect(0f, 0f, root.size.width.toFloat(), root.size.height.toFloat())
     bounds to root.allNodes()
   }
