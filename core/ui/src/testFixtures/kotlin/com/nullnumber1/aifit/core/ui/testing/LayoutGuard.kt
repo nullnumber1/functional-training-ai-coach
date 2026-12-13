@@ -68,19 +68,25 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
 /**
  * Fails when a text node wraps inside a word that would fit on a line. A line may end at whitespace
  * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception. A
- * break at a slash or a query delimiter of a URL or path is legal too: both halves stay readable.
- * With [useUnmergedTree], text merged into a parent node (for example the supporting line of a list
- * item, or a chip whose spoken phrase clears descendant semantics) is checked as well; the default
- * merged tree only sees the node that carries the text.
+ * break at a slash or a query delimiter of a URL or path is legal too: both halves stay readable. A
+ * segment clipped to one line with a fade has no break at all and is accepted as well. Both trees
+ * are walked: the merged tree holds text that a parent combines with its siblings, while the
+ * unmerged tree holds every individual text node (for example the supporting line of a list item,
+ * which is merged into the row in the default tree). [useUnmergedTree] is kept for callers written
+ * against the earlier opt-in API; the check now always walks both trees.
  */
 fun ComposeTestRule.assertNoMidWordLineBreaks(useUnmergedTree: Boolean = false) {
   val violations =
-    allRoots(useUnmergedTree = useUnmergedTree).flatMap { (root, nodes) ->
-      val lineWidth = root.width
-      nodes
-        .filter { it.isText() && it.boundsInRoot.isValid() && !it.isInsideTextField() }
-        .flatMap { node -> midWordViolations(node, lineWidth) }
-    }
+    listOf(false, true)
+      .flatMap { unmerged ->
+        allRoots(useUnmergedTree = unmerged).flatMap { (root, nodes) ->
+          val lineWidth = root.width
+          nodes
+            .filter { it.isText() && it.boundsInRoot.isValid() && !it.isInsideTextField() }
+            .flatMap { node -> midWordViolations(node, lineWidth) }
+        }
+      }
+      .distinct()
   check(violations.isEmpty()) {
     "Text wraps inside a word:\n" + violations.joinToString("\n")
   }

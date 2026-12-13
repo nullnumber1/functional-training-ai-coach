@@ -36,7 +36,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -55,9 +59,11 @@ import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
@@ -159,13 +165,20 @@ fun SettingsContent(
           title = stringResource(R.string.settings_coach),
           modifier = Modifier.entrance(0),
         ) {
-          // The endpoint and the model are the information itself: wrap them instead of fading a
-          // clipped line, down to a break inside a long token at a large font scale.
+          // The endpoint is information that must stay readable: it wraps only after a slash and a
+          // segment too wide for the row is clipped with a fade. The edit sheet shows the full
+          // value. The model id is one line with the same fade.
           row("base-url") {
+            val endpoint = state.baseUrl.ifEmpty { stringResource(R.string.settings_not_set) }
             IslandRow(
               headline = stringResource(R.string.settings_base_url),
               leading = Icons.Default.Place,
-              supporting = state.baseUrl.ifEmpty { stringResource(R.string.settings_not_set) },
+              supporting = endpoint.takeIf { state.baseUrl.isEmpty() },
+              supportingContent =
+                if (state.baseUrl.isEmpty()) null
+                else {
+                  { EndpointValue(endpoint) }
+                },
               onClick = onEditBaseUrl,
             )
           }
@@ -174,6 +187,7 @@ fun SettingsContent(
               headline = stringResource(R.string.settings_model),
               leading = Icons.Default.Face,
               supporting = state.model.ifEmpty { stringResource(R.string.settings_not_set) },
+              supportingMaxLines = 1,
               onClick = onEditModel,
             )
           }
@@ -333,6 +347,45 @@ fun SettingsContent(
   )
 }
 
+/**
+ * An endpoint that wraps only after a slash: segments sit next to each other with no gap, so a line
+ * reads as the original text, and a segment wider than the row fades at its edge.
+ */
+@Composable
+private fun EndpointValue(value: String) {
+  FlowRow {
+    splitEndpoint(value).forEach { segment ->
+      var overflowing by remember { mutableStateOf(false) }
+      Text(
+        text = segment,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { overflowing = it.hasVisualOverflow },
+        modifier =
+          Modifier.testTag(SettingsTags.BASE_URL_SEGMENT)
+            .fadeOverflow(overflowing, FadeOverflowOrientation.End),
+      )
+    }
+  }
+}
+
+/** Keeps each slash on the segment it ends, so every segment starts at a legal URL break point. */
+private fun splitEndpoint(value: String): List<String> {
+  val segments = mutableListOf<String>()
+  var start = 0
+  value.forEachIndexed { index, char ->
+    if (char == '/') {
+      segments += value.substring(start, index + 1)
+      start = index + 1
+    }
+  }
+  if (start < value.length) segments += value.substring(start)
+  return segments
+}
+
 /** One island for the speech model (F14): a download, its progress, or a confirmed delete. */
 @Composable
 internal fun SpeechSection(
@@ -423,14 +476,18 @@ internal fun SpeechSection(
             headline = headline,
             headlineModifier = Modifier.testTag(SettingsTags.SPEECH_ROW_TEXT),
             leading = AppIcons.Mic,
+            // The state word is the measured supporting line: when it would break, the trailing
+            // action moves below and the whole row width becomes available for the word.
+            supporting = stringResource(R.string.settings_speech_ready),
             supportingContent = {
-              SpeechStatus(
-                stringResource(R.string.settings_speech_ready),
-                pluralStringResource(
-                  R.plurals.settings_speech_size,
-                  speech.bytes.toMegabytes(),
-                  speech.bytes.toMegabytes(),
-                ),
+              StatusBadge(
+                label =
+                  pluralStringResource(
+                    R.plurals.settings_speech_size,
+                    speech.bytes.toMegabytes(),
+                    speech.bytes.toMegabytes(),
+                  ),
+                tone = BadgeTone.Neutral,
               )
             },
             trailing = {
@@ -644,6 +701,7 @@ private const val DISABLED_ALPHA = 0.6f
 /** Test tags for the parts of the screen that carry no text. */
 internal object SettingsTags {
   const val BUSY = "settings-busy"
+  const val BASE_URL_SEGMENT = "settings-base-url-segment"
   const val CHECKING = "settings-checking"
   const val SPEECH_PROGRESS = "settings-speech-progress"
   const val SPEECH_DOWNLOAD = "settings-speech-download"

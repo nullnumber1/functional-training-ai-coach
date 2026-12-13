@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
@@ -28,7 +29,6 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,52 +84,92 @@ class SettingsContentScreenshotTest {
     }
   }
 
-  /** Long AI values wrap at every character, so the whole endpoint and model stay readable. */
+  /** Long AI values split at legal break points; overlong segments fade instead of splitting. */
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi")
-  fun longValuesEnglish() = captureLongValues("en")
+  fun longValuesEnglish() = captureLongValues("en", 1f)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi")
-  fun longValuesRussian() = captureLongValues("ru")
+  fun longValuesRussian() = captureLongValues("ru", 1f)
 
-  private fun captureLongValues(locale: String) {
-    val scale = mutableStateOf(1f)
+  /**
+   * At double font scale the endpoint and model id fade at the row edge. These frames render
+   * differently on Linux (issue #144), so CI on Linux skips them; the macOS gate verifies them.
+   */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi")
+  fun longValuesEnglishLargeFont() = captureLongValues("en", 2f)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi")
+  fun longValuesRussianLargeFont() = captureLongValues("ru", 2f)
+
+  private fun captureLongValues(locale: String, fontScale: Float) {
     compose.setContent {
       val density = LocalDensity.current.density
-      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale.value)) {
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = fontScale)) {
         AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ScreenshotContent(state = longValues) }
       }
     }
-    listOf(1f, 2f).forEach { value ->
-      scale.value = value
-      compose.waitForIdle()
-      compose.assertScreenLayout()
-      if (value == 2f) compose.assertNoMidWordLineBreaks()
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    if (fontScale == 2f) compose.assertNoMidWordLineBreaks()
+    compose
+      .onRoot()
+      .captureRoboImage(
+        "src/test/screenshots/settings_content_long_values_${locale}_font_${fontScale.toInt()}.png",
+      )
+    assertEndpointSegmentsAdjacent()
+    if (fontScale == 2f) assertValuesClipped()
+  }
+
+  /** Segments on one line touch, so the endpoint reads as typed, with no gap after a slash. */
+  private fun assertEndpointSegmentsAdjacent() {
+    val bounds =
       compose
-        .onRoot()
-        .captureRoboImage(
-          "src/test/screenshots/settings_content_long_values_${locale}_font_${value.toInt()}.png",
-        )
-      if (value == 2f) assertValuesWrap()
+        .onAllNodesWithTag(SettingsTags.BASE_URL_SEGMENT, useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .map { it.boundsInRoot }
+    bounds.zipWithNext().forEach { (previous, next) ->
+      if (next.top == previous.top) {
+        assertEquals("gap after an endpoint segment", previous.right, next.left, 0.5f)
+      }
     }
   }
 
-  /** The values are information: every character is laid out, on several lines if necessary. */
-  private fun assertValuesWrap() {
-    listOf(LONG_BASE_URL, LONG_MODEL_ID).forEach { value ->
-      val node = compose.onNodeWithText(value, useUnmergedTree = true).fetchSemanticsNode()
-      assertEquals(value, node.config.getOrNull(SemanticsProperties.Text)?.joinToString())
-      assertFalse("$value is faded", node.config.getOrNull(FadedOverflow) == true)
-      val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
-      assertTrue("$value has no layout result", action != null)
-      val layouts = mutableListOf<TextLayoutResult>()
-      assertTrue("$value has no layout result", action!!(layouts))
-      val layout = layouts.first()
-      assertEquals(value, layout.layoutInput.text.text)
-      assertTrue("$value did not wrap: ${layout.lineCount} line(s)", layout.lineCount > 1)
-      assertFalse("$value is clipped", layout.hasVisualOverflow)
-    }
+  /**
+   * The endpoint wraps only after a slash and fades a segment that cannot fit. The model id is one
+   * clipped line. The edit sheet keeps the full value in both cases.
+   */
+  private fun assertValuesClipped() {
+    val segments =
+      compose
+        .onAllNodesWithTag(SettingsTags.BASE_URL_SEGMENT, useUnmergedTree = true)
+        .fetchSemanticsNodes()
+    assertTrue("endpoint has no segments", segments.isNotEmpty())
+    assertEquals(
+      LONG_BASE_URL,
+      segments.joinToString("") {
+        it.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+      },
+    )
+    segments.forEach { segment -> assertEquals(1, singleLineLayout(segment).lineCount) }
+
+    val model = compose.onNodeWithText(LONG_MODEL_ID, useUnmergedTree = true).fetchSemanticsNode()
+    assertEquals(LONG_MODEL_ID, model.config.getOrNull(SemanticsProperties.Text)?.joinToString())
+    assertTrue("model id is not faded", model.config.getOrNull(FadedOverflow) == true)
+    assertEquals(1, singleLineLayout(model).lineCount)
+  }
+
+  private fun singleLineLayout(
+    node: androidx.compose.ui.semantics.SemanticsNode,
+  ): TextLayoutResult {
+    val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
+    assertTrue("node has no layout result", action != null)
+    val layouts = mutableListOf<TextLayoutResult>()
+    assertTrue("node has no layout result", action!!(layouts))
+    return layouts.first()
   }
 
   /** A long place name and a failed connection badge keep every word whole at double font scale. */
