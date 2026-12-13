@@ -4,21 +4,29 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.log.SetLogTable
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -26,6 +34,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+
+private const val STATUS_BAR_DP = 48
 
 /** The floating toolbar must never cover the end of the set table. */
 @RunWith(AndroidJUnit4::class)
@@ -51,6 +61,60 @@ class WorkoutRunScrollTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `tapping a middle set keeps its screen position at double font scale`() =
     checkMiddleSetStable()
+
+  /**
+   * The run screen is full-bleed: its phase background may sit under the status bar, but scrolled
+   * content must be clipped at the status bar bottom so exercise names and headers never overlap
+   * the clock or the status icons. Compare the status bar strip before and after scrolling to
+   * maximum: it must keep the plain background colour in both.
+   */
+  @Test
+  fun `scrolled content is clipped below the status bar inset`() {
+    val statusBarPx = with(compose.density) { STATUS_BAR_DP.dp.toPx().roundToInt() }
+    val scrollState = ScrollState(0)
+    compose.setContent {
+      DeviceConfigurationOverride(
+        DeviceConfigurationOverride.WindowInsets(
+          WindowInsetsCompat.Builder()
+            .setInsets(
+              WindowInsetsCompat.Type.statusBars(),
+              Insets.of(0, statusBarPx, 0, 0),
+            )
+            .build(),
+        ),
+      ) {
+        AppTheme {
+          WorkoutRunScreenContent(
+            sampleRunState(),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            scrollState = scrollState,
+            logContent = { SetLogTable(rows(), onTap = {}, onLongPress = {}) },
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    val atTop = compose.onRoot().captureToImage().asAndroidBitmap()
+    runBlocking { scrollState.scrollTo(scrollState.maxValue) }
+    compose.waitForIdle()
+    val scrolled = compose.onRoot().captureToImage().asAndroidBitmap()
+
+    val differing =
+      (0 until statusBarPx).flatMap { y ->
+        (0 until scrolled.width step 8).filter { x ->
+          atTop.getPixel(x, y) != scrolled.getPixel(x, y)
+        }
+      }
+    assertTrue(
+      differing.isEmpty(),
+      "status bar strip changed on scroll at ${differing.take(8)} of $statusBarPx px",
+    )
+  }
 
   private fun checkMiddleSetStable() {
     var state by mutableStateOf(sampleRunState(withTimer = false))
