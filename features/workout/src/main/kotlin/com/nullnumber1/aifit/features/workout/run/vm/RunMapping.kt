@@ -133,7 +133,7 @@ internal object RunMapping {
       val run = isRun(item, pattern)
       // A run in a sets block is logged once as a run, not twice with a shared fact key.
       val count =
-        if (block.format == BlockFormat.Sets && !run) item.sets ?: 0 else runRounds(block, item)
+        if (block.format == BlockFormat.Sets && !run) item.sets ?: 0 else logRounds(block, item)
       val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
       (0 until count).map { round ->
         val log = byKey[itemIndex to round]
@@ -167,6 +167,8 @@ internal object RunMapping {
             blockIndex = blockIndex,
             plannedDistanceM = item.distanceM?.toDouble(),
             plannedTimeSec = item.timeSec,
+            // A timed block records its result once, through the block result sheet, not per item.
+            interactive = block.format == BlockFormat.Sets,
           )
         }
       }
@@ -185,10 +187,10 @@ internal object RunMapping {
       (item.distanceM != null || pattern == MovementPattern.Locomotion)
 
   /**
-   * Log lines of one item: every timer round for interval-like formats, otherwise its planned sets.
-   * An item without a set count still has one line (F18).
+   * Log rounds of one item in any block format: every timer round for interval-like formats,
+   * otherwise its planned sets. An item without a set count still has one line (F8, F18).
    */
-  fun runRounds(block: Block, item: Item): Int =
+  fun logRounds(block: Block, item: Item): Int =
     when (block.format) {
       BlockFormat.Intervals,
       BlockFormat.Tabata,

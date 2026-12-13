@@ -34,7 +34,7 @@ class RunLogMappingTest {
     val rows = RunMapping.setRows(block, blockUi(block), 0, emptyList())
 
     assertEquals(listOf("Outdoor run"), rows.map { it.exerciseName })
-    assertEquals(1, RunMapping.runRounds(block, block.items[0]))
+    assertEquals(1, RunMapping.logRounds(block, block.items[0]))
   }
 
   @Test

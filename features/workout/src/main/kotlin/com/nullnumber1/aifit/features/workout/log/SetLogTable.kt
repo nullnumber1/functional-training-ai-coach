@@ -63,7 +63,10 @@ private const val NBSP = '\u00A0'
 /** Tag of a logged run line, so a UI test can long press the round it needs. */
 internal const val RUN_LOG_ROW_TAG = "run_log_row"
 
-/** Dense, card-free set table of a strength block (F8). Tap logs the plan, long press edits it. */
+/**
+ * Dense, card-free log table (F8). Planned sets can be tapped and long pressed; plan-only rows of a
+ * timed block are informational because its result is entered once, through the block result.
+ */
 @Composable
 fun SetLogTable(
   rows: List<SetRowUi>,
@@ -142,17 +145,23 @@ private fun SetTableRow(
   val colors = MaterialTheme.colorScheme
   val background = if (row.done) colors.secondaryContainer else colors.surface
   val content = if (row.done) colors.onSecondaryContainer else colors.onSurface
+  val tapLabel = stringResource(R.string.log_log_set)
+  val editLabel = stringResource(R.string.log_edit_set)
+  val interaction =
+    if (row.interactive) {
+      Modifier.combinedClickable(
+        onClick = { onTap(row) },
+        onClickLabel = tapLabel,
+        onLongClick = { onLongPress(row) },
+        onLongClickLabel = editLabel,
+      )
+    } else Modifier
   Row(
     modifier =
       Modifier.fillMaxWidth()
         .background(background)
         .heightIn(min = AppTheme.sizes.touchTarget)
-        .combinedClickable(
-          onClick = { onTap(row) },
-          onClickLabel = stringResource(R.string.log_log_set),
-          onLongClick = { onLongPress(row) },
-          onLongClickLabel = stringResource(R.string.log_edit_set),
-        )
+        .then(interaction)
         .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
         .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),

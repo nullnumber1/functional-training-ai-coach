@@ -174,6 +174,9 @@ class LogScreenshotTest {
 
     compose.onNodeWithText(label(R.string.log_column_round)).assertIsDisplayed()
     compose.onNodeWithText(label(R.string.log_column_set)).assertDoesNotExist()
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
+    compose.assertScreenLayout()
   }
 
   @Test
@@ -572,6 +575,17 @@ class LogScreenshotTest {
   }
 
   @Test
+  fun `an informational row exposes no tap or long press actions`() {
+    compose.setContent { AppTheme { SetLogTable(mixedRows(), onTap = {}, onLongPress = {}) } }
+
+    // Only the run row of the mixed table is actionable; the jump row only describes the plan.
+    compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).assertCountEquals(1)
+    compose
+      .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+      .assertCountEquals(1)
+  }
+
+  @Test
   fun `done block is explained instead of a faded disabled button`() {
     compose.setContent { AppTheme { BlockDoneButton(done = true, onClick = {}) } }
     compose.onNodeWithText(label(R.string.log_block_done)).assertIsDisplayed()
@@ -644,6 +658,7 @@ class LogScreenshotTest {
         loggedReps = null,
         done = false,
         blockIndex = 0,
+        interactive = false,
       ),
     )
 
