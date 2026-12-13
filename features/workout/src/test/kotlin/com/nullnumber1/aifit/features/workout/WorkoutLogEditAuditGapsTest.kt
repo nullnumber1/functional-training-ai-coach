@@ -34,6 +34,7 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -131,7 +132,7 @@ class WorkoutLogEditAuditGapsTest {
     checkScrollable({ MetconContent() }, R.string.log_save)
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h200dp-xxhdpi", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h120dp-xxhdpi", fontScale = 2f)
   fun `item 4 narrow set sheet scrolls to save`() =
     checkScrollable({ SetContent() }, R.string.log_save)
 
@@ -144,6 +145,8 @@ class WorkoutLogEditAuditGapsTest {
       button.fetchSemanticsNode().size.height > px(AppTheme.sizes.primaryAction),
       "Save button clips its large label: ${button.fetchSemanticsNode().size.height}",
     )
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun checkSetTable() {
@@ -166,8 +169,8 @@ class WorkoutLogEditAuditGapsTest {
     }
     head.forEach { assertSameCenter(head[0], it, true, "header") }
     cells.forEach { assertSameCenter(cells[0], it, true, "row") }
-    val dose = if (russian()) "5 повторений" else "5 reps"
-    val unit = if (russian()) " повторений" else " reps"
+    val dose = if (russian()) "5 раз" else "5 reps"
+    val unit = if (russian()) "\u00A0раз" else "\u00A0reps"
     // The logged chip in the fact column, not the planned one: only it can reach the done column.
     val chip =
       compose
@@ -193,6 +196,8 @@ class WorkoutLogEditAuditGapsTest {
       "no text layout for $unit",
     )
     assertFalse(unitLayout.single().hasVisualOverflow, "$dose is clipped")
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun checkStepper() {
@@ -230,6 +235,8 @@ class WorkoutLogEditAuditGapsTest {
     }
     assertSteppersAligned(labels, minus)
     assertStepperValues(minus[2].boundsInRoot.right)
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun assertSteppersAligned(labels: List<String>, minus: List<SemanticsNode>) {
@@ -292,6 +299,8 @@ class WorkoutLogEditAuditGapsTest {
     val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
     assertHorizontalGap(label, icon, "exercise name and picker icon")
     assertTrue(icon.right <= root.right + 1f, "picker icon is outside the screen: $icon, $root")
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun checkScrollable(content: @Composable () -> Unit, action: Int) {
@@ -319,6 +328,7 @@ class WorkoutLogEditAuditGapsTest {
       button.fetchSemanticsNode().size.height >= px(AppTheme.sizes.touchTarget) - 1f,
       "action is shorter than the touch target",
     )
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   @Composable private fun TimerContent() = TimerEditSheetContent(auditTimerState(), {}, {})
@@ -530,6 +540,7 @@ class WorkoutAuditRussianScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }

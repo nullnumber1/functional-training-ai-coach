@@ -41,6 +41,7 @@ import com.nullnumber1.aifit.features.workout.log.metconModeOf
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -107,6 +108,11 @@ class WorkoutRunViewModel(
   private val dictation: Dictation? = null,
   private val speechModels: SpeechModelManager? = null,
   appScope: CoroutineScope,
+  /**
+   * The app language for numbers in editable drafts. The host passes the configuration locale: the
+   * process default does not follow a language chosen in the app.
+   */
+  private val locale: () -> Locale = { Locale.getDefault() },
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
@@ -422,7 +428,7 @@ class WorkoutRunViewModel(
   /** A long press opens the editor with the logged values, or the plan when nothing is logged. */
   fun openSetEdit(row: SetRowUi) {
     mutableSheet.value =
-      if (row.isRun) RunSheet.RunEdit(row, RunLogState.from(row))
+      if (row.isRun) RunSheet.RunEdit(row, RunLogState.from(row, locale()))
       else
         RunSheet.SetEdit(
           row,
@@ -684,7 +690,7 @@ class WorkoutRunViewModel(
           isRun = true,
           blockIndex = block,
         ),
-        RunLogState.freeRun(block, elapsedSec),
+        RunLogState.freeRun(block, elapsedSec, locale()),
       )
   }
 

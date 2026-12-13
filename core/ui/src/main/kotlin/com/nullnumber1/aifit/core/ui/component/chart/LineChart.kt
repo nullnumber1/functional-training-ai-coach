@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,9 +46,9 @@ fun LineChart(
   points: List<ChartPoint>,
   contentDescription: String,
   modifier: Modifier = Modifier,
-  valueLabel: (Float) -> String = ::formatChartValue,
+  valueLabel: ((Float) -> String)? = null,
 ) {
-  LineChartContent(points, contentDescription, modifier, valueLabel)
+  LineChartContent(points, contentDescription, valueLabel ?: rememberChartValueLabel(), modifier)
 }
 
 /**
@@ -57,19 +58,20 @@ fun LineChart(
 fun LineChart(
   points: List<ChartPoint>,
   modifier: Modifier = Modifier,
-  valueLabel: (Float) -> String = ::formatChartValue,
+  valueLabel: ((Float) -> String)? = null,
 ) {
+  val label = valueLabel ?: rememberChartValueLabel()
   val description =
-    chartSpokenDescription(points, valueLabel, stringResource(R.string.chart_point_spoken))
-  LineChartContent(points, description, modifier, valueLabel)
+    chartSpokenDescription(points, label, stringResource(R.string.chart_point_spoken))
+  LineChartContent(points, description, label, modifier)
 }
 
 @Composable
 private fun LineChartContent(
   points: List<ChartPoint>,
   description: String,
+  valueLabel: (Float) -> String,
   modifier: Modifier = Modifier,
-  valueLabel: (Float) -> String = ::formatChartValue,
 ) {
   val finitePoints = points.filter { it.value.isFinite() }
   if (finitePoints.isEmpty()) return
@@ -188,10 +190,11 @@ private fun LineChartLightPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
     val kgUnit = stringResource(R.string.dose_unit_kg)
     val pattern = stringResource(R.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     Surface {
       LineChart(
         points = previewLinePoints(),
-        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), kgUnit) },
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it, locale), kgUnit) },
         modifier = Modifier.fillMaxWidth(),
       )
     }
@@ -204,10 +207,11 @@ private fun LineChartDarkPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
     val kgUnit = stringResource(R.string.dose_unit_kg)
     val pattern = stringResource(R.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     Surface {
       LineChart(
         points = previewLinePoints(),
-        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), kgUnit) },
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it, locale), kgUnit) },
         modifier = Modifier.fillMaxWidth(),
       )
     }
@@ -220,10 +224,11 @@ private fun LineChartFlatPreview() {
   AppTheme {
     val kgUnit = stringResource(R.string.dose_unit_kg)
     val pattern = stringResource(R.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     Surface {
       LineChart(
         points = List(8) { index -> ChartPoint("${index + 1}", 62f) },
-        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), kgUnit) },
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it, locale), kgUnit) },
         modifier = Modifier.fillMaxWidth(),
       )
     }
@@ -236,10 +241,11 @@ private fun LineChartSinglePreview() {
   AppTheme {
     val kgUnit = stringResource(R.string.dose_unit_kg)
     val pattern = stringResource(R.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     Surface {
       LineChart(
         points = listOf(ChartPoint("1", 62f)),
-        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), kgUnit) },
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it, locale), kgUnit) },
         modifier = Modifier.fillMaxWidth(),
       )
     }

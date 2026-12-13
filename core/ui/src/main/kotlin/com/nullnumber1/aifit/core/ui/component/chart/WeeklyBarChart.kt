@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,7 +56,7 @@ fun WeeklyBarChart(
   bars: List<ChartPoint>,
   contentDescription: String,
   modifier: Modifier = Modifier,
-  valueLabel: (Float) -> String = ::formatChartValue,
+  valueLabel: ((Float) -> String)? = null,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
   minBarHeight: Float = 0f,
   captionValue: (Float) -> Float = { it.roundToInt().toFloat() },
@@ -63,8 +64,8 @@ fun WeeklyBarChart(
   WeeklyBarChartContent(
     bars,
     contentDescription,
+    valueLabel ?: rememberChartValueLabel(),
     modifier,
-    valueLabel,
     segmentsByBar,
     minBarHeight,
     captionValue,
@@ -76,18 +77,18 @@ fun WeeklyBarChart(
 fun WeeklyBarChart(
   bars: List<ChartPoint>,
   modifier: Modifier = Modifier,
-  valueLabel: (Float) -> String = ::formatChartValue,
+  valueLabel: ((Float) -> String)? = null,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
   minBarHeight: Float = 0f,
   captionValue: (Float) -> Float = { it.roundToInt().toFloat() },
 ) {
-  val description =
-    chartSpokenDescription(bars, valueLabel, stringResource(R.string.chart_point_spoken))
+  val label = valueLabel ?: rememberChartValueLabel()
+  val description = chartSpokenDescription(bars, label, stringResource(R.string.chart_point_spoken))
   WeeklyBarChartContent(
     bars,
     description,
+    label,
     modifier,
-    valueLabel,
     segmentsByBar,
     minBarHeight,
     captionValue,
@@ -134,8 +135,8 @@ private fun stackFor(bar: ChartPoint, segments: List<ChartSegment>): List<ChartS
 private fun WeeklyBarChartContent(
   bars: List<ChartPoint>,
   description: String,
+  valueLabel: (Float) -> String,
   modifier: Modifier = Modifier,
-  valueLabel: (Float) -> String = ::formatChartValue,
   segmentsByBar: List<List<ChartSegment>> = emptyList(),
   minBarHeight: Float = 0f,
   captionValue: (Float) -> Float = { it.roundToInt().toFloat() },
@@ -153,7 +154,7 @@ private fun WeeklyBarChartContent(
   val measurer = rememberTextMeasurer()
   val gap = with(LocalDensity.current) { AppTheme.spacing.xs.toPx() }
   val valueCaptions = finiteBars.map { bar ->
-    val number = formatChartValue(captionValue(bar.value))
+    val number = formatChartValue(captionValue(bar.value), LocalConfiguration.current.locales[0])
     val withUnit = formatBarValue(bar.value, valueLabel, captionValue)
     val numberSize = measurer.measure(number, labelStyle, softWrap = false, maxLines = 1).size
     val withUnitSize = measurer.measure(withUnit, labelStyle, softWrap = false, maxLines = 1).size
@@ -423,10 +424,11 @@ private fun WeeklyBarChartLightPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
     val minutesUnit = stringResource(R.string.dose_unit_minutes)
     val pattern = stringResource(R.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     Surface {
       WeeklyBarChart(
         bars = previewWeeklyPoints(),
-        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), minutesUnit) },
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it, locale), minutesUnit) },
         modifier = Modifier.fillMaxWidth(),
       )
     }
@@ -439,10 +441,11 @@ private fun WeeklyBarChartDarkPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
     val minutesUnit = stringResource(R.string.dose_unit_minutes)
     val pattern = stringResource(R.string.value_with_unit)
+    val locale = LocalConfiguration.current.locales[0]
     Surface {
       WeeklyBarChart(
         bars = previewWeeklyPoints(),
-        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it), minutesUnit) },
+        valueLabel = { formatValueWithUnit(pattern, formatChartValue(it, locale), minutesUnit) },
         modifier = Modifier.fillMaxWidth(),
       )
     }

@@ -84,6 +84,7 @@ import com.nullnumber1.aifit.features.workout.run.service.TimerRuntimeHolder
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunRoute
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunViewModel
 import com.nullnumber1.aifit.navigation.Destination
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private data class Tab(
@@ -468,6 +469,11 @@ internal fun AppNavHost(
                               appScope = graph.applicationScope,
                               dictation = graph.dictation,
                               speechModels = graph.speechModels,
+                              // The app language, not the process default that lags behind it.
+                              locale = {
+                                graph.settings.resolvedLocales.value.firstOrNull()
+                                  ?: Locale.getDefault()
+                              },
                             )
                           }
                         },

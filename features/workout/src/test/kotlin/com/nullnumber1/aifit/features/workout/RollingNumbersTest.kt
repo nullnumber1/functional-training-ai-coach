@@ -132,7 +132,7 @@ class RollingNumbersTest {
     // The merged tree is what TalkBack reads: number and unit children must not be repeated.
     compose.onAllNodesWithContentDescription("8 reps").assertCountEquals(1)
     compose.onAllNodesWithText("8").assertCountEquals(0)
-    compose.onAllNodesWithText(" reps").assertCountEquals(0)
+    compose.onAllNodesWithText("\u00A0reps").assertCountEquals(0)
     compose.onAllNodesWithText("5 reps").assertCountEquals(0)
   }
 
@@ -161,7 +161,7 @@ class RollingNumbersTest {
     }
 
     assertEquals(contentColor, laidOutColor("8"))
-    assertEquals(contentColor, laidOutColor(" reps"))
+    assertEquals(contentColor, laidOutColor("\u00A0reps"))
   }
 
   @Test

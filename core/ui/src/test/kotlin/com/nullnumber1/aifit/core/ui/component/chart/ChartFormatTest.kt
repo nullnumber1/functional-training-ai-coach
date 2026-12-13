@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,22 +10,22 @@ class ChartFormatTest {
 
   @Test
   fun `chart value keeps a short decimal representation`() {
-    assertEquals("60", formatChartValue(60f))
-    assertEquals("62.3", formatChartValue(62.3f))
+    assertEquals("60", formatChartValue(60f, Locale.ENGLISH))
+    assertEquals("62.3", formatChartValue(62.3f, Locale.ENGLISH))
   }
 
   @Test
   fun `bar caption is rounded before the unit is added`() {
-    val kgLabel: (Float) -> String = { "${formatChartValue(it)} kg" }
+    val kgLabel: (Float) -> String = { "${formatChartValue(it, Locale.ENGLISH)} kg" }
 
-    assertEquals("3", formatBarValue(3.4f, ::formatChartValue))
+    assertEquals("3", formatBarValue(3.4f, valueLabel = { formatChartValue(it, Locale.ENGLISH) }))
     assertEquals("3 kg", formatBarValue(3.4f, kgLabel))
     assertEquals("4 kg", formatBarValue(3.6f, kgLabel))
   }
 
   @Test
   fun `raw bar caption keeps the decimal when the caller asks for it`() {
-    val kmLabel: (Float) -> String = { "${formatChartValue(it)} km" }
+    val kmLabel: (Float) -> String = { "${formatChartValue(it, Locale.ENGLISH)} km" }
 
     assertEquals("12.4 km", formatBarValue(12.4f, kmLabel, { it }))
     assertEquals("0.4 km", formatBarValue(0.4f, kmLabel, { it }))
@@ -32,7 +33,7 @@ class ChartFormatTest {
 
   @Test
   fun `spoken description pairs every value with its caption and unit`() {
-    val kgLabel: (Float) -> String = { "${formatChartValue(it)} kg" }
+    val kgLabel: (Float) -> String = { "${formatChartValue(it, Locale.ENGLISH)} kg" }
 
     val description =
       chartSpokenDescription(
@@ -46,7 +47,7 @@ class ChartFormatTest {
 
   @Test
   fun `spoken description skips non-finite values and blank captions`() {
-    val minLabel: (Float) -> String = { "${formatChartValue(it)} min" }
+    val minLabel: (Float) -> String = { "${formatChartValue(it, Locale.ENGLISH)} min" }
 
     val description =
       chartSpokenDescription(

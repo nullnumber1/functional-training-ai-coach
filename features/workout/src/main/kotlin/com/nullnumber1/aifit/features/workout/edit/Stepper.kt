@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.edit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +38,11 @@ import com.nullnumber1.aifit.features.workout.R
 /** Widest value a timer or item stepper shows, including its decimal part. */
 private const val WIDEST_VALUE = "888.8"
 
-/** A labeled value row; the value column fits the longest timer caption. */
+/**
+ * A labeled value row; the value column fits the longest timer caption. When the label and the
+ * stepper cannot share a row at a large font scale, the label goes above the control and keeps a
+ * whole line, instead of breaking inside a word.
+ */
 @Composable
 internal fun StepperRow(
   label: String,
@@ -46,13 +51,31 @@ internal fun StepperRow(
   onIncrease: () -> Unit,
   placeholder: Boolean = false,
 ) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    Stepper(label, value, onDecrease, onIncrease, placeholder = placeholder)
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val labelStyle = MaterialTheme.typography.bodyLarge
+  val labelWidth = with(density) { measurer.measure(label, labelStyle).size.width.toDp() }
+  val gap = AppTheme.spacing.s
+  val stepperWidth = AppTheme.sizes.touchTarget * 2 + rememberValueSlotWidth() + gap * 2
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (maxWidth < stepperWidth + labelWidth + gap) {
+      Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Text(label, style = labelStyle, maxLines = 1)
+        Stepper(label, value, onDecrease, onIncrease, placeholder = placeholder)
+      }
+    } else {
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(label, style = labelStyle, modifier = Modifier.weight(1f))
+        Stepper(label, value, onDecrease, onIncrease, placeholder = placeholder)
+      }
+    }
   }
 }
 

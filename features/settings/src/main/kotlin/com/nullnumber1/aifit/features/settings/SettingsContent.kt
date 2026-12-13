@@ -3,10 +3,12 @@ package com.nullnumber1.aifit.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -364,14 +366,11 @@ internal fun SpeechSection(
               )
             },
             trailing = {
-              TextButton(
+              RowTextAction(
+                text = stringResource(CoreUiR.string.speech_model_download),
                 onClick = onDownload,
-                modifier =
-                  Modifier.heightIn(min = AppTheme.sizes.touchTarget)
-                    .testTag(SettingsTags.SPEECH_DOWNLOAD),
-              ) {
-                Text(stringResource(CoreUiR.string.speech_model_download))
-              }
+                modifier = Modifier.testTag(SettingsTags.SPEECH_DOWNLOAD),
+              )
             },
             avoidCrowdedTrailing = true,
           )
@@ -399,12 +398,10 @@ internal fun SpeechSection(
               )
             },
             trailing = {
-              TextButton(
+              RowTextAction(
+                text = stringResource(R.string.settings_speech_cancel),
                 onClick = onCancel,
-                modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-              ) {
-                Text(stringResource(R.string.settings_speech_cancel))
-              }
+              )
             },
             avoidCrowdedTrailing = true,
           )
@@ -426,6 +423,7 @@ internal fun SpeechSection(
         is SpeechModelUi.Ready ->
           IslandRow(
             headline = headline,
+            headlineModifier = Modifier.testTag(SettingsTags.SPEECH_ROW_TEXT),
             leading = AppIcons.Mic,
             // The state word is the measured supporting line: when it would break, the trailing
             // action moves below and the whole row width becomes available for the word.
@@ -442,32 +440,29 @@ internal fun SpeechSection(
               )
             },
             trailing = {
-              TextButton(
+              RowTextAction(
+                text = stringResource(R.string.settings_speech_delete),
                 onClick = onDelete,
-                modifier =
-                  Modifier.heightIn(min = AppTheme.sizes.touchTarget)
-                    .testTag(SettingsTags.SPEECH_DELETE),
-              ) {
-                Text(stringResource(R.string.settings_speech_delete))
-              }
+                modifier = Modifier.testTag(SettingsTags.SPEECH_DELETE),
+                labelModifier = Modifier.testTag(SettingsTags.SPEECH_DELETE_LABEL),
+              )
             },
             avoidCrowdedTrailing = true,
           )
         is SpeechModelUi.Failed ->
           IslandRow(
             headline = headline,
+            headlineModifier = Modifier.testTag(SettingsTags.SPEECH_ROW_TEXT),
             leading = AppIcons.Mic,
             supporting = stringResource(speech.reason.labelRes()),
             onClick = onDownload,
             trailing = {
-              TextButton(
+              RowTextAction(
+                text = stringResource(R.string.settings_speech_delete),
                 onClick = onDelete,
-                modifier =
-                  Modifier.heightIn(min = AppTheme.sizes.touchTarget)
-                    .testTag(SettingsTags.SPEECH_DELETE),
-              ) {
-                Text(stringResource(R.string.settings_speech_delete))
-              }
+                modifier = Modifier.testTag(SettingsTags.SPEECH_DELETE),
+                labelModifier = Modifier.testTag(SettingsTags.SPEECH_DELETE_LABEL),
+              )
             },
             avoidCrowdedTrailing = true,
           )
@@ -498,6 +493,27 @@ internal fun SpeechSection(
         }
       },
     )
+  }
+}
+
+/**
+ * A trailing text action whose label stays flush with the row text when a crowded row moves it
+ * below the supporting copy. The reduced padding and the matching negative offset cancel out for
+ * the label, while the button keeps its ripple and its full touch target.
+ */
+@Composable
+private fun RowTextAction(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  labelModifier: Modifier = Modifier,
+) {
+  TextButton(
+    onClick = onClick,
+    modifier = modifier.offset(x = -AppTheme.spacing.xs).heightIn(min = AppTheme.sizes.touchTarget),
+    contentPadding = PaddingValues(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.s),
+  ) {
+    Text(text, modifier = labelModifier)
   }
 }
 
@@ -638,6 +654,8 @@ internal object SettingsTags {
   const val SPEECH_PROGRESS = "settings-speech-progress"
   const val SPEECH_DOWNLOAD = "settings-speech-download"
   const val SPEECH_DELETE = "settings-speech-delete"
+  const val SPEECH_DELETE_LABEL = "settings-speech-delete-label"
+  const val SPEECH_ROW_TEXT = "settings-speech-row-text"
   const val SPEECH_DELETE_CONFIRM = "settings-speech-delete-confirm"
   const val ADD_PLACE = "settings-add-place"
   const val CARRIED = "settings-carried-equipment"

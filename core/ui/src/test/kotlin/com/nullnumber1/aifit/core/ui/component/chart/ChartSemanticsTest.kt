@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -121,7 +122,7 @@ class ChartSemanticsTest {
         Surface {
           LineChart(
             points = listOf(ChartPoint("Nov 30", 60f), ChartPoint("Dec 12", 65f)),
-            valueLabel = { "${formatChartValue(it)} kg" },
+            valueLabel = { "${formatChartValue(it, Locale.ENGLISH)} kg" },
           )
         }
       }
@@ -137,7 +138,7 @@ class ChartSemanticsTest {
         Surface {
           WeeklyBarChart(
             bars = listOf(ChartPoint("1", 3f), ChartPoint("2", 4f)),
-            valueLabel = { "${formatChartValue(it)} min" },
+            valueLabel = { "${formatChartValue(it, Locale.ENGLISH)} min" },
           )
         }
       }
@@ -154,7 +155,7 @@ class ChartSemanticsTest {
           LineChart(
             points = listOf(ChartPoint("Nov 30", 60f)),
             contentDescription = "Latest top set: 60 kg",
-            valueLabel = { "${formatChartValue(it)} kg" },
+            valueLabel = { "${formatChartValue(it, Locale.ENGLISH)} kg" },
           )
         }
       }

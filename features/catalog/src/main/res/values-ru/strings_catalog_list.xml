@@ -21,7 +21,7 @@
   <string name="catalog_custom">Своё</string>
   <string name="catalog_not_available">Нет в этом зале</string>
   <string name="catalog_nothing_matches">Ничего не найдено</string>
-  <string name="catalog_empty_body">Изменить запрос или сбросить фильтры</string>
+  <string name="catalog_empty_body">Измените запрос или сбросьте фильтры</string>
   <string name="catalog_error_title">Не удалось загрузить каталог</string>
-  <string name="catalog_error_body">Не удалось прочитать каталог. Повторить попытку.</string>
+  <string name="catalog_error_body">Не удалось прочитать каталог. Повторите попытку.</string>
 </resources>

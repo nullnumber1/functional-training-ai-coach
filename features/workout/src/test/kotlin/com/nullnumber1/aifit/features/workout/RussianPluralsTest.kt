@@ -68,6 +68,19 @@ class RussianPluralsTest {
     )
 
   @Test
+  fun `log reps in a set table cell`() =
+    assertForms(
+      R.plurals.log_unit_reps,
+      listOf(
+        1 to "раз",
+        2 to "раза",
+        5 to "раз",
+        11 to "раз",
+        21 to "раз",
+      ),
+    )
+
+  @Test
   fun `edited calories`() =
     assertForms(
       R.plurals.workout_edit_calories_value,
@@ -141,6 +154,7 @@ private val expectedPlurals =
   listOf(
     "preview_rework_elapsed",
     "preview_model_download_progress",
+    "log_unit_reps",
     "run_minutes_left",
     "run_round_unit",
     "workout_edit_seconds",

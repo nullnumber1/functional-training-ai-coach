@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.ui.label
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -95,11 +96,13 @@ fun doseText(item: Item): String? {
 
 /** One set's dose as separate parts in reading order; empty for a bodyweight-only set. */
 @Composable
-fun doseParts(kg: Double?, reps: Int?): List<DosePart> =
-  listOfNotNull(
-    kg?.let { DosePart(formatNumber(it), stringResource(R.string.dose_unit_kg)) },
+fun doseParts(kg: Double?, reps: Int?): List<DosePart> {
+  val locale = LocalConfiguration.current.locales[0]
+  return listOfNotNull(
+    kg?.let { DosePart(formatNumber(it, locale), stringResource(R.string.dose_unit_kg)) },
     reps?.let { DosePart(it.toString(), pluralStringResource(R.plurals.dose_unit_reps, it)) },
   )
+}
 
 /**
  * One completed set's fact as separate parts in reading order: weight, reps, time. Time reads in
@@ -107,12 +110,14 @@ fun doseParts(kg: Double?, reps: Int?): List<DosePart> =
  * minute is not split into a second chip.
  */
 @Composable
-fun setFactParts(kg: Double?, reps: Int?, timeSec: Int?): List<DosePart> =
-  listOfNotNull(
-    kg?.let { DosePart(formatNumber(it), stringResource(R.string.dose_unit_kg)) },
+fun setFactParts(kg: Double?, reps: Int?, timeSec: Int?): List<DosePart> {
+  val locale = LocalConfiguration.current.locales[0]
+  return listOfNotNull(
+    kg?.let { DosePart(formatNumber(it, locale), stringResource(R.string.dose_unit_kg)) },
     reps?.let { count(it, R.plurals.dose_unit_reps) },
     timeSec?.let { duration(it, R.string.dose_unit_seconds, R.string.dose_unit_minutes) },
   )
+}
 
 /**
  * Live countdown as separate number-and-unit parts: less than a minute reads as seconds, a whole
@@ -258,12 +263,13 @@ private fun loadPart(load: Load): DosePart? {
   val kg = load.kg
   val rpe = load.rpe
   val percent1rm = load.percent1rm
+  val locale = LocalConfiguration.current.locales[0]
   return when {
-    kg != null -> DosePart(formatNumber(kg), stringResource(R.string.dose_unit_kg))
+    kg != null -> DosePart(formatNumber(kg, locale), stringResource(R.string.dose_unit_kg))
     rpe != null ->
-      DosePart(formatNumber(rpe), stringResource(R.string.dose_unit_rpe), unitFirst = true)
+      DosePart(formatNumber(rpe, locale), stringResource(R.string.dose_unit_rpe), unitFirst = true)
     percent1rm != null ->
-      DosePart(formatNumber(percent1rm), stringResource(R.string.dose_unit_percent_1rm))
+      DosePart(formatNumber(percent1rm, locale), stringResource(R.string.dose_unit_percent_1rm))
     else -> null
   }
 }

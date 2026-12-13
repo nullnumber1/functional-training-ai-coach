@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -88,9 +89,10 @@ internal fun ItemEditSheetContent(
   val showKg = EditField.Kg in fields
   // Raw input is transient: commas and a trailing separator must stay editable while the numeric
   // value lives in the reducer. A different original item or a hidden weight field starts fresh.
+  val locale = LocalConfiguration.current.locales[0]
   var kgInput by
     remember(state.original, showKg) {
-      mutableStateOf(state.kg?.let(::formatNumber).orEmpty())
+      mutableStateOf(state.kg?.let { formatNumber(it, locale) }.orEmpty())
     }
   // A hidden field must never block saving with an error the owner cannot see or correct.
   val kgInvalid = showKg && ItemEditReducer.isKgTextInvalid(kgInput)
@@ -201,7 +203,7 @@ internal fun ItemEditSheetContent(
               Text(
                 stringResource(
                   R.string.workout_edit_kg_error,
-                  formatNumber(editLimits.maxKg),
+                  formatNumber(editLimits.maxKg, LocalConfiguration.current.locales[0]),
                 ),
               )
             }

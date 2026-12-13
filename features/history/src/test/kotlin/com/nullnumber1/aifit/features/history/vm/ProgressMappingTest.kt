@@ -405,8 +405,8 @@ class ProgressMappingTest {
     val week = running.distanceByWeek.last()
 
     assertEquals(ChartPoint("Dec 7", 12.4f), week)
-    assertEquals("12.4 km", distanceLabel(week.value, "km"))
-    assertEquals("12.4 км", distanceLabel(week.value, "км"))
+    assertEquals("12.4 km", distanceLabel(week.value, "km", Locale.ENGLISH))
+    assertEquals("12.4 км", distanceLabel(week.value, "км", Locale.ENGLISH))
   }
 
   @Test
@@ -431,8 +431,8 @@ class ProgressMappingTest {
     val week = running.distanceByWeek.last()
 
     assertEquals(ChartPoint("Dec 7", 0.4f), week)
-    assertEquals("0.4 km", distanceLabel(week.value, "km"))
-    assertEquals("0.4 км", distanceLabel(week.value, "км"))
+    assertEquals("0.4 km", distanceLabel(week.value, "km", Locale.ENGLISH))
+    assertEquals("0.4 км", distanceLabel(week.value, "км", Locale.ENGLISH))
   }
 
   @Test

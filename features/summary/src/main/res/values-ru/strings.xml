@@ -24,9 +24,9 @@
   <string name="summary_model_download_failed">Не удалось скачать модель распознавания речи</string>
   <string name="summary_retry">Повторить</string>
   <string name="summary_save">Сохранить</string>
-  <string name="summary_save_error">Фидбек не сохранён. Нажать «Сохранить», чтобы повторить.</string>
+  <string name="summary_save_error">Фидбек не сохранён. Нажмите «Сохранить», чтобы повторить.</string>
   <string name="summary_load_error_title">Не удалось открыть тренировку</string>
-  <string name="summary_load_error_body">Черновик сохранён. Повторить попытку.</string>
+  <string name="summary_load_error_body">Черновик сохранён. Повторите попытку.</string>
   <string name="summary_preview_workout">Утренняя силовая</string>
   <string name="summary_preview_block_warmup">Разминка</string>
   <string name="summary_preview_block_strength">Силовая</string>
