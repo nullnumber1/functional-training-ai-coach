@@ -29,6 +29,7 @@
   <string name="progress_trend_down">Decreasing</string>
   <string name="progress_chart_summary">%1$s: lowest %2$s, highest %3$s, latest %4$s</string>
   <string name="progress_select_lift">Select an exercise to see its chart</string>
+  <string name="progress_strength_hint">Log a lift with weight to see it here</string>
 
   <string name="progress_running">Running</string>
   <string name="progress_running_distance">Distance by week</string>

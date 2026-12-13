@@ -308,6 +308,23 @@ class ProgressScreenSemanticsTest {
   }
 
   @Test
+  fun `empty strength section explains why it has no charts`() {
+    setContent(sampleProgress.copy(exercises = emptyList(), selectedExerciseId = null))
+
+    compose.onNodeWithText(label(R.string.progress_strength)).assertExists()
+    compose.onNodeWithText(label(R.string.progress_strength_hint)).assertExists()
+    compose.onNodeWithText("Back squat").assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `empty strength section explains why it has no charts in Russian`() {
+    setContent(sampleProgress.copy(exercises = emptyList(), selectedExerciseId = null))
+
+    compose.onNodeWithText(label(R.string.progress_strength_hint)).assertExists()
+  }
+
+  @Test
   fun `no selection asks the host to pick a lift`() {
     setContent(sampleProgress.copy(selectedExerciseId = null))
 
