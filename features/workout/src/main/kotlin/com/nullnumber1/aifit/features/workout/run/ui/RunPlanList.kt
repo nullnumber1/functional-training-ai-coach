@@ -3,14 +3,12 @@ package com.nullnumber1.aifit.features.workout.run.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -57,19 +55,17 @@ internal fun RunPlanList(items: List<ItemUi>, modifier: Modifier = Modifier) {
           Modifier.padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs)
             .semantics { heading() },
       )
-      Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-      ) {
+      // Full-width segments give every chip room to show its number and unit at fontScale 2. Equal
+      // narrow columns would clip a long dose such as "1 min 30 s rest" down to its number.
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
         repeat(count) { index ->
           Column(
-            Modifier.weight(1f)
+            Modifier.fillMaxWidth()
               .clip(segmentedShape(index, count))
               .background(MaterialTheme.colorScheme.surface)
               .testTag("$RUN_PLAN_SET_TAG:${item.index}:$index")
-              .padding(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.xs),
+              .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
-            horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             Text(
               stringResource(R.string.run_plan_set, index + 1),
