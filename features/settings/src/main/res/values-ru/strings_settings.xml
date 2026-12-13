@@ -52,7 +52,7 @@
   <string name="settings_location_denied">Доступ к местоположению выключен. Сохранённое местоположение остаётся без изменений</string>
   <string name="settings_location_off">Геолокация выключена</string>
   <string name="settings_location_turn_on">Включить</string>
-  <string name="settings_location_unavailable">Не удалось определить местоположение. Повторите или выберите на карте</string>
+  <string name="settings_location_unavailable">Не удалось определить местоположение. Повторить или выбрать на карте</string>
   <string name="settings_location_retry_current">Повторить</string>
   <string name="settings_location_retry">Повторить поиск</string>
   <string name="settings_location_pick_map">Выбрать на карте</string>

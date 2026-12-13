@@ -40,6 +40,12 @@ class AndroidCurrentLocationSourceTest {
   }
 
   @Test
+  fun `a permission revoked during the request is reported as denied`() = runTest {
+    val services = FakeServices(denied = true)
+    assertEquals(CurrentLocationResult.PermissionDenied, source(services).current())
+  }
+
+  @Test
   fun `fused provider is preferred on API 31 and newer`() = runTest {
     val services =
       FakeServices(
@@ -110,6 +116,7 @@ class AndroidCurrentLocationSourceTest {
     private val lastKnownFix: Location? = null,
     private val fresh: Location? = fix(52.5, 13.4),
     private val respond: Boolean = true,
+    private val denied: Boolean = false,
   ) : LocationServices {
     var requestedProvider: String? = null
       private set
@@ -120,10 +127,12 @@ class AndroidCurrentLocationSourceTest {
       provider: String,
       executor: Executor,
       signal: android.os.CancellationSignal,
-      callback: (Location?) -> Unit,
+      callback: (LocationFix) -> Unit,
     ) {
       requestedProvider = provider
-      if (respond) callback(fresh)
+      if (respond) {
+        callback(if (denied) LocationFix.Denied else LocationFix.Fix(fresh))
+      }
     }
   }
 }

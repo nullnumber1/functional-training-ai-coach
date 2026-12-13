@@ -19,6 +19,15 @@ import kotlinx.coroutines.withTimeout
 
 private const val MAX_LAST_KNOWN_AGE_MS = 10 * 60 * 1000L
 
+/** Outcome of a provider request; a revoked permission must not collapse into a missing fix. */
+internal sealed interface LocationFix {
+  data class Fix(val location: Location?) : LocationFix
+
+  data object Denied : LocationFix
+
+  data object Unavailable : LocationFix
+}
+
 /** Test seam over the platform location service; unit tests substitute a synthetic provider. */
 internal interface LocationServices {
   val permissionGranted: Boolean
@@ -33,7 +42,7 @@ internal interface LocationServices {
     provider: String,
     executor: Executor,
     signal: CancellationSignal,
-    callback: (Location?) -> Unit,
+    callback: (LocationFix) -> Unit,
   )
 }
 
@@ -64,7 +73,7 @@ internal class AndroidLocationServices(context: Context) : LocationServices {
     provider: String,
     executor: Executor,
     signal: CancellationSignal,
-    callback: (Location?) -> Unit,
+    callback: (LocationFix) -> Unit,
   ) {
     try {
       LocationManagerCompat.getCurrentLocation(
@@ -72,10 +81,10 @@ internal class AndroidLocationServices(context: Context) : LocationServices {
         provider,
         signal,
         executor,
-        Consumer { location -> callback(location) },
+        Consumer { location -> callback(LocationFix.Fix(location)) },
       )
     } catch (_: SecurityException) {
-      callback(null)
+      callback(LocationFix.Denied)
     }
   }
 }
@@ -103,12 +112,12 @@ internal constructor(
       CurrentLocationResult.Located(GeoPoint(last.latitude, last.longitude))
     } else {
       when (val requested = requestFresh(provider, timeoutMs)) {
-        is Requested.Fix ->
+        is LocationFix.Fix ->
           requested.location?.let {
             CurrentLocationResult.Located(GeoPoint(it.latitude, it.longitude))
           } ?: CurrentLocationResult.Unavailable
-        Requested.Denied -> CurrentLocationResult.PermissionDenied
-        Requested.Unavailable -> CurrentLocationResult.Unavailable
+        LocationFix.Denied -> CurrentLocationResult.PermissionDenied
+        LocationFix.Unavailable -> CurrentLocationResult.Unavailable
       }
     }
   }
@@ -124,32 +133,20 @@ internal constructor(
       else -> COARSE_PROVIDERS.firstOrNull(services.enabledProviders::contains)
     }
 
-  private suspend fun requestFresh(provider: String, timeoutMs: Long): Requested =
+  private suspend fun requestFresh(provider: String, timeoutMs: Long): LocationFix =
     try {
-      Requested.Fix(
-        withTimeout(timeoutMs) {
-          suspendCancellableCoroutine<Location?> { continuation ->
-            val signal = CancellationSignal()
-            continuation.invokeOnCancellation { signal.cancel() }
-            services.requestCurrent(provider, Dispatchers.IO.asExecutor(), signal) { location ->
-              continuation.resumeWith(Result.success(location))
-            }
+      withTimeout(timeoutMs) {
+        suspendCancellableCoroutine<LocationFix> { continuation ->
+          val signal = CancellationSignal()
+          continuation.invokeOnCancellation { signal.cancel() }
+          services.requestCurrent(provider, Dispatchers.IO.asExecutor(), signal) { fix ->
+            continuation.resumeWith(Result.success(fix))
           }
-        },
-      )
+        }
+      }
     } catch (_: TimeoutCancellationException) {
-      Requested.Unavailable
-    } catch (_: SecurityException) {
-      Requested.Denied
+      LocationFix.Unavailable
     }
-
-  private sealed interface Requested {
-    data class Fix(val location: Location?) : Requested
-
-    data object Denied : Requested
-
-    data object Unavailable : Requested
-  }
 
   private companion object {
     val COARSE_PROVIDERS =
