@@ -61,6 +61,7 @@ internal fun buildRunData(
               record.plan.blocks,
               index,
               timer.takeIf { RunMapping.isRunning(relevant) },
+              record.plan.estimatedMinutes,
             ),
           timerAvailable = TimerEngine.supports(planBlock.format),
           roundsCounted = counted,
