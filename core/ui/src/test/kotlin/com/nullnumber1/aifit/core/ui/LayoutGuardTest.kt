@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -435,6 +436,38 @@ class LayoutGuardTest {
     val failure = runCatching { compose.assertNoMidWordLineBreaks() }.exceptionOrNull()
     assertNotNull("a split plain word was accepted", failure)
     assertTrue(failure!!.message!!.contains("Conversation"))
+  }
+
+  @Test
+  fun `a clipped faded segment passes the mid-word guard`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.width(80.dp)) {
+            Text(
+              "https://openrouter.example.com",
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Clip,
+              modifier = Modifier.fadeOverflow(true, FadeOverflowOrientation.End),
+            )
+          }
+        }
+      }
+    }
+    compose.assertNoMidWordLineBreaks()
+  }
+
+  @Test
+  fun `a break inside a short url segment is reported`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.fillMaxSize()) { Box(Modifier.width(20.dp)) { Text("api.example.com") } }
+      }
+    }
+    val failure = runCatching { compose.assertNoMidWordLineBreaks() }.exceptionOrNull()
+    assertNotNull("a split url segment was accepted", failure)
+    assertTrue(failure!!.message!!.contains("example"))
   }
 
   @Test
