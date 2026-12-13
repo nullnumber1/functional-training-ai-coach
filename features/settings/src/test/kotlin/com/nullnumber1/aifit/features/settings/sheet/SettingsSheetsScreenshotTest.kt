@@ -27,6 +27,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -203,6 +204,7 @@ class SettingsSheetsScreenshotTest {
     contents().forEach { (name, content) ->
       show(content)
       compose.assertScreenLayout()
+      compose.assertContrastGuard()
       compose.onRoot().captureRoboImage("src/test/screenshots/settings_${name}_$suffix.png")
     }
   }

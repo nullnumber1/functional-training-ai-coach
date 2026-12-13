@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -56,6 +57,7 @@ class SettingsAuditRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.assertNoMidWordLineBreaks()
     compose
       .onRoot()
@@ -90,6 +92,7 @@ class SettingsAuditRussianScreenshotTest {
       screen = content
       compose.waitForIdle()
       compose.assertScreenLayout()
+      compose.assertContrastGuard()
       if (scale == 2f) compose.assertNoMidWordLineBreaks()
       compose
         .onRoot()
