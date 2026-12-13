@@ -131,9 +131,14 @@ internal object RunMapping {
     return block.items.flatMapIndexed { itemIndex, item ->
       val pattern = item.exerciseId?.let(patterns::get) ?: item.newExercise?.pattern
       val run = isRun(item, pattern)
-      // A run in a sets block is logged once as a run, not twice with a shared fact key.
+      // A run in a sets block is logged once as a run, not twice with a shared fact key. A
+      // plan-only item of a timed block gets one line: repeating it per timer round adds nothing.
       val count =
-        if (block.format == BlockFormat.Sets && !run) item.sets ?: 0 else logRounds(block, item)
+        when {
+          run -> logRounds(block, item)
+          block.format == BlockFormat.Sets -> item.sets ?: 0
+          else -> 1
+        }
       val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
       (0 until count).map { round ->
         val log = byKey[itemIndex to round]

@@ -357,6 +357,25 @@ class RunMappingTest {
     assertEquals(40.0, checkNotNull(rows[1].plannedDistanceM), 0.0001)
   }
 
+  @Test
+  fun `an emom lists each plan-only item once and a run once per round`() {
+    val burpee = Item("burpee", null, null, 10, null, null, null, null, null, null)
+    val squat = Item("air_squat", null, null, 15, null, null, null, null, null, null)
+    val run = Item("outdoor_run", null, null, null, null, 200, null, null, null, null)
+    val spec = TimerSpec(null, null, 60, null, null, 10)
+    val block = Block(BlockKind.Metcon, BlockFormat.Emom, spec, listOf(burpee, squat, run), null)
+    val names = listOf("Burpee", "Air Squat", "Outdoor run")
+
+    val rows = RunMapping.setRows(block, logBlockUi(block, names), 0, emptyList())
+
+    assertEquals(
+      listOf(1, 1, 10),
+      names.indices.map { index -> rows.count { it.itemIndex == index } },
+    )
+    assertFalse(rows.filter { it.itemIndex < 2 }.any { it.isRun || it.interactive })
+    assertTrue(rows.filter { it.itemIndex == 2 }.all { it.isRun })
+  }
+
   private fun logBlockUi(block: Block, names: List<String>) =
     BlockUi(
       index = 0,
