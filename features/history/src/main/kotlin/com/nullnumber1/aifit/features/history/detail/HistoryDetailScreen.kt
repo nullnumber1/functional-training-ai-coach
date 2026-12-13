@@ -104,6 +104,7 @@ import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
@@ -122,6 +123,9 @@ import kotlin.math.min
 private const val EFFORT_MAX = 10
 private const val ENERGY_MAX = 5
 private const val SAMPLE_DETAIL_TITLE = "Morning strength"
+private const val SAMPLE_RUN_TITLE = "Run"
+private const val SAMPLE_RUN_DISTANCE_M = 1_000
+private const val SAMPLE_RUN_TIME_SEC = 330
 
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
@@ -684,9 +688,14 @@ private fun ItemFactRow(item: DetailItemUi, hasBlockResult: Boolean) {
               style = MaterialTheme.typography.titleSmall,
               color = factColor,
             )
-            // One chip row per completed set, in setIndex order from the mapper.
+            // One chip row per completed set, in setIndex order from the mapper. A logged run
+            // shows distance, time and computed pace; all other facts keep the generic dose.
             item.sets.forEach { fact ->
-              DoseChipRow(setFactParts(fact.kg, fact.reps, fact.timeSec))
+              if (fact.distanceM != null && fact.distanceM > 0) {
+                DoseChipRow(runFactParts(fact.distanceM, fact.timeSec))
+              } else {
+                DoseChipRow(setFactParts(fact.kg, fact.reps, fact.timeSec))
+              }
             }
           }
         !hasBlockResult ->
@@ -1152,6 +1161,48 @@ internal fun cancelledDetailContent(): HistoryDetailUiState.Content =
 private fun planItem(id: String, sets: Int? = 3, reps: Int? = 8): Item =
   Item(id, null, sets, reps, null, null, null, null, null, null)
 
+/** Synthetic run session: 1000 m planned and logged in 330 s, so pace reads 5 min 30 s per km. */
+internal fun runDetailContent(): HistoryDetailUiState.Content =
+  sampleDetailContent.copy(
+    title = SAMPLE_RUN_TITLE,
+    rationale = "",
+    isRunSession = true,
+    tonnageKg = null,
+    checkin = null,
+    blocks =
+      listOf(
+        DetailBlockUi(
+          BlockKind.Metcon,
+          BlockFormat.ForTime,
+          TimerSpec(null, null, null, null, null, null),
+          listOf(
+            DetailItemUi(
+              SAMPLE_RUN_TITLE,
+              Item(
+                "outdoor_run",
+                null,
+                1,
+                null,
+                null,
+                SAMPLE_RUN_DISTANCE_M,
+                null,
+                null,
+                null,
+                null,
+              ),
+              listOf(SetFact(null, null, SAMPLE_RUN_TIME_SEC, SAMPLE_RUN_DISTANCE_M.toDouble())),
+            ),
+          ),
+          null,
+          null,
+          true,
+        ),
+      ),
+    edits = emptyList(),
+    effort = null,
+    howItWent = null,
+  )
+
 @Preview(name = "History detail, completed, light")
 @Composable
 private fun DetailLightPreview() {
@@ -1170,6 +1221,12 @@ private fun DetailDarkPreview() {
 @Composable
 private fun DetailCancelledPreview() {
   AppTheme { Surface { HistoryDetailScreen(cancelledDetailContent(), {}) } }
+}
+
+@Preview(name = "History detail, run")
+@Composable
+private fun DetailRunPreview() {
+  AppTheme { Surface { HistoryDetailScreen(runDetailContent(), {}) } }
 }
 
 @Preview(name = "History detail, delete confirmation, light")

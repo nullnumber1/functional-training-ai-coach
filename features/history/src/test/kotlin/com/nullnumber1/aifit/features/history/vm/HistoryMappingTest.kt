@@ -182,6 +182,25 @@ class HistoryMappingTest {
   }
 
   @Test
+  fun `a done run set reaches the card with its distance and time`() {
+    val record =
+      completedWorkout.copy(
+        plan = runPlan(),
+        setLogs = listOf(SetLog(0, 0, 0, null, null, 330, true, 1_000.0)),
+      )
+
+    assertEquals(
+      listOf(SetFact(null, null, 330, 1_000.0)),
+      detail(record).blocks[0].items[0].sets,
+    )
+  }
+
+  @Test
+  fun `a strength set has no run distance in the card`() {
+    assertNull(detail(completedWorkout).blocks[0].items[0].sets.first().distanceM)
+  }
+
+  @Test
   fun `skipped sets are absent from the fact and do not lift tonnage`() {
     val record =
       completedWorkout.copy(

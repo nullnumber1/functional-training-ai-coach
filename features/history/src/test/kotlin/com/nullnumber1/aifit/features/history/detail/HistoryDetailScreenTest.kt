@@ -73,6 +73,22 @@ class HistoryDetailScreenTest {
   }
 
   @Test
+  fun `a run fact shows distance time and computed pace as chips`() {
+    setContent(runDetailContent())
+
+    assertEquals(1, chipDescriptions("1 km"))
+    assertEquals(1, chipDescriptions("5 min 30 s"))
+    assertEquals(1, chipDescriptions("5 min 30 s per km"))
+  }
+
+  @Test
+  fun `strength facts show no run pace`() {
+    setContent(sampleDetailContent)
+
+    compose.onAllNodesWithContentDescription("per km", substring = true).assertCountEquals(0)
+  }
+
+  @Test
   fun `a run session uses a localized title and hides an empty coach note`() {
     setContent(sampleDetailContent.copy(title = "Run", rationale = "", isRunSession = true))
 

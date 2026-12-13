@@ -141,7 +141,7 @@ internal fun detailState(
                 record.setLogs
                   .filter { it.blockIndex == index && it.itemIndex == itemIndex && it.done }
                   .sortedBy { it.setIndex }
-                  .map { SetFact(it.kg, it.reps, it.timeSec) },
+                  .map { SetFact(it.kg, it.reps, it.timeSec, it.distanceM) },
             )
           },
         metcon = record.metconResults.lastOrNull { it.blockIndex == index },
