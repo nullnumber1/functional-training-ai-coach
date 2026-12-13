@@ -2,11 +2,15 @@ package com.nullnumber1.aifit.features.settings.vm
 
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingOutcome
+import com.nullnumber1.aifit.core.data.location.CurrentLocationResult
+import com.nullnumber1.aifit.core.data.location.MAP_LOCATION_TIMEOUT_MS
 import com.nullnumber1.aifit.core.data.settings.AppLocaleSource
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.features.settings.AppLocaleUi
+import com.nullnumber1.aifit.features.settings.map.MapCamera
+import com.nullnumber1.aifit.features.settings.map.MapDefaults
 import com.nullnumber1.aifit.features.settings.vm.SettingsVmUiState.Ready
 import java.time.ZoneId
 import java.util.Locale
@@ -97,6 +101,122 @@ class SettingsLocationViewModelTest {
       assertEquals(LocationSearchUi.Unavailable, (vm.state.value as Ready).locationSearch)
       assertEquals(stored, (vm.state.value as Ready).placeDraft!!.location)
       assertEquals(stored, places.get("gym")!!.location)
+    }
+
+  @Test
+  fun `a current location request shows progress and ignores a repeated tap`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val source =
+        FakeCurrentLocation(
+          CurrentLocationResult.Located(GeoPoint(52.52, 13.41)),
+          gate,
+        )
+      val vm = viewModel()
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.CurrentLocation(source))
+      dispatcher.scheduler.runCurrent()
+      assertEquals(
+        LocationSearchUi.CurrentLocationLoading,
+        (vm.state.value as Ready).locationSearch,
+      )
+
+      vm.onEvent(SettingsEvent.CurrentLocation(source))
+      dispatcher.scheduler.runCurrent()
+      assertEquals(1, source.calls)
+
+      gate.complete(Unit)
+      advanceUntilIdle()
+      assertEquals(GeoPoint(52.52, 13.41), (vm.state.value as Ready).placeDraft!!.location)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
+  fun `location off denial and missing fix get their own explanations`() =
+    runTest(dispatcher) {
+      val outcomes =
+        listOf(
+          CurrentLocationResult.LocationOff to LocationSearchUi.LocationOff,
+          CurrentLocationResult.PermissionDenied to LocationSearchUi.Denied,
+          CurrentLocationResult.Unavailable to LocationSearchUi.Unavailable,
+        )
+      outcomes.forEach { (outcome, expected) ->
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onEvent(SettingsEvent.AddPlace)
+        vm.onEvent(SettingsEvent.CurrentLocation(FakeCurrentLocation(outcome)))
+        advanceUntilIdle()
+        assertEquals(expected, (vm.state.value as Ready).locationSearch, "for $outcome")
+      }
+    }
+
+  @Test
+  fun `the map starts at the saved point then a current fix then the locale centroid`() =
+    runTest(dispatcher) {
+      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)))
+      val stored = GeoPoint(40.0, -70.0)
+      val vm =
+        viewModel(
+          places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym, location = stored))),
+        )
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      assertEquals(stored, (vm.state.value as Ready).mapCamera?.target)
+      assertEquals(0, fix.calls)
+
+      vm.onEvent(SettingsEvent.CloseMap)
+      vm.onEvent(SettingsEvent.ClearLocation)
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      assertEquals(GeoPoint(52.5, 13.4), (vm.state.value as Ready).mapCamera?.target)
+      assertEquals(MapDefaults.CURRENT_ZOOM, (vm.state.value as Ready).mapCamera?.zoom)
+      assertEquals(listOf(MAP_LOCATION_TIMEOUT_MS), fix.timeouts)
+
+      vm.onEvent(SettingsEvent.CloseMap)
+      advanceUntilIdle()
+      vm.onEvent(SettingsEvent.OpenMap(null))
+      advanceUntilIdle()
+      assertEquals(
+        MapDefaults.camera(null, Locale.getDefault()).target,
+        (vm.state.value as Ready).mapCamera?.target,
+      )
+      assertEquals(
+        MapDefaults.camera(null, Locale.getDefault()).zoom,
+        (vm.state.value as Ready).mapCamera?.zoom,
+      )
+    }
+
+  @Test
+  fun `a late fix is followed once and a pan or close drops it`() =
+    runTest(dispatcher) {
+      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)))
+      val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      val target = MapCamera(GeoPoint(52.5, 13.4), MapDefaults.CURRENT_ZOOM)
+      assertEquals(target, (vm.state.value as Ready).mapFollow)
+
+      // The editor reached the fix: a re-created editor must keep the user's later pan.
+      vm.onEvent(SettingsEvent.MapCameraMoved(target))
+      advanceUntilIdle()
+      assertEquals(null, (vm.state.value as Ready).mapFollow)
+
+      vm.onEvent(SettingsEvent.CloseMap)
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      assertEquals(target, (vm.state.value as Ready).mapFollow)
+      vm.onEvent(SettingsEvent.CloseMap)
+      advanceUntilIdle()
+      assertEquals(null, (vm.state.value as Ready).mapFollow)
     }
 
   @Test

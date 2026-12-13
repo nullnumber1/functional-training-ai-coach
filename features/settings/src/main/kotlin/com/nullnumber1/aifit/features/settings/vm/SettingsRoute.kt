@@ -1,7 +1,9 @@
 package com.nullnumber1.aifit.features.settings.vm
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -99,18 +101,33 @@ fun SettingsRoute(
       }
     }
   val handleEvent: (SettingsEvent) -> Unit = { event ->
-    if (event == SettingsEvent.UseCurrentLocation) {
-      if (
-        context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
-          PackageManager.PERMISSION_GRANTED
-      ) {
-        viewModel.onEvent(SettingsEvent.CurrentLocation(location))
-      } else {
-        // The permission is requested only by this tap, never at startup or in the background.
-        locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+    when (event) {
+      SettingsEvent.UseCurrentLocation -> {
+        val loading =
+          (viewModel.state.value as? SettingsVmUiState.Ready)?.locationSearch ==
+            LocationSearchUi.CurrentLocationLoading
+        if (!loading) {
+          if (
+            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+              PackageManager.PERMISSION_GRANTED
+          ) {
+            viewModel.onEvent(SettingsEvent.CurrentLocation(location))
+          } else {
+            // The permission is requested only by this tap, never at startup or in the background.
+            locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+          }
+        }
       }
-    } else {
-      viewModel.onEvent(event)
+      SettingsEvent.TurnOnLocation ->
+        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+      is SettingsEvent.OpenMap -> {
+        val granted =
+          context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        // The map never asks for permission; without it the locale centroid is the fallback.
+        viewModel.onEvent(event.copy(source = if (granted) location else null))
+      }
+      else -> viewModel.onEvent(event)
     }
   }
   LaunchedEffect(Unit) {
@@ -307,6 +324,7 @@ private fun MapLocationOverlay(
       onCancel = { onEvent(SettingsEvent.CloseMap) },
       onSet = { onEvent(SettingsEvent.SetMapLocation(it)) },
       onCameraMoved = { onEvent(SettingsEvent.MapCameraMoved(it)) },
+      follow = current.mapFollow,
       factory = mapHostFactory,
     )
   }

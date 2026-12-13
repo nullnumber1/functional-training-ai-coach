@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistoryView
 import kotlin.time.Instant
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +55,34 @@ class HistoryRouteScreenshotTest {
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/history_detail_route_light.png")
+  }
+
+  @Test
+  fun historyRouteWithProgressView() {
+    val listViewModel = HistoryListViewModel(FakeWorkouts(listOf(completedWorkout)), historyZone)
+    val progressViewModel =
+      ProgressViewModel(
+        FakeWorkouts(listOf(completedWorkout)),
+        FakeCatalog(),
+        progressClock,
+        progressZone,
+      )
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistoryRoute(
+            viewModel = listViewModel,
+            progressViewModel = progressViewModel,
+            view = HistoryView.Progress,
+            onViewChange = {},
+            onOpen = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/history_route_progress_view_light.png")
   }
 
   @Test fun progressRoute() = captureProgress(ThemeMode.Light, "progress_route_light")

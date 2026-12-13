@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -21,21 +22,20 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,7 +54,6 @@ import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
-import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
@@ -68,10 +67,11 @@ import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
 import com.nullnumber1.aifit.features.history.HistoryView
-import com.nullnumber1.aifit.features.history.HistoryViewSwitch
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 
@@ -82,8 +82,8 @@ internal const val HISTORY_ROW_TAG = "history_row"
 internal const val HISTORY_MONTH_HEADER_TAG = "history_month_header"
 
 /**
- * Stateless workout history (F13). The host owns the state and handles both callbacks; month
- * sections and row visuals are derived from the state only.
+ * Standalone workout history (F13) for previews and tests. The app renders this view inside
+ * [HistorySwitcherScreen], where selecting Progress keeps the top bar and the switch in place.
  */
 @Composable
 fun HistoryListScreen(
@@ -92,54 +92,53 @@ fun HistoryListScreen(
   onOpenProgress: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  TonalBackground(modifier = modifier.fillMaxSize()) {
-    Scaffold(
-      containerColor = Color.Transparent,
-      topBar = {
-        LargeFlexibleTopAppBar(
-          title = { Text(text = stringResource(R.string.history_title)) },
-          colors =
-            TopAppBarDefaults.topAppBarColors(
-              containerColor = Color.Transparent,
-              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-        )
-      },
-    ) { padding ->
-      Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-        HistoryViewSwitch(
-          selected = HistoryView.Workouts,
-          workoutCount = (state as? HistoryListUiState.Content)?.rows?.size,
-          onSelect = { view -> if (view == HistoryView.Progress) onOpenProgress() },
-          modifier =
-            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
-        )
-        when (state) {
-          HistoryListUiState.Loading ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-          HistoryListUiState.Empty ->
-            EmptyState(
-              title = stringResource(R.string.history_empty_title),
-              body = stringResource(R.string.history_empty_body),
-              modifier = Modifier.fillMaxSize(),
-            )
-          HistoryListUiState.Error ->
-            EmptyState(
-              title = stringResource(R.string.history_list_error_title),
-              body = stringResource(R.string.history_list_error_body),
-              modifier = Modifier.fillMaxSize(),
-            )
-          is HistoryListUiState.Content -> HistoryContent(state, onOpen, Modifier.fillMaxSize())
-        }
-      }
-    }
+  HistorySwitcherScreen(
+    view = HistoryView.Workouts,
+    onSelectView = { view -> if (view == HistoryView.Progress) onOpenProgress() },
+    listState = state,
+    progressState = ProgressUiState.Loading,
+    onOpen = onOpen,
+    onSelectExercise = {},
+    onRetryLoad = {},
+    modifier = modifier,
+  )
+}
+
+/** The state-driven content of the Workouts view, shared with [HistorySwitcherScreen]. */
+@Composable
+internal fun HistoryListContent(
+  state: HistoryListUiState,
+  onOpen: (String) -> Unit,
+  listState: LazyListState,
+  scrollConnection: NestedScrollConnection,
+  modifier: Modifier = Modifier,
+) {
+  when (state) {
+    HistoryListUiState.Loading ->
+      Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+    HistoryListUiState.Empty ->
+      EmptyState(
+        title = stringResource(R.string.history_empty_title),
+        body = stringResource(R.string.history_empty_body),
+        modifier = modifier.fillMaxSize(),
+      )
+    HistoryListUiState.Error ->
+      EmptyState(
+        title = stringResource(R.string.history_list_error_title),
+        body = stringResource(R.string.history_list_error_body),
+        modifier = modifier.fillMaxSize(),
+      )
+    is HistoryListUiState.Content ->
+      HistoryRows(state, onOpen, listState, scrollConnection, modifier.fillMaxSize())
   }
 }
 
 @Composable
-private fun HistoryContent(
+private fun HistoryRows(
   state: HistoryListUiState.Content,
   onOpen: (String) -> Unit,
+  listState: LazyListState,
+  scrollConnection: NestedScrollConnection,
   modifier: Modifier = Modifier,
 ) {
   val months = groupByMonth(state.rows)
@@ -151,7 +150,8 @@ private fun HistoryContent(
   val thirdReveal = Modifier.entrance(2)
   val reveals = listOf(firstReveal, secondReveal, thirdReveal)
   LazyColumn(
-    modifier = modifier.fillMaxSize(),
+    state = listState,
+    modifier = modifier.nestedScroll(scrollConnection),
     contentPadding = PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
   ) {
     months.forEachIndexed { monthIndex, (month, rows) ->

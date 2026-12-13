@@ -104,8 +104,14 @@ sealed interface SettingsEvent {
 
   data object ClearLocation : SettingsEvent
 
-  /** Opens the full-screen map editor; its first camera comes from the current draft. */
-  data object OpenMap : SettingsEvent
+  /**
+   * Opens the full-screen map editor. [source] is supplied only when coarse permission is already
+   * granted, so the editor may try a short fix for a draft without a saved point.
+   */
+  data class OpenMap(val source: CurrentLocationSource? = null) : SettingsEvent
+
+  /** Opens the system location settings from the explanation shown when location is off. */
+  data object TurnOnLocation : SettingsEvent
 
   /** Cancel or system Back: the map closes without touching the location. */
   data object CloseMap : SettingsEvent

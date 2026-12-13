@@ -16,6 +16,9 @@ sealed interface LocationSearchUi {
 
   data object Loading : LocationSearchUi
 
+  /** A one-shot current-location request is running; its row shows the progress. */
+  data object CurrentLocationLoading : LocationSearchUi
+
   data class Results(val matches: List<GeocodingMatch>) : LocationSearchUi
 
   data object Empty : LocationSearchUi
@@ -27,6 +30,9 @@ sealed interface LocationSearchUi {
 
   /** No fresh fix or the request timed out; the saved location is left as it was. */
   data object Unavailable : LocationSearchUi
+
+  /** System location services are off; the explanation offers a way to open their settings. */
+  data object LocationOff : LocationSearchUi
 }
 
 /** Where a picker writes: the inventory of one place, or the carried set. */
