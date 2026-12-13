@@ -47,12 +47,12 @@ class ProgressScreenSemanticsTest {
   @get:Rule val compose = createComposeRule()
 
   @Test
-  fun `chip and back report their events`() {
+  fun `chip and workouts switch report their events`() {
     val events = mutableListOf<String>()
     setContent(sampleProgress, onBack = { events += "back" }, onSelectExercise = { events += it })
 
     compose.onNodeWithText("Bench press").performClick()
-    compose.onNodeWithContentDescription(label(R.string.progress_back)).performClick()
+    compose.onNodeWithText(label(R.string.history_view_workouts), substring = true).performClick()
     assertEquals(listOf("bench-press", "back"), events)
     compose.onNodeWithText("Back squat").assertIsSelected()
     compose.onNodeWithText("Bench press").assertIsNotSelected()
@@ -64,7 +64,7 @@ class ProgressScreenSemanticsTest {
     setContent(sampleProgress, onBack = { events += "back" })
 
     val workouts = label(R.string.history_view_workouts)
-    // The screen title reads "Progress" too, so pick the switch by its checkbox role.
+    // Pick the switch by its checkbox role: the label also appears in the overflow menu semantics.
     val progressButton =
       hasText(label(R.string.history_view_progress)) and
         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
@@ -329,14 +329,16 @@ class ProgressScreenSemanticsTest {
   }
 
   @Test
-  fun `error keeps the top bar and back navigation`() {
+  fun `error keeps the History top bar and its switch`() {
     val events = mutableListOf<String>()
     setContent(ProgressUiState.Error, onBack = { events += "back" })
 
-    // The title and the selected switch button both read "Progress".
-    compose.onAllNodesWithText(label(R.string.progress_title)).assertCountEquals(2)
+    compose.onNodeWithText(label(R.string.history_title)).assertExists()
+    compose
+      .onNodeWithText(label(R.string.history_view_progress), substring = true)
+      .assertIsSelected()
     compose.onNodeWithText(label(R.string.progress_error_title)).assertExists()
-    compose.onNodeWithContentDescription(label(R.string.progress_back)).performClick()
+    compose.onNodeWithText(label(R.string.history_view_workouts), substring = true).performClick()
     assertEquals(listOf("back"), events)
   }
 

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.history.progress
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -24,19 +24,15 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -57,7 +53,6 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
-import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
@@ -72,16 +67,17 @@ import com.nullnumber1.aifit.core.ui.label.runTimePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
 import com.nullnumber1.aifit.features.history.HistoryView
-import com.nullnumber1.aifit.features.history.HistoryViewSwitch
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.text
 import kotlin.math.roundToInt
 
 /**
- * Stateless F13 progress screen: weekly attendance, key lifts and repeated metcons. The host owns
- * the state and turns both callbacks into events.
+ * Standalone F13 progress screen for previews and tests. The app renders this view inside
+ * [HistorySwitcherScreen], where the shared top bar keeps the History title and shows no back icon.
  */
 @Composable
 fun ProgressScreen(
@@ -91,74 +87,62 @@ fun ProgressScreen(
   modifier: Modifier = Modifier,
   onRetryLoad: () -> Unit = {},
 ) {
-  val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-  TonalBackground(modifier = modifier.fillMaxSize()) {
-    Scaffold(
-      containerColor = Color.Transparent,
-      topBar = { ProgressTopBar(onBack, scrollBehavior) },
-    ) { padding ->
-      Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-        HistoryViewSwitch(
-          selected = HistoryView.Progress,
-          workoutCount = null,
-          onSelect = { view -> if (view == HistoryView.Workouts) onBack() },
-          modifier =
-            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
-        )
-        when (state) {
-          ProgressUiState.Loading ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-          ProgressUiState.Empty ->
-            EmptyState(
-              title = stringResource(R.string.progress_empty_title),
-              body = stringResource(R.string.progress_empty_body),
-              modifier = Modifier.fillMaxSize(),
-            )
-          ProgressUiState.Error ->
-            ErrorState(
-              title = stringResource(R.string.progress_error_title),
-              body = stringResource(R.string.progress_error_body),
-              onRetry = onRetryLoad,
-            )
-          is ProgressUiState.Content -> ProgressContent(state, onSelectExercise, scrollBehavior)
-        }
-      }
-    }
+  HistorySwitcherScreen(
+    view = HistoryView.Progress,
+    onSelectView = { view -> if (view == HistoryView.Workouts) onBack() },
+    listState = HistoryListUiState.Loading,
+    progressState = state,
+    onOpen = {},
+    onSelectExercise = onSelectExercise,
+    onRetryLoad = onRetryLoad,
+    modifier = modifier,
+  )
+}
+
+/** The state-driven content of the Progress view, shared with [HistorySwitcherScreen]. */
+@Composable
+internal fun ProgressContent(
+  state: ProgressUiState,
+  onSelectExercise: (String) -> Unit,
+  scrollConnection: NestedScrollConnection,
+  scrollState: ScrollState,
+  onRetryLoad: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  when (state) {
+    ProgressUiState.Loading ->
+      Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+    ProgressUiState.Empty ->
+      EmptyState(
+        title = stringResource(R.string.progress_empty_title),
+        body = stringResource(R.string.progress_empty_body),
+        modifier = modifier.fillMaxSize(),
+      )
+    ProgressUiState.Error ->
+      ErrorState(
+        title = stringResource(R.string.progress_error_title),
+        body = stringResource(R.string.progress_error_body),
+        onRetry = onRetryLoad,
+        modifier = modifier,
+      )
+    is ProgressUiState.Content ->
+      ProgressCharts(state, onSelectExercise, scrollConnection, scrollState, modifier.fillMaxSize())
   }
 }
 
 @Composable
-private fun ProgressTopBar(onBack: () -> Unit, scrollBehavior: TopAppBarScrollBehavior) {
-  LargeFlexibleTopAppBar(
-    title = { Text(stringResource(R.string.progress_title)) },
-    navigationIcon = {
-      IconButton(onClick = onBack) {
-        Icon(
-          Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = stringResource(R.string.progress_back),
-        )
-      }
-    },
-    colors =
-      TopAppBarDefaults.topAppBarColors(
-        containerColor = Color.Transparent,
-        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-      ),
-    scrollBehavior = scrollBehavior,
-  )
-}
-
-@Composable
-private fun ProgressContent(
+private fun ProgressCharts(
   state: ProgressUiState.Content,
   onSelectExercise: (String) -> Unit,
-  scrollBehavior: TopAppBarScrollBehavior,
+  scrollConnection: NestedScrollConnection,
+  scrollState: ScrollState,
+  modifier: Modifier = Modifier,
 ) {
   Column(
     modifier =
-      Modifier.fillMaxSize()
-        .nestedScroll(scrollBehavior.nestedScrollConnection)
-        .verticalScroll(rememberScrollState())
+      modifier
+        .nestedScroll(scrollConnection)
+        .verticalScroll(scrollState)
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
   ) {

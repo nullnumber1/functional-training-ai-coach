@@ -17,6 +17,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -128,6 +132,29 @@ class SettingsContentScreenshotTest {
     }
   }
 
+  /** A long place name and a failed connection badge keep every word whole at double font scale. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun crowdedTrailingEnglish() = captureCrowded("en", LONG_PLACE_NAME_EN)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun crowdedTrailingRussian() = captureCrowded("ru", LONG_PLACE_NAME_RU)
+
+  private fun captureCrowded(locale: String, placeName: String) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        ScreenshotContent(state = crowdedState(placeName))
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertNoMidWordLineBreaks()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/settings_content_crowded_${locale}_font_2.png")
+  }
+
   /** The host really clears the message, so the frame shows a state the app can reach. */
   private fun captureBusy(mode: ThemeMode, name: String) {
     val message = mutableStateOf<SettingsMessage?>(SettingsMessage.Exported)
@@ -161,6 +188,29 @@ private const val LONG_BASE_URL = "https://openrouter.example.com/api/v1/chat/co
 private const val LONG_MODEL_ID = "org/model_identifier_40_chars_0123456789"
 
 private val longValues = previewSettingsUiState.copy(baseUrl = LONG_BASE_URL, model = LONG_MODEL_ID)
+
+private const val LONG_PLACE_NAME_EN = "Home gym on the embankment near the park"
+private const val LONG_PLACE_NAME_RU = "Тренажёрный зал у дома на набережной"
+
+/** A narrow screen at double font scale: the URL, the place and the failed badge share the rows. */
+private fun crowdedState(placeName: String) =
+  previewSettingsUiState.copy(
+    baseUrl = "https://api.anthropic.com/v1/",
+    connection = ConnectionUi.Failed(ConnectionFailureUi.Server),
+    places =
+      listOf(
+        Place(
+          id = "long-place",
+          name = placeName,
+          type = PlaceType.Home,
+          inventory =
+            DefaultInventory.statuses.mapKeys { (equipment, _) ->
+              EquipmentRef.BuiltIn(equipment)
+            },
+        ),
+      ),
+    carriedCount = 12,
+  )
 
 private const val GENERIC_SEED =
   "I want to build full-body strength and endurance. I have some strength training experience " +

@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit
 
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.navigation.Destination
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +14,18 @@ class AppNavigationTabTest {
     assertEquals(Destination.History, tabFor(Destination.History))
     assertEquals(Destination.History, tabFor(Destination.HistoryDetail("synthetic-workout")))
     assertEquals(Destination.History, tabFor(Destination.Progress))
+  }
+
+  @Test
+  fun `reselecting the History tab returns to the workouts view`() {
+    assertEquals(
+      HistoryView.Workouts,
+      historyViewAfterTabSelect(Destination.History, Destination.History, HistoryView.Progress),
+    )
+    assertEquals(
+      HistoryView.Progress,
+      historyViewAfterTabSelect(Destination.Home, Destination.Home, HistoryView.Progress),
+    )
   }
 
   @Test

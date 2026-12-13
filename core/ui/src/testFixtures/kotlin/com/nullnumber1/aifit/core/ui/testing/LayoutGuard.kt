@@ -67,9 +67,11 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
 
 /**
  * Fails when a text node wraps inside a word that would fit on a line. A line may end at whitespace
- * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception.
- * Pass [useUnmergedTree] for chips whose spoken phrase clears descendant semantics: their text
- * nodes are still laid out and can still break inside a word.
+ * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception. A
+ * break at a slash or a query delimiter of a URL or path is legal too: both halves stay readable.
+ * With [useUnmergedTree], text merged into a parent node (for example the supporting line of a list
+ * item, or a chip whose spoken phrase clears descendant semantics) is checked as well; the default
+ * merged tree only sees the node that carries the text.
  */
 fun ComposeTestRule.assertNoMidWordLineBreaks(useUnmergedTree: Boolean = false) {
   val violations =
@@ -329,7 +331,13 @@ private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<Strin
       )
     (0 until layout.lineCount - 1).mapNotNull { line ->
       val end = layout.getLineEnd(line, visibleEnd = true)
-      if (end <= 0 || end >= text.length || text[end].isWordBreak() || text[end - 1] == '-')
+      if (
+        end <= 0 ||
+          end >= text.length ||
+          text[end].isWordBreak() ||
+          text[end - 1] == '-' ||
+          isUrlBoundary(text, end)
+      )
         return@mapNotNull null
       // The whole word is measured with the text's own style; only a word wider than the screen
       // cannot be moved to another line as a whole.
@@ -345,6 +353,24 @@ private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<Strin
 }
 
 private fun Char.isWordBreak(): Boolean = isWhitespace() || this == '-'
+
+private val queryDelimiters = setOf('?', '&', '=')
+
+/**
+ * A slash is a legal boundary on either side of the break; a query delimiter starts one. Both are
+ * accepted only inside a token that looks like a URL or a path. Plain words have none of these
+ * characters, so splitting one still fails the guard.
+ */
+private fun isUrlBoundary(text: String, end: Int): Boolean {
+  val legal = text[end] == '/' || text[end] in queryDelimiters || text[end - 1] == '/'
+  if (!legal) return false
+  var start = end
+  while (start > 0 && !text[start - 1].isWhitespace()) start--
+  var stop = end
+  while (stop < text.length && !text[stop].isWhitespace()) stop++
+  val token = text.substring(start, stop)
+  return token.contains('/') && (token.contains("://") || token.count { it == '/' } > 1)
+}
 
 private fun clippingViolation(node: SemanticsNode): List<String> {
   val action =

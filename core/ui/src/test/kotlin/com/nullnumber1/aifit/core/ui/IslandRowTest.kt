@@ -56,6 +56,27 @@ class IslandRowTest {
   }
 
   @Test
+  fun `badge moves below when the supporting text breaks mid-word`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.width(160.dp)) {
+            IslandRow(
+              headline = "Note",
+              supporting = LONG_SUPPORTING,
+              trailing = { Text("Add", modifier = Modifier.testTag("badge")) },
+              avoidCrowdedTrailing = true,
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+
+    assertTrue(badgeIsBelow("Note"), "a long supporting text must move the badge below")
+  }
+
+  @Test
   fun `row without badge avoidance renders inside intrinsic height`() {
     compose.setContent {
       AppTheme {
@@ -92,9 +113,9 @@ class IslandRowTest {
     compose.waitForIdle()
   }
 
-  private fun badgeIsBelow(): Boolean {
+  private fun badgeIsBelow(text: String = headline): Boolean {
     val headlineBounds =
-      compose.onNodeWithText(headline, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+      compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     val badgeBounds =
       compose.onNodeWithTag("badge", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     return badgeBounds.top >= headlineBounds.bottom
@@ -102,5 +123,6 @@ class IslandRowTest {
 
   private companion object {
     const val LONG_HEADLINE = "longunbreakableheadlineword"
+    const val LONG_SUPPORTING = "longunbreakablesupportingtextwordthatislongerthantherow"
   }
 }

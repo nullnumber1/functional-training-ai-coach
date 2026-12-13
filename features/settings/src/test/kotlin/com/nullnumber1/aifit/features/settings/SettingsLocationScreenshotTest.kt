@@ -36,6 +36,15 @@ class SettingsLocationScreenshotTest {
 
   @Test fun locationResultsFontScaleTwo() = capture(ThemeMode.Light, 2f, "location_results_font_2")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun locationNarrowFontScaleTwo() {
+    compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LongEnglishLocation() } } }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/location_results_en_narrow_font_2.png")
+  }
+
   @Test fun locationEmpty() = captureState(LocationSearchUi.Empty, "location_empty_light")
 
   @Test fun locationError() = captureState(LocationSearchUi.Error, "location_error_light")
@@ -45,6 +54,26 @@ class SettingsLocationScreenshotTest {
   @Test
   fun locationUnavailable() =
     captureState(LocationSearchUi.Unavailable, "location_unavailable_light")
+
+  @Test
+  fun locationCurrentProgressFont1() =
+    captureStateScaled(LocationSearchUi.CurrentLocationLoading, 1f, "location_progress_light")
+
+  @Test
+  fun locationCurrentProgressFont2() =
+    captureStateScaled(LocationSearchUi.CurrentLocationLoading, 2f, "location_progress_font_2")
+
+  @Test
+  fun locationOffFont1() =
+    captureStateScaled(LocationSearchUi.LocationOff, 1f, "location_off_light")
+
+  @Test
+  fun locationOffFont2() =
+    captureStateScaled(LocationSearchUi.LocationOff, 2f, "location_off_font_2")
+
+  @Test
+  fun locationUnavailableFont2() =
+    captureStateScaled(LocationSearchUi.Unavailable, 2f, "location_unavailable_font_2")
 
   private fun capture(mode: ThemeMode, scale: Float, name: String) {
     compose.setContent {
@@ -61,12 +90,19 @@ class SettingsLocationScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
-  private fun captureState(search: LocationSearchUi, name: String) {
+  private fun captureState(search: LocationSearchUi, name: String) =
+    captureStateScaled(search, 1f, name)
+
+  private fun captureStateScaled(search: LocationSearchUi, scale: Float, name: String) {
     compose.setContent {
-      AppTheme { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
+        AppTheme { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
+      }
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
@@ -97,12 +133,60 @@ class SettingsLocationRussianScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun locationResultsRussianFont2() = captureRussianLocation("location_results_ru_font_2")
 
+  @Test
+  fun locationProgressRussianFont1() =
+    captureRussianState(LocationSearchUi.CurrentLocationLoading, 1f, "location_progress_ru_font_1")
+
+  @Test
+  fun locationProgressRussianFont2() =
+    captureRussianState(LocationSearchUi.CurrentLocationLoading, 2f, "location_progress_ru_font_2")
+
+  @Test
+  fun locationOffRussianFont1() =
+    captureRussianState(LocationSearchUi.LocationOff, 1f, "location_off_ru_font_1")
+
+  @Test
+  fun locationOffRussianFont2() =
+    captureRussianState(LocationSearchUi.LocationOff, 2f, "location_off_ru_font_2")
+
+  @Test
+  fun locationUnavailableRussianFont1() =
+    captureRussianState(LocationSearchUi.Unavailable, 1f, "location_unavailable_ru_font_1")
+
+  @Test
+  fun locationUnavailableRussianFont2() =
+    captureRussianState(LocationSearchUi.Unavailable, 2f, "location_unavailable_ru_font_2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun locationNarrowRussianFont2() {
+    compose.setContent {
+      AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru_narrow_font_2.png")
+  }
+
   private fun captureRussianLocation(name: String) {
     compose.setContent {
       AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun captureRussianState(search: LocationSearchUi, scale: Float, name: String) {
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
+        AppTheme { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
@@ -120,6 +204,26 @@ private fun RussianLocationReference() {
             "Спортивный комплекс с залом и бассейном",
             "Россия",
             GeoPoint(55.7558, 37.6173),
+          ),
+        ),
+      ),
+    onEvent = {},
+  )
+}
+
+@Composable
+private fun LongEnglishLocation() {
+  LocationSection(
+    location = GeoPoint(52.52, 13.41),
+    query = "Berlin, Friedrichstrasse 123",
+    search =
+      LocationSearchUi.Results(
+        listOf(
+          GeocodingMatch(
+            "Berlin, Friedrichstrasse 123, business center",
+            "Sports complex with a training hall and a pool",
+            "Germany",
+            GeoPoint(52.52, 13.405),
           ),
         ),
       ),

@@ -50,6 +50,48 @@ class SettingsPlacesScreenshotTest {
   @Test fun pickerFontScaleTwo() = capturePicker(ThemeMode.Light, 2f, "equipment_picker_font_2")
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placeSheetNarrowFontScaleTwo() =
+    captureNarrowPlace(LONG_PLACE_NAME_EN, "places_sheet_en_narrow_font_2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pickerNarrowFontScaleTwo() = captureNarrowPicker("equipment_picker_en_narrow_font_2")
+
+  private fun captureNarrowPlace(name: String, golden: String) {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          PlaceSheetContent(sampleDraft.copy(name = name), canDelete = true, onEvent = {})
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
+  }
+
+  private fun captureNarrowPicker(golden: String) {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          EquipmentPickerSheetContent(
+            target = PickerTarget.Place("gym"),
+            query = "Barbell and dumbbell for strength training",
+            suggestions = sampleSuggestions,
+            results = emptyList(),
+            selected = emptySet(),
+            onEvent = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
+  }
+
+  @Test
   fun mountedPlaceSheet() {
     compose.setContent {
       AppTheme {
@@ -113,6 +155,10 @@ class SettingsPlacesScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }
+
+private const val LONG_PLACE_NAME_EN = "Fitness room with functional training zone and machines"
+private const val LONG_PLACE_NAME_RU =
+  "Спортивный зал с зоной функциональной подготовки и тренажерами"
 
 private val sampleDraft =
   PlaceDraft(
@@ -192,14 +238,57 @@ class SettingsPlacesRussianScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun pickerRussianFont2() = captureRussianPicker("equipment_picker_ru_font_2")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placeSheetNarrowRussianFont2() = captureNarrowRussianPlace()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pickerNarrowRussianFont2() = captureNarrowRussianPicker()
+
+  private fun captureNarrowRussianPlace() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          PlaceSheetContent(
+            sampleDraft.copy(name = LONG_PLACE_NAME_RU),
+            canDelete = true,
+            onEvent = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru_narrow_font_2.png")
+  }
+
+  private fun captureNarrowRussianPicker() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          EquipmentPickerSheetContent(
+            target = PickerTarget.Place("ru-gym"),
+            query = "",
+            suggestions = sampleSuggestions,
+            results = emptyList(),
+            selected = emptySet(),
+            onEvent = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
+    compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru_narrow_font_2.png")
+  }
+
   private fun captureRussianPlace(name: String) {
     compose.setContent {
       AppTheme {
         Surface(Modifier.fillMaxSize()) {
           PlaceSheetContent(
-            sampleDraft.copy(
-              name = "Спортивный зал с зоной функциональной подготовки и тренажерами",
-            ),
+            sampleDraft.copy(name = LONG_PLACE_NAME_RU),
             canDelete = true,
             onEvent = {},
           )
