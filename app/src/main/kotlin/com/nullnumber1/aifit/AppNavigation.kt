@@ -357,8 +357,7 @@ internal fun AppNavHost(
     bottomBar = {
       if (selectedTab != null) {
         BottomTabBar(selectedTab) { tab ->
-          selectTab(backStack, tab)
-          historyView = historyViewAfterTabSelect(tab, backStack.lastOrNull(), historyView)
+          historyView = selectTabAndUpdateHistoryView(backStack, tab, historyView)
         }
       }
     },
