@@ -18,7 +18,8 @@ enum class RunDistanceUnit {
 /**
  * Draft of the run entry sheet opened by a long press. Raw text is kept while editing so a comma,
  * an empty field or a half-written clock can be corrected; [distanceM] and [timeSec] are the parsed
- * values and [valid] says whether they can be saved.
+ * values and [valid] says whether they can be saved. [locale] is the app language the draft number
+ * is written in; the process default does not follow a language chosen in the app.
  */
 data class RunLogState(
   val blockIndex: Int,
@@ -27,6 +28,7 @@ data class RunLogState(
   val unit: RunDistanceUnit = RunDistanceUnit.Kilometers,
   val distanceInput: String = "",
   val timeInput: String = "",
+  val locale: Locale = Locale.ROOT,
 ) {
   val distanceM: Double?
     get() = parseDistance(distanceInput, unit)?.takeIf { it.isFinite() && it > 0 }
@@ -55,7 +57,7 @@ data class RunLogState(
 
   companion object {
     /** Prefills a run row with its logged fact, or with the prescription when nothing is logged. */
-    fun from(row: SetRowUi): RunLogState {
+    fun from(row: SetRowUi, locale: Locale): RunLogState {
       val distance = row.loggedDistanceM ?: row.plannedDistanceM
       val time = row.loggedTimeSec ?: row.plannedTimeSec
       return RunLogState(
@@ -63,26 +65,32 @@ data class RunLogState(
         itemIndex = row.itemIndex,
         setIndex = row.setIndex,
         distanceInput =
-          distance?.let { displayedDistance(it, RunDistanceUnit.Kilometers) }.orEmpty(),
+          distance?.let { displayedDistance(it, RunDistanceUnit.Kilometers, locale) }.orEmpty(),
         timeInput = time?.let(::formatRunClock).orEmpty(),
+        locale = locale,
       )
     }
 
     /** Empty entry of a free run, prefilled with the time the timer measured (F18). */
-    fun freeRun(blockIndex: Int, elapsedSec: Int): RunLogState =
+    fun freeRun(blockIndex: Int, elapsedSec: Int, locale: Locale): RunLogState =
       RunLogState(
         blockIndex = blockIndex,
         itemIndex = 0,
         setIndex = 0,
         timeInput = formatRunClock(elapsedSec),
+        locale = locale,
       )
 
     // Raw input is edited, not a displayed chip: full precision survives a save, and both decimal
     // separators parse back to the same value.
-    private fun displayedDistance(distanceM: Double, unit: RunDistanceUnit): String =
+    internal fun displayedDistance(
+      distanceM: Double,
+      unit: RunDistanceUnit,
+      locale: Locale,
+    ): String =
       formatEditableNumber(
         if (unit == RunDistanceUnit.Meters) distanceM else distanceM / METERS_PER_KM,
-        Locale.getDefault(),
+        locale,
       )
 
     private fun parseDistance(text: String, unit: RunDistanceUnit): Double? =
@@ -133,16 +141,15 @@ object RunLogReducer {
       is RunLogEvent.TimeChanged -> state.copy(timeInput = event.text)
       is RunLogEvent.UnitChanged ->
         if (event.unit == state.unit) state
-        else state.copy(unit = event.unit, distanceInput = converted(state.distanceM, event.unit))
+        else
+          state.copy(
+            unit = event.unit,
+            distanceInput =
+              state.distanceM
+                ?.let { RunLogState.displayedDistance(it, event.unit, state.locale) }
+                .orEmpty(),
+          )
     }
-
-  private fun converted(distanceM: Double?, unit: RunDistanceUnit): String =
-    if (distanceM == null) ""
-    else
-      formatEditableNumber(
-        if (unit == RunDistanceUnit.Meters) distanceM else distanceM / RunLogState.METERS_PER_KM,
-        Locale.getDefault(),
-      )
 }
 
 /** Whole seconds per kilometre; the caption with unit words lives in `core/ui/label`. */
