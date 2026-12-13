@@ -16,8 +16,15 @@ import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** One completed set's fact; core:ui turns its fields into dose chips (#236). */
-@Immutable data class SetFact(val kg: Double?, val reps: Int?, val timeSec: Int?)
+/** One completed set's fact; core:ui turns its fields into dose chips (#236, #191). */
+@Immutable
+data class SetFact(
+  val kg: Double?,
+  val reps: Int?,
+  val timeSec: Int?,
+  /** Actual run distance in meters; null for strength sets. */
+  val distanceM: Double? = null,
+)
 
 /** One planned item with its completed set facts, in `setIndex` order (F8, F13). */
 data class DetailItemUi(val name: String, val item: Item, val sets: List<SetFact>)

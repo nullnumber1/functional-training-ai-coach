@@ -106,6 +106,8 @@
   <string name="dose_unit_seconds_rest">с отдыха</string>
   <string name="dose_unit_minutes_rest">мин отдыха</string>
   <string name="dose_unit_meters">м</string>
+  <string name="dose_unit_km">км</string>
+  <string name="dose_unit_per_km">на км</string>
   <string name="dose_unit_kg">кг</string>
   <string name="dose_unit_rpe">RPE</string>
   <string name="dose_unit_percent_1rm">% 1ПМ</string>

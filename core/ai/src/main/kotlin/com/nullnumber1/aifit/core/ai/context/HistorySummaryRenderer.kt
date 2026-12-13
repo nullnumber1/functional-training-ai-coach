@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.ai.context
 
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.summary.AttendanceBucket
+import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.RepeatedRun
 import com.nullnumber1.aifit.core.model.history.summary.Trend
@@ -25,15 +26,7 @@ object HistorySummaryRenderer {
   fun render(summary: HistorySummary): String = buildList {
     add("Completed workouts: ${summary.completedCount}")
     add("Days since last workout: ${summary.daysSinceLastWorkout ?: "never"}")
-    summary.exercises.forEach { stats ->
-      val last = stats.last
-      add(
-        "${stats.exerciseId}: last ${last.date} top ${kg(last.topKg)} " +
-          "vol ${kg(last.volumeKg)} reps ${last.totalReps}; " +
-          "best ${kg(stats.bestTopKg)} on ${stats.bestTopKgDate ?: "-"}; " +
-          "trend ${trend(stats.trend)}",
-      )
-    }
+    summary.exercises.forEach { stats -> add(exerciseLine(stats)) }
     summary.patterns.forEach { pattern ->
       val recency = pattern.daysSince?.let { "$it days ago" } ?: "never"
       add("${serialName(pattern.pattern)}: $recency")
@@ -76,6 +69,27 @@ object HistorySummaryRenderer {
     addAll(summary.repeatedRuns.map { run -> repeatedRunLine(summary, run) })
   }
     .joinToString("\n")
+
+  /** One line per exercise: latest and best weight plus bodyweight, hold and run facts. */
+  private fun exerciseLine(stats: ExerciseStats): String {
+    val last = stats.last
+    val extras = buildString {
+      last.maxBodyweightReps?.let { append(" bodyweight max $it reps") }
+      last.maxHoldSec?.let { append(" hold ${runTime(it)}") }
+      last.distanceM?.let { distance ->
+        append(" distance ${kg(distance)} m")
+        last.runTimeSec?.let { append(" in ${runTime(it)}") }
+      }
+    }
+    val bestBodyweight =
+      stats.bestBodyweightReps
+        ?.let { "; best bodyweight $it reps on ${stats.bestBodyweightRepsDate ?: "-"}" }
+        .orEmpty()
+    return "${stats.exerciseId}: last ${last.date} top ${kg(last.topKg)} " +
+      "vol ${kg(last.volumeKg)} reps ${last.totalReps}$extras; " +
+      "best ${kg(stats.bestTopKg)} on ${stats.bestTopKgDate ?: "-"}$bestBodyweight; " +
+      "trend ${trend(stats.trend)}"
+  }
 
   /** One line per repeated run: the place name, never its id, followed by latest and best times. */
   private fun repeatedRunLine(summary: HistorySummary, run: RepeatedRun): String {

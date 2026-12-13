@@ -97,6 +97,8 @@
   <string name="dose_unit_seconds_rest">s rest</string>
   <string name="dose_unit_minutes_rest">min rest</string>
   <string name="dose_unit_meters">m</string>
+  <string name="dose_unit_km">km</string>
+  <string name="dose_unit_per_km">per km</string>
   <string name="dose_unit_kg">kg</string>
   <string name="dose_unit_rpe">RPE</string>
   <string name="dose_unit_percent_1rm">% 1RM</string>

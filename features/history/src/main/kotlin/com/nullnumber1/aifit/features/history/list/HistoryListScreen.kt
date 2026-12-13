@@ -373,6 +373,7 @@ private fun RowChips(
   FlowRow(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    itemVerticalAlignment = Alignment.CenterVertically,
   ) {
     if (place != null) {
       Row(

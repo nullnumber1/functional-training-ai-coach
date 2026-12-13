@@ -13,7 +13,10 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandContentInset
+import com.nullnumber1.aifit.core.ui.component.island.IslandRowAnchorKey
+import com.nullnumber1.aifit.core.ui.component.island.IslandRowHeadlineKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val interactiveRoles =
@@ -121,6 +124,71 @@ fun ComposeTestRule.assertIslandContentInset() {
   check(violations.isEmpty()) {
     "Island content is closer than the content inset:\n" + violations.joinToString("\n")
   }
+}
+
+/**
+ * Fails when an island section has a row without a `ShapedIcon` anchor, when its headlines do not
+ * share a start x, or when a choice control below a headline starts at the island edge instead of
+ * at the headline. Rows are grouped by their parent section; each row is a clipped island node.
+ */
+fun ComposeTestRule.assertIslandRowAnchors() {
+  val violations =
+    allRoots(useUnmergedTree = true).flatMap { (_, nodes) ->
+      nodes
+        .filter { it.config.getOrNull(IslandContentInset) != null }
+        .groupBy { it.parent?.id }
+        .values
+        .flatMap { rows -> anchorViolations(rows) }
+    }
+  check(violations.isEmpty()) {
+    "Settings rows need an anchor and one text start:\n" + violations.joinToString("\n")
+  }
+}
+
+private fun anchorViolations(rows: List<SemanticsNode>): List<String> {
+  val descendants = rows.flatMap { it.allNodes() }.distinctBy { it.id }
+  // Rows below the viewport of a scrolling screen are not measured; their bounds are zero and
+  // cannot say anything about the x alignment of the visible rows.
+  val anchors = descendants.filter {
+    it.config.getOrNull(IslandRowAnchorKey) != null && it.boundsInRoot.isValid()
+  }
+  val headlines = descendants.filter {
+    it.config.getOrNull(IslandRowHeadlineKey) != null && it.boundsInRoot.isValid()
+  }
+  val problems = mutableListOf<String>()
+  if (anchors.size != headlines.size) {
+    problems += "an island has ${anchors.size} anchors for ${headlines.size} headlines"
+  }
+  val lefts = headlines.map { it.boundsInRoot.left }.distinct()
+  if (lefts.size > 1) problems += "headlines start at different x values: $lefts"
+  headlines.forEach { headline ->
+    val rowAnchor = anchors.any { anchor ->
+      val a = anchor.boundsInRoot
+      val h = headline.boundsInRoot
+      a.top < h.bottom && a.bottom > h.top && a.right <= h.left
+    }
+    if (!rowAnchor) problems += "${headline.describe()} has no anchor to its left"
+  }
+  rows.forEach { row ->
+    val headline = row.allNodes().firstOrNull { it.config.getOrNull(IslandRowHeadlineKey) != null }
+    if (headline == null) {
+      problems += "a row has no marked headline"
+      return@forEach
+    }
+    if (row.allNodes().none { it.config.getOrNull(IslandRowAnchorKey) != null }) {
+      problems += "${headline.describe()} has no anchor"
+    }
+    val choices =
+      row.allNodes().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+    if (choices.isEmpty()) return@forEach
+    val controlLeft = choices.minOf { it.boundsInRoot.left }
+    if (abs(controlLeft - headline.boundsInRoot.left) > tolerancePx) {
+      problems +=
+        "${headline.describe()} control starts at ${controlLeft.roundToInt()}px, not at " +
+          "${headline.boundsInRoot.left.roundToInt()}px"
+    }
+  }
+  return problems
 }
 
 /** Runs the layout guards with the shared spacing tokens. */
