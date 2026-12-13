@@ -46,7 +46,7 @@ Goal: everything is distinguishable at a glance, nothing looks like a note on a 
 
 ### Anchors and structure
 
-- `ShapedIcon` — an icon in a `MaterialShapes` figure on a tonal container. It sits next to a settings row, block kind, status, timeline event and empty state. Bare text in a row without an anchor is allowed only in the dense log table.
+- `ShapedIcon` — an icon in a `MaterialShapes` figure on a tonal container. It sits next to a settings row, block kind, status, timeline event and empty state. Bare text in a row without an anchor is allowed only in the debrief review table, the single dense plan-versus-actual table.
 - One hero card per screen: the workout of the day on Today, the current block during execution. Fill — a gradient `primaryContainer` → `tertiaryContainer`. If `onPrimaryContainer` on `tertiaryContainer` does not reach 4.5:1 (dark scheme), the gradient end falls back to `secondaryContainer`. Everything else is islands.
 - **Accent island** — a section more important than its neighbors, on `primaryContainer` (coach rationale, "Appearance" in settings). At most one per screen.
 - The active list item (current block or exercise) is filled with `primary`, text `onPrimary`.
@@ -90,7 +90,8 @@ The entire screen background is recolored (`animateColorAsState`); hardcoding gr
 | events in time | timeline with `ShapedIcon` nodes |
 | row groups, settings | segmented shapes, island sections, `LargeFlexibleTopAppBar` |
 | secondary choice | `ModalBottomSheet`, not a dialog |
-| set log | dense table with separators, no cards |
+| run-screen plan list | segmented groups per exercise with planned dose chips and a Rest button; no fact column and no table |
+| debrief review | compact read-only plan-versus-actual table with separators, no cards; unknown fields marked "Not recorded" — the only dense table |
 
 Edge-to-edge, predictive back, Navigation3 shared-element transitions.
 

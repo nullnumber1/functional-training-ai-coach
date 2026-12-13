@@ -92,12 +92,12 @@ Available before the start and during the workout:
 1. **Manually**: replace an exercise, change sets, reps, load, timer parameters, delete or add an item.
 2. **Via a feedback line**: "my shoulder hurts, remove overhead presses" → the AI rewrites the workout. During the workout the AI changes only uncompleted blocks; completed ones are fixed.
 
-There is no multi-turn chat with the AI — only one feedback line per rewrite.
+Editing uses one feedback line per rewrite; it is not a chat. The bounded follow-up exchange of the voice debrief (F19) is a separate, task-specific flow: the AI only asks about missing result fields and never gives advice there.
 
 Every edit is stored as a "before → after" change with a source (`manual` / `ai_feedback` plus the feedback text). The AI sees these changes in the history.
 
 ### F7. Performing a workout and timers
-**Workout screen**: current block, items, dosage, technique cue (F12). Controls — `HorizontalFloatingToolbar` (start / pause / next block).
+**Workout screen**: current block, items, dose, technique cue (F12). Controls — `HorizontalFloatingToolbar` (start / pause / next block). Untimed `sets` blocks show the plan only: segmented groups per exercise with planned dose chips, no fact column, no tap-to-log and no set edit sheet (F8).
 
 **Timer formats:**
 | Format | Parameters | Behavior |
@@ -107,7 +107,9 @@ Every edit is stored as a "before → after" change with a source (`manual` / `a
 | For Time | time cap | count up to the cap; round counter; "finish" button |
 | Intervals | work, rest, rounds | phase switching |
 | Tabata | 20/10 × 8 by default, configurable | same as Intervals |
-| Rest between sets | duration from the plan | starts after a set is marked |
+| Rest between sets | duration from the plan (`restSec`) | started by one large "Rest" button under the current exercise; stores no fact |
+
+Timed blocks (AMRAP, EMOM, for time, intervals, Tabata) keep their timers and round counters. When a timer ends, the counted rounds and the measured time are saved automatically as a timer draft of the block result; `MetconResultSheet` is no longer offered. Run sessions need no hand-entered run log to finish; measured elapsed time, if any, is kept as a draft. Actual results are written after the workout by the debrief (F19).
 
 **Common behavior:**
 - 10-second countdown before start;
@@ -122,10 +124,10 @@ Every edit is stored as a "before → after" change with a source (`manual` / `a
 
 There are no voice prompts from the timer.
 
-### F8. In-workout log
-- Strength block: sets are pre-filled with the AI's values. Tap — "as planned", long press — adjust load and reps.
-- Metcon: when the timer ends, the app immediately offers to enter the result (rounds + reps, or time, or "over the cap" + work done).
-- "Block completed" mark.
+### F8. No logging during the workout
+There is no result entry during the workout. `sets` blocks show the planned exercise groups with dose chips only: no fact column, no "no data" cells, no tap-to-log and no long-press load or reps edit. The Rest button (F7) starts rest and stores no fact. Timed blocks keep their timers and round counters; on the end of a timer the counted rounds and measured time are saved automatically as a timer draft. Run sessions need no hand-entered log to finish. "Next block" and "Block completed" marks stay.
+
+Actual results are collected and written after the workout in the voice debrief (F19).
 
 ### F9. Pre-generation
 - The next workout can be generated at any moment, e.g. at home the day before — with no check-in or with a preliminary one.
@@ -133,15 +135,15 @@ There are no voice prompts from the timer.
 - A generated workout is stored locally; no connection is needed in the gym to perform it.
 
 ### F10. Workout summary
-Screen after completion:
-- overall difficulty 1–10 — required;
-- "how it went" — free text, can be dictated (F11);
+Screen after the workout:
+- overall difficulty (effort) 1–10 — required;
+- "how it went" — the voice debrief: dictated with on-device recognition (F11) or typed;
 - per block "easy / ok / hard" — optional (`ButtonGroup`).
 
-This is feedback the AI relies on next.
+On "Continue" the app sends the plan, the timer drafts and the debrief text to the AI (F19). The answer holds the extracted actual results, the required fields still unknown and, if any are unknown, one short follow-up question. Follow-ups are bounded (at most 3 turns, "Enough" to stop), and the user reviews the extracted results before saving. "Save" writes the facts, then completes the workout. The extracted facts and the effort feedback are what the AI relies on next.
 
 ### F11. Dictation
-- Voice input in "how it went" (and in the F6 feedback line) in Russian.
+- Voice input in Russian in "how it went" (F10), in the debrief answer field of every follow-up turn (F19) and in the F6 feedback line; in the debrief the user can dictate or type each answer.
 - Recognition runs in an on-device model. Quality is the criterion.
 - The engine and model are chosen by research R3. The model is downloaded on first use; size and progress are shown.
 
@@ -156,6 +158,8 @@ This is feedback the AI relies on next.
 ### F13. History and charts
 - Workout list: date, place, duration, blocks, difficulty; run sessions (F18) are in the same list.
 - Workout card: plan, actual, edits, feedback, `rationale`.
+- A result the debrief could not extract is shown as "Not recorded"; it is never invented (F19).
+- A workout whose debrief has not been extracted yet is marked "Debrief pending" in the list and the card until extraction completes; its facts appear afterwards (F19).
 - Charts for key exercises: working weight and volume over time; results of repeated metcons.
 - Attendance: workouts by week, split by place.
 - Running: distance and pace by week; results of repeated runs.
@@ -190,10 +194,33 @@ The screen uses `LargeFlexibleTopAppBar` and "island" sections, as in Voice.
 - Existing data migrates as one place "Gym" with the current inventory; all past workouts belong to it.
 
 ### F18. Running
-- **Run as an exercise.** The AI may prescribe a run inside a workout when the place has a running route or a treadmill: distance, time or target pace, intervals included (e.g. 6 × 400 m, rest 90 s). The Intervals and For Time timers (F7) run it. The user enters the actual distance and time by hand (F8); pace is computed.
-- **Run session.** A separate workout of a single run block: the user starts it from Today without generation ("I'm going for a run") or the AI suggests one. It is logged with distance, time, effort and feedback (F10) and counts as cardio load in history.
+- **Run as an exercise.** The AI may prescribe a run inside a workout when the place has a running route or a treadmill: distance, time or target pace, intervals included (e.g. 6 × 400 m, rest 90 s). The Intervals and For Time timers (F7) run it. The actual distance and time come from the debrief (F19); pace is computed. No run log is entered during the workout (F8).
+- **Run session.** A separate workout of a single run block: the user starts it from Today without generation ("I'm going for a run") or the AI suggests one. Its distance and time are extracted in the debrief (F19), its effort and feedback come from the summary (F10), and it counts as cardio load in history.
 - The AI treats runs as load: legs and conditioning in the rotation, the weekly volume in layer 2 (5.3).
 - GPS tracking, Health Connect import and an external heart-rate monitor are separate follow-up tasks, in this order: Health Connect import, heart-rate monitor, GPS; without them everything above works with manual entry.
+
+### F19. Voice debrief
+Actual results are written after the workout, not during it (F8). The summary screen (F10) is the entry point. The user dictates the debrief on device (F11) or types it, then continues.
+
+**Inputs to the AI** — one structured request (`json_schema` strict, as in 5.1/5.2):
+- the plan of the workout: blocks and items with their prescribed values;
+- the timer drafts saved during the workout: counted rounds and measured time of timed blocks, measured elapsed time of runs (F7);
+- the debrief text: the "how it went" answer plus the answers to any follow-up questions.
+
+**Required fields** — what the extraction must obtain:
+- for each planned strength or hold item: whether each set was done and, when they differ from the plan, reps or hold time and load in kg;
+- for each timed block: the score of its format (rounds and extra reps, or time, or over the cap with the work done);
+- for each run: distance and time.
+
+"As planned" stated by the user for an item, a block or the whole workout fills its fields with the plan values. The AI must not fill a field the user did not state or imply.
+
+**Answer**: the extracted actual results per plan item and block, the list of required fields still unknown and, if any are unknown, one short follow-up question in the UI language that names the exercises concerned.
+
+**Follow-up**: the question is shown above the answer field; the user answers by voice or text and the app sends the whole exchange again. At most 3 follow-up turns, and the user can stop at any time with "Enough". There is no free chat: the model only asks about missing required fields and never gives advice in this flow (F6, section 12).
+
+**Review**: after the last turn a compact read-only table shows plan versus actual per item. Unknown fields are marked "Not recorded" and are never invented; tapping an item opens the existing set or result editor to fix a value. "Save" writes the facts, then completes the workout. Fields still unknown after the cap stay "Not recorded".
+
+**Offline and no key**: the debrief text and the timer drafts are saved, the workout completes and its facts are "Debrief pending". On the next app start with network and a key, extraction runs automatically, without follow-up turns. History shows "Debrief pending" until the facts are written (F13).
 
 ---
 
@@ -275,7 +302,7 @@ Reference: Voice (github.com/PaulWoitaschek/Voice, GPL-3.0: we take approaches, 
 - colors, spacing and typography — only from the theme; color and `dp` literals in `:features:*` are forbidden by a detekt/lint rule;
 - strings — only in resources;
 - every new composable — `@Preview` and a screenshot test;
-- the set log is a dense table, not cards;
+- the run screen shows the plan only; the debrief review is the single dense plan-versus-actual table, not cards;
 - touch targets ≥ 48 dp, primary actions — in the bottom third of the screen.
 
 All of this is fixed in `DESIGN.md`.
@@ -305,7 +332,7 @@ All of this is fixed in `DESIGN.md`.
 
 ## 9. Non-functional requirements
 
-- **Offline**: performing an already generated workout, timers, log, history, catalog and dictation work without a network. A connection is needed only for generation, rewrites and the coach journal.
+- **Offline**: performing an already generated workout, timers, the plan list, history, catalog and dictation work without a network. The debrief text and timer drafts are saved offline; a connection is needed for generation, rewrites, the coach journal and extraction of the debrief (F19).
 - **Timer reliability**: ±100 ms accuracy per phase; recovery after process death; correct behavior with the screen locked and during calls.
 - **Privacy**: the AI key is in Keystore; no data leaves the device except requests to the AI provider and weather requests with rounded coordinates (F17); place coordinates are never sent to the AI; the key is absent from export.
 - **Responsiveness**: cold start and transitions use a baseline profile; generation does not block the UI.
@@ -324,11 +351,11 @@ All of this is fixed in `DESIGN.md`.
 
 ## 12. Out of scope
 
-- Multi-turn chat with the AI.
-- AI analysis of a workout after it finishes.
+- General multi-turn chat with the AI. The voice debrief (F19) has a bounded, task-specific follow-up exchange (at most 3 turns) about missing result fields only; it is not a chat and the AI gives no advice there.
+- Post-workout AI analysis for advice or programming. Structured extraction of actual results from the debrief after the workout is in scope (F19).
 - Health Connect, watches, GPS and heart-rate monitors until their tasks (F18).
 - Several places inside one workout (F17).
-- Voice prompts from the timer.
+- Voice prompts from the timer (F7).
 - Cloud, accounts, multiple users, iOS, Wear OS.
 
 Russian is in scope: exercise names in Russian, steps from open sources; the UI is localized in slices (`values` and `values-ru`).
