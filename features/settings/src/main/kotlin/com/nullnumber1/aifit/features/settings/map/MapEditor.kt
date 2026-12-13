@@ -4,9 +4,10 @@ import android.content.res.Configuration
 import android.view.View
 import android.view.WindowInsetsController
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
@@ -150,12 +150,17 @@ internal fun MapEditor(
             ),
       )
     }
-    Row(
+    // The two actions share a row only while both fit side by side. At a large font scale the
+    // confirm label needs the whole width to keep its longest word whole, so FlowRow stacks them
+    // instead of squeezing a mid-word break into the button.
+    FlowRow(
       modifier =
         Modifier.align(Alignment.BottomCenter)
           .windowInsetsPadding(WindowInsets.safeDrawing)
           .padding(AppTheme.spacing.l),
-      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      itemVerticalAlignment = Alignment.CenterVertically,
     ) {
       Button(
         onClick = onCancel,
@@ -169,7 +174,6 @@ internal fun MapEditor(
       ) {
         Text(stringResource(R.string.settings_map_cancel))
       }
-      Spacer(Modifier.width(AppTheme.spacing.m))
       Button(
         onClick = { onSet(currentCamera.target) },
         enabled = loadState == MapLoadState.Content,

@@ -56,6 +56,17 @@ class MapEditorScreenshotTest {
       .captureRoboImage("src/test/screenshots/map_editor_content_en_narrow_font_2.png")
   }
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun contentRussianNarrowFontScaleTwo() {
+    show(MapLoadState.Content, ThemeMode.Light, 2f)
+    compose.assertScreenLayout()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/map_editor_content_ru_narrow_font_2.png")
+  }
+
   @Test fun loading() = capture(MapLoadState.Loading, ThemeMode.Light, 1f, "map_editor_loading")
 
   @Test fun error() = capture(MapLoadState.Error, ThemeMode.Light, 1f, "map_editor_error")
@@ -69,6 +80,14 @@ class MapEditorScreenshotTest {
     assertEquals(map.center.x, pin.center.x, 1f)
     assertEquals(map.center.y, tipY, 1f)
     compose.onNodeWithTag(MapEditorTags.PIN).assertIsDisplayed()
+  }
+
+  @Test
+  fun `actions share the centre line when they fit side by side`() {
+    show(MapLoadState.Content, ThemeMode.Light, 1f)
+    val cancel = compose.onNodeWithTag(MapEditorTags.CANCEL).fetchSemanticsNode().boundsInRoot
+    val set = compose.onNodeWithTag(MapEditorTags.SET).fetchSemanticsNode().boundsInRoot
+    assertEquals(cancel.center.y, set.center.y, 1f)
   }
 
   @Test
