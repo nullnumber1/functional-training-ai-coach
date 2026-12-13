@@ -276,7 +276,10 @@ class SummaryViewModel(
     }
   }
 
-  /** Localized catalog names for review titles and follow-up questions; ids never reach the UI. */
+  /**
+   * Localized catalog names for review titles and follow-up questions; ids never reach the UI. A
+   * failed catalog read must not block the summary, so rows fall back to their generic label.
+   */
   private suspend fun resolveExerciseNames(): Map<String, String> {
     val source = catalog ?: return emptyMap()
     return try {
@@ -436,7 +439,8 @@ class SummaryViewModel(
       setLogs =
         facts.setLogs.map { log ->
           val key = "s:${log.blockIndex}:${log.itemIndex}:${log.setIndex}"
-          editedKg[key]?.let { log.copy(kg = it) } ?: log
+          // A key edited to null must stay cleared; only absent keys keep the extracted value.
+          if (key in editedKg) log.copy(kg = editedKg[key]) else log
         },
     )
   }

@@ -12,12 +12,16 @@ import com.nullnumber1.aifit.core.ai.usecase.DebriefExtraction
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.ai.usecase.JournalOutcome
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -27,7 +31,10 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.features.summary.DebriefUiState
+import com.nullnumber1.aifit.features.summary.R
+import com.nullnumber1.aifit.features.summary.ReviewTitle
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
+import java.io.IOException
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -37,6 +44,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -146,6 +155,7 @@ class SummaryDebriefViewModelTest {
     workouts: DebriefWorkouts,
     factory: DebriefRunnerFactory,
     log: MutableList<String> = mutableListOf(),
+    catalog: CatalogRepository? = null,
   ): SummaryViewModel =
     SummaryViewModel(
       record.id,
@@ -161,6 +171,7 @@ class SummaryDebriefViewModelTest {
       FakeDictation(),
       FakeSpeechModels(),
       factory,
+      catalog = catalog,
     )
 
   private fun ready(viewModel: SummaryViewModel): SummaryVmUiState.Ready =
@@ -293,6 +304,27 @@ class SummaryDebriefViewModelTest {
     }
 
   @Test
+  fun `clearing an extracted weight in review saves it as cleared`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(60.0), null, emptyList()) }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", null))
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(null, review.rows.single().actual?.kg)
+
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      assertEquals(null, workouts.facts.single().setLogs.single().kg)
+    }
+
+  @Test
   fun `an RPE weight edited in review is saved`() =
     runTest(dispatcher) {
       val log = mutableListOf<String>()
@@ -415,6 +447,39 @@ class SummaryDebriefViewModelTest {
       assertEquals(4, factory.exchanges.size)
       assertEquals(3, factory.exchanges.last().turns.size)
     }
+
+  @Test
+  fun `a failed catalog read keeps the debrief usable with a label fallback`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel = viewModel(workouts, factory, log, catalog = FailingCatalog)
+      advanceUntilIdle()
+
+      assertTrue(ready(viewModel).summary.debrief is DebriefUiState.Idle)
+      start(viewModel)
+      advanceUntilIdle()
+
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(
+        ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown),
+        review.rows.single().title,
+      )
+    }
+}
+
+private object FailingCatalog : CatalogRepository {
+  override fun observeAll(): Flow<List<Exercise>> = flowOf(emptyList())
+
+  override suspend fun all(): List<Exercise> = throw IOException("synthetic catalog failure")
+
+  override suspend fun custom(): List<Exercise> = emptyList()
+
+  override suspend fun addCustom(newExercise: NewExercise): ExerciseId =
+    ExerciseId("custom_synthetic")
+
+  override suspend fun replaceCustom(exercises: List<Exercise>) = Unit
 }
 
 private class DebriefClock(private val instant: Instant) : Clock {

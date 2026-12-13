@@ -144,6 +144,33 @@ class SummaryScreenScreenshotTest {
   fun debriefErrorRuLargeFont() =
     captureDebrief(error(), "summary_debrief_error_ru_font_2", ru = true)
 
+  @Test
+  fun debriefQuestionDark() =
+    captureDebrief(question(), "summary_debrief_question_dark", mode = ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefQuestionRuDark() =
+    captureDebrief(question(), "summary_debrief_question_ru_dark", ru = true, mode = ThemeMode.Dark)
+
+  @Test
+  fun debriefReviewDark() =
+    captureDebrief(review(), "summary_debrief_review_dark", mode = ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewRuDark() =
+    captureDebrief(review(), "summary_debrief_review_ru_dark", ru = true, mode = ThemeMode.Dark)
+
+  @Test
+  fun debriefErrorDark() =
+    captureDebrief(error(), "summary_debrief_error_dark", mode = ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefErrorRuDark() =
+    captureDebrief(error(), "summary_debrief_error_ru_dark", ru = true, mode = ThemeMode.Dark)
+
   private fun question() =
     DebriefUiState.Question(
       "How many reps did you do on the squats?",
@@ -189,10 +216,15 @@ class SummaryScreenScreenshotTest {
 
   private fun error() = DebriefUiState.Failed(AiFailureKind.Offline)
 
-  private fun captureDebrief(phase: DebriefUiState, name: String, ru: Boolean = false) {
+  private fun captureDebrief(
+    phase: DebriefUiState,
+    name: String,
+    ru: Boolean = false,
+    mode: ThemeMode = ThemeMode.Light,
+  ) {
     val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(ThemeSettings(mode = mode)) {
         Surface {
           SummaryScreen(
             state =
