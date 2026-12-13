@@ -1,15 +1,14 @@
 package com.nullnumber1.aifit.features.workout.edit
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -20,11 +19,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandSegment
+import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -101,23 +103,23 @@ internal fun ExercisePickerSheetContent(
     } else {
       LazyColumn(
         modifier = Modifier.weight(1f, fill = false),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
-        items(visible, key = { it.id }) { option ->
-          Row(
+        // Search results are one group of adjacent rows: an island with segmented outer corners.
+        itemsIndexed(visible, key = { _, option -> option.id }) { index, option ->
+          Box(
             modifier =
-              Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).clickable {
-                onPick(option)
-              },
-            verticalAlignment = Alignment.CenterVertically,
+              Modifier.fillMaxWidth()
+                .clip(segmentedShape(index, visible.size))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .islandSegment(index, visible.size),
           ) {
-            Column {
-              Text(text = option.name, style = MaterialTheme.typography.titleMedium)
-              Text(
-                text = stringResource(option.pattern.labelRes()),
-                style = MaterialTheme.typography.bodySmall,
-              )
-            }
+            IslandRow(
+              headline = option.name,
+              headlineStyle = MaterialTheme.typography.titleMedium,
+              supporting = stringResource(option.pattern.labelRes()),
+              onClick = { onPick(option) },
+            )
           }
         }
       }
