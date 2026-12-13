@@ -34,6 +34,7 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -166,8 +167,8 @@ class WorkoutLogEditAuditGapsTest {
     }
     head.forEach { assertSameCenter(head[0], it, true, "header") }
     cells.forEach { assertSameCenter(cells[0], it, true, "row") }
-    val dose = if (russian()) "5 повторений" else "5 reps"
-    val unit = if (russian()) " повторений" else " reps"
+    val dose = if (russian()) "5 раз" else "5 reps"
+    val unit = if (russian()) "\u00A0раз" else "\u00A0reps"
     // The logged chip in the fact column, not the planned one: only it can reach the done column.
     val chip =
       compose
@@ -193,6 +194,8 @@ class WorkoutLogEditAuditGapsTest {
       "no text layout for $unit",
     )
     assertFalse(unitLayout.single().hasVisualOverflow, "$dose is clipped")
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
 
   private fun checkStepper() {

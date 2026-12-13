@@ -68,10 +68,12 @@ fun ComposeTestRule.assertNoClippedSingleLineText() {
 /**
  * Fails when a text node wraps inside a word that would fit on a line. A line may end at whitespace
  * or after a hyphen; a word wider than the screen cannot be kept whole and is the only exception.
+ * Pass [useUnmergedTree] for chips whose spoken phrase clears descendant semantics: their text
+ * nodes are still laid out and can still break inside a word.
  */
-fun ComposeTestRule.assertNoMidWordLineBreaks() {
+fun ComposeTestRule.assertNoMidWordLineBreaks(useUnmergedTree: Boolean = false) {
   val violations =
-    allRoots().flatMap { (root, nodes) ->
+    allRoots(useUnmergedTree = useUnmergedTree).flatMap { (root, nodes) ->
       val lineWidth = root.width
       nodes
         .filter { it.isText() && it.boundsInRoot.isValid() && !it.isInsideTextField() }

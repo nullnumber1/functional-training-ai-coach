@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
   <string name="log_column_set">№</string>
   <string name="log_column_plan">План</string>
   <string name="log_column_fact">Факт</string>
@@ -10,6 +10,13 @@
   <string name="log_edit_set">Изменить подход</string>
   <string name="log_kg">кг</string>
   <string name="log_reps">повторения</string>
+  <!-- A short counter word keeps the reps value inside one log column at fontScale 2. -->
+  <plurals name="log_unit_reps" tools:ignore="ImpliedQuantity">
+    <item quantity="one">раз</item>
+    <item quantity="few">раза</item>
+    <item quantity="many">раз</item>
+    <item quantity="other">раза</item>
+  </plurals>
   <string name="log_decrease">Уменьшить %1$s</string>
   <string name="log_increase">Увеличить %1$s</string>
   <string name="log_save">Сохранить</string>
@@ -21,7 +28,7 @@
   <string name="log_hit_time_cap">Достигнут лимит времени</string>
   <string name="log_mark_block_done">Отметить блок выполненным</string>
   <string name="log_block_done">Блок выполнен</string>
-  <string name="log_column_round">Раунд</string>
+  <string name="log_column_round">Бег</string>
   <string name="log_log_run">Записать забег по плану</string>
   <string name="log_edit_run">Изменить забег</string>
   <string name="log_run_result">Результат забега</string>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
   <string name="log_column_set">Set</string>
   <string name="log_column_plan">Plan</string>
   <string name="log_column_fact">Fact</string>
@@ -10,6 +10,12 @@
   <string name="log_edit_set">Edit set</string>
   <string name="log_kg">kg</string>
   <string name="log_reps">reps</string>
+  <plurals name="log_unit_reps" tools:ignore="ImpliedQuantity">
+    <item quantity="one">rep</item>
+    <item quantity="few">reps</item>
+    <item quantity="many">reps</item>
+    <item quantity="other">reps</item>
+  </plurals>
   <string name="log_decrease">Decrease %1$s</string>
   <string name="log_increase">Increase %1$s</string>
   <string name="log_save">Save</string>
@@ -21,7 +27,7 @@
   <string name="log_hit_time_cap">Hit the time cap</string>
   <string name="log_mark_block_done">Mark block done</string>
   <string name="log_block_done">Block done</string>
-  <string name="log_column_round">Round</string>
+  <string name="log_column_round">Run</string>
   <string name="log_log_run">Log run as planned</string>
   <string name="log_edit_run">Edit run</string>
   <string name="log_run_result">Run result</string>

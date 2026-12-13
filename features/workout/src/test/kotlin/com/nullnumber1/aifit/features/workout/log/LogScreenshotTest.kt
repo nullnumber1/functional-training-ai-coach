@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -131,6 +132,7 @@ class LogScreenshotTest {
       assertEquals(1, results.single().lineCount)
     }
     compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/log_set_table_ru_large_font_light.png")
   }
@@ -174,6 +176,56 @@ class LogScreenshotTest {
     }
     val bounds = placeholders.fetchSemanticsNodes().map { it.boundsInRoot }
     assertTrue(bounds[0].right <= bounds[1].left)
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `ru font scale two keeps decimals and units attached in log chips`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SetLogTable(
+            listOf(
+              SetRowUi(
+                itemIndex = 0,
+                setIndex = 0,
+                exerciseName = "Бег по пересечённой местности",
+                plannedKg = null,
+                plannedReps = null,
+                loggedKg = null,
+                loggedReps = null,
+                done = true,
+                isRun = true,
+                plannedDistanceM = 21_100.0,
+                plannedTimeSec = 5_377,
+                loggedDistanceM = 21_100.0,
+                loggedTimeSec = 5_377,
+              ),
+              SetRowUi(0, 1, "Приседания со штангой", 62.5, 5, 62.5, 5, true),
+            ),
+            onTap = {},
+            onLongPress = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
+    compose.onAllNodesWithText("Бег", useUnmergedTree = true).assertCountEquals(1)
+    compose
+      .onAllNodesWithText("62.5", substring = true, useUnmergedTree = true)
+      .assertCountEquals(0)
+    compose
+      .onAllNodesWithText("62,5\u00A0кг", substring = true, useUnmergedTree = true)
+      .assertCountEquals(1)
+    compose
+      .onAllNodesWithText("29\u00A0мин", substring = true, useUnmergedTree = true)
+      .assertCountEquals(1)
+    compose
+      .onNodeWithContentDescription("4 мин 14 с на км", useUnmergedTree = true)
+      .assertIsDisplayed()
   }
 
   @Test fun editContentLight() = capture("log_set_edit_light", ThemeMode.Light) { EditContent() }
@@ -537,6 +589,7 @@ class LogScreenshotTest {
   private fun capture(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
     compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { content() } } }
     compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
