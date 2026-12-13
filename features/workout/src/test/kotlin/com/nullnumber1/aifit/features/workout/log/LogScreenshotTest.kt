@@ -139,6 +139,23 @@ class LogScreenshotTest {
   }
 
   @Test
+  fun `a mixed table keeps the neutral column heading`() {
+    compose.setContent { AppTheme { SetLogTable(mixedRows(), onTap = {}, onLongPress = {}) } }
+
+    compose.onNodeWithText(label(R.string.log_column_set)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.log_column_round)).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `a mixed table keeps the neutral column heading in russian`() {
+    compose.setContent { AppTheme { SetLogTable(mixedRows(), onTap = {}, onLongPress = {}) } }
+
+    compose.onNodeWithText(label(R.string.log_column_set)).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.log_column_round)).assertDoesNotExist()
+  }
+
+  @Test
   fun `set table labels weight and reps with unit words`() {
     compose.setContent { AppTheme { SetLogTable(sampleRows(), onTap = {}, onLongPress = {}) } }
 
@@ -214,7 +231,7 @@ class LogScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
-    compose.onAllNodesWithText("Бег", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText("Бег", useUnmergedTree = true).assertCountEquals(0)
     compose
       .onAllNodesWithText("62.5", substring = true, useUnmergedTree = true)
       .assertCountEquals(0)
@@ -568,6 +585,34 @@ class LogScreenshotTest {
       SetRowUi(0, 0, "Приседания со штангой на груди", 60.0, 5, 60.0, 5, true),
       SetRowUi(0, 1, "Приседания со штангой на груди", 60.0, 5, 62.5, 5, true),
       SetRowUi(1, 0, "Отжимания на параллельных брусьях", null, 12, null, 12, true),
+    )
+
+  private fun mixedRows() =
+    listOf(
+      SetRowUi(
+        itemIndex = 0,
+        setIndex = 0,
+        exerciseName = "Outdoor run",
+        plannedKg = null,
+        plannedReps = null,
+        loggedKg = null,
+        loggedReps = null,
+        done = false,
+        isRun = true,
+        blockIndex = 0,
+        plannedDistanceM = 2_100.0,
+      ),
+      SetRowUi(
+        itemIndex = 1,
+        setIndex = 0,
+        exerciseName = "Box Jump",
+        plannedKg = null,
+        plannedReps = 8,
+        loggedKg = null,
+        loggedReps = null,
+        done = false,
+        blockIndex = 0,
+      ),
     )
 
   private fun sampleRows() =

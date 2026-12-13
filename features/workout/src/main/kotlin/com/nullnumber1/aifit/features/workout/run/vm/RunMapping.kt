@@ -114,8 +114,9 @@ internal object RunMapping {
     (1.0 - timer.progress.toDouble()).coerceIn(0.0, 1.0)
 
   /**
-   * Rows of the in-workout log table: planned sets of a sets block and one row per round of a run
-   * item, each with the logged fact when there is one (F8, F18).
+   * Rows of the in-workout log table: one per planned set of a sets block, otherwise one per item
+   * round, each with the logged fact when there is one (F8, F18). Every planned item gets a row, so
+   * the table describes the block instead of only its runs.
    */
   fun setRows(
     block: Block,
@@ -125,19 +126,67 @@ internal object RunMapping {
     exercises: List<Exercise> = emptyList(),
   ): List<SetRowUi> {
     val patterns = exercises.associate { it.id.value to it.pattern }
-    val runFlags =
-      block.items.map { item ->
-        item.distanceM != null ||
-          (item.exerciseId?.let(patterns::get) ?: item.newExercise?.pattern) ==
-            MovementPattern.Locomotion
+    val byKey =
+      logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
+    return block.items.flatMapIndexed { itemIndex, item ->
+      val pattern = item.exerciseId?.let(patterns::get) ?: item.newExercise?.pattern
+      val run = isRun(item, pattern)
+      // A run in a sets block is logged once as a run, not twice with a shared fact key.
+      val count =
+        if (block.format == BlockFormat.Sets && !run) item.sets ?: 0 else runRounds(block, item)
+      val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
+      (0 until count).map { round ->
+        val log = byKey[itemIndex to round]
+        if (run) {
+          SetRowUi(
+            itemIndex = itemIndex,
+            setIndex = round,
+            exerciseName = name,
+            plannedKg = null,
+            plannedReps = null,
+            loggedKg = null,
+            loggedReps = null,
+            done = log?.done == true,
+            isRun = true,
+            blockIndex = blockIndex,
+            plannedDistanceM = item.distanceM?.toDouble(),
+            plannedTimeSec = item.timeSec,
+            loggedDistanceM = log?.distanceM,
+            loggedTimeSec = log?.timeSec,
+          )
+        } else {
+          SetRowUi(
+            itemIndex = itemIndex,
+            setIndex = round,
+            exerciseName = name,
+            plannedKg = item.load?.kg,
+            plannedReps = item.reps,
+            loggedKg = log?.kg,
+            loggedReps = log?.reps,
+            done = log?.done == true,
+            blockIndex = blockIndex,
+            plannedDistanceM = item.distanceM?.toDouble(),
+            plannedTimeSec = item.timeSec,
+          )
+        }
       }
-    return strengthRows(block, blockUi, blockIndex, logs, runFlags) +
-      runRows(block, blockUi, blockIndex, logs, runFlags)
+    }
   }
 
   /**
-   * Log lines of one run item: every timer round for interval-like formats, otherwise its planned
-   * sets. A run without a set count still has one line (F18).
+   * A run is a distance-prescribed item with no planned reps whose catalog pattern is not a carry,
+   * or a locomotion item without planned reps (a time-only run needs that catalog pattern). Jumps
+   * share the locomotion pattern with runs but are dosed in reps, and a distance carry is not a
+   * run: both keep their own dose in the log instead of a run line (F8, F18).
+   */
+  private fun isRun(item: Item, pattern: MovementPattern?): Boolean =
+    item.reps == null &&
+      pattern != MovementPattern.Carry &&
+      (item.distanceM != null || pattern == MovementPattern.Locomotion)
+
+  /**
+   * Log lines of one item: every timer round for interval-like formats, otherwise its planned sets.
+   * An item without a set count still has one line (F18).
    */
   fun runRounds(block: Block, item: Item): Int =
     when (block.format) {
@@ -146,75 +195,6 @@ internal object RunMapping {
       BlockFormat.Emom -> block.timer.rounds?.coerceAtLeast(1) ?: 1
       else -> item.sets?.coerceAtLeast(1) ?: 1
     }
-
-  private fun strengthRows(
-    block: Block,
-    blockUi: BlockUi,
-    blockIndex: Int,
-    logs: List<SetLog>,
-    runFlags: List<Boolean>,
-  ): List<SetRowUi> {
-    if (block.format != BlockFormat.Sets) return emptyList()
-    val byKey =
-      logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
-    return block.items.flatMapIndexed { itemIndex, item ->
-      // A run in a sets block is logged once as a run, not twice with a shared fact key.
-      if (runFlags[itemIndex]) return@flatMapIndexed emptyList()
-      val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
-      (0 until (item.sets ?: 0)).map { setIndex ->
-        val log = byKey[itemIndex to setIndex]
-        SetRowUi(
-          itemIndex = itemIndex,
-          setIndex = setIndex,
-          exerciseName = name,
-          plannedKg = item.load?.kg,
-          plannedReps = item.reps,
-          loggedKg = log?.kg,
-          loggedReps = log?.reps,
-          done = log?.done == true,
-          blockIndex = blockIndex,
-        )
-      }
-    }
-  }
-
-  /**
-   * A run item is either prescribed with a distance or has the locomotion pattern. Interval runs
-   * log every timer round; other formats log every planned set, one line each (F18).
-   */
-  private fun runRows(
-    block: Block,
-    blockUi: BlockUi,
-    blockIndex: Int,
-    logs: List<SetLog>,
-    runFlags: List<Boolean>,
-  ): List<SetRowUi> {
-    val byKey =
-      logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
-    return block.items.flatMapIndexed { itemIndex, item ->
-      if (!runFlags[itemIndex]) return@flatMapIndexed emptyList()
-      val name = blockUi.items.getOrNull(itemIndex)?.name.orEmpty()
-      (0 until runRounds(block, item)).map { round ->
-        val log = byKey[itemIndex to round]
-        SetRowUi(
-          itemIndex = itemIndex,
-          setIndex = round,
-          exerciseName = name,
-          plannedKg = null,
-          plannedReps = null,
-          loggedKg = null,
-          loggedReps = null,
-          done = log?.done == true,
-          isRun = true,
-          blockIndex = blockIndex,
-          plannedDistanceM = item.distanceM?.toDouble(),
-          plannedTimeSec = item.timeSec,
-          loggedDistanceM = log?.distanceM,
-          loggedTimeSec = log?.timeSec,
-        )
-      }
-    }
-  }
 
   /** Formats where the owner counts finished rounds by hand (F7). */
   fun countsRounds(format: BlockFormat): Boolean =

@@ -59,7 +59,9 @@ class RunLogMappingTest {
 
     assertEquals(1, withPattern.size)
     assertTrue(withPattern.single().isRun)
-    assertEquals(emptyList(), withoutPattern)
+    // Without the catalog pattern the time is not a run: the item still has its own log line.
+    assertEquals(1, withoutPattern.size)
+    assertTrue(withoutPattern.none { it.isRun })
   }
 
   @Test

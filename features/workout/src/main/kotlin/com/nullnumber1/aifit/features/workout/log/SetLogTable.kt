@@ -78,8 +78,10 @@ fun SetLogTable(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
       verticalAlignment = Alignment.CenterVertically,
     ) {
+      // "Run" describes the whole table, not just its first line: a jump or a carry beside a run
+      // leaves the neutral heading in both languages.
       val firstColumn =
-        if (rows.firstOrNull()?.isRun == true) R.string.log_column_round
+        if (rows.isNotEmpty() && rows.all { it.isRun }) R.string.log_column_round
         else R.string.log_column_set
       TableHeading(stringResource(firstColumn), INDEX_WEIGHT, "set_log_head_0")
       TableHeading(stringResource(R.string.log_column_plan), DOSE_WEIGHT, "set_log_head_1")
@@ -162,7 +164,7 @@ private fun SetTableRow(
       color = if (row.done) content else colors.primary,
       modifier = Modifier.weight(INDEX_WEIGHT).testTag("set_log_cell_0"),
     )
-    DoseCell(row.plannedKg, row.plannedReps, logged = false, "set_log_cell_1")
+    DoseCell(plannedDose(row), logged = false, "set_log_cell_1")
     DoseCell(row.loggedKg, row.loggedReps, logged = true, "set_log_cell_2")
     Box(Modifier.weight(CHECK_WEIGHT).testTag("set_log_cell_3"), Alignment.Center) {
       if (row.done) {
@@ -271,6 +273,12 @@ private fun weightAndReps(kg: Double?, reps: Int?): List<DosePart> {
     reps?.let { DosePart(it.toString(), pluralStringResource(R.plurals.log_unit_reps, it)) },
   )
 }
+
+/** A non-run row keeps its prescribed distance or time, so a carry still shows its dose. */
+@Composable
+private fun plannedDose(row: SetRowUi): List<DosePart> =
+  weightAndReps(row.plannedKg, row.plannedReps) +
+    runParts(row.plannedDistanceM, row.plannedTimeSec, paceSecondsPerKm = null)
 
 @Composable
 private fun RowScope.DoseCell(parts: List<DosePart>, logged: Boolean, tag: String) {
