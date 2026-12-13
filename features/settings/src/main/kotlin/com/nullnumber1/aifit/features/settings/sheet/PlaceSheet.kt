@@ -2,8 +2,10 @@ package com.nullnumber1.aifit.features.settings.sheet
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -273,12 +275,28 @@ internal fun LocationSection(
       LocationSearchUi.Error ->
         contentRow("error") {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-            StatusText(stringResource(R.string.settings_location_error))
+            StatusText(
+              stringResource(R.string.settings_location_error),
+              modifier = Modifier.testTag(PlaceSheetTags.LOCATION_ERROR_TEXT),
+            )
+            // The reduced padding and the matching negative offset cancel out for the label,
+            // while the button keeps its ripple and its full touch target.
             TextButton(
               onClick = { onEvent(SettingsEvent.SubmitLocationSearch) },
-              modifier = Modifier.testTag(PlaceSheetTags.RETRY_LOCATION),
+              modifier =
+                Modifier.offset(x = -AppTheme.spacing.xs)
+                  .heightIn(min = AppTheme.sizes.touchTarget)
+                  .testTag(PlaceSheetTags.RETRY_LOCATION),
+              contentPadding =
+                PaddingValues(
+                  horizontal = AppTheme.spacing.xs,
+                  vertical = AppTheme.spacing.s,
+                ),
             ) {
-              Text(stringResource(R.string.settings_location_retry))
+              Text(
+                stringResource(R.string.settings_location_retry),
+                modifier = Modifier.testTag(PlaceSheetTags.RETRY_LOCATION_LABEL),
+              )
             }
           }
         }
@@ -294,9 +312,10 @@ internal fun LocationSection(
 
 /** Status copy uses the island's supporting-text style so it reads like the rows above it. */
 @Composable
-private fun StatusText(text: String) {
+private fun StatusText(text: String, modifier: Modifier = Modifier) {
   Text(
     text = text,
+    modifier = modifier,
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
@@ -313,6 +332,8 @@ internal object PlaceSheetTags {
   const val LOCATION_SEARCH = "place-sheet-location-search"
   const val LOCATION_PROGRESS = "place-sheet-location-progress"
   const val RETRY_LOCATION = "place-sheet-retry-location"
+  const val LOCATION_ERROR_TEXT = "place-sheet-location-error-text"
+  const val RETRY_LOCATION_LABEL = "place-sheet-retry-location-label"
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
 
