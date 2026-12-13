@@ -316,7 +316,7 @@ class WeeklyBarChartTest {
   }
 
   @Test
-  fun `a wide unit above a bar row neighbour keeps both captions`() {
+  fun `a unit wider than its slot falls back to the number`() {
     val captions =
       List(12) { index ->
         WeeklyValueCaption("3", "3 workouts", 20f, if (index == 11) 60f else 20f)
@@ -324,10 +324,11 @@ class WeeklyBarChartTest {
 
     val labels = weeklyValueLabels(captions, 24f, 4f, 288f)
 
-    assertEquals("3 workouts", labels.last().text)
-    assertTrue(labels.last().topRow)
+    assertEquals("3", labels.last().text)
+    assertFalse(labels.last().topRow)
     assertEquals("3", labels.first { it.index == 10 }.text)
     assertEquals(12, labels.size)
+    assertTrue(labels.none { it.text == "3 workouts" })
   }
 
   @Test
@@ -344,5 +345,96 @@ class WeeklyBarChartTest {
     assertEquals("3", labels.first { it.index == 10 }.text)
     assertEquals(12, labels.size)
     assertTrue(labels.none { it.text == "3 workouts" })
+  }
+
+  @Test
+  fun `sample progress drops the current unit rather than reading as week 10 value`() {
+    val density = Density(density = 1f, fontScale = 1f)
+    val slot = 48f
+
+    val labels =
+      weeklyValueLabels(
+        sampleProgressCaptions(22f, 130f),
+        slot,
+        axisLabelGapPx(density),
+        12 * slot,
+        setOf(9),
+      )
+
+    assertEquals("5", labels.first { it.index == 9 }.text)
+    assertEquals("3", labels.first { it.index == 11 }.text)
+    assertTrue("unit still drawn", labels.none { "workouts" in it.text })
+    assertValueGaps(labels, axisLabelGapPx(density))
+  }
+
+  @Test
+  fun `sample progress keeps week 10 value apart from the wider ru unit at double font scale`() {
+    val density = Density(density = 1f, fontScale = 2f)
+    val slot = 64f
+
+    val labels =
+      weeklyValueLabels(
+        sampleProgressCaptions(28f, 190f),
+        slot,
+        axisLabelGapPx(density),
+        12 * slot,
+        setOf(9),
+      )
+
+    assertEquals("5", labels.first { it.index == 9 }.text)
+    assertEquals("3", labels.first { it.index == 11 }.text)
+    assertTrue("unit still drawn", labels.none { it.text.contains("тренировки") })
+    assertValueGaps(labels, axisLabelGapPx(density))
+  }
+
+  @Test
+  fun `sample progress keeps the current unit when week 10 value stays clear`() {
+    val density = Density(density = 1f, fontScale = 1f)
+    val slot = 96f
+
+    val labels =
+      weeklyValueLabels(
+        sampleProgressCaptions(22f, 80f),
+        slot,
+        axisLabelGapPx(density),
+        12 * slot,
+        setOf(9),
+      )
+
+    assertEquals("3 workouts", labels.first { it.index == 11 }.text)
+    assertEquals("5", labels.first { it.index == 9 }.text)
+    assertValueGaps(labels, axisLabelGapPx(density))
+  }
+
+  /** Captions shaped like the sample attendance: tall week 10, shorter current week 12. */
+  private fun sampleProgressCaptions(
+    numberWidth: Float,
+    unitWidth: Float,
+  ): List<WeeklyValueCaption> =
+    listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
+      val number = value.toInt().toString()
+      WeeklyValueCaption(
+        number = number,
+        withUnit = "$number workouts",
+        numberWidth = numberWidth,
+        withUnitWidth = if (index == 11) unitWidth else numberWidth,
+      )
+    }
+
+  /** Captions sharing a row keep the gap; captions on different rows cannot read as one string. */
+  private fun assertValueGaps(
+    labels: Collection<PlacedWeeklyValueLabel>,
+    gap: Float,
+  ) {
+    assertTrue(labels.isNotEmpty())
+    listOf(true, false).forEach { topRow ->
+      val row = labels.filter { it.topRow == topRow }.sortedBy { it.left }
+      for (i in 0 until row.size - 1) {
+        assertTrue(
+          "caption ${row[i + 1].index} starts too close to ${row[i].index}",
+          row[i + 1].left - (row[i].left + row[i].width) >= gap - delta,
+        )
+      }
+    }
   }
 }

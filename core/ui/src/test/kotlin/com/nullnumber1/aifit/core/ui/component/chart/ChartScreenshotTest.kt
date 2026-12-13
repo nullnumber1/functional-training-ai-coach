@@ -138,6 +138,47 @@ class ChartScreenshotTest {
       CHART_WIDTH,
     )
 
+  @Test
+  fun attendanceSampleLight() =
+    captureWorkoutBars(
+      ThemeMode.Light,
+      "bars_attendance_sample_light",
+      sampleAttendanceBars(),
+      "workouts",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun attendanceSampleRuLight() =
+    captureWorkoutBars(
+      ThemeMode.Light,
+      "bars_attendance_sample_ru_light",
+      sampleAttendanceBars(ru = true),
+      "тренировки",
+      Locale.forLanguageTag("ru"),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun attendanceSampleLargeFontLight() =
+    captureWorkoutBars(
+      ThemeMode.Light,
+      "bars_attendance_sample_font_scale_2_light",
+      sampleAttendanceBars(),
+      "workouts",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun attendanceSampleRuLargeFontLight() =
+    captureWorkoutBars(
+      ThemeMode.Light,
+      "bars_attendance_sample_font_scale_2_ru_light",
+      sampleAttendanceBars(ru = true),
+      "тренировки",
+      Locale.forLanguageTag("ru"),
+    )
+
   private fun weeklyDatePoints(): List<ChartPoint> =
     previewWeeklyPoints().mapIndexed { index, point ->
       ChartPoint(WEEK_DATES[index], point.value)
@@ -149,6 +190,38 @@ class ChartScreenshotTest {
     return previewWeeklyPoints().mapIndexed { index, point ->
       ChartPoint(formatter.short(first.plusWeeks(index.toLong())), point.value)
     }
+  }
+
+  /** Sample attendance: week 10 is one of the tallest, the current week 12 is shorter. */
+  private fun sampleAttendanceBars(ru: Boolean = false): List<ChartPoint> {
+    val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
+    val first = LocalDate.of(2026, 9, 21)
+    return listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
+      val label = if (ru) formatter.short(first.plusWeeks(index.toLong())) else WEEK_DATES[index]
+      ChartPoint(label, value)
+    }
+  }
+
+  /** Narrow island width: the unit has to clear a tall week 10 without joining its number. */
+  private fun captureWorkoutBars(
+    mode: ThemeMode,
+    name: String,
+    bars: List<ChartPoint>,
+    unit: String,
+    locale: Locale = Locale.ENGLISH,
+  ) {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface {
+          WeeklyBarChart(
+            bars = bars,
+            valueLabel = { "${formatChartValue(it, locale)} $unit" },
+            modifier = Modifier.width(CHART_WIDTH),
+          )
+        }
+      }
+    }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
   private fun captureLine(mode: ThemeMode, points: List<ChartPoint>, name: String) {

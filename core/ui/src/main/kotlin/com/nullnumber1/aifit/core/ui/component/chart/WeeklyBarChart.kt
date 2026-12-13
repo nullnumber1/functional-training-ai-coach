@@ -36,9 +36,10 @@ private const val BAR_WIDTH_FRACTION = 0.6f
 private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5f, 4f, 3f)
 
 /**
- * Clear space kept between two X-axis captions. The value captions use `spacing.xs`, but at
- * fontScale 2 that is about one word space: two date captions such as "Nov 16" and "Dec 7" then
- * read as one string. Axis captions use `spacing.s` and are dropped when they cannot keep it.
+ * Clear space kept between neighbouring chart captions, both X-axis dates and bar values. At
+ * fontScale 2 `spacing.xs` is about one word space: two captions such as "Nov 16" and "Dec 7", or
+ * "5" and "3 workouts", then read as one string. Captions use `spacing.s` and are dropped when they
+ * cannot keep it.
  */
 internal val AXIS_LABEL_GAP: Dp = AppTheme.spacing.s
 
@@ -48,15 +49,16 @@ internal fun axisLabelGapPx(density: Density): Float = with(density) { AXIS_LABE
 /**
  * Weekly attendance as bars: the current (last) week uses `primary`, earlier weeks use
  * `primaryContainer`. Positive bars carry a whole-number value label above them: only the current
- * (last) week shows the unit from [valueLabel] unless that would hide a neighbour's number, while
- * earlier weeks show the number alone and drop it when it cannot fit the slot with the gap. Axis
- * captions are thinned out by [visibleWeeklyLabelIndices] so they keep [AXIS_LABEL_GAP] clear and
- * never read as one string; the current week is always labeled. The whole chart is announced as one
- * semantics node with [contentDescription]; pass a screen-specific summary, or use the overload
- * without it to announce every value with its unit and week caption. Canvas has no text semantics.
- * Non-finite values are ignored; an empty result draws nothing. [minBarHeight] (in pixels) lifts a
- * positive bar that a much larger neighbour would otherwise flatten; [captionValue] keeps
- * whole-number captions for counts, while fractional data passes it through unchanged.
+ * (last) week shows the unit from [valueLabel], and only when it fits its slot and keeps every
+ * neighbour's number; earlier weeks show the number alone and drop it when it cannot keep
+ * [AXIS_LABEL_GAP] from its neighbours. Value and axis captions are thinned out by
+ * [visibleWeeklyValueLabels] and [visibleWeeklyLabelIndices] so they never read as one string; the
+ * current week is always labeled. The whole chart is announced as one semantics node with
+ * [contentDescription]; pass a screen-specific summary, or use the overload without it to announce
+ * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
+ * ignored; an empty result draws nothing. [minBarHeight] (in pixels) lifts a positive bar that a
+ * much larger neighbour would otherwise flatten; [captionValue] keeps whole-number captions for
+ * counts, while fractional data passes it through unchanged.
  *
  * When [segmentsByBar] carries more than one distinct color, every bar is drawn from its segments
  * in the given order and the value caption stays the total. This covers both several places in one
@@ -199,9 +201,10 @@ private fun WeeklyBarChartContent(
       val topRowIndices =
         finiteBars.indices.filter { plotHeight - heights[it] < valueHeight + gap }.toSet()
       val valueLabels =
-        weeklyValueLabels(valueCaptions, slotWidth, gap, size.width, topRowIndices).associateBy {
-          it.index
-        }
+        weeklyValueLabels(valueCaptions, slotWidth, axisGap, size.width, topRowIndices)
+          .associateBy {
+            it.index
+          }
       val labeledIndices =
         visibleWeeklyLabelIndices(
           labelMeasurements.map { it.size.width.toFloat() },
@@ -279,8 +282,9 @@ internal data class PlacedWeeklyValueLabel(
 
 /**
  * Value captions to draw: the [visibleWeeklyValueLabels] layout, except that the current (last)
- * week drops its unit when keeping it would hide the number of any neighbouring week. A unit
- * caption standing over a neighbour whose own number is gone reads as that neighbour's value.
+ * week drops its unit when it cannot stay attached to its own bar. A unit wider than its slot with
+ * [minGap] to spare has to be pushed over a neighbouring bar, where it reads as that bar's value; a
+ * unit that fits but hides a neighbouring number is dropped for the same reason.
  */
 internal fun weeklyValueLabels(
   captions: List<WeeklyValueCaption>,
@@ -289,17 +293,22 @@ internal fun weeklyValueLabels(
   canvasWidth: Float,
   topRowIndices: Set<Int> = emptySet(),
 ): List<PlacedWeeklyValueLabel> {
-  val withUnit = visibleWeeklyValueLabels(captions, slotWidth, minGap, canvasWidth, topRowIndices)
-  if (captions.isEmpty()) return withUnit
+  if (captions.isEmpty()) return visibleWeeklyValueLabels(captions, slotWidth, minGap, canvasWidth)
   val current = captions.last()
   val numberCaptions =
     captions.dropLast(1) +
       current.copy(withUnit = current.number, withUnitWidth = current.numberWidth)
   val numberOnly =
     visibleWeeklyValueLabels(numberCaptions, slotWidth, minGap, canvasWidth, topRowIndices)
+  // The unit has to fit its slot: otherwise it is clamped over the neighbour's bar and its caption
+  // reads as that neighbour's value instead of the current week's.
+  val unitFits = current.withUnitWidth + minGap <= slotWidth
+  val withUnit =
+    if (unitFits) visibleWeeklyValueLabels(captions, slotWidth, minGap, canvasWidth, topRowIndices)
+    else numberOnly
   val kept = withUnit.map { it.index }.toSet()
   val hidesNeighbour = numberOnly.any { it.index != captions.lastIndex && it.index !in kept }
-  return if (hidesNeighbour) numberOnly else withUnit
+  return if (unitFits && !hidesNeighbour) withUnit else numberOnly
 }
 
 /**
