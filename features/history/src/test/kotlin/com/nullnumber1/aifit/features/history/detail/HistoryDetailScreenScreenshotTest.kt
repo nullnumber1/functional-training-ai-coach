@@ -41,6 +41,15 @@ class HistoryDetailScreenScreenshotTest {
 
   @Test fun completedDark() = capture(sampleDetailContent, ThemeMode.Dark, "history_detail_dark")
 
+  @Test fun runLight() = capture(runDetailContent(), ThemeMode.Light, "history_detail_run_light")
+
+  @Test fun runDark() = capture(runDetailContent(), ThemeMode.Dark, "history_detail_run_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun runRussianDoubleFontLight() =
+    capture(runDetailContent(), ThemeMode.Light, "history_detail_run_ru_double_font_light")
+
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
   fun twoSetsLight() = capture(twoSetsDetail(), ThemeMode.Light, "history_detail_two_sets_light")
