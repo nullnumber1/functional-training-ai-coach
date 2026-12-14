@@ -119,6 +119,7 @@ import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -335,6 +336,8 @@ private fun ContentBody(
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
   val formatter = rememberAppDateFormatter()
+  val titleEndInset =
+    with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
@@ -348,7 +351,8 @@ private fun ContentBody(
             style = MaterialTheme.typography.headlineLarge,
             // The expanded title keeps wrapping in full; only the collapsed row is limited.
             modifier =
-              Modifier.headerTitle(headerMetrics)
+              Modifier.twoRowsTitleEndInset(titleEndInset)
+                .headerTitle(headerMetrics)
                 .sharedTitle(historyTitleKey(state.id))
                 .testTag(DETAIL_TITLE_EXPANDED),
           )
