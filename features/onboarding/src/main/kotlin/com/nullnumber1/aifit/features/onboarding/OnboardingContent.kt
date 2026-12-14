@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -160,7 +161,14 @@ private fun ColumnScope.AboutStep(
   OutlinedTextField(
     value = seed,
     onValueChange = { onEvent(OnboardingEvent.Seed(it)) },
+    // The field sits on a TonalBackground patch; a Vibrant secondaryContainer is too light for
+    // onSurfaceVariant, so the small label uses onSurface (DESIGN.md, "Color and contrast").
     label = { Text(stringResource(R.string.onboarding_seed_hint)) },
+    colors =
+      OutlinedTextFieldDefaults.colors(
+        focusedLabelColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
+      ),
     trailingIcon =
       if (dictationButton == null) {
         null

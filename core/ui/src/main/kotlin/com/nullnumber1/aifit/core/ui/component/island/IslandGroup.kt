@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +65,9 @@ fun IslandGroup(
       Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        // The title sits on the screen's TonalBackground, not on a container this composable
+        // paints: take the on-role that background provides so Vibrant palettes stay readable.
+        color = LocalContentColor.current,
         modifier =
           Modifier.padding(
             horizontal = AppTheme.spacing.l,

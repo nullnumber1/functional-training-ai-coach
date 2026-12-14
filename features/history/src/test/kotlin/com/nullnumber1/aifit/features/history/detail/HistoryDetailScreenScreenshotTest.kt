@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.detail
 
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +15,7 @@ import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -379,12 +381,12 @@ class HistoryDetailScreenScreenshotTest {
   }
 
   private fun capture(state: HistoryDetailUiState, mode: ThemeMode, name: String) {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { HistoryDetailScreen(state, {}) } }
-    }
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(settings.value) { Surface { HistoryDetailScreen(state, {}) } } }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   /** Scrolls past the expanded title, then captures the pinned two-line header. */
@@ -394,9 +396,8 @@ class HistoryDetailScreenScreenshotTest {
     mode: ThemeMode,
     name: String,
   ) {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { HistoryDetailScreen(state, {}) } }
-    }
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(settings.value) { Surface { HistoryDetailScreen(state, {}) } } }
     compose.waitForIdle()
     compose.onNodeWithText(footer).performScrollTo()
     compose.waitForIdle()
@@ -404,5 +405,6 @@ class HistoryDetailScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }
