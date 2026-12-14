@@ -450,14 +450,17 @@ private fun WorkoutHero(
 ) {
   val formatter = rememberAppDateFormatter()
   HeroCard(modifier = modifier) {
-    // The badge shares the line only while both fit: at a large font scale the heading needs the
-    // whole width to keep its longest word whole, so FlowRow stacks the badge below it instead.
+    // The badge shares the line, at the end edge, only while both fit: at a large font scale the
+    // heading needs the whole width to keep its longest word whole, so FlowRow stacks the badge
+    // below it instead.
     FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
       itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-      Column {
+      // The end padding keeps a gap to the badge when SpaceBetween leaves none.
+      Column(modifier = Modifier.padding(end = AppTheme.spacing.s)) {
         Text(
           text =
             stringResource(
