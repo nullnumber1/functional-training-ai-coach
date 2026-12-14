@@ -70,6 +70,7 @@ import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -81,6 +82,7 @@ import kotlin.time.TimeSource
 /** Test hooks for the two title rows of the collapsing header. */
 internal const val PREVIEW_TITLE_EXPANDED = "preview_title_expanded"
 internal const val PREVIEW_TITLE_COLLAPSED = "preview_title_collapsed"
+internal const val PREVIEW_CONTENT_COLUMN_TAG = "preview_content_column"
 private const val PREVIEW_PLAN_TITLE = "Full body strength"
 
 /**
@@ -169,6 +171,8 @@ private fun ContentBody(
             TopAppBarDefaults.LargeAppBarCollapsedHeight)
           .roundToPx()
     }
+  val titleEndInset =
+    with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   Column(Modifier.fillMaxSize()) {
     // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), so a
     // shared key on both would never let the nav settle. Keep it on the expanded row only.
@@ -176,7 +180,8 @@ private fun ContentBody(
       title = { expanded ->
         val placement =
           if (expanded) {
-            Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
+            Modifier.twoRowsTitleEndInset(titleEndInset)
+              .flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
           } else {
             Modifier
           }
@@ -225,7 +230,7 @@ private fun ContentBody(
           blocks = state.blocks.size,
           exercises = state.blocks.sumOf { it.items.size },
         ),
-        modifier = Modifier.entrance(0),
+        modifier = Modifier.fillMaxWidth().entrance(0).testTag(PREVIEW_CONTENT_COLUMN_TAG),
       )
       CoachNote(state.rationale, Modifier.entrance(1))
       // Presentation-only highlight of the next editable block: a locked block has recorded

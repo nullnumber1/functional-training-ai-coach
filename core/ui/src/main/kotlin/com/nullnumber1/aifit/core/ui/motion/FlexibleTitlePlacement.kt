@@ -22,3 +22,18 @@ fun Modifier.flexibleTitlePlacement(
   val shift = fromBaseline.coerceAtMost((rowHeightPx - placeable.height).coerceAtLeast(0))
   layout(placeable.width, placeable.height) { placeable.place(0, -shift) }
 }
+
+/**
+ * `TwoRowsTopAppBar` reserves less space at the end of its title row than the screen's content
+ * column. Measure the title in the narrower column so its bounds and its line breaks match the
+ * cards below; the bar itself and the collapsed row keep their own padding. Unlike `padding`, this
+ * shrinks the measured node, so the title's right edge moves with the content gutter.
+ */
+fun Modifier.twoRowsTitleEndInset(endInsetPx: Int): Modifier = layout { measurable, constraints ->
+  val maxWidth = (constraints.maxWidth - endInsetPx).coerceAtLeast(0)
+  val placeable =
+    measurable.measure(
+      constraints.copy(minWidth = constraints.minWidth.coerceAtMost(maxWidth), maxWidth = maxWidth),
+    )
+  layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
