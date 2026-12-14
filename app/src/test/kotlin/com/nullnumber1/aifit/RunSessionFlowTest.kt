@@ -87,8 +87,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Start a real run on Today, finish it without an in-workout log and read it back from history
- * (F8, F18, F13). The measured time is kept as a timer draft for the debrief.
+ * Start a real run on Today, finish it without an in-workout log and read it back from history (F8,
+ * F18, F13). The measured time is kept as a timer draft for the debrief.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
