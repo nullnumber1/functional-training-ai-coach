@@ -38,6 +38,8 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.preview.vm.FakeDictation
 import com.nullnumber1.aifit.features.workout.preview.vm.FakeSpeechModels
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import com.nullnumber1.aifit.features.workout.run.ui.BLOCK_CHANGE_TAP_DELAY_MS
+import com.nullnumber1.aifit.features.workout.run.ui.RUN_REST_BUTTON_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_START_PAUSE_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_TOOLBAR_OVERFLOW_TAG
 import kotlin.time.Duration.Companion.seconds
@@ -137,6 +139,45 @@ class WorkoutRunRouteTest {
 
     assertEquals(emptyList<String>(), registry.requests)
     assertEquals(listOf("startBlock 2 Amrap"), timer.calls)
+  }
+
+  @Test
+  fun `first rest asks for notifications once and a later start does not ask again`() {
+    val timer = FakeTimer()
+    val registry = RecordingRegistry(answer = false)
+    val vm = render(timer, registry, completedBlocks = setOf(0))
+
+    compose.onNodeWithTag(RUN_REST_BUTTON_TAG).performClick()
+    compose.waitForIdle()
+
+    // The rest starts and asks at the tap; the dialog never delays the countdown.
+    assertEquals(listOf("startRest 1 90"), timer.calls)
+    assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), registry.requests)
+
+    // Move to a metcon block, then start it: the ask is shared, so Start must not ask again.
+    compose.runOnIdle { vm.nextBlock() }
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(BLOCK_CHANGE_TAP_DELAY_MS + 1)
+    compose.waitForIdle()
+
+    compose.onNodeWithTag(RUN_START_PAUSE_TAG).performClick()
+    compose.waitForIdle()
+
+    assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), registry.requests)
+  }
+
+  @Test
+  fun `a granted permission is not requested when the first action is rest`() {
+    shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val timer = FakeTimer()
+    val registry = RecordingRegistry(answer = true)
+    render(timer, registry, completedBlocks = setOf(0))
+
+    compose.onNodeWithTag(RUN_REST_BUTTON_TAG).performClick()
+    compose.waitForIdle()
+
+    assertEquals(emptyList<String>(), registry.requests)
+    assertEquals(listOf("startRest 1 90"), timer.calls)
   }
 
   @Test
