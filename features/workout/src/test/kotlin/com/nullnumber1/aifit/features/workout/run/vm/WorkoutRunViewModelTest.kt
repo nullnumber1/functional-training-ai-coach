@@ -31,6 +31,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
@@ -432,6 +434,46 @@ class WorkoutRunViewModelTest {
       }
     }
 
+  /** The count is reset with the anchor, not after the completion write (review of #233). */
+  @Test
+  fun `next block resets the round count while the completion write is pending`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val base = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)))
+      val vm = viewModel(GatedCompletionWorkouts(base, gate))
+      val frames = mutableListOf<RunScreenState>()
+      val collector = launch { vm.state.collect { frames += it } }
+      advanceUntilIdle()
+      repeat(3) {
+        vm.roundTap()
+        advanceUntilIdle()
+      }
+      val start = assertIs<RunScreenState.Ready>(vm.state.value).run
+      assertEquals(AMRAP, start.blockIndex)
+      assertEquals(3, start.roundsCounted)
+      frames.clear()
+
+      vm.nextBlock()
+      runCurrent()
+      // The completion write is still held open, so these are the intermediate frames.
+      assertTrue(frames.isNotEmpty())
+      gate.complete(Unit)
+      advanceUntilIdle()
+      collector.cancel()
+
+      assertTrue(frames.isNotEmpty())
+      frames.forEach { frame ->
+        val run = (frame as RunScreenState.Ready).run
+        assertEquals(FOR_TIME, run.blockIndex)
+        assertEquals(
+          0,
+          run.roundsCounted,
+          "frames: ${frames.map { (it as RunScreenState.Ready).run.roundsCounted }}",
+        )
+      }
+      assertEquals(listOf(AMRAP), base.completedWrites)
+    }
+
   /** A one-block EMOM record with two positions, so the timer's interval selects the hero. */
   private fun emomRecord(): WorkoutRecord {
     val template = RunVmFixtures.plan.blocks[0]
@@ -507,4 +549,15 @@ class WorkoutRunViewModelTest {
   }
 
   private data class RunContent(val run: RunUiState, val rows: List<SetRowUi>)
+}
+
+/** Holds the block-completion write open so a test can inspect intermediate screen states. */
+private class GatedCompletionWorkouts(
+  private val base: FakeRunWorkouts,
+  private val gate: CompletableDeferred<Unit>,
+) : WorkoutRepository by base {
+  override suspend fun markBlockCompleted(id: String, blockIndex: Int) {
+    gate.await()
+    base.markBlockCompleted(id, blockIndex)
+  }
 }

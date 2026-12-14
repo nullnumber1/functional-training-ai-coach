@@ -463,20 +463,25 @@ class WorkoutRunViewModel(
               return@launch
             }
         val next = (block + 1).takeIf { it <= record.plan.blocks.lastIndex }
-        // Switch the anchor first. Marking the block done and stopping its timer both publish a
-        // new record or status; with the old anchor still set, one frame would show the previous
-        // block's Rest action and TalkBack label after the tap (#233). The anchor and the rounds
-        // share one value, so the switch is atomic for every downstream state flow.
-        if (next != null) position.update { it.copy(block = next) }
+        val previous = position.value
+        // Move the anchor and reset the round counter in one update before any write. Marking the
+        // block done and stopping its timer publish a new record or status; with the old anchor or
+        // its count still set, a frame would show the previous block's Rest action, TalkBack label
+        // or counted rounds after the tap (#233).
+        if (next != null) setRounds(next, 0)
         // A run session advances without a hand-entered log (F8, F18): its distance and time come
         // from the debrief, so no result sheet blocks the way to the summary.
         if (!write { workouts.markBlockCompleted(workoutId, block) }) {
-          if (next != null) position.update { it.copy(block = block) }
+          if (next != null) {
+            savedState[KEY_ROUNDS_BLOCK] = previous.roundsBlock
+            savedState[KEY_ROUNDS] = previous.rounds
+            position.update { previous }
+          }
           return@launch
         }
         timer.stop()
         mutableSheet.value = null
-        if (next == null) navigation.send(RunEvent.OpenSummary(workoutId)) else setRounds(next, 0)
+        if (next == null) navigation.send(RunEvent.OpenSummary(workoutId))
       } finally {
         advancing = false
       }
