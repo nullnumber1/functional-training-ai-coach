@@ -28,6 +28,7 @@ import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import com.nullnumber1.aifit.features.checkin.R
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -88,6 +89,43 @@ class TodayScreenScreenshotTest {
   @Config(fontScale = 2f)
   fun readyLargeFontDark() =
     capture(ready(nextWorkout), ThemeMode.Dark, "today_ready_large_font_dark")
+
+  @Test
+  fun unfinishedLight() =
+    capture(ready(unfinishedWorkout), ThemeMode.Light, "today_unfinished_light")
+
+  @Test
+  fun unfinishedDark() = capture(ready(unfinishedWorkout), ThemeMode.Dark, "today_unfinished_dark")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun unfinishedLargeFontLight() =
+    capture(ready(unfinishedWorkout), ThemeMode.Light, "today_unfinished_large_font_light")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun unfinishedLargeFontDark() =
+    capture(ready(unfinishedWorkout), ThemeMode.Dark, "today_unfinished_large_font_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun unfinishedRussian() =
+    capture(ready(unfinishedWorkout), ThemeMode.Light, "today_unfinished_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun unfinishedRussianDark() =
+    capture(ready(unfinishedWorkout), ThemeMode.Dark, "today_unfinished_ru_dark_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun unfinishedRussianLargeFont() =
+    capture(ready(unfinishedWorkout), ThemeMode.Light, "today_unfinished_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun unfinishedRussianDarkLargeFont() =
+    capture(ready(unfinishedWorkout), ThemeMode.Dark, "today_unfinished_ru_dark_font_2")
 
   @Test fun noWorkoutLight() = capture(ready(), ThemeMode.Light, "today_no_workout_light")
 
@@ -353,6 +391,16 @@ class TodayScreenScreenshotTest {
         BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
       ),
       false,
+    )
+
+  private val unfinishedWorkout =
+    NextWorkoutUi(
+      "synthetic-unfinished",
+      "Air Runner Intervals",
+      45,
+      nextWorkout.blocks,
+      true,
+      unfinishedStart = LocalDate.of(2026, 12, 9),
     )
 
   private val longWorkout =
