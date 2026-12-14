@@ -53,8 +53,10 @@ private const val CHIP_OVERHEAD_CHARS = 2
 
 private val tallWidgetHeight = 180.dp
 private val narrowWidgetSize = DpSize(110.dp, 110.dp)
+private val mediumWidgetSize = DpSize(180.dp, 110.dp)
 private val wideWidgetSize = DpSize(250.dp, 110.dp)
 private val narrowTallWidgetSize = DpSize(110.dp, tallWidgetHeight)
+private val mediumTallWidgetSize = DpSize(180.dp, tallWidgetHeight)
 private val wideTallWidgetSize = DpSize(250.dp, tallWidgetHeight)
 
 /** Built from code points so no markup glyph is written into production sources. */
@@ -65,7 +67,14 @@ class NextWorkoutWidget : GlanceAppWidget() {
 
   override val sizeMode: SizeMode =
     SizeMode.Responsive(
-      setOf(narrowWidgetSize, wideWidgetSize, narrowTallWidgetSize, wideTallWidgetSize),
+      setOf(
+        narrowWidgetSize,
+        mediumWidgetSize,
+        wideWidgetSize,
+        narrowTallWidgetSize,
+        mediumTallWidgetSize,
+        wideTallWidgetSize,
+      ),
     )
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -135,19 +144,15 @@ internal fun titleCharsPerLine(width: Dp, fontScale: Float): Int =
 /**
  * Picks whole chip labels that fit in [budgetChars], each charged for its own padding. When at
  * least one label is hidden, the count label replaces the tail; trailing visible labels are dropped
- * until the count label fits. No returned label is ever cut.
+ * until the count label fits. The first visible label is never dropped: if the count cannot fit
+ * next to it, the count is omitted instead. No returned label is ever cut. [totalCount] is the
+ * number of blocks, which may exceed [labels] when only a few kinds are shown.
  */
 internal fun fitChipLabels(
   labels: List<String>,
   moreLabel: (hidden: Int) -> String,
   budgetChars: Int,
-): List<String> = fitChipLabelsWithTotal(labels, moreLabel, budgetChars, labels.size)
-
-private fun fitChipLabelsWithTotal(
-  labels: List<String>,
-  moreLabel: (hidden: Int) -> String,
-  budgetChars: Int,
-  totalCount: Int,
+  totalCount: Int = labels.size,
 ): List<String> {
   var used = 0
   var visible = 0
@@ -161,14 +166,14 @@ private fun fitChipLabelsWithTotal(
   var hidden = totalCount - visible
   var more = moreLabel(hidden)
   var moreCost = more.length + CHIP_OVERHEAD_CHARS
-  while (visible > 0 && used + moreCost > budgetChars) {
+  while (visible > 1 && used + moreCost > budgetChars) {
     used -= labels[visible - 1].length + CHIP_OVERHEAD_CHARS
     visible--
     hidden = totalCount - visible
     more = moreLabel(hidden)
     moreCost = more.length + CHIP_OVERHEAD_CHARS
   }
-  return if (used + moreCost <= budgetChars) labels.take(visible) + more else emptyList()
+  return if (used + moreCost <= budgetChars) labels.take(visible) + more else labels.take(visible)
 }
 
 /**
@@ -253,7 +258,7 @@ private fun BlockKindChips(kinds: List<BlockKind>) {
       .toInt()
   val (visible, _) = visibleKinds(kinds, maxVisible)
   val labels =
-    fitChipLabelsWithTotal(
+    fitChipLabels(
       labels = visible.map { blockLabel(context, it) },
       moreLabel = { hidden ->
         context.resources.getQuantityString(R.plurals.widget_more_blocks, hidden, hidden)

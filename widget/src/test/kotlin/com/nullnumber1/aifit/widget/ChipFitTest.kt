@@ -24,8 +24,8 @@ class ChipFitTest {
   }
 
   @Test
-  fun `budget twelve drops the visible label until the count fits`() {
-    assertEquals(listOf("4 more"), fitChipLabels(labels, ::moreLabel, 12))
+  fun `budget twelve keeps the first label when the count does not fit`() {
+    assertEquals(listOf("Warm-up"), fitChipLabels(labels, ::moreLabel, 12))
   }
 
   @Test
@@ -37,6 +37,14 @@ class ChipFitTest {
   fun `count label is recomputed after a trailing label is dropped`() {
     val many = List(12) { "Strength" }
 
-    assertEquals(listOf("12 more"), fitChipLabels(many, ::moreLabel, 12))
+    assertEquals(listOf("Strength", "11 more"), fitChipLabels(many, ::moreLabel, 25))
+  }
+
+  @Test
+  fun `narrow budget never replaces the only kind with a count chip`() {
+    val budget = ((110f - 2 * 8f) / 6f).toInt()
+
+    assertEquals(15, budget)
+    assertEquals(listOf("Warm-up"), fitChipLabels(listOf("Warm-up"), ::moreLabel, budget, 4))
   }
 }
