@@ -105,11 +105,20 @@ internal const val MINUTE_TICK_MS = 60_000L
  * Current instants for date-dependent values. Emits immediately, then at most once a minute, so a
  * date or greeting boundary is picked up without a repository emission or a tab switch.
  */
-fun minuteTicker(clock: Clock): Flow<Instant> = flow {
+internal fun minuteTicker(clock: Clock): Flow<Instant> = flow {
   while (true) {
     emit(clock.now())
     delay(MINUTE_TICK_MS)
   }
+}
+
+/**
+ * Resolves the zone for every recompute. A host passing the device zone keeps following changes to
+ * it; a host passing a fixed zone, such as UTC in previews, keeps that zone.
+ */
+internal fun zoneProviderFor(zone: ZoneId): () -> ZoneId {
+  val followsSystem = zone == ZoneId.systemDefault()
+  return { if (followsSystem) ZoneId.systemDefault() else zone }
 }
 
 /** One repository snapshot; the tick and the zone are read when this snapshot is turned into UI. */
@@ -128,16 +137,15 @@ class TodayViewModel(
   private val generator: WorkoutGenerator,
   private val clock: Clock,
   /**
-   * Current-instant signal. Production passes [minuteTicker]; the default is one immediate read so
-   * a host without a clock signal still shows current values and tests stay deterministic.
+   * Current-instant signal. A system clock drives a real minute ticker; an injected clock supplies
+   * its own instants and is read once, so hosts control exactly when state is recomputed.
    */
-  private val ticks: Flow<Instant> = flowOf(clock.now()),
-  /**
-   * Fixed zone for callers that do not need it re-read; used as the fallback for [zoneProvider].
-   */
+  private val ticks: Flow<Instant> =
+    if (clock === Clock.System) minuteTicker(clock) else flowOf(clock.now()),
+  /** Zone supplied by the host; the device zone keeps being re-read, a fixed zone stays fixed. */
   zone: ZoneId = ZoneId.systemDefault(),
   /** Read on every recompute so a zone change made while the app was away is picked up. */
-  private val zoneProvider: () -> ZoneId = { zone },
+  private val zoneProvider: () -> ZoneId = zoneProviderFor(zone),
 ) : ViewModel() {
 
   private val generation = MutableStateFlow(GenerationState())

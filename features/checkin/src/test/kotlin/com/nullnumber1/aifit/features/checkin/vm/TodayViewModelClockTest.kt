@@ -158,6 +158,56 @@ class TodayViewModelClockTest {
     }
 
   @Test
+  fun `returning after the state flow stopped reads the current time and zone`() =
+    runTest(dispatcher) {
+      val clock = TestClock(Instant.parse("2026-12-13T23:30:00Z"))
+      var zone: ZoneId = ZoneId.of("UTC")
+      val unfinished =
+        workout(
+          "run",
+          WorkoutStatus.InProgress,
+          startedAt = Instant.parse("2026-12-13T20:00:00Z"),
+        )
+      val completed =
+        workout(
+          "done",
+          WorkoutStatus.Completed,
+          completedAt = Instant.parse("2026-12-12T10:00:00Z"),
+        )
+      val viewModel =
+        TodayViewModel(
+          workouts =
+            FakeWorkouts(initialNext = unfinished, initialAll = listOf(unfinished, completed)),
+          settings = FakeSettings(),
+          generator = FakeGenerator(),
+          clock = clock,
+          ticks = minuteTicker(clock),
+          zoneProvider = { zone },
+        )
+
+      viewModel.state.test {
+        awaitItem()
+        val before = awaitItem() as TodayUiState.Ready
+        assertEquals(1, before.daysSinceLast)
+        cancelAndIgnoreRemainingEvents()
+      }
+      // Past WhileSubscribed's stop window: the ticker is gone while the screen is away.
+      advanceTimeBy(2 * MINUTE_TICK_MS)
+      runCurrent()
+
+      clock.set(Instant.parse("2026-12-14T00:01:00Z"))
+      zone = ZoneId.of("+03:00")
+
+      viewModel.state.test {
+        awaitItem()
+        val after = awaitItem() as TodayUiState.Ready
+        assertEquals(2, after.daysSinceLast)
+        assertEquals(LocalDate.of(2026, 12, 13), after.next?.unfinishedStart)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
   fun `the minute ticker emits once a minute and reads the clock on every tick`() =
     runTest(dispatcher) {
       val clock = TestClock(Instant.parse("2026-12-13T23:59:00Z"))
