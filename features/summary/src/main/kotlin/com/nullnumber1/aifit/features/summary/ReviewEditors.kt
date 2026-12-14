@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -15,8 +16,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +49,14 @@ internal object ReviewEditors {
   const val SAVE = "summary-editor-save"
 }
 
+/** Opens fully expanded so the fields and Save stay above the keyboard (DESIGN.md). */
+@Composable
+internal fun rememberReviewEditorSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
+
 /** Sheet opened from a review row; its result is applied to the review, not to storage. */
 @Composable
 fun ReviewEditorSheet(
@@ -53,7 +65,8 @@ fun ReviewEditorSheet(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+  val sheetState = rememberReviewEditorSheetState()
+  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
     ReviewEditorBody(row, onSave)
   }
 }
@@ -83,11 +96,13 @@ internal fun ReviewEditorBody(
       )
     }
   var capped by remember(row.key) { mutableStateOf(initial.cappedOut ?: false) }
-  val fields = editorFields(row)
+  val fields = editorFields(row, capped)
+  val valid = inputsValid(row, inputs, capped)
 
   Column(
     modifier =
       Modifier.fillMaxWidth()
+        .imePadding()
         .verticalScroll(rememberScrollState())
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
@@ -101,6 +116,7 @@ internal fun ReviewEditorBody(
     if (row.editor == ReviewEditorKind.Metcon) CappedToggle(capped) { capped = it }
     Button(
       onClick = { onSave(editorValues(row, inputs, capped)) },
+      enabled = valid,
       modifier =
         Modifier.fillMaxWidth()
           .heightIn(min = AppTheme.sizes.touchTarget)
@@ -114,7 +130,7 @@ internal fun ReviewEditorBody(
 }
 
 @Composable
-private fun editorFields(row: ReviewRow): List<EditorField> {
+private fun editorFields(row: ReviewRow, capped: Boolean): List<EditorField> {
   val time = EditorField(ReviewEditors.TIME, stringResource(R.string.summary_debrief_time_label))
   return when (row.editor) {
     ReviewEditorKind.Set ->
@@ -125,16 +141,18 @@ private fun editorFields(row: ReviewRow): List<EditorField> {
       )
     ReviewEditorKind.Metcon ->
       listOf(
-        EditorField(
-          ReviewEditors.ROUNDS,
-          stringResource(R.string.summary_debrief_rounds_label),
-        ),
-        EditorField(
-          ReviewEditors.EXTRA_REPS,
-          stringResource(R.string.summary_debrief_extra_reps_label),
-        ),
-        time,
-      )
+          EditorField(
+            ReviewEditors.ROUNDS,
+            stringResource(R.string.summary_debrief_rounds_label),
+          ),
+          EditorField(
+            ReviewEditors.EXTRA_REPS,
+            stringResource(R.string.summary_debrief_extra_reps_label),
+          ),
+          // A capped-out result keeps the work done; the clock is not part of it any more.
+          if (capped) null else time,
+        )
+        .filterNotNull()
     ReviewEditorKind.Run ->
       listOf(
         EditorField(
@@ -146,6 +164,15 @@ private fun editorFields(row: ReviewRow): List<EditorField> {
       )
   }
 }
+
+/** Empty fields are allowed, garbage is not, and a result needs at least one value. */
+private fun inputsValid(
+  row: ReviewRow,
+  inputs: Map<String, String>,
+  capped: Boolean,
+): Boolean =
+  inputs.values.all { it.isBlank() || it.replace(',', '.').toDoubleOrNull() != null } &&
+    (inputs.values.any { it.isNotBlank() } || (row.editor == ReviewEditorKind.Metcon && capped))
 
 private fun editorValues(
   row: ReviewRow,
@@ -166,7 +193,7 @@ private fun editorValues(
       ReviewValues(
         rounds = count(ReviewEditors.ROUNDS),
         extraReps = count(ReviewEditors.EXTRA_REPS),
-        timeSec = count(ReviewEditors.TIME),
+        timeSec = if (capped) null else count(ReviewEditors.TIME),
         cappedOut = capped,
         done = true,
       )

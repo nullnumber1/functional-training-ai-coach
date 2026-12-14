@@ -464,6 +464,14 @@ class SummaryViewModel(
 
   private fun factsWithEdits(): DebriefFacts {
     var facts = debriefFacts ?: DebriefFacts()
+    // Row edits replace whole facts, so the direct kg cells must be applied afterwards. Otherwise
+    // a tap on the inline cell after an editor save would be erased by the older editor snapshot.
+    editedRows.forEach { (key, values) ->
+      facts =
+        setRowIndices(key)?.let { facts.withSetEdit(it, values) }
+          ?: blockRowIndex(key)?.let { facts.withBlockEdit(it, values) }
+          ?: facts
+    }
     if (editedKg.isNotEmpty()) {
       facts =
         facts.copy(
@@ -474,12 +482,6 @@ class SummaryViewModel(
               if (key in editedKg) log.copy(kg = editedKg[key]) else log
             },
         )
-    }
-    editedRows.forEach { (key, values) ->
-      facts =
-        setRowIndices(key)?.let { facts.withSetEdit(it, values) }
-          ?: blockRowIndex(key)?.let { facts.withBlockEdit(it, values) }
-          ?: facts
     }
     return facts
   }
