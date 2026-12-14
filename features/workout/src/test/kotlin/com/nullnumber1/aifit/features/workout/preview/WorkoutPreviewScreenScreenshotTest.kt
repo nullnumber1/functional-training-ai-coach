@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -35,6 +36,7 @@ import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -57,6 +59,8 @@ class WorkoutPreviewScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
 
+  private val theme = mutableStateOf(ThemeSettings())
+
   @Test fun fullPlanLight() = capture(ThemeMode.Light, content(), "workout_preview_full_light")
 
   @Test fun fullPlanDark() = capture(ThemeMode.Dark, content(), "workout_preview_full_dark")
@@ -77,6 +81,7 @@ class WorkoutPreviewScreenScreenshotTest {
     compose.onNodeWithText(label(R.string.preview_add_to_catalog)).performScrollTo()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/workout_preview_ru_suggestion_large_font_light.png")
@@ -112,6 +117,7 @@ class WorkoutPreviewScreenScreenshotTest {
     assertFits(captionResults.single(), "caption")
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/workout_preview_ru_large_font_light.png")
@@ -184,15 +190,16 @@ class WorkoutPreviewScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun allFormatsLargeFontDarkBottom() = largeFontCapture(ThemeMode.Dark, "bottom", "dark")
 
-  private fun largeFontCapture(mode: ThemeMode, part: String, theme: String) {
+  private fun largeFontCapture(mode: ThemeMode, part: String, suffix: String) {
     setContent(content(completed = setOf(2), locked = setOf(1)), mode = mode)
     if (part == "bottom") compose.onNodeWithText("AMRAP").performScrollTo()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose
       .onRoot()
       .captureRoboImage(
-        "src/test/screenshots/workout_preview_all_formats_large_font_${part}_$theme.png",
+        "src/test/screenshots/workout_preview_all_formats_large_font_${part}_$suffix.png",
       )
   }
 
@@ -212,6 +219,7 @@ class WorkoutPreviewScreenScreenshotTest {
     compose.onAllNodesWithText(caption)[0].assertIsDisplayed()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/workout_preview_localized_large_font_light.png")
@@ -290,6 +298,7 @@ class WorkoutPreviewScreenScreenshotTest {
     compose.onAllNodesWithText("Burpee")[0].performScrollTo()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/workout_preview_scrolled_timer_light.png")
@@ -494,6 +503,7 @@ class WorkoutPreviewScreenScreenshotTest {
     setContent(state, mode = mode)
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -505,6 +515,7 @@ class WorkoutPreviewScreenScreenshotTest {
     setFeedbackBar(dictationButton = state, error = error)
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -549,8 +560,9 @@ class WorkoutPreviewScreenScreenshotTest {
     onDismissConfirmError: () -> Unit = {},
     timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
   ) {
+    theme.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         WorkoutPreviewScreen(
           state,
           onBack,

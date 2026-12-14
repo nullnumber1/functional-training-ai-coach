@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.progress
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +14,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -361,9 +363,8 @@ class ProgressScreenScreenshotTest {
     scrollToTile: String? = null,
     scrollToText: String? = null,
   ) {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressScreen(state, {}, {}) } }
-    }
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(settings.value) { Surface { ProgressScreen(state, {}, {}) } } }
     if (scrollToChart != null)
       compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
     // The first card's caption is the first match; other cards repeat the same caption.
@@ -372,6 +373,7 @@ class ProgressScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun label(resId: Int, vararg args: Any): String =

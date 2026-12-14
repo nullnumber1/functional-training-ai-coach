@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.summary
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +16,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -127,8 +129,9 @@ class SummaryScreenScreenshotTest {
     modelDownloadMb: Pair<Int, Int>? = null,
     ru: Boolean = false,
   ) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface {
           if (filled) {
             SummaryScreen(
@@ -171,5 +174,6 @@ class SummaryScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }

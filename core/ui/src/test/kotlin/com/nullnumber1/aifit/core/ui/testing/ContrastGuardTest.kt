@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import com.nullnumber1.aifit.core.ui.theme.AppPalette
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,6 +67,23 @@ class ContrastGuardTest {
     val uniform = PixelGrid(40, 24) { _, _ -> Color.White }
     assertNull(
       analyzeContrast(uniform, ContrastNode("Hidden", ALL_BOUNDS, Color.Unspecified, true)),
+    )
+  }
+
+  @Test
+  fun `extended themes cover pure black and one vibrant seed in both modes`() {
+    assertEquals(3, ContrastThemeVariants.ALL.size)
+    assertTrue(ContrastThemeVariants.PURE_BLACK.pureBlack)
+    assertEquals(ThemeMode.Dark, ContrastThemeVariants.PURE_BLACK.mode)
+    assertEquals(ThemeMode.Light, ContrastThemeVariants.VIBRANT_LIGHT.mode)
+    assertEquals(ThemeMode.Dark, ContrastThemeVariants.VIBRANT_DARK.mode)
+    assertEquals(AppPalette.Ember, ContrastThemeVariants.VIBRANT_LIGHT.palette)
+    assertEquals(AppPalette.Ember, ContrastThemeVariants.VIBRANT_DARK.palette)
+    assertTrue(
+      ContrastThemeVariants.describe(ContrastThemeVariants.PURE_BLACK).contains("pureBlack"),
+    )
+    assertTrue(
+      ContrastThemeVariants.describe(ContrastThemeVariants.VIBRANT_LIGHT).contains("Ember"),
     )
   }
 

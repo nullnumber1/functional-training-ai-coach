@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.checkin.today
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -18,6 +19,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -255,8 +257,9 @@ class TodayScreenScreenshotTest {
     captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_2", long = true)
 
   private fun captureStreaming(mode: ThemeMode, name: String, long: Boolean = false) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface {
           GenerationProgress(
             progress =
@@ -274,6 +277,7 @@ class TodayScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun label(id: Int): String =
@@ -345,21 +349,20 @@ class TodayScreenScreenshotTest {
   ) = TodayUiState.Ready(next, days, generating, error, DayPart.Evening, late)
 
   private fun capture(state: TodayUiState, mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
-        Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
-      }
+      AppTheme(settings.value) { Surface { TodayScreen(state, {}, {}, {}, {}, {}) } }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun captureScrolledToBlocks(state: TodayUiState, mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
-        Surface { TodayScreen(state, {}, {}, {}, {}, {}) }
-      }
+      AppTheme(settings.value) { Surface { TodayScreen(state, {}, {}, {}, {}, {}) } }
     }
     val chip =
       label(CoreR.string.value_with_unit)
@@ -373,5 +376,6 @@ class TodayScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }

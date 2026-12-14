@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.checkin
 
 import android.content.Context
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +18,7 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -149,9 +151,10 @@ class CheckinScreenScreenshotTest {
   }
 
   private fun capturePlaces(settings: ThemeSettings, name: String) {
+    val theme = mutableStateOf(settings)
     val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
     compose.setContent {
-      AppTheme(settings) {
+      AppTheme(theme.value) {
         CheckinScreen(
           state =
             CheckinUiState(
@@ -176,6 +179,7 @@ class CheckinScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun capture(
@@ -191,8 +195,9 @@ class CheckinScreenScreenshotTest {
     name: String,
     dictationButton: DictationButtonState? = null,
   ) {
+    val theme = mutableStateOf(settings)
     compose.setContent {
-      AppTheme(settings) {
+      AppTheme(theme.value) {
         if (filled) {
           CheckinScreen(
             state =
@@ -217,5 +222,6 @@ class CheckinScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }
