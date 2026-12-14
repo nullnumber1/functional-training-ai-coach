@@ -144,6 +144,29 @@ class ExerciseDetailScreenScreenshotTest {
   fun russianDoubleFontLight() =
     captureRussian(ThemeMode.Light, "exercise_detail_ru_large_font_light")
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun russianLongTitleOnNarrowWindowLight() {
+    val state =
+      sampleDetailContent.copy(
+        exercise =
+          sampleDetailContent.exercise.copy(
+            name = "Приседания с гирей на груди",
+            nameEnglish = "Goblet Squat",
+          ),
+      )
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      AppTheme(settings.value) { Surface { ExerciseDetailScreen(state, {}, {}) } }
+    }
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/exercise_detail_ru_narrow_long_title_light.png")
+    compose.assertContrastGuardAcrossThemes(settings)
+  }
+
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(sampleDetailContent, mode, name)
     assertTextWithinBounds(compose)
