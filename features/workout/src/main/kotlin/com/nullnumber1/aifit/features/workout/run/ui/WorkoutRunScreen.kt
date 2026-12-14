@@ -208,18 +208,20 @@ internal fun WorkoutRunScreenContent(
     Box(Modifier.fillMaxSize()) {
       // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
       // inside the scroll would scroll away and let exercise names overlap the clock and icons.
-      // Clipping the viewport keeps the phase background full-bleed while hiding scrolled content
-      // below the inset on every background colour.
+      // The bottom controls are kept out of the viewport the same way, so list text is never drawn
+      // under the Rest button or the toolbar. Clipping the viewport keeps the phase background
+      // full-bleed while hiding scrolled content outside it on every background colour.
       Column(
         Modifier.fillMaxSize()
           .windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
           )
+          .padding(bottom = toolbarSpace)
           .clipToBounds()
           .verticalScroll(scrollState)
           .padding(horizontal = AppTheme.spacing.l)
           .padding(top = AppTheme.spacing.m)
-          .padding(bottom = toolbarSpace + AppTheme.spacing.l),
+          .padding(bottom = AppTheme.spacing.l),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
       ) {
         RunHeader(state, onAdjust, onRestart, onCancelWorkout)

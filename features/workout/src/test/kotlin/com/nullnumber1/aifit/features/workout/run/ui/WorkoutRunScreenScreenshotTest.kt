@@ -550,7 +550,8 @@ class WorkoutRunScreenScreenshotTest {
     compose.onNodeWithContentDescription(label(R.string.run_adjust)).performClick()
     compose.onAllNodes(hasText("Back squat"))[0].performClick()
     compose.onNodeWithText(label(R.string.run_next_block)).performClick()
-    compose.onNodeWithText("Log slot").assertIsDisplayed()
+    // The log slot ends the scrolling content; the bottom controls sit outside the viewport.
+    compose.onNodeWithText("Log slot").performScrollTo().assertIsDisplayed()
 
     current = sampleAmrapState().copy(canFinishEarly = true)
     compose.waitForIdle()
