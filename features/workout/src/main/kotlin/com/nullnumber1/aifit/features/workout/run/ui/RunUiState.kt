@@ -55,6 +55,11 @@ data class RunUiState(
   val itemIndex: Int? = null,
   /** Catalog technique is available for the current exercise (F12); never for a NewExercise. */
   val techniqueAvailable: Boolean = false,
+  /**
+   * Planned rest of the current item in seconds; null when the block has no Rest action. Zero means
+   * the exercise is prescribed without rest, so the control stays visible but disabled (F8).
+   */
+  val restSec: Int? = null,
 )
 
 /**

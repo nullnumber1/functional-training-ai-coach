@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
+import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseText
@@ -71,11 +72,20 @@ internal fun buildRunData(
           isLastBlock = index == record.plan.blocks.lastIndex,
           itemIndex = itemIndex,
           techniqueAvailable = techniqueAvailable,
+          restSec = plannedRestSec(planBlock, itemIndex),
         ),
       ),
     rows = RunMapping.setRows(planBlock, blockUi, index, record.setLogs, exercises),
   )
 }
+
+/** Only sets blocks have a per-exercise Rest action; their timers own rest in other formats. */
+private fun plannedRestSec(planBlock: Block, itemIndex: Int?): Int? =
+  if (planBlock.format == BlockFormat.Sets) {
+    itemIndex?.let { planBlock.items.getOrNull(it)?.restSec ?: 0 }
+  } else {
+    null
+  }
 
 private fun doneKeys(record: WorkoutRecord, index: Int): Set<Pair<Int, Int>> =
   record.setLogs

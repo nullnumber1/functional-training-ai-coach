@@ -47,10 +47,10 @@ import com.nullnumber1.aifit.features.workout.log.MetconResultSheet
 import com.nullnumber1.aifit.features.workout.log.RunLogSheet
 import com.nullnumber1.aifit.features.workout.log.SetEditEvent
 import com.nullnumber1.aifit.features.workout.log.SetEditSheet
-import com.nullnumber1.aifit.features.workout.log.SetLogTable
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
+import com.nullnumber1.aifit.features.workout.run.ui.RunPlanList
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import com.nullnumber1.aifit.features.workout.run.ui.WorkoutRunScreen
 import com.nullnumber1.aifit.features.workout.technique.TechniqueSheet
@@ -70,7 +70,6 @@ fun WorkoutRunRoute(
   workoutId: String = "",
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
-  val rows by viewModel.rows.collectAsStateWithLifecycle()
   val sheet by viewModel.sheet.collectAsStateWithLifecycle()
   val adjust by viewModel.adjust.collectAsStateWithLifecycle()
   val currentOnOpenSummary by rememberUpdatedState(onOpenSummary)
@@ -159,15 +158,11 @@ fun WorkoutRunRoute(
       onRestart = { viewModel.onAdjustEvent(RunAdjustEvent.Restart) },
       onCancelWorkout = { viewModel.onAdjustEvent(RunAdjustEvent.CancelWorkout) },
       onTechnique = { onAdjustEvent(RunAdjustEvent.OpenTechnique) },
+      onRest = { onAdjustEvent(RunAdjustEvent.Rest) },
       workoutId = workoutId,
       logContent = {
-        if (rows.isNotEmpty()) {
-          SetLogTable(
-            rows = rows,
-            onTap = viewModel::tapSet,
-            onLongPress = viewModel::openSetEdit,
-          )
-        }
+        val items = (state as? RunScreenState.Ready)?.run?.block?.items.orEmpty()
+        if (items.isNotEmpty()) RunPlanList(items)
       },
       modifier =
         Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState, routeHost),

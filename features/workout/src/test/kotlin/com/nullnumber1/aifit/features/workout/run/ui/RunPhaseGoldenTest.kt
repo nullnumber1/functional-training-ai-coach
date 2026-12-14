@@ -1,0 +1,93 @@
+package com.nullnumber1.aifit.features.workout.run.ui
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Plan-only run screen references in both languages at both font scales (F8, DESIGN.md). */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class RunPhaseGoldenTest {
+  @get:Rule val compose = createComposeRule()
+
+  @Test fun `english phases at single font`() = phases("en", "1")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `english phases at double font`() = phases("en", "2")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `russian phases at single font`() = phases("ru", "1")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `russian phases at double font`() = phases("ru", "2")
+
+  private fun phases(language: String, scale: String) {
+    var current by mutableStateOf(sampleRunState(withTimer = false))
+    var scroll: ScrollState? = null
+    compose.setContent {
+      val state = rememberScrollState()
+      scroll = state
+      AppTheme {
+        WorkoutRunScreenContent(
+          current,
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          logContent = {
+            RunPlanList(current.block.items.map { it.copy(item = it.item.copy(restSec = 90)) })
+          },
+          scrollState = state,
+        )
+      }
+    }
+    listOf(
+        "ready" to sampleRunState(withTimer = false),
+        "work" to sampleRunState(RunPhase.Work),
+        "rest" to sampleRestState(),
+      )
+      .forEach { (phase, state) ->
+        current = state
+        compose.waitForIdle()
+        compose.assertScreenLayout()
+        compose
+          .onRoot()
+          .captureRoboImage("src/test/screenshots/run_plan_${phase}_${language}_${scale}.png")
+      }
+
+    // The last row must stay clear of the bottom controls once the list is scrolled to the end.
+    current = sampleRunState(withTimer = false)
+    compose.waitForIdle()
+    val scrollState = checkNotNull(scroll)
+    repeat(20) {
+      if (scrollState.value >= scrollState.maxValue) return@repeat
+      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+      compose.waitForIdle()
+    }
+    check(scrollState.value >= scrollState.maxValue) { "the plan list did not reach its end" }
+    compose.assertScreenLayout()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/run_plan_scrolled_${language}_${scale}.png")
+  }
+}

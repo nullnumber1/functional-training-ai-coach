@@ -109,6 +109,19 @@ class RussianPluralsTest {
     }
 
   @Test
+  fun `rest duration on the run screen`() =
+    assertForms(
+      R.plurals.run_rest_duration,
+      listOf(
+        1 to "Отдых 1 секунду",
+        2 to "Отдых 2 секунды",
+        5 to "Отдых 5 секунд",
+        11 to "Отдых 11 секунд",
+        21 to "Отдых 21 секунду",
+      ),
+    )
+
+  @Test
   fun `minutes left`() =
     assertForms(
       R.plurals.run_minutes_left,
@@ -157,6 +170,7 @@ private val expectedPlurals =
     "log_unit_reps",
     "run_minutes_left",
     "run_round_unit",
+    "run_rest_duration",
     "workout_edit_seconds",
     "workout_edit_calories_value",
   )
