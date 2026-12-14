@@ -112,6 +112,7 @@ fun WorkoutRunScreen(
   onAdjust: () -> Unit,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
+  onRest: () -> Unit = {},
   onPositionClick: (Int) -> Unit = onItemClick,
   onTechnique: () -> Unit = {},
   logContent: @Composable () -> Unit = {},
@@ -137,6 +138,7 @@ fun WorkoutRunScreen(
         logContent,
         onRestart = onRestart,
         onCancelWorkout = onCancelWorkout,
+        onRest = onRest,
         workoutId = workoutId,
       )
   }
@@ -189,6 +191,7 @@ internal fun WorkoutRunScreenContent(
   logContent: @Composable () -> Unit = {},
   onRestart: () -> Unit = {},
   onCancelWorkout: () -> Unit = {},
+  onRest: () -> Unit = {},
   onTitleLayout: (TextLayoutResult) -> Unit = {},
   onExerciseLayout: (TextLayoutResult) -> Unit = {},
   /** Test hook: owns the scroll position so a test can scroll to a known offset. */
@@ -205,18 +208,20 @@ internal fun WorkoutRunScreenContent(
     Box(Modifier.fillMaxSize()) {
       // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
       // inside the scroll would scroll away and let exercise names overlap the clock and icons.
-      // Clipping the viewport keeps the phase background full-bleed while hiding scrolled content
-      // below the inset on every background colour.
+      // The bottom controls are kept out of the viewport the same way, so list text is never drawn
+      // under the Rest button or the toolbar. Clipping the viewport keeps the phase background
+      // full-bleed while hiding scrolled content outside it on every background colour.
       Column(
         Modifier.fillMaxSize()
           .windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
           )
+          .padding(bottom = toolbarSpace)
           .clipToBounds()
           .verticalScroll(scrollState)
           .padding(horizontal = AppTheme.spacing.l)
           .padding(top = AppTheme.spacing.m)
-          .padding(bottom = toolbarSpace + AppTheme.spacing.l),
+          .padding(bottom = AppTheme.spacing.l),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
       ) {
         RunHeader(state, onAdjust, onRestart, onCancelWorkout)
@@ -253,6 +258,12 @@ internal fun WorkoutRunScreenContent(
         },
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
+        RestButton(
+          restSec = state.restSec,
+          resting = state.timer?.phase == RunPhase.Rest,
+          onClick = onRest,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+        )
         RestBar(
           timer = state.timer,
           visible = state.timer?.phase == RunPhase.Rest && !blockHasOwnTimer(state.block.format),
@@ -661,6 +672,7 @@ private const val SAMPLE_REPS_MORE = 10
 private const val SAMPLE_KG = 60.0
 private const val SAMPLE_REMAINING = 45
 private const val SAMPLE_REST_REMAINING = 75
+private const val SAMPLE_REST_SEC = 90
 private const val SAMPLE_REMAINING_MINUTES = 18
 private const val SAMPLE_PROGRESS = 0.6f
 private const val SAMPLE_ROUND = 3
@@ -688,7 +700,7 @@ internal fun sampleBlock(): BlockUi =
           null,
           null,
           Load(SAMPLE_KG, null, null),
-          null,
+          SAMPLE_REST_SEC,
           null,
         ),
         false,
@@ -728,6 +740,8 @@ internal fun sampleRunState(
     false,
     false,
     null,
+    false,
+    SAMPLE_REST_SEC,
   )
 
 /** Strength block (Sets) resting after a set: 75 s left, shown as a bar instead of a ring. */
@@ -742,6 +756,7 @@ internal fun sampleAmrapState(): RunUiState =
   sampleRunState()
     .copy(
       block = sampleBlock().copy(kind = BlockKind.Metcon, format = BlockFormat.Amrap),
+      restSec = null,
       timer =
         TimerUi(RunPhase.Work, AMRAP_REMAINING.seconds, AMRAP_PROGRESS, AMRAP_ROUNDS, null, false),
       roundsCounted = AMRAP_ROUNDS,

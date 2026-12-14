@@ -20,6 +20,15 @@
   <string name="run_cancel_confirm">Отменить тренировку</string>
   <string name="run_keep_workout">Оставить тренировку</string>
   <string name="run_exercises">Упражнения</string>
+  <string name="run_plan_set">Подход %1$d</string>
+  <string name="run_rest">Отдых</string>
+  <string name="run_rest_unavailable">Отдых недоступен</string>
+  <plurals name="run_rest_duration">
+    <item quantity="one">Отдых %1$d секунду</item>
+    <item quantity="few">Отдых %1$d секунды</item>
+    <item quantity="many">Отдых %1$d секунд</item>
+    <item quantity="other">Отдых %1$d секунды</item>
+  </plurals>
   <string name="run_current">Текущий блок</string>
   <string name="run_phase_ready">Готово</string>
   <string name="run_phase_countdown">Приготовиться</string>

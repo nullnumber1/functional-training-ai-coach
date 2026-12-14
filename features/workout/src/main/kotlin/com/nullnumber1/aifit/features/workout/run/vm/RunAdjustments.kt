@@ -41,6 +41,9 @@ sealed interface RunAdjustEvent {
     data object DismissDownload : Dictation
   }
 
+  /** Starts the current item's planned rest without writing a fact (F8). */
+  data object Rest : RunAdjustEvent
+
   data object Open : RunAdjustEvent
 
   /** F12 hint of the current exercise; routed here like the other run sheets. */

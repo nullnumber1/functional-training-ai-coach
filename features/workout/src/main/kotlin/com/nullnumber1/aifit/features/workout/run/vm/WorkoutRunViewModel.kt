@@ -314,6 +314,24 @@ class WorkoutRunViewModel(
   }
 
   /**
+   * Starts the planned rest of the current exercise through the timer controller (F8). No fact is
+   * written: the dose comes from the plan and the actual result is collected in the debrief. A
+   * second tap while a rest is running and an item without a rest are both ignored.
+   */
+  private fun startRest() {
+    viewModelScope.launch {
+      val run = (state.value as? RunScreenState.Ready)?.run ?: return@launch
+      val block = currentBlock.value ?: return@launch
+      val restSec = run.restSec?.takeIf { it > 0 } ?: return@launch
+      val status = RunMapping.relevant(timer.status.value, workoutId, block)
+      if (status != null && RunMapping.isRunning(status) && status.state.phase == TimerPhase.Rest) {
+        return@launch
+      }
+      timer.startRest(workoutId, block, restSec)
+    }
+  }
+
+  /**
    * Applies a changed TimerSpec to a running block of this workout (#543). A paused or resting
    * timer is left alone: the edit must not silently resume a different phase.
    */
@@ -493,6 +511,7 @@ class WorkoutRunViewModel(
    */
   fun onAdjustEvent(event: RunAdjustEvent) {
     when (event) {
+      RunAdjustEvent.Rest -> startRest()
       RunAdjustEvent.Restart -> restart()
       RunAdjustEvent.CancelWorkout -> cancelWorkout()
       is RunAdjustEvent.RunLogChanged -> applyRunLogEvent(event.event)
@@ -517,7 +536,8 @@ class WorkoutRunViewModel(
       ) {
         return@launch
       }
-      stopTimerAndClearSnapshot()
+      timer.stop()
+      timer.clearSnapshot()
       mutableSheet.value = null
       setRounds(0, 0)
       savedState.remove<Int>(KEY_METCON_OFFERED)
@@ -529,15 +549,11 @@ class WorkoutRunViewModel(
   private fun cancelWorkout() {
     viewModelScope.launch {
       if (!write { workouts.cancel(workoutId) }) return@launch
-      stopTimerAndClearSnapshot()
+      timer.stop()
+      timer.clearSnapshot()
       mutableSheet.value = null
       navigation.send(RunEvent.OpenSummary(workoutId))
     }
-  }
-
-  private fun stopTimerAndClearSnapshot() {
-    timer.stop()
-    timer.clearSnapshot()
   }
 
   /** Marks the block done, stops its timer and moves on; the last block opens the summary (F8). */
@@ -591,6 +607,7 @@ class WorkoutRunViewModel(
           isFinished = true,
           remainingMinutes = null,
           itemIndex = null,
+          restSec = null,
         ),
       ),
       base.rows,
