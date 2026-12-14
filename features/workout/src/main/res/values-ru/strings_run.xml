@@ -30,7 +30,7 @@
     <item quantity="other">Отдых %1$d секунды</item>
   </plurals>
   <string name="run_current">Текущий блок</string>
-  <string name="run_phase_ready">Готово</string>
+  <string name="run_phase_ready">Старт</string>
   <string name="run_phase_countdown">Приготовиться</string>
   <string name="run_phase_work">Работа</string>
   <string name="run_phase_rest">Отдых</string>
