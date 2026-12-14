@@ -26,6 +26,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandChoiceRow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertIslandRowAnchors
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -101,6 +102,7 @@ class IslandScreenshotTest {
       }
     }
     options.forEach { compose.onNodeWithText(it).assertIsDisplayed().assertHasClickAction() }
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/choice_row_large_font_light.png")
     options.drop(1).forEach { compose.onNodeWithText(it).performClick() }
     assertEquals(options.drop(1), selected)
@@ -110,6 +112,7 @@ class IslandScreenshotTest {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) { Surface { IslandContent(fourRows) } }
     }
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -118,6 +121,7 @@ class IslandScreenshotTest {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ContentRowsIsland() } }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -141,6 +145,7 @@ class IslandScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.assertIslandRowAnchors()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }

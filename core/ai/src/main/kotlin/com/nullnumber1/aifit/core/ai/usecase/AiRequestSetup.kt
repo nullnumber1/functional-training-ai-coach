@@ -76,7 +76,7 @@ internal suspend fun assembleAiRequest(
   // Only the items ticked for this session are carried; without a check-in nothing is carried.
   val carried = checkin?.carried ?: emptySet()
   val all = catalog.all()
-  val available = all.available(placeInventory(place.inventory, carried)).solo()
+  val available = all.available(placeInventory(place.inventory, carried)).forCheckin(checkin)
   val completed = workouts.recent(Int.MAX_VALUE)
   val now = clock.instant()
   val today = now.atZone(zone).toLocalDate()
@@ -164,8 +164,12 @@ private fun usedExerciseIds(completed: List<WorkoutRecord>): Set<String> =
     }
     .toSet()
 
-/** Workouts are solo by default: partner exercises stay in the catalog for browsing only. */
-private fun List<Exercise>.solo(): List<Exercise> = filterNot { it.requiresPartner }
+/**
+ * Partner exercises are opt-in: only a check-in taken with a partner lifts the solo restriction.
+ * Rework passes the flag stored with the workout, so an edit mid-run keeps its partner choice.
+ */
+private fun List<Exercise>.forCheckin(checkin: Checkin?): List<Exercise> =
+  if (checkin?.withPartner == true) this else filterNot { it.requiresPartner }
 
 /** The validator accepts only catalog exercises whose equipment is available at this place. */
 private fun validatorFor(

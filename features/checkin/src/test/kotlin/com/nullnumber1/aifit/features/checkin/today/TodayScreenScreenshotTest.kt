@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -208,6 +209,7 @@ class TodayScreenScreenshotTest {
       AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/generation_progress_light.png")
   }
 
@@ -218,6 +220,7 @@ class TodayScreenScreenshotTest {
       AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/generation_progress_font_scale_2_light.png")
@@ -269,6 +272,7 @@ class TodayScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -347,6 +351,7 @@ class TodayScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -366,6 +371,7 @@ class TodayScreenScreenshotTest {
         )
     compose.onNode(hasContentDescription(chip) and placed, useUnmergedTree = true).performScrollTo()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

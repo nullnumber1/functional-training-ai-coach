@@ -27,6 +27,8 @@ data class Checkin(
   val note: String?,
   @SerialName("place_id") val placeId: String? = null,
   val carried: Set<EquipmentRef> = emptySet(),
+  /** Set only by a check-in the athlete filled in for a session with a partner. */
+  @SerialName("with_partner") val withPartner: Boolean = false,
 ) {
   init {
     require(minutes == SHORT_MINUTES || minutes == LONG_MINUTES) {

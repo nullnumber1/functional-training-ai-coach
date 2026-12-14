@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -42,6 +43,7 @@ class SettingsLocationScreenshotTest {
     compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LongEnglishLocation() } } }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_en_narrow_font_2.png")
   }
 
@@ -86,6 +88,7 @@ class SettingsLocationScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
@@ -102,6 +105,7 @@ class SettingsLocationScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
@@ -122,6 +126,7 @@ class SettingsLocationRussianScreenshotTest {
     compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LocationReference() } } }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru.png")
   }
 
@@ -165,6 +170,7 @@ class SettingsLocationRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru_narrow_font_2.png")
   }
 
@@ -174,6 +180,7 @@ class SettingsLocationRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -186,6 +193,7 @@ class SettingsLocationRussianScreenshotTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
