@@ -25,8 +25,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -58,11 +61,19 @@ private fun delta(text: String): String = frame("""{"choices":[{"delta":{"conten
 
 private fun content(vararg parts: String): String = parts.joinToString("")
 
-private fun engine(text: String): MockEngine = MockEngine {
-  respond(ByteReadChannel(text), HttpStatusCode.OK, sseHeaders)
-}
+private fun engine(
+  text: String,
+  dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): MockEngine =
+  MockEngine(
+    MockEngineConfig().apply {
+      this.dispatcher = dispatcher
+      addHandler { respond(ByteReadChannel(text), HttpStatusCode.OK, sseHeaders) }
+    },
+  )
 
-private fun sse(vararg parts: String): MockEngine = engine(content(*parts))
+private fun sse(vararg parts: String, dispatcher: CoroutineDispatcher = Dispatchers.Default) =
+  engine(content(*parts), dispatcher)
 
 private val fullStream =
   arrayOf(
@@ -80,7 +91,7 @@ class KtorChatClientStreamTest {
 
   @Test
   fun `wire format carries stream flags schema and headers only where required`() = runTest {
-    val streamEngine = sse(*fullStream)
+    val streamEngine = sse(*fullStream, dispatcher = StandardTestDispatcher(testScheduler))
     assertTrue(
       clientWith(streamEngine).completeStream(messages, schema, "workout_plan", 100)
         is AiResult.Success,
@@ -99,7 +110,7 @@ class KtorChatClientStreamTest {
     assertEquals(JsonPrimitive(true), spec["strict"])
     assertEquals(schema, spec["schema"])
 
-    val textEngine = sse(*fullStream)
+    val textEngine = sse(*fullStream, dispatcher = StandardTestDispatcher(testScheduler))
     clientWith(textEngine).completeTextStream(messages, 100)
     val textBody = wire(textEngine.requestHistory.single())
     assertEquals(JsonPrimitive(true), textBody["stream"])
@@ -121,9 +132,15 @@ class KtorChatClientStreamTest {
   fun `sse stream emits increasing deltas and returns full content usage and reason`() = runTest {
     val updates = mutableListOf<StreamUpdate>()
     val result =
-      clientWith(sse(*fullStream)).completeStream(messages, schema, "workout_plan", 100) {
-        updates.add(it)
-      }
+      clientWith(sse(*fullStream, dispatcher = StandardTestDispatcher(testScheduler)))
+        .completeStream(
+          messages,
+          schema,
+          "workout_plan",
+          100,
+        ) {
+          updates.add(it)
+        }
 
     assertTrue(result is AiResult.Success, result.toString())
     assertEquals("Hello world", result.value.content)
@@ -147,6 +164,7 @@ class KtorChatClientStreamTest {
             delta("done"),
             frame("""{"choices":[{"delta":{},"finish_reason":"stop"}],$USAGE}"""),
             DONE,
+            dispatcher = StandardTestDispatcher(testScheduler),
           ),
         )
         .completeTextStream(messages, 100)
@@ -182,7 +200,7 @@ class KtorChatClientStreamTest {
       )
     cases.forEach { (text, expected) ->
       val waits = mutableListOf<Long>()
-      val streamEngine = engine(text)
+      val streamEngine = engine(text, dispatcher = StandardTestDispatcher(testScheduler))
       val result =
         clientWith(streamEngine, waits).completeStream(messages, schema, "workout_plan", 100)
       assertEquals(expected, (result as AiResult.Failure).error, text)
@@ -195,7 +213,10 @@ class KtorChatClientStreamTest {
   fun `a complete answer without usage succeeds with unknown usage`() = runTest {
     val waits = mutableListOf<Long>()
     val streamEngine =
-      engine(content(delta("plan"), frame("""{"choices":[{"delta":{},"finish_reason":"stop"}]}""")))
+      engine(
+        content(delta("plan"), frame("""{"choices":[{"delta":{},"finish_reason":"stop"}]}""")),
+        dispatcher = StandardTestDispatcher(testScheduler),
+      )
     val result =
       clientWith(streamEngine, waits).completeStream(messages, schema, "workout_plan", 100)
 
@@ -210,7 +231,8 @@ class KtorChatClientStreamTest {
   @Test
   fun `a stream cut before the finish reason is a retryable network failure`() = runTest {
     val waits = mutableListOf<Long>()
-    val streamEngine = engine(content(delta("partial")))
+    val streamEngine =
+      engine(content(delta("partial")), dispatcher = StandardTestDispatcher(testScheduler))
     val result =
       clientWith(streamEngine, waits).completeStream(messages, schema, "workout_plan", 100)
 
@@ -222,14 +244,24 @@ class KtorChatClientStreamTest {
   @Test
   fun `cut streams reset partial buffers and exhaust after two retries`() = runTest {
     var calls = 0
-    val engine = MockEngine {
-      calls++
-      if (calls == 1) {
-        respond(ByteReadChannel(content(delta("Hel"), delta("lo"))), HttpStatusCode.OK, sseHeaders)
-      } else {
-        respond(ByteReadChannel(content(*fullStream)), HttpStatusCode.OK, sseHeaders)
-      }
-    }
+    val engine =
+      MockEngine(
+        MockEngineConfig().apply {
+          dispatcher = StandardTestDispatcher(testScheduler)
+          addHandler {
+            calls++
+            if (calls == 1) {
+              respond(
+                ByteReadChannel(content(delta("Hel"), delta("lo"))),
+                HttpStatusCode.OK,
+                sseHeaders,
+              )
+            } else {
+              respond(ByteReadChannel(content(*fullStream)), HttpStatusCode.OK, sseHeaders)
+            }
+          }
+        },
+      )
     val waits = mutableListOf<Long>()
     val updates = mutableListOf<StreamUpdate>()
     val result =
@@ -252,7 +284,8 @@ class KtorChatClientStreamTest {
     )
     assertEquals(listOf(1_000L), waits)
 
-    val stalled = sse(delta("partial"), delta("text"))
+    val stalled =
+      sse(delta("partial"), delta("text"), dispatcher = StandardTestDispatcher(testScheduler))
     val stalledWaits = mutableListOf<Long>()
     val stalledUpdates = mutableListOf<StreamUpdate>()
     val failed =
@@ -272,11 +305,17 @@ class KtorChatClientStreamTest {
     broken.writeStringUtf8(delta("partial"))
     broken.flush()
     var calls = 0
-    val engine = MockEngine {
-      calls++
-      if (calls == 1) respond(broken, HttpStatusCode.OK, sseHeaders)
-      else respond(ByteReadChannel(content(*fullStream)), HttpStatusCode.OK, sseHeaders)
-    }
+    val engine =
+      MockEngine(
+        MockEngineConfig().apply {
+          dispatcher = StandardTestDispatcher(testScheduler)
+          addHandler {
+            calls++
+            if (calls == 1) respond(broken, HttpStatusCode.OK, sseHeaders)
+            else respond(ByteReadChannel(content(*fullStream)), HttpStatusCode.OK, sseHeaders)
+          }
+        },
+      )
     var closed = false
     val updates = mutableListOf<StreamUpdate>()
     val result =
@@ -300,7 +339,13 @@ class KtorChatClientStreamTest {
         val channel = ByteChannel()
         channel.writeStringUtf8(delta("partial"))
         channel.flush()
-        val stalled = MockEngine { respond(channel, HttpStatusCode.OK, sseHeaders) }
+        val stalled =
+          MockEngine(
+            MockEngineConfig().apply {
+              dispatcher = StandardTestDispatcher(testScheduler)
+              addHandler { respond(channel, HttpStatusCode.OK, sseHeaders) }
+            },
+          )
         val waits = mutableListOf<Long>()
         var interrupted = false
         val failed =
@@ -324,6 +369,7 @@ class KtorChatClientStreamTest {
           """{"error":{"message":"overloaded key=$API_KEY","type":"overloaded_error"}}""",
           event = "error",
         ),
+        dispatcher = StandardTestDispatcher(testScheduler),
       )
     val waits = mutableListOf<Long>()
     val eventResult =
@@ -363,6 +409,35 @@ class KtorChatClientStreamTest {
           assertEquals(status.value, error.status)
         }
       }
+  }
+
+  @Test
+  fun `a stream that stalls after one event fails at the idle limit without retrying`() = runTest {
+    val channel = ByteChannel()
+    channel.writeStringUtf8(delta("partial"))
+    channel.flush()
+    val engine =
+      MockEngine(
+        MockEngineConfig().apply {
+          dispatcher = StandardTestDispatcher(testScheduler)
+          addHandler { respond(channel, HttpStatusCode.OK, sseHeaders) }
+        },
+      )
+    val waits = mutableListOf<Long>()
+    val updates = mutableListOf<StreamUpdate>()
+    val startedAt = currentTime
+    val result =
+      clientWith(engine, waits).completeStream(messages, schema, "workout_plan", 100) {
+        updates.add(it)
+      }
+
+    assertTrue(result is AiResult.Failure, result.toString())
+    assertTrue(result.error is AiError.Network, result.toString())
+    assertFalse(result.error.retryable)
+    assertEquals(SSE_IDLE_TIMEOUT_MS, currentTime - startedAt)
+    assertEquals(listOf<StreamUpdate>(StreamUpdate.Delta("partial", 7)), updates)
+    assertEquals(1, engine.requestHistory.size)
+    assertTrue(waits.isEmpty())
   }
 
   @Test

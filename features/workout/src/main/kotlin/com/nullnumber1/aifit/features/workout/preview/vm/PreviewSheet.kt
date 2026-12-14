@@ -69,6 +69,9 @@ sealed interface PreviewSheetEvent {
 
   data class TimerEdit(val event: TimerEditEvent) : PreviewSheetEvent
 
+  /** Stops the in-flight rework from the feedback strip, keeping the typed feedback. */
+  data object CancelRework : PreviewSheetEvent
+
   data object Dismiss : PreviewSheetEvent
 }
 

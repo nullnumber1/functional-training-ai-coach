@@ -103,6 +103,7 @@ fun WorkoutPreviewScreen(
   onDictate: () -> Unit = {},
   workoutId: String = "",
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+  onCancelRework: (() -> Unit)? = null,
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     when (state) {
@@ -123,6 +124,7 @@ fun WorkoutPreviewScreen(
           onDictate,
           workoutId,
           timeSource,
+          onCancelRework,
         )
     }
   }
@@ -157,6 +159,7 @@ private fun ContentBody(
   onDictate: () -> Unit,
   workoutId: String,
   timeSource: TimeSource.WithComparableMarks,
+  onCancelRework: (() -> Unit)?,
 ) {
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val (titleBottomPadding, titleRowHeight) =
@@ -255,6 +258,7 @@ private fun ContentBody(
           onFeedbackChange = onFeedbackChange,
           onRework = onRework,
           onDismissConfirmError = onDismissConfirmError,
+          onCancel = onCancelRework,
           onDictate = onDictate,
           dictationButton = state.dictationButton,
           modelDownloadMb = state.modelDownloadMb,

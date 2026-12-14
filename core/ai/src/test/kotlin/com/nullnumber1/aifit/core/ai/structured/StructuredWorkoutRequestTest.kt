@@ -24,9 +24,12 @@ import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.WorkoutValidator
 import com.nullnumber1.aifit.core.model.workoutPlanSchema
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -36,6 +39,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -108,6 +113,18 @@ private val fencedPlan =
 private val jsonHeaders =
   headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
 private val sseHeaders = headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString())
+
+/** The mock must race the stream's virtual-time idle timer on the test scheduler. */
+private fun engineOn(
+  dispatcher: CoroutineDispatcher,
+  handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+): MockEngine =
+  MockEngine(
+    MockEngineConfig().apply {
+      this.dispatcher = dispatcher
+      addHandler(handler)
+    },
+  )
 
 private val twoBlockPlan =
   validPlan.copy(
@@ -819,9 +836,10 @@ class StructuredWorkoutRequestStreamTest {
   @Test
   fun `sse stream reports connecting receiving block progress and validating`() = runTest {
     val chunks = splitPlanByBlocks(twoBlockPlanJson)
-    val engine = MockEngine {
-      respond(ByteReadChannel(sseBody(chunks, firstUsage)), HttpStatusCode.OK, sseHeaders)
-    }
+    val engine =
+      engineOn(StandardTestDispatcher(testScheduler)) {
+        respond(ByteReadChannel(sseBody(chunks, firstUsage)), HttpStatusCode.OK, sseHeaders)
+      }
     val client = KtorChatClient(AiConfig(OPENAI_BASE_URL, "test-model", API_KEY), engine) {}
     val progress = mutableListOf<WorkoutStreamProgress>()
     try {
@@ -901,18 +919,19 @@ class StructuredWorkoutRequestStreamTest {
   fun `stream reset after cut attempt restarts block counter from zero`() = runTest {
     val chunks = splitPlanByBlocks(twoBlockPlanJson)
     var calls = 0
-    val engine = MockEngine {
-      calls++
-      if (calls == 1) {
-        respond(
-          ByteReadChannel(sseBody(chunks.take(2), finish = false)),
-          HttpStatusCode.OK,
-          sseHeaders,
-        )
-      } else {
-        respond(ByteReadChannel(sseBody(chunks, firstUsage)), HttpStatusCode.OK, sseHeaders)
+    val engine =
+      engineOn(StandardTestDispatcher(testScheduler)) {
+        calls++
+        if (calls == 1) {
+          respond(
+            ByteReadChannel(sseBody(chunks.take(2), finish = false)),
+            HttpStatusCode.OK,
+            sseHeaders,
+          )
+        } else {
+          respond(ByteReadChannel(sseBody(chunks, firstUsage)), HttpStatusCode.OK, sseHeaders)
+        }
       }
-    }
     val client = KtorChatClient(AiConfig(OPENAI_BASE_URL, "test-model", API_KEY), engine) {}
     val progress = mutableListOf<WorkoutStreamProgress>()
     try {
@@ -953,14 +972,19 @@ class StructuredWorkoutRequestStreamTest {
           .trimIndent()
       val chunks = splitPlanByBlocks(fencedTwoBlocks)
       var calls = 0
-      val engine = MockEngine {
-        calls++
-        if (calls == 1) {
-          respond("json_schema is not supported", HttpStatusCode.BadRequest, jsonHeaders)
-        } else {
-          respond(ByteReadChannel(sseBody(chunks, secondUsage)), HttpStatusCode.OK, sseHeaders)
+      val engine =
+        engineOn(StandardTestDispatcher(testScheduler)) {
+          calls++
+          if (calls == 1) {
+            respond("json_schema is not supported", HttpStatusCode.BadRequest, jsonHeaders)
+          } else {
+            respond(
+              ByteReadChannel(sseBody(chunks, secondUsage)),
+              HttpStatusCode.OK,
+              sseHeaders,
+            )
+          }
         }
-      }
       val client = KtorChatClient(AiConfig(FALLBACK_BASE_URL, FALLBACK_MODEL, API_KEY), engine) {}
       val progress = mutableListOf<WorkoutStreamProgress>()
       try {

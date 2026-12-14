@@ -56,6 +56,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -71,8 +72,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -183,15 +187,25 @@ internal fun sseStreamPayload(content: String, chunkSize: Int = 60): String = bu
   appendLine()
 }
 
-internal fun sseChatClient(content: String, chunkSize: Int = 60): KtorChatClient {
+internal fun sseChatClient(
+  content: String,
+  chunkSize: Int = 60,
+  dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): KtorChatClient {
   val sseHeaders = headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString())
-  val engine = MockEngine {
-    respond(
-      ByteReadChannel(sseStreamPayload(content, chunkSize)),
-      HttpStatusCode.OK,
-      sseHeaders,
+  val engine =
+    MockEngine(
+      MockEngineConfig().apply {
+        this.dispatcher = dispatcher
+        addHandler {
+          respond(
+            ByteReadChannel(sseStreamPayload(content, chunkSize)),
+            HttpStatusCode.OK,
+            sseHeaders,
+          )
+        }
+      },
     )
-  }
   return KtorChatClient(AiConfig(ai.baseUrl, ai.model, KEY), engine) {}
 }
 
@@ -691,7 +705,7 @@ class GenerateWorkoutTest {
   @Test
   fun `generate with onProgress delivers streaming progress events from sse client`() = runTest {
     val body = planJson()
-    val streamClient = sseChatClient(body)
+    val streamClient = sseChatClient(body, dispatcher = StandardTestDispatcher(testScheduler))
     val saved = mutableListOf<Saved>()
     val generator =
       GenerateWorkout(

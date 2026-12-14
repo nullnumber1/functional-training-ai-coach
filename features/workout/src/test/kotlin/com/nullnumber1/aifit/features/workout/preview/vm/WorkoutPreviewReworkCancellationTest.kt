@@ -65,4 +65,41 @@ class WorkoutPreviewReworkCancellationTest {
         cancelAndIgnoreRemainingEvents()
       }
     }
+
+  @Test
+  fun `cancelling a rework keeps the text and enables Rework again`() =
+    runTest(dispatcher) {
+      val gates = List(2) { CompletableDeferred<Unit>() }
+      var calls = 0
+      val reworker = WorkoutReworker { _, _ ->
+        val gate = gates[calls++]
+        gate.await()
+        ReworkOutcome.Reworked
+      }
+      val vm = PreviewVmFixtures.viewModel(appScope = appScope, reworker = reworker)
+      vm.state.test {
+        assertEquals(PreviewUiState.Loading, awaitItem())
+        awaitItem()
+        vm.onFeedbackChange("shorter warm-up")
+        awaitItem()
+        vm.rework()
+        runCurrent()
+        assertTrue((awaitItem() as PreviewUiState.Content).reworking)
+
+        vm.onSheetEvent(PreviewSheetEvent.CancelRework)
+        advanceUntilIdle()
+        val cancelled = expectMostRecentItem() as PreviewUiState.Content
+        assertFalse(cancelled.reworking)
+        assertEquals("shorter warm-up", cancelled.feedback)
+
+        // The same feedback can be sent again: the second attempt starts a fresh request.
+        vm.rework()
+        runCurrent()
+        assertTrue((awaitItem() as PreviewUiState.Content).reworking)
+        assertEquals(2, calls)
+        gates[1].complete(Unit)
+        advanceUntilIdle()
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
 }

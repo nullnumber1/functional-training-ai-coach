@@ -14,6 +14,7 @@
   <string name="preview_rework">Переделать</string>
   <string name="preview_reworking">Переделываем тренировку</string>
   <string name="preview_rework_late">Дольше обычного</string>
+  <string name="preview_rework_cancel">Отмена</string>
   <plurals name="preview_rework_elapsed">
     <item quantity="one">%1$d секунда</item>
     <item quantity="few">%1$d секунды</item>

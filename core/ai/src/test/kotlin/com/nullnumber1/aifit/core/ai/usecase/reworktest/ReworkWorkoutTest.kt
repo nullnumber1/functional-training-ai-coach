@@ -80,6 +80,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -747,7 +748,7 @@ class ReworkWorkoutTest {
   fun `rework with onProgress delivers streaming progress events from sse client`() = runTest {
     val reworked = samplePlan("Reworked streamed")
     val body = planJson(reworked)
-    val streamClient = sseChatClient(body)
+    val streamClient = sseChatClient(body, dispatcher = StandardTestDispatcher(testScheduler))
     val edits = mutableListOf<Pair<String, Edit>>()
     val reworker =
       ReworkWorkout(
