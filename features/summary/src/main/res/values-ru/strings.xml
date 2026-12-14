@@ -42,6 +42,11 @@
   <string name="summary_debrief_skipped">Пропущено</string>
   <string name="summary_debrief_kg">%1$s кг</string>
   <string name="summary_debrief_kg_label">кг</string>
+  <string name="summary_debrief_reps_label">Повторения</string>
+  <string name="summary_debrief_time_label">Время в секундах</string>
+  <string name="summary_debrief_rounds_label">Раунды</string>
+  <string name="summary_debrief_extra_reps_label">Дополнительные повторения</string>
+  <string name="summary_debrief_distance_label">Расстояние в метрах</string>
   <string name="summary_debrief_time">%1$d с</string>
   <string name="summary_debrief_distance">%1$s м</string>
   <string name="summary_debrief_capped">Лимит времени</string>

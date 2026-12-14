@@ -54,6 +54,13 @@ sealed interface ReviewTitle {
   data class Resource(@StringRes val res: Int) : ReviewTitle
 }
 
+/** The editor a review row opens: a set, a timed block score or a run. */
+enum class ReviewEditorKind {
+  Set,
+  Metcon,
+  Run,
+}
+
 /** One line of the compact plan-versus-actual table. [key] identifies a fact that can be edited. */
 data class ReviewRow(
   val key: String,
@@ -62,6 +69,9 @@ data class ReviewRow(
   val actual: ReviewValues?,
   /** A done set has an editable weight cell; a skipped set has none (F19 clarification). */
   val editableKg: Boolean = false,
+  val editor: ReviewEditorKind = ReviewEditorKind.Set,
+  /** Incremented by a full editor save so the inline weight cell refreshes from the new values. */
+  val revision: Int = 0,
 )
 
 /** Callbacks the summary screen needs once the debrief is active. */
@@ -71,11 +81,36 @@ data class DebriefCallbacks(
   val onSend: () -> Unit,
   val onEnough: () -> Unit,
   val onKgChanged: (String, Double?) -> Unit,
+  val onRowEdited: (String, ReviewValues) -> Unit,
   val onRetry: () -> Unit,
   val onSaveWithoutDetails: () -> Unit,
   val onSave: () -> Unit,
   val onDictate: () -> Unit,
 )
+
+private const val SET_KEY_PARTS = 4
+private const val BLOCK_KEY_PARTS = 2
+
+/** Parses a set row key into the plan indices of a set fact. */
+internal fun setRowIndices(key: String): Triple<Int, Int, Int>? {
+  val parts = key.split(':')
+  if (parts.size != SET_KEY_PARTS || parts[0] != "s") return null
+  val (_, block, item, set) = parts
+  val blockIndex = block.toIntOrNull()
+  val itemIndex = item.toIntOrNull()
+  val setIndex = set.toIntOrNull()
+  return if (blockIndex != null && itemIndex != null && setIndex != null) {
+    Triple(blockIndex, itemIndex, setIndex)
+  } else {
+    null
+  }
+}
+
+/** Parses a block row key into the plan index of a block result. */
+internal fun blockRowIndex(key: String): Int? {
+  val parts = key.split(':')
+  return if (parts.size == BLOCK_KEY_PARTS && parts[0] == "b") parts[1].toIntOrNull() else null
+}
 
 /**
  * Builds the review table from the plan and the extracted facts (F19). [names] holds resolved,
@@ -141,6 +176,7 @@ private fun setRow(
         )
       },
     editableKg = fact?.done == true,
+    editor = if (item.distanceM != null) ReviewEditorKind.Run else ReviewEditorKind.Set,
   )
 }
 
@@ -163,6 +199,7 @@ private fun scoreRow(blockIndex: Int, block: Block, facts: DebriefFacts): Review
           cappedOut = it.cappedOut,
         )
       },
+    editor = ReviewEditorKind.Metcon,
   )
 }
 

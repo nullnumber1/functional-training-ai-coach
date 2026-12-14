@@ -118,6 +118,23 @@ class SummaryScreenScreenshotTest {
 
   @Test fun debriefReview() = captureDebrief(review(), "summary_debrief_review")
 
+  @Test fun debriefReviewEdited() = captureDebrief(editedReview(), "summary_debrief_review_edited")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewEditedRu() =
+    captureDebrief(editedReview(), "summary_debrief_review_edited_ru", ru = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefReviewEditedLargeFont() =
+    captureDebrief(editedReview(), "summary_debrief_review_edited_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefReviewEditedRuLargeFont() =
+    captureDebrief(editedReview(), "summary_debrief_review_edited_ru_font_2", ru = true)
+
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun debriefReviewRu() = captureDebrief(review(), "summary_debrief_review_ru", ru = true)
@@ -216,6 +233,26 @@ class SummaryScreenScreenshotTest {
       ),
     )
 
+  /** The row after an edit: entered values are shown and nothing is marked "Not recorded". */
+  private fun editedReview() =
+    DebriefUiState.Review(
+      listOf(
+        ReviewRow(
+          key = "s:0:0:0",
+          title = ReviewTitle.Text("Back squat"),
+          plan = ReviewValues(kg = 60.0, reps = 8),
+          actual = ReviewValues(kg = 62.5, reps = 6, done = true),
+          editableKg = true,
+        ),
+        ReviewRow(
+          key = "s:0:0:1",
+          title = ReviewTitle.Text("Back squat"),
+          plan = ReviewValues(kg = 60.0, reps = 8),
+          actual = ReviewValues(done = false),
+        ),
+      ),
+    )
+
   private fun error() = DebriefUiState.Failed(AiFailureKind.Offline)
 
   private fun captureDebrief(
@@ -224,7 +261,7 @@ class SummaryScreenScreenshotTest {
     ru: Boolean = false,
     mode: ThemeMode = ThemeMode.Light,
   ) {
-    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
         Surface {

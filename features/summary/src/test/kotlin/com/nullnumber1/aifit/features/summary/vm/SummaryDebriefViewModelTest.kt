@@ -34,6 +34,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.ReviewTitle
+import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import java.io.IOException
 import java.time.ZoneId
@@ -309,6 +310,62 @@ class SummaryDebriefViewModelTest {
     }
 
   @Test
+  fun `a kg tap after a row edit wins on save`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory {
+        DebriefExtraction.Extracted(DebriefFacts(), null, emptyList())
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      var review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(null, review.rows.single().actual)
+
+      // A row edit creates the fact; a later inline kg tap must survive it.
+      viewModel.onEvent(
+        Event.ReviewRowEdited("s:0:0:0", ReviewValues(reps = 6, done = true)),
+      )
+      review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(true, review.rows.single().editableKg)
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", 62.5))
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      val saved = workouts.facts.single().setLogs.single()
+      assertEquals(62.5, saved.kg)
+      assertEquals(6, saved.reps)
+    }
+
+  @Test
+  fun `an editor save after a kg tap wins on save`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertTrue(review.rows.single().editableKg)
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", 62.5))
+      viewModel.onEvent(
+        Event.ReviewRowEdited("s:0:0:0", ReviewValues(kg = 70.0, reps = 6, done = true)),
+      )
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      val saved = workouts.facts.single().setLogs.single()
+      assertEquals(70.0, saved.kg)
+      assertEquals(6, saved.reps)
+    }
+
+  @Test
   fun `clearing an extracted weight in review saves it as cleared`() =
     runTest(dispatcher) {
       val log = mutableListOf<String>()
@@ -402,6 +459,104 @@ class SummaryDebriefViewModelTest {
         assertEquals(SummaryNavigation.Done, awaitItem())
         cancelAndIgnoreRemainingEvents()
       }
+    }
+
+  @Test
+  fun `save without details keeps the follow-up question and answer`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      var calls = 0
+      val factory = ScriptedFactory {
+        calls++
+        if (calls == 1) {
+          DebriefExtraction.Extracted(
+            DebriefFacts(),
+            "How much weight?",
+            listOf(MissingField(0, 0, 0, "kg")),
+          )
+        } else {
+          DebriefExtraction.Failed(AiFailureKind.Offline)
+        }
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.DebriefAnswerChanged("62.5 kg"))
+      viewModel.onEvent(Event.SendAnswer)
+      advanceUntilIdle()
+      assertTrue(ready(viewModel).summary.debrief is DebriefUiState.Failed)
+
+      viewModel.onEvent(Event.SaveWithoutDetails)
+      advanceUntilIdle()
+
+      assertEquals(
+        """
+        One set done at 60 kg.
+
+        How much weight?
+
+        62.5 kg
+        """
+          .trimIndent(),
+        workouts.pending.single().first.howItWent,
+      )
+    }
+
+  @Test
+  fun `block and run edits are written on save`() =
+    runTest(dispatcher) {
+      val timer = TimerSpec(null, null, null, null, null, null)
+      val mixed =
+        record.copy(
+          plan =
+            WorkoutPlan(
+              "Mixed session",
+              "Synthetic rationale.",
+              30,
+              listOf(
+                Block(BlockKind.Metcon, BlockFormat.ForTime, timer, emptyList(), null),
+                Block(
+                  BlockKind.Metcon,
+                  BlockFormat.Sets,
+                  timer,
+                  listOf(
+                    Item("outdoor_run", null, 1, null, null, 400, null, null, null, null),
+                  ),
+                  null,
+                ),
+              ),
+            ),
+        )
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(mixed, log)
+      val factory = ScriptedFactory {
+        DebriefExtraction.Extracted(DebriefFacts(), null, emptyList())
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      assertEquals(2, (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.size)
+      viewModel.onEvent(
+        Event.ReviewRowEdited("b:0", ReviewValues(rounds = 5, extraReps = 7, done = true)),
+      )
+      viewModel.onEvent(
+        Event.ReviewRowEdited(
+          "s:1:0:0",
+          ReviewValues(distanceM = 402.0, timeSec = 95, done = true),
+        ),
+      )
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      val facts = workouts.facts.single()
+      assertEquals(MetconResult(0, 5, 7, null, false), facts.metconResults.single())
+      assertEquals(402.0, facts.setLogs.single().distanceM)
+      assertEquals(95, facts.setLogs.single().timeSec)
     }
 
   @Test

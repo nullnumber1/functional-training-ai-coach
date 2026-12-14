@@ -40,6 +40,11 @@
   <string name="summary_debrief_skipped">Skipped</string>
   <string name="summary_debrief_kg">%1$s kg</string>
   <string name="summary_debrief_kg_label">kg</string>
+  <string name="summary_debrief_reps_label">Reps</string>
+  <string name="summary_debrief_time_label">Time in seconds</string>
+  <string name="summary_debrief_rounds_label">Rounds</string>
+  <string name="summary_debrief_extra_reps_label">Extra reps</string>
+  <string name="summary_debrief_distance_label">Distance in meters</string>
   <string name="summary_debrief_time">%1$d s</string>
   <string name="summary_debrief_distance">%1$s m</string>
   <string name="summary_debrief_capped">Time cap</string>

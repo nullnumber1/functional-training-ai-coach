@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertCountEquals
@@ -55,6 +56,7 @@ class SummaryScreenTest {
   private val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
   private val previousScale = animatorDurationScale(resolver)
   private val testState = mutableStateOf(sampleState())
+  private val testDebrief = mutableStateOf<DebriefUiState?>(null)
 
   @After
   fun restoreSystemScale() {
@@ -444,7 +446,8 @@ class SummaryScreenTest {
         actual = ReviewValues(reps = 6, done = true),
         editableKg = true,
       )
-    val phase = DebriefUiState.Review(listOf(row))
+    val skipped = row.copy(key = "s:0:0:1", actual = ReviewValues(done = false), editableKg = false)
+    val phase = DebriefUiState.Review(listOf(row, skipped))
     val edited = mutableListOf<Pair<String, Double?>>()
     render(
       state = sampleState(debrief = phase),
@@ -456,6 +459,7 @@ class SummaryScreenTest {
           onSend = {},
           onEnough = {},
           onKgChanged = { key, kg -> edited += key to kg },
+          onRowEdited = { _, _ -> },
           onRetry = {},
           onSaveWithoutDetails = {},
           onSave = {},
@@ -464,9 +468,37 @@ class SummaryScreenTest {
     )
 
     compose.onNodeWithTag("summary-review-kg-s:0:0:0").assertExists().performTextReplacement("62.5")
+    // A skipped set has no weight cell and is not reported as missing one (F19 clarification 2).
+    compose.onNodeWithTag("summary-review-kg-s:0:0:1").assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.summary_debrief_skipped)).assertExists()
 
     assertEquals(listOf("s:0:0:0" to 62.5), edited)
   }
+
+  @Test
+  fun `an editor weight change refreshes the inline weight cell`() {
+    val tag = "summary-review-kg-s:0:0:0"
+    val row =
+      ReviewRow(
+        key = "s:0:0:0",
+        title = ReviewTitle.Text("Back squat"),
+        plan = ReviewValues(),
+        actual = ReviewValues(kg = 60.0, done = true),
+        editableKg = true,
+      )
+    render(debrief = DebriefUiState.Review(listOf(row)))
+    compose.onNodeWithTag(tag).performTextReplacement("62.5")
+    assertEquals("62.5", inlineKg(tag))
+
+    val edited = row.copy(actual = row.actual?.copy(kg = 70.0), revision = 1)
+    compose.runOnIdle { testDebrief.value = DebriefUiState.Review(listOf(edited)) }
+    compose.waitForIdle()
+
+    assertEquals("70", inlineKg(tag))
+  }
+
+  private fun inlineKg(tag: String): String =
+    compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
   private fun render(
     state: SummaryUiState = sampleState(),
@@ -474,9 +506,10 @@ class SummaryScreenTest {
     onDictate: () -> Unit = {},
     debrief: DebriefUiState? = null,
     debriefCallbacks: DebriefCallbacks =
-      DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}),
+      DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}),
   ) {
     testState.value = state
+    testDebrief.value = debrief
     compose.setContent {
       AppTheme {
         Surface {
@@ -487,7 +520,7 @@ class SummaryScreenTest {
             onHowItWent = {},
             onDictate = onDictate,
             onSave = {},
-            debrief = debrief,
+            debrief = testDebrief.value,
             debriefCallbacks = debriefCallbacks,
           )
         }
