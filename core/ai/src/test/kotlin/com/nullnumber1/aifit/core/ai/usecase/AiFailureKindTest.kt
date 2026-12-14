@@ -40,6 +40,14 @@ class AiFailureKindTest {
   }
 
   @Test
+  fun `a timeout without a validated connection is reported as offline`() {
+    assertEquals(AiFailureKind.Offline, AiFailureKind.Timeout.withConnectivity(false))
+    assertEquals(AiFailureKind.Timeout, AiFailureKind.Timeout.withConnectivity(true))
+    assertEquals(AiFailureKind.Offline, AiError.Timeout.failureKind().withConnectivity(false))
+    assertEquals(AiFailureKind.Server, AiFailureKind.Server.withConnectivity(false))
+  }
+
+  @Test
   fun `a structured client error keeps the kind of its client error`() {
     errorCases.forEach { (error, expected) ->
       assertEquals(expected, StructuredFailureReason.ClientError(error).failureKind(), "$error")

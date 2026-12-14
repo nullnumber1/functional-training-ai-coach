@@ -306,9 +306,9 @@ class KtorChatClient(
   private fun invalid(reason: String): AiResult<Nothing> =
     AiResult.Failure(invalidResponse(reason, this))
 
-  /** Timeouts are not retried: the answer was already awaited for 180 s. */
+  /** Timeouts and idle stalls are not retried: the answer was already awaited too long. */
   private fun AiError.isRetryable(): Boolean =
-    this is AiError.Network ||
+    (this is AiError.Network && retryable) ||
       this is AiError.RateLimited ||
       (this is AiError.Http && status in SERVER_ERROR_STATUSES)
 

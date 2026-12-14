@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -58,6 +61,7 @@ fun FeedbackBar(
   onRework: () -> Unit,
   onDismissConfirmError: () -> Unit,
   modifier: Modifier = Modifier,
+  onCancel: (() -> Unit)? = null,
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState = DictationButtonState.Idle,
   modelDownloadMb: Pair<Int, Int>? = null,
@@ -157,6 +161,17 @@ fun FeedbackBar(
     ) {
       if (reworking) {
         ReworkProgress(elapsedSeconds = elapsedSeconds.longValue)
+        if (onCancel != null) {
+          TextButton(
+            onClick = onCancel,
+            modifier =
+              Modifier.heightIn(min = AppTheme.sizes.touchTarget).semantics {
+                testTag = FeedbackBarTags.CANCEL
+              },
+          ) {
+            Text(stringResource(R.string.preview_rework_cancel))
+          }
+        }
       } else {
         Button(
           onClick = onRework,
@@ -238,22 +253,27 @@ internal const val REWORK_LATE_AFTER_SECONDS: Long = 10L
 
 private const val REWORK_TICK_MS = 1_000L
 
-@Composable
-private fun ReworkErrorKind.message(): String =
-  stringResource(
-    when (this) {
-      ReworkErrorKind.NotConfigured -> R.string.preview_error_not_configured
-      ReworkErrorKind.Offline -> R.string.preview_error_offline
-      ReworkErrorKind.Timeout -> R.string.preview_error_timeout
-      ReworkErrorKind.Unauthorized -> R.string.preview_error_unauthorized
-      ReworkErrorKind.RateLimited -> R.string.preview_error_rate_limited
-      ReworkErrorKind.Rejected -> R.string.preview_error_rejected
-      ReworkErrorKind.Server -> R.string.preview_error_server
-      ReworkErrorKind.InvalidAnswer -> R.string.preview_error_invalid_answer
-      ReworkErrorKind.CatalogUnavailable -> R.string.preview_error_catalog_unavailable
-      ReworkErrorKind.NothingToRework -> R.string.preview_error_nothing_to_rework
-    },
-  )
+/** The cancel control is easy to confuse with the sheet and confirmation dismiss actions. */
+internal object FeedbackBarTags {
+  const val CANCEL = "rework-cancel"
+}
+
+/** Actionable text under the feedback field; offline uses the no-connection copy (F4, F6). */
+internal fun ReworkErrorKind.bodyRes(): Int =
+  when (this) {
+    ReworkErrorKind.NotConfigured -> R.string.preview_error_not_configured
+    ReworkErrorKind.Offline -> R.string.preview_error_offline
+    ReworkErrorKind.Timeout -> R.string.preview_error_timeout
+    ReworkErrorKind.Unauthorized -> R.string.preview_error_unauthorized
+    ReworkErrorKind.RateLimited -> R.string.preview_error_rate_limited
+    ReworkErrorKind.Rejected -> R.string.preview_error_rejected
+    ReworkErrorKind.Server -> R.string.preview_error_server
+    ReworkErrorKind.InvalidAnswer -> R.string.preview_error_invalid_answer
+    ReworkErrorKind.CatalogUnavailable -> R.string.preview_error_catalog_unavailable
+    ReworkErrorKind.NothingToRework -> R.string.preview_error_nothing_to_rework
+  }
+
+@Composable private fun ReworkErrorKind.message(): String = stringResource(bodyRes())
 
 @Preview
 @Composable

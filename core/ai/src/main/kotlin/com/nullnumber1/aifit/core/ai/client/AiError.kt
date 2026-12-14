@@ -5,7 +5,11 @@ package com.nullnumber1.aifit.core.ai.client
  * so any error can be shown or reported without leaking credentials.
  */
 sealed interface AiError {
-  data class Network(val detail: String) : AiError
+  /**
+   * [retryable] is false for a stream that stalled after the response started: retrying a provider
+   * that sends no bytes only makes the caller wait longer.
+   */
+  data class Network(val detail: String, val retryable: Boolean = true) : AiError
 
   data object Timeout : AiError
 

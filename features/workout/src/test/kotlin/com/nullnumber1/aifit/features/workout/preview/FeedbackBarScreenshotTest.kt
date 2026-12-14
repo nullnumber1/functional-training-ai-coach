@@ -65,6 +65,10 @@ class FeedbackBarScreenshotTest {
     captureBar(ThemeMode.Light, "feedback_bar_reworking_early_light", 5, late = false)
 
   @Test
+  fun reworkingWithCancelLight() =
+    captureBar(ThemeMode.Light, "feedback_bar_reworking_cancel_light", 5, onCancel = {})
+
+  @Test
   fun reworkingLateLight() =
     captureBar(ThemeMode.Light, "feedback_bar_reworking_late_light", 12, late = true)
 
@@ -126,6 +130,7 @@ class FeedbackBarScreenshotTest {
     seconds: Int,
     late: Boolean = false,
     feedback: String = "Make the metcon harder",
+    onCancel: (() -> Unit)? = null,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
@@ -138,6 +143,7 @@ class FeedbackBarScreenshotTest {
             onFeedbackChange = {},
             onRework = {},
             onDismissConfirmError = {},
+            onCancel = onCancel,
             dictationButton = DictationButtonState.Busy,
             timeSource = timeSource,
           )

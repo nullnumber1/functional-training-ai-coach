@@ -117,6 +117,7 @@ fun WorkoutPreviewRoute(
       onFeedbackChange = viewModel::onFeedbackChange,
       onRework = viewModel::rework,
       onDismissConfirmError = viewModel::dismissConfirmError,
+      onCancelRework = { viewModel.onSheetEvent(PreviewSheetEvent.CancelRework) },
       workoutId = workoutId,
       onDictate = {
         if (
