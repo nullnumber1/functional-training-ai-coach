@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import com.nullnumber1.aifit.features.workout.run.ui.RUN_PLAN_SET_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,15 +55,15 @@ class WorkoutRunRouteScreenshotTest {
     render(mode, setLogs)
     // The reference keeps its original scroll position; only the guard scrolls the log into view.
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
-    assertLoggedRowsDisplayed()
+    assertPlanDisplayed()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
   }
 
-  /** No reference is recorded: the Russian guard checks the unchanged table at both font scales. */
+  /** No reference is recorded: the Russian guard checks the plan list at both font scales. */
   private fun guardOnly(mode: ThemeMode, setLogs: List<SetLog>) {
     render(mode, setLogs)
-    assertLoggedRowsDisplayed()
+    assertPlanDisplayed()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
   }
@@ -95,12 +96,12 @@ class WorkoutRunRouteScreenshotTest {
   }
 
   /**
-   * The guard skips nodes outside the viewport; the log sits at the bottom of a vertical scroll.
+   * The guard skips nodes outside the viewport; the plan list sits at the bottom of a vertical
+   * scroll. Scrolling to the planned set keeps it clear of the bottom bar.
    */
-  private fun assertLoggedRowsDisplayed() {
-    val rows = compose.onAllNodesWithTag("set_log_cell_0", useUnmergedTree = true)
-    rows[1].performScrollTo()
-    rows[0].assertIsDisplayed()
-    rows[1].assertIsDisplayed()
+  private fun assertPlanDisplayed() {
+    val set = compose.onAllNodesWithTag("$RUN_PLAN_SET_TAG:0:0", useUnmergedTree = true)
+    set[0].performScrollTo()
+    set[0].assertIsDisplayed()
   }
 }
