@@ -308,7 +308,10 @@ class WorkoutRunViewModelTest {
   @Test
   fun `round taps count on amrap and are ignored on sets`() =
     runTest(dispatcher) {
-      val amrap = viewModelAt(AMRAP)
+      val timer = FakeTimer()
+      val amrap = viewModelAt(AMRAP, timer = timer)
+      timer.emit(RunVmFixtures.status(AMRAP, TimerPhase.Work, remaining = 60.seconds))
+      advanceUntilIdle()
       repeat(3) {
         amrap.roundTap()
         advanceUntilIdle()
@@ -323,11 +326,31 @@ class WorkoutRunViewModelTest {
     }
 
   @Test
+  fun `a round tap on a ready amrap leaves the count at zero`() =
+    runTest(dispatcher) {
+      val amrap = viewModelAt(AMRAP)
+      assertEquals(RunPhase.Ready, content(amrap).run.timer?.phase)
+
+      amrap.roundTap()
+      advanceUntilIdle()
+      assertEquals(0, content(amrap).run.roundsCounted)
+
+      val timer = FakeTimer(RunVmFixtures.status(AMRAP, TimerPhase.Work, remaining = 60.seconds))
+      val running = viewModelAt(AMRAP, timer = timer)
+      running.roundTap()
+      advanceUntilIdle()
+      assertEquals(1, content(running).run.roundsCounted)
+    }
+
+  @Test
   fun `the round counter survives a recreated view model`() =
     runTest(dispatcher) {
       val saved = SavedStateHandle()
       val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1)))
-      val first = viewModel(workouts, saved = saved)
+      val timer = FakeTimer()
+      val first = viewModel(workouts, timer = timer, saved = saved)
+      advanceUntilIdle()
+      timer.emit(RunVmFixtures.status(AMRAP, TimerPhase.Work, remaining = 60.seconds))
       advanceUntilIdle()
       repeat(2) {
         first.roundTap()
@@ -440,9 +463,12 @@ class WorkoutRunViewModelTest {
     runTest(dispatcher) {
       val gate = CompletableDeferred<Unit>()
       val base = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)))
-      val vm = viewModel(GatedCompletionWorkouts(base, gate))
+      val timer = FakeTimer()
+      val vm = viewModel(GatedCompletionWorkouts(base, gate), timer = timer)
       val frames = mutableListOf<RunScreenState>()
       val collector = launch { vm.state.collect { frames += it } }
+      advanceUntilIdle()
+      timer.emit(RunVmFixtures.status(AMRAP, TimerPhase.Work, remaining = 60.seconds))
       advanceUntilIdle()
       repeat(3) {
         vm.roundTap()

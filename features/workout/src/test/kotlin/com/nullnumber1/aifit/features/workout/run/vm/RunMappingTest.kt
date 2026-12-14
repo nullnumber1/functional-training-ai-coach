@@ -19,6 +19,7 @@ import com.nullnumber1.aifit.features.workout.run.ui.TimerUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -262,6 +263,55 @@ class RunMappingTest {
     assertEquals(50, minutes(1))
     assertEquals(35, minutes(2))
     assertEquals(15, minutes(3))
+  }
+
+  @Test
+  fun `four block plan after the warmup leaves between 53 and 56 minutes`() {
+    // Raw estimates: warmup flow 237 s (a 12 kcal row, three rep items and one timed item, five
+    // transitions), strength sets 1188 s (4 items × 3 sets of 8 reps with 60 s rest), AMRAP 900 s
+    // and cooldown flow 375 s (5 timed items). Scaling those 2700 s to the declared 60 minutes
+    // leaves 55 minutes once the warmup is done, instead of the old 58.
+    val warmup =
+      Block(
+        BlockKind.Warmup,
+        BlockFormat.Flow,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(
+          Item("row_calories", null, null, null, null, null, 12, null, null, null),
+          Item("cat_cow", null, null, 10, null, null, null, null, null, null),
+          Item("hip_hinge_warmup", null, null, 8, null, null, null, null, null, null),
+          Item("band_pull_apart", null, null, 8, null, null, null, null, null, null),
+          Item("scapular_row", null, null, null, 24, null, null, null, null, null),
+        ),
+        null,
+      )
+    val strength =
+      Block(
+        BlockKind.Strength,
+        BlockFormat.Sets,
+        TimerSpec(null, null, null, null, null, null),
+        List(4) { Item("goblet_squat", null, 3, 8, null, null, null, null, 60, null) },
+        null,
+      )
+    val cooldown =
+      Block(
+        BlockKind.Mobility,
+        BlockFormat.Flow,
+        TimerSpec(null, null, null, null, null, null),
+        List(5) { Item("stretch", null, null, null, 60, null, null, null, null, null) },
+        null,
+      )
+    val plan =
+      WorkoutPlan(
+        "Hinge and Press: Posterior Chain Focus",
+        "Synthetic rationale.",
+        60,
+        listOf(warmup, strength, timedBlock(900), cooldown),
+      )
+
+    val left = RunMapping.remainingMinutes(plan.blocks, 1, null, plan.estimatedMinutes)
+    assertNotNull(left)
+    assertTrue(left in 53..56, "$left")
   }
 
   @Test

@@ -19,6 +19,10 @@ import org.robolectric.annotation.Config
 class RunToolbarScreenshotTest {
   @get:Rule val compose = createComposeRule()
 
+  @Test fun amrapReadyLight() = captureAmrapReady("run_toolbar_amrap_ready_light", ThemeMode.Light)
+
+  @Test fun amrapReadyDark() = captureAmrapReady("run_toolbar_amrap_ready_dark", ThemeMode.Dark)
+
   @Test fun finalForTimeLight() = capture("run_toolbar_final_for_time_light")
 
   @Test
@@ -32,6 +36,26 @@ class RunToolbarScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun finalForTimeRuLargeFontLight() = capture("run_toolbar_final_for_time_ru_large_font_light")
+
+  /** The round action keeps its slot in Ready, so the bar cannot shift under a double tap. */
+  private fun captureAmrapReady(name: String, mode: ThemeMode) {
+    val amrap = sampleAmrapState()
+    val state =
+      amrap.copy(
+        timer = amrap.timer!!.copy(phase = RunPhase.Ready),
+        roundsCounted = 0,
+        canFinishEarly = false,
+      )
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        PhaseBackground(RunPhase.Ready) {
+          RunToolbar(state, onStartPause = {}, onNextBlock = {}, onRoundTap = {}, onFinish = {})
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
 
   private fun capture(name: String) {
     val metcon = sampleAmrapState()

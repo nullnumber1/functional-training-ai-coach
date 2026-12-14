@@ -28,7 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +51,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import kotlinx.coroutines.delay
+
+/**
+ * A block change reshuffles the bar under the finger; taps in this window belong to the old bar.
+ */
+internal const val BLOCK_CHANGE_TAP_DELAY_MS = 500L
 
 /** Test hook: locates the play control so a test can assert its absence on untimed blocks. */
 internal const val RUN_START_PAUSE_TAG = "run_start_pause"
@@ -77,6 +85,10 @@ internal data class RunAction(
   val keepPriority: Int,
   /** The last block's finish action must stay on the bar even when its label has to wrap. */
   val allowWrap: Boolean = false,
+  /**
+   * An unavailable action keeps its slot, so starting a clock never moves a button under a finger.
+   */
+  val enabled: Boolean = true,
 )
 
 /**
@@ -102,7 +114,22 @@ fun RunToolbar(
 ) {
   val (labelRes, running) = startControl(state.timer)
   val startLabel = stringResource(labelRes)
-  val actions = runActions(state, onRoundTap, onFinish, onNextBlock)
+  // Only a real block change starts the window: the first composition and same-block state updates
+  // leave every control immediately tappable.
+  var previousBlock by remember { mutableIntStateOf(state.blockIndex) }
+  var tapsBlocked by remember { mutableStateOf(false) }
+  LaunchedEffect(state.blockIndex) {
+    if (state.blockIndex == previousBlock) return@LaunchedEffect
+    previousBlock = state.blockIndex
+    tapsBlocked = true
+    delay(BLOCK_CHANGE_TAP_DELAY_MS)
+    tapsBlocked = false
+  }
+  val guardedStartPause: () -> Unit = { if (!tapsBlocked) onStartPause() }
+  val guardedRoundTap: () -> Unit = { if (!tapsBlocked) onRoundTap() }
+  val guardedFinish: () -> Unit = { if (!tapsBlocked) onFinish() }
+  val guardedNextBlock: () -> Unit = { if (!tapsBlocked) onNextBlock() }
+  val actions = runActions(state, guardedRoundTap, guardedFinish, guardedNextBlock)
   val density = LocalDensity.current
   var menuExpanded by remember { mutableStateOf(false) }
   BoxWithConstraints(
@@ -129,7 +156,7 @@ fun RunToolbar(
         timerAvailable = state.timerAvailable,
         startLabel = startLabel,
         running = running,
-        onStartPause = onStartPause,
+        onStartPause = guardedStartPause,
         visibleActions = split.visible,
         hiddenActions = split.hidden,
         menuExpanded = menuExpanded,
@@ -148,7 +175,14 @@ private fun runActions(
   onNextBlock: () -> Unit,
 ): List<RunAction> = buildList {
   if (state.canCountRounds) {
-    add(RunAction(stringResource(R.string.run_add_round), onRoundTap, PRIORITY_ADD_ROUND))
+    add(
+      RunAction(
+        stringResource(R.string.run_add_round),
+        onRoundTap,
+        PRIORITY_ADD_ROUND,
+        enabled = roundCountingAvailable(state),
+      ),
+    )
   }
   // On the last block "Finish workout" already calls onFinish, so an early-finish action
   // would be a second button with the same destination.
@@ -165,6 +199,16 @@ private fun runActions(
       allowWrap = state.isLastBlock,
     ),
   )
+}
+
+/**
+ * Rounds may be counted only once the block clock has started and until it finishes. The action
+ * stays in its slot in Ready and Finished so a layout change cannot move another button under the
+ * finger; it just cannot be tapped.
+ */
+private fun roundCountingAvailable(state: RunUiState): Boolean {
+  val timer = state.timer ?: return false
+  return timer.phase != RunPhase.Ready && timer.phase != RunPhase.Finished
 }
 
 /** Space left for secondary actions after the toolbar content padding. */
@@ -289,6 +333,7 @@ private fun RunToolbarControls(
                 onMenuChange(false)
                 action.onClick()
               },
+              enabled = action.enabled,
               modifier = Modifier.testTag(RUN_TOOLBAR_OVERFLOW_ITEM_TAG),
             )
           }
@@ -330,6 +375,7 @@ private fun PauseIcon() {
 private fun ToolbarAction(action: RunAction, modifier: Modifier = Modifier) {
   FilledTonalButton(
     onClick = action.onClick,
+    enabled = action.enabled,
     contentPadding = PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
     modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(RUN_TOOLBAR_ACTION_TAG),
   ) {
