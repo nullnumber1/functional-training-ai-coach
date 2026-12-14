@@ -36,12 +36,16 @@
   <string name="summary_debrief_plan">Plan</string>
   <string name="summary_debrief_actual">Actual</string>
   <string name="summary_debrief_not_recorded">Not recorded</string>
+  <string name="summary_debrief_edit_row">Edit result</string>
   <string name="summary_debrief_exercise_unknown">Exercise</string>
   <string name="summary_debrief_skipped">Skipped</string>
   <string name="summary_debrief_kg">%1$s kg</string>
   <string name="summary_debrief_kg_label">kg</string>
   <string name="summary_debrief_reps_label">Reps</string>
-  <string name="summary_debrief_time_label">Time in seconds</string>
+  <string name="summary_debrief_time_label">Time (minutes and seconds)</string>
+  <string name="summary_debrief_time_error">Enter minutes and seconds</string>
+  <string name="summary_debrief_decimal_error">Enter a number of 0 or more</string>
+  <string name="summary_debrief_whole_number_error">Enter a whole number of 0 or more</string>
   <string name="summary_debrief_rounds_label">Rounds</string>
   <string name="summary_debrief_extra_reps_label">Extra reps</string>
   <string name="summary_debrief_distance_label">Distance in meters</string>

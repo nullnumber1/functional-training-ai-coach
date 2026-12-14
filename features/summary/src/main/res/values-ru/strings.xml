@@ -38,12 +38,16 @@
   <string name="summary_debrief_plan">План</string>
   <string name="summary_debrief_actual">Факт</string>
   <string name="summary_debrief_not_recorded">Не записано</string>
+  <string name="summary_debrief_edit_row">Изменить результат</string>
   <string name="summary_debrief_exercise_unknown">Упражнение</string>
   <string name="summary_debrief_skipped">Пропущено</string>
   <string name="summary_debrief_kg">%1$s кг</string>
   <string name="summary_debrief_kg_label">кг</string>
   <string name="summary_debrief_reps_label">Повторения</string>
-  <string name="summary_debrief_time_label">Время в секундах</string>
+  <string name="summary_debrief_time_label">Время (минуты и секунды)</string>
+  <string name="summary_debrief_time_error">Укажите минуты и секунды</string>
+  <string name="summary_debrief_decimal_error">Укажите число не меньше 0</string>
+  <string name="summary_debrief_whole_number_error">Укажите целое число не меньше 0</string>
   <string name="summary_debrief_rounds_label">Раунды</string>
   <string name="summary_debrief_extra_reps_label">Дополнительные повторения</string>
   <string name="summary_debrief_distance_label">Расстояние в метрах</string>

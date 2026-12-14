@@ -42,6 +42,33 @@ fun formatRunClock(totalSeconds: Int): String {
 }
 
 /**
+ * Parses a clock written as `m:ss` (or `h:mm:ss` from one hour on) into whole seconds; the inverse
+ * of [formatRunClock]. Empty text, a plain number, a missing separator and any out-of-range part
+ * are not clocks, so they read as null. The run log and the debrief editor share this rule.
+ */
+fun parseRunClock(text: String): Int? {
+  val trimmed = text.trim()
+  val long = LONG_CLOCK_PATTERN.matchEntire(trimmed)
+  val clock = CLOCK_PATTERN.matchEntire(trimmed)
+  return when {
+    long != null -> {
+      val (hours, minutes, seconds) = long.destructured
+      hours.toInt() * SECONDS_PER_HOUR + minutes.toInt() * SECONDS_PER_MINUTE + seconds.toInt()
+    }
+    clock != null ->
+      clock.groupValues[1].toIntOrNull()?.let { minutes ->
+        clock.groupValues[2].toIntOrNull()?.let { seconds ->
+          minutes * SECONDS_PER_MINUTE + seconds
+        }
+      }
+    else -> null
+  }
+}
+
+private val CLOCK_PATTERN = Regex("(\\d{1,3}):([0-5]?\\d)")
+private val LONG_CLOCK_PATTERN = Regex("""(\d{1,2}):([0-5]\d):([0-5]\d)""")
+
+/**
  * Layer-1 caption of a run session, for example `Run 5.2 km, 27:40` (requirements 5.3). AI-facing
  * text stays in English and locale-independent; user-facing captions use resources in UI modules.
  */

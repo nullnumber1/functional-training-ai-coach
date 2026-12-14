@@ -2,12 +2,10 @@ package com.nullnumber1.aifit.features.workout.log
 
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.formatRunClock
+import com.nullnumber1.aifit.core.model.history.parseRunClock
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import java.util.Locale
 import kotlin.math.floor
-
-private const val SECONDS_PER_MINUTE = 60
-private const val SECONDS_PER_HOUR = 3_600
 
 /** Unit of the manual distance field; the fact is always stored in meters. */
 enum class RunDistanceUnit {
@@ -98,29 +96,13 @@ data class RunLogState(
         if (unit == RunDistanceUnit.Kilometers) it * METERS_PER_KM else it
       }
 
-    private fun parseTime(text: String): Int? {
-      val trimmed = text.trim()
-      val long = LONG_CLOCK_PATTERN.matchEntire(trimmed)
-      val clock = CLOCK_PATTERN.matchEntire(trimmed)
-      return when {
-        long != null -> {
-          val (hours, minutes, seconds) = long.destructured
-          hours.toInt() * SECONDS_PER_HOUR + minutes.toInt() * SECONDS_PER_MINUTE + seconds.toInt()
-        }
-        clock != null ->
-          clock.groupValues[1].toIntOrNull()?.let { minutes ->
-            clock.groupValues[2].toIntOrNull()?.let { seconds ->
-              minutes * SECONDS_PER_MINUTE + seconds
-            }
-          }
-        trimmed.all(Char::isDigit) && trimmed.isNotEmpty() -> trimmed.toIntOrNull()
-        else -> null
-      }
-    }
+    // The clock syntax is shared with the debrief editor. A bare number stays a valid shorthand for
+    // seconds in the run log only.
+    private fun parseTime(text: String): Int? =
+      parseRunClock(text)
+        ?: text.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull()
 
     const val METERS_PER_KM = 1_000.0
-    private val CLOCK_PATTERN = Regex("(\\d{1,3}):([0-5]?\\d)")
-    private val LONG_CLOCK_PATTERN = Regex("""(\d{1,2}):([0-5]\d):([0-5]\d)""")
   }
 }
 
