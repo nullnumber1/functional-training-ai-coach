@@ -78,7 +78,7 @@ class RunLogUiTest {
     compose.waitForIdle()
 
     assertEquals(emptyList(), workouts.setWrites)
-    compose.onAllNodesWithText(app.getString(R.string.log_log_set)).assertCountEquals(0)
+    compose.onAllNodesWithText("Log set as planned").assertCountEquals(0)
   }
 
   private fun renderRun(record: WorkoutRecord): FakeRunWorkouts {

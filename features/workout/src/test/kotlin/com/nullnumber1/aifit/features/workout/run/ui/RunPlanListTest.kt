@@ -62,7 +62,7 @@ class RunPlanListTest {
     compose.onAllNodesWithContentDescription("60 kg", useUnmergedTree = true).assertCountEquals(3)
     compose.onAllNodesWithText(label(R.string.log_column_fact)).assertCountEquals(0)
     compose.onAllNodesWithText(label(R.string.log_column_done)).assertCountEquals(0)
-    compose.onAllNodesWithText(label(R.string.log_unknown)).assertCountEquals(0)
+    compose.onAllNodesWithText("No data").assertCountEquals(0)
   }
 
   /** Exercise names are list rows, so they use the documented titleMedium role (DESIGN.md). */
