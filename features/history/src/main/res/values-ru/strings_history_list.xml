@@ -16,4 +16,5 @@
   <string name="history_status_in_progress">В процессе</string>
   <string name="history_status_cancelled">Отменена</string>
   <string name="history_status_completed">Завершена</string>
+  <string name="history_debrief_pending">Отчёт ждёт разбора</string>
 </resources>

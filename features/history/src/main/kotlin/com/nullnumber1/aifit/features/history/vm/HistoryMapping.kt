@@ -74,6 +74,12 @@ sealed interface HistoryDetailVmState {
     val deleteError: Boolean = false,
     val place: PlaceLabel? = null,
     val isRunSession: Boolean = false,
+    /** Completed with its debrief still waiting for extraction (F19). */
+    val debriefPending: Boolean = false,
+    /** A "Process now" attempt is running; the action stays disabled until it finishes. */
+    val processing: Boolean = false,
+    /** The last attempt failed; the debrief stays pending and the action can be retried. */
+    val processError: Boolean = false,
   ) : HistoryDetailVmState
 }
 
@@ -116,6 +122,9 @@ internal fun historyRows(
         status = record.status,
         place = placeLabelOf(record, placeNames),
         runLog = record.runSessionLog(),
+        debriefPending = record.debriefPending,
+        debriefText =
+          record.feedback?.howItWent?.takeIf { record.debriefPending && it.isNotBlank() },
       )
     }
 
@@ -181,6 +190,7 @@ internal fun detailState(
     howItWent = record.feedback?.howItWent,
     place = placeLabelOf(record, placeNames),
     isRunSession = record.isRunSession(),
+    debriefPending = record.debriefPending,
   )
 }
 
@@ -209,6 +219,9 @@ internal fun HistoryDetailVmState.toUiState(errorText: String): HistoryDetailUiS
         howItWent = howItWent,
         place = place,
         isRunSession = isRunSession,
+        debriefPending = debriefPending,
+        processing = processing,
+        processError = processError,
         deleteConfirmation = deleteConfirmation,
         deleteError = deleteError,
       )

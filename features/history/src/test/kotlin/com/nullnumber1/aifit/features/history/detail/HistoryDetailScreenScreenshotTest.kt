@@ -48,6 +48,43 @@ class HistoryDetailScreenScreenshotTest {
 
   @Test fun completedDark() = capture(sampleDetailContent, ThemeMode.Dark, "history_detail_dark")
 
+  @Test
+  fun pendingDebriefLight() =
+    capture(pendingDetail(), ThemeMode.Light, "history_detail_pending_light")
+
+  @Test
+  fun pendingDebriefDark() = capture(pendingDetail(), ThemeMode.Dark, "history_detail_pending_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun pendingDebriefRussianDark() =
+    capture(pendingDetail(russian = true), ThemeMode.Dark, "history_detail_pending_ru_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun pendingDebriefDoubleFontLight() =
+    capture(pendingDetail(), ThemeMode.Light, "history_detail_pending_double_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun pendingDebriefRussianLight() =
+    capture(pendingDetail(russian = true), ThemeMode.Light, "history_detail_pending_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun pendingDebriefRussianDoubleFontLight() =
+    capture(
+      pendingDetail(russian = true),
+      ThemeMode.Light,
+      "history_detail_pending_ru_double_font_light",
+    )
+
+  private fun pendingDetail(russian: Boolean = false) =
+    sampleDetailContent.copy(
+      debriefPending = true,
+      howItWent = if (russian) "Тяжёлые приседания, финиш прошёл быстро" else DETAIL_FOOTER,
+    )
+
   @Test fun runLight() = capture(runDetailContent(), ThemeMode.Light, "history_detail_run_light")
 
   @Test fun runDark() = capture(runDetailContent(), ThemeMode.Dark, "history_detail_run_dark")

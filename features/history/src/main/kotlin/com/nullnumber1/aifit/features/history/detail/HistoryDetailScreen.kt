@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -154,6 +155,7 @@ fun HistoryDetailScreen(
   onDeleteClick: () -> Unit = {},
   onDismissDelete: () -> Unit = {},
   onConfirmDelete: () -> Unit = {},
+  onProcessNow: () -> Unit = {},
 ) {
   TonalBackground(modifier.fillMaxSize()) {
     when (state) {
@@ -167,7 +169,7 @@ fun HistoryDetailScreen(
           )
         }
       is HistoryDetailUiState.Error -> ErrorBody(state.message, onBack)
-      is HistoryDetailUiState.Content -> ContentBody(state, onBack, onDeleteClick)
+      is HistoryDetailUiState.Content -> ContentBody(state, onBack, onDeleteClick, onProcessNow)
     }
   }
   if (state is HistoryDetailUiState.Content && state.deleteConfirmation) {
@@ -328,6 +330,7 @@ private fun ContentBody(
   state: HistoryDetailUiState.Content,
   onBack: () -> Unit,
   onDeleteClick: () -> Unit,
+  onProcessNow: () -> Unit,
 ) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
@@ -417,6 +420,7 @@ private fun ContentBody(
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
       StatsHeader(state)
+      if (state.debriefPending) DebriefPendingActions(state, onProcessNow)
       if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks)
@@ -439,6 +443,9 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
       }
     StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
+    if (state.debriefPending) {
+      StatusBadge(stringResource(R.string.history_debrief_pending), BadgeTone.Tertiary)
+    }
     val place = state.place
     if (place != null) {
       Row(
@@ -477,6 +484,47 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
       containerColor = MaterialTheme.colorScheme.surfaceBright,
       contentColor = MaterialTheme.colorScheme.onSurface,
     )
+  }
+}
+
+/** Manual extraction of a saved debrief; a failed attempt stays pending and offers a retry. */
+@Composable
+private fun DebriefPendingActions(
+  state: HistoryDetailUiState.Content,
+  onProcessNow: () -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = MaterialTheme.shapes.extraLarge,
+  ) {
+    Column(
+      Modifier.fillMaxWidth().padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      Button(
+        onClick = onProcessNow,
+        enabled = !state.processing,
+        modifier =
+          Modifier.fillMaxWidth()
+            .heightIn(min = AppTheme.sizes.primaryAction * LocalDensity.current.fontScale),
+      ) {
+        if (state.processing) {
+          LoadingIndicator()
+        } else {
+          Icon(Icons.Filled.Refresh, contentDescription = null)
+        }
+        Spacer(Modifier.width(AppTheme.spacing.s))
+        Text(stringResource(R.string.history_detail_debrief_process_now))
+      }
+      if (state.processError) {
+        Text(
+          stringResource(R.string.history_detail_debrief_process_error),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
+    }
   }
 }
 

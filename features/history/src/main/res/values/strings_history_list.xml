@@ -16,4 +16,5 @@
   <string name="history_status_in_progress">In progress</string>
   <string name="history_status_cancelled">Cancelled</string>
   <string name="history_status_completed">Completed</string>
+  <string name="history_debrief_pending">Debrief pending</string>
 </resources>
