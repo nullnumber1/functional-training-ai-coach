@@ -31,10 +31,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.model.inPoolOrder
 import com.nullnumber1.aifit.core.model.suggestionsFor
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
@@ -106,7 +108,13 @@ fun ColumnScope.PlaceEditorBody(
     locationRow()
   }
   IslandGroup(title = stringResource(R.string.place_editor_inventory)) {
-    draft.inventory.forEach { (ref, status) ->
+    // One order for a new and a saved place: catalog order, then custom creation order.
+    val orderedRefs =
+      draft.inventory.keys.inPoolOrder(
+        DefaultInventory.displayOrder(pool.map(EquipmentItemUi::ref)),
+      )
+    orderedRefs.forEach { ref ->
+      val status = draft.inventory.getValue(ref)
       row(ref.asText()) {
         val label = ref.labelFor(pool)
         IslandRow(

@@ -187,7 +187,12 @@ class AifitDatabaseMigrationTest {
       )
     }
     helper
-      .runMigrationsAndValidate(name, AifitDatabase.VERSION, true, AifitDatabase.MIGRATION_3_4)
+      .runMigrationsAndValidate(
+        name,
+        AifitDatabase.VERSION,
+        true,
+        *AifitDatabase.MIGRATIONS.toTypedArray(),
+      )
       .close()
 
     val db =
@@ -315,6 +320,35 @@ class AifitDatabaseMigrationTest {
       ->
       check(cursor.moveToFirst())
       assertEquals(0, cursor.getInt(0))
+    }
+  }
+
+  @Test
+  fun `a version 4 place list gains a creation order from its row order`() = runTest {
+    val name = "v4-places.db"
+    // Ids sort differently from the order the rows were inserted in.
+    val ids = listOf("zulu", "alpha", "mike")
+    helper.createDatabase(name, 4).use { db ->
+      ids.forEach { id ->
+        db.execSQL(
+          "INSERT INTO `place` (`id`, `name`, `type`, `lat`, `lon`, `weather_matters`) " +
+            "VALUES (?, ?, 'gym', NULL, NULL, 0)",
+          arrayOf(id, "Place $id"),
+        )
+      }
+    }
+    helper.runMigrationsAndValidate(name, 5, true, AifitDatabase.MIGRATION_4_5).close()
+
+    val db =
+      Room.databaseBuilder(context, AifitDatabase::class.java, name)
+        .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
+        .build()
+    try {
+      val rows = db.placeDao().all()
+      assertEquals(ids, rows.map { it.id })
+      assertEquals(listOf(1L, 2L, 3L), rows.map { it.createdOrder })
+    } finally {
+      db.close()
     }
   }
 

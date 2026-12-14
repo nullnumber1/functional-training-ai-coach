@@ -52,6 +52,16 @@ sealed interface EquipmentRef {
 /** A user-defined pool item; [id] is a stable slug of [name]. */
 @Serializable data class CustomEquipment(val id: String, val name: String)
 
+/**
+ * The single display order of equipment refs: built-ins in catalog order, custom items in the order
+ * they appear in [pool] (their creation order). A ref outside [pool] keeps its relative order at
+ * the end, so partial pools in previews and tests cannot reorder the known items.
+ */
+fun <T : EquipmentRef> Iterable<T>.inPoolOrder(pool: List<EquipmentRef>): List<T> {
+  val rank = pool.withIndex().associate { (index, ref) -> ref.asText() to index }
+  return sortedBy { rank[it.asText()] ?: Int.MAX_VALUE }
+}
+
 private val refJson = Json
 
 object EquipmentRefSerializer : KSerializer<EquipmentRef> {

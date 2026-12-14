@@ -144,6 +144,38 @@ class PlaceRepositoriesTest {
   }
 
   @Test
+  fun `places are returned in creation order and an update keeps that order`() = runTest {
+    val created =
+      listOf(
+        Place("zulu-uuid", "First", PlaceType.Gym),
+        Place("alpha-uuid", "Second", PlaceType.Home),
+        Place("mike-uuid", "Third", PlaceType.Outdoors),
+      )
+    created.forEach { places.upsert(it) }
+
+    assertEquals(created.map(Place::id), places.observeAll().first().map(Place::id))
+    assertEquals(created.map(Place::id), db.placeDao().all().map { it.id })
+
+    places.upsert(created.first().copy(name = "Renamed"))
+    assertEquals(created.map(Place::id), places.observeAll().first().map(Place::id))
+  }
+
+  @Test
+  fun `carried items follow the catalog order of the pool`() = runTest {
+    val source = RoomCheckinOptionsSource(places, carried, pool, RoomWorkoutRepository(db))
+    val barbell = EquipmentRef.BuiltIn(Equipment.Barbell)
+    val band = EquipmentRef.BuiltIn(Equipment.Band)
+    val sled = pool.add("Sled")
+
+    carried.replaceAll(setOf(EquipmentRef.Custom(sled.id), band, barbell))
+
+    assertEquals(
+      listOf(barbell, band, EquipmentRef.Custom(sled.id)),
+      source.checkinOptions().carriedPool.toList(),
+    )
+  }
+
+  @Test
   fun `workout place and set log distance are stored`() = runTest {
     db
       .workoutDao()
