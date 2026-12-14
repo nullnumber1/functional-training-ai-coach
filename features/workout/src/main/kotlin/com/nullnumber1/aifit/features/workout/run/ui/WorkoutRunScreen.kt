@@ -266,6 +266,17 @@ internal fun WorkoutRunScreenContent(
           .fillMaxWidth()
           .testTag(RUN_BOTTOM_CONTROLS_TAG)
           .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+          // In a row the navigation bar sits below both controls. Inset the whole row so neither
+          // child is centered against the taller, inset-bearing toolbar or drawn into that band.
+          .then(
+            if (compact) {
+              Modifier.windowInsetsPadding(
+                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+              )
+            } else {
+              Modifier
+            },
+          )
           .onSizeChanged { size ->
             val measured = with(density) { size.height.toDp() }
             if (compact != lastCompact) {
@@ -312,12 +323,8 @@ internal fun WorkoutRunScreenContent(
             onNextBlock,
             onRoundTap,
             onFinish,
-            Modifier.testTag(RUN_TOOLBAR_TAG)
-              .padding(horizontal = AppTheme.spacing.xs)
-              // Horizontal insets already come from the bottom controls container; keep only the
-              // bottom inset here so a side navigation bar does not inset the toolbar twice.
-              .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-              .padding(vertical = AppTheme.spacing.xs),
+            // Horizontal safe area and the bottom navigation inset come from the row container.
+            Modifier.testTag(RUN_TOOLBAR_TAG).padding(AppTheme.spacing.xs),
             fillWidth = false,
           )
         }

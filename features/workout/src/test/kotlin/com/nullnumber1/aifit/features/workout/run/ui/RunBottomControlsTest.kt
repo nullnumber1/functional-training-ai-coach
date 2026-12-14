@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
  * cutout, so the insets are supplied explicitly.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
+@Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land")
 class RunBottomControlsTest {
   @get:Rule val compose = createComposeRule()
 
@@ -50,6 +50,25 @@ class RunBottomControlsTest {
     )
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
+  fun `stacked bottom controls share the camera cutout inset with the content`() =
+    checkHorizontalInsets(
+      WindowInsetsCompat.Builder()
+        .setInsets(WindowInsetsCompat.Type.displayCutout(), cutoutInsets())
+        .build(),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
+  fun `stacked bottom controls share the side navigation inset with the content`() =
+    checkHorizontalInsets(
+      WindowInsetsCompat.Builder()
+        .setInsets(WindowInsetsCompat.Type.navigationBars(), cutoutInsets())
+        .build(),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
   fun `viewport bottom padding follows the current bottom controls height`() {
     var state by mutableStateOf(sampleRestState())
     var padding = 0.dp
@@ -87,15 +106,28 @@ class RunBottomControlsTest {
 
   /** A split-screen resize switches the controls from two rows to one while resting. */
   @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
   fun `viewport bottom padding follows controls across a compact resize while resting`() =
     checkResize(sampleRestState())
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
   fun `viewport bottom padding follows controls across a compact resize with the rest button`() =
     checkResize(sampleRunState(withTimer = false))
 
-  private fun checkResize(state: RunUiState) {
-    var size by mutableStateOf(DpSize(CONTROL_WIDTH.dp, FULL_HEIGHT.dp))
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
+  fun `viewport bottom padding follows controls across a reverse resize while resting`() =
+    checkResize(sampleRestState(), reverse = true)
+
+  private fun checkResize(state: RunUiState, reverse: Boolean = false) {
+    var size by
+      mutableStateOf(
+        DpSize(
+          CONTROL_WIDTH.dp,
+          (if (reverse) COMPACT_HEIGHT else FULL_HEIGHT).dp,
+        ),
+      )
     var padding = 0.dp
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
@@ -114,19 +146,22 @@ class RunBottomControlsTest {
       }
     }
     compose.waitForIdle()
-    val fullHeight = controlsHeight()
+    val firstHeight = controlsHeight()
     assertTrue(
-      abs(padding.value - fullHeight.value) <= 1f,
-      "full-height viewport padding $padding does not match the controls height $fullHeight",
+      abs(padding.value - firstHeight.value) <= 1f,
+      "initial viewport padding $padding does not match the controls height $firstHeight",
     )
 
-    size = DpSize(CONTROL_WIDTH.dp, COMPACT_HEIGHT.dp)
+    size = DpSize(CONTROL_WIDTH.dp, (if (reverse) FULL_HEIGHT else COMPACT_HEIGHT).dp)
     compose.waitForIdle()
-    val compact = controlsHeight()
-    assertTrue(compact < fullHeight, "compact controls $compact are not shorter than $fullHeight")
+    val secondHeight = controlsHeight()
     assertTrue(
-      abs(padding.value - compact.value) <= 1f,
-      "compact viewport padding $padding does not match the controls height $compact",
+      if (reverse) secondHeight > firstHeight else secondHeight < firstHeight,
+      "resize did not change the controls height: $firstHeight to $secondHeight",
+    )
+    assertTrue(
+      abs(padding.value - secondHeight.value) <= 1f,
+      "resized viewport padding $padding does not match the controls height $secondHeight",
     )
   }
 
@@ -150,11 +185,15 @@ class RunBottomControlsTest {
     compose.waitForIdle()
     val viewport = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
     val toolbar = bounds(RUN_TOOLBAR_TAG)
+    val rest = bounds(REST_BAR_TAG)
     val tolerance = with(compose.density) { 1.dp.toPx() }
+    val leftSlack = with(compose.density) { AppTheme.spacing.l.toPx() }
     assertTrue(viewport.left > 0f, "the simulated inset did not reach the content column")
+    // The compact row pads the controls with spacing.xs and the stacked column with spacing.l;
+    // neither may cross the shared inset or be inset a second time.
     assertTrue(
-      abs(viewport.left - toolbar.left) <= tolerance,
-      "toolbar left ${toolbar.left} does not match the content left ${viewport.left}",
+      rest.left >= viewport.left - tolerance && rest.left <= viewport.left + leftSlack + tolerance,
+      "Rest bar $rest is not inside the shared safe area of $viewport",
     )
     assertTrue(
       abs(viewport.right - toolbar.right) <= tolerance,
@@ -176,7 +215,7 @@ class RunBottomControlsTest {
       compose
         .onNodeWithTag(RUN_BOTTOM_CONTROLS_TAG, useUnmergedTree = true)
         .fetchSemanticsNode()
-        .size
+        .boundsInRoot
         .height
         .toDp()
     }

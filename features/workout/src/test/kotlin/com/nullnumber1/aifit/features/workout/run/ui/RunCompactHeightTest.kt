@@ -5,14 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -72,8 +75,45 @@ class RunCompactHeightTest {
     }
   }
 
+  @Test
+  fun `layout switches only below the 480 dp breakpoint`() {
+    var height by mutableStateOf(COMPACT_BOUNDARY - 1)
+    compose.setContent {
+      DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(navigationBars())) {
+        DeviceConfigurationOverride(
+          DeviceConfigurationOverride.ForcedSize(DpSize(CONTROL_WIDTH.dp, height.dp)),
+        ) {
+          AppTheme {
+            WorkoutRunScreenContent(
+              sampleRunState(withTimer = false),
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              logContent = { RunPlanList(sampleBlock().items) },
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    assertOneRow(bounds(RUN_REST_BUTTON_TAG), bounds(RUN_TOOLBAR_TAG))
+
+    height = COMPACT_BOUNDARY
+    compose.waitForIdle()
+    val rest = bounds(RUN_REST_BUTTON_TAG)
+    val toolbar = bounds(RUN_TOOLBAR_TAG)
+    assertTrue(
+      rest.bottom <= toolbar.top + with(compose.density) { 1.dp.toPx() },
+      "at the breakpoint the controls must stack: $rest vs $toolbar",
+    )
+  }
+
   private fun assertOneRow(rest: Rect, toolbar: Rect) {
     val minTouch = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }
+    val tolerance = with(compose.density) { 1.dp.toPx() }
     assertTrue(
       rest.top < toolbar.bottom && toolbar.top < rest.bottom,
       "Rest control and toolbar are not on the same row: $rest vs $toolbar",
@@ -81,6 +121,25 @@ class RunCompactHeightTest {
     assertTrue(rest.right <= toolbar.left, "Rest control overlaps the toolbar: $rest vs $toolbar")
     assertTrue(rest.height >= minTouch, "Rest control is below the touch target: $rest")
     assertTrue(toolbar.height >= minTouch, "toolbar is below the touch target: $toolbar")
+
+    val restCenter = (rest.top + rest.bottom) / 2f
+    val toolbarCenter = (toolbar.top + toolbar.bottom) / 2f
+    assertTrue(
+      abs(restCenter - toolbarCenter) <= tolerance,
+      "Rest control center $restCenter does not match the toolbar center $toolbarCenter",
+    )
+    // DeviceConfigurationOverride adds its own root; the controls container bottom is the safe
+    // area edge minus the navigation inset applied to that container.
+    val safeBottom =
+      bounds(RUN_BOTTOM_CONTROLS_TAG).bottom - with(compose.density) { NAVIGATION_BAR.dp.toPx() }
+    assertTrue(
+      rest.bottom <= safeBottom + tolerance,
+      "Rest control enters the navigation bar: $rest, safe bottom $safeBottom",
+    )
+    assertTrue(
+      toolbar.bottom <= safeBottom + tolerance,
+      "toolbar enters the navigation bar: $toolbar, safe bottom $safeBottom",
+    )
   }
 
   private fun render(state: RunUiState) {
@@ -126,3 +185,5 @@ class RunCompactHeightTest {
 
 private const val NAVIGATION_BAR = 24
 private const val MAX_CONTROLS_HEIGHT = 96
+private const val CONTROL_WIDTH = 411
+private const val COMPACT_BOUNDARY = 480
