@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -225,6 +227,9 @@ private fun ReadyBody(
   }
 }
 
+/** Material's compact height bucket ends just below 480 dp. */
+private const val COMPACT_HEIGHT_DP = 480
+
 @Composable
 private fun NextWorkoutBody(
   next: NextWorkoutUi,
@@ -239,6 +244,8 @@ private fun NextWorkoutBody(
   onStartRun: () -> Unit = {},
   runEnabled: Boolean = true,
 ) {
+  val density = LocalDensity.current.density
+  val compactHeight = LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * density
   Column(modifier = Modifier.fillMaxSize()) {
     Column(
       modifier =
@@ -258,7 +265,7 @@ private fun NextWorkoutBody(
           Modifier.entrance(0),
         )
       }
-      Greeting(dayPart, daysSinceLast, next.inProgress, Modifier.entrance(1))
+      Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
       WorkoutHero(next, Modifier.entrance(2))
       Column(
         modifier = Modifier.entrance(3),
@@ -269,22 +276,54 @@ private fun NextWorkoutBody(
           next.blocks.forEachIndexed { index, block -> row(index) { BlockRow(block) } }
         }
       }
+      // In a compact window a pinned action block would leave only a sliver for the workout card,
+      // so the actions become the last item of the scroll instead.
+      if (compactHeight) {
+        TodayActionBlock(
+          next = next,
+          onOpenNext = onOpenNext,
+          onCheckin = onCheckin,
+          onStartRun = onStartRun,
+          runEnabled = runEnabled,
+          modifier = Modifier.entrance(4),
+        )
+      }
     }
-    Column(Modifier.entrance(4)) {
-      TodayActions(
-        primaryLabel =
-          stringResource(
-            if (next.inProgress) R.string.today_continue else R.string.today_start,
-          ),
-        onPrimary = onOpenNext,
-        primaryIcon = Icons.Default.PlayArrow,
-        secondaryLabel = stringResource(R.string.today_generate_new),
-        onSecondary = onCheckin,
-        runLabel = stringResource(R.string.today_start_run),
+    if (!compactHeight) {
+      TodayActionBlock(
+        next = next,
+        onOpenNext = onOpenNext,
+        onCheckin = onCheckin,
         onStartRun = onStartRun,
         runEnabled = runEnabled,
+        modifier = Modifier.entrance(4),
       )
     }
+  }
+}
+
+/** The action block shared by the pinned and the scrolled layouts; its parent decides placement. */
+@Composable
+private fun TodayActionBlock(
+  next: NextWorkoutUi,
+  onOpenNext: () -> Unit,
+  onCheckin: () -> Unit,
+  onStartRun: () -> Unit,
+  runEnabled: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier) {
+    TodayActions(
+      primaryLabel =
+        stringResource(if (next.inProgress) R.string.today_continue else R.string.today_start),
+      onPrimary = onOpenNext,
+      primaryIcon = Icons.Default.PlayArrow,
+      secondaryLabel = stringResource(R.string.today_generate_new),
+      onSecondary = onCheckin,
+      runLabel = stringResource(R.string.today_start_run),
+      onStartRun = onStartRun,
+      runEnabled = runEnabled,
+    )
   }
 }
 
@@ -358,6 +397,7 @@ private fun Greeting(
   dayPart: DayPart,
   daysSinceLast: Int?,
   inProgress: Boolean,
+  compactHeight: Boolean,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -384,7 +424,11 @@ private fun Greeting(
             pluralStringResource(R.plurals.today_last_workout_days, daysSinceLast, daysSinceLast)
         },
       style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      // A compact window puts this line at the centre of the tertiary tonal patch, where
+      // onSurfaceVariant falls to 4.08:1 in vibrant palettes; onSurface keeps it legible.
+      color =
+        if (compactHeight) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
 }

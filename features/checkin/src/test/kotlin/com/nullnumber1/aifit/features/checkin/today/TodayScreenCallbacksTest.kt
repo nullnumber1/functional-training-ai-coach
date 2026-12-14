@@ -1,11 +1,14 @@
 package com.nullnumber1.aifit.features.checkin.today
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -52,6 +55,26 @@ class TodayScreenCallbacksTest {
     compose.onNodeWithText("Start a run").performClick()
 
     assertEquals(listOf("run"), events)
+  }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h450dp-xxhdpi")
+  fun `continue is reachable by scrolling in compact height and keeps its callback`() {
+    setContent(ready(next = nextWorkout.copy(inProgress = true)))
+
+    // With pinned actions the button sits on screen; in compact height it belongs to the scroll.
+    compose.onNodeWithText("Continue").assertIsNotDisplayed()
+    compose.onNodeWithText("Continue").performScrollTo().performClick()
+
+    assertEquals(listOf("continue"), events)
+  }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h480dp-xxhdpi")
+  fun `continue stays pinned at the compact height boundary`() {
+    setContent(ready(next = nextWorkout.copy(inProgress = true)))
+
+    compose.onNodeWithText("Continue").assertIsDisplayed()
   }
 
   @Test
@@ -174,7 +197,7 @@ class TodayScreenCallbacksTest {
         Surface {
           TodayScreen(
             state = state,
-            onOpenNext = {},
+            onOpenNext = { events += "continue" },
             onCheckin = { events += "generate-checkin" },
             onGenerateWithoutCheckin = { events += "generate" },
             onOpenSettings = { events += "settings" },
