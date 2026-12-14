@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
@@ -93,6 +94,9 @@ internal const val RUN_TOOLBAR_TAG = "run_toolbar"
 internal const val RUN_TIMER_RING_TAG = "run_timer_ring"
 
 internal const val RUN_BLOCK_SEGMENTS_TAG = "run_block_segments"
+
+/** Test hook: locates the whole bottom controls column when measuring its height. */
+internal const val RUN_BOTTOM_CONTROLS_TAG = "run_bottom_controls"
 
 /** Stateless F7 screen: loading and error presentations, or the ready workout run. */
 @Composable
@@ -190,13 +194,17 @@ internal fun WorkoutRunScreenContent(
   onExerciseLayout: (TextLayoutResult) -> Unit = {},
   /** Test hook: owns the scroll position so a test can scroll to a known offset. */
   scrollState: ScrollState = rememberScrollState(),
+  /** Test hook: reports the bottom padding applied to the scroll viewport. */
+  onViewportBottomPadding: (Dp) -> Unit = {},
   workoutId: String = "",
 ) {
   KeepScreenOn()
   // Full bottom space the rest bar and the toolbar occupy together, including their padding and
-  // the navigation inset. It only grows: a shorter bottom area must not pull content from under
-  // the user.
+  // the navigation inset. It follows the controls as they disappear: a hidden rest bar must not
+  // leave a permanent empty band at the end of the plan list.
+  val restBarVisible = state.timer?.phase == RunPhase.Rest && !blockHasOwnTimer(state.block.format)
   var toolbarSpace by remember { mutableStateOf(AppTheme.sizes.primaryAction) }
+  onViewportBottomPadding(toolbarSpace)
   val density = LocalDensity.current
   PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
@@ -238,10 +246,19 @@ internal fun WorkoutRunScreenContent(
         logContent()
       }
       Column(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { size ->
-          val measured = with(density) { size.height.toDp() }
-          if (measured > toolbarSpace) toolbarSpace = measured
-        },
+        Modifier.align(Alignment.BottomCenter)
+          .fillMaxWidth()
+          .testTag(RUN_BOTTOM_CONTROLS_TAG)
+          // The same horizontal safe area as the scrolling column: in landscape the camera
+          // cutout and a side navigation bar must not be covered by the floating controls.
+          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+          .onSizeChanged { size ->
+            val measured = with(density) { size.height.toDp() }
+            // The rest bar animates in from zero height. Following that transient shrink would
+            // reduce the scroll range and jump the list under the user's finger, so keep the
+            // larger reservation while it is entering. When it hides, follow the current height.
+            if (!restBarVisible || measured > toolbarSpace) toolbarSpace = measured
+          },
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         RestButton(
@@ -252,7 +269,7 @@ internal fun WorkoutRunScreenContent(
         )
         RestBar(
           timer = state.timer,
-          visible = state.timer?.phase == RunPhase.Rest && !blockHasOwnTimer(state.block.format),
+          visible = restBarVisible,
           modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
         )
         RunToolbar(
@@ -263,7 +280,9 @@ internal fun WorkoutRunScreenContent(
           onFinish,
           Modifier.testTag(RUN_TOOLBAR_TAG)
             .padding(horizontal = AppTheme.spacing.l)
-            .navigationBarsPadding()
+            // Horizontal insets already come from the bottom column; keep only the bottom inset
+            // here so a side navigation bar does not inset the toolbar twice.
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
             .padding(vertical = AppTheme.spacing.m),
         )
       }
