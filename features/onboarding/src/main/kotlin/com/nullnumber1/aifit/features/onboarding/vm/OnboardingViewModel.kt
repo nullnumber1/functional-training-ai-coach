@@ -72,6 +72,8 @@ internal const val KEY_MODEL = "model"
 /** One-shot dictation messages the Route shows as a snackbar (F11). */
 enum class OnboardingMessage {
   Microphone,
+  /** The system will not ask for the microphone again; the message offers app settings. */
+  MicrophonePermanentlyDenied,
   NoSpeech,
   RecognitionFailed,
 }
@@ -455,8 +457,11 @@ class OnboardingViewModel(
     }
   }
 
-  fun onDictationPermissionDenied() {
-    messages.trySend(OnboardingMessage.Microphone)
+  fun onDictationPermissionDenied(permanent: Boolean = false) {
+    messages.trySend(
+      if (permanent) OnboardingMessage.MicrophonePermanentlyDenied
+      else OnboardingMessage.Microphone,
+    )
   }
 
   /** Confirms the shared missing-model dialog. The manager ignores a repeated download. */

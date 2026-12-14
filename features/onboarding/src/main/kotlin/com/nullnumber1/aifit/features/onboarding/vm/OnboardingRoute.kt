@@ -1,9 +1,5 @@
 package com.nullnumber1.aifit.features.onboarding.vm
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -35,9 +30,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
+import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
+import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
+import com.nullnumber1.aifit.core.ui.permission.openAppSettings
+import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.onboarding.OnboardingContent
 import com.nullnumber1.aifit.features.onboarding.R
@@ -56,16 +57,23 @@ fun OnboardingRoute(
   val snackbarHostState = remember { SnackbarHostState() }
   val context = LocalContext.current
   val saveErrorText = stringResource(R.string.onboarding_save_error)
+  val openSettingsText = stringResource(CoreUiR.string.dictation_open_settings)
   val messageTexts =
     mapOf(
       OnboardingMessage.Microphone to stringResource(R.string.onboarding_no_microphone),
+      OnboardingMessage.MicrophonePermanentlyDenied to
+        stringResource(R.string.onboarding_no_microphone),
       OnboardingMessage.NoSpeech to stringResource(R.string.onboarding_no_speech),
       OnboardingMessage.RecognitionFailed to stringResource(R.string.onboarding_recognition_failed),
     )
-  val permissionLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) viewModel.onDictate() else viewModel.onDictationPermissionDenied()
-    }
+  val requestDictation = rememberDictationPermissionRequest { result ->
+    dispatchDictationPermission(
+      result,
+      onGranted = viewModel::onDictate,
+      onDenied = { viewModel.onDictationPermissionDenied() },
+      onDeniedPermanently = { viewModel.onDictationPermissionDenied(permanent = true) },
+    )
+  }
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
@@ -74,13 +82,14 @@ fun OnboardingRoute(
       }
     }
   }
-  LaunchedEffect(viewModel) {
-    viewModel.messageEvents.collect { message ->
-      snackbarHostState.showSnackbar(
-        message = messageTexts.getValue(message),
-        duration = SnackbarDuration.Short,
-      )
-    }
+  DictationMessagesEffect(viewModel.messageEvents, snackbarHostState) { message ->
+    dictationSnackbar(
+      message = messageTexts.getValue(message),
+      isPermanent = message == OnboardingMessage.MicrophonePermanentlyDenied,
+      isDownloadFailed = false,
+      openSettingsText = openSettingsText,
+      onOpenSettings = context::openAppSettings,
+    )
   }
   if (state.saveError) {
     LaunchedEffect(state.saveError) {
@@ -145,16 +154,7 @@ fun OnboardingRoute(
           onEvent = viewModel::onEvent,
           onCheckConnection = viewModel::checkConnection,
           onFinish = viewModel::finish,
-          onDictate = {
-            if (
-              context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-              viewModel.onDictate()
-            } else {
-              permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
-          },
+          onDictate = requestDictation,
           dictationButton = state.dictationButton,
           pool = state.pool,
           onAddCustom = viewModel::addCustomEquipment,

@@ -71,6 +71,8 @@ enum class SummaryNavigation {
 /** One-shot dictation messages the Route shows as a snackbar (F11). */
 enum class SummaryMessage {
   Microphone,
+  /** The system will not ask for the microphone again; the message offers app settings. */
+  MicrophonePermanentlyDenied,
   NoSpeech,
   RecognitionFailed,
   ModelDownloadFailed,
@@ -208,8 +210,10 @@ class SummaryViewModel(
     }
   }
 
-  fun onDictationPermissionDenied() {
-    messages.trySend(SummaryMessage.Microphone)
+  fun onDictationPermissionDenied(permanent: Boolean = false) {
+    messages.trySend(
+      if (permanent) SummaryMessage.MicrophonePermanentlyDenied else SummaryMessage.Microphone,
+    )
   }
 
   fun downloadModel() {

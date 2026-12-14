@@ -50,6 +50,8 @@ sealed interface CheckinEvent {
 /** One-shot dictation messages the Route shows as a snackbar (F11). */
 enum class CheckinMessage {
   Microphone,
+  /** The system will not ask for the microphone again; the message offers app settings. */
+  MicrophonePermanentlyDenied,
   NoSpeech,
   RecognitionFailed,
   ModelDownloadFailed,
@@ -258,8 +260,10 @@ class CheckinViewModel(
     }
   }
 
-  fun onDictationPermissionDenied() {
-    messages.trySend(CheckinMessage.Microphone)
+  fun onDictationPermissionDenied(permanent: Boolean = false) {
+    messages.trySend(
+      if (permanent) CheckinMessage.MicrophonePermanentlyDenied else CheckinMessage.Microphone,
+    )
   }
 
   fun downloadModel() {

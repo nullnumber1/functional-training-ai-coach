@@ -23,6 +23,7 @@
   <string name="dictation_button_start">Диктовать</string>
   <string name="dictation_button_stop">Остановить диктовку</string>
   <string name="dictation_button_busy">Идёт диктовка</string>
+  <string name="dictation_open_settings">Открыть настройки</string>
   <string name="value_with_unit">%1$s %2$s</string>
   <plurals name="timer_ring_minutes">
     <item quantity="one">%1$s минута</item>
