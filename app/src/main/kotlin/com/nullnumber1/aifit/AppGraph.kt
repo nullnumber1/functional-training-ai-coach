@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit
 
 import android.app.Application
+import com.nullnumber1.aifit.core.ai.debrief.NetworkStatus
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingClient
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
@@ -38,10 +39,10 @@ import kotlinx.coroutines.SupervisorJob
  *
  * Where providers live: each layer contributes its own `@BindingContainer` to [AppScope] —
  * `DataBindings` in `:core:data` (Room, DataStore, Keystore, repositories, backup, new-exercise
- * confirmation) and `AiBindings` in `:core:ai` (chat client provider, generation, rework, journal,
- * connection check); `SpeechBindings` in `:core:speech` (model download, dictation). That keeps
- * Room, DataStore and Ktor off the `:app` classpath. Only what no layer owns is provided here: the
- * [Application], clocks, the zone and the app [CoroutineScope].
+ * confirmation) and `AiBindings` in `:core:ai` (network status, chat client provider, generation,
+ * rework, journal, connection check); `SpeechBindings` in `:core:speech` (model download,
+ * dictation). That keeps Room, DataStore and Ktor off the `:app` classpath. Only what no layer owns
+ * is provided here: the [Application], clocks, the zone and the app [CoroutineScope].
  *
  * The accessors below are the entry points ViewModels are built from; each one makes Metro check
  * its whole binding chain at compile time.
@@ -67,6 +68,7 @@ interface AppGraph {
   val coachJournalUpdater: CoachJournalUpdater
   val connectionChecker: ConnectionChecker
   val chatClients: ChatClientProvider
+  val networkStatus: NetworkStatus
   val geocoder: GeocodingClient
   val documentIo: DocumentIo
 
