@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.run.vm
 
 import android.app.Application
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -32,6 +34,7 @@ class WorkoutRunRouteScreenshotTest {
   @get:Rule val compose = createComposeRule()
 
   private val app: Application = ApplicationProvider.getApplicationContext()
+  private val theme = mutableStateOf(ThemeSettings())
 
   @Test fun routeLight() = capture(ThemeMode.Light, "workout_run_route_light")
 
@@ -58,6 +61,7 @@ class WorkoutRunRouteScreenshotTest {
     assertPlanDisplayed()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   /** No reference is recorded: the Russian guard checks the plan list at both font scales. */
@@ -66,6 +70,7 @@ class WorkoutRunRouteScreenshotTest {
     assertPlanDisplayed()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun twoLoggedSets() =
@@ -75,6 +80,7 @@ class WorkoutRunRouteScreenshotTest {
     )
 
   private fun render(mode: ThemeMode, setLogs: List<SetLog>) {
+    theme.value = ThemeSettings(mode = mode)
     val record =
       RunVmFixtures.record(completedBlocks = setOf(RunVmFixtures.WARMUP), setLogs = setLogs)
     val vm =
@@ -88,7 +94,7 @@ class WorkoutRunRouteScreenshotTest {
         appScope = noOpAppScope,
       )
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface { WorkoutRunRoute(vm, onOpenSummary = {}, onBack = {}) }
       }
     }
