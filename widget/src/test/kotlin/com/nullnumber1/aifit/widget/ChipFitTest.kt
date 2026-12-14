@@ -24,8 +24,22 @@ class ChipFitTest {
   }
 
   @Test
-  fun `budget twelve keeps the first label when the count does not fit`() {
-    assertEquals(listOf("Warm-up"), fitChipLabels(labels, ::moreLabel, 12))
+  fun `medium budget at font scale two keeps the first label when the count does not fit`() {
+    val budget = ((150f - 2 * 8f) / (6f * 2f)).toInt()
+
+    assertEquals(11, budget)
+    assertEquals(listOf("Warm-up"), fitChipLabels(labels, ::moreLabel, budget))
+  }
+
+  @Test
+  fun `medium budget keeps the first label and the remaining count`() {
+    val budget = ((150f - 2 * 8f) / 6f).toInt()
+
+    assertEquals(22, budget)
+    assertEquals(
+      listOf("Warm-up", "3 more"),
+      fitChipLabels(listOf("Warm-up"), ::moreLabel, budget, 4),
+    )
   }
 
   @Test
@@ -36,8 +50,9 @@ class ChipFitTest {
   @Test
   fun `count label is recomputed after a trailing label is dropped`() {
     val many = List(12) { "Strength" }
+    val budget = ((150f - 2 * 8f) / 6f).toInt()
 
-    assertEquals(listOf("Strength", "11 more"), fitChipLabels(many, ::moreLabel, 25))
+    assertEquals(listOf("Strength", "11 more"), fitChipLabels(many, ::moreLabel, budget))
   }
 
   @Test

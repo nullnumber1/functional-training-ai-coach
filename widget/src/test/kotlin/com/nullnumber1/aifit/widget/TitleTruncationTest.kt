@@ -15,8 +15,9 @@ class TitleTruncationTest {
   @Test
   fun `short height uses two lines and tall height uses four`() {
     assertEquals(2, titleMaxLines(110.dp))
-    assertEquals(2, titleMaxLines(179.dp))
+    assertEquals(2, titleMaxLines(150.dp))
     assertEquals(4, titleMaxLines(180.dp))
+    assertEquals(4, titleMaxLines(217.dp))
     assertEquals(4, titleMaxLines(250.dp))
   }
 
@@ -24,13 +25,15 @@ class TitleTruncationTest {
   fun `title width excludes the root padding and scales with the font scale`() {
     assertEquals(28, titleCharsPerLine(250.dp, 1f))
     assertEquals(14, titleCharsPerLine(250.dp, 2f))
+    assertEquals(16, titleCharsPerLine(150.dp, 1f))
+    assertEquals(8, titleCharsPerLine(150.dp, 2f))
     assertEquals(28, titleCharsPerLine(250.dp, 0.5f))
     assertEquals(1, titleCharsPerLine(10.dp, 2f))
   }
 
   @Test
   fun `two by two widget keeps at most ten title characters per line`() {
-    val size = DpSize(173.dp, 217.dp)
+    val size = DpSize(179.dp, 217.dp)
 
     assertEquals(9, titleCharsPerLine(size.width, 2f))
     assertTrue(titleCharsPerLine(size.width, 2f) <= 10)
@@ -55,9 +58,9 @@ class TitleTruncationTest {
   }
 
   @Test
-  fun `word longer than a line is cut exactly at the line width`() {
-    assertEquals("Deadlift", wrapTitle("Deadlift1234567890", 8, 1))
-    assertEquals("Deadlift 12345678", wrapTitle("Deadlift1234567890", 8, 2))
+  fun `word wider than a line stays whole on its own line`() {
+    assertEquals("Deadlift1234567890", wrapTitle("Deadlift1234567890", 8, 1))
+    assertEquals("Deadlift1234567890", wrapTitle("Deadlift1234567890", 8, 2))
   }
 
   @Test
@@ -70,8 +73,8 @@ class TitleTruncationTest {
   }
 
   @Test
-  fun `word after a long word cut on the last line is not appended`() {
-    assertEquals("Run Deadlift12", wrapTitle("Run Deadlift1234 Go", 10, 2))
+  fun `word that cannot join an overlong word on the last line is not appended`() {
+    assertEquals("Run Deadlift1234", wrapTitle("Run Deadlift1234 Go", 10, 2))
   }
 
   @Test
