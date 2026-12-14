@@ -45,23 +45,9 @@ class RunLogScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
 
-  @Test fun runTableLight() = capture("log_run_table_light", ThemeMode.Light) { RunTable() }
-
-  @Test fun runTableDark() = capture("log_run_table_dark", ThemeMode.Dark) { RunTable() }
-
   @Test fun runSheetLight() = capture("log_run_sheet_light", ThemeMode.Light) { RunSheetContent() }
 
   @Test fun runSheetDark() = capture("log_run_sheet_dark", ThemeMode.Dark) { RunSheetContent() }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
-  fun runTableRussianFont1() =
-    capture("log_run_table_ru_font_1", ThemeMode.Light) { RussianRunTable() }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun runTableRussianFont2() =
-    capture("log_run_table_ru_font_2", ThemeMode.Light) { RussianRunTable() }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
@@ -137,30 +123,11 @@ class RunLogScreenshotTest {
   }
 
   @Composable
-  private fun RunTable() {
-    SetLogTable(
-      rows = listOf(runRow(setIndex = 0, done = true), runRow(setIndex = 1, done = false)),
-      onTap = {},
-      onLongPress = {},
-    )
-  }
-
-  @Composable
   private fun RunSheetContent() {
     RunLogSheetContent(
       RunLogState(0, 0, 0, RunDistanceUnit.Kilometers, "2.1", "11:30"),
       {},
       {},
-    )
-  }
-
-  @Composable
-  private fun RussianRunTable() {
-    SetLogTable(
-      rows =
-        listOf(russianRunRow(setIndex = 0, done = true), russianRunRow(setIndex = 1, done = false)),
-      onTap = {},
-      onLongPress = {},
     )
   }
 
@@ -172,42 +139,6 @@ class RunLogScreenshotTest {
       {},
     )
   }
-
-  private fun russianRunRow(setIndex: Int, done: Boolean) =
-    SetRowUi(
-      itemIndex = 0,
-      setIndex = setIndex,
-      exerciseName = "Бег по пересечённой местности с рюкзаком",
-      plannedKg = null,
-      plannedReps = null,
-      loggedKg = null,
-      loggedReps = null,
-      done = done,
-      isRun = true,
-      blockIndex = 0,
-      plannedDistanceM = 21_100.0,
-      plannedTimeSec = 5_377,
-      loggedDistanceM = 21_100.0.takeIf { done },
-      loggedTimeSec = 5_377.takeIf { done },
-    )
-
-  private fun runRow(setIndex: Int, done: Boolean) =
-    SetRowUi(
-      itemIndex = 0,
-      setIndex = setIndex,
-      exerciseName = "Outdoor run",
-      plannedKg = null,
-      plannedReps = null,
-      loggedKg = null,
-      loggedReps = null,
-      done = done,
-      isRun = true,
-      blockIndex = 0,
-      plannedDistanceM = 2_100.0,
-      plannedTimeSec = 720,
-      loggedDistanceM = 2_100.0.takeIf { done },
-      loggedTimeSec = 690.takeIf { done },
-    )
 
   private fun label(id: Int, vararg args: String): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id, *args)

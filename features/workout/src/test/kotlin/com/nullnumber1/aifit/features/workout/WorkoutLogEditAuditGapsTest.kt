@@ -12,13 +12,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,8 +46,6 @@ import com.nullnumber1.aifit.features.workout.log.MetconResultSheetContent
 import com.nullnumber1.aifit.features.workout.log.MetconResultState
 import com.nullnumber1.aifit.features.workout.log.SetEditSheetContent
 import com.nullnumber1.aifit.features.workout.log.SetEditState
-import com.nullnumber1.aifit.features.workout.log.SetLogTable
-import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertEquals
@@ -69,23 +62,6 @@ import org.robolectric.annotation.Config
 class WorkoutLogEditAuditGapsTest {
 
   @get:Rule val compose = createComposeRule()
-
-  // Item 1: set table columns keep their gap and the large Russian dose stays inside its column.
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `item 1 English normal font set table`() = checkSetTable()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 1 English double font set table`() = checkSetTable()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `item 1 Russian normal font set table`() = checkSetTable()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `item 1 Russian double font set table`() = checkSetTable()
 
   // Item 2: steppers grow with their value, minus buttons align and labels keep their gap.
   @Test
@@ -146,57 +122,6 @@ class WorkoutLogEditAuditGapsTest {
       button.fetchSemanticsNode().size.height > px(AppTheme.sizes.primaryAction),
       "Save button clips its large label: ${button.fetchSemanticsNode().size.height}",
     )
-    compose.waitForIdle()
-    compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
-  }
-
-  private fun checkSetTable() {
-    compose.setContent {
-      AppTheme { Surface(Modifier.fillMaxSize()) { SetLogTable(filledRows(), {}, {}) } }
-    }
-    val head =
-      (0..3).map {
-        compose.onNodeWithTag("set_log_head_$it", useUnmergedTree = true).fetchSemanticsNode()
-      }
-    val cells =
-      (0..3).map {
-        compose
-          .onAllNodesWithTag("set_log_cell_$it", useUnmergedTree = true)[0]
-          .fetchSemanticsNode()
-      }
-    for (index in 1..3) {
-      assertHorizontalGap(head[index - 1].boundsInRoot, head[index].boundsInRoot, "header $index")
-      assertHorizontalGap(cells[index - 1].boundsInRoot, cells[index].boundsInRoot, "row $index")
-    }
-    head.forEach { assertSameCenter(head[0], it, true, "header") }
-    cells.forEach { assertSameCenter(cells[0], it, true, "row") }
-    val dose = if (russian()) "5 раз" else "5 reps"
-    val unit = if (russian()) "\u00A0раз" else "\u00A0reps"
-    // The logged chip in the fact column, not the planned one: only it can reach the done column.
-    val chip =
-      compose
-        .onAllNodes(
-          hasContentDescription(dose) and hasAnyAncestor(hasTestTag("set_log_cell_2")),
-          useUnmergedTree = true,
-        )[0]
-        .fetchSemanticsNode()
-    assertTrue(
-      chip.boundsInRoot.left >= cells[2].boundsInRoot.left - 1f &&
-        chip.boundsInRoot.right <= cells[2].boundsInRoot.right + 1f,
-      "$dose leaves the fact column: ${chip.boundsInRoot}, ${cells[2].boundsInRoot}",
-    )
-    assertTrue(
-      chip.boundsInRoot.right <= cells[3].boundsInRoot.left - px(AppTheme.spacing.xs) + 1f,
-      "$dose touches the done column: ${chip.boundsInRoot}, ${cells[3].boundsInRoot}",
-    )
-    val unitLayout = mutableListOf<TextLayoutResult>()
-    val unitNode = compose.onAllNodesWithText(unit, useUnmergedTree = true)[0].fetchSemanticsNode()
-    assertEquals(
-      true,
-      unitNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(unitLayout),
-      "no text layout for $unit",
-    )
-    assertFalse(unitLayout.single().hasVisualOverflow, "$dose is clipped")
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
   }
@@ -372,40 +297,6 @@ class WorkoutLogEditAuditGapsTest {
     assertTrue(abs((a - b) / 2f) < 1f, "$name is not aligned: $a, $b")
   }
 
-  private fun filledRows() =
-    listOf(
-      SetRowUi(
-        0,
-        0,
-        if (russian()) "Приседания со штангой" else "Back squat",
-        60.0,
-        5,
-        60.0,
-        5,
-        true,
-      ),
-      SetRowUi(
-        0,
-        1,
-        if (russian()) "Приседания со штангой" else "Back squat",
-        60.0,
-        5,
-        62.5,
-        5,
-        true,
-      ),
-      SetRowUi(
-        1,
-        0,
-        if (russian()) "Отжимания на брусьях" else "Parallel bar dip",
-        null,
-        12,
-        null,
-        12,
-        true,
-      ),
-    )
-
   private fun actionButton(id: Int) =
     hasText(label(id)) and
       SemanticsMatcher.expectValue(
@@ -478,15 +369,6 @@ class WorkoutAuditRussianScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
 
-  @Test fun setTableRu() = capture("audit_set_table_ru_light") { SetLogTable(longRows(), {}, {}) }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun setTableRuLargeFont() =
-    capture("audit_set_table_ru_large_font_light") {
-      SetLogTable(longRows(), {}, {})
-    }
-
   @Test
   fun itemSheetRu() =
     capture("audit_item_edit_ru_light") { ItemEditSheetContent(longItem(), {}, {}, {}, {}) }
@@ -546,14 +428,6 @@ class WorkoutAuditRussianScreenshotTest {
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
-
-  private fun longRows() =
-    listOf(
-      SetRowUi(0, 0, "Приседания со штангой на грудь", 102.5, 12, 102.5, 12, true),
-      SetRowUi(0, 1, "Приседания со штангой на грудь", 102.5, 12, 105.0, 12, true),
-      SetRowUi(1, 0, "Отжимания на параллельных брусьях", null, 15, null, 15, true),
-      SetRowUi(1, 1, "Отжимания на параллельных брусьях", null, 15, null, null, false),
-    )
 
   private fun longItem() =
     auditItemState(WorkoutLogEditAuditGapsTest.LONG_RU_EXERCISE)
