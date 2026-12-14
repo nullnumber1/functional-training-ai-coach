@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.label.clockParts
@@ -94,6 +95,8 @@ internal fun RestBar(
   visible: Boolean,
   modifier: Modifier = Modifier,
   onClockLayout: (TextLayoutResult) -> Unit = {},
+  /** In a compact row the toolbar sits beside the bar, so the bottom separator is not needed. */
+  compact: Boolean = false,
 ) {
   var lastTimer by remember { mutableStateOf(timer) }
   if (timer != null) lastTimer = timer
@@ -104,13 +107,17 @@ internal fun RestBar(
     modifier = modifier,
   ) {
     lastTimer?.let {
-      Box(Modifier.testTag(REST_BAR_TAG)) { RestBarContent(it, onClockLayout) }
+      Box(Modifier.testTag(REST_BAR_TAG)) { RestBarContent(it, onClockLayout, compact) }
     }
   }
 }
 
 @Composable
-private fun RestBarContent(timer: TimerUi, onClockLayout: (TextLayoutResult) -> Unit) {
+private fun RestBarContent(
+  timer: TimerUi,
+  onClockLayout: (TextLayoutResult) -> Unit,
+  compact: Boolean,
+) {
   val label = phaseLabel(RunPhase.Rest)
   val clock = clockParts(timer.remaining)
   val clockText = "${clock.minutes}:${clock.seconds.toString().padStart(2, '0')}"
@@ -122,9 +129,11 @@ private fun RestBarContent(timer: TimerUi, onClockLayout: (TextLayoutResult) -> 
     contentColor = colors.content,
     shape = MaterialTheme.shapes.large,
     modifier =
-      Modifier.fillMaxWidth().padding(bottom = AppTheme.spacing.m).clearAndSetSemantics {
-        contentDescription = description
-      },
+      Modifier.fillMaxWidth()
+        .padding(bottom = if (compact) 0.dp else AppTheme.spacing.m)
+        .clearAndSetSemantics {
+          contentDescription = description
+        },
   ) {
     Column(
       Modifier.fillMaxWidth()

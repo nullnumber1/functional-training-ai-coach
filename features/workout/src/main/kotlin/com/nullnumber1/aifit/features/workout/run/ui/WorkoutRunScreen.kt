@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -86,6 +87,12 @@ import com.nullnumber1.aifit.features.workout.model.ItemUi
 import kotlin.time.Duration.Companion.seconds
 
 private const val RING_TRACK_ALPHA = 0.2f
+
+/**
+ * Below this window height the Rest control and the toolbar share one row instead of stacking. The
+ * value is in dp as a plain number so the feature keeps its raw-dp token rule.
+ */
+private const val COMPACT_HEIGHT_DP = 480
 
 /** Test hook: locates the floating toolbar when asserting bottom clearance. */
 internal const val RUN_TOOLBAR_TAG = "run_toolbar"
@@ -207,7 +214,10 @@ internal fun WorkoutRunScreenContent(
   onViewportBottomPadding(toolbarSpace)
   val density = LocalDensity.current
   PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+      // A short window (split screen) must not spend a third of its height on stacked controls.
+      // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
+      val compact = maxHeight.value < COMPACT_HEIGHT_DP
       // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
       // inside the scroll would scroll away and let exercise names overlap the clock and icons.
       // The bottom controls are kept out of the viewport the same way, so list text is never drawn
@@ -245,12 +255,13 @@ internal fun WorkoutRunScreenContent(
         // "Exercises" island would show the same names a second time (#233).
         logContent()
       }
-      Column(
+      // The same horizontal safe area as the scrolling column: in landscape the camera cutout and
+      // a side navigation bar must not be covered by the floating controls. The measured height
+      // reserves the viewport space in both layouts, so a resize never leaves an empty band.
+      val bottomControls =
         Modifier.align(Alignment.BottomCenter)
           .fillMaxWidth()
           .testTag(RUN_BOTTOM_CONTROLS_TAG)
-          // The same horizontal safe area as the scrolling column: in landscape the camera
-          // cutout and a side navigation bar must not be covered by the floating controls.
           .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
           .onSizeChanged { size ->
             val measured = with(density) { size.height.toDp() }
@@ -258,33 +269,69 @@ internal fun WorkoutRunScreenContent(
             // reduce the scroll range and jump the list under the user's finger, so keep the
             // larger reservation while it is entering. When it hides, follow the current height.
             if (!restBarVisible || measured > toolbarSpace) toolbarSpace = measured
-          },
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        RestButton(
-          restSec = state.restSec,
-          resting = state.timer?.phase == RunPhase.Rest,
-          onClick = onRest,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
-        )
-        RestBar(
-          timer = state.timer,
-          visible = restBarVisible,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
-        )
-        RunToolbar(
-          state,
-          onStartPause,
-          onNextBlock,
-          onRoundTap,
-          onFinish,
-          Modifier.testTag(RUN_TOOLBAR_TAG)
-            .padding(horizontal = AppTheme.spacing.l)
-            // Horizontal insets already come from the bottom column; keep only the bottom inset
-            // here so a side navigation bar does not inset the toolbar twice.
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(vertical = AppTheme.spacing.m),
-        )
+          }
+      if (compact) {
+        Row(
+          bottomControls,
+          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.l)) {
+            RestButton(
+              restSec = state.restSec,
+              resting = state.timer?.phase == RunPhase.Rest,
+              onClick = onRest,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            RestBar(
+              timer = state.timer,
+              visible = restBarVisible,
+              modifier = Modifier.fillMaxWidth(),
+              compact = true,
+            )
+          }
+          RunToolbar(
+            state,
+            onStartPause,
+            onNextBlock,
+            onRoundTap,
+            onFinish,
+            Modifier.testTag(RUN_TOOLBAR_TAG)
+              .padding(horizontal = AppTheme.spacing.l)
+              // Horizontal insets already come from the bottom controls container; keep only the
+              // bottom inset here so a side navigation bar does not inset the toolbar twice.
+              .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+              .padding(vertical = AppTheme.spacing.xs),
+            fillWidth = false,
+          )
+        }
+      } else {
+        Column(bottomControls, horizontalAlignment = Alignment.CenterHorizontally) {
+          RestButton(
+            restSec = state.restSec,
+            resting = state.timer?.phase == RunPhase.Rest,
+            onClick = onRest,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+          )
+          RestBar(
+            timer = state.timer,
+            visible = restBarVisible,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+          )
+          RunToolbar(
+            state,
+            onStartPause,
+            onNextBlock,
+            onRoundTap,
+            onFinish,
+            Modifier.testTag(RUN_TOOLBAR_TAG)
+              .padding(horizontal = AppTheme.spacing.l)
+              // Horizontal insets already come from the bottom controls container; keep only the
+              // bottom inset here so a side navigation bar does not inset the toolbar twice.
+              .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+              .padding(vertical = AppTheme.spacing.m),
+          )
+        }
       }
     }
   }

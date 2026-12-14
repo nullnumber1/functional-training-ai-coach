@@ -94,13 +94,21 @@ fun RunToolbar(
   onRoundTap: () -> Unit,
   onFinish: () -> Unit,
   modifier: Modifier = Modifier,
+  /**
+   * A short window puts the toolbar next to the Rest control, so it must wrap its own actions
+   * instead of filling the whole row. The full-height layout keeps the bar edge-to-edge.
+   */
+  fillWidth: Boolean = true,
 ) {
   val (labelRes, running) = startControl(state.timer)
   val startLabel = stringResource(labelRes)
   val actions = runActions(state, onRoundTap, onFinish, onNextBlock)
   val density = LocalDensity.current
   var menuExpanded by remember { mutableStateOf(false) }
-  BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+  BoxWithConstraints(
+    modifier = if (fillWidth) modifier.fillMaxWidth() else modifier,
+    contentAlignment = Alignment.Center,
+  ) {
     val innerWidth =
       innerToolbarWidth(maxWidth, density, LocalLayoutDirection.current) -
         if (state.timerAvailable) AppTheme.sizes.touchTarget + AppTheme.spacing.xs else 0.dp

@@ -4,10 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
@@ -27,7 +29,7 @@ import org.robolectric.annotation.Config
  * cutout, so the insets are supplied explicitly.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land")
+@Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
 class RunBottomControlsTest {
   @get:Rule val compose = createComposeRule()
 
@@ -80,6 +82,44 @@ class RunBottomControlsTest {
     assertTrue(
       abs(padding.value - controls.value) <= 1f,
       "viewport padding $padding does not match the current controls height $controls",
+    )
+  }
+
+  /** A split-screen resize switches the controls from two rows to one; the viewport follows. */
+  @Test
+  fun `viewport bottom padding follows controls across a compact resize`() {
+    var size by mutableStateOf(DpSize(CONTROL_WIDTH.dp, FULL_HEIGHT.dp))
+    var padding = 0.dp
+    compose.setContent {
+      DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+        AppTheme {
+          WorkoutRunScreenContent(
+            sampleRunState(withTimer = false),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            onViewportBottomPadding = { padding = it },
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    val fullHeight = controlsHeight()
+    assertTrue(
+      abs(padding.value - fullHeight.value) <= 1f,
+      "full-height viewport padding $padding does not match the controls height $fullHeight",
+    )
+
+    size = DpSize(CONTROL_WIDTH.dp, COMPACT_HEIGHT.dp)
+    compose.waitForIdle()
+    val compact = controlsHeight()
+    assertTrue(compact < fullHeight, "compact controls $compact are not shorter than $fullHeight")
+    assertTrue(
+      abs(padding.value - compact.value) <= 1f,
+      "compact viewport padding $padding does not match the controls height $compact",
     )
   }
 
@@ -137,3 +177,6 @@ class RunBottomControlsTest {
 
 private const val CUTOUT_LEFT = 96
 private const val CUTOUT_RIGHT = 64
+private const val CONTROL_WIDTH = 411
+private const val FULL_HEIGHT = 600
+private const val COMPACT_HEIGHT = 450
