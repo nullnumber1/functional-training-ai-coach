@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.vm
 
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -8,6 +9,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -37,11 +39,13 @@ class HistoryRouteScreenshotTest {
         ),
         historyZone,
       )
-    compose.setContent { AppTheme { Surface { HistoryListRoute(viewModel, {}, {}) } } }
+    val theme = mutableStateOf(ThemeSettings())
+    compose.setContent { AppTheme(theme.value) { Surface { HistoryListRoute(viewModel, {}, {}) } } }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/history_list_route_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test
@@ -53,11 +57,13 @@ class HistoryRouteScreenshotTest {
         FakeCatalog(),
         historyZone,
       )
-    compose.setContent { AppTheme { Surface { HistoryDetailRoute(viewModel, {}) } } }
+    val theme = mutableStateOf(ThemeSettings())
+    compose.setContent { AppTheme(theme.value) { Surface { HistoryDetailRoute(viewModel, {}) } } }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/history_detail_route_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test
@@ -70,8 +76,9 @@ class HistoryRouteScreenshotTest {
         progressClock,
         progressZone,
       )
+    val theme = mutableStateOf(ThemeSettings())
     compose.setContent {
-      AppTheme {
+      AppTheme(theme.value) {
         Surface {
           HistoryRoute(
             viewModel = listViewModel,
@@ -87,6 +94,7 @@ class HistoryRouteScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/history_route_progress_view_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test fun progressRoute() = captureProgress(ThemeMode.Light, "progress_route_light")
@@ -124,12 +132,12 @@ class HistoryRouteScreenshotTest {
         progressClock,
         progressZone,
       )
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { ProgressRoute(viewModel, {}) } }
-    }
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(theme.value) { Surface { ProgressRoute(viewModel, {}) } } }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }
