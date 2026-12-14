@@ -6,10 +6,11 @@
   <!-- The caption stands alone; the spoken form is lowercased inside a sentence. -->
   <string name="timer_ring_round">Раунд %1$d из %2$d</string>
   <string name="timer_ring_round_spoken">раунд %1$d из %2$d</string>
-  <string name="timer_ring_remaining">Осталось %1$s %2$s</string>
-  <string name="timer_ring_remaining_seconds">Осталось %1$s</string>
-  <string name="timer_ring_elapsed">Прошло %1$s %2$s</string>
-  <string name="timer_ring_elapsed_seconds">Прошло %1$s</string>
+  <!-- Spoken after a comma in timer_ring_description, so these stay lower case. -->
+  <string name="timer_ring_remaining">осталось %1$s %2$s</string>
+  <string name="timer_ring_remaining_seconds">осталось %1$s</string>
+  <string name="timer_ring_elapsed">прошло %1$s %2$s</string>
+  <string name="timer_ring_elapsed_seconds">прошло %1$s</string>
   <string name="timer_ring_description">%1$s, %2$s</string>
   <string name="timer_ring_description_with_round">%1$s, %2$s, %3$s</string>
   <string name="timer_unit_seconds">сек</string>
