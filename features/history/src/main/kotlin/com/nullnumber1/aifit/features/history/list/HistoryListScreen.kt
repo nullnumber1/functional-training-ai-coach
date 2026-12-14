@@ -459,7 +459,7 @@ private fun DebriefText(text: String, modifier: Modifier = Modifier) {
   Text(
     text = text,
     style = MaterialTheme.typography.labelMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    color = MaterialTheme.colorScheme.onSurface,
     maxLines = 2,
     onTextLayout = { overflowing = it.hasVisualOverflow },
     modifier = modifier.fadeOverflow(overflowing, FadeOverflowOrientation.Bottom),

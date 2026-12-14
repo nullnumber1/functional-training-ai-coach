@@ -45,15 +45,7 @@ class HistoryDebriefViewModelTest {
   private fun viewModel(
     record: com.nullnumber1.aifit.core.model.history.WorkoutRecord,
     workouts: FakeWorkouts,
-    processor: PendingDebriefProcessor,
-  ) =
-    HistoryDetailViewModel(
-      record.id,
-      workouts,
-      FakeCatalog(),
-      historyZone,
-      processor = processor,
-    )
+  ) = HistoryDetailViewModel(record.id, workouts, FakeCatalog(), historyZone)
 
   @Test
   fun `process now writes facts once and clears the busy state`() =
@@ -64,14 +56,14 @@ class HistoryDebriefViewModelTest {
         FakeProcessor(result = true) {
           workouts.publish(listOf(record.copy(debriefPending = false)))
         }
-      val viewModel = viewModel(record, workouts, processor)
+      val viewModel = viewModel(record, workouts)
 
       viewModel.state.test {
         assertTrue(awaitItem() is HistoryDetailVmState.Loading)
         advanceUntilIdle()
         assertTrue(expectMostRecentItem() is HistoryDetailVmState.Content)
 
-        viewModel.processNow()
+        viewModel.processNow(processor)
         advanceUntilIdle()
         assertEquals(listOf(record.id), processor.ids)
         val done = expectMostRecentItem() as HistoryDetailVmState.Content
@@ -88,17 +80,17 @@ class HistoryDebriefViewModelTest {
       val record = completedWorkout.copy(debriefPending = true)
       val workouts = FakeWorkouts(listOf(record))
       val processor = FakeProcessor(result = false)
-      val viewModel = viewModel(record, workouts, processor)
+      val viewModel = viewModel(record, workouts)
 
       viewModel.state.test {
         assertTrue(awaitItem() is HistoryDetailVmState.Loading)
         advanceUntilIdle()
-        viewModel.processNow()
+        viewModel.processNow(processor)
         advanceUntilIdle()
         val failed = expectMostRecentItem() as HistoryDetailVmState.Content
         assertTrue(failed.processError)
         assertTrue(!failed.processing)
-        viewModel.processNow()
+        viewModel.processNow(processor)
         advanceUntilIdle()
         assertEquals(listOf(record.id, record.id), processor.ids)
         cancelAndIgnoreRemainingEvents()
@@ -109,12 +101,12 @@ class HistoryDebriefViewModelTest {
   fun `process now is ignored when the debrief is not pending`() =
     runTest(dispatcher) {
       val processor = FakeProcessor(result = true)
-      val viewModel = viewModel(completedWorkout, FakeWorkouts(listOf(completedWorkout)), processor)
+      val viewModel = viewModel(completedWorkout, FakeWorkouts(listOf(completedWorkout)))
 
       viewModel.state.test {
         assertTrue(awaitItem() is HistoryDetailVmState.Loading)
         advanceUntilIdle()
-        viewModel.processNow()
+        viewModel.processNow(processor)
         advanceUntilIdle()
         assertTrue(processor.ids.isEmpty())
         cancelAndIgnoreRemainingEvents()

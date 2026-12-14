@@ -27,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
@@ -55,7 +56,10 @@ private fun pendingRecord(id: String = "w1"): WorkoutRecord =
     debriefPending = true,
   )
 
-private class AnsweringClient(vararg answers: AiResult<ChatCompletion>) : ChatClient {
+private class AnsweringClient(
+  vararg answers: AiResult<ChatCompletion>,
+  private val before: suspend () -> Unit = {},
+) : ChatClient {
   val messages = mutableListOf<List<ChatMessage>>()
   private val queued = answers.toMutableList()
 
@@ -66,6 +70,7 @@ private class AnsweringClient(vararg answers: AiResult<ChatCompletion>) : ChatCl
     maxTokens: Int,
     onUpdate: suspend (StreamUpdate) -> Unit,
   ): AiResult<ChatCompletion> {
+    before()
     check(queued.isNotEmpty()) { "unexpected extra request" }
     this.messages += messages
     return queued.removeAt(0)
@@ -293,6 +298,44 @@ class ProcessPendingDebriefsTest {
     online.emit(false)
     online.emit(true)
     runCurrent()
+    assertEquals(1, env.workouts.saved.size)
+  }
+
+  @Test
+  fun `connectivity changes during a long attempt are processed afterwards`() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val entered = CompletableDeferred<Unit>()
+    var calls = 0
+    val client =
+      AnsweringClient(
+        AiResult.Failure(AiError.Timeout),
+        success(),
+        before = {
+          calls++
+          entered.complete(Unit)
+          if (calls == 1) gate.await()
+        },
+      )
+    val online = MutableSharedFlow<Boolean>(replay = 1, extraBufferCapacity = 4)
+    val env =
+      TestEnv(
+        client,
+        network =
+          object : NetworkStatus {
+            override val online: Flow<Boolean> = online
+          },
+      )
+    observePendingDebriefs(env.network, env.processor, backgroundScope)
+    runCurrent()
+    online.tryEmit(true)
+    runCurrent()
+    entered.await()
+    online.tryEmit(false)
+    online.tryEmit(true)
+    gate.complete(Unit)
+    runCurrent()
+
+    assertEquals(2, client.messages.size)
     assertEquals(1, env.workouts.saved.size)
   }
 }

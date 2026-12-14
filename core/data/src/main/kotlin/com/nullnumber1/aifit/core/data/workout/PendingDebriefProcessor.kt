@@ -8,3 +8,11 @@ interface PendingDebriefProcessor {
   /** Returns false when the workout stays pending. */
   suspend fun processOne(id: String): Boolean
 }
+
+/**
+ * Application-level owner of the manual action. Screens read it from their context so the host that
+ * assembles their ViewModels does not need to depend on the AI layer.
+ */
+interface PendingDebriefProcessorOwner {
+  val pendingDebriefProcessor: PendingDebriefProcessor
+}

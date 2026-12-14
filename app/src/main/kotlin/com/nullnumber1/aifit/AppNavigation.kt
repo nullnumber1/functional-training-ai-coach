@@ -555,7 +555,6 @@ internal fun AppNavHost(
                               graph.workouts,
                               graph.catalog,
                               graph.zone(),
-                              processor = (graph.application as AifitApp).pendingDebriefProcessor,
                             )
                           }
                         },

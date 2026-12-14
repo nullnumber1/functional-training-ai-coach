@@ -40,7 +40,6 @@ class HistoryDetailViewModel(
   catalog: CatalogRepository,
   zone: ZoneId,
   clock: Clock = Clock.System,
-  private val processor: PendingDebriefProcessor? = null,
 ) : ViewModel() {
 
   private val deleteConfirmation = MutableStateFlow(false)
@@ -93,11 +92,13 @@ class HistoryDetailViewModel(
     val processFailed: Boolean,
   )
 
-  /** Extracts the facts of a pending debrief on demand (F19); failures leave it pending. */
-  fun processNow() {
+  /**
+   * Extracts the facts of a pending debrief on demand (F19); failures leave it pending. [debriefs]
+   * comes from the host so the ViewModel does not depend on the AI layer.
+   */
+  fun processNow(debriefs: PendingDebriefProcessor) {
     val content = state.value as? HistoryDetailVmState.Content ?: return
-    val debriefs = processor
-    if (!content.debriefPending || content.processing || debriefs == null) return
+    if (!content.debriefPending || content.processing) return
     processing.value = true
     processError.value = false
     viewModelScope.launch {

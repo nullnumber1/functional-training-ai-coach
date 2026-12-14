@@ -12,10 +12,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 /**
  * Connectivity of the running process. A dynamic receiver is enough while the app is open and needs
  * no extra manifest permission; the optimistic first value makes the app-start attempt, and a
- * failed extraction simply stays pending if there was no network yet.
+ * failed extraction simply stays pending if there was no network yet. The buffer keeps short
+ * connectivity changes during a long extraction from being dropped while that collector is busy.
  */
 class AndroidNetworkStatus(application: Application) : NetworkStatus {
-  private val state = MutableSharedFlow<Boolean>(replay = 1)
+  private val state = MutableSharedFlow<Boolean>(replay = 1, extraBufferCapacity = 4)
 
   override val online: Flow<Boolean> = state
 

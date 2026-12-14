@@ -4,11 +4,12 @@ import android.app.Application
 import com.nullnumber1.aifit.core.ai.debrief.AndroidNetworkStatus
 import com.nullnumber1.aifit.core.ai.debrief.ProcessPendingDebriefs
 import com.nullnumber1.aifit.core.ai.debrief.observePendingDebriefs
+import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
 import com.nullnumber1.aifit.widget.WidgetDataSource
 import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import dev.zacsweers.metro.createGraphFactory
 
-class AifitApp : Application(), WidgetDataSourceOwner {
+class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOwner {
   val graph: AppGraph by lazy { createGraphFactory<AppGraph.Factory>().create(this) }
 
   private val defaultWidgetUpdater: WidgetUpdater by lazy { glanceWidgetUpdater(this) }
@@ -21,7 +22,7 @@ class AifitApp : Application(), WidgetDataSourceOwner {
   private val networkStatus by lazy { AndroidNetworkStatus(this) }
 
   /** One instance for the automatic trigger and the manual action in History detail (F19). */
-  internal val pendingDebriefProcessor by lazy {
+  override val pendingDebriefProcessor by lazy {
     ProcessPendingDebriefs(
       graph.workouts,
       graph.settings,
