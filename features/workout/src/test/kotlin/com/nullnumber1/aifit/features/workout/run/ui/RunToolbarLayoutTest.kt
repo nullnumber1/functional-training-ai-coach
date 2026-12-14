@@ -242,6 +242,21 @@ class RunToolbarLayoutTest {
     assertEquals(1, layout.lineCount, "$text wraps")
   }
 
+  @Test
+  fun `add round keeps its slot between ready and running`() {
+    val amrap = sampleAmrapState().copy(canFinishEarly = false)
+    var current = amrap.copy(timer = amrap.timer!!.copy(phase = RunPhase.Ready), roundsCounted = 0)
+    render { current }
+    val addRound = label(R.string.run_add_round)
+    val ready = compose.onNodeWithText(addRound).fetchSemanticsNode()
+    current = amrap
+    compose.waitForIdle()
+    val running = compose.onNodeWithText(addRound).fetchSemanticsNode()
+
+    assertEquals(ready.size.width, running.size.width)
+    assertEquals(ready.positionInRoot, running.positionInRoot)
+  }
+
   private fun render(state: () -> RunUiState = { largestActions() }) {
     compose.setContent {
       AppTheme {

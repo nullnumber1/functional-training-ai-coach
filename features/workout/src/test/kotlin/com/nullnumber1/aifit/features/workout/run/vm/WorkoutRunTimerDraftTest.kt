@@ -57,6 +57,8 @@ internal class WorkoutRunTimerDraftTest {
         FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)))
       val vm = viewModel(workouts, timer)
       advanceUntilIdle()
+      timer.emit(RunVmFixtures.status(AMRAP, TimerPhase.Work, remaining = 90.seconds))
+      advanceUntilIdle()
       repeat(3) {
         vm.roundTap()
         advanceUntilIdle()
