@@ -101,4 +101,33 @@ class TitleTruncationTest {
     assertEquals("", wrapTitle("Morning strength", 0, 2))
     assertEquals("", wrapTitle("Morning strength", 10, 0))
   }
+
+  @Test
+  fun `title that fits has no ellipsis`() {
+    assertEquals(longTitle, wrapTitleWithEllipsis(longTitle, 22, 4))
+  }
+
+  @Test
+  fun `truncated title ends with an ellipsis on the last line`() {
+    assertEquals(
+      "Full-Body Restart: Deadlift, Pull-Up$ellipsis",
+      wrapTitleWithEllipsis(longTitle, 9, 4),
+    )
+    assertEquals("Full-Body Restart:$ellipsis", wrapTitleWithEllipsis(longTitle, 10, 2))
+  }
+
+  @Test
+  fun `ellipsis never pushes the last line past the character budget`() {
+    val result = wrapTitleWithEllipsis(longTitle, 9, 4)
+
+    assertTrue(result.endsWith(ellipsis))
+    assertTrue(result.substringAfterLast(' ').length <= 9)
+    assertFalse(result.contains(tripleDot))
+  }
+
+  @Test
+  fun `non-positive line width or line count yields no ellipsis`() {
+    assertEquals("", wrapTitleWithEllipsis("Morning strength", 0, 2))
+    assertEquals("", wrapTitleWithEllipsis("Morning strength", 10, 0))
+  }
 }
