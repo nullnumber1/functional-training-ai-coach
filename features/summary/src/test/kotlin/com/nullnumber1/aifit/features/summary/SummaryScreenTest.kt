@@ -444,7 +444,8 @@ class SummaryScreenTest {
         actual = ReviewValues(reps = 6, done = true),
         editableKg = true,
       )
-    val phase = DebriefUiState.Review(listOf(row))
+    val skipped = row.copy(key = "s:0:0:1", actual = ReviewValues(done = false), editableKg = false)
+    val phase = DebriefUiState.Review(listOf(row, skipped))
     val edited = mutableListOf<Pair<String, Double?>>()
     render(
       state = sampleState(debrief = phase),
@@ -456,6 +457,7 @@ class SummaryScreenTest {
           onSend = {},
           onEnough = {},
           onKgChanged = { key, kg -> edited += key to kg },
+          onRowEdited = { _, _ -> },
           onRetry = {},
           onSaveWithoutDetails = {},
           onSave = {},
@@ -464,6 +466,9 @@ class SummaryScreenTest {
     )
 
     compose.onNodeWithTag("summary-review-kg-s:0:0:0").assertExists().performTextReplacement("62.5")
+    // A skipped set has no weight cell and is not reported as missing one (F19 clarification 2).
+    compose.onNodeWithTag("summary-review-kg-s:0:0:1").assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.summary_debrief_skipped)).assertExists()
 
     assertEquals(listOf("s:0:0:0" to 62.5), edited)
   }
@@ -474,7 +479,7 @@ class SummaryScreenTest {
     onDictate: () -> Unit = {},
     debrief: DebriefUiState? = null,
     debriefCallbacks: DebriefCallbacks =
-      DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}),
+      DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}),
   ) {
     testState.value = state
     compose.setContent {

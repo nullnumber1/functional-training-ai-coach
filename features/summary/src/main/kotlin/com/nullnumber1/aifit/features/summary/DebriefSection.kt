@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.summary
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +60,26 @@ internal fun DebriefSection(
       }
     is DebriefUiState.Question ->
       QuestionBody(phase, callbacks, dictationButton, modelDownloadMb, modifier)
-    is DebriefUiState.Review -> ReviewTable(phase.rows, callbacks.onKgChanged, modifier)
+    is DebriefUiState.Review -> {
+      var editingKey by remember { mutableStateOf<String?>(null) }
+      ReviewTable(
+        rows = phase.rows,
+        onKgChanged = callbacks.onKgChanged,
+        onRowClick = { editingKey = it },
+        modifier = modifier,
+      )
+      val editingRow = editingKey?.let { key -> phase.rows.firstOrNull { it.key == key } }
+      if (editingRow != null) {
+        ReviewEditorSheet(
+          row = editingRow,
+          onSave = { values ->
+            callbacks.onRowEdited(editingRow.key, values)
+            editingKey = null
+          },
+          onDismiss = { editingKey = null },
+        )
+      }
+    }
     is DebriefUiState.Failed -> DebriefError(phase, callbacks, modifier)
   }
 }
@@ -141,7 +161,7 @@ private fun QuestionBody(
 }
 
 @Composable
-private fun ReviewTitle.resolve(): String =
+internal fun ReviewTitle.resolve(): String =
   when (this) {
     is ReviewTitle.Text -> value
     is ReviewTitle.Resource -> stringResource(res)
@@ -152,6 +172,7 @@ private fun ReviewTitle.resolve(): String =
 private fun ReviewTable(
   rows: List<ReviewRow>,
   onKgChanged: (String, Double?) -> Unit,
+  onRowClick: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -178,7 +199,12 @@ private fun ReviewTable(
         )
         previousTitle = row.title
       }
-      Row(modifier = Modifier.fillMaxWidth()) {
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .clickable { onRowClick(row.key) }
+            .testTag("summary-review-row-${row.key}"),
+      ) {
         ValueCell(row.plan, editable = false, key = row.key, onKgChanged = { _, _ -> })
         ValueCell(row.actual, editable = row.editableKg, key = row.key, onKgChanged = onKgChanged)
       }
@@ -337,7 +363,8 @@ private fun DebriefError(
   }
 }
 
-private val previewCallbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+private val previewCallbacks =
+  DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
 
 @Preview
 @Composable

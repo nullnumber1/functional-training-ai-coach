@@ -87,6 +87,7 @@ fun SummaryRoute(
       onSend = { viewModel.onEvent(Event.SendAnswer) },
       onEnough = { viewModel.onEvent(Event.Enough) },
       onKgChanged = { key, kg -> viewModel.onEvent(Event.ReviewKgChanged(key, kg)) },
+      onRowEdited = { key, values -> viewModel.onEvent(Event.ReviewRowEdited(key, values)) },
       onRetry = { viewModel.onEvent(Event.Retry) },
       onSaveWithoutDetails = { viewModel.onEvent(Event.SaveWithoutDetails) },
       onSave = { viewModel.onEvent(Event.Save) },
