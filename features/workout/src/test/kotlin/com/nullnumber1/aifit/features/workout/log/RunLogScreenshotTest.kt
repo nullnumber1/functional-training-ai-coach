@@ -26,6 +26,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -45,19 +46,27 @@ class RunLogScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
 
-  @Test fun runSheetLight() = capture("log_run_sheet_light", ThemeMode.Light) { RunSheetContent() }
+  @Test
+  fun runSheetLight() =
+    capture("log_run_sheet_light", ThemeMode.Light, guardThemes = true) { RunSheetContent() }
 
-  @Test fun runSheetDark() = capture("log_run_sheet_dark", ThemeMode.Dark) { RunSheetContent() }
+  @Test
+  fun runSheetDark() =
+    capture("log_run_sheet_dark", ThemeMode.Dark, guardThemes = true) { RunSheetContent() }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
   fun runSheetRussianFont1() =
-    capture("log_run_sheet_ru_font_1", ThemeMode.Light) { RussianRunSheetContent() }
+    capture("log_run_sheet_ru_font_1", ThemeMode.Light, guardThemes = true) {
+      RussianRunSheetContent()
+    }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun runSheetRussianFont2() =
-    capture("log_run_sheet_ru_font_2", ThemeMode.Light) { RussianRunSheetContent() }
+    capture("log_run_sheet_ru_font_2", ThemeMode.Light, guardThemes = true) {
+      RussianRunSheetContent()
+    }
 
   @Test
   fun `the modal run sheet composes`() {
@@ -143,13 +152,20 @@ class RunLogScreenshotTest {
   private fun label(id: Int, vararg args: String): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
-  private fun capture(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
-    compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { content() } } }
+  private fun capture(
+    name: String,
+    mode: ThemeMode,
+    guardThemes: Boolean = false,
+    content: @Composable () -> Unit,
+  ) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(settings.value) { Surface { content() } } }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    if (guardThemes) compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private companion object {
