@@ -32,7 +32,9 @@ private const val BUFFER_BYTES = 64 * 1024
 private const val PROGRESS_STEP_BYTES = 256 * 1024
 private const val BYTE_MASK = 0xff
 
-/** Reserved for the install step: a download that barely fits would fail while promoting files. */
+/**
+ * Safety buffer on top of the download; the install itself is a rename and needs no extra bytes.
+ */
 private const val INSTALL_MARGIN_BYTES = 50L * 1024 * 1024
 
 private class NetworkProblem : IOException("speech model request failed")

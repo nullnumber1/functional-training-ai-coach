@@ -650,7 +650,7 @@ private fun SpeechStateText(text: String) {
 private fun failureSupporting(reason: SpeechFailureUi, bytesToFree: Long?): String {
   val base = stringResource(reason.labelRes())
   if (reason != SpeechFailureUi.Storage || bytesToFree == null) return base
-  val megabytes = bytesToFree.toMegabytes()
+  val megabytes = bytesToFree.toMegabytesCeiling()
   return stringResource(
     R.string.settings_speech_failure_storage_free,
     pluralStringResource(R.plurals.settings_speech_size, megabytes, megabytes),

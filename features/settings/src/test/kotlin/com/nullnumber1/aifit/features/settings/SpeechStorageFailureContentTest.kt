@@ -38,7 +38,35 @@ class SpeechStorageFailureContentTest {
     compose.assertNoMidWordLineBreaks()
   }
 
-  private fun showFailure() {
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `a sub-megabyte deficit is shown as one megabyte`() {
+    showFailure(300_000L)
+
+    compose.onNodeWithText("Not enough space on the phone. Free 1 MB and try again.").assertExists()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `a deficit just over a megabyte rounds up to the next one`() {
+    showFailure(420_000_001L)
+
+    compose
+      .onNodeWithText("Not enough space on the phone. Free 421 MB and try again.")
+      .assertExists()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `a fractional deficit rounds up in russian too`() {
+    showFailure(420_000_001L)
+
+    compose
+      .onNodeWithText("Недостаточно места на телефоне. Освободите 421 МБ и повторите попытку.")
+      .assertExists()
+  }
+
+  private fun showFailure(bytesToFree: Long = 420_000_000L) {
     compose.setContent {
       AppTheme {
         Surface {
@@ -47,7 +75,7 @@ class SpeechStorageFailureContentTest {
               SpeechModelUi.Failed(
                 SpeechFailureUi.Storage,
                 SpeechModel.GigaAmV4.totalBytes,
-                420_000_000L,
+                bytesToFree,
               ),
             onDownload = {},
             onCancel = {},
