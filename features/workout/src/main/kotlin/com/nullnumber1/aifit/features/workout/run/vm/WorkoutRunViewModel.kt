@@ -296,11 +296,19 @@ class WorkoutRunViewModel(
     }
   }
 
+  /**
+   * Counts a finished round by hand. A Ready block has no timer yet, and a finished timer has
+   * already saved its draft, so neither may change the count — a late tap must never add a round to
+   * a run that did not start (or that is already over).
+   */
   fun roundTap() {
     viewModelScope.launch {
       val block = position.value.block ?: return@launch
       val format = record()?.plan?.blocks?.getOrNull(block)?.format ?: return@launch
-      if (RunMapping.countsRounds(format)) setRounds(block, position.value.rounds + 1)
+      if (!RunMapping.countsRounds(format)) return@launch
+      val status = RunMapping.relevant(timer.status.value, workoutId, block)
+      if (!RunMapping.isRunning(status)) return@launch
+      setRounds(block, position.value.rounds + 1)
     }
   }
 

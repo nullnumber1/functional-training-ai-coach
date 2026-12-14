@@ -2,7 +2,12 @@ package com.nullnumber1.aifit.features.workout.run.ui
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -51,12 +56,34 @@ class RunToolbarTest {
     assertEquals(listOf("finish", "next"), events)
   }
 
-  private fun render(state: RunUiState, events: MutableList<String>) {
+  @Test
+  fun `add round is disabled ready and enabled while the clock runs`() {
+    val events = mutableListOf<String>()
+    val amrap = sampleAmrapState().copy(canFinishEarly = false)
+    val addRound = label(R.string.run_add_round)
+
+    var current by
+      mutableStateOf(
+        amrap.copy(timer = amrap.timer!!.copy(phase = RunPhase.Ready), roundsCounted = 0),
+      )
+    render({ current }, events)
+    compose.onNodeWithText(addRound).assertIsNotEnabled()
+
+    current = amrap
+    compose.waitForIdle()
+    compose.onNodeWithText(addRound).assertIsEnabled()
+    compose.onNodeWithText(addRound).performClick()
+    assertEquals(listOf("round"), events)
+  }
+
+  private fun render(state: RunUiState, events: MutableList<String>) = render({ state }, events)
+
+  private fun render(state: () -> RunUiState, events: MutableList<String>) {
     compose.setContent {
       AppTheme {
         Surface {
           RunToolbar(
-            state = state,
+            state = state(),
             onStartPause = { events += "start" },
             onNextBlock = { events += "next" },
             onRoundTap = { events += "round" },
