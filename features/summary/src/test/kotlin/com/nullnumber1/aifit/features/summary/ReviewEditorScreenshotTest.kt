@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.summary
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -30,6 +32,7 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -159,7 +162,58 @@ class ReviewEditorScreenshotTest {
   }
 
   @Test
+  fun `toggling the cap clears stale work counts from the saved result`() {
+    var saved: ReviewValues? = null
+    compose.setContent {
+      AppTheme { Surface { ReviewEditorBody(forTimeCappedRow(), { saved = it }) } }
+    }
+
+    compose.onNodeWithTag(ReviewEditors.EXTRA_REPS).assertExists()
+    compose.onNodeWithTag(ReviewEditors.CAPPED).performClick()
+    compose.onNodeWithTag(ReviewEditors.TIME).performTextReplacement("2:05")
+    compose.onNodeWithTag(ReviewEditors.SAVE).performClick()
+
+    assertEquals(ReviewValues(timeSec = 125, cappedOut = false), saved)
+  }
+
+  @Test
+  fun `a format without a cap toggle saves no stray clock or cap flag`() {
+    var saved: ReviewValues? = null
+    compose.setContent {
+      AppTheme { Surface { ReviewEditorBody(amrapRowWithStrayValues(), { saved = it }) } }
+    }
+
+    compose.onNodeWithTag(ReviewEditors.ROUNDS).performTextReplacement("5")
+    compose.onNodeWithTag(ReviewEditors.EXTRA_REPS).performTextReplacement("7")
+    compose.onNodeWithTag(ReviewEditors.SAVE).performClick()
+
+    assertEquals(ReviewValues(rounds = 5, extraReps = 7, cappedOut = false), saved)
+  }
+
+  @Test
   fun `the review row announces its edit action`() {
+    assertEquals(
+      ApplicationProvider.getApplicationContext<Context>()
+        .getString(R.string.summary_debrief_edit_row),
+      reviewRowClickLabel(),
+    )
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `the review row announces its edit action in Russian`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val configuration = Configuration(context.resources.configuration)
+    configuration.setLocale(Locale.forLanguageTag("ru"))
+    val russian = context.createConfigurationContext(configuration)
+
+    assertEquals(
+      russian.getString(R.string.summary_debrief_edit_row),
+      reviewRowClickLabel(),
+    )
+  }
+
+  private fun reviewRowClickLabel(): String? {
     compose.setContent {
       AppTheme {
         Surface {
@@ -172,18 +226,33 @@ class ReviewEditorScreenshotTest {
         }
       }
     }
-
     val actions =
       compose
         .onNodeWithTag("summary-review-row-s:0:0:0")
         .fetchSemanticsNode()
         .config[SemanticsActions.OnClick]
-    assertEquals(
-      ApplicationProvider.getApplicationContext<Context>()
-        .getString(R.string.summary_debrief_edit_row),
-      checkNotNull(actions).label,
-    )
+    return checkNotNull(actions).label
   }
+
+  private fun forTimeCappedRow() =
+    ReviewRow(
+      key = "b:0",
+      title = ReviewTitle.Text("For time"),
+      plan = ReviewValues(timeSec = 600),
+      actual = ReviewValues(rounds = 3, extraReps = 5, cappedOut = true),
+      editor = ReviewEditorKind.Metcon,
+      format = BlockFormat.ForTime,
+    )
+
+  private fun amrapRowWithStrayValues() =
+    ReviewRow(
+      key = "b:0",
+      title = ReviewTitle.Text("AMRAP"),
+      plan = ReviewValues(rounds = 4, timeSec = 300),
+      actual = ReviewValues(rounds = 3, extraReps = 5, timeSec = 900, cappedOut = true),
+      editor = ReviewEditorKind.Metcon,
+      format = BlockFormat.Amrap,
+    )
 
   private fun holdRow() =
     ReviewRow(

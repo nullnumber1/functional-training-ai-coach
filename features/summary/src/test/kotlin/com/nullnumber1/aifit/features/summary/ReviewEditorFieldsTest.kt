@@ -154,28 +154,39 @@ class ReviewEditorFieldsTest {
     assertNull(parseRunClock("90"))
     assertNull(parseRunClock(""))
     assertNull(parseRunClock("  "))
-    assertFalse(fieldValid(ReviewField.Time, "1:60"))
-    assertTrue(fieldValid(ReviewField.Time, ""))
+    assertFalse(fieldValid(row(), ReviewField.Time, "1:60"))
+    assertTrue(fieldValid(row(), ReviewField.Time, ""))
   }
 
   @Test
   fun `reps and rounds reject fractions and negatives`() {
-    assertTrue(fieldValid(ReviewField.Reps, "6"))
-    assertTrue(fieldValid(ReviewField.Reps, "0"))
-    assertTrue(fieldValid(ReviewField.Reps, ""))
-    assertFalse(fieldValid(ReviewField.Reps, "6.5"))
-    assertFalse(fieldValid(ReviewField.Reps, "-1"))
-    assertFalse(fieldValid(ReviewField.Reps, "abc"))
-    assertFalse(fieldValid(ReviewField.Rounds, "2.5"))
-    assertFalse(fieldValid(ReviewField.ExtraReps, "-3"))
+    assertTrue(fieldValid(row(), ReviewField.Reps, "6"))
+    assertTrue(fieldValid(row(), ReviewField.Reps, "0"))
+    assertTrue(fieldValid(row(), ReviewField.Reps, ""))
+    assertFalse(fieldValid(row(), ReviewField.Reps, "6.5"))
+    assertFalse(fieldValid(row(), ReviewField.Reps, "-1"))
+    assertFalse(fieldValid(row(), ReviewField.Reps, "abc"))
+    assertFalse(fieldValid(row(), ReviewField.Rounds, "2.5"))
+    assertFalse(fieldValid(row(), ReviewField.ExtraReps, "-3"))
   }
 
   @Test
   fun `weight accepts non-negative decimals`() {
-    assertTrue(fieldValid(ReviewField.Kg, "62.5"))
-    assertTrue(fieldValid(ReviewField.Kg, "62,5"))
-    assertTrue(fieldValid(ReviewField.Kg, "0"))
-    assertFalse(fieldValid(ReviewField.Kg, "-5"))
-    assertFalse(fieldValid(ReviewField.Kg, "heavy"))
+    assertTrue(fieldValid(row(), ReviewField.Kg, "62.5"))
+    assertTrue(fieldValid(row(), ReviewField.Kg, "62,5"))
+    assertTrue(fieldValid(row(), ReviewField.Kg, "0"))
+    assertFalse(fieldValid(row(), ReviewField.Kg, "-5"))
+    assertFalse(fieldValid(row(), ReviewField.Kg, "heavy"))
+  }
+
+  @Test
+  fun `a run needs a positive distance and clock`() {
+    val run = row(editor = ReviewEditorKind.Run)
+
+    assertTrue(fieldValid(run, ReviewField.Distance, "2.1"))
+    assertTrue(fieldValid(run, ReviewField.Time, "0:30"))
+    assertFalse(fieldValid(run, ReviewField.Distance, "0"))
+    assertFalse(fieldValid(run, ReviewField.Time, "0:00"))
+    assertTrue(fieldValid(row(plan = ReviewValues(timeSec = 60)), ReviewField.Time, "0:00"))
   }
 }

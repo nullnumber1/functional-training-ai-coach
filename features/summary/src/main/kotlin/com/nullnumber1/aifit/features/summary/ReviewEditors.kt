@@ -139,13 +139,13 @@ internal fun ReviewEditorBody(
   ) {
     Text(text = row.title.resolve(), style = MaterialTheme.typography.titleLarge)
     fields.forEach { field ->
-      NumberField(field, inputs[field.tag].orEmpty()) { value ->
+      NumberField(row, field, inputs[field.tag].orEmpty()) { value ->
         inputs = inputs + (field.tag to value)
       }
     }
     if (row.hasTimeCapToggle()) CappedToggle(capped) { capped = it }
     Button(
-      onClick = { onSave(editorValues(row, inputs, capped)) },
+      onClick = { onSave(editorValues(row, fields, inputs, capped)) },
       enabled = inputsValid(row, fields, inputs, capped),
       modifier =
         Modifier.fillMaxWidth()
@@ -200,20 +200,33 @@ internal fun ReviewRow.hasTimeCapToggle(): Boolean =
 
 /**
  * Empty clears a field, a whole non-negative count is the only valid rep or round, and weight is a
- * non-negative decimal. A clock must be written as m:ss (or h:mm:ss for long runs).
+ * non-negative decimal. A clock must be written as m:ss (or h:mm:ss for long runs). A run needs a
+ * positive distance and clock, as in the run log; other rows allow a zero clock.
  */
-internal fun fieldValid(field: ReviewField, text: String): Boolean {
+internal fun fieldValid(row: ReviewRow, field: ReviewField, text: String): Boolean {
   if (text.isBlank()) return true
+  val positive =
+    row.editor == ReviewEditorKind.Run &&
+      (field == ReviewField.Distance || field == ReviewField.Time)
   return when (field) {
     ReviewField.Kg,
-    ReviewField.Distance ->
-      text.replace(',', '.').toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } ?: false
+    ReviewField.Distance -> decimalValid(text, positive)
     ReviewField.Reps,
     ReviewField.Rounds,
-    ReviewField.ExtraReps -> text.trim().toIntOrNull()?.let { it >= 0 } ?: false
-    ReviewField.Time -> parseRunClock(text) != null
+    ReviewField.ExtraReps -> countValid(text)
+    ReviewField.Time -> clockValid(text, positive)
   }
 }
+
+private fun decimalValid(text: String, positive: Boolean): Boolean {
+  val value = text.replace(',', '.').toDoubleOrNull() ?: return false
+  return value.isFinite() && if (positive) value > 0.0 else value >= 0.0
+}
+
+private fun countValid(text: String): Boolean = text.trim().toIntOrNull()?.let { it >= 0 } ?: false
+
+private fun clockValid(text: String, positive: Boolean): Boolean =
+  parseRunClock(text)?.let { if (positive) it > 0 else it >= 0 } ?: false
 
 /** Empty fields are allowed, garbage is not, and a result needs at least one visible value. */
 internal fun inputsValid(
@@ -223,39 +236,50 @@ internal fun inputsValid(
   capped: Boolean,
 ): Boolean {
   val entered = fields.map { it to inputs[it.tag].orEmpty() }
-  return entered.all { (field, text) -> fieldValid(field, text) } &&
+  return entered.all { (field, text) -> fieldValid(row, field, text) } &&
     (entered.any { (_, text) -> text.isNotBlank() } || (row.hasTimeCapToggle() && capped))
 }
 
+/**
+ * Only fields the sheet currently shows contribute to the fact. The input map is prefilled from the
+ * whole extracted fact, so a field hidden by a format or by the cap toggle must not leak into the
+ * save; the unused ones stay null, as in the workout result editor.
+ */
 private fun editorValues(
   row: ReviewRow,
+  fields: List<ReviewField>,
   inputs: Map<String, String>,
   capped: Boolean,
 ): ReviewValues {
-  val number = { tag: String -> inputs[tag]?.replace(',', '.')?.toDoubleOrNull() }
-  val count = { tag: String -> inputs[tag]?.trim()?.toIntOrNull() }
-  val clock = { tag: String -> inputs[tag]?.let(::parseRunClock) }
+  fun number(field: ReviewField) =
+    if (field in fields) inputs[field.tag]?.replace(',', '.')?.toDoubleOrNull() else null
+
+  fun count(field: ReviewField) =
+    if (field in fields) inputs[field.tag]?.trim()?.toIntOrNull() else null
+
+  fun clock(field: ReviewField) =
+    if (field in fields) inputs[field.tag]?.let(::parseRunClock) else null
+
   return when (row.editor) {
     ReviewEditorKind.Set ->
       ReviewValues(
-        kg = number(ReviewEditors.KG),
-        reps = count(ReviewEditors.REPS),
-        timeSec = clock(ReviewEditors.TIME),
+        kg = number(ReviewField.Kg),
+        reps = count(ReviewField.Reps),
+        timeSec = clock(ReviewField.Time),
         done = true,
       )
     ReviewEditorKind.Metcon ->
       ReviewValues(
-        rounds = count(ReviewEditors.ROUNDS),
-        extraReps = count(ReviewEditors.EXTRA_REPS),
-        // A capped-out result keeps the work done; the clock is not part of it any more.
-        timeSec = if (capped && row.hasTimeCapToggle()) null else clock(ReviewEditors.TIME),
-        cappedOut = capped,
+        rounds = count(ReviewField.Rounds),
+        extraReps = count(ReviewField.ExtraReps),
+        timeSec = clock(ReviewField.Time),
+        cappedOut = if (row.hasTimeCapToggle()) capped else false,
         done = true,
       )
     ReviewEditorKind.Run ->
       ReviewValues(
-        distanceM = number(ReviewEditors.DISTANCE),
-        timeSec = clock(ReviewEditors.TIME),
+        distanceM = number(ReviewField.Distance),
+        timeSec = clock(ReviewField.Time),
         done = true,
       )
   }
@@ -274,11 +298,12 @@ private fun ReviewField.label(): String =
 
 @Composable
 private fun NumberField(
+  row: ReviewRow,
   field: ReviewField,
   value: String,
   onChange: (String) -> Unit,
 ) {
-  val invalid = !fieldValid(field, value)
+  val invalid = !fieldValid(row, field, value)
   val error =
     if (!invalid) null
     else
