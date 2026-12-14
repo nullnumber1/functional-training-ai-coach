@@ -6,6 +6,7 @@ allprojects {
       excludeTestsMatching('*SettingsContentScreenshotTest.fontScaleSteps')
       excludeTestsMatching('*SettingsRussianScreenshotTest.settings screen')
       excludeTestsMatching('*SettingsContentScreenshotTest.longValues*LargeFont')
+      excludeTestsMatching('*HistoryListScreenScreenshotTest.pendingDebriefRussianDoubleFontLight')
     }
   }
 }

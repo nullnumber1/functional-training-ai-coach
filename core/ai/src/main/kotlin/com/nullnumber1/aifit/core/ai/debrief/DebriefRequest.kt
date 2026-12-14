@@ -91,8 +91,12 @@ class DebriefRequest(
     explicitNulls = false
   }
 
-  suspend operator fun invoke(input: DebriefInput): DebriefOutcome {
-    val forbidQuestion = input.exchange.turns.size >= MAX_FOLLOW_UPS
+  /**
+   * Extracts facts from [input]. With [noFollowUp] the model is told not to ask: an automatic
+   * extraction has no UI to put a question in, so unknown fields simply stay missing (F19).
+   */
+  suspend operator fun invoke(input: DebriefInput, noFollowUp: Boolean = false): DebriefOutcome {
+    val forbidQuestion = noFollowUp || input.exchange.turns.size >= MAX_FOLLOW_UPS
     val messages = DebriefMessages.build(input, forbidQuestion)
     var withResponseFormat = !schemaSupport.isUnsupported(baseUrl, model)
     var requestMessages = if (withResponseFormat) messages else messages.withSchemaInPrompt(schema)

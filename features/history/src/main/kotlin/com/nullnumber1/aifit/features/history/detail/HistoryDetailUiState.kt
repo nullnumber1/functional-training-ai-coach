@@ -118,6 +118,12 @@ sealed interface HistoryDetailUiState {
     val place: PlaceLabel? = null,
     /** Run sessions use a localized headline instead of the language-neutral stored title. */
     val isRunSession: Boolean = false,
+    /** Completed with its debrief still waiting for extraction (F19). */
+    val debriefPending: Boolean = false,
+    /** The manual extraction is running; the action stays disabled until it finishes. */
+    val processing: Boolean = false,
+    /** The last manual attempt failed; the debrief stays pending and can be retried. */
+    val processError: Boolean = false,
     /** Confirmation is a screen state, so it survives configuration changes with the ViewModel. */
     val deleteConfirmation: Boolean = false,
     /** A failed delete is reported inside the same confirmation dialog. */

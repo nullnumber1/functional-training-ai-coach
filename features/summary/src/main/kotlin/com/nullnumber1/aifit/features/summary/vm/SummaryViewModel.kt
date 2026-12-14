@@ -20,6 +20,8 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -33,12 +35,15 @@ import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.DebriefUiState
+import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import com.nullnumber1.aifit.features.summary.SummaryUiState
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MIN_EFFORT
+import com.nullnumber1.aifit.features.summary.blockRowIndex
 import com.nullnumber1.aifit.features.summary.buildReviewRows
+import com.nullnumber1.aifit.features.summary.setRowIndices
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -132,6 +137,7 @@ class SummaryViewModel(
   private var debriefFacts: DebriefFacts? = null
   private var exerciseNames: Map<String, String> = emptyMap()
   private val editedKg = mutableMapOf<String, Double?>()
+  private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
 
   init {
@@ -156,6 +162,12 @@ class SummaryViewModel(
     }
     if (event is Event.ReviewKgChanged) {
       editedKg[event.key] = event.kg
+    }
+    if (event is Event.ReviewRowEdited) {
+      editedRows[event.key] = event.values
+      // The editor is the later action: an earlier inline kg tap must not override it. A tap after
+      // this edit writes a fresh inline value and becomes authoritative again.
+      if (setRowIndices(event.key) != null) editedKg.remove(event.key)
     }
     val current = mutableState.value
     if (current is SummaryVmUiState.Ready) {
@@ -341,6 +353,7 @@ class SummaryViewModel(
       is DebriefExtraction.Extracted -> {
         debriefFacts = extraction.facts
         editedKg.clear()
+        editedRows.clear()
         val question = extraction.question?.takeIf { it.isNotBlank() && followUps < MAX_FOLLOW_UPS }
         if (question == null) {
           val currentPlan = plan
@@ -408,6 +421,21 @@ class SummaryViewModel(
     finish()
   }
 
+  /**
+   * The original note followed by every asked question and given answer, one per paragraph. The
+   * later extraction reads the same exchange the user saw, so a pending debrief loses no answer.
+   */
+  private fun pendingDebriefText(summary: SummaryUiState): String? {
+    val paragraphs = buildList {
+      summary.howItWent.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
+      exchange?.turns.orEmpty().forEach { turn ->
+        turn.question.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
+        turn.answer.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
+      }
+    }
+    return paragraphs.joinToString("\n\n").takeIf { it.isNotBlank() }
+  }
+
   /** No key or an explicit choice to stop: the workout completes with its debrief pending (F19). */
   private suspend fun saveAsPending() {
     val current = mutableState.value
@@ -417,7 +445,7 @@ class SummaryViewModel(
     val feedback =
       Feedback(
         effort = effort,
-        howItWent = current.summary.howItWent.ifBlank { null },
+        howItWent = pendingDebriefText(current.summary),
         blockRatings = ratings(current.summary),
       )
     val written =
@@ -438,15 +466,72 @@ class SummaryViewModel(
   }
 
   private fun factsWithEdits(): DebriefFacts {
-    val facts = debriefFacts ?: DebriefFacts()
-    if (editedKg.isEmpty()) return facts
-    return facts.copy(
+    var facts = debriefFacts ?: DebriefFacts()
+    // Row edits replace whole facts, so the direct kg cells must be applied afterwards. Otherwise
+    // a tap on the inline cell after an editor save would be erased by the older editor snapshot.
+    editedRows.forEach { (key, values) ->
+      facts =
+        setRowIndices(key)?.let { facts.withSetEdit(it, values) }
+          ?: blockRowIndex(key)?.let { facts.withBlockEdit(it, values) }
+          ?: facts
+    }
+    if (editedKg.isNotEmpty()) {
+      facts =
+        facts.copy(
+          setLogs =
+            facts.setLogs.map { log ->
+              val key = "s:${log.blockIndex}:${log.itemIndex}:${log.setIndex}"
+              // A key edited to null must stay cleared; only absent keys keep the extracted value.
+              if (key in editedKg) log.copy(kg = editedKg[key]) else log
+            },
+        )
+    }
+    return facts
+  }
+
+  private fun DebriefFacts.withSetEdit(
+    indices: Triple<Int, Int, Int>,
+    values: ReviewValues,
+  ): DebriefFacts {
+    val (block, item, setIndex) = indices
+    val log =
+      SetLog(
+        block,
+        item,
+        setIndex,
+        values.kg,
+        values.reps,
+        values.timeSec,
+        values.done,
+        values.distanceM,
+      )
+    val index = setLogs.indexOfFirst {
+      it.blockIndex == block && it.itemIndex == item && it.setIndex == setIndex
+    }
+    return copy(
       setLogs =
-        facts.setLogs.map { log ->
-          val key = "s:${log.blockIndex}:${log.itemIndex}:${log.setIndex}"
-          // A key edited to null must stay cleared; only absent keys keep the extracted value.
-          if (key in editedKg) log.copy(kg = editedKg[key]) else log
-        },
+        if (index >= 0) setLogs.mapIndexed { i, old -> if (i == index) log else old }
+        else setLogs + log,
+    )
+  }
+
+  private fun DebriefFacts.withBlockEdit(
+    block: Int,
+    values: ReviewValues,
+  ): DebriefFacts {
+    val result =
+      MetconResult(
+        block,
+        values.rounds,
+        values.extraReps,
+        values.timeSec,
+        values.cappedOut == true,
+      )
+    val index = metconResults.indexOfFirst { it.blockIndex == block }
+    return copy(
+      metconResults =
+        if (index >= 0) metconResults.mapIndexed { i, old -> if (i == index) result else old }
+        else metconResults + result,
     )
   }
 

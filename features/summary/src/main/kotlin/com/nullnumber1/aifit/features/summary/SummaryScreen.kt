@@ -64,6 +64,7 @@ private val noDebriefCallbacks =
     onSend = {},
     onEnough = {},
     onKgChanged = { _, _ -> },
+    onRowEdited = { _, _ -> },
     onRetry = {},
     onSaveWithoutDetails = {},
     onSave = {},

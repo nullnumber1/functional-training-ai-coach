@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.summary
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,7 @@ import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -115,6 +117,23 @@ class SummaryScreenScreenshotTest {
     captureDebrief(question(), "summary_debrief_question_ru_font_2", ru = true)
 
   @Test fun debriefReview() = captureDebrief(review(), "summary_debrief_review")
+
+  @Test fun debriefReviewEdited() = captureDebrief(editedReview(), "summary_debrief_review_edited")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewEditedRu() =
+    captureDebrief(editedReview(), "summary_debrief_review_edited_ru", ru = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefReviewEditedLargeFont() =
+    captureDebrief(editedReview(), "summary_debrief_review_edited_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefReviewEditedRuLargeFont() =
+    captureDebrief(editedReview(), "summary_debrief_review_edited_ru_font_2", ru = true)
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -214,6 +233,26 @@ class SummaryScreenScreenshotTest {
       ),
     )
 
+  /** The row after an edit: entered values are shown and nothing is marked "Not recorded". */
+  private fun editedReview() =
+    DebriefUiState.Review(
+      listOf(
+        ReviewRow(
+          key = "s:0:0:0",
+          title = ReviewTitle.Text("Back squat"),
+          plan = ReviewValues(kg = 60.0, reps = 8),
+          actual = ReviewValues(kg = 62.5, reps = 6, done = true),
+          editableKg = true,
+        ),
+        ReviewRow(
+          key = "s:0:0:1",
+          title = ReviewTitle.Text("Back squat"),
+          plan = ReviewValues(kg = 60.0, reps = 8),
+          actual = ReviewValues(done = false),
+        ),
+      ),
+    )
+
   private fun error() = DebriefUiState.Failed(AiFailureKind.Offline)
 
   private fun captureDebrief(
@@ -222,7 +261,7 @@ class SummaryScreenScreenshotTest {
     ru: Boolean = false,
     mode: ThemeMode = ThemeMode.Light,
   ) {
-    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
         Surface {
@@ -288,8 +327,9 @@ class SummaryScreenScreenshotTest {
     modelDownloadMb: Pair<Int, Int>? = null,
     ru: Boolean = false,
   ) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface {
           if (filled) {
             SummaryScreen(
@@ -332,5 +372,6 @@ class SummaryScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }

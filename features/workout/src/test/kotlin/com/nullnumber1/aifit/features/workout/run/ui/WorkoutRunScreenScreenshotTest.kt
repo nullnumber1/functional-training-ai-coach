@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -64,8 +65,8 @@ class WorkoutRunScreenScreenshotTest {
   @Test
   fun `every phase in both themes`() {
     var current by mutableStateOf(sampleRunState())
-    var mode by mutableStateOf(ThemeMode.Light)
-    render({ current }, { mode })
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    render({ current }, settings = { settings.value })
     RunPhase.entries.forEach { phase ->
       listOf(ThemeMode.Light, ThemeMode.Dark).forEach { theme ->
         current =
@@ -74,7 +75,7 @@ class WorkoutRunScreenScreenshotTest {
             RunPhase.Rest -> sampleRestState()
             else -> sampleRunState(phase)
           }
-        mode = theme
+        settings.value = ThemeSettings(mode = theme)
         compose.waitForIdle()
         val phaseName = if (phase == RunPhase.Ready) "ready_strength" else phase.name.lowercase()
         compose.assertScreenLayout()
@@ -84,6 +85,7 @@ class WorkoutRunScreenScreenshotTest {
           .captureRoboImage(
             "src/test/screenshots/run_${phaseName}_${theme.name.lowercase()}.png",
           )
+        compose.assertContrastGuardAcrossThemes(settings)
       }
     }
   }
@@ -623,8 +625,9 @@ class WorkoutRunScreenScreenshotTest {
     name: String,
     mode: ThemeMode = ThemeMode.Light,
   ) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface(Modifier.fillMaxWidth()) {
           RunConfirmationDialogContent(
             title = stringResource(title),
@@ -639,17 +642,18 @@ class WorkoutRunScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun captureState(state: RunScreenState, name: String, mode: ThemeMode = ThemeMode.Light) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
-        WorkoutRunScreen(state, {}, {}, {}, {}, {}, {}, {})
-      }
+      AppTheme(settings.value) { WorkoutRunScreen(state, {}, {}, {}, {}, {}, {}, {}) }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun render(
@@ -657,9 +661,10 @@ class WorkoutRunScreenScreenshotTest {
     mode: () -> ThemeMode = { ThemeMode.Light },
     events: MutableList<String> = mutableListOf(),
     logContent: @Composable () -> Unit = {},
+    settings: () -> ThemeSettings = { ThemeSettings(mode = mode()) },
   ) {
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode())) {
+      AppTheme(settings()) {
         WorkoutRunScreen(
           RunScreenState.Ready(state()),
           { events += "pause" },

@@ -24,6 +24,7 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -203,8 +204,9 @@ class SettingsContentScreenshotTest {
   /** The host really clears the message, so the frame shows a state the app can reach. */
   private fun captureBusy(mode: ThemeMode, name: String) {
     val message = mutableStateOf<SettingsMessage?>(SettingsMessage.Exported)
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         ScreenshotContent(
           state =
             previewSettingsUiState.copy(
@@ -219,15 +221,16 @@ class SettingsContentScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_content_$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun capture(state: SettingsUiState, mode: ThemeMode, name: String) {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { ScreenshotContent(state = state) }
-    }
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(theme.value) { ScreenshotContent(state = state) } }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/settings_content_$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }
 

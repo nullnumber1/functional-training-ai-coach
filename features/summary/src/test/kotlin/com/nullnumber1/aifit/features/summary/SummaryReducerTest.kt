@@ -93,6 +93,36 @@ class SummaryReducerTest {
   }
 
   @Test
+  fun `a row edit replaces its actual values and keeps other rows untouched`() {
+    val skipped =
+      ReviewRow(
+        "s:0:0:0",
+        ReviewTitle.Text("Squat"),
+        ReviewValues(),
+        ReviewValues(done = false),
+      )
+    val reviewState =
+      state.copy(
+        debrief =
+          DebriefUiState.Review(
+            listOf(skipped, skipped.copy(key = "s:0:0:1", actual = null)),
+          ),
+      )
+
+    val edited =
+      reduce(
+        reviewState,
+        Event.ReviewRowEdited("s:0:0:1", ReviewValues(kg = 62.5, reps = 6, done = true)),
+      )
+
+    val rows = (edited.debrief as DebriefUiState.Review).rows
+    assertEquals(ReviewValues(done = false), rows[0].actual)
+    assertEquals(62.5, rows[1].actual?.kg)
+    assertEquals(true, rows[1].editableKg)
+    assertEquals(false, rows[0].editableKg)
+  }
+
+  @Test
   fun `save does not change the state`() {
     val selected = reduce(state, Event.EffortChanged(5))
 

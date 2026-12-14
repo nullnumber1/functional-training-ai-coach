@@ -66,6 +66,21 @@ class HistoryMappingTest {
   }
 
   @Test
+  fun `a pending debrief reaches the row and the card with its text`() {
+    val record = completedWorkout.copy(debriefPending = true)
+
+    val row = historyRows(listOf(record), historyZone).single()
+    assertTrue(row.debriefPending)
+    assertEquals(record.feedback?.howItWent, row.debriefText)
+
+    val content = detail(record)
+    assertTrue(content.debriefPending)
+    assertEquals(record.feedback?.howItWent, content.howItWent)
+    assertTrue(!historyRows(listOf(completedWorkout), historyZone).single().debriefPending)
+    assertNull(historyRows(listOf(completedWorkout), historyZone).single().debriefText)
+  }
+
+  @Test
   fun `displayed date uses completion time in the configured zone`() {
     val record =
       completedWorkout.copy(

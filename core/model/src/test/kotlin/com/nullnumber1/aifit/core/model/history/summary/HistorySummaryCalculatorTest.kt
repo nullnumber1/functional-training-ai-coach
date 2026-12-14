@@ -18,6 +18,45 @@ class HistorySummaryCalculatorTest {
   private val today = LocalDate.parse("2026-12-07")
 
   @Test
+  fun `pending debriefs are skipped until their facts are written`() {
+    val plan = planOf(exerciseItem("squat"))
+    val real = completedRecord("w1", "2026-12-06T10:00:00Z", plan, listOf(setLog(kg = 60.0)))
+    val pending =
+      completedRecord(
+          "w2",
+          "2026-12-07T10:00:00Z",
+          plan,
+          listOf(setLog(kg = 999.0)),
+        )
+        .copy(debriefPending = true)
+
+    val pendingSummary =
+      HistorySummaryCalculator.calculate(
+        listOf(real, pending),
+        mapOf("squat" to MovementPattern.Squat),
+        utc,
+        today,
+      )
+
+    assertEquals(1, pendingSummary.completedCount)
+    assertEquals(60.0, pendingSummary.exercises.single().bestTopKg)
+    assertEquals(
+      listOf(WeeklyAttendance(LocalDate.parse("2026-11-30"), 1, noPlace = 1)),
+      pendingSummary.attendance.filter { it.count > 0 },
+    )
+
+    val resolved =
+      HistorySummaryCalculator.calculate(
+        listOf(real, pending.copy(debriefPending = false)),
+        mapOf("squat" to MovementPattern.Squat),
+        utc,
+        today,
+      )
+    assertEquals(2, resolved.completedCount)
+    assertEquals(999.0, resolved.exercises.single().bestTopKg)
+  }
+
+  @Test
   fun `calculate collects every layer from completed workouts only`() {
     val strength =
       Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(exerciseItem("squat")), null)

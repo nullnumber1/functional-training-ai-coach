@@ -57,4 +57,6 @@
   <string name="history_detail_effort_of">из %1$d</string>
   <string name="history_detail_effort_description">Усилие %1$d из %2$d</string>
   <string name="history_detail_how_it_went">Как прошло</string>
+  <string name="history_detail_debrief_process_now">Обработать сейчас</string>
+  <string name="history_detail_debrief_process_error">Не удалось разобрать отчёт. Повторите попытку позже.</string>
 </resources>

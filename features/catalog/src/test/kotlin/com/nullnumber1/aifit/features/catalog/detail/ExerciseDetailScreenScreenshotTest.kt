@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.catalog.detail
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +18,7 @@ import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -175,14 +177,16 @@ class ExerciseDetailScreenScreenshotTest {
               ),
           ),
       )
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { ExerciseDetailScreen(state, {}, {}) } }
+      AppTheme(settings.value) { Surface { ExerciseDetailScreen(state, {}, {}) } }
     }
     // The technique is at the bottom of a scrollable screen: show the source and its license.
     compose.onNodeWithText("CC BY-SA 4.0").performScrollTo()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
     assertTextWithinBounds(compose)
   }
 
@@ -251,11 +255,13 @@ class ExerciseDetailScreenScreenshotTest {
     )
 
   private fun capture(state: ExerciseDetailUiState, mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { ExerciseDetailScreen(state, {}, {}) } }
+      AppTheme(settings.value) { Surface { ExerciseDetailScreen(state, {}, {}) } }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }

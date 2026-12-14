@@ -32,8 +32,11 @@ object HistorySummaryCalculator {
     today: LocalDate,
     placeNames: Map<String, String> = emptyMap(),
   ): HistorySummary {
-    val completed = records.filter { it.status == WorkoutStatus.Completed }
-    val attendanceWeeks = attendance(records, zone, today)
+    // A workout whose debrief has not been extracted yet has no facts: history and charts must
+    // skip it until the extraction writes them (F13, F19).
+    val usable = records.filterNot { it.status == WorkoutStatus.Completed && it.debriefPending }
+    val completed = usable.filter { it.status == WorkoutStatus.Completed }
+    val attendanceWeeks = attendance(usable, zone, today)
     return HistorySummary(
       completedCount = completed.size,
       daysSinceLastWorkout =
@@ -42,13 +45,13 @@ object HistorySummaryCalculator {
           .maxOrNull()
           // A completion date after today (clock or zone skew) must not report a negative gap.
           ?.let { (today.toEpochDay() - it.toEpochDay()).toInt().coerceAtLeast(0) },
-      exercises = ExerciseStatsCalculator.exercises(records, zone),
-      patterns = ExerciseStatsCalculator.patterns(records, patternsById, zone, today),
+      exercises = ExerciseStatsCalculator.exercises(usable, zone),
+      patterns = ExerciseStatsCalculator.patterns(usable, patternsById, zone, today),
       attendance = attendanceWeeks,
-      metcons = metconHistories(records, zone),
+      metcons = metconHistories(usable, zone),
       placeNames = placeNames,
-      running = runningByWeek(records, zone, attendanceWeeks.map { it.weekStart }),
-      repeatedRuns = repeatedRuns(records, zone),
+      running = runningByWeek(usable, zone, attendanceWeeks.map { it.weekStart }),
+      repeatedRuns = repeatedRuns(usable, zone),
     )
   }
 }
