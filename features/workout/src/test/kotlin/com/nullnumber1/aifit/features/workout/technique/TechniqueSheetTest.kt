@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.workout.technique
 
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -18,6 +19,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -35,6 +37,8 @@ import org.robolectric.annotation.Config
 class TechniqueSheetTest {
 
   @get:Rule val compose = createComposeRule()
+
+  private val theme = mutableStateOf(ThemeSettings())
 
   @Test
   fun `steps are one full-text node each with their own numbers`() {
@@ -142,6 +146,7 @@ class TechniqueSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_ru_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test
@@ -153,6 +158,7 @@ class TechniqueSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_ru_large_font_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test
@@ -173,6 +179,7 @@ class TechniqueSheetTest {
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/technique_localized_large_font_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test
@@ -266,8 +273,9 @@ class TechniqueSheetTest {
 
   @Test
   fun currentExerciseWithTechniqueLight() {
+    theme.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(theme.value) {
         Surface { CurrentExercise(sampleBlock().items[0], true, {}, {}, {}) }
       }
     }
@@ -275,6 +283,7 @@ class TechniqueSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_current_technique_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private enum class Content {
@@ -284,8 +293,9 @@ class TechniqueSheetTest {
   }
 
   private fun setRussianSheet() {
+    theme.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(theme.value) {
         Surface {
           TechniqueSheetContent(
             "Растяжка сгибателей бедра стоя на одном колене",
@@ -309,16 +319,18 @@ class TechniqueSheetTest {
     name: String = "Back squat",
     nameEnglish: String? = null,
   ) {
+    theme.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface { TechniqueSheetContent(name, images, steps, nameEnglish = nameEnglish) }
       }
     }
   }
 
   private fun capture(mode: ThemeMode, content: Content, name: String) {
+    theme.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface {
           when (content) {
             Content.WithImage ->
@@ -347,5 +359,6 @@ class TechniqueSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }

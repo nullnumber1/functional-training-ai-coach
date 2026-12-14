@@ -5,6 +5,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -20,6 +21,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.R as UiR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -38,6 +40,8 @@ import org.robolectric.annotation.Config
 class RunAdjustSheetScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  private val theme = mutableStateOf(ThemeSettings())
 
   @Test fun adjustContentLight() = capture(ThemeMode.Light, "run_adjust_content_light")
 
@@ -151,8 +155,9 @@ class RunAdjustSheetScreenshotTest {
     actionLabel: String? = null,
     onAction: () -> Unit = {},
   ) {
+    theme.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface {
           if (message != null) {
             LaunchedEffect(message) {
@@ -172,6 +177,7 @@ class RunAdjustSheetScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun label(resId: Int, vararg args: Any): String =
