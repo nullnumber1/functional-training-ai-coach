@@ -1,7 +1,10 @@
 package com.nullnumber1.aifit.features.workout.run.service
 
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -18,6 +21,7 @@ import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.features.workout.R
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -171,6 +175,36 @@ class TimerNotificationFactoryTest {
       listOf(context.getString(R.string.timer_notification_stop)),
       notification.actions.map { it.title.toString() },
     )
+  }
+
+  @Test
+  fun `notification is public stopwatch and only alerts once`() {
+    val notification = factory.build(status(TimerPhase.Work, round = 3))
+
+    assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
+    assertEquals(Notification.CATEGORY_STOPWATCH, notification.category)
+    assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+  }
+
+  @Test
+  fun `channel has default importance without sound or vibration and removes the legacy channel`() {
+    val manager = NotificationManagerCompat.from(context)
+    val legacy =
+      NotificationChannel(
+        TimerNotificationFactory.LEGACY_CHANNEL_ID,
+        context.getString(R.string.timer_notification_channel),
+        NotificationManager.IMPORTANCE_LOW,
+      )
+    manager.createNotificationChannel(legacy)
+    assertNotNull(manager.getNotificationChannel(TimerNotificationFactory.LEGACY_CHANNEL_ID))
+
+    factory.createChannel()
+
+    val channel = checkNotNull(manager.getNotificationChannel(TimerNotificationFactory.CHANNEL_ID))
+    assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+    assertNull(channel.sound)
+    assertFalse(channel.shouldVibrate())
+    assertNull(manager.getNotificationChannel(TimerNotificationFactory.LEGACY_CHANNEL_ID))
   }
 
   @Test

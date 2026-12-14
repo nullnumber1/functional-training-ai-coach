@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.nullnumber1.aifit.core.timer.TimerPhase
@@ -15,14 +16,21 @@ import com.nullnumber1.aifit.features.workout.R
 /** Builds the ongoing timer notification; sound comes from [TimerTones], not from the channel. */
 class TimerNotificationFactory(private val context: Context) {
   fun createChannel() {
+    val manager = NotificationManagerCompat.from(context)
+    // A channel's importance cannot be raised in place, so existing installs need a new id.
+    // Remove the old low-importance channel so it no longer appears in notification settings.
+    manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
     val channel =
       NotificationChannel(
         CHANNEL_ID,
         context.getString(R.string.timer_notification_channel),
-        NotificationManager.IMPORTANCE_LOW,
+        NotificationManager.IMPORTANCE_DEFAULT,
       )
+    // DEFAULT importance keeps the notification on a lock screen that hides silent ones; keep it
+    // silent by removing the channel sound and vibration, while build() uses only-alert-once.
     channel.setSound(null, null)
-    NotificationManagerCompat.from(context).createNotificationChannel(channel)
+    channel.enableVibration(false)
+    manager.createNotificationChannel(channel)
   }
 
   fun build(status: TimerStatus?): Notification {
@@ -33,6 +41,9 @@ class TimerNotificationFactory(private val context: Context) {
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setCategory(Notification.CATEGORY_STOPWATCH)
+        // A workout timer holds no private data; public visibility shows its time and controls on
+        // a lock screen that hides sensitive notification content.
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
     if (status == null) {
       return builder
         .setContentTitle(context.getString(R.string.timer_notification_idle))
@@ -144,8 +155,10 @@ class TimerNotificationFactory(private val context: Context) {
       TimerPhase.Finished -> null
     }
 
-  private companion object {
-    const val CHANNEL_ID = "workout_timer"
+  companion object {
+    @VisibleForTesting internal const val CHANNEL_ID = "workout_timer_v2"
+
+    @VisibleForTesting internal const val LEGACY_CHANNEL_ID = "workout_timer"
     const val OPEN_REQUEST = 0
     const val PAUSE_REQUEST = 1
     const val SKIP_REQUEST = 2
