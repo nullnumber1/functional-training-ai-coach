@@ -1,0 +1,408 @@
+package com.nullnumber1.aifit.features.summary
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.ui.component.DictationButton
+import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
+import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import java.util.Locale
+
+/** Phase-specific body of the voice debrief; no text placeholders while waiting (F19). */
+@Composable
+internal fun DebriefSection(
+  phase: DebriefUiState,
+  callbacks: DebriefCallbacks,
+  dictationButton: DictationButtonState,
+  modelDownloadMb: Pair<Int, Int>?,
+  modifier: Modifier = Modifier,
+) {
+  when (phase) {
+    DebriefUiState.Idle -> Unit
+    DebriefUiState.Working ->
+      Box(
+        modifier = modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+        contentAlignment = Alignment.Center,
+      ) {
+        LoadingIndicator()
+      }
+    is DebriefUiState.Question ->
+      QuestionBody(phase, callbacks, dictationButton, modelDownloadMb, modifier)
+    is DebriefUiState.Review -> ReviewTable(phase.rows, callbacks.onKgChanged, modifier)
+    is DebriefUiState.Failed -> DebriefError(phase, callbacks, modifier)
+  }
+}
+
+@Composable
+private fun QuestionBody(
+  phase: DebriefUiState.Question,
+  callbacks: DebriefCallbacks,
+  dictationButton: DictationButtonState,
+  modelDownloadMb: Pair<Int, Int>?,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  ) {
+    // Earlier turns stay visible as a compact list, not chat bubbles (F19).
+    phase.turns.forEachIndexed { index, turn ->
+      Text(
+        text = turn.question,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      Text(
+        text = turn.answer,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      if (index != phase.turns.lastIndex) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      }
+    }
+    Text(
+      text = phase.text,
+      style = MaterialTheme.typography.titleMedium,
+      modifier = Modifier.semantics { heading() },
+    )
+    OutlinedTextField(
+      value = phase.answer,
+      onValueChange = callbacks.onAnswer,
+      label = { Text(stringResource(R.string.summary_debrief_answer)) },
+      trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
+      supportingText =
+        modelDownloadMb?.let { (downloaded, total) ->
+          {
+            Text(
+              text =
+                stringResource(
+                  R.string.summary_model_download_progress,
+                  downloaded,
+                  total,
+                ),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        },
+      minLines = 2,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+      Button(
+        onClick = callbacks.onSend,
+        enabled = phase.answer.isNotBlank(),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(stringResource(R.string.summary_debrief_send))
+      }
+      OutlinedButton(
+        onClick = callbacks.onEnough,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(stringResource(R.string.summary_debrief_enough))
+      }
+    }
+  }
+}
+
+@Composable
+private fun ReviewTitle.resolve(): String =
+  when (this) {
+    is ReviewTitle.Text -> value
+    is ReviewTitle.Resource -> stringResource(res)
+  }
+
+/** The single dense plan-versus-actual table; groups share the exercise title (DESIGN.md). */
+@Composable
+private fun ReviewTable(
+  rows: List<ReviewRow>,
+  onKgChanged: (String, Double?) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+      Text(
+        text = stringResource(R.string.summary_debrief_plan),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.weight(1f),
+      )
+      Text(
+        text = stringResource(R.string.summary_debrief_actual),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.weight(1f),
+      )
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    var previousTitle: ReviewTitle? = null
+    rows.forEach { row ->
+      if (row.title != previousTitle) {
+        Text(
+          text = row.title.resolve(),
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.padding(top = AppTheme.spacing.s),
+        )
+        previousTitle = row.title
+      }
+      Row(modifier = Modifier.fillMaxWidth()) {
+        ValueCell(row.plan, editable = false, key = row.key, onKgChanged = { _, _ -> })
+        ValueCell(row.actual, editable = row.editableKg, key = row.key, onKgChanged = onKgChanged)
+      }
+      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+  }
+}
+
+@Composable
+private fun RowScope.ValueCell(
+  values: ReviewValues?,
+  editable: Boolean,
+  key: String,
+  onKgChanged: (String, Double?) -> Unit,
+) {
+  val locale = LocalConfiguration.current.locales[0]
+  Column(
+    modifier = Modifier.weight(1f).padding(vertical = AppTheme.spacing.xs),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+  ) {
+    if (values == null) {
+      Text(
+        text = stringResource(R.string.summary_debrief_not_recorded),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      return@Column
+    }
+    if (!values.done) {
+      Text(
+        text = stringResource(R.string.summary_debrief_skipped),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    // Every done set has a weight cell, even when the debrief did not extract a kg value. A skipped
+    // set has no cell and is not reported as missing a weight.
+    if (editable && values.done) {
+      EditableKg(key = key, kg = values.kg, locale = locale) { onKgChanged(key, it) }
+    } else {
+      values.kg?.let { kg ->
+        Text(
+          text = stringResource(R.string.summary_debrief_kg, formatNumber(kg, locale)),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
+    }
+    values.reps?.let {
+      Text(
+        text = pluralStringResource(R.plurals.summary_debrief_reps, it, it),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    values.timeSec?.let {
+      Text(
+        text = stringResource(R.string.summary_debrief_time, it),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    values.distanceM?.let {
+      Text(
+        text = stringResource(R.string.summary_debrief_distance, formatNumber(it, locale)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    values.rounds?.let {
+      Text(
+        text = pluralStringResource(R.plurals.summary_debrief_rounds, it, it),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    values.extraReps?.let {
+      Text(
+        text = pluralStringResource(R.plurals.summary_debrief_reps, it, it),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+    if (values.cappedOut == true) {
+      Text(
+        text = stringResource(R.string.summary_debrief_capped),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+  }
+}
+
+@Composable
+private fun EditableKg(
+  key: String,
+  kg: Double?,
+  locale: Locale,
+  onChange: (Double?) -> Unit,
+) {
+  var text by
+    remember(key, locale) {
+      mutableStateOf(kg?.let { formatEditableNumber(it, locale) }.orEmpty())
+    }
+  OutlinedTextField(
+    value = text,
+    onValueChange = { value ->
+      text = value
+      onChange(value.replace(',', '.').toDoubleOrNull())
+    },
+    label = { Text(stringResource(R.string.summary_debrief_kg_label)) },
+    singleLine = true,
+    modifier = Modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
+  )
+}
+
+@Composable
+private fun DebriefError(
+  phase: DebriefUiState.Failed,
+  callbacks: DebriefCallbacks,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  ) {
+    Text(
+      text = stringResource(R.string.summary_debrief_error_title),
+      style = MaterialTheme.typography.titleMedium,
+      // The error tone over the tonal summary background drops below 4.5:1 in dark theme; the
+      // heading reads as the error by its words, as in the shared ErrorState.
+      color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.semantics { heading() },
+    )
+    Text(
+      text = stringResource(R.string.summary_debrief_error_body),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+      Button(
+        onClick = callbacks.onRetry,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(stringResource(R.string.summary_retry))
+      }
+      OutlinedButton(
+        onClick = callbacks.onSaveWithoutDetails,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(stringResource(R.string.summary_debrief_save_without))
+      }
+    }
+  }
+}
+
+private val previewCallbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+
+@Preview
+@Composable
+private fun QuestionPreview() {
+  AppTheme {
+    Surface {
+      DebriefSection(
+        phase =
+          DebriefUiState.Question(
+            "How many reps did you do on the squats?",
+            listOf(DebriefTurn("How was the metcon?", "Five rounds.")),
+            "",
+            0,
+          ),
+        callbacks = previewCallbacks,
+        dictationButton = DictationButtonState.Idle,
+        modelDownloadMb = null,
+      )
+    }
+  }
+}
+
+@Preview
+@Composable
+private fun ReviewPreview() {
+  AppTheme {
+    Surface {
+      DebriefSection(
+        phase =
+          DebriefUiState.Review(
+            listOf(
+              ReviewRow(
+                "s:0:0:0",
+                ReviewTitle.Text("Back squat"),
+                ReviewValues(60.0, 8),
+                ReviewValues(62.5, 6, done = true),
+                editableKg = true,
+              ),
+              ReviewRow(
+                "s:0:0:1",
+                ReviewTitle.Text("Back squat"),
+                ReviewValues(60.0, 8),
+                null,
+              ),
+            ),
+          ),
+        callbacks = previewCallbacks,
+        dictationButton = DictationButtonState.Idle,
+        modelDownloadMb = null,
+      )
+    }
+  }
+}
+
+@Preview
+@Composable
+private fun ErrorPreview() {
+  AppTheme {
+    Surface {
+      DebriefSection(
+        phase = DebriefUiState.Failed(AiFailureKind.Offline),
+        callbacks = previewCallbacks,
+        dictationButton = DictationButtonState.Idle,
+        modelDownloadMb = null,
+      )
+    }
+  }
+}
