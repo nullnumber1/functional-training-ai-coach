@@ -125,4 +125,22 @@ class NextWorkoutWidgetDetailsTest {
 
     assertTrue(smallKept.sumOf { detailLineCount(it, smallChars) } <= smallBudget)
   }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru")
+  fun `tall cell keeps a positive scale-two budget but drops the duration line by width`() {
+    val tall = DpSize(179.dp, 400.dp)
+    val planned = context.getString(R.string.widget_planned_minutes, 45)
+    val exercises = context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8)
+
+    val budgetAtTwo = detailLineBudget(tall, 2f, false)
+    val charsAtTwo = detailCharsPerLine(179.dp, 2f)
+    assertTrue(budgetAtTwo > 0)
+    assertTrue(planned.length > charsAtTwo, "$planned is not wider than $charsAtTwo characters")
+    assertEquals(emptyList(), fitDetails(listOf(planned, exercises), budgetAtTwo, charsAtTwo))
+
+    val budgetAtOne = detailLineBudget(cell, 1f, false)
+    val charsAtOne = detailCharsPerLine(179.dp, 1f)
+    assertEquals(listOf(planned), fitDetails(listOf(planned), budgetAtOne, charsAtOne))
+  }
 }
