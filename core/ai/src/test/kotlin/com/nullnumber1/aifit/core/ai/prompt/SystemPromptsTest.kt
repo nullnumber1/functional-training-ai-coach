@@ -1,11 +1,47 @@
 package com.nullnumber1.aifit.core.ai.prompt
 
+import com.nullnumber1.aifit.core.ai.client.ChatRole
+import com.nullnumber1.aifit.core.ai.context.CoachContext
+import com.nullnumber1.aifit.core.ai.context.ContextSection
+import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
+import com.nullnumber1.aifit.core.ai.usecase.FakeCatalog
+import com.nullnumber1.aifit.core.ai.usecase.FakeEquipmentPool
+import com.nullnumber1.aifit.core.ai.usecase.FakeJournal
+import com.nullnumber1.aifit.core.ai.usecase.FakeProfile
+import com.nullnumber1.aifit.core.ai.usecase.FakeSettings
+import com.nullnumber1.aifit.core.ai.usecase.FakeWorkouts
+import com.nullnumber1.aifit.core.ai.usecase.KEY
+import com.nullnumber1.aifit.core.ai.usecase.QueuedChatClient
+import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
+import com.nullnumber1.aifit.core.ai.usecase.ReworkWorkout
+import com.nullnumber1.aifit.core.ai.usecase.ai
+import com.nullnumber1.aifit.core.ai.usecase.catalog
+import com.nullnumber1.aifit.core.ai.usecase.defaultPlaces
+import com.nullnumber1.aifit.core.ai.usecase.fixedClock
+import com.nullnumber1.aifit.core.ai.usecase.profile
+import com.nullnumber1.aifit.core.ai.usecase.success
+import com.nullnumber1.aifit.core.ai.usecase.zone
+import com.nullnumber1.aifit.core.ai.weather.FakeWeather
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import java.security.MessageDigest
+import java.time.LocalDate
 import java.util.HexFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /** The hash is a ratchet: changing a released text without a new version fails this test. */
 private const val VERSION_1_SHA256 =
@@ -146,6 +182,48 @@ private val EXPECTED_VERSION_4 =
   - On an edit, the first rationale line says what changed and why any other block was rebuilt.
   """
     .trimIndent()
+
+private const val PROMPT_WORKOUT_ID = "prompt-test-workout"
+private val PROMPT_TODAY: LocalDate = LocalDate.parse("2026-12-06")
+
+private val promptContext =
+  CoachContext(
+    sections = listOf(ContextSection("Seed", "synthetic seed")),
+    includedWorkoutIds = emptyList(),
+    estimatedTokens = 12,
+    overBudget = false,
+  )
+
+private val promptPlan =
+  WorkoutPlan(
+    "Synthetic session",
+    "Synthetic rationale.",
+    40,
+    listOf(
+      Block(
+        BlockKind.Strength,
+        BlockFormat.Sets,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(Item("squat", null, 3, 8, null, null, null, Load(40.0, null, null), 90, null)),
+        null,
+      ),
+    ),
+  )
+
+private fun promptRecord() =
+  WorkoutRecord(
+    PROMPT_WORKOUT_ID,
+    Instant.fromEpochMilliseconds(1_794_000_000_000L),
+    WorkoutStatus.InProgress,
+    null,
+    promptPlan,
+    PromptVersion.CURRENT,
+    emptyList(),
+    emptyList(),
+    emptyList(),
+    null,
+    null,
+  )
 
 class SystemPromptsTest {
   @Test
@@ -384,16 +462,33 @@ class SystemPromptsTest {
   }
 
   @Test
-  fun `every prompt variant with a rationale rule states the relative date rule`() {
-    // Prompts are not localised: generation, rework and edit share one English system text.
-    // Earlier numbered texts stay frozen by the hash ratchet and are not used for new requests.
-    val variants =
-      mapOf(
-        "generation" to SystemPrompts.generation(),
-        "rework" to SystemPrompts.generation(PromptVersion.CURRENT),
-        "edit" to SystemPrompts.generation(PromptVersion.CURRENT),
-      )
-    variants.forEach { (name, text) ->
+  fun `every prompt variant with a rationale rule states the relative date rule`() = runTest {
+    // Prompts are not localised. Each text comes from the path that assembles the real request,
+    // not from SystemPrompts directly: generation and rework use their message builders, and the
+    // edit flow goes through the use case whose client call is captured below. Earlier numbered
+    // texts stay frozen by the hash ratchet and are not used for new requests.
+    val generation =
+      GenerationMessages.build(promptContext, null, PROMPT_TODAY)
+        .first { it.role == ChatRole.SYSTEM }
+        .content
+    val rework =
+      ReworkMessages.build(
+          promptContext,
+          promptRecord(),
+          emptySet(),
+          "synthetic feedback",
+          PROMPT_TODAY,
+        )
+        .first { it.role == ChatRole.SYSTEM }
+        .content
+    val edit = editFlowSystemText()
+
+    // The three flows share one text by design. Asserting the sharing catches a later split even
+    // when both texts still happen to carry the three rules below.
+    assertEquals(generation, rework, "generation and rework must share the system text")
+    assertEquals(rework, edit, "rework and edit must share the system text")
+
+    listOf("generation" to generation, "rework" to rework, "edit" to edit).forEach { (name, text) ->
       assertTrue("- rationale:" in text, "$name has no rationale rule")
       assertTrue(RATIONALE_LENGTH_RULE in text, "$name misses the sentence cap")
       assertTrue(USER_FACING_DATE_RULE in text, "$name misses the relative date rule")
@@ -409,6 +504,30 @@ class SystemPromptsTest {
   fun `version 7 text is ASCII`() {
     assertTrue(SystemPrompts.generation(7).all { it.code < 128 })
   }
+}
+
+/** Runs the edit (feedback rework) flow with fakes and reads the system message it sends. */
+private suspend fun editFlowSystemText(): String {
+  val client = QueuedChatClient(listOf(success(Json.encodeToString(promptPlan))))
+  val reworker =
+    ReworkWorkout(
+      FakeSettings(ai, KEY),
+      FakeProfile(profile),
+      defaultPlaces,
+      FakeEquipmentPool(),
+      FakeCatalog(catalog),
+      FakeWorkouts(listOf(promptRecord()), mutableListOf(), mutableListOf()),
+      FakeJournal(null),
+      ChatClientProvider { client },
+      FakeWeather(),
+      fixedClock,
+      zone,
+    )
+  assertEquals(
+    ReworkOutcome.Reworked,
+    reworker.rework(PROMPT_WORKOUT_ID, "synthetic feedback"),
+  )
+  return client.calls.single().first { it.role == ChatRole.SYSTEM }.content
 }
 
 private fun sha256(text: String): String =
