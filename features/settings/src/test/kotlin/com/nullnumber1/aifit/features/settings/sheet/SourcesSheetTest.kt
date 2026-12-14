@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -34,6 +35,7 @@ class SourcesSheetTest {
   @get:Rule val compose = createComposeRule()
 
   private val fixture = File("src/test/resources/catalog/i18n/sources.json")
+  private val themeSettings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
 
   /** Parsed straight from the fixture: the settings feature has no catalog module dependency. */
   private fun sources(): List<Source> =
@@ -51,8 +53,9 @@ class SourcesSheetTest {
     opened: MutableList<String> = mutableListOf(),
     retries: MutableList<Unit> = mutableListOf(),
   ) {
+    themeSettings.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(themeSettings.value) {
         Surface {
           SourcesSheetContent(state, onOpen = { opened += it }, onRetry = { retries += Unit })
         }
@@ -85,8 +88,9 @@ class SourcesSheetTest {
   fun `empty and error states are shown and error retries`() {
     val retries = mutableListOf<Unit>()
     val state = mutableStateOf<SourcesUiState>(SourcesUiState.Empty)
+    themeSettings.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(themeSettings.value) {
         Surface {
           SourcesSheetContent(state.value, onOpen = {}, onRetry = { retries += Unit })
         }
@@ -108,12 +112,14 @@ class SourcesSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/sources_sheet_light.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
   fun dark() {
+    themeSettings.value = ThemeSettings(mode = ThemeMode.Dark)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+      AppTheme(themeSettings.value) {
         Surface { SourcesSheet(SourcesUiState.Ready(sources()), {}, {}) }
       }
     }
@@ -121,6 +127,7 @@ class SourcesSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/sources_sheet_dark.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
@@ -140,8 +147,9 @@ class SourcesSheetTest {
   fun narrowFontScaleTwoRussian() = captureNarrow("sources_sheet_ru_narrow_font_2", true)
 
   private fun captureNarrow(name: String, russian: Boolean) {
+    themeSettings.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface {
           SourcesSheetContent(SourcesUiState.Ready(listOf(longSource(russian))), {}, {})
         }
@@ -152,6 +160,7 @@ class SourcesSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun longSource(russian: Boolean) =
@@ -166,8 +175,9 @@ class SourcesSheetTest {
     }
 
   private fun captureRussian(name: String) {
+    themeSettings.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface {
           SourcesSheetContent(
             SourcesUiState.Ready(listOf(longRussianSource())),
@@ -181,6 +191,7 @@ class SourcesSheetTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun longRussianSource() =

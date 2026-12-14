@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.checkin.today
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +12,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -48,8 +50,9 @@ class RunPlaceSheetScreenshotTest {
   @Test fun dark() = capture(ThemeMode.Dark, "run_place_sheet_dark")
 
   private fun capture(mode: ThemeMode, name: String) {
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface {
           RunPlaceSheetContent(
             state =
@@ -71,5 +74,6 @@ class RunPlaceSheetScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }

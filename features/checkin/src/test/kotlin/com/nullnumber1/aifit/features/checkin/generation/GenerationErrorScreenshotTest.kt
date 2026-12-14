@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -19,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -170,26 +173,30 @@ class GenerationErrorScreenshotTest {
   }
 
   private fun capture(kind: GenerationErrorKind, name: String) {
+    val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(theme.value) {
         Surface { GenerationError(kind = kind, onRetry = {}, onOpenSettings = {}) }
       }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun captureSecondary(mode: ThemeMode, name: String) {
-    renderSecondary(mode)
+    val theme = renderSecondary(mode)
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
-  private fun renderSecondary(mode: ThemeMode) {
+  private fun renderSecondary(mode: ThemeMode): MutableState<ThemeSettings> {
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface {
           GenerationError(
             kind = GenerationErrorKind.RateLimited,
@@ -201,6 +208,7 @@ class GenerationErrorScreenshotTest {
         }
       }
     }
+    return theme
   }
 
   private fun assertNoOverflow(node: SemanticsNode) {

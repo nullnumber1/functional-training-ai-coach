@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,6 +26,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.R as coreR
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -232,33 +235,35 @@ class CatalogContentScreenshotTest {
   fun `local name and English caption wrap instead of clipping at double font size`() {
     val name = "Растяжка сгибателей бедра стоя на одном колене"
     val caption = "Kneeling hip flexor stretch with a long English description"
-    setContent(
-      CatalogUiState.Content(
-        filter = CatalogFilter(),
-        rows =
-          listOf(
-            ExerciseRowUi(
-              id = "stretch",
-              name = name,
-              pattern = MovementPattern.Mobility,
-              equipment = emptyList(),
-              custom = false,
-              available = true,
-              nameEnglish = caption,
+    val theme =
+      setContent(
+        CatalogUiState.Content(
+          filter = CatalogFilter(),
+          rows =
+            listOf(
+              ExerciseRowUi(
+                id = "stretch",
+                name = name,
+                pattern = MovementPattern.Mobility,
+                equipment = emptyList(),
+                custom = false,
+                available = true,
+                nameEnglish = caption,
+              ),
             ),
-          ),
-        suggestions = emptyList(),
-        confirming = emptySet(),
-        patternCounts = emptyMap(),
-        equipmentCounts = emptyMap(),
-      ),
-    )
+          suggestions = emptyList(),
+          confirming = emptySet(),
+          patternCounts = emptyMap(),
+          equipmentCounts = emptyMap(),
+        ),
+      )
 
     compose.onNodeWithText(name).performScrollTo().assertIsDisplayed()
     compose.onNodeWithText(caption).performScrollTo().assertIsDisplayed()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/catalog_localized_large_font_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test
@@ -318,15 +323,17 @@ class CatalogContentScreenshotTest {
     )
 
   private fun capture(mode: ThemeMode, state: CatalogUiState, name: String) {
-    setContent(state, mode)
+    val theme = setContent(state, mode)
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun sheetCapture(mode: ThemeMode, name: String) {
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
           FilterSheetContent(
             CatalogFilter(patterns = setOf(MovementPattern.Squat)),
@@ -342,6 +349,7 @@ class CatalogContentScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun setContent(
@@ -354,9 +362,10 @@ class CatalogContentScreenshotTest {
     onOpen: (String) -> Unit = {},
     onConfirm: (SuggestionUi) -> Unit = {},
     onRetry: () -> Unit = {},
-  ) {
+  ): MutableState<ThemeSettings> {
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         CatalogContent(
           state,
           onQuery,
@@ -369,6 +378,7 @@ class CatalogContentScreenshotTest {
         )
       }
     }
+    return theme
   }
 
   private fun label(resId: Int, vararg args: Any): String =

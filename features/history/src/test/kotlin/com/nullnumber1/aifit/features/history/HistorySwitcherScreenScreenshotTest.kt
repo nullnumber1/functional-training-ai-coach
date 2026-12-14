@@ -1,10 +1,12 @@
 package com.nullnumber1.aifit.features.history
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -42,8 +44,9 @@ class HistorySwitcherScreenScreenshotTest {
     capture(ThemeMode.Light, "history_switcher_progress_ru_large_font_light")
 
   private fun capture(mode: ThemeMode, name: String) {
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(theme.value) {
         HistorySwitcherScreen(
           view = HistoryView.Progress,
           onSelectView = {},
@@ -58,5 +61,6 @@ class HistorySwitcherScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }

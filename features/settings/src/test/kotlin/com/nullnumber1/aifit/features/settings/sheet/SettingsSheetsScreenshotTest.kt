@@ -28,6 +28,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -200,12 +201,14 @@ class SettingsSheetsScreenshotTest {
   }
 
   private fun captureAll(mode: ThemeMode, suffix: String) {
-    compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { screen() } } }
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent { AppTheme(settings.value) { Surface { screen() } } }
     contents().forEach { (name, content) ->
       show(content)
       compose.assertScreenLayout()
       compose.assertContrastGuard()
       compose.onRoot().captureRoboImage("src/test/screenshots/settings_${name}_$suffix.png")
+      compose.assertContrastGuardAcrossThemes(settings)
     }
   }
 

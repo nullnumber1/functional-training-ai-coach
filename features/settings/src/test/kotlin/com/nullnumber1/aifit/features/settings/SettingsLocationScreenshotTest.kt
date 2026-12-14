@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,6 +15,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -30,6 +32,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
 class SettingsLocationScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test fun locationResultsLight() = capture(ThemeMode.Light, 1f, "location_results_light")
 
@@ -40,11 +43,14 @@ class SettingsLocationScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun locationNarrowFontScaleTwo() {
-    compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LongEnglishLocation() } } }
+    compose.setContent {
+      AppTheme(themeSettings.value) { Surface(Modifier.fillMaxSize()) { LongEnglishLocation() } }
+    }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_en_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test fun locationEmpty() = captureState(LocationSearchUi.Empty, "location_empty_light")
@@ -78,10 +84,11 @@ class SettingsLocationScreenshotTest {
     captureStateScaled(LocationSearchUi.Unavailable, 2f, "location_unavailable_font_2")
 
   private fun capture(mode: ThemeMode, scale: Float, name: String) {
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
-        AppTheme(ThemeSettings(mode = mode)) {
+        AppTheme(themeSettings.value) {
           Surface(Modifier.fillMaxSize()) { LocationReference() }
         }
       }
@@ -91,6 +98,7 @@ class SettingsLocationScreenshotTest {
     compose.assertContrastGuard()
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureState(search: LocationSearchUi, name: String) =
@@ -100,7 +108,7 @@ class SettingsLocationScreenshotTest {
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
-        AppTheme { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
+        AppTheme(themeSettings.value) { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
       }
     }
     compose.waitForIdle()
@@ -108,6 +116,7 @@ class SettingsLocationScreenshotTest {
     compose.assertContrastGuard()
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 }
 
@@ -120,14 +129,18 @@ private fun LocationStatus(search: LocationSearchUi) {
 @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
 class SettingsLocationRussianScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test
   fun locationResultsRu() {
-    compose.setContent { AppTheme { Surface(Modifier.fillMaxSize()) { LocationReference() } } }
+    compose.setContent {
+      AppTheme(themeSettings.value) { Surface(Modifier.fillMaxSize()) { LocationReference() } }
+    }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
@@ -166,29 +179,35 @@ class SettingsLocationRussianScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun locationNarrowRussianFont2() {
     compose.setContent {
-      AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
+      AppTheme(themeSettings.value) {
+        Surface(Modifier.fillMaxSize()) { RussianLocationReference() }
+      }
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/location_results_ru_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureRussianLocation(name: String) {
     compose.setContent {
-      AppTheme { Surface(Modifier.fillMaxSize()) { RussianLocationReference() } }
+      AppTheme(themeSettings.value) {
+        Surface(Modifier.fillMaxSize()) { RussianLocationReference() }
+      }
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureRussianState(search: LocationSearchUi, scale: Float, name: String) {
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
-        AppTheme { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
+        AppTheme(themeSettings.value) { Surface(Modifier.fillMaxSize()) { LocationStatus(search) } }
       }
     }
     compose.waitForIdle()
@@ -196,6 +215,7 @@ class SettingsLocationRussianScreenshotTest {
     compose.assertContrastGuard()
     if (scale == 2f) compose.assertNoMidWordLineBreaks()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 }
 
