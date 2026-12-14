@@ -205,8 +205,20 @@ private fun ReviewTable(
             .clickable { onRowClick(row.key) }
             .testTag("summary-review-row-${row.key}"),
       ) {
-        ValueCell(row.plan, editable = false, key = row.key, onKgChanged = { _, _ -> })
-        ValueCell(row.actual, editable = row.editableKg, key = row.key, onKgChanged = onKgChanged)
+        ValueCell(
+          row.plan,
+          editable = false,
+          key = row.key,
+          revision = row.revision,
+          onKgChanged = { _, _ -> },
+        )
+        ValueCell(
+          row.actual,
+          editable = row.editableKg,
+          key = row.key,
+          revision = row.revision,
+          onKgChanged = onKgChanged,
+        )
       }
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -218,6 +230,7 @@ private fun RowScope.ValueCell(
   values: ReviewValues?,
   editable: Boolean,
   key: String,
+  revision: Int,
   onKgChanged: (String, Double?) -> Unit,
 ) {
   val locale = LocalConfiguration.current.locales[0]
@@ -243,7 +256,9 @@ private fun RowScope.ValueCell(
     // Every done set has a weight cell, even when the debrief did not extract a kg value. A skipped
     // set has no cell and is not reported as missing a weight.
     if (editable && values.done) {
-      EditableKg(key = key, kg = values.kg, locale = locale) { onKgChanged(key, it) }
+      EditableKg(key = key, revision = revision, kg = values.kg, locale = locale) {
+        onKgChanged(key, it)
+      }
     } else {
       values.kg?.let { kg ->
         Text(
@@ -301,12 +316,14 @@ private fun RowScope.ValueCell(
 @Composable
 private fun EditableKg(
   key: String,
+  revision: Int,
   kg: Double?,
   locale: Locale,
   onChange: (Double?) -> Unit,
 ) {
+  // A full editor save bumps the revision and refreshes the field; inline typing keeps its text.
   var text by
-    remember(key, locale) {
+    remember(key, revision, locale) {
       mutableStateOf(kg?.let { formatEditableNumber(it, locale) }.orEmpty())
     }
   OutlinedTextField(

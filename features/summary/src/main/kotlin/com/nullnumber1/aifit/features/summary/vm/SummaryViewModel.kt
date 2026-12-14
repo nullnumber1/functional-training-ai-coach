@@ -165,6 +165,9 @@ class SummaryViewModel(
     }
     if (event is Event.ReviewRowEdited) {
       editedRows[event.key] = event.values
+      // The editor is the later action: an earlier inline kg tap must not override it. A tap after
+      // this edit writes a fresh inline value and becomes authoritative again.
+      if (setRowIndices(event.key) != null) editedKg.remove(event.key)
     }
     val current = mutableState.value
     if (current is SummaryVmUiState.Ready) {

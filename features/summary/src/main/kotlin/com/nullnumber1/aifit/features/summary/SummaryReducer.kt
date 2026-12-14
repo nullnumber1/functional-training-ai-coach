@@ -92,6 +92,7 @@ object SummaryReducer {
                     row.copy(
                       actual = values,
                       editableKg = row.editor == ReviewEditorKind.Set && values.done,
+                      revision = row.revision + 1,
                     )
                   } else {
                     row

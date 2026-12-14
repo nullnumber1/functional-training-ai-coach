@@ -106,7 +106,6 @@ class ReviewEditorScreenshotTest {
     val reps = compose.onNodeWithTag(ReviewEditors.REPS).performScrollTo()
     reps.performTextReplacement("6")
     compose.runOnIdle { ime.value = keyboardPx }
-    repeat(3) { compose.mainClock.advanceTimeByFrame() }
     compose.waitForIdle()
 
     val save =

@@ -341,6 +341,31 @@ class SummaryDebriefViewModelTest {
     }
 
   @Test
+  fun `an editor save after a kg tap wins on save`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertTrue(review.rows.single().editableKg)
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", 62.5))
+      viewModel.onEvent(
+        Event.ReviewRowEdited("s:0:0:0", ReviewValues(kg = 70.0, reps = 6, done = true)),
+      )
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      val saved = workouts.facts.single().setLogs.single()
+      assertEquals(70.0, saved.kg)
+      assertEquals(6, saved.reps)
+    }
+
+  @Test
   fun `clearing an extracted weight in review saves it as cleared`() =
     runTest(dispatcher) {
       val log = mutableListOf<String>()

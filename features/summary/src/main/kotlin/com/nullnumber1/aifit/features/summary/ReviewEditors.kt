@@ -97,7 +97,7 @@ internal fun ReviewEditorBody(
     }
   var capped by remember(row.key) { mutableStateOf(initial.cappedOut ?: false) }
   val fields = editorFields(row, capped)
-  val valid = inputsValid(row, inputs, capped)
+  val valid = inputsValid(row, fields, inputs, capped)
 
   Column(
     modifier =
@@ -165,14 +165,17 @@ private fun editorFields(row: ReviewRow, capped: Boolean): List<EditorField> {
   }
 }
 
-/** Empty fields are allowed, garbage is not, and a result needs at least one value. */
+/** Empty fields are allowed, garbage is not, and a result needs at least one visible value. */
 private fun inputsValid(
   row: ReviewRow,
+  fields: List<EditorField>,
   inputs: Map<String, String>,
   capped: Boolean,
-): Boolean =
-  inputs.values.all { it.isBlank() || it.replace(',', '.').toDoubleOrNull() != null } &&
-    (inputs.values.any { it.isNotBlank() } || (row.editor == ReviewEditorKind.Metcon && capped))
+): Boolean {
+  val entered = fields.map { inputs[it.tag].orEmpty() }
+  return entered.all { it.isBlank() || it.replace(',', '.').toDoubleOrNull() != null } &&
+    (entered.any { it.isNotBlank() } || (row.editor == ReviewEditorKind.Metcon && capped))
+}
 
 private fun editorValues(
   row: ReviewRow,

@@ -70,6 +70,8 @@ data class ReviewRow(
   /** A done set has an editable weight cell; a skipped set has none (F19 clarification). */
   val editableKg: Boolean = false,
   val editor: ReviewEditorKind = ReviewEditorKind.Set,
+  /** Incremented by a full editor save so the inline weight cell refreshes from the new values. */
+  val revision: Int = 0,
 )
 
 /** Callbacks the summary screen needs once the debrief is active. */
