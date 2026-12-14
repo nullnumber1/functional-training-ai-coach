@@ -139,6 +139,43 @@ class TodayScreenScreenshotTest {
     )
 
   @Test
+  @Config(qualifiers = "en-w411dp-h450dp-xxhdpi")
+  fun compactInProgressLight() {
+    capture(
+      ready(nextWorkout.copy(inProgress = true)),
+      ThemeMode.Light,
+      "today_compact_in_progress_light",
+    )
+    val hero =
+      compose
+        .onNode(
+          hasText(label(R.string.today_workout_of_the_day)) and placed,
+          useUnmergedTree = true,
+        )
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    assertTrue(
+      "Workout of the day starts below the compact viewport: $hero",
+      hero.top < screen.height.toFloat(),
+    )
+  }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h450dp-xxhdpi")
+  fun compactFirstWorkoutLight() =
+    capture(ready(nextWorkout, days = null), ThemeMode.Light, "today_compact_first_workout_light")
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h450dp-xxhdpi")
+  fun compactGenerationErrorLight() =
+    capture(
+      ready(next = nextWorkout, error = GenerationErrorKind.Offline),
+      ThemeMode.Light,
+      "today_compact_generation_error_light",
+    )
+
+  @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun readyRussian() = capture(ready(nextWorkout), ThemeMode.Light, "today_ready_ru_font_1")
 
