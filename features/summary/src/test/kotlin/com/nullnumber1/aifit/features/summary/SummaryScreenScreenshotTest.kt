@@ -246,6 +246,7 @@ class SummaryScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

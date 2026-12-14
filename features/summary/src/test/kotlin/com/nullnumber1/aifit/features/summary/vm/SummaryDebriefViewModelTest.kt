@@ -19,6 +19,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.NewExercise
@@ -77,6 +78,7 @@ class SummaryDebriefViewModelTest {
     private val answer: (DebriefExchange) -> DebriefExtraction,
   ) : DebriefRunnerFactory {
     val exchanges = mutableListOf<DebriefExchange>()
+    val languages = mutableListOf<TextLanguage>()
 
     override fun create(
       plan: WorkoutPlan,
@@ -84,9 +86,12 @@ class SummaryDebriefViewModelTest {
       runElapsedSec: Int?,
       language: TextLanguage,
       exerciseNames: Map<String, String>,
-    ): DebriefRunner = DebriefRunner { exchange ->
-      exchanges += exchange
-      answer(exchange)
+    ): DebriefRunner {
+      languages += language
+      return DebriefRunner { exchange ->
+        exchanges += exchange
+        answer(exchange)
+      }
     }
   }
 
@@ -467,6 +472,45 @@ class SummaryDebriefViewModelTest {
         review.rows.single().title,
       )
     }
+
+  @Test
+  fun `the debrief follows the app language at the moment the summary opens`() =
+    runTest(dispatcher) {
+      val catalog = LanguageCatalog(TextLanguage.RU)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+
+      // A language switch in settings without a restart reaches the next opened summary.
+      catalog.current = TextLanguage.EN
+      viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+
+      assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), factory.languages)
+      assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), catalog.textRequests)
+    }
+}
+
+private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {
+  val textRequests = mutableListOf<TextLanguage>()
+
+  override fun language(): TextLanguage = current
+
+  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> {
+    textRequests += language
+    return emptyMap()
+  }
+
+  override fun observeAll(): Flow<List<Exercise>> = flowOf(emptyList())
+
+  override suspend fun all(): List<Exercise> = emptyList()
+
+  override suspend fun custom(): List<Exercise> = emptyList()
+
+  override suspend fun addCustom(newExercise: NewExercise): ExerciseId =
+    ExerciseId("custom_synthetic")
+
+  override suspend fun replaceCustom(exercises: List<Exercise>) = Unit
 }
 
 private object FailingCatalog : CatalogRepository {

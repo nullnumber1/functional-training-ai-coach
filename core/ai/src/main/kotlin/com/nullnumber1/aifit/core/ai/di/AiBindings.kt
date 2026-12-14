@@ -6,8 +6,6 @@ import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.CheckConnection
 import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
 import com.nullnumber1.aifit.core.ai.usecase.ConnectionChecker
-import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
-import com.nullnumber1.aifit.core.ai.usecase.ExtractDebriefFactory
 import com.nullnumber1.aifit.core.ai.usecase.GenerateWorkout
 import com.nullnumber1.aifit.core.ai.usecase.ReworkWorkout
 import com.nullnumber1.aifit.core.ai.usecase.UpdateCoachJournal
@@ -122,13 +120,6 @@ object AiBindings {
     zone: ZoneId,
   ): CoachJournalUpdater =
     UpdateCoachJournal(settings, workouts, journal, catalog, equipmentPool, clients, clock, zone)
-
-  /** Bound per workout by the summary screen; the settings and client are shared. */
-  @Provides
-  fun debriefRunnerFactory(
-    settings: SettingsRepository,
-    clients: ChatClientProvider,
-  ): DebriefRunnerFactory = ExtractDebriefFactory(settings, clients)
 
   @Provides fun connectionChecker(): ConnectionChecker = CheckConnection()
 }

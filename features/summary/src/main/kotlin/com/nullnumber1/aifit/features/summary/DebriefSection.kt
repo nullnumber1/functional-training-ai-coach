@@ -308,7 +308,9 @@ private fun DebriefError(
     Text(
       text = stringResource(R.string.summary_debrief_error_title),
       style = MaterialTheme.typography.titleMedium,
-      color = MaterialTheme.colorScheme.error,
+      // The error tone over the tonal summary background drops below 4.5:1 in dark theme; the
+      // heading reads as the error by its words, as in the shared ErrorState.
+      color = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.semantics { heading() },
     )
     Text(

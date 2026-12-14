@@ -104,7 +104,6 @@ class SummaryViewModel(
   private val speechModels: SpeechModelManager,
   /** Null keeps the legacy save path; a factory turns on the voice debrief (F19). */
   private val debriefRunnerFactory: DebriefRunnerFactory? = null,
-  private val language: () -> TextLanguage = { TextLanguage.EN },
   /** Resolves exercise ids to the names shown in review and used in follow-up questions (F19). */
   private val catalog: CatalogRepository? = null,
 ) : ViewModel() {
@@ -280,6 +279,12 @@ class SummaryViewModel(
    * Localized catalog names for review titles and follow-up questions; ids never reach the UI. A
    * failed catalog read must not block the summary, so rows fall back to their generic label.
    */
+  /**
+   * The app language at the moment of the call, from the same locale source as the catalog, so a
+   * change in settings reaches the next opened summary without a restart.
+   */
+  private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
+
   private suspend fun resolveExerciseNames(): Map<String, String> {
     val source = catalog ?: return emptyMap()
     return try {
