@@ -648,6 +648,8 @@ class ReworkWorkoutTest {
     val user = messages[1].content
     val prefix =
       """
+      Response language: English
+
       ## Today
       2026-12-06
 
@@ -820,7 +822,7 @@ class ReworkWorkoutTest {
   @Test
   fun `rework system message uses the current prompt version`() {
     val messages = ReworkMessages.build(reworkContext, stored(), emptySet(), "feedback", TODAY)
-    assertEquals(7, PromptVersion.CURRENT)
+    assertEquals(8, PromptVersion.CURRENT)
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages.first().content)
   }
 

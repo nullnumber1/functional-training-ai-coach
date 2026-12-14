@@ -105,7 +105,8 @@ class GenerateWorkout(
           listOf("No exercises are available for a workout; check the catalog and gym inventory"),
         )
       else -> {
-        val messages = GenerationMessages.build(setup.context, checkin, setup.today)
+        val messages =
+          GenerationMessages.build(setup.context, checkin, setup.today, catalog.language())
         val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
         val result =
           StructuredWorkoutRequest(client, setup.validator, setup.ai.baseUrl, setup.ai.model)(

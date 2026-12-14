@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.ai.context.EditDigest
 import com.nullnumber1.aifit.core.ai.context.digest
 import com.nullnumber1.aifit.core.ai.context.digestJson
 import com.nullnumber1.aifit.core.ai.context.renderSections
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import java.time.LocalDate
@@ -42,7 +43,8 @@ internal const val REWORK_INSTRUCTION =
  * context are the same as for generation; the user message adds the current plan, the locked block
  * indices, every earlier edit of this workout and the one feedback line. Like the current workout,
  * these sections are added after the bounded context and are not part of
- * `GenerationMessages.contextBudget`.
+ * `GenerationMessages.contextBudget`. The response-language line comes first, so it reaches every
+ * request that returns text the athlete reads.
  */
 object ReworkMessages {
   fun build(
@@ -51,21 +53,26 @@ object ReworkMessages {
     frozen: Set<Int>,
     feedback: String,
     today: LocalDate,
+    language: TextLanguage = TextLanguage.EN,
   ): List<ChatMessage> =
     listOf(
       ChatMessage(ChatRole.SYSTEM, SystemPrompts.generation(PromptVersion.CURRENT)),
       ChatMessage(
         ChatRole.USER,
-        buildList {
-          add(ContextSection(TODAY_TITLE, today.toString()))
-          addAll(context.sections)
-          add(ContextSection(CHECKIN_TITLE, checkinBody(record.checkin)))
-          add(ContextSection(CURRENT_WORKOUT_TITLE, Json.encodeToString(record.plan)))
-          add(ContextSection(COMPLETED_BLOCKS_TITLE, completedBody(frozen)))
-          add(ContextSection(EDITS_TITLE, editsBody(record.edits)))
-          add(ContextSection(FEEDBACK_TITLE, feedback))
-        }
-          .renderSections() + "\n\n" + REWORK_INSTRUCTION,
+        responseLanguageLine(language) +
+          "\n\n" +
+          buildList {
+            add(ContextSection(TODAY_TITLE, today.toString()))
+            addAll(context.sections)
+            add(ContextSection(CHECKIN_TITLE, checkinBody(record.checkin)))
+            add(ContextSection(CURRENT_WORKOUT_TITLE, Json.encodeToString(record.plan)))
+            add(ContextSection(COMPLETED_BLOCKS_TITLE, completedBody(frozen)))
+            add(ContextSection(EDITS_TITLE, editsBody(record.edits)))
+            add(ContextSection(FEEDBACK_TITLE, feedback))
+          }
+            .renderSections() +
+          "\n\n" +
+          REWORK_INSTRUCTION,
       ),
     )
 }

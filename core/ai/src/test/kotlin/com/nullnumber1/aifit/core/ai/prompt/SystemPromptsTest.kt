@@ -65,6 +65,9 @@ private const val VERSION_6_SHA256 =
 private const val VERSION_7_SHA256 =
   "b87a0fd3e410748d99ca92c766678a304603263f5e8e1950f44254e139c64301"
 
+private const val VERSION_8_SHA256 =
+  "30647815f9d6d88a78a23f9caa8748763977e9ef81c2727f6c0786c8ea37925b"
+
 private const val RUN_SESSION_RULE =
   "Use exactly one Metcon block in For Time format with one run item and one round"
 private const val RUN_SESSION_EXCEPTION_RULE =
@@ -228,7 +231,7 @@ private fun promptRecord() =
 class SystemPromptsTest {
   @Test
   fun `current version has its own text`() {
-    assertEquals(7, PromptVersion.CURRENT)
+    assertEquals(8, PromptVersion.CURRENT)
     assertTrue(SystemPrompts.generation(PromptVersion.CURRENT).isNotBlank())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
   }
@@ -428,10 +431,10 @@ class SystemPromptsTest {
   }
 
   @Test
-  fun `version 7 is the current prompt and stays addressable by its own number`() {
-    assertEquals(SystemPrompts.generation(7), SystemPrompts.generation())
+  fun `version 8 is the current prompt and stays addressable by its own number`() {
+    assertEquals(SystemPrompts.generation(8), SystemPrompts.generation())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
-    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(8) }
+    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(9) }
   }
 
   @Test
@@ -484,7 +487,7 @@ class SystemPromptsTest {
     val edit = editFlowSystemText()
 
     // The three flows share one text by design. Asserting the sharing catches a later split even
-    // when both texts still happen to carry the three rules below.
+    // when the texts still happen to carry the same rules below.
     assertEquals(generation, rework, "generation and rework must share the system text")
     assertEquals(rework, edit, "rework and edit must share the system text")
 
@@ -492,6 +495,8 @@ class SystemPromptsTest {
       assertTrue("- rationale:" in text, "$name has no rationale rule")
       assertTrue(RATIONALE_LENGTH_RULE in text, "$name misses the sentence cap")
       assertTrue(USER_FACING_DATE_RULE in text, "$name misses the relative date rule")
+      assertTrue(RESPONSE_LANGUAGE_RULE in text, "$name misses the response-language rule")
+      assertTrue("Write all text in English." !in text, "$name still pins one language")
     }
   }
 
@@ -503,6 +508,38 @@ class SystemPromptsTest {
   @Test
   fun `version 7 text is ASCII`() {
     assertTrue(SystemPrompts.generation(7).all { it.code < 128 })
+  }
+
+  @Test
+  fun `version 8 writes the answer in the language of the request`() {
+    val text = SystemPrompts.generation(8)
+    assertTrue("- Write all text in English." !in text)
+    assertTrue("- $RESPONSE_LANGUAGE_RULE" in text)
+    assertTrue("title, rationale, block notes, item notes" in text)
+    assertTrue("the name and description of newExercise" in text)
+    assertTrue("exercise ids, enum values, pattern names and units" in text)
+  }
+
+  @Test
+  fun `version 8 changes only the fixed-English rule of version 7`() {
+    val released = "- Write all text in English."
+    val v7 = SystemPrompts.generation(7).lines()
+    val v8 = SystemPrompts.generation(8).lines()
+    assertEquals(1, v7.count { it == released })
+    assertEquals(v7.size, v8.size)
+    assertTrue(released !in v8)
+    assertTrue("- $RESPONSE_LANGUAGE_RULE" in v8)
+    assertTrue(v7.filter { it != released }.all { it in v8 })
+  }
+
+  @Test
+  fun `version 8 text is pinned by its hash`() {
+    assertEquals(VERSION_8_SHA256, sha256(SystemPrompts.generation(8)))
+  }
+
+  @Test
+  fun `version 8 text is ASCII`() {
+    assertTrue(SystemPrompts.generation(8).all { it.code < 128 })
   }
 }
 
