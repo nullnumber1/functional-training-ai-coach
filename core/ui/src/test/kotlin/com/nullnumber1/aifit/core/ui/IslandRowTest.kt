@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -74,6 +76,32 @@ class IslandRowTest {
     compose.waitForIdle()
 
     assertTrue(badgeIsBelow("Note"), "a long supporting text must move the badge below")
+  }
+
+  /** A one-line Material list item keeps its leading icon centered at the normal font size. */
+  @Test
+  fun `one line row centers the leading icon`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandRow(
+            headline = "Note",
+            leadingContent = { Box(Modifier.testTag("leading").size(AppTheme.sizes.shapedIcon)) },
+            modifier = Modifier.testTag("row"),
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+
+    val row = compose.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+    val icon =
+      compose.onNodeWithTag("leading", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    assertTrue(
+      abs(icon.center.y - row.center.y) <= tolerance,
+      "leading icon center ${icon.center.y} differs from row center ${row.center.y}",
+    )
   }
 
   @Test

@@ -11,6 +11,13 @@
     <item quantity="other">ещё %1$d</item>
   </plurals>
   <string name="widget_preview_title">Силовая тренировка всего тела</string>
+  <string name="widget_planned_minutes">Запланировано %1$d мин</string>
+  <plurals name="widget_exercise_count">
+    <item quantity="one">%1$d упражнение</item>
+    <item quantity="few">%1$d упражнения</item>
+    <item quantity="many">%1$d упражнений</item>
+    <item quantity="other">%1$d упражнения</item>
+  </plurals>
   <string name="widget_in_progress">В процессе</string>
   <string name="widget_generate">Создать</string>
   <string name="widget_no_workouts_yet">Тренировок пока нет</string>

@@ -9,6 +9,8 @@ sealed interface WidgetState {
     val title: String,
     val blockKinds: List<BlockKind>,
     val inProgress: Boolean,
+    val estimatedMinutes: Int? = null,
+    val exerciseCount: Int = 0,
   ) : WidgetState
 
   data class NoNext(val daysSinceLast: Int?) : WidgetState
