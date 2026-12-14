@@ -136,6 +136,23 @@ class WorkoutTitleTest {
   }
 
   @Test
+  fun `a separator left right before a closing bracket is removed in English`() {
+    assertEquals("Squat (Press)", sanitizeWorkoutTitle("Squat (Press, 40 min)"))
+    assertEquals("Squat [Press]", sanitizeWorkoutTitle("Squat [Press, RPE 7]"))
+  }
+
+  @Test
+  fun `a separator left right before a closing bracket is removed in Russian`() {
+    assertEquals("Жим (Тяга)", sanitizeWorkoutTitle("Жим (Тяга, 40 мин)"))
+    assertEquals("Жим [Тяга]", sanitizeWorkoutTitle("Жим [Тяга, 3/5]"))
+  }
+
+  @Test
+  fun `a hyphen inside a word stays when a value is removed`() {
+    assertEquals("Warm-up", sanitizeWorkoutTitle("Warm-up 40 min"))
+  }
+
+  @Test
   fun `a title with no values and a normal comma stays unchanged`() {
     val english = "Squat, Press and Row"
     val russian = "Присед, Жим и Тяга"

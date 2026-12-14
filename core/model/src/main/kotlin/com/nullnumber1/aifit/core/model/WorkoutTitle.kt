@@ -27,6 +27,7 @@ fun sanitizeWorkoutTitle(title: String): String {
     .replace(PUNCTUATION_ONLY_BRACKETS, "")
     .replace(ADJACENT_SEPARATORS, "$1")
     .replace(SEPARATOR_AFTER_OPEN_BRACKET, "$1")
+    .replace(SEPARATOR_BEFORE_CLOSE_BRACKET, "$1")
     .replace(MULTIPLE_SPACES, " ")
     .trim()
     .trimStart(*SEPARATORS)
@@ -62,6 +63,10 @@ private val ADJACENT_SEPARATORS = Regex("""([,;:.–—-])(?:\s*[,;:.–—-])+"
 
 // A separator that was the only thing left right after an opening bracket, for example "(, ".
 private val SEPARATOR_AFTER_OPEN_BRACKET = Regex("""([\(\[])\s*[,;:.–—-]\s*""")
+
+// A separator that was the only thing left right before a closing bracket, for example ", )".
+// It runs after adjacent separators are collapsed, so "(Press, , )" becomes "(Press)".
+private val SEPARATOR_BEFORE_CLOSE_BRACKET = Regex("""[,;:.–—-]\s*([\)\]])""")
 
 private val MULTIPLE_SPACES = Regex("""\s{2,}""")
 private val SEPARATORS = charArrayOf('-', '–', '—', ',', ':', ';', '.')
