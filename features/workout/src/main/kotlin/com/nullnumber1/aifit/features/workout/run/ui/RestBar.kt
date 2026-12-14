@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,9 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -36,6 +41,7 @@ import com.nullnumber1.aifit.core.ui.label.remainingSpoken
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.workout.R
 
 /** Test hook: locates the rest bar when asserting bottom clearance. */
 internal const val REST_BAR_TAG = "rest_bar"
@@ -145,6 +151,66 @@ private fun RestBarContent(timer: TimerUi, onClockLayout: (TextLayoutResult) -> 
         trackColor = colors.track,
       )
     }
+  }
+}
+
+/** Test hook: locates the Rest control so a test can assert its enabled state and label. */
+internal const val RUN_REST_BUTTON_TAG = "run_rest_button"
+
+/**
+ * Large Rest action of the current exercise (F8). It starts only the prescribed rest through the
+ * timer controller and writes no fact; the button stays visible with zero rest so the missing dose
+ * is explainable. While a rest runs the control collapses: the rest bar already reports the phase,
+ * and a translucent disabled button would sit on top of the scrolling dose chips. TalkBack names
+ * the full length.
+ */
+@Composable
+internal fun RestButton(
+  restSec: Int?,
+  resting: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  if (restSec == null || resting) return
+  val label = stringResource(R.string.run_rest)
+  val spoken =
+    if (restSec > 0) pluralStringResource(R.plurals.run_rest_duration, restSec, restSec)
+    else stringResource(R.string.run_rest_unavailable)
+  Button(
+    onClick = onClick,
+    enabled = restSec > 0,
+    colors =
+      ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        // An opaque disabled container keeps the label readable over the scrolling plan list.
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        disabledContentColor = MaterialTheme.colorScheme.onSurface,
+      ),
+    modifier =
+      modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(RUN_REST_BUTTON_TAG).semantics(
+        mergeDescendants = true,
+      ) {
+        contentDescription = spoken
+      },
+  ) {
+    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+  }
+}
+
+@Preview(name = "Rest button, light")
+@Composable
+private fun RestButtonLightPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+    Surface { RestButton(restSec = 90, resting = false, onClick = {}) }
+  }
+}
+
+@Preview(name = "Rest button, disabled")
+@Composable
+private fun RestButtonDisabledPreview() {
+  AppTheme {
+    Surface { RestButton(restSec = 0, resting = false, onClick = {}) }
   }
 }
 

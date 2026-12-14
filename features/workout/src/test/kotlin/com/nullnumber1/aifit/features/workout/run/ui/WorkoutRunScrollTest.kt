@@ -124,7 +124,12 @@ class WorkoutRunScrollTest {
     val rows = compose.onAllNodes(setRow()).fetchSemanticsNodes()
     assertEquals(16, rows.size)
     val middle = rows.size / 2
-    runBlocking { scrollState.scrollTo(scrollState.maxValue / 2) }
+    // Bring the middle row to the upper third of the viewport: the rest bar that appears below the
+    // list shrinks the viewport from the bottom and must not be what hides the row.
+    val rowY = compose.onAllNodes(setRow())[middle].fetchSemanticsNode().positionInRoot.y
+    val viewport = compose.onRoot().fetchSemanticsNode().size.height
+    val target = (rowY - viewport / 3f).roundToInt().coerceIn(0, scrollState.maxValue)
+    runBlocking { scrollState.scrollTo(target) }
     compose.waitForIdle()
     val before = compose.onAllNodes(setRow())[middle].fetchSemanticsNode().boundsInRoot.top
 

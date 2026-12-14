@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.model.history
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -50,13 +51,25 @@ class CheckinTest {
   }
 
   @Test
-  fun `old checkin json decodes with no place and no carried equipment`() {
+  fun `old checkin json decodes as a solo session`() {
     val legacy = """{"minutes":40,"energy":4,"sore_areas":["knees"],"note":null}"""
 
     val decoded = json.decodeFromString<Checkin>(legacy)
 
     assertEquals(null, decoded.placeId)
     assertEquals(emptySet(), decoded.carried)
+    assertFalse(decoded.withPartner)
+  }
+
+  @Test
+  fun `the partner flag survives a round trip and stays out of solo json`() {
+    val solo = Checkin(40, 4, emptyList(), null)
+    assertFalse(json.decodeFromString<Checkin>(json.encodeToString(solo)).withPartner)
+    assertFalse("with_partner" in json.encodeToString(solo))
+
+    val withPartner = solo.copy(withPartner = true)
+    assertTrue("with_partner" in json.encodeToString(withPartner))
+    assertEquals(withPartner, json.decodeFromString<Checkin>(json.encodeToString(withPartner)))
   }
 
   @Test

@@ -18,6 +18,15 @@
   <string name="run_cancel_confirm">Cancel workout</string>
   <string name="run_keep_workout">Keep workout</string>
   <string name="run_exercises">Exercises</string>
+  <string name="run_plan_set">Set %1$d</string>
+  <string name="run_rest">Rest</string>
+  <string name="run_rest_unavailable">Rest unavailable</string>
+  <plurals name="run_rest_duration">
+    <item quantity="one">Rest %1$d second</item>
+    <item quantity="few">Rest %1$d seconds</item>
+    <item quantity="many">Rest %1$d seconds</item>
+    <item quantity="other">Rest %1$d seconds</item>
+  </plurals>
   <string name="run_current">Current block</string>
   <string name="run_phase_ready">Ready</string>
   <string name="run_phase_countdown">Get ready</string>

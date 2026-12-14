@@ -7,8 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -80,16 +82,24 @@ class RunAlignmentTest {
   private fun checkRoundsCentered() {
     val count = 5
     renderScreen(sampleRunState().copy(canCountRounds = true, roundsCounted = count))
-    val caption = unmergedNode(plural(R.plurals.run_round_unit, count))
-    val number =
-      checkNotNull(caption.parent)
+    // At fontScale 2 the counter can start below the viewport, which clips its bounds. The number
+    // is
+    // the taller of the two, so scrolling it fully into view brings the caption along.
+    val numberId =
+      checkNotNull(unmergedNode(plural(R.plurals.run_round_unit, count)).parent)
         .children
         .first { node ->
           node.config.getOrNull(SemanticsProperties.Text).orEmpty().any {
             it.text == count.toString()
           }
         }
-        .boundsInRoot
+        .id
+    compose
+      .onNode(SemanticsMatcher("rounds number") { it.id == numberId }, useUnmergedTree = true)
+      .performScrollTo()
+    val caption = unmergedNode(plural(R.plurals.run_round_unit, count))
+    val number =
+      checkNotNull(caption.parent).children.first { node -> node.id == numberId }.boundsInRoot
     val tolerance = with(compose.density) { 1.dp.toPx() }
     assertTrue(
       abs(centerY(number) - centerY(caption.boundsInRoot)) <= tolerance,

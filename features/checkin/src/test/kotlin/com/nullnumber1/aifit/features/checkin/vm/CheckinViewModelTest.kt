@@ -64,6 +64,40 @@ class CheckinViewModelTest {
     }
 
   @Test
+  fun `partner flag is off by default and is not saved across process death`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle()
+      val first = CheckinViewModel(FakeGenerator(), savedState = handle)
+      runCurrent()
+      assertFalse(first.state.value.form.withPartner)
+
+      first.onEvent(CheckinReducer.Event.PartnerToggled)
+      assertTrue(first.state.value.form.withPartner)
+      assertFalse("withPartner" in handle.keys())
+
+      val second = CheckinViewModel(FakeGenerator(), savedState = handle)
+      runCurrent()
+      assertFalse(second.state.value.form.withPartner)
+    }
+
+  @Test
+  fun `a turned on partner flag reaches the generated checkin`() =
+    runTest(dispatcher) {
+      val generator = FakeGenerator(GenerationOutcome.Generated("w1"))
+      val viewModel = CheckinViewModel(generator)
+      runCurrent()
+      viewModel.onEvent(CheckinReducer.Event.MinutesSelected(CheckinUiState.SHORT_MINUTES))
+      viewModel.onEvent(CheckinReducer.Event.PartnerToggled)
+      viewModel.generate()
+      advanceUntilIdle()
+
+      assertEquals(
+        listOf<Checkin?>(Checkin(40, null, emptyList(), null, withPartner = true)),
+        generator.calls,
+      )
+    }
+
+  @Test
   fun `fields reach generator and blank note becomes null`() =
     runTest(dispatcher) {
       val generator = FakeGenerator(GenerationOutcome.Generated("w1"))
