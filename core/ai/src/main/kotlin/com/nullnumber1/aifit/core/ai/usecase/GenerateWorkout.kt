@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.core.ai.usecase
 
 import com.nullnumber1.aifit.core.ai.client.AiConfig
+import com.nullnumber1.aifit.core.ai.debrief.AlwaysOnline
+import com.nullnumber1.aifit.core.ai.debrief.NetworkStatus
 import com.nullnumber1.aifit.core.ai.prompt.GenerationMessages
 import com.nullnumber1.aifit.core.ai.prompt.PromptVersion
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutRequest
@@ -20,6 +22,7 @@ import com.nullnumber1.aifit.core.model.history.CheckinOptionsSource
 import com.nullnumber1.aifit.core.model.history.EmptyCheckinOptionsSource
 import java.time.Clock
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
 
 /** Result of one generation attempt, with a stable id for a saved workout. */
 sealed interface GenerationOutcome {
@@ -63,6 +66,7 @@ class GenerateWorkout(
   private val clock: Clock,
   private val zone: ZoneId,
   private val checkinSource: CheckinOptionsSource = EmptyCheckinOptionsSource,
+  private val network: NetworkStatus = AlwaysOnline,
 ) : WorkoutGenerator {
   override suspend fun checkinOptions() = checkinSource.checkinOptions()
 
@@ -122,7 +126,10 @@ class GenerateWorkout(
             GenerationOutcome.Generated(id)
           }
           is StructuredWorkoutResult.Failure ->
-            GenerationOutcome.Failed(result.reason.failureKind(), result.errors)
+            GenerationOutcome.Failed(
+              result.reason.failureKind().withConnectivity(network.online.first()),
+              result.errors,
+            )
         }
       }
     }

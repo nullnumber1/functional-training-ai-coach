@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.core.ai.usecase
 
 import com.nullnumber1.aifit.core.ai.client.AiConfig
+import com.nullnumber1.aifit.core.ai.debrief.AlwaysOnline
+import com.nullnumber1.aifit.core.ai.debrief.NetworkStatus
 import com.nullnumber1.aifit.core.ai.prompt.ReworkMessages
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutRequest
 import com.nullnumber1.aifit.core.ai.structured.StructuredWorkoutResult
@@ -22,6 +24,7 @@ import com.nullnumber1.aifit.core.model.history.acceptsRework
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import java.time.Clock
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
 
 /** Result of one feedback rework (F6). */
 sealed interface ReworkOutcome {
@@ -72,6 +75,7 @@ class ReworkWorkout(
   private val weather: WeatherClient,
   private val clock: Clock,
   private val zone: ZoneId,
+  private val network: NetworkStatus = AlwaysOnline,
 ) : WorkoutReworker {
   override suspend fun rework(workoutId: String, feedback: String): ReworkOutcome =
     rework(workoutId, feedback) {}
@@ -139,7 +143,10 @@ class ReworkWorkout(
       )
     return when (result) {
       is StructuredWorkoutResult.Failure ->
-        ReworkOutcome.Failed(result.reason.failureKind(), result.errors)
+        ReworkOutcome.Failed(
+          result.reason.failureKind().withConnectivity(network.online.first()),
+          result.errors,
+        )
       is StructuredWorkoutResult.Success -> save(workoutId, feedback, record, result.plan, setup)
     }
   }

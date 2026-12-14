@@ -48,6 +48,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,6 +120,8 @@ class WorkoutPreviewViewModel(
   private var modelBusy = false
   private var modelDownloadMb: Pair<Int, Int>? = null
   private var downloadRequested = false
+  /** The one in-flight rework, kept so the strip can cancel it (F6). */
+  private var reworkJob: Job? = null
 
   val state: StateFlow<PreviewUiState> =
     combine(
@@ -217,6 +220,7 @@ class WorkoutPreviewViewModel(
   fun onSheetEvent(event: PreviewSheetEvent) {
     when (event) {
       is PreviewSheetEvent.Dictation -> onDictationEvent(event)
+      PreviewSheetEvent.CancelRework -> cancelRework()
       is PreviewSheetEvent.OpenItem,
       is PreviewSheetEvent.OpenTechnique,
       is PreviewSheetEvent.OpenTimer -> openPosition(event)
@@ -339,9 +343,9 @@ class WorkoutPreviewViewModel(
 
   /** One feedback line rewrites the unfinished blocks; a success clears the field (F6). */
   fun rework() {
-    viewModelScope.launch {
-      val current = progress.value
-      if (current.reworking || current.feedback.isBlank()) return@launch
+    val current = progress.value
+    if (current.reworking || current.feedback.isBlank()) return
+    reworkJob = viewModelScope.launch {
       // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
       dictationOwner.release()
       progress.value =
@@ -373,12 +377,20 @@ class WorkoutPreviewViewModel(
           progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
         }
       } finally {
-        // A cancellation from a closed transport skips the outcome branch; the indicator must still
-        // clear, with the feedback line kept so the attempt can be repeated.
+        // Cancellation skips the outcome branch; the indicator still clears and the feedback is
+        // kept, so the athlete can retry the same request (F4, F6).
         progress.update { it.copy(reworking = false) }
         updateDictationButton()
+        reworkJob = null
       }
     }
+  }
+
+  /** Stops the in-flight rework request without discarding the typed feedback (F6). */
+  private fun cancelRework() {
+    if (!progress.value.reworking) return
+    reworkJob?.cancel()
+    reworkJob = null
   }
 
   /** A rejected confirmation stays visible until the next attempt or an explicit dismissal (F5). */
@@ -621,13 +633,14 @@ class WorkoutPreviewViewModel(
     }
   }
 
-  private fun Long.toMb(): Int = (this / BYTES_PER_MB).roundToInt()
-
   private companion object {
     const val RETRY_STOP_TIMEOUT_MS = 5_000L
-    const val BYTES_PER_MB = 1_000_000.0
   }
 }
+
+private const val BYTES_PER_MB = 1_000_000.0
+
+private fun Long.toMb(): Int = (this / BYTES_PER_MB).roundToInt()
 
 /** A sheet whose block or item no longer exists must not survive a plan replacement. */
 private fun PreviewSheet.isStale(plan: WorkoutPlan): Boolean {

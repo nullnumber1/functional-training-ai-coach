@@ -1,6 +1,9 @@
 package com.nullnumber1.aifit.core.ai.di
 
+import android.app.Application
 import com.nullnumber1.aifit.core.ai.client.KtorChatClient
+import com.nullnumber1.aifit.core.ai.debrief.AndroidNetworkStatus
+import com.nullnumber1.aifit.core.ai.debrief.NetworkStatus
 import com.nullnumber1.aifit.core.ai.usecase.CachingChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.ai.usecase.CheckConnection
@@ -42,6 +45,10 @@ import java.time.ZoneId
 object AiBindings {
   @Provides
   @SingleIn(AppScope::class)
+  fun networkStatus(application: Application): NetworkStatus = AndroidNetworkStatus(application)
+
+  @Provides
+  @SingleIn(AppScope::class)
   fun chatClientProvider(): ChatClientProvider = CachingChatClientProvider {
     KtorChatClient(it, OkHttp.create())
   }
@@ -64,6 +71,7 @@ object AiBindings {
     clock: Clock,
     zone: ZoneId,
     checkinSource: CheckinOptionsSource,
+    network: NetworkStatus,
   ): WorkoutGenerator =
     GenerateWorkout(
       settings,
@@ -78,6 +86,7 @@ object AiBindings {
       clock,
       zone,
       checkinSource,
+      network,
     )
 
   @Provides
@@ -93,6 +102,7 @@ object AiBindings {
     weather: WeatherClient,
     clock: Clock,
     zone: ZoneId,
+    network: NetworkStatus,
   ): WorkoutReworker =
     ReworkWorkout(
       settings,
@@ -106,6 +116,7 @@ object AiBindings {
       weather,
       clock,
       zone,
+      network,
     )
 
   @Provides

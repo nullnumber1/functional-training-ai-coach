@@ -2,12 +2,22 @@ package com.nullnumber1.aifit.core.ai.client
 
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 private const val DATA_PREFIX = "data:"
 private const val DONE_MARKER = "[DONE]"
 private const val HTTP_SERVICE_UNAVAILABLE = 503
+private const val MILLIS_PER_SECOND = 1_000L
+
+/**
+ * A stream that has started must keep producing data or keep-alive events. Non-streaming answers
+ * legitimately send nothing until they are ready, so the shared 180 s socket limit stays in place;
+ * only the body of a started stream gets this shorter idle bound.
+ */
+internal const val SSE_IDLE_TIMEOUT_MS: Long = 45_000L
 
 /** Same wire rules as the non-streaming client: unknown chunk fields are tolerated. */
 private val sseJson = Json { ignoreUnknownKeys = true }
@@ -18,40 +28,76 @@ private class SseState {
   var finishReason: String? = null
 }
 
+private class SseLineRead(val line: String?, val failure: AiResult.Failure?)
+
+/**
+ * One SSE line, or a network failure if no line arrives within the idle limit. Each successful read
+ * restarts the limit, so keep-alive comments count as events.
+ */
+private suspend fun readLine(
+  channel: ByteReadChannel,
+  idleTimeoutMillis: Long,
+  errorDetail: (String) -> String,
+): SseLineRead =
+  try {
+    withTimeout(idleTimeoutMillis) {
+      // The replacement byte API has no line reader; SSE frames are line-delimited.
+      @Suppress("DEPRECATION") SseLineRead(channel.readUTF8Line(), null)
+    }
+  } catch (_: TimeoutCancellationException) {
+    SseLineRead(
+      null,
+      AiResult.Failure(
+        AiError.Network(
+          errorDetail("no stream event for ${idleTimeoutMillis / MILLIS_PER_SECOND} s"),
+          retryable = false,
+        ),
+      ),
+    )
+  }
+
 /** Reads an OpenAI-compatible event stream to EOF or `data: [DONE]`, reporting content deltas. */
 internal suspend fun readSseCompletion(
   channel: ByteReadChannel,
   errorDetail: (String) -> String,
   onUpdate: suspend (StreamUpdate) -> Unit,
+  idleTimeoutMillis: Long = SSE_IDLE_TIMEOUT_MS,
 ): AiResult<ChatCompletion> {
   val state = SseState()
   var data = StringBuilder()
   var eventName: String? = null
   var sawDone = false
-  while (true) {
-    // SSE needs a nullable line read to distinguish EOF from an empty keep-alive line.
-    val line = @Suppress("DEPRECATION") channel.readUTF8Line()
-    val payload =
-      line?.takeIf { it.startsWith(DATA_PREFIX) }?.removePrefix(DATA_PREFIX)?.removePrefix(" ")
-    if (line == null || payload == DONE_MARKER) {
-      sawDone = payload == DONE_MARKER
-      break
-    }
-    when {
-      line.isEmpty() -> {
-        val failure = dispatch(data.toString(), eventName, state, errorDetail, onUpdate)
-        data = StringBuilder()
-        eventName = null
-        if (failure != null) return failure
+  var earlyFailure: AiResult.Failure? = null
+  while (earlyFailure == null) {
+    val read = readLine(channel, idleTimeoutMillis, errorDetail)
+    if (read.failure == null) {
+      // SSE needs a nullable line read to tell EOF from an empty keep-alive line.
+      val line = read.line
+      val payload =
+        line?.takeIf { it.startsWith(DATA_PREFIX) }?.removePrefix(DATA_PREFIX)?.removePrefix(" ")
+      if (line == null || payload == DONE_MARKER) {
+        sawDone = payload == DONE_MARKER
+        break
       }
-      line.startsWith(":") -> Unit
-      line.startsWith("event:") -> eventName = line.removePrefix("event:").trim()
-      payload != null -> {
-        if (data.isNotEmpty()) data.append('\n')
-        data.append(payload)
+      when {
+        line.isEmpty() -> {
+          val failure = dispatch(data.toString(), eventName, state, errorDetail, onUpdate)
+          data = StringBuilder()
+          eventName = null
+          if (failure != null) earlyFailure = failure
+        }
+        line.startsWith(":") -> Unit
+        line.startsWith("event:") -> eventName = line.removePrefix("event:").trim()
+        payload != null -> {
+          if (data.isNotEmpty()) data.append('\n')
+          data.append(payload)
+        }
       }
+    } else {
+      earlyFailure = read.failure
     }
   }
+  if (earlyFailure != null) return earlyFailure
   val failure = dispatch(data.toString(), eventName, state, errorDetail, onUpdate)
   return failure ?: finish(state, sawDone, errorDetail)
 }

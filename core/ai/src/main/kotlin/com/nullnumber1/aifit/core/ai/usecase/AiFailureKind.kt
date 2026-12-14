@@ -40,6 +40,14 @@ fun AiError.failureKind(): AiFailureKind =
     AiError.Truncated -> AiFailureKind.InvalidAnswer
   }
 
+/**
+ * A request that failed while the device has no validated connection is reported as offline: a
+ * timeout means the connection died, not that the provider is slow. Every other failure keeps its
+ * own class so a real provider error is not hidden.
+ */
+fun AiFailureKind.withConnectivity(online: Boolean): AiFailureKind =
+  if (!online && this == AiFailureKind.Timeout) AiFailureKind.Offline else this
+
 /** Maps a structured request failure to the same failure classes. */
 fun StructuredFailureReason.failureKind(): AiFailureKind =
   when (this) {

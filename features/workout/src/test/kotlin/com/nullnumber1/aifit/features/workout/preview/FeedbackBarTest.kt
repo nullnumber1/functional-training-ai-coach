@@ -199,6 +199,31 @@ class FeedbackBarTest {
       .assertIsNotEnabled()
   }
 
+  @Test
+  fun `a running rework offers Cancel and reports the tap to the host`() {
+    var cancelled = 0
+    compose.setContent {
+      AppTheme {
+        Surface {
+          FeedbackBar(
+            feedback = "Make the metcon harder",
+            reworking = true,
+            error = null,
+            confirmError = false,
+            onFeedbackChange = {},
+            onRework = {},
+            onDismissConfirmError = {},
+            onCancel = { cancelled++ },
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithTag(FeedbackBarTags.CANCEL).assertIsDisplayed()
+    compose.onNodeWithText(label(R.string.preview_rework_cancel)).performClick()
+    assertEquals(1, cancelled)
+  }
+
   private fun renderRussian() {
     compose.setContent {
       AppTheme {
