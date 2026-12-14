@@ -78,8 +78,9 @@ class CheckinScreenScreenshotTest {
   @Test
   @Config(fontScale = 2f)
   fun partnerSelectedDoubleFontLight() {
+    val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(theme.value) {
         CheckinScreen(
           state =
             CheckinUiState(
@@ -99,7 +100,9 @@ class CheckinScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/checkin_partner_double_font_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test

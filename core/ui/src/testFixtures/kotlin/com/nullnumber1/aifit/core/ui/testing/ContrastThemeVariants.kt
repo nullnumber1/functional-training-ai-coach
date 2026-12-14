@@ -42,7 +42,10 @@ fun ComposeContentTestRule.assertContrastGuardAcrossThemes(settings: MutableStat
       try {
         assertContrastGuard()
       } catch (failure: IllegalStateException) {
-        check(false) { "${ContrastThemeVariants.describe(variant)}: ${failure.message}" }
+        throw IllegalStateException(
+          "${ContrastThemeVariants.describe(variant)}: ${failure.message}",
+          failure,
+        )
       }
     }
   } finally {
