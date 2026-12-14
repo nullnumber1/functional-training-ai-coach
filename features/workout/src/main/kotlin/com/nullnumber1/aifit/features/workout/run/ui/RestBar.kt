@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -179,6 +180,8 @@ internal fun RestButton(
   resting: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  /** A compact row leaves less room around the label so it stays on one line at large fonts. */
+  compact: Boolean = false,
 ) {
   if (restSec == null || resting) return
   val label = stringResource(R.string.run_rest)
@@ -196,6 +199,12 @@ internal fun RestButton(
         disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         disabledContentColor = MaterialTheme.colorScheme.onSurface,
       ),
+    contentPadding =
+      if (compact) {
+        PaddingValues(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.xs)
+      } else {
+        ButtonDefaults.ContentPadding
+      },
     modifier =
       modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(RUN_REST_BUTTON_TAG).semantics(
         mergeDescendants = true,

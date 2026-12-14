@@ -85,16 +85,23 @@ class RunBottomControlsTest {
     )
   }
 
-  /** A split-screen resize switches the controls from two rows to one; the viewport follows. */
+  /** A split-screen resize switches the controls from two rows to one while resting. */
   @Test
-  fun `viewport bottom padding follows controls across a compact resize`() {
+  fun `viewport bottom padding follows controls across a compact resize while resting`() =
+    checkResize(sampleRestState())
+
+  @Test
+  fun `viewport bottom padding follows controls across a compact resize with the rest button`() =
+    checkResize(sampleRunState(withTimer = false))
+
+  private fun checkResize(state: RunUiState) {
     var size by mutableStateOf(DpSize(CONTROL_WIDTH.dp, FULL_HEIGHT.dp))
     var padding = 0.dp
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
         AppTheme {
           WorkoutRunScreenContent(
-            sampleRunState(withTimer = false),
+            state,
             {},
             {},
             {},

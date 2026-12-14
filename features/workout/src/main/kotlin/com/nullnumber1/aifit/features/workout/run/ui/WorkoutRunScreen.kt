@@ -218,6 +218,9 @@ internal fun WorkoutRunScreenContent(
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
       val compact = maxHeight.value < COMPACT_HEIGHT_DP
+      // A resize changes the controls height for good; remembering the layout mode lets the
+      // reservation follow it even while the Rest bar is visible and animating.
+      var lastCompact by remember { mutableStateOf(compact) }
       // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
       // inside the scroll would scroll away and let exercise names overlap the clock and icons.
       // The bottom controls are kept out of the viewport the same way, so list text is never drawn
@@ -265,27 +268,40 @@ internal fun WorkoutRunScreenContent(
           .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
           .onSizeChanged { size ->
             val measured = with(density) { size.height.toDp() }
-            // The rest bar animates in from zero height. Following that transient shrink would
-            // reduce the scroll range and jump the list under the user's finger, so keep the
-            // larger reservation while it is entering. When it hides, follow the current height.
-            if (!restBarVisible || measured > toolbarSpace) toolbarSpace = measured
+            if (compact != lastCompact) {
+              // Split-screen resize: one row replaces two, or the reverse. Follow the new height
+              // instead of keeping the old, larger band above the controls.
+              lastCompact = compact
+              toolbarSpace = measured
+            } else if (!restBarVisible || measured > toolbarSpace) {
+              // The rest bar animates in from zero height. Following that transient shrink would
+              // reduce the scroll range and jump the list under the user's finger, so keep the
+              // larger reservation while it is entering. When it hides, follow the current height.
+              toolbarSpace = measured
+            }
           }
       if (compact) {
+        // A short row uses tight side insets so a long translated Rest label still fits beside
+        // the toolbar at double font; the toolbar keeps its actions instead of moving them all
+        // into the overflow menu.
         Row(
           bottomControls,
           horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.l)) {
+          Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.xs)) {
+            // The bar is declared first: when rest ends it keeps fading out while the button
+            // reappears, and the opaque button must sit above that transient exit animation.
+            RestBar(
+              timer = state.timer,
+              visible = restBarVisible,
+              modifier = Modifier.fillMaxWidth(),
+              compact = true,
+            )
             RestButton(
               restSec = state.restSec,
               resting = state.timer?.phase == RunPhase.Rest,
               onClick = onRest,
-              modifier = Modifier.fillMaxWidth(),
-            )
-            RestBar(
-              timer = state.timer,
-              visible = restBarVisible,
               modifier = Modifier.fillMaxWidth(),
               compact = true,
             )
@@ -297,7 +313,7 @@ internal fun WorkoutRunScreenContent(
             onRoundTap,
             onFinish,
             Modifier.testTag(RUN_TOOLBAR_TAG)
-              .padding(horizontal = AppTheme.spacing.l)
+              .padding(horizontal = AppTheme.spacing.xs)
               // Horizontal insets already come from the bottom controls container; keep only the
               // bottom inset here so a side navigation bar does not inset the toolbar twice.
               .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
