@@ -128,6 +128,8 @@ class WidgetConnectionTest {
         title = "Upper strength",
         blockKinds = listOf(BlockKind.Warmup, BlockKind.Strength),
         inProgress = false,
+        estimatedMinutes = 35,
+        exerciseCount = 0,
       ),
       source.load(),
     )
@@ -140,6 +142,8 @@ class WidgetConnectionTest {
         title = "Upper strength",
         blockKinds = listOf(BlockKind.Warmup, BlockKind.Strength),
         inProgress = true,
+        estimatedMinutes = 35,
+        exerciseCount = 0,
       ),
       source.load(),
     )
