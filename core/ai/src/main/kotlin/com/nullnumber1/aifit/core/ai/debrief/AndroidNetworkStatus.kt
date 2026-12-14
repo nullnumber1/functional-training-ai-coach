@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
- * Connectivity of the running process. A dynamic receiver is enough while the app is open and
- * needs no extra manifest permission; the optimistic first value makes the app-start attempt, and
- * a failed extraction simply stays pending if there was no network yet.
+ * Connectivity of the running process. A dynamic receiver is enough while the app is open and needs
+ * no extra manifest permission; the optimistic first value makes the app-start attempt, and a
+ * failed extraction simply stays pending if there was no network yet.
  */
 class AndroidNetworkStatus(application: Application) : NetworkStatus {
   private val state = MutableSharedFlow<Boolean>(replay = 1)
@@ -21,15 +21,22 @@ class AndroidNetworkStatus(application: Application) : NetworkStatus {
 
   init {
     state.tryEmit(true)
-    // ConnectivityManager.CONNECTIVITY_ACTION and EXTRA_NO_CONNECTIVITY are deprecated but still
-    // delivered to a context-registered receiver; the replacement needs a manifest permission.
-    @Suppress("DEPRECATION")
-    val filter = IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION)
+    val filter =
+      IntentFilter(
+        // The context-registered broadcast still works; the replacement needs a manifest
+        // permission.
+        @Suppress("DEPRECATION") ConnectivityManager.CONNECTIVITY_ACTION,
+      )
     val receiver =
       object : BroadcastReceiver() {
-        @Suppress("DEPRECATION")
         override fun onReceive(context: Context, intent: Intent) {
-          state.tryEmit(!intent.getBooleanExtra(ConnectivityManager.EXTRA_NO_CONNECTIVITY, false))
+          val noConnectivity =
+            intent.getBooleanExtra(
+              // The broadcast extra still carries the connected flag on current Android versions.
+              @Suppress("DEPRECATION") ConnectivityManager.EXTRA_NO_CONNECTIVITY,
+              false,
+            )
+          state.tryEmit(!noConnectivity)
         }
       }
     application.registerReceiver(receiver, filter)

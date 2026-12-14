@@ -212,6 +212,31 @@ class DebriefRequestTest {
   }
 
   @Test
+  fun `automatic extraction forbids a question and keeps unknown fields missing`() = runTest {
+    val result =
+      completeResult()
+        .copy(
+          sets =
+            completeResult().sets.map {
+              if (it.itemIndex == 0 && it.setIndex == 2) it.copy(reps = null) else it
+            },
+          missing = listOf(MissingField(0, 0, 2, "reps")),
+          question = "How many reps did you do?",
+        )
+    val client = FakeChatClient(answer(json(result)))
+
+    val outcome =
+      DebriefRequest(client, ANTHROPIC_BASE_URL)(debriefInput(DebriefExchange("Done.")), true)
+
+    assertTrue(outcome is DebriefOutcome.Success, outcome.toString())
+    assertEquals(null, outcome.result.question)
+    assertEquals(listOf(MissingField(0, 0, 2, "reps")), outcome.result.missing)
+    val call = client.calls.single()
+    assertTrue(NO_QUESTION_INSTRUCTION in call.messages.first().content)
+    assertTrue(NO_QUESTION_INSTRUCTION in call.messages.last().content)
+  }
+
+  @Test
   fun `invalid plan index is repaired on the second attempt`() = runTest {
     val rejected = completeResult().copy(sets = listOf(SetFact(99, 0, 0, true, 8, 60.0)))
     val client = FakeChatClient(answer(json(rejected)), answer(json(completeResult())))

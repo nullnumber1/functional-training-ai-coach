@@ -27,6 +27,7 @@ fun HistoryDetailRoute(
   HistoryDetailScreen(
     state = state.toUiState(errorText = stringResource(R.string.history_detail_error_body)),
     onBack = onBack,
+    onProcessNow = viewModel::processNow,
     onDeleteClick = viewModel::requestDelete,
     onDismissDelete = viewModel::dismissDelete,
     onConfirmDelete = viewModel::confirmDelete,

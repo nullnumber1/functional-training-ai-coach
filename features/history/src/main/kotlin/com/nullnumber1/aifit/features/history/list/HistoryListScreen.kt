@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.SetLog
@@ -273,11 +274,12 @@ private fun MeasuredHistoryRow(
             )
           }
         }
+        entry.debriefText?.let { DebriefText(it, Modifier.clearAndSetSemantics {}) }
       }
     },
     // Widths of the anchor and badge match the placed row; only the probe text is not exposed.
     leadingContent = { Box(Modifier.size(AppTheme.sizes.shapedIcon)) },
-    trailingContent = { MeasuredBadge(entry.status) },
+    trailingContent = { MeasuredBadge(entry.status, entry.debriefPending) },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).clearAndSetSemantics {},
   ) {
@@ -292,7 +294,7 @@ private fun MeasuredHistoryRow(
 
 /** Badge geometry only: the icon is a box of the same size, and the label is not exposed. */
 @Composable
-private fun MeasuredBadge(status: WorkoutStatus) {
+private fun MeasuredBadge(status: WorkoutStatus, debriefPending: Boolean) {
   Surface(
     color = MaterialTheme.colorScheme.surfaceContainerHighest,
     shape = MaterialTheme.shapes.extraLarge,
@@ -304,7 +306,7 @@ private fun MeasuredBadge(status: WorkoutStatus) {
     ) {
       Box(Modifier.size(AppTheme.spacing.l))
       Text(
-        text = stringResource(status.labelRes()),
+        text = stringResource(badgeLabelRes(status, debriefPending)),
         style = MaterialTheme.typography.labelLarge,
         maxLines = 1,
         modifier = Modifier.clearAndSetSemantics {},
@@ -332,16 +334,22 @@ private fun PlacedHistoryRow(
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog)
-            WorkoutStatusBadge(entry.status)
+            entry.debriefText?.let { DebriefText(it) }
+            WorkoutStatusBadge(entry.status, entry.debriefPending)
           }
         }
       } else {
-        { RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog) }
+        {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            RowChips(entry.durationMinutes, entry.effort, entry.place, entry.runLog)
+            entry.debriefText?.let { DebriefText(it) }
+          }
+        }
       },
     trailing =
       if (badgeBelow) null
       else {
-        { WorkoutStatusBadge(entry.status) }
+        { WorkoutStatusBadge(entry.status, entry.debriefPending) }
       },
     onClick = { onOpen(entry.id) },
   )
@@ -442,7 +450,19 @@ private fun EffortChip(effort: Int) {
 }
 
 @Composable
-private fun WorkoutStatusBadge(status: WorkoutStatus) {
+private fun DebriefText(text: String, modifier: Modifier = Modifier) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.labelMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 2,
+    overflow = TextOverflow.Clip,
+    modifier = modifier,
+  )
+}
+
+@Composable
+private fun WorkoutStatusBadge(status: WorkoutStatus, debriefPending: Boolean) {
   // Completed is the normal outcome, so it stays neutral; colour marks only what needs attention
   // (owner decision on #195).
   val (tone, icon) =
@@ -452,8 +472,16 @@ private fun WorkoutStatusBadge(status: WorkoutStatus) {
       WorkoutStatus.Generated -> BadgeTone.Secondary to Icons.Filled.DateRange
       WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Filled.Close
     }
-  StatusBadge(label = stringResource(status.labelRes()), tone = tone, icon = icon)
+  StatusBadge(
+    label = stringResource(badgeLabelRes(status, debriefPending)),
+    tone = if (debriefPending) BadgeTone.Tertiary else tone,
+    icon = if (debriefPending) null else icon,
+  )
 }
+
+@StringRes
+private fun badgeLabelRes(status: WorkoutStatus, debriefPending: Boolean): Int =
+  if (debriefPending) R.string.history_debrief_pending else status.labelRes()
 
 @StringRes
 private fun WorkoutStatus.labelRes(): Int =

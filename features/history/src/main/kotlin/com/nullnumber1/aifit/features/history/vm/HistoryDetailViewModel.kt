@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.vm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessor
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import java.time.ZoneId
@@ -39,27 +40,36 @@ class HistoryDetailViewModel(
   catalog: CatalogRepository,
   zone: ZoneId,
   clock: Clock = Clock.System,
+  private val processor: PendingDebriefProcessor? = null,
 ) : ViewModel() {
 
   private val deleteConfirmation = MutableStateFlow(false)
   private val deleteError = MutableStateFlow(false)
+  private val processing = MutableStateFlow(false)
+  private val processError = MutableStateFlow(false)
   private var deleting = false
+
+  private val actions =
+    combine(deleteConfirmation, deleteError, processing, processError) { c, d, p, pe ->
+      Actions(c, d, p, pe)
+    }
 
   val state: StateFlow<HistoryDetailVmState> =
     combine(
         workouts.observe(workoutId),
         catalog.observeAll(),
         workouts.observePlaceNames(),
-        deleteConfirmation,
-        deleteError,
-      ) { record, exercises, placeNames, confirming, failed ->
+        actions,
+      ) { record, exercises, placeNames, action ->
         if (record == null) {
           HistoryDetailVmState.NotFound
         } else {
           detailState(record, exercises.associate { it.id.value to it.name }, zone, placeNames)
             .copy(
-              deleteConfirmation = confirming,
-              deleteError = failed,
+              deleteConfirmation = action.confirming,
+              deleteError = action.deleteFailed,
+              processing = action.processing,
+              processError = action.processFailed,
             )
         }
       }
@@ -75,6 +85,34 @@ class HistoryDetailViewModel(
 
   private val navigation = Channel<Unit>(Channel.BUFFERED)
   val backEvents = navigation.receiveAsFlow()
+
+  private data class Actions(
+    val confirming: Boolean,
+    val deleteFailed: Boolean,
+    val processing: Boolean,
+    val processFailed: Boolean,
+  )
+
+  /** Extracts the facts of a pending debrief on demand (F19); failures leave it pending. */
+  fun processNow() {
+    val content = state.value as? HistoryDetailVmState.Content ?: return
+    val debriefs = processor
+    if (!content.debriefPending || content.processing || debriefs == null) return
+    processing.value = true
+    processError.value = false
+    viewModelScope.launch {
+      val done =
+        try {
+          debriefs.processOne(workoutId)
+        } catch (cancellation: CancellationException) {
+          throw cancellation
+        } catch (_: Exception) {
+          false
+        }
+      processing.value = false
+      if (!done) processError.value = true
+    }
+  }
 
   /** Opens confirmation only for workouts that history can remove (#403). */
   fun requestDelete() {

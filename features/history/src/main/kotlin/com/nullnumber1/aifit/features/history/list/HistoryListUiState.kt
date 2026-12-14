@@ -19,6 +19,10 @@ data class HistoryRowUi(
   val place: PlaceLabel? = null,
   /** Logged distance and time of a run session, shown as its own caption (F18). */
   val runLog: SetLog? = null,
+  /** Completed without debrief extraction yet (F19, F13). */
+  val debriefPending: Boolean = false,
+  /** The saved debrief text, shown while the facts are still pending. */
+  val debriefText: String? = null,
 )
 
 /** States of the history list. [Content] rows are ordered newest first. */

@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ai.usecase.ChatClientProvider
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
 import com.nullnumber1.aifit.core.data.settings.SettingsRepository
+import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessor
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -26,41 +27,41 @@ class ProcessPendingDebriefs(
   private val catalog: CatalogRepository,
   private val clients: ChatClientProvider,
   private val network: NetworkStatus = AlwaysOnline,
-) {
+) : PendingDebriefProcessor {
   private val mutex = Mutex()
 
   /** Processes every pending workout once; returns how many now have facts. */
-  suspend operator fun invoke(): Int =
-    mutex.withLock {
-      val setup = ready() ?: return@withLock 0
-      var written = 0
-      workouts.pendingDebrief().forEach { record ->
-        if (process(record, setup)) written++
-      }
-      written
+  suspend operator fun invoke(): Int = mutex.withLock {
+    val setup = ready() ?: return@withLock 0
+    var written = 0
+    workouts.pendingDebrief().forEach { record ->
+      if (process(record, setup)) written++
     }
+    written
+  }
 
   /** One workout from History detail; returns false when it stays pending. */
-  suspend fun processOne(id: String): Boolean =
-    mutex.withLock {
-      val setup = ready() ?: return@withLock false
-      val record = workouts.pendingDebrief().firstOrNull { it.id == id } ?: return@withLock false
-      process(record, setup)
-    }
-
-  private suspend fun ready(): Ready? {
-    if (!network.online.first()) return null
-    val ai = settings.ai.first()
-    val key = settings.apiKey()?.takeIf { it.isNotBlank() } ?: return null
-    if (ai.baseUrl.isBlank() || ai.model.isBlank()) return null
-    return Ready(ai, key)
+  override suspend fun processOne(id: String): Boolean = mutex.withLock {
+    val setup = ready() ?: return@withLock false
+    val record = workouts.pendingDebrief().firstOrNull { it.id == id } ?: return@withLock false
+    process(record, setup)
   }
+
+  private suspend fun ready(): Ready? =
+    if (!network.online.first()) {
+      null
+    } else {
+      val ai = settings.ai.first()
+      val key = settings.apiKey()?.takeIf { it.isNotBlank() }
+      if (key != null && ai.baseUrl.isNotBlank() && ai.model.isNotBlank()) Ready(ai, key) else null
+    }
 
   private suspend fun process(record: WorkoutRecord, setup: Ready): Boolean {
     val language = catalog.language()
-    val names = catalog.texts(language).mapValues { (_, text) ->
-      text.nameLocal.ifBlank { text.nameEnglish }
-    }
+    val names =
+      catalog.texts(language).mapValues { (_, text) ->
+        text.nameLocal.ifBlank { text.nameEnglish }
+      }
     val input =
       DebriefInput(
         plan = record.plan,

@@ -77,6 +77,46 @@ class HistoryListScreenScreenshotTest {
   fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "history_list_ru_large_font_light")
 
   @Test
+  fun pendingDebriefLight() =
+    capture(
+      pendingRow("Squats felt heavy, finisher went well."),
+      ThemeMode.Light,
+      "history_list_pending_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pendingDebriefDoubleFontLight() =
+    capture(
+      pendingRow("Squats felt heavy, finisher went well."),
+      ThemeMode.Light,
+      "history_list_pending_double_font_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun pendingDebriefRussianLight() =
+    capture(
+      pendingRow("Приседания дались тяжело, финиш прошёл хорошо."),
+      ThemeMode.Light,
+      "history_list_pending_ru_light",
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pendingDebriefRussianDoubleFontLight() =
+    capture(
+      pendingRow("Приседания дались тяжело, финиш прошёл хорошо."),
+      ThemeMode.Light,
+      "history_list_pending_ru_double_font_light",
+    )
+
+  private fun pendingRow(text: String) =
+    HistoryListUiState.Content(
+      listOf(sampleHistoryRows.first().copy(debriefPending = true, debriefText = text)),
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun cardMetaDoubleFontLight() =
     capture(

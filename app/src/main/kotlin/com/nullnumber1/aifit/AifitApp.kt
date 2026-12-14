@@ -18,6 +18,19 @@ class AifitApp : Application(), WidgetDataSourceOwner {
   internal val widgetUpdater: WidgetUpdater
     get() = widgetUpdaterOverride ?: defaultWidgetUpdater
 
+  private val networkStatus by lazy { AndroidNetworkStatus(this) }
+
+  /** One instance for the automatic trigger and the manual action in History detail (F19). */
+  internal val pendingDebriefProcessor by lazy {
+    ProcessPendingDebriefs(
+      graph.workouts,
+      graph.settings,
+      graph.catalog,
+      graph.chatClients,
+      networkStatus,
+    )
+  }
+
   override val widgetDataSource: WidgetDataSource by lazy {
     createWidgetDataSource(
       workouts = graph.workouts,
@@ -33,9 +46,6 @@ class AifitApp : Application(), WidgetDataSourceOwner {
       scope = graph.applicationScope,
       updater = WidgetUpdater { widgetUpdater.updateAll() },
     )
-    val network = AndroidNetworkStatus(this)
-    val processor =
-      ProcessPendingDebriefs(graph.workouts, graph.settings, graph.catalog, graph.chatClients, network)
-    observePendingDebriefs(network, processor, graph.applicationScope)
+    observePendingDebriefs(networkStatus, pendingDebriefProcessor, graph.applicationScope)
   }
 }
