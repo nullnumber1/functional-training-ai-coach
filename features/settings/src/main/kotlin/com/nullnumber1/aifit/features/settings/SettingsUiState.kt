@@ -41,7 +41,11 @@ sealed interface SpeechModelUi {
 
   data class Ready(val bytes: Long) : SpeechModelUi
 
-  data class Failed(val reason: SpeechFailureUi, val bytes: Long) : SpeechModelUi
+  data class Failed(
+    val reason: SpeechFailureUi,
+    val bytes: Long,
+    val bytesToFree: Long? = null,
+  ) : SpeechModelUi
 }
 
 enum class SpeechFailureUi {

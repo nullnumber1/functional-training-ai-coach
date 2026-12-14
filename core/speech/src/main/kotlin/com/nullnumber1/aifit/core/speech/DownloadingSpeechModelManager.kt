@@ -32,6 +32,9 @@ private const val BUFFER_BYTES = 64 * 1024
 private const val PROGRESS_STEP_BYTES = 256 * 1024
 private const val BYTE_MASK = 0xff
 
+/** Reserved for the install step: a download that barely fits would fail while promoting files. */
+private const val INSTALL_MARGIN_BYTES = 50L * 1024 * 1024
+
 private class NetworkProblem : IOException("speech model request failed")
 
 private class StorageProblem(message: String) : IOException(message)
@@ -49,6 +52,7 @@ internal open class DownloadingSpeechModelManager(
   private val filesDir: File,
   private val client: HttpClient,
   private val io: CoroutineDispatcher,
+  private val freeSpace: FreeSpace,
 ) : SpeechModelManager {
   private var verifiedBytes = 0L
   private val mutableState = MutableStateFlow(initialState())
@@ -108,22 +112,29 @@ internal open class DownloadingSpeechModelManager(
       return
     }
     verifiedBytes = verifiedFromDisk()
+    // No request is made unless the whole remaining download and the install step fit. The check is
+    // repeated before every file because earlier files consume space as they are promoted.
+    var proceed = hasRoomForRemaining()
     var completed = 0L
     try {
       for (file in model.files) {
         currentCoroutineContext().ensureActive()
+        if (!proceed) continue
         if (isVerified(file)) {
           completed += file.bytes
-          continue
+        } else {
+          proceed = hasRoomForRemaining()
+          if (proceed) {
+            completed += downloadFile(file, completed)
+            verifiedBytes = completed
+            mutableState.value = SpeechModelState.Downloading(completed, model.totalBytes)
+          }
         }
-        completed += downloadFile(file, completed)
-        verifiedBytes = completed
-        mutableState.value = SpeechModelState.Downloading(completed, model.totalBytes)
       }
     } catch (_: AbortDownload) {
-      return
+      proceed = false
     }
-    installFiles()
+    if (proceed) installFiles()
   }
 
   /** Returns the bytes contributed to [completed]; a handled failure aborts the whole download. */
@@ -321,6 +332,21 @@ internal open class DownloadingSpeechModelManager(
       verifiedBytes = 0L
     }
     mutableState.value = SpeechModelState.Failed(reason, remainingBytes())
+  }
+
+  /**
+   * Refuses to start (or to fetch the next file) when the filesystem cannot hold the remaining
+   * bytes plus the install margin. Nothing has been written for this file yet, so resumable `.part`
+   * files stay on disk and a retry continues instead of starting over.
+   */
+  private fun hasRoomForRemaining(): Boolean {
+    val remaining = remainingBytes()
+    val needed = remaining + INSTALL_MARGIN_BYTES
+    val usable = freeSpace.usableBytes(temporaryDir)
+    if (usable >= needed) return true
+    mutableState.value =
+      SpeechModelState.Failed(SpeechModelFailure.Storage, remaining, needed - usable)
+    return false
   }
 
   /**

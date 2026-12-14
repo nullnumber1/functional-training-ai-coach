@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 private const val BASE_URL = "https://model.example/files/"
+private const val INSTALL_MARGIN = 50L * 1024 * 1024
 
 @OptIn(ExperimentalCoroutinesApi::class, InternalAPI::class)
 class DownloadingSpeechModelManagerTest {
@@ -367,6 +368,78 @@ class DownloadingSpeechModelManagerTest {
     }
 
   @Test
+  fun `no free space before the start fails with the bytes to free and makes no request`() =
+    runTest(dispatcher()) {
+      val f =
+        fixture("a.bin" to ByteArray(4096), "b.bin" to ByteArray(4096), "c.bin" to ByteArray(16))
+      assertTrue(temporaryDir(f).mkdirs())
+      val kept = part(f, "a.bin")
+      kept.writeBytes(f.contents.getValue("a.bin").copyOfRange(0, 1000))
+      val usable = 2048L
+      val engine = fileEngine(f)
+      val space = FakeFreeSpace(mutableListOf(usable))
+      val manager = manager(f, engine, space)
+
+      manager.download()
+
+      val left = f.model.totalBytes - 1000L
+      assertEquals(
+        SpeechModelState.Failed(SpeechModelFailure.Storage, left, left + INSTALL_MARGIN - usable),
+        manager.state.value,
+      )
+      assertEquals(listOf(temporaryDir(f)), space.queried)
+      assertEquals(0, engine.requestHistory.size)
+      assertTrue(kept.isFile)
+      assertEquals(1000L, kept.length())
+    }
+
+  @Test
+  fun `space runs out after the first file keeps it verified and skips the second`() =
+    runTest(dispatcher()) {
+      val secondBytes = 600 * 1024
+      val f = fixture("a.bin" to ByteArray(4096), "b.bin" to ByteArray(secondBytes))
+      val engine = fileEngine(f)
+      // The start and the first-file check both cover the whole model; the second sees only b.bin.
+      val fitsWholeModel = f.model.totalBytes + INSTALL_MARGIN
+      val tooSmall = 1024L
+      val manager =
+        manager(
+          f,
+          engine,
+          FakeFreeSpace(mutableListOf(fitsWholeModel, fitsWholeModel, tooSmall)),
+        )
+
+      manager.download()
+
+      assertEquals(
+        SpeechModelState.Failed(
+          SpeechModelFailure.Storage,
+          secondBytes.toLong(),
+          secondBytes.toLong() + INSTALL_MARGIN - tooSmall,
+        ),
+        manager.state.value,
+      )
+      assertEquals(listOf(BASE_URL + "a.bin"), engine.requestHistory.map { it.url.toString() })
+      assertTrue(staged(f, "a.bin").isFile)
+      assertFalse(part(f, "b.bin").exists())
+      assertFalse(installed(f).exists())
+    }
+
+  @Test
+  fun `enough space keeps the unchanged download and install behaviour`() =
+    runTest(dispatcher()) {
+      val f = fixture("a.bin" to ByteArray(4096), "b.bin" to ByteArray(4096))
+      val engine = fileEngine(f)
+      val manager = manager(f, engine, FakeFreeSpace(mutableListOf()))
+
+      manager.download()
+
+      assertEquals(SpeechModelState.Ready(f.model.totalBytes), manager.state.value)
+      assertEquals(f.names.map { BASE_URL + it }, engine.requestHistory.map { it.url.toString() })
+      assertFalse(temporaryDir(f).exists())
+    }
+
+  @Test
   fun `storage failure removes the temporary directory`() =
     runTest(dispatcher()) {
       val f = fixture("a.bin" to ByteArray(4096))
@@ -390,7 +463,13 @@ class DownloadingSpeechModelManagerTest {
       val f = fixture("a.bin" to ByteArray(16))
       var attempts = 0
       val manager =
-        FailingInstallManager(f.model, filesDir, HttpClient(fileEngine(f)), dispatcher()) {
+        FailingInstallManager(
+          f.model,
+          filesDir,
+          HttpClient(fileEngine(f)),
+          dispatcher(),
+          FakeFreeSpace(mutableListOf()),
+        ) {
           if (attempts++ == 0) throw IllegalStateException("broken installation")
         }
 
@@ -475,11 +554,24 @@ class DownloadingSpeechModelManagerTest {
     filesDir: File,
     client: HttpClient,
     io: CoroutineDispatcher,
+    freeSpace: FreeSpace,
     private val failInstall: () -> Unit,
-  ) : DownloadingSpeechModelManager(model, filesDir, client, io) {
+  ) : DownloadingSpeechModelManager(model, filesDir, client, io, freeSpace) {
     override suspend fun beforeInstall() {
       failInstall()
       super.beforeInstall()
+    }
+  }
+
+  /**
+   * Hands out the queued values, then unbounded space; records the directory it was asked about.
+   */
+  private class FakeFreeSpace(private val results: MutableList<Long>) : FreeSpace {
+    val queried = mutableListOf<File>()
+
+    override fun usableBytes(dir: File): Long {
+      queried += dir
+      return if (results.isEmpty()) Long.MAX_VALUE / 4 else results.removeAt(0)
     }
   }
 
@@ -498,8 +590,11 @@ class DownloadingSpeechModelManagerTest {
 
   private fun dispatcher() = StandardTestDispatcher(scheduler)
 
-  private fun manager(f: Fixture, engine: HttpClientEngine) =
-    DownloadingSpeechModelManager(f.model, filesDir, HttpClient(engine), dispatcher())
+  private fun manager(
+    f: Fixture,
+    engine: HttpClientEngine,
+    freeSpace: FreeSpace = FakeFreeSpace(mutableListOf()),
+  ) = DownloadingSpeechModelManager(f.model, filesDir, HttpClient(engine), dispatcher(), freeSpace)
 
   private fun fixture(vararg entries: Pair<String, ByteArray>): Fixture {
     val contents = entries.toMap()
