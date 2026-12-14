@@ -24,8 +24,9 @@ fun sanitizeWorkoutTitle(title: String): String {
   }
   if (!removed) return title
   return cleaned
-    .replace(EMPTY_BRACKETS, "")
-    .replace(DOUBLED_SEPARATORS, "$1$2")
+    .replace(PUNCTUATION_ONLY_BRACKETS, "")
+    .replace(ADJACENT_SEPARATORS, "$1")
+    .replace(SEPARATOR_AFTER_OPEN_BRACKET, "$1")
     .replace(MULTIPLE_SPACES, " ")
     .trim()
     .trimStart(*SEPARATORS)
@@ -51,7 +52,16 @@ private val TITLE_VALUE_PATTERNS =
     ),
   )
 
-private val EMPTY_BRACKETS = Regex("""\(\s*\)|\[\s*\]""")
-private val DOUBLED_SEPARATORS = Regex("""([,;:])\s*\1|(\s+-\s+)-\s*""")
+// A bracket whose content was entirely removed, leaving only separators and spaces, for
+// example "(, )". The whole pair is dropped so the leftover punctuation does not survive.
+private val PUNCTUATION_ONLY_BRACKETS = Regex("""\([\s,;:.–—-]*\)|\[[\s,;:.–—-]*\]""")
+
+// Two or more separators in a row with only spaces between them, for example ", ," or ": ,".
+// The first separator is kept; the rest were only there to join the removed values.
+private val ADJACENT_SEPARATORS = Regex("""([,;:.–—-])(?:\s*[,;:.–—-])+""")
+
+// A separator that was the only thing left right after an opening bracket, for example "(, ".
+private val SEPARATOR_AFTER_OPEN_BRACKET = Regex("""([\(\[])\s*[,;:.–—-]\s*""")
+
 private val MULTIPLE_SPACES = Regex("""\s{2,}""")
 private val SEPARATORS = charArrayOf('-', '–', '—', ',', ':', ';', '.')
