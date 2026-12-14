@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.speech.di
 import android.app.Application
 import android.os.SystemClock
 import com.nullnumber1.aifit.core.speech.AudioRecordAudioSource
+import com.nullnumber1.aifit.core.speech.DefaultFreeSpace
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DownloadingSpeechModelManager
 import com.nullnumber1.aifit.core.speech.OfflineDictation
@@ -33,6 +34,7 @@ object SpeechBindings {
       application.filesDir,
       HttpClient(OkHttp) { install(HttpTimeout) { requestTimeoutMillis = null } },
       Dispatchers.IO,
+      DefaultFreeSpace,
     )
 
   @Provides

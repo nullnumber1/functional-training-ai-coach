@@ -558,7 +558,7 @@ internal fun SpeechSection(
             leadingContent = {
               SettingsRowAnchor(AppIcons.Mic)
             },
-            supporting = stringResource(speech.reason.labelRes()),
+            supporting = failureSupporting(speech.reason, speech.bytesToFree),
             onClick = onDownload,
             trailing = {
               RowTextAction(
@@ -640,6 +640,20 @@ private fun SpeechStateText(text: String) {
     text,
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
+  )
+}
+
+/**
+ * A pre-download space failure tells the athlete how much to free; the size uses the row's MB unit.
+ */
+@Composable
+private fun failureSupporting(reason: SpeechFailureUi, bytesToFree: Long?): String {
+  val base = stringResource(reason.labelRes())
+  if (reason != SpeechFailureUi.Storage || bytesToFree == null) return base
+  val megabytes = bytesToFree.toMegabytesCeiling()
+  return stringResource(
+    R.string.settings_speech_failure_storage_free,
+    pluralStringResource(R.plurals.settings_speech_size, megabytes, megabytes),
   )
 }
 

@@ -136,6 +136,7 @@
   <string name="settings_speech_failure_network">Нет подключения. Повторите загрузку</string>
   <string name="settings_speech_failure_checksum">Файл повреждён. Повторите загрузку</string>
   <string name="settings_speech_failure_storage">Недостаточно места на телефоне</string>
+  <string name="settings_speech_failure_storage_free">Недостаточно места на телефоне. Освободите %1$s и повторите попытку.</string>
   <string name="settings_data">Данные</string>
   <string name="settings_export">Экспорт в файл</string>
   <string name="settings_import">Импорт из файла</string>

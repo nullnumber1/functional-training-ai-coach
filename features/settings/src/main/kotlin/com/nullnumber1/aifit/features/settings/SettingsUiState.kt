@@ -41,7 +41,11 @@ sealed interface SpeechModelUi {
 
   data class Ready(val bytes: Long) : SpeechModelUi
 
-  data class Failed(val reason: SpeechFailureUi, val bytes: Long) : SpeechModelUi
+  data class Failed(
+    val reason: SpeechFailureUi,
+    val bytes: Long,
+    val bytesToFree: Long? = null,
+  ) : SpeechModelUi
 }
 
 enum class SpeechFailureUi {
@@ -52,6 +56,13 @@ enum class SpeechFailureUi {
 
 /** Whole megabytes for the settings row: 247 400 177 bytes reads as 247 MB. */
 internal fun Long.toMegabytes(): Int = ((this + HALF_MEGABYTE) / BYTES_IN_MEGABYTE).toInt()
+
+/**
+ * Megabytes to free, rounded up and never zero: freeing the displayed amount must always satisfy
+ * the download's space check. Unlike the size row, this figure is a lower bound, not an estimate.
+ */
+internal fun Long.toMegabytesCeiling(): Int =
+  ((this - 1L) / BYTES_IN_MEGABYTE + 1L).toInt().coerceAtLeast(1)
 
 private const val BYTES_IN_MEGABYTE = 1_000_000L
 private const val HALF_MEGABYTE = BYTES_IN_MEGABYTE / 2

@@ -952,7 +952,7 @@ private fun SpeechModelState.toUi(): SpeechModelUi =
     is SpeechModelState.Downloading -> SpeechModelUi.Downloading(downloadedBytes, totalBytes)
     SpeechModelState.Installing -> SpeechModelUi.Installing
     is SpeechModelState.Ready -> SpeechModelUi.Ready(diskBytes)
-    is SpeechModelState.Failed -> SpeechModelUi.Failed(reason.toUi(), downloadBytes)
+    is SpeechModelState.Failed -> SpeechModelUi.Failed(reason.toUi(), downloadBytes, bytesToFree)
   }
 
 private fun SpeechModelFailure.toUi(): SpeechFailureUi =

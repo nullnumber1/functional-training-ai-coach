@@ -124,6 +124,7 @@
   <string name="settings_speech_failure_network">No connection. Try downloading again</string>
   <string name="settings_speech_failure_checksum">The file is damaged. Try downloading again</string>
   <string name="settings_speech_failure_storage">Not enough space on the phone</string>
+  <string name="settings_speech_failure_storage_free">Not enough space on the phone. Free %1$s and try again.</string>
   <string name="settings_data">Data</string>
   <string name="settings_export">Export to file</string>
   <string name="settings_import">Import from file</string>

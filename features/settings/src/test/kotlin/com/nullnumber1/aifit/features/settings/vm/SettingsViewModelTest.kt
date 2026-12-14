@@ -607,6 +607,8 @@ class SettingsViewModelTest {
             SpeechModelUi.Failed(SpeechFailureUi.Checksum, archive),
           SpeechModelState.Failed(SpeechModelFailure.Storage, archive) to
             SpeechModelUi.Failed(SpeechFailureUi.Storage, archive),
+          SpeechModelState.Failed(SpeechModelFailure.Storage, archive, 420_000_000L) to
+            SpeechModelUi.Failed(SpeechFailureUi.Storage, archive, 420_000_000L),
         )
       advanceUntilIdle()
       cases.forEach { (domain, ui) ->

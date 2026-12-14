@@ -14,8 +14,16 @@ sealed interface SpeechModelState {
 
   data class Ready(val diskBytes: Long) : SpeechModelState
 
-  /** The last attempt failed and left nothing half-installed; a new download starts over. */
-  data class Failed(val reason: SpeechModelFailure, val downloadBytes: Long) : SpeechModelState
+  /**
+   * The last attempt failed and left nothing half-installed. A write-time failure starts over; a
+   * pre-download space failure sets [bytesToFree] and keeps the temporary directory so a retry
+   * resumes from the verified and partial files.
+   */
+  data class Failed(
+    val reason: SpeechModelFailure,
+    val downloadBytes: Long,
+    val bytesToFree: Long? = null,
+  ) : SpeechModelState
 }
 
 enum class SpeechModelFailure {
