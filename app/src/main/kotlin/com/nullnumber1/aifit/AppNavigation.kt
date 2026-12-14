@@ -66,6 +66,7 @@ import com.nullnumber1.aifit.features.checkin.vm.CheckinRoute
 import com.nullnumber1.aifit.features.checkin.vm.CheckinViewModel
 import com.nullnumber1.aifit.features.checkin.vm.TodayRoute
 import com.nullnumber1.aifit.features.checkin.vm.TodayViewModel
+import com.nullnumber1.aifit.features.checkin.vm.minuteTicker
 import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailRoute
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailViewModel
@@ -399,7 +400,8 @@ internal fun AppNavHost(
                               settings = graph.settings,
                               generator = graph.workoutGenerator,
                               clock = graph.clock(),
-                              zone = graph.zone(),
+                              ticks = minuteTicker(graph.clock()),
+                              zoneProvider = { graph.zone() },
                             )
                           }
                         },
