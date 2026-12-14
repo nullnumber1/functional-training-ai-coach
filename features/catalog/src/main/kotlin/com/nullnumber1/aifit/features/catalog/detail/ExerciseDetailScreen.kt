@@ -46,6 +46,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -87,6 +88,7 @@ import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.R
 import java.time.LocalDate
@@ -94,6 +96,10 @@ import java.util.Locale
 
 private const val IMAGE_WIDTH_TOKENS = 2
 private const val LARGE_FONT_SCALE = 1.5f
+
+internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
+internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
+internal const val DETAIL_OVERVIEW_CARD_TAG = "detail_overview_card"
 
 /** "62.3", not the binary tail of the float ("62.29999923706055"). */
 internal fun Float.kgLabel(locale: Locale): String = formatNumber(toString().toDouble(), locale)
@@ -121,6 +127,8 @@ fun ExerciseDetailScreen(
             TopAppBarDefaults.LargeAppBarCollapsedHeight)
           .roundToPx()
     }
+  val titleEndInset =
+    with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   TonalBackground(modifier.fillMaxSize()) {
     Scaffold(
       containerColor = Color.Transparent,
@@ -135,7 +143,8 @@ fun ExerciseDetailScreen(
             // changing its measured height: the header and its screenshot stay put.
             val placement =
               if (expanded) {
-                Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
+                Modifier.twoRowsTitleEndInset(titleEndInset)
+                  .flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
               } else {
                 Modifier
               }
@@ -152,6 +161,7 @@ fun ExerciseDetailScreen(
                     if (expanded && sharedKey != null) Modifier.sharedTitle(sharedKey)
                     else Modifier,
                   )
+                  .then(if (expanded) Modifier.testTag(DETAIL_TITLE_EXPANDED_TAG) else Modifier)
                   .fadeOverflow(titleOverflowing, FadeOverflowOrientation.Bottom),
             )
           },
@@ -254,9 +264,15 @@ private fun DetailContent(
         exercise.nameEnglish.orEmpty(),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag(DETAIL_SUBTITLE_TAG),
       )
     }
-    ExerciseHero(exercise, weights, state.sessionCount)
+    ExerciseHero(
+      exercise,
+      weights,
+      state.sessionCount,
+      Modifier.testTag(DETAIL_OVERVIEW_CARD_TAG),
+    )
     if (exercise.custom) CustomNotice()
     else if (exercise.images.isNotEmpty()) ImageCarousel(exercise.images)
     MetadataIsland(exercise)
@@ -273,6 +289,7 @@ private fun ExerciseHero(
   exercise: ExerciseDetailUi,
   weights: List<Float>,
   sessions: Int,
+  modifier: Modifier = Modifier,
 ) {
   val locale = LocalConfiguration.current.locales[0]
   val parts = buildList {
@@ -298,7 +315,7 @@ private fun ExerciseHero(
       ),
     )
   }
-  HeroCard {
+  HeroCard(modifier) {
     Text(
       stringResource(R.string.catalog_detail_overview),
       style = MaterialTheme.typography.labelLarge,
