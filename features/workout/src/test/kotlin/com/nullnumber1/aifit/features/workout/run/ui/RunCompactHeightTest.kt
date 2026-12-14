@@ -9,6 +9,8 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -17,6 +19,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,8 +49,38 @@ class RunCompactHeightTest {
     assertOneRow(bounds(REST_BAR_TAG), bounds(RUN_TOOLBAR_TAG))
   }
 
+  @Test fun `compact controls fit within 96 dp in both states`() = checkControlsFit()
+
   @Test
-  fun `compact controls fit within 96 dp in both states`() {
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h450dp-xxhdpi", fontScale = 2f)
+  fun `russian large compact controls fit within 96 dp in both states`() = checkControlsFit()
+
+  /** The rest clock keeps its full m:ss text even when the translated phase label is long. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h450dp-xxhdpi", fontScale = 2f)
+  fun `russian large rest clock is fully visible`() {
+    val clocks = mutableListOf<TextLayoutResult>()
+    render(sampleRestState()) { clocks += it }
+    val clock = clocks.last()
+    assertEquals("1:15", clock.layoutInput.text.toString())
+    assertFalse(clock.hasVisualOverflow, "the rest clock is clipped: $clock")
+
+    val bar = bounds(REST_BAR_TAG)
+    val clockBounds =
+      compose.onNodeWithText("1:15", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val inset = with(compose.density) { AppTheme.spacing.l.toPx() }
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    assertTrue(
+      clockBounds.right <= bar.right - inset + tolerance,
+      "clock $clockBounds extends past rest bar $bar",
+    )
+    assertTrue(
+      clockBounds.left >= bar.left + inset - tolerance,
+      "clock $clockBounds starts before the rest bar padding $bar",
+    )
+  }
+
+  private fun checkControlsFit() {
     var current by mutableStateOf<RunUiState>(sampleRunState(withTimer = false))
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(navigationBars())) {
@@ -142,7 +176,7 @@ class RunCompactHeightTest {
     )
   }
 
-  private fun render(state: RunUiState) {
+  private fun render(state: RunUiState, onClockLayout: (TextLayoutResult) -> Unit = {}) {
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(navigationBars())) {
         AppTheme {
@@ -154,6 +188,7 @@ class RunCompactHeightTest {
             {},
             {},
             {},
+            onClockLayout = onClockLayout,
             logContent = { RunPlanList(sampleBlock().items) },
           )
         }

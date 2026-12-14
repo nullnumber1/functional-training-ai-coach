@@ -204,6 +204,8 @@ internal fun WorkoutRunScreenContent(
   /** Test hook: reports the bottom padding applied to the scroll viewport. */
   onViewportBottomPadding: (Dp) -> Unit = {},
   workoutId: String = "",
+  /** Test hook: reports the rest bar clock layout so a test can catch a clipped clock. */
+  onClockLayout: (TextLayoutResult) -> Unit = {},
 ) {
   KeepScreenOn()
   // Full bottom space the rest bar and the toolbar occupy together, including their padding and
@@ -307,6 +309,7 @@ internal fun WorkoutRunScreenContent(
               timer = state.timer,
               visible = restBarVisible,
               modifier = Modifier.fillMaxWidth(),
+              onClockLayout = onClockLayout,
               compact = true,
             )
             RestButton(
@@ -340,6 +343,7 @@ internal fun WorkoutRunScreenContent(
             timer = state.timer,
             visible = restBarVisible,
             modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+            onClockLayout = onClockLayout,
           )
           RunToolbar(
             state,
