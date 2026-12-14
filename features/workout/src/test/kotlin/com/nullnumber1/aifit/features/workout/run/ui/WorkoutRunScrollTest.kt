@@ -1,33 +1,20 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import com.nullnumber1.aifit.features.workout.log.SetLogTable
-import com.nullnumber1.aifit.features.workout.log.SetRowUi
-import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -37,7 +24,7 @@ import org.robolectric.annotation.Config
 
 private const val STATUS_BAR_DP = 48
 
-/** The floating toolbar must never cover the end of the set table. */
+/** The floating bottom controls must never cover the last planned set, at any font scale. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class WorkoutRunScrollTest {
@@ -55,12 +42,9 @@ class WorkoutRunScrollTest {
     checkLastSetClear(sampleRestState(), REST_BAR_TAG)
 
   @Test
-  fun `tapping a middle set keeps its screen position when rest appears`() = checkMiddleSetStable()
-
-  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `tapping a middle set keeps its screen position at double font scale`() =
-    checkMiddleSetStable()
+  fun `last set stays clear of the rest bar at double font scale`() =
+    checkLastSetClear(sampleRestState(), REST_BAR_TAG)
 
   /**
    * The run screen is full-bleed: its phase background may sit under the status bar, but scrolled
@@ -85,7 +69,7 @@ class WorkoutRunScrollTest {
       ) {
         AppTheme {
           WorkoutRunScreenContent(
-            sampleRunState(),
+            sampleRunState().withPlan(),
             {},
             {},
             {},
@@ -93,7 +77,7 @@ class WorkoutRunScrollTest {
             {},
             {},
             scrollState = scrollState,
-            logContent = { SetLogTable(rows(), onTap = {}, onLongPress = {}) },
+            logContent = { RunPlanList(planItems()) },
           )
         }
       }
@@ -116,61 +100,15 @@ class WorkoutRunScrollTest {
     )
   }
 
-  private fun checkMiddleSetStable() {
-    var state by mutableStateOf(sampleRunState(withTimer = false))
-    val scrollState = ScrollState(0)
-    render({ state }, scrollState)
-    compose.waitForIdle()
-    val rows = compose.onAllNodes(setRow()).fetchSemanticsNodes()
-    assertEquals(16, rows.size)
-    val middle = rows.size / 2
-    // Bring the middle row to the upper third of the viewport: the rest bar that appears below the
-    // list shrinks the viewport from the bottom and must not be what hides the row.
-    val rowY = compose.onAllNodes(setRow())[middle].fetchSemanticsNode().positionInRoot.y
-    val viewport = compose.onRoot().fetchSemanticsNode().size.height
-    val target = (rowY - viewport / 3f).roundToInt().coerceIn(0, scrollState.maxValue)
-    runBlocking { scrollState.scrollTo(target) }
-    compose.waitForIdle()
-    val before = compose.onAllNodes(setRow())[middle].fetchSemanticsNode().boundsInRoot.top
-
-    compose.onAllNodes(setRow())[middle].performClick()
-    state = state.copy(timer = sampleRestState().timer)
-    compose.waitForIdle()
-
-    val tapped = compose.onAllNodes(setRow())[middle]
-    val after = tapped.fetchSemanticsNode().boundsInRoot.top
-    tapped.assertIsDisplayed()
-    assertTrue(
-      abs(after - before) <= with(compose.density) { 1.dp.toPx() },
-      "set row moved ${after - before}px when rest appeared",
-    )
-  }
-
   private fun checkLastSetClear(
     state: RunUiState = sampleRunState(),
     bottomTag: String = RUN_TOOLBAR_TAG,
   ) {
     val scrollState = ScrollState(0)
-    render({ state }, scrollState)
-    compose.waitForIdle()
-    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Exercise 4"))
-    runBlocking { scrollState.scrollTo(scrollState.maxValue) }
-    compose.waitForIdle()
-
-    val lastRow = compose.onAllNodes(setRow()).fetchSemanticsNodes().maxBy { it.boundsInRoot.top }
-    val bottomTop = compose.onNodeWithTag(bottomTag).fetchSemanticsNode().boundsInRoot.top
-    val clearance = bottomTop - lastRow.boundsInRoot.bottom
-    assertTrue(
-      clearance >= with(compose.density) { AppTheme.spacing.l.toPx() },
-      "last set bottom ${lastRow.boundsInRoot.bottom}, bottom area top $bottomTop",
-    )
-  }
-
-  private fun render(state: () -> RunUiState, scrollState: ScrollState) {
     compose.setContent {
       AppTheme {
         WorkoutRunScreenContent(
-          state(),
+          state.withPlan(),
           {},
           {},
           {},
@@ -178,18 +116,41 @@ class WorkoutRunScrollTest {
           {},
           {},
           scrollState = scrollState,
-          logContent = { SetLogTable(rows(), onTap = {}, onLongPress = {}) },
+          logContent = { RunPlanList(planItems()) },
         )
       }
     }
+    compose.waitForIdle()
+    check(scrollState.maxValue > 0) {
+      "the plan list fits the screen, so the scroll check is vacuous"
+    }
+    runBlocking { scrollState.scrollTo(scrollState.maxValue) }
+    compose.waitForIdle()
+
+    val lastRow =
+      compose
+        .onAllNodesWithTag(lastSetTag(), useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val bottomTop = compose.onNodeWithTag(bottomTag).fetchSemanticsNode().boundsInRoot.top
+    val clearance = bottomTop - lastRow.bottom
+    assertTrue(
+      clearance >= with(compose.density) { AppTheme.spacing.l.toPx() },
+      "last set bottom ${lastRow.bottom}, bottom area top $bottomTop",
+    )
   }
 
-  private fun setRow() = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+  private fun RunUiState.withPlan() = copy(block = block.copy(items = planItems()))
 
-  private fun rows() =
-    (0 until 4).flatMap { item ->
-      (0 until 4).map { set ->
-        SetRowUi(item, set, "Exercise ${item + 1}", 60.0, 8, null, null, false)
+  private fun planItems() =
+    (0 until 4).flatMap { position ->
+      sampleBlock().items.mapIndexed { offset, item ->
+        item.copy(index = position * 2 + offset, name = "Exercise ${position * 2 + offset + 1}")
       }
     }
+
+  private fun lastSetTag(): String {
+    val last = planItems().last()
+    return "$RUN_PLAN_SET_TAG:${last.index}:${checkNotNull(last.item.sets) - 1}"
+  }
 }

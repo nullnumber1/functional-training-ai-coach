@@ -1,15 +1,14 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
@@ -19,8 +18,7 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import com.nullnumber1.aifit.features.workout.log.SetLogTable
-import com.nullnumber1.aifit.features.workout.log.SetRowUi
+import com.nullnumber1.aifit.features.workout.model.ItemUi
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,9 +26,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The run screen while resting: the table sits straight on the phase-tinted background, so the
- * headings, exercise names and segmented row groups are captured in both locales, themes and font
- * scales.
+ * The run screen while resting: the plan list sits straight on the phase-tinted background, so its
+ * headings and segmented sets are captured in both locales, themes and font scales.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -49,13 +46,18 @@ class RunRestLogScreenshotTest {
       ThemeMode.Light,
       englishRows(),
       "run_rest_log_en_large_font_light",
-      scrollToTable = true,
+      scrollToPlan = true,
     )
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `rest log large font dark`() =
-    capture(ThemeMode.Dark, englishRows(), "run_rest_log_en_large_font_dark", scrollToTable = true)
+    capture(
+      ThemeMode.Dark,
+      englishRows(),
+      "run_rest_log_en_large_font_dark",
+      scrollToPlan = true,
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -75,7 +77,7 @@ class RunRestLogScreenshotTest {
       russianRows(),
       "run_rest_log_ru_large_font_light",
       russianState(),
-      scrollToTable = true,
+      scrollToPlan = true,
     )
 
   @Test
@@ -86,21 +88,21 @@ class RunRestLogScreenshotTest {
       russianRows(),
       "run_rest_log_ru_large_font_dark",
       russianState(),
-      scrollToTable = true,
+      scrollToPlan = true,
     )
 
   private fun capture(
     mode: ThemeMode,
-    rows: List<SetRowUi>,
+    rows: List<ItemUi>,
     name: String,
     state: RunUiState = sampleRestState(),
-    scrollToTable: Boolean = false,
+    scrollToPlan: Boolean = false,
   ) {
     val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
       AppTheme(settings.value) {
         WorkoutRunScreen(
-          RunScreenState.Ready(state),
+          RunScreenState.Ready(state.copy(block = state.block.copy(items = rows))),
           {},
           {},
           {},
@@ -108,27 +110,28 @@ class RunRestLogScreenshotTest {
           {},
           {},
           {},
-          logContent = { SetLogTable(rows, onTap = {}, onLongPress = {}) },
+          logContent = { RunPlanList(rows) },
         )
       }
     }
     compose.waitForIdle()
-    if (scrollToTable) {
-      // At double font scale the table starts below the fold; scroll it into view so the golden
-      // actually guards the headings and the segmented groups.
-      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+    if (scrollToPlan) {
+      // At double font scale the last set starts below the fold; scroll it into view so the golden
+      // actually guards the segmented list at the bottom of the screen.
+      val lastTag =
+        "$RUN_PLAN_SET_TAG:${rows.last().index}:${checkNotNull(rows.last().item.sets) - 1}"
+      compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(lastTag))
       compose.waitForIdle()
-      compose.onNodeWithTag("set_log_head_0").assertIsDisplayed()
+      compose.onNodeWithTag(lastTag).assertIsDisplayed()
       val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-      val rowBounds =
+      val bounds =
         compose
-          .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionItemInfo))
-          .fetchSemanticsNodes()
-          .map { it.boundsInRoot }
-      assertTrue(rowBounds.size == rows.size, "not all log rows were measured")
+          .onAllNodesWithTag(lastTag, useUnmergedTree = true)[0]
+          .fetchSemanticsNode()
+          .boundsInRoot
       assertTrue(
-        rowBounds.all { it.top >= root.top && it.bottom <= root.bottom },
-        "log table is not fully in frame: $rowBounds",
+        bounds.top >= root.top && bounds.bottom <= root.bottom,
+        "last set is not fully in frame: $bounds, root $root",
       )
     }
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
@@ -138,25 +141,18 @@ class RunRestLogScreenshotTest {
     compose.assertContrastGuardAcrossThemes(settings)
   }
 
-  private fun englishRows() =
-    listOf(
-      SetRowUi(0, 0, "Back squat", 60.0, 5, 60.0, 5, true),
-      SetRowUi(0, 1, "Back squat", 60.0, 5, 62.5, 5, true),
-      SetRowUi(0, 2, "Back squat", 60.0, 5, null, null, false),
-      SetRowUi(1, 0, "Romanian deadlift", null, 10, null, 10, true),
-      SetRowUi(1, 1, "Romanian deadlift", null, 10, null, null, false),
-    )
+  private fun englishRows() = sampleBlock().items
 
   private fun russianRows() =
-    listOf(
-      SetRowUi(0, 0, "Приседания со штангой", 60.0, 5, 60.0, 5, true),
-      SetRowUi(0, 1, "Приседания со штангой", 60.0, 5, 62.5, 5, true),
-      SetRowUi(0, 2, "Приседания со штангой", 60.0, 5, null, null, false),
-      SetRowUi(1, 0, "Румынская тяга", null, 10, null, 10, true),
-      SetRowUi(1, 1, "Румынская тяга", null, 10, null, null, false),
-    )
+    sampleBlock().items.mapIndexed { index, item ->
+      item.copy(
+        index = index,
+        name = listOf("Приседания со штангой", "Румынская тяга")[index],
+        nameEnglish = null,
+      )
+    }
 
-  /** The plan island and the log table must name the same two exercises. */
+  /** The plan island and the log list must name the same two exercises. */
   private fun russianState(): RunUiState {
     val state = sampleRestState()
     val names = listOf("Приседания со штангой", "Румынская тяга")
