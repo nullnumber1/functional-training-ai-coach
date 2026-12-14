@@ -77,6 +77,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -86,6 +87,7 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import com.nullnumber1.aifit.features.checkin.generation.bodyRes
 import com.nullnumber1.aifit.features.checkin.generation.needsSettings
+import java.time.LocalDate
 
 /**
  * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
@@ -435,16 +437,29 @@ private fun Greeting(
 
 @Composable
 private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
+  val formatter = rememberAppDateFormatter()
   HeroCard(modifier = modifier) {
     Row(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(
-        text = stringResource(R.string.today_workout_of_the_day),
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.weight(1f),
-      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text =
+            stringResource(
+              if (next.unfinishedStart == null) R.string.today_workout_of_the_day
+              else R.string.today_unfinished_workout,
+            ),
+          style = MaterialTheme.typography.labelLarge,
+        )
+        next.unfinishedStart?.let { startDate ->
+          Text(
+            text = formatter.short(startDate),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
       if (next.inProgress) {
         StatusBadge(label = stringResource(R.string.today_in_progress), tone = BadgeTone.Neutral)
       }
@@ -845,6 +860,27 @@ private fun ReadyTodayPreview() {
     TodayUiState.Ready(
       NextWorkoutUi("synthetic-workout", "Air Runner Intervals", 45, previewBlocks, false),
       3,
+      false,
+      null,
+      DayPart.Evening,
+    ),
+  )
+}
+
+@Preview
+@Composable
+private fun UnfinishedWorkoutTodayPreview() {
+  StatePreview(
+    TodayUiState.Ready(
+      NextWorkoutUi(
+        "synthetic-workout",
+        "Air Runner Intervals",
+        45,
+        previewBlocks,
+        true,
+        unfinishedStart = LocalDate.of(2026, 12, 9),
+      ),
+      5,
       false,
       null,
       DayPart.Evening,

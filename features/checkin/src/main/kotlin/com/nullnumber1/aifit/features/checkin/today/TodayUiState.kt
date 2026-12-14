@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
+import java.time.LocalDate
 
 /** One line of the next workout preview, using the labels from `:core:ui`. */
 data class BlockLine(val kind: BlockKind, val format: BlockFormat, val itemCount: Int)
@@ -18,6 +19,11 @@ data class NextWorkoutUi(
   val inProgress: Boolean,
   /** Run sessions use a localized headline; their stored plan title stays language-neutral. */
   val isRunSession: Boolean = false,
+  /**
+   * Local start date when an in-progress session began on an earlier day; null for today's plan.
+   * The screen renders it beside the "Unfinished workout" heading in the existing short format.
+   */
+  val unfinishedStart: LocalDate? = null,
 )
 
 /**

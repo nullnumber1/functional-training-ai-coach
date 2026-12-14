@@ -377,17 +377,18 @@ private fun todayState(
     ai.valueOrNull()?.let { aiSettings ->
       val upcoming = next.valueOrNull()
       val allRecords = all.valueOrNull()
+      val now = clock.now()
       when {
         aiSettings.baseUrl.isBlank() || aiSettings.model.isBlank() || !aiSettings.hasKey ->
           TodayUiState.NeedsSetup
         upcoming == null && allRecords == null -> TodayUiState.Error
         else ->
           TodayUiState.Ready(
-            next = upcoming?.let(::toNextWorkout),
-            daysSinceLast = allRecords?.daysSinceLast(clock.now(), zone),
+            next = upcoming?.let { toNextWorkout(it, now, zone) },
+            daysSinceLast = allRecords?.daysSinceLast(now, zone),
             generating = progress.generating,
             error = progress.error,
-            dayPart = DayPart.at(clock.now().toJavaInstant().atZone(zone).hour),
+            dayPart = DayPart.at(now.toJavaInstant().atZone(zone).hour),
             lateGenerating = progress.lateCaption,
             generationProgress = progress.progress,
             generationElapsedSeconds = progress.elapsedSeconds,
@@ -398,15 +399,23 @@ private fun todayState(
     } ?: TodayUiState.Error
   }
 
-private fun toNextWorkout(record: WorkoutRecord): NextWorkoutUi =
-  NextWorkoutUi(
+private fun toNextWorkout(record: WorkoutRecord, now: Instant, zone: ZoneId): NextWorkoutUi {
+  val today = now.toJavaInstant().atZone(zone).toLocalDate()
+  val startedOn = record.startedAt?.toJavaInstant()?.atZone(zone)?.toLocalDate()
+  // A session that crossed midnight is already a day old, even if it is still running.
+  val unfinishedStart = startedOn?.takeIf {
+    record.status == WorkoutStatus.InProgress && it < today
+  }
+  return NextWorkoutUi(
     id = record.id,
     title = record.plan.title,
     estimatedMinutes = record.plan.estimatedMinutes,
     blocks = record.plan.blocks.map { BlockLine(it.kind, it.format, it.items.size) },
     inProgress = record.status == WorkoutStatus.InProgress,
     isRunSession = record.isRunSession(),
+    unfinishedStart = unfinishedStart,
   )
+}
 
 /** Whole days between the latest completion and today, never negative. */
 private fun List<WorkoutRecord>.daysSinceLast(now: Instant, zone: ZoneId): Int? {
