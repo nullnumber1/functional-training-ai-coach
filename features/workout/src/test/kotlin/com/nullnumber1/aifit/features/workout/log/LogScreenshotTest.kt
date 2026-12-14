@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -135,6 +136,7 @@ class LogScreenshotTest {
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/log_set_table_ru_large_font_light.png")
   }
 
@@ -177,6 +179,7 @@ class LogScreenshotTest {
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
   }
 
   @Test
@@ -706,6 +709,7 @@ class LogScreenshotTest {
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks(useUnmergedTree = true)
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

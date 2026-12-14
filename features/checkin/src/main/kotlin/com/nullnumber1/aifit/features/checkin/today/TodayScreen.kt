@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -331,14 +332,18 @@ private fun GenerationErrorBanner(
         style = MaterialTheme.typography.bodyMedium,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        // A TextButton defaults to `primary`, which does not reach 4.5:1 on `errorContainer`.
+        val actionColors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)
         TextButton(
           onClick = if (error.needsSettings) onOpenSettings else onRetry,
+          colors = actionColors,
           modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
         ) {
           Text(text = actionLabel)
         }
         TextButton(
           onClick = onDismiss,
+          colors = actionColors,
           modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
         ) {
           Text(text = stringResource(R.string.today_dismiss_error))

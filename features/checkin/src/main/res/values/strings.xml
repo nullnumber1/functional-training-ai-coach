@@ -8,6 +8,8 @@
   <string name="checkin_options_error_body">Places and equipment are unavailable right now.</string>
   <string name="checkin_time_label">How much time?</string>
   <string name="checkin_energy_label">Energy today</string>
+  <string name="checkin_partner_section">Training format</string>
+  <string name="checkin_partner_label">With a partner</string>
   <string name="checkin_sore_label">Anything sore?</string>
   <string name="checkin_note_label">Anything else?</string>
   <plurals name="checkin_note_length">

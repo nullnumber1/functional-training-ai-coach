@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -71,6 +72,33 @@ class CheckinScreenScreenshotTest {
   @Config(fontScale = 2f)
   fun emptyDoubleFontLight() =
     capture(ThemeMode.Light, filled = false, "checkin_empty_double_font_light")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun partnerSelectedDoubleFontLight() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        CheckinScreen(
+          state =
+            CheckinUiState(
+              minutes = CheckinUiState.LONG_MINUTES,
+              energy = 4,
+              soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
+              note = "Rack is busy",
+              withPartner = true,
+            ),
+          onMinutes = {},
+          onEnergy = {},
+          onToggleArea = {},
+          onNote = {},
+          onGenerate = {},
+          onTogglePartner = {},
+        )
+      }
+    }
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/checkin_partner_double_font_light.png")
+  }
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -173,6 +201,7 @@ class CheckinScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -213,6 +242,7 @@ class CheckinScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

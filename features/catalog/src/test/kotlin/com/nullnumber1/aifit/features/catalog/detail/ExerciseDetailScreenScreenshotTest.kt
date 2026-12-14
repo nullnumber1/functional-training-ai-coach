@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -180,6 +181,7 @@ class ExerciseDetailScreenScreenshotTest {
     // The technique is at the bottom of a scrollable screen: show the source and its license.
     compose.onNodeWithText("CC BY-SA 4.0").performScrollTo()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     assertTextWithinBounds(compose)
   }
@@ -203,6 +205,7 @@ class ExerciseDetailScreenScreenshotTest {
       }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/exercise_asset_image_missing.png")
   }
 
@@ -222,6 +225,7 @@ class ExerciseDetailScreenScreenshotTest {
   private fun captureDetailsIsland(name: String) {
     compose.setContent { AppTheme { Surface { MetadataIsland(rowCaloriesExercise) } } }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
@@ -251,6 +255,7 @@ class ExerciseDetailScreenScreenshotTest {
       AppTheme(ThemeSettings(mode = mode)) { Surface { ExerciseDetailScreen(state, {}, {}) } }
     }
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

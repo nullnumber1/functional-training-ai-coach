@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -139,6 +140,7 @@ class TechniqueSheetTest {
     compose.onNodeWithText("Изменить").performScrollTo()
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_ru_light.png")
   }
 
@@ -149,6 +151,7 @@ class TechniqueSheetTest {
     compose.onNodeWithText("Изменить").performScrollTo()
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_ru_large_font_light.png")
   }
 
@@ -166,6 +169,7 @@ class TechniqueSheetTest {
     compose.onNodeWithText(caption, substring = false).assertIsDisplayed()
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/technique_localized_large_font_light.png")
@@ -269,6 +273,7 @@ class TechniqueSheetTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_current_technique_light.png")
   }
 
@@ -340,6 +345,7 @@ class TechniqueSheetTest {
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 }

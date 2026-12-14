@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -64,6 +65,7 @@ class WorkoutRunRussianScreenshotTest {
     assertLongNames(state)
     compose.onNodeWithText("раундов выполнено", useUnmergedTree = true).assertExists()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_ru_amrap_large_font_light.png")
   }
 
@@ -133,6 +135,7 @@ class WorkoutRunRussianScreenshotTest {
   private fun capture(state: RunUiState, name: String) {
     render(state)
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
