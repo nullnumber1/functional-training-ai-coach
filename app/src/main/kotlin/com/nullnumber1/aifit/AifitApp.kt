@@ -1,7 +1,6 @@
 package com.nullnumber1.aifit
 
 import android.app.Application
-import com.nullnumber1.aifit.core.ai.debrief.AndroidNetworkStatus
 import com.nullnumber1.aifit.core.ai.debrief.ProcessPendingDebriefs
 import com.nullnumber1.aifit.core.ai.debrief.observePendingDebriefs
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
@@ -19,8 +18,6 @@ class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOw
   internal val widgetUpdater: WidgetUpdater
     get() = widgetUpdaterOverride ?: defaultWidgetUpdater
 
-  private val networkStatus by lazy { AndroidNetworkStatus(this) }
-
   /** One instance for the automatic trigger and the manual action in History detail (F19). */
   override val pendingDebriefProcessor by lazy {
     ProcessPendingDebriefs(
@@ -28,7 +25,7 @@ class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOw
       graph.settings,
       graph.catalog,
       graph.chatClients,
-      networkStatus,
+      graph.networkStatus,
     )
   }
 
@@ -47,6 +44,6 @@ class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOw
       scope = graph.applicationScope,
       updater = WidgetUpdater { widgetUpdater.updateAll() },
     )
-    observePendingDebriefs(networkStatus, pendingDebriefProcessor, graph.applicationScope)
+    observePendingDebriefs(graph.networkStatus, pendingDebriefProcessor, graph.applicationScope)
   }
 }
