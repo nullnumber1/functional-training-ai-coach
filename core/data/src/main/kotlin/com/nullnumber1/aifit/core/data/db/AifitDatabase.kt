@@ -62,7 +62,7 @@ abstract class AifitDatabase : RoomDatabase() {
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 4
+    const val VERSION = 5
     const val NAME = "aifit.db"
 
     /**
@@ -154,8 +154,22 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
+    /**
+     * F17: places gain a creation ordinal. Existing rows keep their relative order by receiving
+     * their rowid, which is the order in which they were inserted; new rows take MAX + 1, so they
+     * always sort after them. The id remains the stable tie-break.
+     */
+    val MIGRATION_4_5 =
+      object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `place` ADD COLUMN `created_order` INTEGER NOT NULL DEFAULT 0")
+          db.execSQL("UPDATE `place` SET `created_order` = `rowid`")
+        }
+      }
+
     /** Every migration, oldest first; the builder must add all of them. */
-    val MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATIONS: List<Migration> =
+      listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
     /** The one place of a fresh install, with the starting inventory of F2. */
     private fun seedGym(db: SupportSQLiteDatabase) {

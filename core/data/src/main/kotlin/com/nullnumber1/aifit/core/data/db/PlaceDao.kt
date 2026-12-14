@@ -10,17 +10,28 @@ import kotlinx.coroutines.flow.Flow
 /** Queries behind the place, equipment-pool and carried-equipment repositories (F2, F17). */
 @Dao interface PlaceDao : PlaceRows
 
-interface PlaceRows : PlaceItems {
-  @Query("SELECT * FROM `place` ORDER BY `id`") fun observeAll(): Flow<List<PlaceEntity>>
+/** Creation-order allocation is separate from the row and item queries. */
+interface PlaceCreation {
+  /**
+   * Next monotonic creation ordinal; a deleted place never reuses the ordinal of a surviving one.
+   */
+  @Query("SELECT COALESCE(MAX(`created_order`), -1) + 1 FROM `place`")
+  suspend fun nextCreatedOrder(): Long
+}
 
-  @Query("SELECT * FROM `place` ORDER BY `id`") suspend fun all(): List<PlaceEntity>
+interface PlaceRows : PlaceItems, PlaceCreation {
+  @Query("SELECT * FROM `place` ORDER BY `created_order`, `id`")
+  fun observeAll(): Flow<List<PlaceEntity>>
+
+  @Query("SELECT * FROM `place` ORDER BY `created_order`, `id`")
+  suspend fun all(): List<PlaceEntity>
 
   @Query("SELECT * FROM `place` WHERE `id` = :id") suspend fun get(id: String): PlaceEntity?
 
-  @Query("SELECT * FROM `place` WHERE `type` = 'gym' ORDER BY `id` LIMIT 1")
+  @Query("SELECT * FROM `place` WHERE `type` = 'gym' ORDER BY `created_order`, `id` LIMIT 1")
   fun observeFirstGym(): Flow<PlaceEntity?>
 
-  @Query("SELECT * FROM `place` WHERE `type` = 'gym' ORDER BY `id` LIMIT 1")
+  @Query("SELECT * FROM `place` WHERE `type` = 'gym' ORDER BY `created_order`, `id` LIMIT 1")
   suspend fun firstGym(): PlaceEntity?
 
   @Query("SELECT COUNT(*) FROM `place`") suspend fun count(): Int
@@ -76,10 +87,11 @@ interface PlaceItems {
 
 @Dao
 interface CustomEquipmentDao {
-  @Query("SELECT * FROM `custom_equipment` ORDER BY `id`")
+  /** Insertion order, so custom items keep their creation order in the shared equipment pool. */
+  @Query("SELECT * FROM `custom_equipment` ORDER BY `rowid`")
   fun observe(): Flow<List<CustomEquipmentEntity>>
 
-  @Query("SELECT * FROM `custom_equipment` ORDER BY `id`")
+  @Query("SELECT * FROM `custom_equipment` ORDER BY `rowid`")
   suspend fun all(): List<CustomEquipmentEntity>
 
   @Upsert suspend fun upsert(item: CustomEquipmentEntity)

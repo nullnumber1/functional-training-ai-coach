@@ -152,6 +152,8 @@ data class PlaceEntity(
   val lat: Double? = null,
   val lon: Double? = null,
   @ColumnInfo(name = "weather_matters") val weatherMatters: Boolean = false,
+  /** Monotonic creation ordinal: lower means older. The v5 migration seeds it from rowid. */
+  @ColumnInfo(name = "created_order", defaultValue = "0") val createdOrder: Long = 0L,
 )
 
 /** One inventory item of one place; [ref] points into the equipment pool. */

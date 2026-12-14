@@ -49,7 +49,9 @@ class RoomPlaceRepository(private val dao: PlaceDao) : PlaceRepository {
 
   override suspend fun upsert(place: Place) {
     require(place.id.isNotBlank() && place.name.isNotBlank()) { "Place id and name must be set" }
-    dao.replace(place.toEntity(), place.toItems())
+    val existing = dao.get(place.id)
+    // An update keeps the original creation ordinal; a new place appends after every survivor.
+    dao.replace(place.toEntity(existing?.createdOrder ?: dao.nextCreatedOrder()), place.toItems())
   }
 
   override suspend fun delete(id: String) = dao.deleteWithWorkouts(id)
@@ -78,7 +80,7 @@ private fun PlaceEntity.toPlace(items: List<PlaceEquipmentEntity>) =
     weatherMatters = weatherMatters,
   )
 
-private fun Place.toEntity() =
+private fun Place.toEntity(createdOrder: Long) =
   PlaceEntity(
     id = id,
     name = name,
@@ -86,6 +88,7 @@ private fun Place.toEntity() =
     lat = location?.lat,
     lon = location?.lon,
     weatherMatters = weatherMatters,
+    createdOrder = createdOrder,
   )
 
 private fun Place.toItems() = inventory.map { (ref, status) ->

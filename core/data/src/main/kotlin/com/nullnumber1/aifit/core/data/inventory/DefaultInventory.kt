@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.data.inventory
 
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 
 /** Starting inventory (F2): only named equipment is available, the rest is not verified yet. */
@@ -48,5 +49,16 @@ object DefaultInventory {
     ) {
       "Default inventory must cover the gym set, without bodyweight or outdoor-only items"
     }
+  }
+
+  /**
+   * The single display order of any equipment list: built-ins in the catalog order the new-place
+   * sheet already shows (the gym set first, then the outdoor-only items), then custom items in the
+   * order the pool holds them, which is their creation order.
+   */
+  fun displayOrder(pool: List<EquipmentRef>): List<EquipmentRef> {
+    val builtIns =
+      statuses.keys + (Equipment.entries.toSet() - statuses.keys - Equipment.Bodyweight)
+    return builtIns.map(EquipmentRef::BuiltIn) + pool.filterIsInstance<EquipmentRef.Custom>()
   }
 }
