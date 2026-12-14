@@ -452,12 +452,10 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
             ),
           style = MaterialTheme.typography.labelLarge,
         )
+        // The hero card provides onPrimaryContainer through LocalContentColor; a surface role
+        // would be painted on its gradient background (DESIGN.md, color and contrast).
         next.unfinishedStart?.let { startDate ->
-          Text(
-            text = formatter.short(startDate),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+          Text(text = formatter.short(startDate), style = MaterialTheme.typography.bodyMedium)
         }
       }
       if (next.inProgress) {
