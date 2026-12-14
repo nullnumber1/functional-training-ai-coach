@@ -61,7 +61,7 @@ class WorkoutRunLifecycleTest {
           mapOf(
             "run_rounds" to 4,
             "run_rounds_block" to AMRAP,
-            "run_metcon_offered" to AMRAP,
+            "run_timer_draft" to AMRAP,
           ),
         )
       val vm = viewModel(workouts, timer, saved)
@@ -81,7 +81,7 @@ class WorkoutRunLifecycleTest {
       assertEquals(WARMUP, blockOf(vm))
       assertEquals(0, saved.get<Int>("run_rounds"))
       assertEquals(WARMUP, saved.get<Int>("run_rounds_block"))
-      assertNull(saved.get<Int>("run_metcon_offered"))
+      assertNull(saved.get<Int>("run_timer_draft"))
       assertEquals(WorkoutStatus.InProgress, workouts.flow.value?.status)
     }
 

@@ -6,15 +6,11 @@ import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.BlockFormat
-import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.TimerSpec
-import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
-import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerPhase
-import com.nullnumber1.aifit.features.workout.log.MetconInputMode
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.ui.RunPhase
@@ -359,91 +355,6 @@ class WorkoutRunViewModelTest {
     }
 
   @Test
-  fun `a finished metcon opens the result with the counted rounds once`() =
-    runTest(dispatcher) {
-      val timer = FakeTimer()
-      val vm = viewModelAt(AMRAP, timer = timer)
-      repeat(4) {
-        vm.roundTap()
-        advanceUntilIdle()
-      }
-      assertNull(vm.sheet.value)
-
-      timer.emit(
-        RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Completed),
-      )
-      advanceUntilIdle()
-      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
-      assertEquals(AMRAP, sheet.draft.blockIndex)
-      assertEquals(MetconInputMode.RoundsAndReps, sheet.draft.mode)
-      assertEquals(4, sheet.draft.rounds)
-
-      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
-      timer.emit(
-        RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Manual),
-      )
-      advanceUntilIdle()
-      assertNull(vm.sheet.value)
-    }
-
-  @Test
-  fun `a finished warmup with intervals offers no result sheet`() =
-    runTest(dispatcher) {
-      assertNull(sheetAfterFinish(BlockKind.Warmup, BlockFormat.Intervals))
-    }
-
-  @Test
-  fun `a finished metcon with intervals opens the result sheet`() =
-    runTest(dispatcher) {
-      val sheet =
-        assertIs<RunSheet.Metcon>(sheetAfterFinish(BlockKind.Metcon, BlockFormat.Intervals))
-      assertEquals(0, sheet.draft.blockIndex)
-      assertEquals(MetconInputMode.Rounds, sheet.draft.mode)
-    }
-
-  @Test
-  fun `a finished metcon with amrap opens the result sheet`() =
-    runTest(dispatcher) {
-      val sheet = assertIs<RunSheet.Metcon>(sheetAfterFinish(BlockKind.Metcon, BlockFormat.Amrap))
-      assertEquals(0, sheet.draft.blockIndex)
-      assertEquals(MetconInputMode.RoundsAndReps, sheet.draft.mode)
-    }
-
-  @Test
-  fun `a for_time block that hits its cap preselects capped out`() =
-    runTest(dispatcher) {
-      val timer = FakeTimer()
-      val vm = viewModelAt(FOR_TIME, timer = timer)
-      timer.emit(
-        RunVmFixtures.status(FOR_TIME, TimerPhase.Finished, finishReason = FinishReason.TimeCap),
-      )
-      advanceUntilIdle()
-
-      val sheet = assertIs<RunSheet.Metcon>(vm.sheet.value)
-      assertEquals(MetconInputMode.Time, sheet.draft.mode)
-      assertEquals(600, sheet.draft.timeCapSec)
-      assertTrue(sheet.draft.cappedOut)
-    }
-
-  @Test
-  fun `saving the metcon result writes it and closes the sheet`() =
-    runTest(dispatcher) {
-      val timer = FakeTimer()
-      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1)))
-      val vm = viewModel(workouts, timer)
-      advanceUntilIdle()
-      timer.emit(RunVmFixtures.status(AMRAP, TimerPhase.Finished))
-      advanceUntilIdle()
-      val draft = assertIs<RunSheet.Metcon>(vm.sheet.value).draft
-
-      vm.saveMetcon(draft.toResult())
-      advanceUntilIdle()
-
-      assertEquals(listOf(MetconResult(AMRAP, 0, 0, null, false)), workouts.metconWrites)
-      assertNull(vm.sheet.value)
-    }
-
-  @Test
   fun `set rows follow the plan and the logged facts`() =
     runTest(dispatcher) {
       val logged = SetLog(STRENGTH, 0, 0, 62.5, 4, null, true)
@@ -461,122 +372,6 @@ class WorkoutRunViewModelTest {
         ),
         content(vm).rows,
       )
-    }
-
-  @Test
-  fun `a set tap logs the planned set once and starts the rest`() =
-    runTest(dispatcher) {
-      val timer = FakeTimer()
-      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0)))
-      val vm = viewModel(workouts, timer)
-      val row = content(vm).rows[1]
-
-      vm.tapSet(row)
-      vm.tapSet(row)
-      advanceUntilIdle()
-      vm.tapSet(content(vm).rows[1])
-      advanceUntilIdle()
-
-      assertEquals(listOf(SetLog(STRENGTH, 0, 1, 60.0, 5, null, true)), workouts.setWrites)
-      assertEquals(listOf("startRest $STRENGTH $REST_SEC"), timer.calls)
-    }
-
-  @Test
-  fun `the current exercise becomes the next one with an unmarked set`() =
-    runTest(dispatcher) {
-      val vm = viewModel(FakeRunWorkouts(twoItemRecord()))
-      advanceUntilIdle()
-      assertEquals(0, content(vm).run.itemIndex)
-
-      content(vm)
-        .rows
-        .filter { it.itemIndex == 0 }
-        .forEach { row ->
-          vm.tapSet(row)
-          advanceUntilIdle()
-        }
-
-      val run = content(vm).run
-      assertEquals(1, run.itemIndex)
-      assertEquals("Cat cow", run.block.items[run.itemIndex!!].name)
-    }
-
-  @Test
-  fun `rest starts only while the block still has an unmarked set`() =
-    runTest(dispatcher) {
-      val timer = FakeTimer()
-      val vm = viewModel(FakeRunWorkouts(twoItemRecord()), timer)
-      advanceUntilIdle()
-      val rows = content(vm).rows
-
-      val rest = "startRest $STRENGTH $REST_SEC"
-      // The first three taps leave another planned set open, so each one starts a rest.
-      listOf(1 to 1, 1 to 0, 0 to 1).forEach { (item, set) ->
-        vm.tapSet(rows.first { it.itemIndex == item && it.setIndex == set })
-        advanceUntilIdle()
-      }
-      assertEquals(listOf(rest, rest, rest), timer.calls)
-
-      // The last planned set of the block does not start another rest.
-      vm.tapSet(rows.first { it.itemIndex == 0 && it.setIndex == 0 })
-      advanceUntilIdle()
-      assertEquals(listOf(rest, rest, rest), timer.calls)
-      assertEquals(4, content(vm).rows.count { it.done })
-    }
-
-  @Test
-  fun `two taps waiting for one write start rest only once`() =
-    runTest(dispatcher) {
-      val gate = CompletableDeferred<Unit>()
-      val base = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP)))
-      val timer = FakeTimer()
-      val vm = viewModel(GatedRunWorkouts(base, gate), timer)
-      advanceUntilIdle()
-      val rows = content(vm).rows
-      assertEquals(2, rows.size)
-
-      // Both coroutines read the same snapshot; the first write is held open until both have
-      // passed the "already done" check and are waiting for the write mutex.
-      vm.tapSet(rows[0])
-      vm.tapSet(rows[1])
-      runCurrent()
-      assertEquals(emptyList(), base.setWrites)
-
-      gate.complete(Unit)
-      advanceUntilIdle()
-
-      assertEquals(2, base.setWrites.size)
-      assertEquals(listOf("startRest $STRENGTH $REST_SEC"), timer.calls)
-    }
-
-  @Test
-  fun `a row outside the plan writes nothing`() =
-    runTest(dispatcher) {
-      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0)))
-      val vm = viewModel(workouts)
-      val row = content(vm).rows[0]
-      advanceUntilIdle()
-
-      vm.tapSet(row.copy(setIndex = 2))
-      vm.tapSet(row.copy(itemIndex = 1))
-      advanceUntilIdle()
-
-      assertEquals(emptyList(), workouts.setWrites)
-    }
-
-  @Test
-  fun `an edited set is saved as done with the new values`() =
-    runTest(dispatcher) {
-      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0)))
-      val vm = viewModel(workouts)
-      val row = content(vm).rows[0]
-
-      vm.openSetEdit(row)
-      vm.editSet(row, 65.0, 3)
-      advanceUntilIdle()
-
-      assertEquals(listOf(SetLog(STRENGTH, 0, 0, 65.0, 3, null, true)), workouts.setWrites)
-      assertNull(vm.sheet.value)
     }
 
   @Test
@@ -610,37 +405,74 @@ class WorkoutRunViewModelTest {
       assertEquals(listOf(FOR_TIME), workouts.completedWrites)
     }
 
-  /** Runs one block's timer to Finished and returns whatever sheet the view model opened. */
-  private fun TestScope.sheetAfterFinish(kind: BlockKind, format: BlockFormat): RunSheet? {
-    val timer = FakeTimer()
-    val vm = viewModel(FakeRunWorkouts(singleBlockRecord(kind, format)), timer)
-    advanceUntilIdle()
-    timer.emit(RunVmFixtures.status(0, TimerPhase.Finished, finishReason = FinishReason.Completed))
-    advanceUntilIdle()
-    return vm.sheet.value
-  }
+  /** The Rest action and its label change with the block in one frame, with no stale frame. */
+  @Test
+  fun `next block switches the rest action without a frame of the previous block`() =
+    runTest(dispatcher) {
+      val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0))))
+      val frames = mutableListOf<RunScreenState>()
+      val collector = launch { vm.state.collect { frames += it } }
+      advanceUntilIdle()
+      val start = assertIs<RunScreenState.Ready>(vm.state.value).run
+      assertEquals(STRENGTH, start.blockIndex)
+      assertEquals(REST_SEC, start.restSec)
+      frames.clear()
 
-  /** A sets block with two exercises of two planned sets each, both known to the catalog. */
-  private fun twoItemRecord(): WorkoutRecord {
-    val strength = RunVmFixtures.plan.blocks[STRENGTH]
-    return RunVmFixtures.record(completedBlocks = setOf(WARMUP))
-      .copy(
-        plan =
-          RunVmFixtures.plan.copy(
-            blocks =
-              RunVmFixtures.plan.blocks.mapIndexed { index, block ->
-                if (index == STRENGTH) {
-                  block.copy(
-                    items =
-                      listOf(strength.items[0], strength.items[0].copy(exerciseId = "cat_cow")),
-                  )
-                } else {
-                  block
-                }
-              },
-          ),
-      )
-  }
+      vm.nextBlock()
+      advanceUntilIdle()
+      collector.cancel()
+
+      assertTrue(frames.isNotEmpty())
+      frames.forEach { frame ->
+        val run = (frame as RunScreenState.Ready).run
+        assertEquals(
+          AMRAP,
+          run.blockIndex,
+          "frames: ${frames.map { (it as RunScreenState.Ready).run.blockIndex to it.run.restSec }}",
+        )
+        assertNull(run.restSec)
+      }
+    }
+
+  /** The count is reset with the anchor, not after the completion write (review of #233). */
+  @Test
+  fun `next block resets the round count while the completion write is pending`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val base = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP, STRENGTH)))
+      val vm = viewModel(GatedCompletionWorkouts(base, gate))
+      val frames = mutableListOf<RunScreenState>()
+      val collector = launch { vm.state.collect { frames += it } }
+      advanceUntilIdle()
+      repeat(3) {
+        vm.roundTap()
+        advanceUntilIdle()
+      }
+      val start = assertIs<RunScreenState.Ready>(vm.state.value).run
+      assertEquals(AMRAP, start.blockIndex)
+      assertEquals(3, start.roundsCounted)
+      frames.clear()
+
+      vm.nextBlock()
+      runCurrent()
+      // The completion write is still held open, so these are the intermediate frames.
+      assertTrue(frames.isNotEmpty())
+      gate.complete(Unit)
+      advanceUntilIdle()
+      collector.cancel()
+
+      assertTrue(frames.isNotEmpty())
+      frames.forEach { frame ->
+        val run = (frame as RunScreenState.Ready).run
+        assertEquals(FOR_TIME, run.blockIndex)
+        assertEquals(
+          0,
+          run.roundsCounted,
+          "frames: ${frames.map { (it as RunScreenState.Ready).run.roundsCounted }}",
+        )
+      }
+      assertEquals(listOf(AMRAP), base.completedWrites)
+    }
 
   /** A one-block EMOM record with two positions, so the timer's interval selects the hero. */
   private fun emomRecord(): WorkoutRecord {
@@ -664,25 +496,6 @@ class WorkoutRunViewModelTest {
                     ),
                   items =
                     listOf(template.items[0], template.items[0].copy(exerciseId = "back-squat")),
-                ),
-              ),
-          ),
-      )
-  }
-
-  /** A one-block record, so the finished timer belongs to the block under test. */
-  private fun singleBlockRecord(kind: BlockKind, format: BlockFormat): WorkoutRecord {
-    val template = RunVmFixtures.plan.blocks[0]
-    return RunVmFixtures.record()
-      .copy(
-        plan =
-          RunVmFixtures.plan.copy(
-            blocks =
-              listOf(
-                template.copy(
-                  kind = kind,
-                  format = format,
-                  timer = TimerSpec(null, null, null, 30, 30, 4),
                 ),
               ),
           ),
@@ -738,13 +551,13 @@ class WorkoutRunViewModelTest {
   private data class RunContent(val run: RunUiState, val rows: List<SetRowUi>)
 }
 
-/** Holds the first set write open so two taps overlap on the same pre-write snapshot. */
-private class GatedRunWorkouts(
+/** Holds the block-completion write open so a test can inspect intermediate screen states. */
+private class GatedCompletionWorkouts(
   private val base: FakeRunWorkouts,
   private val gate: CompletableDeferred<Unit>,
 ) : WorkoutRepository by base {
-  override suspend fun logSet(id: String, log: SetLog) {
+  override suspend fun markBlockCompleted(id: String, blockIndex: Int) {
     gate.await()
-    base.logSet(id, log)
+    base.markBlockCompleted(id, blockIndex)
   }
 }

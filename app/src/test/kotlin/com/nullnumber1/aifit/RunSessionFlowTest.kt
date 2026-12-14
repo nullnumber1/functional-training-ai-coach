@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,7 +87,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Start a real run on Today, finish it, enter the fact and read it back from history (F18, F13).
+ * Start a real run on Today, finish it without an in-workout log and read it back from history (F8,
+ * F18, F13). The measured time is kept as a timer draft for the debrief.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -108,7 +108,7 @@ class RunSessionFlowTest {
   }
 
   @Test
-  fun `a run from today is saved and appears in history with its distance and time`() {
+  fun `a run from today is finished without a log and appears in history`() {
     workouts = InMemoryWorkouts(now)
     val completion = CompletableDeferred<Unit>()
 
@@ -135,22 +135,23 @@ class RunSessionFlowTest {
 
     compose.onNodeWithContentDescription(label(WorkoutR.string.run_start)).performClick()
     compose.waitForIdle()
+    // Ending the clock saves its measured time; no result or run log editor opens on the run.
     compose.onNodeWithText(label(WorkoutR.string.run_finish_workout)).performClick()
     compose.waitForIdle()
-    compose.onNodeWithText(label(WorkoutR.string.log_time_clock)).assertIsDisplayed()
-    compose.onNodeWithText(label(WorkoutR.string.log_distance_km)).performTextReplacement("5.2")
-    compose.onNodeWithText(label(WorkoutR.string.log_save)).performClick()
+    compose.onNodeWithText(label(WorkoutR.string.log_time_clock)).assertDoesNotExist()
+
+    compose.onNodeWithText(label(WorkoutR.string.run_finish_workout)).performClick()
     runBlocking { completion.await() }
     compose.waitForIdle()
 
     val saved = runBlocking { workouts.all().single() }
     assertTrue(saved.isRunSession())
     assertTrue(saved.placeId == PARK)
-    assertEqualsDouble(5_200.0, saved.setLogs.single().distanceM)
-    assertEqualsInt(1_660, saved.setLogs.single().timeSec)
+    assertTrue(saved.setLogs.isEmpty())
+    val draft = saved.metconResults.single()
+    assertEqualsInt(0, draft.blockIndex)
+    assertEqualsInt(1_660, draft.timeSec)
     compose.onNodeWithText("Run").assertIsDisplayed()
-    compose.onNodeWithContentDescription("5.2 km").assertIsDisplayed()
-    compose.onNodeWithContentDescription("27 min 40 s").assertIsDisplayed()
     compose.onNodeWithText("Park").assertIsDisplayed()
   }
 
@@ -220,10 +221,6 @@ class RunSessionFlowTest {
   }
 
   private fun label(id: Int): String = context.getString(id)
-
-  private fun assertEqualsDouble(expected: Double, actual: Double?) {
-    assertTrue(actual != null && kotlin.math.abs(actual - expected) < 0.001)
-  }
 
   private fun assertEqualsInt(expected: Int, actual: Int?) = assertTrue(actual == expected)
 
@@ -458,6 +455,9 @@ class RunSessionFlowTest {
     override suspend fun applyEdit(id: String, edit: Edit) = error("not used")
 
     override suspend fun saveMetconResult(id: String, result: MetconResult) = error("not used")
+
+    override suspend fun saveTimerDraft(id: String, result: MetconResult) =
+      change(id) { current -> current.copy(metconResults = current.metconResults + result) }
 
     override suspend fun cancel(id: String) = error("not used")
 

@@ -9,7 +9,6 @@ import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
-import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
@@ -223,13 +222,15 @@ internal class WorkoutRunTechniqueViewModelTest {
   fun `technique never stacks on another open sheet`() =
     runTest(dispatcher) {
       val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
-      val rows = content(vm).rows
-      vm.openSetEdit(rows[0])
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      val opened = assertIs<RunSheet.ItemEdit>(vm.sheet.value)
 
       vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
       advanceUntilIdle()
 
-      assertIs<RunSheet.SetEdit>(vm.sheet.value)
+      assertEquals(opened, vm.sheet.value)
     }
 
   @Test
@@ -266,15 +267,13 @@ internal class WorkoutRunTechniqueViewModelTest {
       runCurrent()
       assertNull(vm.sheet.value)
 
-      timer.emit(
-        RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Completed),
-      )
+      vm.onAdjustEvent(RunAdjustEvent.OpenTimer(AMRAP))
       advanceUntilIdle()
-      assertIs<RunSheet.Metcon>(vm.sheet.value)
+      val opened = assertIs<RunSheet.TimerEdit>(vm.sheet.value)
 
       gate.complete(Unit)
       advanceUntilIdle()
-      assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertEquals(opened, vm.sheet.value)
 
       vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
       assertNull(vm.sheet.value)

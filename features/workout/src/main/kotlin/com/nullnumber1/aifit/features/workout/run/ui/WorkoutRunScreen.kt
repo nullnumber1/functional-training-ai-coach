@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -67,17 +66,12 @@ import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
-import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.HeroCard
-import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TimerRing
 import com.nullnumber1.aifit.core.ui.component.TimerRingColors
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
-import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
-import com.nullnumber1.aifit.core.ui.component.island.IslandRow
-import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -239,16 +233,8 @@ internal fun WorkoutRunScreenContent(
           onExerciseLayout,
           workoutId,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-          SectionHeader(stringResource(R.string.run_exercises), count = state.block.items.size)
-          IslandGroup(title = null) {
-            state.block.items.forEach { item ->
-              row("item:${item.index}") {
-                PositionRow(item, onPositionClick, item.index == state.itemIndex)
-              }
-            }
-          }
-        }
+        // The plan list passed by the host is the only exercise list on the run screen: a second
+        // "Exercises" island would show the same names a second time (#233).
         logContent()
       }
       Column(
@@ -593,62 +579,6 @@ private fun RoundsCounter(count: Int) {
       pluralStringResource(R.plurals.run_round_unit, count, count),
       style = MaterialTheme.typography.labelLarge,
     )
-  }
-}
-
-/** The current position is a tonal island fill; the others keep the island's transparent row. */
-@Composable
-private fun PositionRow(item: ItemUi, onClick: (Int) -> Unit, current: Boolean) {
-  val container = if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-  val title =
-    MaterialTheme.typography.titleMedium.copy(
-      color =
-        if (current) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurface,
-    )
-  Box(Modifier.fillMaxWidth().background(container)) {
-    IslandRow(
-      headline = item.name,
-      headlineStyle = title,
-      supportingContent = {
-        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-          if (item.nameEnglish != null) {
-            Text(
-              item.nameEnglish.orEmpty(),
-              style = MaterialTheme.typography.bodySmall,
-              color =
-                if (current) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurface,
-            )
-          }
-          PositionDoseChips(doseParts(item.item), current)
-        }
-      },
-      onClick = { onClick(item.index) },
-    )
-  }
-}
-
-/**
- * On a tinted row the default secondary chips disappear, so the current row uses a light surface.
- */
-@Composable
-private fun PositionDoseChips(parts: List<DosePart>, current: Boolean) {
-  FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-  ) {
-    parts.forEach { part ->
-      DoseChip(
-        part,
-        containerColor =
-          if (current) MaterialTheme.colorScheme.surfaceContainerLowest
-          else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor =
-          if (current) MaterialTheme.colorScheme.onSurface
-          else MaterialTheme.colorScheme.onSecondaryContainer,
-      )
-    }
   }
 }
 

@@ -27,6 +27,7 @@ import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunRoute
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunViewModel
 import com.nullnumber1.aifit.features.workout.run.vm.noOpAppScope
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
@@ -59,7 +60,7 @@ class TechniqueRouteTest {
   }
 
   @Test
-  fun `a non current run position shows its own sheet and edit button`() {
+  fun `a non current run position opens its own technique sheet`() {
     val base = RunVmFixtures.record(completedBlocks = setOf(RunVmFixtures.WARMUP))
     val template = base.plan.blocks[RunVmFixtures.STRENGTH].items[0]
     val items =
@@ -92,12 +93,18 @@ class TechniqueRouteTest {
     }
     compose.waitForIdle()
 
-    compose.onAllNodes(hasText("Third movement") and hasClickAction())[0].performClick()
+    compose.runOnIdle {
+      vm.onAdjustEvent(
+        com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.OpenTechniqueItem(
+          RunVmFixtures.STRENGTH,
+          2,
+        ),
+      )
+    }
     compose.waitForIdle()
 
     compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertIsDisplayed()
-    // The row, its text child and the sheet heading all carry the exercise name.
-    compose.onAllNodesWithText("Third movement").assertCountEquals(3)
+    assertTrue(compose.onAllNodesWithText("Third movement").fetchSemanticsNodes().isNotEmpty())
     compose.onNodeWithText("Edit").assertIsDisplayed()
   }
 }

@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.run.vm
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -11,18 +12,14 @@ import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
-import com.nullnumber1.aifit.core.model.history.isRunSession
-import com.nullnumber1.aifit.core.model.history.runSessionCaption
 import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
-import com.nullnumber1.aifit.features.workout.log.RunLogEvent
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -36,7 +33,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 /**
- * A run session reaches the summary without a hand-entered log; facts come from the debrief (F18).
+ * A run session reaches the summary without a hand-entered log; its measured elapsed time is kept
+ * as a timer draft and the facts come from the debrief (F18, F19).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class WorkoutRunSessionTest {
@@ -53,29 +51,31 @@ internal class WorkoutRunSessionTest {
   }
 
   @Test
-  fun `finishing a run session opens an empty run log sheet, not a metcon result`() =
+  fun `a finished run saves elapsed time without opening a log editor`() =
     runTest(dispatcher) {
       val workouts = FakeRunWorkouts(runRecord())
       val timer = FakeTimer()
       val vm = viewModel(workouts, timer)
       advanceUntilIdle()
 
-      timer.emit(
-        RunVmFixtures.status(
-          0,
-          TimerPhase.Finished,
-          elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
-          finishReason = FinishReason.Manual,
-        ),
-      )
-      advanceUntilIdle()
+      vm.sheet.test {
+        assertNull(awaitItem())
+        timer.emit(
+          RunVmFixtures.status(
+            0,
+            TimerPhase.Finished,
+            elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
+            finishReason = FinishReason.Manual,
+          ),
+        )
+        advanceUntilIdle()
+        expectNoEvents()
+      }
 
-      val sheet = assertIs<RunSheet.RunEdit>(vm.sheet.value)
-      assertEquals(0, sheet.draft.blockIndex)
-      assertEquals("", sheet.draft.distanceInput)
-      assertEquals("27:40", sheet.draft.timeInput)
-      assertEquals(1_660, sheet.draft.timeSec)
-      assertNull(sheet.draft.distanceM)
+      val draft = workouts.timerDrafts.single()
+      assertEquals(0, draft.blockIndex)
+      assertEquals(1_660, draft.timeSec)
+      assertTrue(workouts.setWrites.isEmpty())
     }
 
   @Test
@@ -98,7 +98,7 @@ internal class WorkoutRunSessionTest {
     }
 
   @Test
-  fun `an over one hour run prefills the clock with hours`() =
+  fun `an over one hour run keeps its elapsed seconds in the draft`() =
     runTest(dispatcher) {
       val workouts = FakeRunWorkouts(runRecord())
       val timer = FakeTimer()
@@ -115,97 +115,8 @@ internal class WorkoutRunSessionTest {
       )
       advanceUntilIdle()
 
-      assertEquals("1:15:00", assertIs<RunSheet.RunEdit>(vm.sheet.value).draft.timeInput)
-    }
-
-  @Test
-  fun `entering distance and time logs the run, completes it and opens the summary`() =
-    runTest(dispatcher) {
-      val workouts = FakeRunWorkouts(runRecord())
-      val timer = FakeTimer()
-      val vm = viewModel(workouts, timer)
-      advanceUntilIdle()
-
-      timer.emit(
-        RunVmFixtures.status(
-          0,
-          TimerPhase.Finished,
-          elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
-          finishReason = FinishReason.Manual,
-        ),
-      )
-      advanceUntilIdle()
-      val sheet = assertIs<RunSheet.RunEdit>(vm.sheet.value)
-      vm.onAdjustEvent(
-        RunAdjustEvent.RunLogChanged(RunLogEvent.DistanceChanged("5.2")),
-      )
-      vm.onAdjustEvent(
-        RunAdjustEvent.RunLogChanged(RunLogEvent.TimeChanged("27:40")),
-      )
-      vm.editSet(sheet.row, null, null)
-      advanceUntilIdle()
-
-      val log = workouts.setWrites.single()
-      assertTrue(log.done)
-      assertEquals(5_200.0, log.distanceM!!, 0.001)
-      assertEquals(1_660, log.timeSec)
-      assertEquals(listOf(0), workouts.completedWrites)
-      assertEquals("park", workouts.flow.value?.placeId)
-      assertTrue(checkNotNull(workouts.flow.value).isRunSession())
-      assertEquals("Run 5.2 km, 27:40", checkNotNull(workouts.flow.value).runSessionCaption())
-      vm.events.test {
-        assertEquals(RunEvent.OpenSummary(RunVmFixtures.ID), awaitItem())
-        cancelAndIgnoreRemainingEvents()
-      }
-    }
-
-  @Test
-  fun `a generated run session starts and logs like a manual one`() =
-    runTest(dispatcher) {
-      val manual = runRecord()
-      val generated =
-        manual.copy(
-          status = WorkoutStatus.Generated,
-          promptVersion = 6,
-          plan =
-            manual.plan.copy(
-              rationale = "Cardio week.",
-              blocks =
-                manual.plan.blocks.map { block ->
-                  block.copy(
-                    items = block.items.map { item -> item.copy(distanceM = 5_000) },
-                  )
-                },
-            ),
-        )
-      val workouts = FakeRunWorkouts(generated)
-      val timer = FakeTimer()
-      val vm = viewModel(workouts, timer)
-      advanceUntilIdle()
-      assertEquals(1, workouts.startCalls)
-      assertEquals(WorkoutStatus.InProgress, workouts.flow.value?.status)
-
-      timer.emit(
-        RunVmFixtures.status(
-          0,
-          TimerPhase.Finished,
-          elapsed = TimerEngine.COUNTDOWN + 1_660.seconds,
-          finishReason = FinishReason.Manual,
-        ),
-      )
-      advanceUntilIdle()
-      val sheet = assertIs<RunSheet.RunEdit>(vm.sheet.value)
-      vm.onAdjustEvent(RunAdjustEvent.RunLogChanged(RunLogEvent.DistanceChanged("5.2")))
-      vm.onAdjustEvent(RunAdjustEvent.RunLogChanged(RunLogEvent.TimeChanged("27:40")))
-      vm.editSet(sheet.row, null, null)
-      advanceUntilIdle()
-
-      val saved = checkNotNull(workouts.flow.value)
-      assertTrue(saved.isRunSession())
-      assertEquals(5_200.0, workouts.setWrites.single().distanceM!!, 0.001)
-      assertEquals(1_660, workouts.setWrites.single().timeSec)
-      assertEquals("Run 5.2 km, 27:40", saved.runSessionCaption())
-      assertEquals(listOf(0), workouts.completedWrites)
+      assertEquals(4_500, workouts.timerDrafts.single().timeSec)
+      assertNull(vm.sheet.value)
     }
 
   private fun runRecord() =
@@ -261,10 +172,7 @@ internal class WorkoutRunSessionTest {
       timer,
       SavedStateHandle(),
       text = { "Workout unavailable" },
-      reworker =
-        WorkoutReworker { _, _ ->
-          com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome.NotConfigured
-        },
+      reworker = WorkoutReworker { _, _ -> ReworkOutcome.NotConfigured },
       clock = FixedClock(),
       appScope = noOpAppScope,
     )

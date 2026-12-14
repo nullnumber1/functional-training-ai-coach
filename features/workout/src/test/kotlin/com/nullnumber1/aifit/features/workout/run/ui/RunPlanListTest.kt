@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
 import android.content.Context
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.TextUnit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -20,6 +23,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +63,29 @@ class RunPlanListTest {
     compose.onAllNodesWithText(label(R.string.log_column_fact)).assertCountEquals(0)
     compose.onAllNodesWithText(label(R.string.log_column_done)).assertCountEquals(0)
     compose.onAllNodesWithText(label(R.string.log_unknown)).assertCountEquals(0)
+  }
+
+  /** Exercise names are list rows, so they use the documented titleMedium role (DESIGN.md). */
+  @Test
+  fun `exercise names use the list row style`() {
+    var expected: TextUnit? = null
+    compose.setContent {
+      AppTheme {
+        expected = MaterialTheme.typography.titleMedium.fontSize
+        Surface { RunPlanList(items()) }
+      }
+    }
+    compose.waitForIdle()
+    val results = mutableListOf<TextLayoutResult>()
+    val laidOut =
+      compose
+        .onNodeWithText("Back squat")
+        .fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(results)
+    assertEquals(true, laidOut)
+    assertEquals(checkNotNull(expected), results.single().layoutInput.style.fontSize)
   }
 
   /** A set is not a button: neither tap logging nor long-press editing is offered (F8). */

@@ -1,13 +1,13 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -41,12 +41,11 @@ class WorkoutRunRussianScreenshotTest {
     assertLongNames(state)
   }
 
-  /** The list section calls plan items exercises, as the Today and preview blocks do. */
+  /** The plan list replaces the duplicate exercises list in Russian as well. */
   @Test
-  fun `ru list header names items as exercises`() {
+  fun `ru run screen has no duplicate exercises list`() {
     render(sampleRunState())
-    compose.onNodeWithText("Упражнения").assertIsDisplayed()
-    compose.onNodeWithText("2").assertIsDisplayed()
+    compose.onAllNodesWithText("Упражнения").assertCountEquals(0)
   }
 
   @Test
@@ -61,7 +60,7 @@ class WorkoutRunRussianScreenshotTest {
   fun `ru amrap with round counter large font light`() {
     val state = longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS))
     render(state)
-    compose.onNode(hasScrollAction()).performScrollToNode(hasText("Упражнения"))
+    compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
     assertLongNames(state)
     compose.onNodeWithText("раундов выполнено", useUnmergedTree = true).assertExists()
     compose.assertScreenLayout()

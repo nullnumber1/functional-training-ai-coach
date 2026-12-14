@@ -31,7 +31,6 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.log.RUN_LOG_ROW_TAG
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_PLAN_SET_TAG
 import kotlin.test.AfterTest
@@ -66,7 +65,6 @@ class RunLogUiTest {
   fun `a run plan has no log row fact column or done column`() {
     renderRun(runRecord())
 
-    compose.onAllNodesWithTag(RUN_LOG_ROW_TAG).assertCountEquals(0)
     compose.onAllNodesWithText(app.getString(R.string.log_column_fact)).assertCountEquals(0)
     compose.onAllNodesWithText(app.getString(R.string.log_column_done)).assertCountEquals(0)
     compose.onAllNodesWithText("Outdoor run")[0].assertIsDisplayed()
@@ -81,7 +79,6 @@ class RunLogUiTest {
 
     assertEquals(emptyList(), workouts.setWrites)
     compose.onAllNodesWithText(app.getString(R.string.log_log_set)).assertCountEquals(0)
-    compose.onAllNodesWithTag(RUN_LOG_ROW_TAG).assertCountEquals(0)
   }
 
   private fun renderRun(record: WorkoutRecord): FakeRunWorkouts {

@@ -13,13 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -230,12 +228,13 @@ class WorkoutRunScreenScreenshotTest {
       ThemeMode.Dark,
     )
 
-  /** The list section calls plan items exercises, as the Today and preview blocks do. */
+  /** The plan list is the only exercise list: the current card and the plan remain. */
   @Test
-  fun `list header names items as exercises`() {
-    render({ sampleRunState() })
-    compose.onNodeWithText("Exercises").assertIsDisplayed()
-    compose.onNodeWithText("2").assertIsDisplayed()
+  fun `the plan list replaces the duplicate exercises list`() {
+    render({ sampleRunState() }, logContent = { RunPlanList(sampleBlock().items) })
+    compose.onAllNodesWithText("Exercises").assertCountEquals(0)
+    compose.onAllNodesWithText("Romanian deadlift").assertCountEquals(1)
+    compose.onAllNodesWithText("Back squat").assertCountEquals(2)
   }
 
   @Test
@@ -245,8 +244,8 @@ class WorkoutRunScreenScreenshotTest {
         WorkoutRunScreenContent(sampleRunState().copy(itemIndex = 1), {}, {}, {}, {}, {}, {})
       }
     }
-    compose.onAllNodes(hasText("Romanian deadlift")).assertCountEquals(2)
-    compose.onAllNodes(hasText("Back squat")).assertCountEquals(1)
+    compose.onAllNodes(hasText("Romanian deadlift")).assertCountEquals(1)
+    compose.onAllNodes(hasText("Back squat")).assertCountEquals(0)
   }
 
   @Test
@@ -308,37 +307,6 @@ class WorkoutRunScreenScreenshotTest {
       AppTheme { WorkoutRunScreen(RunScreenState.Loading, {}, {}, {}, {}, {}, {}, {}) }
     }
     compose.onNodeWithContentDescription(label(R.string.run_loading)).assertIsDisplayed()
-  }
-
-  /**
-   * The current position gets the secondary container roles; the other rows keep plain onSurface
-   * text on the island. The tonal fill is checked by the light and dark Ready screenshots.
-   */
-  @Test
-  fun `current position text uses the secondary container on-color`() {
-    var scheme: ColorScheme? = null
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
-        scheme = MaterialTheme.colorScheme
-        WorkoutRunScreenContent(sampleRunState().copy(itemIndex = 1), {}, {}, {}, {}, {}, {})
-      }
-    }
-    compose.waitForIdle()
-    val colors = checkNotNull(scheme)
-    // The name also appears in the hero; index 1 is the highlighted position row. The bottom bar
-    // covers the lower part of the scroll viewport, so bring the row into the clear area first.
-    compose.onAllNodes(hasText("Romanian deadlift"))[1].performScrollTo()
-    // Lift the row above the bottom bar: performScrollTo aligns it with the viewport edge, which
-    // the Rest button and toolbar now cover.
-    compose.onNode(hasScrollAction()).performTouchInput {
-      swipeUp(startY = height * 0.7f, endY = height * 0.45f)
-    }
-    compose.waitForIdle()
-    assertEquals(colors.onSecondaryContainer, textColor("Romanian deadlift", 1))
-    assertEquals(colors.secondaryContainer, rowBackground("Romanian deadlift", 1))
-    // "Back squat" is now only in the list; the hero follows itemIndex.
-    assertEquals(colors.onSurface, textColor("Back squat"))
-    assertEquals(colors.surfaceContainer, rowBackground("Back squat"))
   }
 
   @Test
@@ -483,7 +451,7 @@ class WorkoutRunScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `content scrolls clear of the floating toolbar`() {
-    render({ sampleRunState() })
+    render({ sampleRunState() }, logContent = { RunPlanList(sampleBlock().items) })
     compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
     compose.waitForIdle()
     val lastPosition = compose.onNodeWithText("Romanian deadlift").fetchSemanticsNode().boundsInRoot
@@ -562,7 +530,7 @@ class WorkoutRunScreenScreenshotTest {
 
     current = sampleRunState().copy(isLastBlock = true, canFinishEarly = true)
     compose.waitForIdle()
-    // The last block has one finish control: it routes to the metcon result, not to the summary.
+    // The last block has one finish control: it ends the running clock, not the workout yet.
     compose.onNodeWithText(label(R.string.run_finish)).assertDoesNotExist()
     compose.onNodeWithText(label(R.string.run_finish_workout)).assertIsDisplayed()
     compose.onNodeWithText(label(R.string.run_finish_workout)).performClick()
@@ -686,25 +654,6 @@ class WorkoutRunScreenScreenshotTest {
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     compose.assertContrastGuardAcrossThemes(settings)
-  }
-
-  private fun textColor(text: String, index: Int = 0): Color {
-    val results = mutableListOf<TextLayoutResult>()
-    val laidOut =
-      compose
-        .onAllNodes(hasText(text))[index]
-        .fetchSemanticsNode()
-        .config[SemanticsActions.GetTextLayoutResult]
-        .action
-        ?.invoke(results)
-    assertEquals(true, laidOut, "text $text")
-    return results.single().layoutInput.style.color
-  }
-
-  /** Pixel at the row's left edge, clear of its text and chips. */
-  private fun rowBackground(text: String, index: Int = 0): Color {
-    val bitmap = compose.onAllNodes(hasText(text))[index].captureToImage().asAndroidBitmap()
-    return Color(bitmap.getPixel(2, bitmap.height / 2))
   }
 
   private fun render(
