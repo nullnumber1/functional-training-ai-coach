@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.ai.prompt.REWORK_INSTRUCTION
 import com.nullnumber1.aifit.core.ai.prompt.ReworkMessages
 import com.nullnumber1.aifit.core.ai.prompt.SystemPrompts
 import com.nullnumber1.aifit.core.ai.prompt.TIME_BUDGET_RULE
+import com.nullnumber1.aifit.core.ai.prompt.USER_FACING_DATE_RULE
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
@@ -640,8 +641,8 @@ class ReworkWorkoutTest {
       )
     assertEquals(2, messages.size)
     assertEquals(ChatRole.SYSTEM, messages[0].role)
-    assertEquals(SystemPrompts.generation(6), messages[0].content)
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages[0].content)
+    assertTrue(USER_FACING_DATE_RULE in messages[0].content)
     assertEquals(ChatRole.USER, messages[1].role)
     val user = messages[1].content
     val prefix =
@@ -818,8 +819,8 @@ class ReworkWorkoutTest {
   @Test
   fun `rework system message uses the current prompt version`() {
     val messages = ReworkMessages.build(reworkContext, stored(), emptySet(), "feedback", TODAY)
-    assertEquals(6, PromptVersion.CURRENT)
-    assertEquals(SystemPrompts.generation(6), messages.first().content)
+    assertEquals(7, PromptVersion.CURRENT)
+    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages.first().content)
   }
 
   @Test
