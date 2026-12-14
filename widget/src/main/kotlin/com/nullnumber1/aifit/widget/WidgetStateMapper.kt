@@ -22,6 +22,8 @@ object WidgetStateMapper {
         title = next.plan.title,
         blockKinds = next.plan.blocks.map { it.kind },
         inProgress = next.status == WorkoutStatus.InProgress,
+        estimatedMinutes = next.plan.estimatedMinutes,
+        exerciseCount = next.plan.blocks.sumOf { it.items.size },
       )
     }
 

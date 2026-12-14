@@ -41,6 +41,8 @@ private const val TAG = "NextWorkoutWidget"
 private const val ROOT_TAG = "widget-root"
 private const val TITLE_TAG = "widget-title"
 private const val BLOCK_KIND_TAG = "block-kind-chip"
+private const val PLANNED_MINUTES_TAG = "widget-planned-minutes"
+private const val EXERCISE_COUNT_TAG = "widget-exercise-count"
 private const val MAX_VISIBLE_BLOCK_KINDS = 3
 private const val MAX_VISIBLE_BLOCK_KINDS_NARROW = 1
 private const val SHORT_TITLE_LINES = 2
@@ -231,10 +233,41 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
       style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold),
     )
     BlockKindChips(state.blockKinds)
+    val hasDetails = state.estimatedMinutes != null || state.exerciseCount > 0
+    if (size.height >= tallWidgetHeight && hasDetails) {
+      WorkoutDetails(state)
+    }
     if (state.inProgress) {
       Text(
         text = context.getString(R.string.widget_in_progress),
         style = TextStyle(color = GlanceTheme.colors.primary),
+      )
+    }
+  }
+}
+
+/** Fills the free lower half of a tall cell with the next workout's plan details. */
+@Composable
+private fun WorkoutDetails(state: WidgetState.Next) {
+  val context = LocalContext.current
+  Column(modifier = GlanceModifier.padding(top = 4.dp)) {
+    state.estimatedMinutes?.let { minutes ->
+      Text(
+        text = context.getString(R.string.widget_planned_minutes, minutes),
+        modifier = GlanceModifier.semantics { testTag = PLANNED_MINUTES_TAG },
+        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
+      )
+    }
+    if (state.exerciseCount > 0) {
+      Text(
+        text =
+          context.resources.getQuantityString(
+            R.plurals.widget_exercise_count,
+            state.exerciseCount,
+            state.exerciseCount,
+          ),
+        modifier = GlanceModifier.semantics { testTag = EXERCISE_COUNT_TAG },
+        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
       )
     }
   }
