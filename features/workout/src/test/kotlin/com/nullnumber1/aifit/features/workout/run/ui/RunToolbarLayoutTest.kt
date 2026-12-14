@@ -3,7 +3,9 @@ package com.nullnumber1.aifit.features.workout.run.ui
 import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -17,10 +19,15 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -133,6 +140,89 @@ class RunToolbarLayoutTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru large last block overflow button keeps its touch target`() = checkOverflowTarget {
     lastBlockWithRounds()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h450dp-xxhdpi")
+  fun `en compact toolbar actions share the rest button row`() = checkCompactRow()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h450dp-xxhdpi")
+  fun `ru compact toolbar actions share the rest button row`() = checkCompactRow()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h450dp-xxhdpi", fontScale = 2f)
+  fun `en large compact toolbar actions share the rest button row`() = checkCompactRow()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h450dp-xxhdpi", fontScale = 2f)
+  fun `ru large compact toolbar actions share the rest button row`() = checkCompactRow()
+
+  /**
+   * In a short window the Rest control and every visible toolbar action (including the Next block
+   * button, tagged as a regular toolbar action) share one centered row above the navigation inset.
+   */
+  private fun checkCompactRow() {
+    compose.setContent {
+      DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(navigationBars())) {
+        AppTheme {
+          WorkoutRunScreenContent(
+            sampleRunState(withTimer = false),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            logContent = { RunPlanList(sampleBlock().items) },
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    val rest =
+      compose
+        .onNodeWithTag(RUN_REST_BUTTON_TAG, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+    // Next block carries RUN_TOOLBAR_ACTION_TAG; the other two are present only in some states.
+    val actions =
+      listOf(RUN_TOOLBAR_ACTION_TAG, RUN_START_PAUSE_TAG, RUN_TOOLBAR_OVERFLOW_TAG)
+        .flatMap { tag ->
+          compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+        }
+        .map { it.boundsInRoot }
+    assertTrue(actions.isNotEmpty(), "no visible toolbar action nodes")
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    val safeBottom =
+      compose
+        .onNodeWithTag(RUN_BOTTOM_CONTROLS_TAG, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+        .bottom - with(compose.density) { NAVIGATION_BAR.dp.toPx() }
+    assertTrue(
+      rest.bottom <= safeBottom + tolerance,
+      "Rest button $rest enters the navigation bar, safe bottom $safeBottom",
+    )
+    val restCenter = (rest.top + rest.bottom) / 2f
+    actions.forEachIndexed { index, bounds ->
+      val center = (bounds.top + bounds.bottom) / 2f
+      assertTrue(
+        abs(center - restCenter) <= tolerance,
+        "action $index center $center does not match the Rest center $restCenter",
+      )
+      assertTrue(
+        bounds.bottom <= safeBottom + tolerance,
+        "action $index $bounds enters the navigation bar, safe bottom $safeBottom",
+      )
+    }
+  }
+
+  private fun navigationBars(): WindowInsetsCompat {
+    val bottom = with(compose.density) { NAVIGATION_BAR.dp.toPx().roundToInt() }
+    return WindowInsetsCompat.Builder()
+      .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+      .build()
   }
 
   /** Whenever an action is in the menu, the menu button keeps a full target inside the toolbar. */
@@ -301,3 +391,5 @@ class RunToolbarLayoutTest {
   private fun label(resId: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId)
 }
+
+private const val NAVIGATION_BAR = 24

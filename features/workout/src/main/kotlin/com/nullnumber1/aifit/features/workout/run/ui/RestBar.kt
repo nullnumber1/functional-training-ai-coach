@@ -8,7 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.label.clockParts
@@ -42,6 +45,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
+import kotlin.math.roundToInt
 
 /** Test hook: locates the rest bar when asserting bottom clearance. */
 internal const val REST_BAR_TAG = "rest_bar"
@@ -94,6 +98,8 @@ internal fun RestBar(
   visible: Boolean,
   modifier: Modifier = Modifier,
   onClockLayout: (TextLayoutResult) -> Unit = {},
+  /** In a compact row the toolbar sits beside the bar, so the bottom separator is not needed. */
+  compact: Boolean = false,
 ) {
   var lastTimer by remember { mutableStateOf(timer) }
   if (timer != null) lastTimer = timer
@@ -104,13 +110,17 @@ internal fun RestBar(
     modifier = modifier,
   ) {
     lastTimer?.let {
-      Box(Modifier.testTag(REST_BAR_TAG)) { RestBarContent(it, onClockLayout) }
+      Box(Modifier.testTag(REST_BAR_TAG)) { RestBarContent(it, onClockLayout, compact) }
     }
   }
 }
 
 @Composable
-private fun RestBarContent(timer: TimerUi, onClockLayout: (TextLayoutResult) -> Unit) {
+private fun RestBarContent(
+  timer: TimerUi,
+  onClockLayout: (TextLayoutResult) -> Unit,
+  compact: Boolean,
+) {
   val label = phaseLabel(RunPhase.Rest)
   val clock = clockParts(timer.remaining)
   val clockText = "${clock.minutes}:${clock.seconds.toString().padStart(2, '0')}"
@@ -122,34 +132,70 @@ private fun RestBarContent(timer: TimerUi, onClockLayout: (TextLayoutResult) -> 
     contentColor = colors.content,
     shape = MaterialTheme.shapes.large,
     modifier =
-      Modifier.fillMaxWidth().padding(bottom = AppTheme.spacing.m).clearAndSetSemantics {
-        contentDescription = description
-      },
+      Modifier.fillMaxWidth()
+        .padding(bottom = if (compact) 0.dp else AppTheme.spacing.m)
+        .clearAndSetSemantics {
+          contentDescription = description
+        },
   ) {
     Column(
       Modifier.fillMaxWidth()
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(
+          horizontal = AppTheme.spacing.l,
+          vertical = if (compact) AppTheme.spacing.s else AppTheme.spacing.m,
+        ),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     ) {
-      Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        Text(
-          clockText,
-          style = AppTheme.numerals.metric,
-          maxLines = 1,
-          onTextLayout = onClockLayout,
-        )
-      }
+      RestBarClockRow(label, clockText, onClockLayout, Modifier.fillMaxWidth())
       LinearProgressIndicator(
         progress = { timer.progress.coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth(),
         color = colors.indicator,
         trackColor = colors.track,
       )
+    }
+  }
+}
+
+/**
+ * Label and clock of the rest bar. A short row with a large font cannot afford both: the clock is
+ * measured first at its intrinsic width and always placed, while the label is placed only when it
+ * fits beside the clock with a full [AppTheme.spacing.s] gap. The surface's content description
+ * still names the phase when the label is dropped.
+ */
+@Composable
+private fun RestBarClockRow(
+  label: String,
+  clockText: String,
+  onClockLayout: (TextLayoutResult) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Layout(
+    modifier = modifier,
+    content = {
+      Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+      Text(
+        clockText,
+        style = AppTheme.numerals.metric,
+        maxLines = 1,
+        onTextLayout = onClockLayout,
+      )
+    },
+  ) { measurables, constraints ->
+    val gap = AppTheme.spacing.s.toPx().roundToInt()
+    val clock =
+      measurables[1].measure(
+        constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity),
+      )
+    val label = measurables[0].measure(Constraints(maxHeight = constraints.maxHeight))
+    val room = constraints.maxWidth - clock.width - gap
+    val showLabel = label.width <= room
+    val height = maxOf(clock.height, if (showLabel) label.height else 0)
+    // Never shrink the clock to fit: it stays whole even when it outgrows the incoming width.
+    val width = maxOf(constraints.maxWidth, clock.width)
+    layout(width, height) {
+      clock.place(x = width - clock.width, y = (height - clock.height) / 2)
+      if (showLabel) label.place(x = 0, y = (height - label.height) / 2)
     }
   }
 }
@@ -170,6 +216,8 @@ internal fun RestButton(
   resting: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  /** A compact row leaves less room around the label so it stays on one line at large fonts. */
+  compact: Boolean = false,
 ) {
   if (restSec == null || resting) return
   val label = stringResource(R.string.run_rest)
@@ -187,6 +235,12 @@ internal fun RestButton(
         disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         disabledContentColor = MaterialTheme.colorScheme.onSurface,
       ),
+    contentPadding =
+      if (compact) {
+        PaddingValues(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.xs)
+      } else {
+        ButtonDefaults.ContentPadding
+      },
     modifier =
       modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(RUN_REST_BUTTON_TAG).semantics(
         mergeDescendants = true,

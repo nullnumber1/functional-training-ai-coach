@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -86,6 +87,12 @@ import com.nullnumber1.aifit.features.workout.model.ItemUi
 import kotlin.time.Duration.Companion.seconds
 
 private const val RING_TRACK_ALPHA = 0.2f
+
+/**
+ * Below this window height the Rest control and the toolbar share one row instead of stacking. The
+ * value is in dp as a plain number so the feature keeps its raw-dp token rule.
+ */
+private const val COMPACT_HEIGHT_DP = 480
 
 /** Test hook: locates the floating toolbar when asserting bottom clearance. */
 internal const val RUN_TOOLBAR_TAG = "run_toolbar"
@@ -197,6 +204,8 @@ internal fun WorkoutRunScreenContent(
   /** Test hook: reports the bottom padding applied to the scroll viewport. */
   onViewportBottomPadding: (Dp) -> Unit = {},
   workoutId: String = "",
+  /** Test hook: reports the rest bar clock layout so a test can catch a clipped clock. */
+  onClockLayout: (TextLayoutResult) -> Unit = {},
 ) {
   KeepScreenOn()
   // Full bottom space the rest bar and the toolbar occupy together, including their padding and
@@ -207,7 +216,13 @@ internal fun WorkoutRunScreenContent(
   onViewportBottomPadding(toolbarSpace)
   val density = LocalDensity.current
   PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+      // A short window (split screen) must not spend a third of its height on stacked controls.
+      // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
+      val compact = maxHeight.value < COMPACT_HEIGHT_DP
+      // A resize changes the controls height for good; remembering the layout mode lets the
+      // reservation follow it even while the Rest bar is visible and animating.
+      var lastCompact by remember { mutableStateOf(compact) }
       // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
       // inside the scroll would scroll away and let exercise names overlap the clock and icons.
       // The bottom controls are kept out of the viewport the same way, so list text is never drawn
@@ -245,46 +260,105 @@ internal fun WorkoutRunScreenContent(
         // "Exercises" island would show the same names a second time (#233).
         logContent()
       }
-      Column(
+      // The same horizontal safe area as the scrolling column: in landscape the camera cutout and
+      // a side navigation bar must not be covered by the floating controls. The measured height
+      // reserves the viewport space in both layouts, so a resize never leaves an empty band.
+      val bottomControls =
         Modifier.align(Alignment.BottomCenter)
           .fillMaxWidth()
           .testTag(RUN_BOTTOM_CONTROLS_TAG)
-          // The same horizontal safe area as the scrolling column: in landscape the camera
-          // cutout and a side navigation bar must not be covered by the floating controls.
           .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+          // In a row the navigation bar sits below both controls. Inset the whole row so neither
+          // child is centered against the taller, inset-bearing toolbar or drawn into that band.
+          .then(
+            if (compact) {
+              Modifier.windowInsetsPadding(
+                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+              )
+            } else {
+              Modifier
+            },
+          )
           .onSizeChanged { size ->
             val measured = with(density) { size.height.toDp() }
-            // The rest bar animates in from zero height. Following that transient shrink would
-            // reduce the scroll range and jump the list under the user's finger, so keep the
-            // larger reservation while it is entering. When it hides, follow the current height.
-            if (!restBarVisible || measured > toolbarSpace) toolbarSpace = measured
-          },
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        RestButton(
-          restSec = state.restSec,
-          resting = state.timer?.phase == RunPhase.Rest,
-          onClick = onRest,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
-        )
-        RestBar(
-          timer = state.timer,
-          visible = restBarVisible,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
-        )
-        RunToolbar(
-          state,
-          onStartPause,
-          onNextBlock,
-          onRoundTap,
-          onFinish,
-          Modifier.testTag(RUN_TOOLBAR_TAG)
-            .padding(horizontal = AppTheme.spacing.l)
-            // Horizontal insets already come from the bottom column; keep only the bottom inset
-            // here so a side navigation bar does not inset the toolbar twice.
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(vertical = AppTheme.spacing.m),
-        )
+            if (compact != lastCompact) {
+              // Split-screen resize: one row replaces two, or the reverse. Follow the new height
+              // instead of keeping the old, larger band above the controls.
+              lastCompact = compact
+              toolbarSpace = measured
+            } else if (!restBarVisible || measured > toolbarSpace) {
+              // The rest bar animates in from zero height. Following that transient shrink would
+              // reduce the scroll range and jump the list under the user's finger, so keep the
+              // larger reservation while it is entering. When it hides, follow the current height.
+              toolbarSpace = measured
+            }
+          }
+      if (compact) {
+        // A short row uses tight side insets so a long translated Rest label still fits beside
+        // the toolbar at double font; the toolbar keeps its actions instead of moving them all
+        // into the overflow menu.
+        Row(
+          bottomControls,
+          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.xs)) {
+            // The bar is declared first: when rest ends it keeps fading out while the button
+            // reappears, and the opaque button must sit above that transient exit animation.
+            RestBar(
+              timer = state.timer,
+              visible = restBarVisible,
+              modifier = Modifier.fillMaxWidth(),
+              onClockLayout = onClockLayout,
+              compact = true,
+            )
+            RestButton(
+              restSec = state.restSec,
+              resting = state.timer?.phase == RunPhase.Rest,
+              onClick = onRest,
+              modifier = Modifier.fillMaxWidth(),
+              compact = true,
+            )
+          }
+          RunToolbar(
+            state,
+            onStartPause,
+            onNextBlock,
+            onRoundTap,
+            onFinish,
+            // Horizontal safe area and the bottom navigation inset come from the row container.
+            Modifier.testTag(RUN_TOOLBAR_TAG).padding(AppTheme.spacing.xs),
+            fillWidth = false,
+          )
+        }
+      } else {
+        Column(bottomControls, horizontalAlignment = Alignment.CenterHorizontally) {
+          RestButton(
+            restSec = state.restSec,
+            resting = state.timer?.phase == RunPhase.Rest,
+            onClick = onRest,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+          )
+          RestBar(
+            timer = state.timer,
+            visible = restBarVisible,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
+            onClockLayout = onClockLayout,
+          )
+          RunToolbar(
+            state,
+            onStartPause,
+            onNextBlock,
+            onRoundTap,
+            onFinish,
+            Modifier.testTag(RUN_TOOLBAR_TAG)
+              .padding(horizontal = AppTheme.spacing.l)
+              // Horizontal insets already come from the bottom controls container; keep only the
+              // bottom inset here so a side navigation bar does not inset the toolbar twice.
+              .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+              .padding(vertical = AppTheme.spacing.m),
+          )
+        }
       }
     }
   }
