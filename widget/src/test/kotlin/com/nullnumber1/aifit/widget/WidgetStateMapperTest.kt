@@ -69,6 +69,20 @@ class WidgetStateMapperTest {
   }
 
   @Test
+  fun `exercise count sums the items of every block`() {
+    val next =
+      record(
+        id = "next-many-blocks",
+        kinds = listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Mobility),
+        items = List(2) { exercise() },
+      )
+
+    val state = WidgetStateMapper.map(next, null, today(), utc)
+
+    assertEquals(6, (state as WidgetState.Next).exerciseCount)
+  }
+
+  @Test
   fun `no next workout reports days since the last completed one`() {
     val last = record(completedAt = "2026-12-03T08:00:00Z")
 

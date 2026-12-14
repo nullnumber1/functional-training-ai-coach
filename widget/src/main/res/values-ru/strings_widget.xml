@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
   <string name="widget_block_warmup">Разминка</string>
   <string name="widget_block_strength">Силовая</string>
   <string name="widget_block_metcon">Меткон</string>
@@ -12,7 +12,7 @@
   </plurals>
   <string name="widget_preview_title">Силовая тренировка всего тела</string>
   <string name="widget_planned_minutes">Запланировано %1$d мин</string>
-  <plurals name="widget_exercise_count" tools:ignore="ImpliedQuantity">
+  <plurals name="widget_exercise_count">
     <item quantity="one">%1$d упражнение</item>
     <item quantity="few">%1$d упражнения</item>
     <item quantity="many">%1$d упражнений</item>

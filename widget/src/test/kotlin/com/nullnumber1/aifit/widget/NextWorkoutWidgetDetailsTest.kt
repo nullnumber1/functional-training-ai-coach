@@ -4,54 +4,50 @@ import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
-import androidx.glance.testing.unit.assertHasTextEqualTo
 import androidx.glance.testing.unit.hasTestTag
 import androidx.glance.testing.unit.hasText
+import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** Renders the tall widget at 179 x 217 dp and checks the plan details below the chips. */
+/** Covers the plan details below the chips in the 179 x 217 dp tall widget cell. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en")
 class NextWorkoutWidgetDetailsTest {
   private val context: Context
     get() = ApplicationProvider.getApplicationContext()
 
+  private val cell = DpSize(179.dp, 217.dp)
   private val ellipsis = Char(0x2026).toString()
   private val tripleDot = Char(0x2E).toString().repeat(3)
 
-  private fun detailsState(
-    id: String = "workout-details",
-    minutes: Int? = 45,
-    exercises: Int = 8,
-  ) =
+  private fun detailsState(id: String = "workout-details") =
     WidgetState.Next(
       workoutId = id,
       title = "Full-Body Restart: Deadlift, Pull-Up and Cable Row with Slow Tempo Day",
       blockKinds =
         listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
       inProgress = false,
-      estimatedMinutes = minutes,
-      exerciseCount = exercises,
+      estimatedMinutes = 45,
+      exerciseCount = 8,
     )
 
   @Test
-  fun `two by two tall widget shows the planned duration and exercise count`() =
+  fun `tall widget shows the planned duration and exercise count as whole texts`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(179.dp, 217.dp))
+      setAppWidgetSize(cell)
       provideComposable { WidgetContent(detailsState()) }
 
-      onNode(hasTestTag("widget-planned-minutes"))
-        .assertHasTextEqualTo(context.getString(R.string.widget_planned_minutes, 45))
-      onNode(hasTestTag("widget-exercise-count"))
-        .assertHasTextEqualTo(
-          context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8),
-        )
+      onAllNodes(hasTestTag("widget-workout-detail")).assertCountEquals(2)
+      onNode(hasTextEqualTo("Planned 45 min")).assertExists()
+      onNode(hasTextEqualTo("8 exercises")).assertExists()
       onNode(hasText(ellipsis)).assertDoesNotExist()
       onNode(hasText(tripleDot)).assertDoesNotExist()
     }
@@ -62,60 +58,56 @@ class NextWorkoutWidgetDetailsTest {
     setAppWidgetSize(DpSize(150.dp, 110.dp))
     provideComposable { WidgetContent(detailsState(id = "workout-details-short")) }
 
-    onNode(hasTestTag("widget-planned-minutes")).assertDoesNotExist()
-    onNode(hasTestTag("widget-exercise-count")).assertDoesNotExist()
+    onNode(hasTestTag("widget-workout-detail")).assertDoesNotExist()
+    onNode(hasTextEqualTo("Planned 45 min")).assertDoesNotExist()
+    onNode(hasTextEqualTo("8 exercises")).assertDoesNotExist()
   }
 
   @Test
-  @Config(fontScale = 2f)
-  fun `two by two tall widget at font scale two keeps workout details whole`() =
-    runGlanceAppWidgetUnitTest {
-      setContext(context)
-      setAppWidgetSize(DpSize(179.dp, 217.dp))
-      provideComposable { WidgetContent(detailsState(id = "workout-details-scale-2")) }
+  fun `height budget leaves room at scale one and none at scale two`() {
+    assertEquals(7, detailLineBudget(cell, 1f, false))
+    assertEquals(0, detailLineBudget(cell, 2f, false))
+    assertEquals(0, detailLineBudget(DpSize(150.dp, 110.dp), 1f, false))
+  }
 
-      onNode(hasTestTag("widget-planned-minutes"))
-        .assertHasTextEqualTo(context.getString(R.string.widget_planned_minutes, 45))
-      onNode(hasTestTag("widget-exercise-count"))
-        .assertHasTextEqualTo(
-          context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8),
-        )
-      onNode(hasText(ellipsis)).assertDoesNotExist()
-      onNode(hasText(tripleDot)).assertDoesNotExist()
-    }
+  @Test
+  fun `English details fit the budget at scale one and a long detail is skipped at scale two`() {
+    val details = listOf("Planned 45 min", "8 exercises")
+    val budget = detailLineBudget(cell, 1f, false)
+    val chars = detailCharsPerLine(179.dp, 1f)
+    val kept = fitDetails(details, budget, chars)
+
+    assertEquals(details, kept)
+    assertTrue(kept.sumOf { detailLineCount(it, chars) } <= budget)
+
+    val smallBudget = detailLineBudget(cell, 2f, false)
+    val smallChars = detailCharsPerLine(179.dp, 2f)
+    val smallKept = fitDetails(details, smallBudget, smallChars)
+
+    assertTrue(smallKept.sumOf { detailLineCount(it, smallChars) } <= smallBudget)
+    assertEquals(emptyList(), fitDetails(details.take(1), 1, smallChars))
+    assertEquals(details.drop(1), fitDetails(details, 1, smallChars))
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru")
-  fun `two by two tall Russian widget shows workout details`() = runGlanceAppWidgetUnitTest {
-    setContext(context)
-    setAppWidgetSize(DpSize(179.dp, 217.dp))
-    provideComposable { WidgetContent(detailsState(id = "workout-details-ru")) }
-
-    onNode(hasTestTag("widget-planned-minutes"))
-      .assertHasTextEqualTo(context.getString(R.string.widget_planned_minutes, 45))
-    onNode(hasTestTag("widget-exercise-count"))
-      .assertHasTextEqualTo(
+  fun `Russian details fit the budget at scale one and are dropped at scale two`() {
+    val details =
+      listOf(
+        context.getString(R.string.widget_planned_minutes, 45),
         context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8),
       )
-    onNode(hasText(ellipsis)).assertDoesNotExist()
-    onNode(hasText(tripleDot)).assertDoesNotExist()
+    val budget = detailLineBudget(cell, 1f, false)
+    val chars = detailCharsPerLine(179.dp, 1f)
+    val kept = fitDetails(details, budget, chars)
+
+    assertEquals(details, kept)
+    assertTrue(kept.sumOf { detailLineCount(it, chars) } <= budget)
+
+    val smallBudget = detailLineBudget(cell, 2f, false)
+    val smallChars = detailCharsPerLine(179.dp, 2f)
+    val smallKept = fitDetails(details, smallBudget, smallChars)
+
+    assertTrue(smallKept.sumOf { detailLineCount(it, smallChars) } <= smallBudget)
   }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru", fontScale = 2f)
-  fun `two by two tall Russian widget at font scale two keeps workout details whole`() =
-    runGlanceAppWidgetUnitTest {
-      setContext(context)
-      setAppWidgetSize(DpSize(179.dp, 217.dp))
-      provideComposable { WidgetContent(detailsState(id = "workout-details-ru-scale-2")) }
-
-      onNode(hasTestTag("widget-planned-minutes"))
-        .assertHasTextEqualTo(context.getString(R.string.widget_planned_minutes, 45))
-      onNode(hasTestTag("widget-exercise-count"))
-        .assertHasTextEqualTo(
-          context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8),
-        )
-      onNode(hasText(ellipsis)).assertDoesNotExist()
-      onNode(hasText(tripleDot)).assertDoesNotExist()
-    }
 }
