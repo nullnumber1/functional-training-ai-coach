@@ -8,14 +8,17 @@ import com.nullnumber1.aifit.core.ai.context.TokenEstimator
 import com.nullnumber1.aifit.core.ai.context.input
 import com.nullnumber1.aifit.core.ai.context.record
 import com.nullnumber1.aifit.core.ai.context.testZone
+import com.nullnumber1.aifit.core.catalog.appTextLanguage
 import com.nullnumber1.aifit.core.model.JsonSchema
 import com.nullnumber1.aifit.core.model.SchemaDialect
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.model.workoutPlanSchema
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -58,6 +61,8 @@ class GenerationMessagesTest {
   fun `user message renders date, context sections and full check-in`() {
     val expected =
       """
+      Response language: English
+
       ## Today
       2026-12-06
 
@@ -232,5 +237,42 @@ class GenerationMessagesTest {
         SchemaDialect.Anthropic,
       )
     assertTrue(long < short)
+  }
+
+  @Test
+  fun `russian app language asks for a russian answer`() {
+    val messages = GenerationMessages.build(context, fullCheckin, TODAY, TextLanguage.RU)
+
+    assertEquals("Response language: Russian", messages[1].content.lines().first())
+    assertTrue(
+      messages[1]
+        .content
+        .startsWith(
+          """
+          Response language: Russian
+
+          ## Today
+          """
+            .trimIndent() + "\n",
+        ),
+    )
+  }
+
+  @Test
+  fun `english app language asks for an english answer`() {
+    val messages = GenerationMessages.build(context, fullCheckin, TODAY, TextLanguage.EN)
+
+    assertEquals("Response language: English", messages[1].content.lines().first())
+  }
+
+  @Test
+  fun `an unknown locale asks for an english answer`() {
+    val language = appTextLanguage(listOf(Locale.forLanguageTag("de")), Locale.forLanguageTag("ru"))
+
+    assertEquals(TextLanguage.EN, language)
+    assertEquals(
+      "Response language: English",
+      GenerationMessages.build(context, fullCheckin, TODAY, language)[1].content.lines().first(),
+    )
   }
 }

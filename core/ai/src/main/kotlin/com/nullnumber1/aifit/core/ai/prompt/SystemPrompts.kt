@@ -18,6 +18,7 @@ object SystemPrompts {
       VERSION_5_NUMBER -> VERSION_5_TEXT
       VERSION_6_NUMBER -> VERSION_6_TEXT
       VERSION_7_NUMBER -> VERSION_7_TEXT
+      VERSION_8_NUMBER -> VERSION_8_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
 
@@ -261,3 +262,21 @@ private val VERSION_7_TEXT =
     RELEASED_RATIONALE_RULE,
     "- $RATIONALE_LENGTH_RULE\n- $USER_FACING_DATE_RULE",
   )
+
+private const val VERSION_8_NUMBER = 8
+
+/** Shared with the test so the prompt and its guard name the same language rule. */
+internal const val RESPONSE_LANGUAGE_RULE =
+  "Write every text the athlete reads (title, rationale, block notes, item notes, and the name " +
+    "and description of newExercise) in the language given in the request. Keep exercise ids, " +
+    "enum values, pattern names and units exactly as the schema defines them."
+
+private const val RELEASED_ENGLISH_TEXT_RULE = "- Write all text in English."
+
+/**
+ * Replaces the fixed-English instruction of the released version 7 text. The request carries the
+ * language name, so the model writes the plan in the language of the app and leaves schema-defined
+ * tokens alone.
+ */
+private val VERSION_8_TEXT =
+  VERSION_7_TEXT.replace(RELEASED_ENGLISH_TEXT_RULE, "- $RESPONSE_LANGUAGE_RULE")

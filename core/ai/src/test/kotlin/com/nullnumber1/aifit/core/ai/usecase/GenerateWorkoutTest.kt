@@ -44,6 +44,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BodyArea
@@ -315,8 +316,13 @@ internal fun placeWith(statuses: Map<Equipment, EquipmentStatus>): Place =
 
 internal val defaultPlaces = FakePlaces(listOf(placeWith(inventory)))
 
-internal class FakeCatalog(private val exercises: List<Exercise>) : CatalogRepository {
+internal class FakeCatalog(
+  private val exercises: List<Exercise>,
+  private val language: TextLanguage = TextLanguage.EN,
+) : CatalogRepository {
   override fun observeAll(): Flow<List<Exercise>> = flowOf(exercises)
+
+  override fun language(): TextLanguage = language
 
   override suspend fun all(): List<Exercise> = exercises
 
@@ -419,6 +425,7 @@ private class Env(
   journal: String? = null,
   answers: List<AiResult<ChatCompletion>> = listOf(success()),
   val weather: FakeWeather = FakeWeather(),
+  language: TextLanguage = TextLanguage.EN,
 ) {
   val client = QueuedChatClient(answers)
   val saved = mutableListOf<Saved>()
@@ -429,7 +436,7 @@ private class Env(
       FakeProfile(athlete),
       places,
       pool,
-      FakeCatalog(exercises),
+      FakeCatalog(exercises, language),
       workouts,
       FakeJournal(journal),
       ChatClientProvider { client },
@@ -466,7 +473,7 @@ class GenerateWorkoutTest {
     assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
     assertEquals(plan(), env.saved.single().plan)
     assertEquals(checkin, env.saved.single().checkin)
-    assertEquals(7, env.saved.single().promptVersion)
+    assertEquals(8, env.saved.single().promptVersion)
     assertEquals(PromptVersion.CURRENT, env.saved.single().promptVersion)
     assertEquals(Instant.fromEpochMilliseconds(fixedClock.millis()), env.saved.single().at)
     assertEquals(Int.MAX_VALUE, env.workouts.recentLimit)
@@ -939,5 +946,62 @@ class GenerateWorkoutTest {
     assertTrue(env.generator.generate(null, place) is GenerationOutcome.Generated)
     assertEquals(1, weather.calls)
     assertEquals(GeoPoint(52.52001, 13.40499), weather.lastPoint)
+  }
+
+  @Test
+  fun `generation and pre-generation carry the app language into the request`() = runTest {
+    val env = Env(language = TextLanguage.RU, answers = List(2) { success() })
+
+    assertTrue(env.generator.generate(checkin) is GenerationOutcome.Generated)
+    assertTrue(env.generator.generate(null, placeWith(inventory)) is GenerationOutcome.Generated)
+
+    assertEquals(2, env.client.calls.size)
+    env.client.calls.forEach { messages ->
+      assertEquals(
+        "Response language: Russian",
+        messages.last { it.role == ChatRole.USER }.content.lines().first(),
+      )
+    }
+  }
+
+  @Test
+  fun `a plan in russian is validated and stored unchanged`() = runTest {
+    val answer =
+      Json.encodeToString(
+        WorkoutPlan(
+          "Силовая тренировка всего тела",
+          "Проверка ответа на русском языке.",
+          40,
+          listOf(
+            Block(
+              BlockKind.Strength,
+              BlockFormat.Sets,
+              TimerSpec(null, null, null, null, null, null),
+              listOf(
+                Item(
+                  "squat",
+                  null,
+                  3,
+                  8,
+                  null,
+                  null,
+                  null,
+                  Load(40.0, null, null),
+                  90,
+                  "Держите спину прямой.",
+                ),
+              ),
+              "Начните с лёгкого веса.",
+            ),
+          ),
+        ),
+      )
+    val env = Env(language = TextLanguage.RU, answers = listOf(success(answer)))
+
+    val outcome = env.generator.generate(checkin)
+
+    assertEquals(GenerationOutcome.Generated("saved-1"), outcome)
+    assertEquals(Json.decodeFromString<WorkoutPlan>(answer), env.saved.single().plan)
+    assertEquals("Response language: Russian", env.userMessage().lines().first())
   }
 }

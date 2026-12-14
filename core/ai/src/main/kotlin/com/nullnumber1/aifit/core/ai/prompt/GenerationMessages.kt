@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.ai.context.ContextSection
 import com.nullnumber1.aifit.core.ai.context.TokenEstimator
 import com.nullnumber1.aifit.core.ai.context.renderSections
 import com.nullnumber1.aifit.core.model.SchemaDialect
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.workoutPlanSchema
@@ -19,6 +20,18 @@ private const val NO_CHECKIN = "Not given. Plan for 60 minutes and say so in the
 private const val NOT_GIVEN = "not given"
 private const val NONE = "none"
 private const val MAX_ENERGY = 5
+internal const val RESPONSE_LANGUAGE_TITLE = "Response language"
+
+/**
+ * The plain language name sent with every request that returns athlete-visible plan text. The
+ * mapping is the one of the app language: only ru is Russian, everything else is English.
+ */
+internal fun responseLanguageLine(language: TextLanguage): String =
+  when (language) {
+    TextLanguage.RU -> "$RESPONSE_LANGUAGE_TITLE: Russian"
+    TextLanguage.EN -> "$RESPONSE_LANGUAGE_TITLE: English"
+  }
+
 private val anthropicSchema by lazy { workoutPlanSchema(SchemaDialect.Anthropic).toString() }
 private val openAiStrictSchema by lazy { workoutPlanSchema(SchemaDialect.OpenAiStrict).toString() }
 
@@ -33,8 +46,8 @@ object GenerationMessages {
   /**
    * Tokens left for the first history layer after the system prompt, the check-in section and the
    * generated JSON Schema sent with the request (§5.3). The schema is the one of the dialect that
-   * actually goes into `response_format`, chosen from the provider's base URL. The date header and
-   * section separators are deliberately not counted.
+   * actually goes into `response_format`, chosen from the provider's base URL. The date header, the
+   * response-language line and section separators are deliberately not counted.
    */
   fun contextBudget(
     totalBudget: Int,
@@ -52,17 +65,20 @@ object GenerationMessages {
     context: CoachContext,
     checkin: Checkin?,
     today: LocalDate,
+    language: TextLanguage = TextLanguage.EN,
   ): List<ChatMessage> =
     listOf(
       ChatMessage(ChatRole.SYSTEM, SystemPrompts.generation()),
       ChatMessage(
         ChatRole.USER,
-        buildList {
-          add(ContextSection(TODAY_TITLE, today.toString()))
-          addAll(context.sections)
-          add(ContextSection(CHECKIN_TITLE, checkinBody(checkin)))
-        }
-          .renderSections(),
+        responseLanguageLine(language) +
+          "\n\n" +
+          buildList {
+            add(ContextSection(TODAY_TITLE, today.toString()))
+            addAll(context.sections)
+            add(ContextSection(CHECKIN_TITLE, checkinBody(checkin)))
+          }
+            .renderSections(),
       ),
     )
 }

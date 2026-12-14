@@ -129,7 +129,8 @@ class ReworkWorkout(
     onProgress: suspend (WorkoutStreamProgress) -> Unit,
   ): ReworkOutcome {
     val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
-    val messages = ReworkMessages.build(setup.context, record, frozen, feedback, setup.today)
+    val messages =
+      ReworkMessages.build(setup.context, record, frozen, feedback, setup.today, catalog.language())
     // A record without a check-in (backup restore, pre-check-in data) still has a plan duration.
     val targetMinutes = record.checkin?.minutes ?: record.plan.estimatedMinutes
     val result =
