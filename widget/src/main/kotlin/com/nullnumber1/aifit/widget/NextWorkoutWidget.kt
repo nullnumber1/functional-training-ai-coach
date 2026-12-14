@@ -165,6 +165,7 @@ private fun WorkoutDetails(details: List<String>) {
     details.forEach { detail ->
       Text(
         text = detail,
+        maxLines = 1,
         modifier = GlanceModifier.semantics { testTag = DETAIL_TAG },
         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = DETAIL_FONT_SP.sp),
       )

@@ -151,18 +151,19 @@ internal fun detailLineBudget(size: DpSize, fontScale: Float, inProgress: Boolea
 }
 
 /**
- * Keeps only the details whose wrapped lines fit in [budget], in order. A detail that would need
- * more lines than remain is skipped as a whole, so no line is ever half drawn.
+ * Keeps only the details that fit on one whole line at [charsPerLine], in order, while [budget]
+ * lines remain. A detail that would wrap or be cut is skipped entirely, so no line is half shown.
  */
 internal fun fitDetails(details: List<String>, budget: Int, charsPerLine: Int): List<String> {
   if (budget <= 0 || charsPerLine <= 0) return emptyList()
   var used = 0
   val kept = mutableListOf<String>()
   for (detail in details) {
-    val cost = detailLineCount(detail, charsPerLine)
-    if (used + cost > budget) continue
-    kept += detail
-    used += cost
+    val fits = detailLineCount(detail, charsPerLine) == 1 && detail.length <= charsPerLine
+    if (fits && used < budget) {
+      kept += detail
+      used++
+    }
   }
   return kept
 }

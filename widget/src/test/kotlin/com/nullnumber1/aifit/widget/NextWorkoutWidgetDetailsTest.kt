@@ -71,6 +71,21 @@ class NextWorkoutWidgetDetailsTest {
   }
 
   @Test
+  fun `narrow tall budget drops a detail that needs two lines at full width`() {
+    val narrowTall = DpSize(110.dp, 180.dp)
+    val budget = detailLineBudget(narrowTall, 1f, false)
+    val chars = detailCharsPerLine(110.dp, 1f)
+
+    assertEquals(4, budget)
+    assertEquals(13, chars)
+    assertEquals(2, detailLineCount("Planned 45 min", chars))
+    assertEquals(
+      listOf("8 exercises"),
+      fitDetails(listOf("Planned 45 min", "8 exercises"), budget, chars),
+    )
+  }
+
+  @Test
   fun `English details fit the budget at scale one and a long detail is skipped at scale two`() {
     val details = listOf("Planned 45 min", "8 exercises")
     val budget = detailLineBudget(cell, 1f, false)
