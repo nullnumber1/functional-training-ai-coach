@@ -59,6 +59,10 @@ private val narrowTallWidgetSize = DpSize(110.dp, tallWidgetHeight)
 private val mediumTallWidgetSize = DpSize(180.dp, tallWidgetHeight)
 private val wideTallWidgetSize = DpSize(250.dp, tallWidgetHeight)
 
+/** Built from code points so no markup glyph is written into production sources. */
+private val ellipsisGlyph = Char(0x2026).toString()
+private val tripleDot = Char(0x2E).toString().repeat(3)
+
 class NextWorkoutWidget : GlanceAppWidget() {
 
   override val sizeMode: SizeMode =
@@ -172,6 +176,43 @@ internal fun fitChipLabels(
   return if (used + moreCost <= budgetChars) labels.take(visible) + more else labels.take(visible)
 }
 
+/**
+ * Wraps a title greedily into at most [maxLines] lines of [charsPerLine] characters, the way a text
+ * view breaks words: a word joins the current line only if it fits together with the separator. A
+ * word wider than a line gets its own line cut at [charsPerLine]. Wrapping stops at the first word
+ * that cannot be placed, so the result stays a contiguous prefix of the title. The kept lines are
+ * joined with spaces, so no substitute glyph or line break is introduced.
+ */
+internal fun wrapTitle(title: String, charsPerLine: Int, maxLines: Int): String {
+  if (charsPerLine <= 0 || maxLines <= 0) return ""
+  val clean = title.replace(ellipsisGlyph, "").replace(tripleDot, "")
+  val lines = mutableListOf<String>()
+  for (word in clean.split(' ').filter { it.isNotEmpty() }) {
+    var rest = word
+    var placed = true
+    while (rest.length > charsPerLine) {
+      if (lines.size >= maxLines) {
+        placed = false
+        break
+      }
+      lines.add(rest.take(charsPerLine))
+      rest = rest.substring(charsPerLine)
+    }
+    if (rest.isNotEmpty()) {
+      val last = lines.lastOrNull()
+      if (last != null && last.length + 1 + rest.length <= charsPerLine) {
+        lines[lines.lastIndex] = "$last $rest"
+      } else if (lines.size < maxLines) {
+        lines.add(rest)
+      } else {
+        placed = false
+      }
+    }
+    if (!placed) break
+  }
+  return lines.joinToString(" ")
+}
+
 @Composable
 internal fun NextWorkoutContent(state: WidgetState.Next) {
   val context = LocalContext.current
@@ -189,7 +230,7 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
     verticalAlignment = Alignment.Vertical.Top,
   ) {
     Text(
-      text = wrapTitleWithEllipsis(state.title, titleCharsPerLine(size.width, fontScale), lines),
+      text = wrapTitle(state.title, titleCharsPerLine(size.width, fontScale), lines),
       maxLines = lines,
       modifier = GlanceModifier.semantics { testTag = TITLE_TAG },
       style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold),

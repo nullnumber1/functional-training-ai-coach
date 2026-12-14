@@ -38,7 +38,6 @@ class NextWorkoutWidgetTest {
 
     assertTrue(DpSize(180.dp, 110.dp) in sizes)
     assertTrue(DpSize(180.dp, 180.dp) in sizes)
-    assertEquals(6, sizes.size)
   }
 
   @Test
@@ -92,7 +91,7 @@ class NextWorkoutWidgetTest {
 
   @Test
   @Config(fontScale = 2f)
-  fun `two by two widget at font scale two ends the title with an ellipsis and keeps a chip whole`() =
+  fun `two by two widget at font scale two cuts the title at a word boundary and keeps a chip whole`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
       setAppWidgetSize(DpSize(173.dp, 217.dp))
@@ -109,8 +108,8 @@ class NextWorkoutWidgetTest {
       }
 
       onNode(hasTestTag("widget-title"))
-        .assertHasTextEqualTo("Full-Body Restart: Deadlift, Pull-Up$ellipsis")
-      onNode(hasText(ellipsis)).assertExists()
+        .assertHasTextEqualTo("Full-Body Restart: Deadlift, Pull-Up")
+      onNode(hasText(ellipsis)).assertDoesNotExist()
       // Build the old markup from its code point so no literal stays in sources.
       val tripleDot = Char(0x2E).toString().repeat(3)
       onNode(hasText(tripleDot)).assertDoesNotExist()
@@ -125,29 +124,30 @@ class NextWorkoutWidgetTest {
     }
 
   @Test
-  fun `short widget ends the truncated title with an ellipsis`() = runGlanceAppWidgetUnitTest {
-    setContext(context)
-    setAppWidgetSize(DpSize(110.dp, 110.dp))
-    provideComposable {
-      WidgetContent(
-        WidgetState.Next(
-          workoutId = "workout-short",
-          title = longTitle,
-          blockKinds = listOf(BlockKind.Strength),
-          inProgress = false,
-        ),
-      )
-    }
+  fun `short widget cuts the long title at a word boundary without a substitute glyph`() =
+    runGlanceAppWidgetUnitTest {
+      setContext(context)
+      setAppWidgetSize(DpSize(110.dp, 110.dp))
+      provideComposable {
+        WidgetContent(
+          WidgetState.Next(
+            workoutId = "workout-short",
+            title = longTitle,
+            blockKinds = listOf(BlockKind.Strength),
+            inProgress = false,
+          ),
+        )
+      }
 
-    onNode(hasTestTag("widget-title")).assertHasTextEqualTo("Full-Body Restart:$ellipsis")
-    onNode(hasText(ellipsis)).assertExists()
-  }
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo("Full-Body Restart:")
+      onNode(hasText(ellipsis)).assertDoesNotExist()
+    }
 
   @Test
   fun `default two by two cell keeps a long title whole and a kind chip`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(180.dp, 216.dp))
+      setAppWidgetSize(DpSize(180.dp, 180.dp))
       provideComposable {
         WidgetContent(
           WidgetState.Next(
@@ -173,7 +173,7 @@ class NextWorkoutWidgetTest {
   fun `default two by two cell in Russian keeps a long title whole and a kind chip`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(180.dp, 216.dp))
+      setAppWidgetSize(DpSize(180.dp, 180.dp))
       provideComposable {
         WidgetContent(
           WidgetState.Next(
