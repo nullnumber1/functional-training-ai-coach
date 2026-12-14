@@ -322,8 +322,9 @@ class WorkoutValidatorTest {
         items =
           listOf(item(reps = 10, sets = 4, restSec = 90), item(reps = 8, sets = 4, restSec = 90)),
       )
-    // 4 × (10 × 3 + 90) + 4 × (8 × 3 + 90) = 936 s; a timer, when set, wins over the estimate.
-    assertEquals(936, estimatedSeconds(sets))
+    // 4 × (10 × 3 + 90 + 15) + 4 × (8 × 3 + 90 + 15) = 1056 s, including transitions; a timer,
+    // when set, wins over the estimate.
+    assertEquals(1056, estimatedSeconds(sets))
     assertEquals(900, estimatedSeconds(sets.copy(timer = noTimer.copy(durationSec = 900))))
 
     val flow =
@@ -332,8 +333,9 @@ class WorkoutValidatorTest {
         items =
           listOf(item(reps = null, timeSec = 120), item(reps = null, timeSec = 60, restSec = 30)),
       )
-    // An unset sets count is one; work prefers timeSec over reps, and rest is per set.
-    assertEquals(210, estimatedSeconds(flow))
+    // An unset sets count is one; work prefers timeSec over reps, and rest and the transition are
+    // per set: (120 + 15) + (60 + 30 + 15) = 240 s.
+    assertEquals(240, estimatedSeconds(flow))
     assertEquals(0, estimatedSeconds(block(BlockFormat.Amrap)))
     assertEquals(600, estimatedSeconds(amrap10))
   }
@@ -343,9 +345,9 @@ class WorkoutValidatorTest {
     val heavy = item(reps = 10, sets = 12, restSec = 90)
     val lighter = item(reps = 8, sets = 12, restSec = 90)
     val sets = block(BlockFormat.Sets, items = listOf(heavy, lighter))
-    // 12 × (30 + 90) + 12 × (24 + 90) = 2808 s = 46 min, over the target plus tolerance.
+    // 12 × (30 + 90 + 15) + 12 × (24 + 90 + 15) = 3168 s = 52 min, over the target plus tolerance.
     assertEquals(
-      listOf("blocks take 46 min, more than the target 20"),
+      listOf("blocks take 52 min, more than the target 20"),
       problems(sets, minutes = 20, target = 20),
     )
     // With a timer the estimate is 900 s, so the same items fit the target.
@@ -423,8 +425,8 @@ class WorkoutValidatorTest {
   fun `estimated sets length does not trigger the single block timer limit`() {
     val longSets =
       block(BlockFormat.Sets, items = listOf(item(sets = 12, reps = 100, restSec = 600)))
-    // 12 × (100 × 3 + 600) = 10800 s: a rough estimate, never a per-block rejection.
-    assertEquals(10_800, estimatedSeconds(longSets))
+    // 12 × (100 × 3 + 600 + 15) = 10980 s: a rough estimate, never a per-block rejection.
+    assertEquals(10_980, estimatedSeconds(longSets))
     assertEquals(emptyList(), problems(longSets))
   }
 
