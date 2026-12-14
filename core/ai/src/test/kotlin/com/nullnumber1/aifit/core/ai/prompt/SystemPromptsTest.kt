@@ -26,6 +26,9 @@ private const val VERSION_5_SHA256 =
 private const val VERSION_6_SHA256 =
   "8dd0e8b18f6cb15673fecd5c8ada5dea1c024d3b4d08bedb6700c0a3eec7fc57"
 
+private const val VERSION_7_SHA256 =
+  "b87a0fd3e410748d99ca92c766678a304603263f5e8e1950f44254e139c64301"
+
 private const val RUN_SESSION_RULE =
   "Use exactly one Metcon block in For Time format with one run item and one round"
 private const val RUN_SESSION_EXCEPTION_RULE =
@@ -147,7 +150,7 @@ private val EXPECTED_VERSION_4 =
 class SystemPromptsTest {
   @Test
   fun `current version has its own text`() {
-    assertEquals(6, PromptVersion.CURRENT)
+    assertEquals(7, PromptVersion.CURRENT)
     assertTrue(SystemPrompts.generation(PromptVersion.CURRENT).isNotBlank())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
   }
@@ -315,7 +318,6 @@ class SystemPromptsTest {
     assertTrue("exerciseId outdoor_run when the place has a running route" in text)
     assertTrue("treadmill_run when the place has a treadmill" in text)
     assertTrue(RUN_SESSION_PLACE_RULE in text, RUN_SESSION_PLACE_RULE)
-    assertEquals(SystemPrompts.generation(6), SystemPrompts.generation())
   }
 
   @Test
@@ -345,6 +347,67 @@ class SystemPromptsTest {
   @Test
   fun `version 6 text is ASCII`() {
     assertTrue(SystemPrompts.generation(6).all { it.code < 128 })
+  }
+
+  @Test
+  fun `version 7 is the current prompt and stays addressable by its own number`() {
+    assertEquals(SystemPrompts.generation(7), SystemPrompts.generation())
+    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
+    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(8) }
+  }
+
+  @Test
+  fun `version 7 changes only the rationale rule of version 6`() {
+    val released =
+      "- rationale: 2-3 short lines on why this session looks like this, referring to the history."
+    val v6 = SystemPrompts.generation(6).lines()
+    val v7 = SystemPrompts.generation(7).lines()
+    assertEquals(1, v6.count { it == released })
+    assertEquals(v6.size + 1, v7.size)
+    assertTrue(released !in v7)
+    assertTrue("- $RATIONALE_LENGTH_RULE" in v7)
+    assertTrue("- $USER_FACING_DATE_RULE" in v7)
+    assertTrue(v6.filter { it != released }.all { it in v7 })
+  }
+
+  @Test
+  fun `version 7 keeps exact history dates and relative dates for the athlete`() {
+    val text = SystemPrompts.generation(7)
+    assertTrue("Days since last workout" in text)
+    assertTrue("Dates in the history are exact for your reasoning" in text)
+    assertTrue("block and item notes" in text)
+    assertTrue("yesterday" in text)
+    assertTrue("3 days ago" in text)
+    assertTrue("last Monday" in text)
+    assertTrue("Never show a date in ISO or numeric form." in text)
+    assertTrue(RUN_SESSION_RULE in text)
+  }
+
+  @Test
+  fun `every prompt variant with a rationale rule states the relative date rule`() {
+    // Prompts are not localised: generation, rework and edit share one English system text.
+    // Earlier numbered texts stay frozen by the hash ratchet and are not used for new requests.
+    val variants =
+      mapOf(
+        "generation" to SystemPrompts.generation(),
+        "rework" to SystemPrompts.generation(PromptVersion.CURRENT),
+        "edit" to SystemPrompts.generation(PromptVersion.CURRENT),
+      )
+    variants.forEach { (name, text) ->
+      assertTrue("- rationale:" in text, "$name has no rationale rule")
+      assertTrue(RATIONALE_LENGTH_RULE in text, "$name misses the sentence cap")
+      assertTrue(USER_FACING_DATE_RULE in text, "$name misses the relative date rule")
+    }
+  }
+
+  @Test
+  fun `version 7 text is pinned by its hash`() {
+    assertEquals(VERSION_7_SHA256, sha256(SystemPrompts.generation(7)))
+  }
+
+  @Test
+  fun `version 7 text is ASCII`() {
+    assertTrue(SystemPrompts.generation(7).all { it.code < 128 })
   }
 }
 

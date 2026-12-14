@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseLevel
 import com.nullnumber1.aifit.core.model.MovementPattern
 import java.io.File
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,6 +42,30 @@ class FreeExerciseDbCatalogTest {
       assertTrue(exercise.instructions.isNotEmpty(), "No instructions for $id")
       assertTrue(exercise.instructions.none { it.isBlank() }, "Blank instruction for $id")
     }
+  }
+
+  @Test
+  fun `shown English names never capitalise a minor word after the first`() {
+    exercises.forEach { exercise ->
+      exercise.name.split(' ').drop(1).forEach { word ->
+        val lowercase = word.lowercase(Locale.ROOT)
+        assertFalse(
+          lowercase in MINOR_WORDS && word != lowercase,
+          "${exercise.id.value}: ${exercise.name}",
+        )
+      }
+    }
+  }
+
+  @Test
+  fun `the reported names are shown in title case`() {
+    assertEquals(
+      "Chest and Front of Shoulder Stretch",
+      byId.getValue("Chest_And_Front_Of_Shoulder_Stretch").name,
+    )
+    assertEquals("Ankle on the Knee", byId.getValue("Ankle_On_The_Knee").name)
+    assertEquals("Back Flyes - with Bands", byId.getValue("Back_Flyes_-_With_Bands").name)
+    assertEquals("IT Band and Glute Stretch", byId.getValue("IT_Band_and_Glute_Stretch").name)
   }
 
   @Test
@@ -198,6 +223,8 @@ class FreeExerciseDbCatalogTest {
     const val MIN_EXERCISES = 600
     const val MAX_IMAGE_BYTES = 32L * 1024
     const val MAX_TOTAL_IMAGE_BYTES = 14L * 1024 * 1024
+    val MINOR_WORDS =
+      setOf("a", "an", "and", "at", "for", "in", "of", "on", "or", "the", "to", "with")
     val JPEG_MAGIC = byteArrayOf(0xFF.toByte(), 0xD8.toByte())
   }
 }

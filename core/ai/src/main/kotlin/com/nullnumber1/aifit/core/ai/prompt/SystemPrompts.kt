@@ -17,6 +17,7 @@ object SystemPrompts {
       VERSION_4_NUMBER -> VERSION_4_TEXT
       VERSION_5_NUMBER -> VERSION_5_TEXT
       VERSION_6_NUMBER -> VERSION_6_TEXT
+      VERSION_7_NUMBER -> VERSION_7_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
 
@@ -234,3 +235,29 @@ private val VERSION_6_TEXT =
     - Do not return a run session when the place has neither a running route nor a treadmill.
     """
       .trimIndent()
+
+private const val VERSION_7_NUMBER = 7
+
+/** Shared with the test so the prompt and its guard name the same two rules. */
+internal const val RATIONALE_LENGTH_RULE =
+  "rationale: at most 3 short sentences on why this session looks like this, referring to the history."
+internal const val USER_FACING_DATE_RULE =
+  """User-facing text (title, rationale, block and item notes, and any other free text in the """ +
+    """response): refer to past sessions relative to today in words, in the athlete's language, """ +
+    """for example "yesterday", "3 days ago" or "last Monday". Never show a date in ISO or """ +
+    """numeric form. Dates in the history are exact for your reasoning; render them relatively """ +
+    """in the text the athlete reads."""
+
+private const val RELEASED_RATIONALE_RULE =
+  "- rationale: 2-3 short lines on why this session looks like this, referring to the history."
+
+/**
+ * Replaces the rationale rule of the released version 6 text. The history sections still carry
+ * exact dates: the model needs them to count days, only the instruction about text the athlete
+ * reads changes.
+ */
+private val VERSION_7_TEXT =
+  VERSION_6_TEXT.replace(
+    RELEASED_RATIONALE_RULE,
+    "- $RATIONALE_LENGTH_RULE\n- $USER_FACING_DATE_RULE",
+  )
