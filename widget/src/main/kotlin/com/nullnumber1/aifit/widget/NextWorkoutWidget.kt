@@ -53,10 +53,10 @@ private const val CHIP_OVERHEAD_CHARS = 2
 
 private val tallWidgetHeight = 180.dp
 private val narrowWidgetSize = DpSize(110.dp, 110.dp)
-private val mediumWidgetSize = DpSize(180.dp, 110.dp)
+private val mediumWidgetSize = DpSize(150.dp, 110.dp)
 private val wideWidgetSize = DpSize(250.dp, 110.dp)
 private val narrowTallWidgetSize = DpSize(110.dp, tallWidgetHeight)
-private val mediumTallWidgetSize = DpSize(180.dp, tallWidgetHeight)
+private val mediumTallWidgetSize = DpSize(150.dp, tallWidgetHeight)
 private val wideTallWidgetSize = DpSize(250.dp, tallWidgetHeight)
 
 /** Built from code points so no markup glyph is written into production sources. */
@@ -179,36 +179,31 @@ internal fun fitChipLabels(
 /**
  * Wraps a title greedily into at most [maxLines] lines of [charsPerLine] characters, the way a text
  * view breaks words: a word joins the current line only if it fits together with the separator. A
- * word wider than a line gets its own line cut at [charsPerLine]. Wrapping stops at the first word
- * that cannot be placed, so the result stays a contiguous prefix of the title. The kept lines are
- * joined with spaces, so no substitute glyph or line break is introduced.
+ * word wider than a line keeps its own line whole instead of being cut. Wrapping stops at the first
+ * word that cannot be placed, so the result stays a contiguous prefix of the title. The kept lines
+ * are joined with spaces, so no substitute glyph or line break is introduced.
  */
 internal fun wrapTitle(title: String, charsPerLine: Int, maxLines: Int): String {
   if (charsPerLine <= 0 || maxLines <= 0) return ""
   val clean = title.replace(ellipsisGlyph, "").replace(tripleDot, "")
+  val words = clean.split(' ').filter { it.isNotEmpty() }
   val lines = mutableListOf<String>()
-  for (word in clean.split(' ').filter { it.isNotEmpty() }) {
-    var rest = word
-    var placed = true
-    while (rest.length > charsPerLine) {
-      if (lines.size >= maxLines) {
-        placed = false
-        break
+  var index = 0
+  var canPlace = true
+  while (index < words.size && canPlace) {
+    val word = words[index]
+    when {
+      word.length > charsPerLine -> {
+        canPlace = lines.size < maxLines
+        if (canPlace) lines.add(word)
       }
-      lines.add(rest.take(charsPerLine))
-      rest = rest.substring(charsPerLine)
+      lines.isEmpty() -> lines.add(word)
+      lines.last().length + 1 + word.length <= charsPerLine ->
+        lines[lines.lastIndex] = "${lines.last()} $word"
+      lines.size < maxLines -> lines.add(word)
+      else -> canPlace = false
     }
-    if (rest.isNotEmpty()) {
-      val last = lines.lastOrNull()
-      if (last != null && last.length + 1 + rest.length <= charsPerLine) {
-        lines[lines.lastIndex] = "$last $rest"
-      } else if (lines.size < maxLines) {
-        lines.add(rest)
-      } else {
-        placed = false
-      }
-    }
-    if (!placed) break
+    index++
   }
   return lines.joinToString(" ")
 }
