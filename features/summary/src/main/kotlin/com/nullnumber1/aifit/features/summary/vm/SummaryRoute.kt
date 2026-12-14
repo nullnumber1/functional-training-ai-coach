@@ -1,9 +1,5 @@
 package com.nullnumber1.aifit.features.summary.vm
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,10 +13,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,10 +26,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
+import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
+import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
+import com.nullnumber1.aifit.core.ui.permission.openAppSettings
+import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.DebriefCallbacks
 import com.nullnumber1.aifit.features.summary.R
@@ -59,26 +59,22 @@ fun SummaryRoute(
   val recognitionText = stringResource(R.string.summary_recognition_failed)
   val downloadFailedText = stringResource(R.string.summary_model_download_failed)
   val retryText = stringResource(R.string.summary_retry)
+  val openSettingsText = stringResource(CoreUiR.string.dictation_open_settings)
   val messageTexts =
     mapOf(
       SummaryMessage.Microphone to microphoneText,
+      SummaryMessage.MicrophonePermanentlyDenied to microphoneText,
       SummaryMessage.NoSpeech to noSpeechText,
       SummaryMessage.RecognitionFailed to recognitionText,
       SummaryMessage.ModelDownloadFailed to downloadFailedText,
     )
-  val permissionLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) viewModel.onDictate() else viewModel.onDictationPermissionDenied()
-    }
-  val requestDictation = {
-    if (
-      context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
-    ) {
-      viewModel.onDictate()
-    } else {
-      permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
+  val requestDictation = rememberDictationPermissionRequest { result ->
+    dispatchDictationPermission(
+      result,
+      onGranted = viewModel::onDictate,
+      onDenied = { viewModel.onDictationPermissionDenied() },
+      onDeniedPermanently = { viewModel.onDictationPermissionDenied(permanent = true) },
+    )
   }
   val debriefCallbacks =
     DebriefCallbacks(
@@ -101,17 +97,16 @@ fun SummaryRoute(
       }
     }
   }
-  LaunchedEffect(viewModel) {
-    viewModel.messageEvents.collect { message ->
-      val retryable = message == SummaryMessage.ModelDownloadFailed
-      val result =
-        snackbarHostState.showSnackbar(
-          message = messageTexts.getValue(message),
-          actionLabel = if (retryable) retryText else null,
-          duration = if (retryable) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-      if (result == SnackbarResult.ActionPerformed) viewModel.downloadModel()
-    }
+  DictationMessagesEffect(viewModel.messageEvents, snackbarHostState) { message ->
+    dictationSnackbar(
+      message = messageTexts.getValue(message),
+      isPermanent = message == SummaryMessage.MicrophonePermanentlyDenied,
+      isDownloadFailed = message == SummaryMessage.ModelDownloadFailed,
+      retryText = retryText,
+      openSettingsText = openSettingsText,
+      onRetry = viewModel::downloadModel,
+      onOpenSettings = context::openAppSettings,
+    )
   }
 
   when (state) {

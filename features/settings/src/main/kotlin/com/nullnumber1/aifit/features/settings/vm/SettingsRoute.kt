@@ -53,6 +53,8 @@ import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
+import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
@@ -139,7 +141,12 @@ fun SettingsRoute(
       ),
     )
   }
-  val dictate = rememberDictateAction(viewModel::onDictate, viewModel::onDictationPermissionDenied)
+  val dictate =
+    rememberDictateAction(
+      viewModel::onDictate,
+      { viewModel.onDictationPermissionDenied() },
+      { viewModel.onDictationPermissionDenied(permanent = true) },
+    )
   val export =
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->
       if (uri != null) viewModel.export(uri.toString())
@@ -372,24 +379,19 @@ private fun PlacesOverlays(
   }
 }
 
-/** Requests RECORD_AUDIO once, then delegates the tap to the ViewModel. */
+/** Requests RECORD_AUDIO only when missing, then delegates the classified tap to the ViewModel. */
 @Composable
-private fun rememberDictateAction(onDictate: () -> Unit, onDenied: () -> Unit): () -> Unit {
-  val context = LocalContext.current
-  val permissionLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) onDictate() else onDenied()
-    }
-  return {
-    if (
-      context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
-    ) {
-      onDictate()
-    } else {
-      permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
-  }
+private fun rememberDictateAction(
+  onDictate: () -> Unit,
+  onDenied: () -> Unit,
+  onDeniedPermanently: () -> Unit,
+): () -> Unit = rememberDictationPermissionRequest { result ->
+  dispatchDictationPermission(
+    result,
+    onGranted = onDictate,
+    onDenied = onDenied,
+    onDeniedPermanently = onDeniedPermanently,
+  )
 }
 
 private const val JSON_MIME = "application/json"

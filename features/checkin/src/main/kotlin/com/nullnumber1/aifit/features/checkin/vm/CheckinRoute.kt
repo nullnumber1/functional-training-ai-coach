@@ -1,10 +1,6 @@
 package com.nullnumber1.aifit.features.checkin.vm
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -16,10 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,9 +23,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
+import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
+import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
+import com.nullnumber1.aifit.core.ui.permission.openAppSettings
+import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
 import com.nullnumber1.aifit.features.checkin.CheckinScreen
@@ -56,17 +56,23 @@ fun CheckinRoute(
   val recognitionText = stringResource(R.string.checkin_recognition_failed)
   val downloadFailedText = stringResource(R.string.checkin_model_download_failed)
   val retryText = stringResource(R.string.checkin_retry)
+  val openSettingsText = stringResource(CoreUiR.string.dictation_open_settings)
   val messageTexts =
     mapOf(
       CheckinMessage.Microphone to microphoneText,
+      CheckinMessage.MicrophonePermanentlyDenied to microphoneText,
       CheckinMessage.NoSpeech to noSpeechText,
       CheckinMessage.RecognitionFailed to recognitionText,
       CheckinMessage.ModelDownloadFailed to downloadFailedText,
     )
-  val permissionLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) viewModel.onDictate() else viewModel.onDictationPermissionDenied()
-    }
+  val requestDictation = rememberDictationPermissionRequest { result ->
+    dispatchDictationPermission(
+      result,
+      onGranted = viewModel::onDictate,
+      onDenied = { viewModel.onDictationPermissionDenied() },
+      onDeniedPermanently = { viewModel.onDictationPermissionDenied(permanent = true) },
+    )
+  }
 
   BackHandler { handleBack(state, viewModel, onBack) }
   LaunchedEffect(viewModel) {
@@ -76,17 +82,16 @@ fun CheckinRoute(
       }
     }
   }
-  LaunchedEffect(viewModel) {
-    viewModel.messageEvents.collect { message ->
-      val action = messageAction(message, retryText)
-      val result =
-        snackbarHostState.showSnackbar(
-          message = messageTexts.getValue(message),
-          actionLabel = action,
-          duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long,
-        )
-      if (result == SnackbarResult.ActionPerformed) viewModel.downloadModel()
-    }
+  DictationMessagesEffect(viewModel.messageEvents, snackbarHostState) { message ->
+    dictationSnackbar(
+      message = messageTexts.getValue(message),
+      isPermanent = message == CheckinMessage.MicrophonePermanentlyDenied,
+      isDownloadFailed = message == CheckinMessage.ModelDownloadFailed,
+      retryText = retryText,
+      openSettingsText = openSettingsText,
+      onRetry = viewModel::downloadModel,
+      onOpenSettings = context::openAppSettings,
+    )
   }
 
   // The host is a sibling below the screen: a snackbar takes its own height and lifts the
@@ -141,16 +146,7 @@ fun CheckinRoute(
           onPlace = { viewModel.onEvent(CheckinReducer.Event.PlaceSelected(it)) },
           onToggleCarried = { viewModel.onEvent(CheckinReducer.Event.CarriedToggled(it)) },
           onTogglePartner = { viewModel.onEvent(CheckinReducer.Event.PartnerToggled) },
-          onDictate = {
-            if (
-              context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-              viewModel.onDictate()
-            } else {
-              permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
-          },
+          onDictate = requestDictation,
           dictationButton = state.dictationButton,
           modelDownloadMb = state.modelDownloadMb,
           modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
@@ -191,10 +187,6 @@ private fun handleBack(
     else -> onBack()
   }
 }
-
-/** Only a failed model download offers a retry in its snackbar. */
-private fun messageAction(message: CheckinMessage, retryText: String): String? =
-  if (message == CheckinMessage.ModelDownloadFailed) retryText else null
 
 /** While a snackbar is visible the content consumes the bottom insets its sibling host pads. */
 @Composable
