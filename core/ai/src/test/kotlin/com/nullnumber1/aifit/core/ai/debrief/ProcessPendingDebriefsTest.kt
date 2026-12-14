@@ -28,7 +28,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -94,6 +96,7 @@ private class AnsweringClient(vararg answers: AiResult<ChatCompletion>) : ChatCl
 
 private class PendingWorkouts(var rows: List<WorkoutRecord>) : WorkoutRepository {
   val saved = mutableListOf<Pair<String, DebriefFacts>>()
+  var pendingFailures = 0
 
   override fun observeAll(): Flow<List<WorkoutRecord>> = flowOf(rows)
 
@@ -109,7 +112,13 @@ private class PendingWorkouts(var rows: List<WorkoutRecord>) : WorkoutRepository
 
   override suspend fun all(): List<WorkoutRecord> = rows
 
-  override suspend fun pendingDebrief(): List<WorkoutRecord> = rows
+  override suspend fun pendingDebrief(): List<WorkoutRecord> {
+    if (pendingFailures > 0) {
+      pendingFailures--
+      throw java.io.IOException("synthetic store failure")
+    }
+    return rows
+  }
 
   override suspend fun savePendingDebriefFacts(id: String, facts: DebriefFacts) {
     // The repository stamps the source and clears the flag; mirror that on this fake.
@@ -153,7 +162,15 @@ private class PendingWorkouts(var rows: List<WorkoutRecord>) : WorkoutRepository
   override suspend fun insertIfAbsent(record: WorkoutRecord): Boolean = unused()
 }
 
-private class TestEnv(client: ChatClient, key: String? = "synthetic-key", online: Boolean = true) {
+private class TestEnv(
+  client: ChatClient,
+  key: String? = "synthetic-key",
+  online: Boolean = true,
+  val network: NetworkStatus =
+    object : NetworkStatus {
+      override val online: Flow<Boolean> = flowOf(online)
+    },
+) {
   val workouts = PendingWorkouts(listOf(pendingRecord()))
   val settings = FakeSettings(AiSettings("https://example.test/v1/", "model", 20_000, true), key)
   val catalog =
@@ -168,9 +185,7 @@ private class TestEnv(client: ChatClient, key: String? = "synthetic-key", online
       settings,
       catalog,
       ChatClientProvider { client },
-      object : NetworkStatus {
-        override val online: Flow<Boolean> = flowOf(online)
-      },
+      network,
     )
 }
 
@@ -238,5 +253,46 @@ class ProcessPendingDebriefsTest {
     assertTrue(env.processor.processOne("w1"))
     assertTrue(!env.processor.processOne("w1"))
     assertEquals(1, client.messages.size)
+  }
+
+  @Test
+  fun `a store failure keeps the workout pending and the next attempt extracts it`() = runTest {
+    val client = AnsweringClient(success())
+    val env = TestEnv(client)
+    env.workouts.pendingFailures = 1
+
+    assertEquals(0, env.processor())
+    assertTrue(client.messages.isEmpty())
+    assertTrue(env.workouts.rows.single().debriefPending)
+
+    assertEquals(1, env.processor())
+    assertEquals(1, env.workouts.saved.size)
+  }
+
+  @Test
+  fun `connectivity retries keep working after a failed attempt`() = runTest {
+    val online = MutableSharedFlow<Boolean>(replay = 1)
+    val client = AnsweringClient(success())
+    val env =
+      TestEnv(
+        client,
+        network =
+          object : NetworkStatus {
+            override val online: Flow<Boolean> = online
+          },
+      )
+    env.workouts.pendingFailures = 1
+
+    observePendingDebriefs(env.network, env.processor, backgroundScope)
+    runCurrent()
+    online.emit(true)
+    runCurrent()
+    assertTrue(client.messages.isEmpty())
+    assertTrue(env.workouts.rows.single().debriefPending)
+
+    online.emit(false)
+    online.emit(true)
+    runCurrent()
+    assertEquals(1, env.workouts.saved.size)
   }
 }

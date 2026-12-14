@@ -32,20 +32,37 @@ class ProcessPendingDebriefs(
 
   /** Processes every pending workout once; returns how many now have facts. */
   suspend operator fun invoke(): Int = mutex.withLock {
-    val setup = ready() ?: return@withLock 0
-    var written = 0
-    workouts.pendingDebrief().forEach { record ->
-      if (process(record, setup)) written++
-    }
-    written
+    safe {
+      val setup = ready() ?: return@safe 0
+      var written = 0
+      workouts.pendingDebrief().forEach { record ->
+        if (safe { process(record, setup) } == true) written++
+      }
+      written
+    } ?: 0
   }
 
   /** One workout from History detail; returns false when it stays pending. */
   override suspend fun processOne(id: String): Boolean = mutex.withLock {
-    val setup = ready() ?: return@withLock false
-    val record = workouts.pendingDebrief().firstOrNull { it.id == id } ?: return@withLock false
-    process(record, setup)
+    safe {
+      val setup = ready() ?: return@safe false
+      val record = workouts.pendingDebrief().firstOrNull { it.id == id } ?: return@safe false
+      process(record, setup)
+    } ?: false
   }
+
+  /**
+   * A failing setup, read or extraction must leave the workout pending without ending the app's
+   * connectivity collector; only cancellation propagates.
+   */
+  private suspend fun <T> safe(block: suspend () -> T): T? =
+    try {
+      block()
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      null
+    }
 
   private suspend fun ready(): Ready? =
     if (!network.online.first()) {
@@ -77,14 +94,8 @@ class ProcessPendingDebriefs(
     val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
     val outcome = DebriefRequest(client, setup.ai.baseUrl, setup.ai.model)(input, noFollowUp = true)
     if (outcome !is DebriefOutcome.Success) return false
-    return try {
-      workouts.savePendingDebriefFacts(record.id, outcome.result.toFacts())
-      true
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      false
-    }
+    workouts.savePendingDebriefFacts(record.id, outcome.result.toFacts())
+    return true
   }
 
   private data class Ready(val ai: AiSettings, val key: String)

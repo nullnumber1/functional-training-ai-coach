@@ -53,6 +53,14 @@ class HistoryDetailScreenScreenshotTest {
     capture(pendingDetail(), ThemeMode.Light, "history_detail_pending_light")
 
   @Test
+  fun pendingDebriefDark() = capture(pendingDetail(), ThemeMode.Dark, "history_detail_pending_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun pendingDebriefRussianDark() =
+    capture(pendingDetail(russian = true), ThemeMode.Dark, "history_detail_pending_ru_dark")
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
   fun pendingDebriefDoubleFontLight() =
     capture(pendingDetail(), ThemeMode.Light, "history_detail_pending_double_font_light")
