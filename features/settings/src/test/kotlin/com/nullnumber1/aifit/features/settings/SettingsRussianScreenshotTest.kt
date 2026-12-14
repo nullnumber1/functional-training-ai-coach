@@ -20,9 +20,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
 import com.nullnumber1.aifit.features.settings.sheet.SeedSheetContent
 import com.nullnumber1.aifit.features.settings.sheet.TokenBudgetSheetContent
@@ -40,6 +43,7 @@ class SettingsRussianScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
   private val fontScale = mutableStateOf(1f)
+  private val themeSettings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
 
   @Test
   fun `settings screen`() =
@@ -126,7 +130,7 @@ class SettingsRussianScreenshotTest {
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
-        AppTheme { Surface { content() } }
+        AppTheme(themeSettings.value) { Surface { content() } }
       }
     }
     listOf(1f, 2f).forEach { scale ->
@@ -135,6 +139,7 @@ class SettingsRussianScreenshotTest {
       compose.assertScreenLayout()
       compose.assertContrastGuard()
       compose.onRoot().captureRoboImage("src/test/screenshots/${name}_font_${scale.toInt()}.png")
+      compose.assertContrastGuardAcrossThemes(themeSettings)
       if (scale == 2f) {
         compose.assertNoMidWordLineBreaks()
         texts.forEach(::assertInsideScreen)

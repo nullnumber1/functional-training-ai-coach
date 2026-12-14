@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
@@ -27,6 +28,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertIslandRowAnchors
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -43,6 +45,7 @@ import org.robolectric.annotation.Config
 class IslandScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test fun singleRowLight() = capture(ThemeMode.Light, fourRows = false, "island_single_light")
 
@@ -67,7 +70,7 @@ class IslandScreenshotTest {
   fun `switch row toggles from both headline and supporting text`() {
     val changes = mutableListOf<Boolean>()
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         SwitchRow(
           headline = "Reminder",
           supporting = "10 minutes before",
@@ -88,7 +91,7 @@ class IslandScreenshotTest {
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
-        AppTheme {
+        AppTheme(themeSettings.value) {
           Surface {
             ChoiceRow(
               headline = "Format",
@@ -104,30 +107,36 @@ class IslandScreenshotTest {
     options.forEach { compose.onNodeWithText(it).assertIsDisplayed().assertHasClickAction() }
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/choice_row_large_font_light.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
     options.drop(1).forEach { compose.onNodeWithText(it).performClick() }
     assertEquals(options.drop(1), selected)
   }
 
   private fun capture(mode: ThemeMode, fourRows: Boolean, name: String) {
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { IslandContent(fourRows) } }
+      AppTheme(themeSettings.value) { Surface { IslandContent(fourRows) } }
     }
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureContentRow(mode: ThemeMode, name: String) {
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { ContentRowsIsland() } }
+      AppTheme(themeSettings.value) { Surface { ContentRowsIsland() } }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureAnchoredChoice(mode: ThemeMode, name: String) {
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(themeSettings.value) {
         Surface {
           IslandGroup(title = "Session") {
             row("frequency") {
@@ -148,6 +157,7 @@ class IslandScreenshotTest {
     compose.assertContrastGuard()
     compose.assertIslandRowAnchors()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 }
 

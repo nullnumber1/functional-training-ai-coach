@@ -1,11 +1,13 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -19,6 +21,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class SpeechModelDownloadDialogScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test fun light() = capture(ThemeMode.Light, "speech_model_download_dialog_light")
 
@@ -33,6 +36,7 @@ class SpeechModelDownloadDialogScreenshotTest {
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/speech_model_download_dialog_ru_font_1.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
@@ -44,6 +48,7 @@ class SpeechModelDownloadDialogScreenshotTest {
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/speech_model_download_dialog_ru_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun capture(mode: ThemeMode, name: String) {
@@ -51,11 +56,13 @@ class SpeechModelDownloadDialogScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun render(mode: ThemeMode) {
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(themeSettings.value) {
         Surface { SpeechModelDownloadDialog(ARCHIVE_BYTES, {}, {}) }
       }
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
@@ -19,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -35,6 +37,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class MapEditorScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test
   fun contentLight() =
@@ -56,6 +59,7 @@ class MapEditorScreenshotTest {
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/map_editor_content_en_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
@@ -68,6 +72,7 @@ class MapEditorScreenshotTest {
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/map_editor_content_ru_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test fun loading() = capture(MapLoadState.Loading, ThemeMode.Light, 1f, "map_editor_loading")
@@ -118,14 +123,16 @@ class MapEditorScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun show(state: MapLoadState, mode: ThemeMode, scale: Float) {
     val surface = if (mode == ThemeMode.Dark) Color(0xFF15171B) else Color(0xFFECEFF1)
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
-        AppTheme(ThemeSettings(mode = mode)) {
+        AppTheme(themeSettings.value) {
           Surface(Modifier.fillMaxSize()) {
             MapEditor(
               camera = MapCamera(GeoPoint(52.52, 13.41), MapDefaults.STREET_ZOOM),
@@ -148,11 +155,12 @@ class MapEditorScreenshotTest {
 @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class MapEditorRussianScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test
   fun contentRu() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           MapEditor(
             camera = MapCamera(GeoPoint(52.52, 13.41), MapDefaults.STREET_ZOOM),
@@ -170,5 +178,6 @@ class MapEditorRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/map_editor_content_ru.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 }
