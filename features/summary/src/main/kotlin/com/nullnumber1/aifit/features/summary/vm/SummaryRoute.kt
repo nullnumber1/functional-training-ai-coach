@@ -37,6 +37,7 @@ import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.summary.DebriefCallbacks
 import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import com.nullnumber1.aifit.features.summary.SummaryScreen
@@ -69,6 +70,28 @@ fun SummaryRoute(
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
       if (granted) viewModel.onDictate() else viewModel.onDictationPermissionDenied()
     }
+  val requestDictation = {
+    if (
+      context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+    ) {
+      viewModel.onDictate()
+    } else {
+      permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+  }
+  val debriefCallbacks =
+    DebriefCallbacks(
+      onContinue = { viewModel.onEvent(Event.Continue) },
+      onAnswer = { viewModel.onEvent(Event.DebriefAnswerChanged(it)) },
+      onSend = { viewModel.onEvent(Event.SendAnswer) },
+      onEnough = { viewModel.onEvent(Event.Enough) },
+      onKgChanged = { key, kg -> viewModel.onEvent(Event.ReviewKgChanged(key, kg)) },
+      onRetry = { viewModel.onEvent(Event.Retry) },
+      onSaveWithoutDetails = { viewModel.onEvent(Event.SaveWithoutDetails) },
+      onSave = { viewModel.onEvent(Event.Save) },
+      onDictate = requestDictation,
+    )
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
@@ -125,19 +148,12 @@ fun SummaryRoute(
             viewModel.onEvent(Event.BlockRatingChanged(index, rating))
           },
           onHowItWent = { viewModel.onEvent(Event.HowItWentChanged(it)) },
-          onDictate = {
-            if (
-              context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-              viewModel.onDictate()
-            } else {
-              permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
-          },
+          onDictate = requestDictation,
           onSave = { viewModel.onEvent(Event.Save) },
           dictationButton = ready.dictationButton,
           modelDownloadMb = ready.modelDownloadMb,
+          debrief = ready.summary.debrief,
+          debriefCallbacks = debriefCallbacks,
           modifier =
             Modifier.weight(1f)
               .fillMaxWidth()

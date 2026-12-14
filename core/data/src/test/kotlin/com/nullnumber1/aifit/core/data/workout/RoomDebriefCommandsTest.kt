@@ -148,6 +148,26 @@ class RoomDebriefCommandsTest {
   }
 
   @Test
+  fun `saving fewer sets removes rows the earlier save left behind`() = runTest {
+    val id = inProgress("shrinking")
+    val three =
+      listOf(
+        SetLog(0, 0, 0, 40.0, 5, null, true),
+        SetLog(0, 0, 1, 42.5, 5, null, true),
+        SetLog(0, 1, 0, 30.0, 8, null, true),
+      )
+    repo.saveDebriefFacts(id, DebriefFacts(setLogs = three))
+    assertEquals(3, checkNotNull(repo.get(id)).setLogs.size)
+
+    val two = listOf(three[0], three[2])
+    repo.saveDebriefFacts(id, DebriefFacts(setLogs = two))
+
+    val logs = checkNotNull(repo.get(id)).setLogs
+    assertEquals(2, logs.size)
+    assertEquals(setOf(0 to 0, 1 to 0), logs.map { it.itemIndex to it.setIndex }.toSet())
+  }
+
+  @Test
   fun `a rejected fact writes nothing at all`() = runTest {
     val id = inProgress()
     repo.logSet(id, SetLog(0, 0, 0, 40.0, 5, null, true))

@@ -16,6 +16,8 @@ data class SummaryUiState(
   val blocks: List<BlockSummary> = emptyList(),
   val effort: Int? = null,
   val howItWent: String = "",
+  /** Null until the debrief starts; the phase drives the actions below the note (F19). */
+  val debrief: DebriefUiState? = null,
 ) {
   /** Feedback can be saved as soon as the overall effort is selected. */
   val canSave: Boolean

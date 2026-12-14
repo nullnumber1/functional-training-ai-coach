@@ -11,8 +11,18 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -88,6 +98,157 @@ class SummaryScreenScreenshotTest {
       "summary_model_download_progress",
       modelDownloadMb = 45 to 167,
     )
+
+  @Test fun debriefQuestion() = captureDebrief(question(), "summary_debrief_question")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefQuestionRu() = captureDebrief(question(), "summary_debrief_question_ru", ru = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefQuestionLargeFont() = captureDebrief(question(), "summary_debrief_question_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefQuestionRuLargeFont() =
+    captureDebrief(question(), "summary_debrief_question_ru_font_2", ru = true)
+
+  @Test fun debriefReview() = captureDebrief(review(), "summary_debrief_review")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewRu() = captureDebrief(review(), "summary_debrief_review_ru", ru = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefReviewLargeFont() = captureDebrief(review(), "summary_debrief_review_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefReviewRuLargeFont() =
+    captureDebrief(review(), "summary_debrief_review_ru_font_2", ru = true)
+
+  @Test fun debriefError() = captureDebrief(error(), "summary_debrief_error")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefErrorRu() = captureDebrief(error(), "summary_debrief_error_ru", ru = true)
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefErrorLargeFont() = captureDebrief(error(), "summary_debrief_error_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefErrorRuLargeFont() =
+    captureDebrief(error(), "summary_debrief_error_ru_font_2", ru = true)
+
+  @Test
+  fun debriefQuestionDark() =
+    captureDebrief(question(), "summary_debrief_question_dark", mode = ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefQuestionRuDark() =
+    captureDebrief(question(), "summary_debrief_question_ru_dark", ru = true, mode = ThemeMode.Dark)
+
+  @Test
+  fun debriefReviewDark() =
+    captureDebrief(review(), "summary_debrief_review_dark", mode = ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewRuDark() =
+    captureDebrief(review(), "summary_debrief_review_ru_dark", ru = true, mode = ThemeMode.Dark)
+
+  @Test
+  fun debriefErrorDark() =
+    captureDebrief(error(), "summary_debrief_error_dark", mode = ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefErrorRuDark() =
+    captureDebrief(error(), "summary_debrief_error_ru_dark", ru = true, mode = ThemeMode.Dark)
+
+  private fun question() =
+    DebriefUiState.Question(
+      "How many reps did you do on the squats?",
+      listOf(DebriefTurn("How was the metcon?", "Five rounds.")),
+      "",
+      0,
+    )
+
+  private fun review() =
+    DebriefUiState.Review(
+      buildReviewRows(
+        WorkoutPlan(
+          "Voice session",
+          "Synthetic rationale.",
+          40,
+          listOf(
+            Block(
+              BlockKind.Strength,
+              BlockFormat.Sets,
+              TimerSpec(null, null, null, null, null, null),
+              listOf(
+                Item(
+                  "Barbell_Squat",
+                  null,
+                  2,
+                  8,
+                  null,
+                  null,
+                  null,
+                  Load(60.0, null, null),
+                  null,
+                  null,
+                ),
+              ),
+              null,
+            ),
+          ),
+        ),
+        DebriefFacts(setLogs = listOf(SetLog(0, 0, 0, 62.5, 6, null, true))),
+        mapOf("Barbell_Squat" to "Back squat"),
+      ),
+    )
+
+  private fun error() = DebriefUiState.Failed(AiFailureKind.Offline)
+
+  private fun captureDebrief(
+    phase: DebriefUiState,
+    name: String,
+    ru: Boolean = false,
+    mode: ThemeMode = ThemeMode.Light,
+  ) {
+    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        Surface {
+          SummaryScreen(
+            state =
+              SummaryUiState(
+                workoutTitle =
+                  if (ru) label(R.string.summary_preview_workout) else "Morning strength",
+                effort = 8,
+                howItWent = if (ru) label(R.string.summary_preview_note) else "Felt strong.",
+              ),
+            onEffort = {},
+            onBlockRating = { _, _ -> },
+            onHowItWent = {},
+            onDictate = {},
+            onSave = {},
+            debrief = phase,
+            debriefCallbacks = callbacks,
+          )
+        }
+      }
+    }
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
 
   private fun label(id: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id)
