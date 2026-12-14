@@ -43,6 +43,8 @@ sealed interface PreviewUiState {
 /** One-shot dictation messages the Route shows as a snackbar (F11). */
 enum class PreviewMessage {
   Microphone,
+  /** The system will not ask for the microphone again; the message offers app settings. */
+  MicrophonePermanentlyDenied,
   NoSpeech,
   RecognitionFailed,
   ModelDownloadFailed,

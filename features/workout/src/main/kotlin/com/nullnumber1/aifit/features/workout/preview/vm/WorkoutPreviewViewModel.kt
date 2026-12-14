@@ -258,6 +258,8 @@ class WorkoutPreviewViewModel(
     when (event) {
       PreviewSheetEvent.Dictation.Toggle -> onDictate()
       PreviewSheetEvent.Dictation.PermissionDenied -> messages.trySend(PreviewMessage.Microphone)
+      PreviewSheetEvent.Dictation.PermissionDeniedPermanently ->
+        messages.trySend(PreviewMessage.MicrophonePermanentlyDenied)
       PreviewSheetEvent.Dictation.Download -> downloadModel()
       PreviewSheetEvent.Dictation.DismissDownload -> dismissModelDownload()
     }

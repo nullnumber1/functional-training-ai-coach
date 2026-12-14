@@ -1,9 +1,5 @@
 package com.nullnumber1.aifit.features.workout.preview.vm
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -14,10 +10,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,8 +22,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.label.doseText
+import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
+import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
+import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
+import com.nullnumber1.aifit.core.ui.permission.openAppSettings
+import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
@@ -62,22 +62,28 @@ fun WorkoutPreviewRoute(
   val downloadFailedText = stringResource(R.string.preview_model_download_failed)
   val editRejectedText = stringResource(R.string.preview_edit_rejected)
   val retryText = stringResource(R.string.preview_retry)
+  val openSettingsText = stringResource(CoreUiR.string.dictation_open_settings)
   val messageTexts =
     mapOf(
       PreviewMessage.Microphone to microphoneText,
+      PreviewMessage.MicrophonePermanentlyDenied to microphoneText,
       PreviewMessage.NoSpeech to noSpeechText,
       PreviewMessage.RecognitionFailed to recognitionText,
       PreviewMessage.ModelDownloadFailed to downloadFailedText,
       PreviewMessage.EditRejected to editRejectedText,
     )
-  val permissionLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) {
-        viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Toggle)
-      } else {
+  val requestDictation = rememberDictationPermissionRequest { result ->
+    dispatchDictationPermission(
+      result,
+      onGranted = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Toggle) },
+      onDenied = {
         viewModel.onSheetEvent(PreviewSheetEvent.Dictation.PermissionDenied)
-      }
-    }
+      },
+      onDeniedPermanently = {
+        viewModel.onSheetEvent(PreviewSheetEvent.Dictation.PermissionDeniedPermanently)
+      },
+    )
+  }
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
@@ -86,19 +92,16 @@ fun WorkoutPreviewRoute(
       }
     }
   }
-  LaunchedEffect(viewModel) {
-    viewModel.messageEvents.collect { message ->
-      val retryable = message == PreviewMessage.ModelDownloadFailed
-      val result =
-        snackbarHostState.showSnackbar(
-          message = messageTexts.getValue(message),
-          actionLabel = if (retryable) retryText else null,
-          duration = if (retryable) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-      if (result == SnackbarResult.ActionPerformed) {
-        viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Download)
-      }
-    }
+  DictationMessagesEffect(viewModel.messageEvents, snackbarHostState) { message ->
+    dictationSnackbar(
+      message = messageTexts.getValue(message),
+      isPermanent = message == PreviewMessage.MicrophonePermanentlyDenied,
+      isDownloadFailed = message == PreviewMessage.ModelDownloadFailed,
+      retryText = retryText,
+      openSettingsText = openSettingsText,
+      onRetry = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Download) },
+      onOpenSettings = context::openAppSettings,
+    )
   }
 
   // The host is a sibling below the screen: a snackbar takes its own height and lifts the
@@ -119,16 +122,7 @@ fun WorkoutPreviewRoute(
       onDismissConfirmError = viewModel::dismissConfirmError,
       onCancelRework = { viewModel.onSheetEvent(PreviewSheetEvent.CancelRework) },
       workoutId = workoutId,
-      onDictate = {
-        if (
-          context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-          viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Toggle)
-        } else {
-          permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-      },
+      onDictate = requestDictation,
       modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
     )
     PreviewSnackbarHost(snackbarHostState)

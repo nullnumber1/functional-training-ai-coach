@@ -95,6 +95,8 @@ data class SettingsDraft(
 /** One-shot dictation messages the Route shows as a snackbar (F11). */
 enum class SettingsDictationMessage {
   Microphone,
+  /** The system will not ask for the microphone again; the message offers app settings. */
+  MicrophonePermanentlyDenied,
   NoSpeech,
   RecognitionFailed,
   ModelDownloadFailed,
@@ -451,9 +453,12 @@ class SettingsViewModel(
     }
   }
 
-  fun onDictationPermissionDenied() {
+  fun onDictationPermissionDenied(permanent: Boolean = false) {
     if (local.value.sheet != SettingsSheet.Seed) return
-    dictationMessages.trySend(SettingsDictationMessage.Microphone)
+    dictationMessages.trySend(
+      if (permanent) SettingsDictationMessage.MicrophonePermanentlyDenied
+      else SettingsDictationMessage.Microphone,
+    )
   }
 
   /** Confirms a download from the missing-model dialog or the Seed sheet retry. */

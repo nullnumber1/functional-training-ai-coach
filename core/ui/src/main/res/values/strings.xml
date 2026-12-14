@@ -22,6 +22,7 @@
   <string name="dictation_button_start">Dictate</string>
   <string name="dictation_button_stop">Stop dictation</string>
   <string name="dictation_button_busy">Dictation in progress</string>
+  <string name="dictation_open_settings">Open settings</string>
   <string name="value_with_unit">%1$s %2$s</string>
   <!-- Animation labels and preview fixtures are tools, not user-facing text. -->
   <string name="loading_dots_transition_label" translatable="false">loading-dots</string>

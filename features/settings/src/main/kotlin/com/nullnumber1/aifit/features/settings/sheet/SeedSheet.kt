@@ -11,26 +11,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
+import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
+import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.vm.SettingsDictationMessage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 
 /** Seed edit: a secondary choice, so it opens as a bottom sheet. */
@@ -84,30 +87,33 @@ internal fun SeedSheetContent(
   // The sheet occupies its own dialog window, so dictation messages must be hosted here: a
   // snackbar in the Route window sits under the scrim and its Retry action is not reachable.
   val snackbarHostState = remember { SnackbarHostState() }
+  val context = LocalContext.current
   val microphoneText = stringResource(R.string.settings_sheet_dictation_no_microphone)
   val noSpeechText = stringResource(R.string.settings_sheet_dictation_no_speech)
   val recognitionText = stringResource(R.string.settings_sheet_dictation_recognition_failed)
   val downloadFailedText = stringResource(R.string.settings_sheet_dictation_download_failed)
   val retryText = stringResource(R.string.settings_sheet_dictation_retry)
+  val openSettingsText = stringResource(CoreUiR.string.dictation_open_settings)
   val messageTexts =
     mapOf(
       SettingsDictationMessage.Microphone to microphoneText,
+      SettingsDictationMessage.MicrophonePermanentlyDenied to microphoneText,
       SettingsDictationMessage.NoSpeech to noSpeechText,
       SettingsDictationMessage.RecognitionFailed to recognitionText,
       SettingsDictationMessage.ModelDownloadFailed to downloadFailedText,
     )
-  LaunchedEffect(messages) {
-    messages.collect { message ->
-      if (message == null) return@collect
-      val retryable = canRetryDownload && message == SettingsDictationMessage.ModelDownloadFailed
-      val result =
-        snackbarHostState.showSnackbar(
-          message = messageTexts.getValue(message),
-          actionLabel = if (retryable) retryText else null,
-          duration = if (retryable) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-      if (result == SnackbarResult.ActionPerformed) onDictationRetry()
-    }
+  val presentMessages = remember(messages) { messages.filterNotNull() }
+  DictationMessagesEffect(presentMessages, snackbarHostState) { message ->
+    dictationSnackbar(
+      message = messageTexts.getValue(message),
+      isPermanent = message == SettingsDictationMessage.MicrophonePermanentlyDenied,
+      isDownloadFailed = message == SettingsDictationMessage.ModelDownloadFailed,
+      openSettingsText = openSettingsText,
+      retryText = retryText,
+      canRetry = canRetryDownload,
+      onRetry = onDictationRetry,
+      onOpenSettings = context::openAppSettings,
+    )
   }
   // The host is a sibling below the body: a snackbar takes its own height and lifts the Save
   // button instead of covering it. Empty hosts measure to zero.

@@ -42,6 +42,8 @@ sealed interface PreviewSheetEvent {
 
     data object PermissionDenied : Dictation
 
+    data object PermissionDeniedPermanently : Dictation
+
     data object Download : Dictation
 
     data object DismissDownload : Dictation

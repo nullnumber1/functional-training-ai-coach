@@ -69,6 +69,8 @@ internal class RunDictationController(
     when (event) {
       RunAdjustEvent.Dictation.Toggle -> onDictate()
       RunAdjustEvent.Dictation.PermissionDenied -> messages.trySend(PreviewMessage.Microphone)
+      RunAdjustEvent.Dictation.PermissionDeniedPermanently ->
+        messages.trySend(PreviewMessage.MicrophonePermanentlyDenied)
       RunAdjustEvent.Dictation.Download -> downloadModel()
       RunAdjustEvent.Dictation.DismissDownload ->
         mutableState.update { it.copy(modelDownloadDialog = false) }

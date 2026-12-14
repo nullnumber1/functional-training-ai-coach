@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,8 +31,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.label.doseText
+import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
+import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
+import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
+import com.nullnumber1.aifit.core.ui.permission.openAppSettings
+import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
@@ -47,7 +51,6 @@ import com.nullnumber1.aifit.features.workout.run.ui.RunPlanList
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import com.nullnumber1.aifit.features.workout.run.ui.WorkoutRunScreen
 import com.nullnumber1.aifit.features.workout.technique.TechniqueSheet
-import kotlinx.coroutines.flow.Flow
 
 /**
  * Connected run screen: the screen and its sheets stay stateless, every event goes to the VM.
@@ -71,6 +74,17 @@ fun WorkoutRunRoute(
   // One collector and one host state for the whole Route: the host below belongs to the run
   // screen only with no sheet open; each modal sheet hosts the same state above the scrim (F11).
   val snackbarHostState = remember { SnackbarHostState() }
+  val messageTexts =
+    mapOf(
+      PreviewMessage.Microphone to stringResource(R.string.preview_no_microphone),
+      PreviewMessage.MicrophonePermanentlyDenied to stringResource(R.string.preview_no_microphone),
+      PreviewMessage.NoSpeech to stringResource(R.string.preview_no_speech),
+      PreviewMessage.RecognitionFailed to stringResource(R.string.preview_recognition_failed),
+      PreviewMessage.ModelDownloadFailed to stringResource(R.string.preview_model_download_failed),
+      PreviewMessage.EditRejected to stringResource(R.string.preview_edit_rejected),
+    )
+  val retryText = stringResource(R.string.preview_retry)
+  val openSettingsText = stringResource(CoreUiR.string.dictation_open_settings)
   var notificationsAsked by rememberSaveable { mutableStateOf(false) }
   val notificationLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -87,28 +101,20 @@ fun WorkoutRunRoute(
       }
     }
   }
-  val microphoneLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) {
-        viewModel.onAdjustEvent(RunAdjustEvent.Dictation.Toggle)
-      } else {
-        viewModel.onAdjustEvent(RunAdjustEvent.Dictation.PermissionDenied)
-      }
-    }
+  val requestDictation = rememberDictationPermissionRequest { result ->
+    dispatchDictationPermission(
+      result,
+      onGranted = { viewModel.onAdjustEvent(RunAdjustEvent.Dictation.Toggle) },
+      onDenied = { viewModel.onAdjustEvent(RunAdjustEvent.Dictation.PermissionDenied) },
+      onDeniedPermanently = {
+        viewModel.onAdjustEvent(RunAdjustEvent.Dictation.PermissionDeniedPermanently)
+      },
+    )
+  }
   // The sheet only emits Toggle; the Route owns the microphone permission (F11).
   val onAdjustEvent: (RunAdjustEvent) -> Unit = { event ->
-    if (event == RunAdjustEvent.Dictation.Toggle) {
-      if (
-        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-          PackageManager.PERMISSION_GRANTED
-      ) {
-        viewModel.onAdjustEvent(event)
-      } else {
-        microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
-      }
-    } else {
-      viewModel.onAdjustEvent(event)
-    }
+    if (event == RunAdjustEvent.Dictation.Toggle) requestDictation()
+    else viewModel.onAdjustEvent(event)
   }
 
   LaunchedEffect(viewModel) {
@@ -118,10 +124,20 @@ fun WorkoutRunRoute(
       }
     }
   }
-  DictationMessagesEffect(viewModel.messageEvents, snackbarHostState) {
-    // Retry from the run screen: open Adjust so progress is visible, then download again.
-    viewModel.onAdjustEvent(RunAdjustEvent.Open)
-    viewModel.onAdjustEvent(RunAdjustEvent.Dictation.Download)
+  DictationMessagesEffect(viewModel.messageEvents, snackbarHostState) { message ->
+    dictationSnackbar(
+      message = messageTexts.getValue(message),
+      isPermanent = message == PreviewMessage.MicrophonePermanentlyDenied,
+      isDownloadFailed = message == PreviewMessage.ModelDownloadFailed,
+      retryText = retryText,
+      openSettingsText = openSettingsText,
+      // Retry from the run screen: open Adjust so progress is visible, then download again.
+      onRetry = {
+        viewModel.onAdjustEvent(RunAdjustEvent.Open)
+        viewModel.onAdjustEvent(RunAdjustEvent.Dictation.Download)
+      },
+      onOpenSettings = context::openAppSettings,
+    )
   }
   // No Scaffold: the run screen is full-bleed and applies its own navigationBarsPadding, so
   // Scaffold's default systemBars insets would pad it twice and clip the phase background.
@@ -296,37 +312,6 @@ private fun RunSheets(
       )
     }
     null -> Unit
-  }
-}
-
-/** Shows dictation messages in the Route's single snackbar host; retry reopens Adjust (F11). */
-@Composable
-private fun DictationMessagesEffect(
-  messages: Flow<PreviewMessage>,
-  snackbarHostState: SnackbarHostState,
-  onRetry: () -> Unit,
-) {
-  val messageTexts =
-    mapOf(
-      PreviewMessage.Microphone to stringResource(R.string.preview_no_microphone),
-      PreviewMessage.NoSpeech to stringResource(R.string.preview_no_speech),
-      PreviewMessage.RecognitionFailed to stringResource(R.string.preview_recognition_failed),
-      PreviewMessage.ModelDownloadFailed to stringResource(R.string.preview_model_download_failed),
-      PreviewMessage.EditRejected to stringResource(R.string.preview_edit_rejected),
-    )
-  val retryText = stringResource(R.string.preview_retry)
-  val currentOnRetry by rememberUpdatedState(onRetry)
-  LaunchedEffect(messages) {
-    messages.collect { message ->
-      val retryable = message == PreviewMessage.ModelDownloadFailed
-      val result =
-        snackbarHostState.showSnackbar(
-          message = messageTexts.getValue(message),
-          actionLabel = if (retryable) retryText else null,
-          duration = if (retryable) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-      if (result == SnackbarResult.ActionPerformed) currentOnRetry()
-    }
   }
 }
 
