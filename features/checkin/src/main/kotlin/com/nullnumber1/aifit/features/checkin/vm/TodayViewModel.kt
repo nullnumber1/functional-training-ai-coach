@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -98,13 +99,53 @@ internal fun <T> Flow<T>.asRead(): Flow<Read<T>> = flow {
   }
 }
 
+internal const val MINUTE_TICK_MS = 60_000L
+
+/**
+ * Current instants for date-dependent values. Emits immediately, then at most once a minute, so a
+ * date or greeting boundary is picked up without a repository emission or a tab switch.
+ */
+internal fun minuteTicker(clock: Clock): Flow<Instant> = flow {
+  while (true) {
+    emit(clock.now())
+    delay(MINUTE_TICK_MS)
+  }
+}
+
+/**
+ * Resolves the zone for every recompute. A host passing the device zone keeps following changes to
+ * it; a host passing a fixed zone, such as UTC in previews, keeps that zone.
+ */
+internal fun zoneProviderFor(zone: ZoneId): () -> ZoneId {
+  val followsSystem = zone == ZoneId.systemDefault()
+  return { if (followsSystem) ZoneId.systemDefault() else zone }
+}
+
+/** One repository snapshot; the tick and the zone are read when this snapshot is turned into UI. */
+private data class TodayInputs(
+  val ai: Read<AiSettings>,
+  val next: Read<WorkoutRecord?>,
+  val all: Read<List<WorkoutRecord>>,
+  val progress: GenerationState,
+  val runPlaces: RunPlacesUi?,
+)
+
 /** Hosts Today state and generation; the screen stays stateless (F4, F9). */
 class TodayViewModel(
   private val workouts: WorkoutRepository,
   settings: SettingsRepository,
   private val generator: WorkoutGenerator,
   private val clock: Clock,
-  private val zone: ZoneId,
+  /**
+   * Current-instant signal. A system clock drives a real minute ticker; an injected clock supplies
+   * its own instants and is read once, so hosts control exactly when state is recomputed.
+   */
+  private val ticks: Flow<Instant> =
+    if (clock === Clock.System) minuteTicker(clock) else flowOf(clock.now()),
+  /** Zone supplied by the host; the device zone keeps being re-read, a fixed zone stays fixed. */
+  zone: ZoneId = ZoneId.systemDefault(),
+  /** Read on every recompute so a zone change made while the app was away is picked up. */
+  private val zoneProvider: () -> ZoneId = zoneProviderFor(zone),
 ) : ViewModel() {
 
   private val generation = MutableStateFlow(GenerationState())
@@ -131,14 +172,25 @@ class TodayViewModel(
     retryRead
       .flatMapLatest {
         combine(
-          settings.ai.asRead(),
-          workouts.observeNext().asRead(),
-          workouts.observeAll().asRead(),
-          generation,
-          runPlaces,
-        ) { ai, next, all, progress, places ->
-          todayState(ai, next, all, progress, places, clock, zone)
-        }
+            settings.ai.asRead(),
+            workouts.observeNext().asRead(),
+            workouts.observeAll().asRead(),
+            generation,
+            runPlaces,
+          ) { ai, next, all, progress, places ->
+            TodayInputs(ai, next, all, progress, places)
+          }
+          .combine(ticks) { inputs, now ->
+            todayState(
+              inputs.ai,
+              inputs.next,
+              inputs.all,
+              inputs.progress,
+              inputs.runPlaces,
+              now,
+              zoneProvider(),
+            )
+          }
       }
       .stateIn(
         scope = viewModelScope,
@@ -183,8 +235,9 @@ class TodayViewModel(
         }
       val places = options.places.filter(Place::supportsRunning)
       val default =
-        defaultPlaceId(options, clock.now(), zone)?.takeIf { id -> places.any { it.id == id } }
-          ?: places.firstOrNull()?.id
+        defaultPlaceId(options, clock.now(), zoneProvider())?.takeIf { id ->
+          places.any { it.id == id }
+        } ?: places.firstOrNull()?.id
       runPlaces.value = RunPlacesUi(places, default, noPlace = places.isEmpty())
     }
   }
@@ -273,7 +326,7 @@ class TodayViewModel(
   private suspend fun resolvedPlace(place: Place?, resolvePlace: Boolean): Place? {
     if (!resolvePlace) return place
     val options = generator.checkinOptions()
-    val placeId = defaultPlaceId(options, clock.now(), zone)
+    val placeId = defaultPlaceId(options, clock.now(), zoneProvider())
     return options.places.firstOrNull { it.id == placeId }
   }
 
@@ -368,7 +421,7 @@ private fun todayState(
   all: Read<List<WorkoutRecord>>,
   progress: GenerationState,
   runPlaces: RunPlacesUi?,
-  clock: Clock,
+  now: Instant,
   zone: ZoneId,
 ): TodayUiState =
   if (ai is Read.Failed || next is Read.Failed) {
@@ -377,7 +430,6 @@ private fun todayState(
     ai.valueOrNull()?.let { aiSettings ->
       val upcoming = next.valueOrNull()
       val allRecords = all.valueOrNull()
-      val now = clock.now()
       when {
         aiSettings.baseUrl.isBlank() || aiSettings.model.isBlank() || !aiSettings.hasKey ->
           TodayUiState.NeedsSetup
