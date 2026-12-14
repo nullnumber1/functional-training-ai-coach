@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,7 +51,8 @@ internal fun RunPlanList(items: List<ItemUi>, modifier: Modifier = Modifier) {
       Text(
         item.name,
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+        // The heading sits straight on the phase-tinted run screen, so it follows the phase colour.
+        color = LocalContentColor.current,
         modifier =
           Modifier.padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs)
             .semantics { heading() },

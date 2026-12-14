@@ -14,8 +14,12 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,35 +28,36 @@ import org.robolectric.annotation.Config
 
 /**
  * Landscape references of the run screen with the plan scrolled to its end. The last planned set
- * must stay above the bottom controls while the camera cutout inset is in force; the behavioural
- * inset test covers the alignment itself.
+ * must stay above the bottom controls in every phase; the behavioural inset test covers the cutout
+ * alignment itself.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land")
+@Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land-xxhdpi")
 class WorkoutRunLandscapeScreenshotTest {
   @get:Rule val compose = createComposeRule()
 
   @Test fun `english phases at single font`() = checkLandscape("en", "1")
 
   @Test
-  @Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land-xxhdpi", fontScale = 2f)
   fun `english phases at double font`() = checkLandscape("en", "2")
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w891dp-h411dp-land")
+  @Config(sdk = [35], qualifiers = "ru-w891dp-h411dp-land-xxhdpi")
   fun `russian phases at single font`() = checkLandscape("ru", "1")
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w891dp-h411dp-land", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "ru-w891dp-h411dp-land-xxhdpi", fontScale = 2f)
   fun `russian phases at double font`() = checkLandscape("ru", "2")
 
   private fun checkLandscape(language: String, scale: String) {
     var current by mutableStateOf(sampleRunState(withTimer = false))
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     var scroll: ScrollState? = null
     compose.setContent {
       val state = rememberScrollState()
       scroll = state
-      AppTheme {
+      AppTheme(settings.value) {
         WorkoutRunScreenContent(
           current,
           {},
@@ -78,13 +83,12 @@ class WorkoutRunLandscapeScreenshotTest {
         compose.waitForIdle()
         scrollToEnd(checkNotNull(scroll))
         assertLastSetClear(phase)
-        // The layout guard applies here. The contrast guard is skipped: scrolled plan headings
-        // use onSurface over the phase background, which is a separate contrast finding and not
-        // part of this inset and clearance change.
         compose.assertScreenLayout()
+        compose.assertContrastGuard()
         compose
           .onRoot()
           .captureRoboImage("src/test/screenshots/run_landscape_${phase}_${language}_${scale}.png")
+        compose.assertContrastGuardAcrossThemes(settings)
       }
   }
 
