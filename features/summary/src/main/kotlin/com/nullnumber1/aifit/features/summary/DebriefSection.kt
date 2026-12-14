@@ -202,7 +202,10 @@ private fun ReviewTable(
       Row(
         modifier =
           Modifier.fillMaxWidth()
-            .clickable { onRowClick(row.key) }
+            .clickable(
+              onClick = { onRowClick(row.key) },
+              onClickLabel = stringResource(R.string.summary_debrief_edit_row),
+            )
             .testTag("summary-review-row-${row.key}"),
       ) {
         ValueCell(

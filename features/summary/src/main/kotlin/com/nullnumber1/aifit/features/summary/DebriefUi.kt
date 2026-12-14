@@ -70,6 +70,10 @@ data class ReviewRow(
   /** A done set has an editable weight cell; a skipped set has none (F19 clarification). */
   val editableKg: Boolean = false,
   val editor: ReviewEditorKind = ReviewEditorKind.Set,
+  /** Format of the block behind a score row; null for set rows. Selects its result fields (F19). */
+  val format: BlockFormat? = null,
+  /** Whether a set prescribes a load, including RPE and percent of one-rep max. */
+  val loadPrescribed: Boolean = false,
   /** Incremented by a full editor save so the inline weight cell refreshes from the new values. */
   val revision: Int = 0,
 )
@@ -177,6 +181,7 @@ private fun setRow(
       },
     editableKg = fact?.done == true,
     editor = if (item.distanceM != null) ReviewEditorKind.Run else ReviewEditorKind.Set,
+    loadPrescribed = item.load != null,
   )
 }
 
@@ -200,6 +205,7 @@ private fun scoreRow(blockIndex: Int, block: Block, facts: DebriefFacts): Review
         )
       },
     editor = ReviewEditorKind.Metcon,
+    format = block.format,
   )
 }
 
