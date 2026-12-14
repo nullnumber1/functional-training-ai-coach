@@ -1,14 +1,19 @@
 package com.nullnumber1.aifit.features.settings
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -25,6 +30,7 @@ class SpeechSettingsScreenshotTest {
   @get:Rule val compose = createComposeRule()
   private var state: SpeechModelUi by mutableStateOf(SpeechModelUi.Installing)
   private var confirm by mutableStateOf(false)
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test fun light() = captureAll(ThemeMode.Light, "light")
 
@@ -36,11 +42,12 @@ class SpeechSettingsScreenshotTest {
   fun largeFont() {
     val archive = SpeechModel.GigaAmV4.totalBytes
     state = SpeechModelUi.Downloading(45_000_000L, archive)
-    compose.setContent { AppTheme { Section() } }
+    themeSettings.value = ThemeSettings()
+    compose.setContent { Screen() }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertNoMidWordLineBreaks()
-    compose.onRoot().captureRoboImage("src/test/screenshots/settings_speech_downloading_font_2.png")
+    captureGolden("settings_speech_downloading_font_2")
   }
 
   @Test
@@ -54,10 +61,11 @@ class SpeechSettingsScreenshotTest {
   private fun captureNarrow(name: String) {
     state = SpeechModelUi.Failed(SpeechFailureUi.Network, SpeechModel.GigaAmV4.totalBytes)
     confirm = false
-    compose.setContent { AppTheme { Section() } }
+    themeSettings.value = ThemeSettings()
+    compose.setContent { Screen() }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
-    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    captureGolden(name)
   }
 
   private fun captureAll(mode: ThemeMode, suffix: String) {
@@ -71,15 +79,14 @@ class SpeechSettingsScreenshotTest {
         "failed_network" to SpeechModelUi.Failed(SpeechFailureUi.Network, archive),
         "delete_dialog" to SpeechModelUi.Ready(248_000_000L),
       )
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Section() }
-    }
+    themeSettings.value = ThemeSettings(mode = mode)
+    compose.setContent { Screen() }
     cases.forEachIndexed { index, (name, ui) ->
       state = ui
       confirm = index == cases.lastIndex
       compose.waitForIdle()
       compose.assertScreenLayout()
-      compose.onRoot().captureRoboImage("src/test/screenshots/settings_speech_${name}_$suffix.png")
+      captureGolden("settings_speech_${name}_$suffix")
     }
   }
 
@@ -95,10 +102,25 @@ class SpeechSettingsScreenshotTest {
     val archive = SpeechModel.GigaAmV4.totalBytes
     state = SpeechModelUi.Downloading(45_000_000L, archive)
     confirm = false
-    compose.setContent { AppTheme { Section() } }
+    themeSettings.value = ThemeSettings()
+    compose.setContent { Screen() }
     compose.waitForIdle()
     compose.assertScreenLayout()
+    captureGolden(name)
+  }
+
+  /** Renders the section on the same screen background the settings screen paints. */
+  @Composable
+  private fun Screen() {
+    AppTheme(themeSettings.value) {
+      TonalBackground(Modifier.fillMaxSize()) { Section() }
+    }
+  }
+
+  private fun captureGolden(name: String) {
+    compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Composable
