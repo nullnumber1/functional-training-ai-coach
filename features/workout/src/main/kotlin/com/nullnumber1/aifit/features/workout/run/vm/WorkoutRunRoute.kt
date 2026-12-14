@@ -54,7 +54,8 @@ import com.nullnumber1.aifit.features.workout.technique.TechniqueSheet
 
 /**
  * Connected run screen: the screen and its sheets stay stateless, every event goes to the VM.
- * Notifications are requested once, on the first start tap; a refusal never blocks the timer.
+ * Notifications are requested once by the first action that starts the timer service; a refusal
+ * never blocks the timer.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -89,6 +90,17 @@ fun WorkoutRunRoute(
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
       // The timer runs either way; without the permission only its notification is hidden.
     }
+  // One ask for the whole run: whichever action first brings up WorkoutTimerService requests the
+  // permission, so a set-only workout gets the lock-screen notification on its first Rest too.
+  // The action runs at the tap; the dialog never delays the countdown.
+  val askNotificationPermission = {
+    if (!notificationsAsked) {
+      notificationsAsked = true
+      if (needsNotificationPermission(context)) {
+        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+      }
+    }
+  }
   val requestDictation = rememberDictationPermissionRequest { result ->
     dispatchDictationPermission(
       result,
@@ -137,12 +149,7 @@ fun WorkoutRunRoute(
     WorkoutRunScreen(
       state = state,
       onStartPause = {
-        if (!notificationsAsked) {
-          notificationsAsked = true
-          if (needsNotificationPermission(context)) {
-            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-          }
-        }
+        askNotificationPermission()
         viewModel.startPause()
       },
       onNextBlock = viewModel::nextBlock,
@@ -167,7 +174,10 @@ fun WorkoutRunRoute(
       onRestart = { viewModel.onAdjustEvent(RunAdjustEvent.Restart) },
       onCancelWorkout = { viewModel.onAdjustEvent(RunAdjustEvent.CancelWorkout) },
       onTechnique = { onAdjustEvent(RunAdjustEvent.OpenTechnique) },
-      onRest = { onAdjustEvent(RunAdjustEvent.Rest) },
+      onRest = {
+        askNotificationPermission()
+        onAdjustEvent(RunAdjustEvent.Rest)
+      },
       workoutId = workoutId,
       logContent = {
         val items = (state as? RunScreenState.Ready)?.run?.block?.items.orEmpty()

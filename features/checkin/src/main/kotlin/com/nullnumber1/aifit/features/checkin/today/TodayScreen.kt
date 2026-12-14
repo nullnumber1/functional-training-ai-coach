@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.checkin.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -77,6 +79,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -86,6 +89,7 @@ import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import com.nullnumber1.aifit.features.checkin.generation.bodyRes
 import com.nullnumber1.aifit.features.checkin.generation.needsSettings
+import java.time.LocalDate
 
 /**
  * Stateless Today screen: the first thing the owner sees (§1, F9). The host owns the state and
@@ -109,6 +113,7 @@ fun TodayScreen(
   onDismissRun: () -> Unit = {},
   onRetryRunPlaces: () -> Unit = {},
   onOpenRunSettings: () -> Unit = {},
+  onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Box(
@@ -139,6 +144,7 @@ fun TodayScreen(
             onDismissError = onDismissError,
             onStartRun = onStartRun,
             runEnabled = state.runAvailable,
+            onHeadingLayout = onHeadingLayout,
           )
       }
       val runPlaces = (state as? TodayUiState.Ready)?.runPlaces
@@ -190,6 +196,7 @@ private fun ReadyBody(
   onDismissError: () -> Unit,
   onStartRun: () -> Unit,
   runEnabled: Boolean,
+  onHeadingLayout: (TextLayoutResult) -> Unit,
 ) {
   val error = state.error
   when {
@@ -213,6 +220,7 @@ private fun ReadyBody(
         onOpenSettings = onOpenSettings,
         onDismissError = onDismissError,
         onStartRun = onStartRun,
+        onHeadingLayout = onHeadingLayout,
       )
     error != null ->
       GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
@@ -243,6 +251,7 @@ private fun NextWorkoutBody(
   onDismissError: () -> Unit = {},
   onStartRun: () -> Unit = {},
   runEnabled: Boolean = true,
+  onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   val density = LocalDensity.current.density
   val compactHeight = LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * density
@@ -266,7 +275,7 @@ private fun NextWorkoutBody(
         )
       }
       Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
-      WorkoutHero(next, Modifier.entrance(2))
+      WorkoutHero(next, Modifier.entrance(2), onHeadingLayout)
       Column(
         modifier = Modifier.entrance(3),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -434,17 +443,39 @@ private fun Greeting(
 }
 
 @Composable
-private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
+private fun WorkoutHero(
+  next: NextWorkoutUi,
+  modifier: Modifier = Modifier,
+  onHeadingLayout: (TextLayoutResult) -> Unit = {},
+) {
+  val formatter = rememberAppDateFormatter()
   HeroCard(modifier = modifier) {
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      verticalAlignment = Alignment.CenterVertically,
+    // The badge shares the line, at the end edge, only while both fit: at a large font scale the
+    // heading needs the whole width to keep its longest word whole, so FlowRow stacks the badge
+    // below it instead.
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(
-        text = stringResource(R.string.today_workout_of_the_day),
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.weight(1f),
-      )
+      // The end padding keeps a gap to the badge when SpaceBetween leaves none.
+      Column(modifier = Modifier.padding(end = AppTheme.spacing.s)) {
+        Text(
+          text =
+            stringResource(
+              if (next.unfinishedStart == null) R.string.today_workout_of_the_day
+              else R.string.today_unfinished_workout,
+            ),
+          style = MaterialTheme.typography.labelLarge,
+          onTextLayout = onHeadingLayout,
+        )
+        // The hero card provides onPrimaryContainer through LocalContentColor; a surface role
+        // would be painted on its gradient background (DESIGN.md, color and contrast).
+        next.unfinishedStart?.let { startDate ->
+          Text(text = formatter.short(startDate), style = MaterialTheme.typography.bodyMedium)
+        }
+      }
       if (next.inProgress) {
         StatusBadge(label = stringResource(R.string.today_in_progress), tone = BadgeTone.Neutral)
       }
@@ -845,6 +876,27 @@ private fun ReadyTodayPreview() {
     TodayUiState.Ready(
       NextWorkoutUi("synthetic-workout", "Air Runner Intervals", 45, previewBlocks, false),
       3,
+      false,
+      null,
+      DayPart.Evening,
+    ),
+  )
+}
+
+@Preview
+@Composable
+private fun UnfinishedWorkoutTodayPreview() {
+  StatePreview(
+    TodayUiState.Ready(
+      NextWorkoutUi(
+        "synthetic-workout",
+        "Air Runner Intervals",
+        45,
+        previewBlocks,
+        true,
+        unfinishedStart = LocalDate.of(2026, 12, 9),
+      ),
+      5,
       false,
       null,
       DayPart.Evening,

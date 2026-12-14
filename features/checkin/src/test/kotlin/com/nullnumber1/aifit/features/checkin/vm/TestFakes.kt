@@ -262,6 +262,7 @@ internal fun workout(
   id: String,
   status: WorkoutStatus = WorkoutStatus.Generated,
   completedAt: Instant? = null,
+  startedAt: Instant? = null,
 ): WorkoutRecord =
   WorkoutRecord(
     id = id,
@@ -290,4 +291,5 @@ internal fun workout(
     metconResults = emptyList(),
     feedback = if (status == WorkoutStatus.Completed) Feedback(5, null, emptyMap()) else null,
     completedAt = completedAt,
+    startedAt = startedAt,
   )

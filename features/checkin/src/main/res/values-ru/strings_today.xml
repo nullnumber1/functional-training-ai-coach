@@ -7,6 +7,7 @@
   <string name="today_first_workout">Первая тренировка готова</string>
   <string name="today_first_workout_in_progress">Первая тренировка в процессе</string>
   <string name="today_workout_of_the_day">Тренировка дня</string>
+  <string name="today_unfinished_workout">Незавершённая тренировка</string>
   <string name="today_in_progress">В процессе</string>
   <string name="today_blocks">Блоки</string>
   <string name="today_start">Начать</string>
