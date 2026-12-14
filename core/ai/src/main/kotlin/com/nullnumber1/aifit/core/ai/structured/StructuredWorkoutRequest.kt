@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.ai.client.StreamUpdate
 import com.nullnumber1.aifit.core.ai.client.Usage
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.WorkoutValidator
+import com.nullnumber1.aifit.core.model.sanitizeWorkoutTitle
 import com.nullnumber1.aifit.core.model.workoutPlanSchema
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -218,7 +219,10 @@ class StructuredWorkoutRequest(
   private fun parse(content: String, withResponseFormat: Boolean): ParsedPlan =
     try {
       val text = if (withResponseFormat) content else extractJsonObject(content)
-      ParsedPlan(json.decodeFromString<WorkoutPlan>(text), emptyList())
+      val plan = json.decodeFromString<WorkoutPlan>(text)
+      // Scrub before validation: a title with a check-in value must never reach a repair prompt or
+      // be stored, and the validator still rejects a title that becomes blank after the scrub.
+      ParsedPlan(plan.copy(title = sanitizeWorkoutTitle(plan.title)), emptyList())
     } catch (e: SerializationException) {
       ParsedPlan(
         null,

@@ -68,6 +68,9 @@ private const val VERSION_7_SHA256 =
 private const val VERSION_8_SHA256 =
   "30647815f9d6d88a78a23f9caa8748763977e9ef81c2727f6c0786c8ea37925b"
 
+private const val VERSION_9_SHA256 =
+  "b16ff65d230c0c4213ea7df25ec17cfb815e6a19864223c7cb6b4eaafafda079"
+
 private const val RUN_SESSION_RULE =
   "Use exactly one Metcon block in For Time format with one run item and one round"
 private const val RUN_SESSION_EXCEPTION_RULE =
@@ -231,7 +234,7 @@ private fun promptRecord() =
 class SystemPromptsTest {
   @Test
   fun `current version has its own text`() {
-    assertEquals(8, PromptVersion.CURRENT)
+    assertEquals(9, PromptVersion.CURRENT)
     assertTrue(SystemPrompts.generation(PromptVersion.CURRENT).isNotBlank())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
   }
@@ -431,10 +434,10 @@ class SystemPromptsTest {
   }
 
   @Test
-  fun `version 8 is the current prompt and stays addressable by its own number`() {
-    assertEquals(SystemPrompts.generation(8), SystemPrompts.generation())
-    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
-    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(9) }
+  fun `version 8 stays addressable after CURRENT moves`() {
+    assertTrue(SystemPrompts.generation(8).isNotBlank())
+    assertTrue(RESPONSE_LANGUAGE_RULE in SystemPrompts.generation(8))
+    assertTrue(WORKOUT_TITLE_RULE !in SystemPrompts.generation(8))
   }
 
   @Test
@@ -465,7 +468,7 @@ class SystemPromptsTest {
   }
 
   @Test
-  fun `every prompt variant with a rationale rule states the relative date rule`() = runTest {
+  fun `every prompt that asks for a title states the shared text rules`() = runTest {
     // Prompts are not localised. Each text comes from the path that assembles the real request,
     // not from SystemPrompts directly: generation and rework use their message builders, and the
     // edit flow goes through the use case whose client call is captured below. Earlier numbered
@@ -496,6 +499,7 @@ class SystemPromptsTest {
       assertTrue(RATIONALE_LENGTH_RULE in text, "$name misses the sentence cap")
       assertTrue(USER_FACING_DATE_RULE in text, "$name misses the relative date rule")
       assertTrue(RESPONSE_LANGUAGE_RULE in text, "$name misses the response-language rule")
+      assertTrue(WORKOUT_TITLE_RULE in text, "$name misses the title rule")
       assertTrue("Write all text in English." !in text, "$name still pins one language")
     }
   }
@@ -540,6 +544,41 @@ class SystemPromptsTest {
   @Test
   fun `version 8 text is ASCII`() {
     assertTrue(SystemPrompts.generation(8).all { it.code < 128 })
+  }
+
+  @Test
+  fun `version 9 is the current prompt and stays addressable by its own number`() {
+    assertEquals(SystemPrompts.generation(9), SystemPrompts.generation())
+    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
+    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(10) }
+  }
+
+  @Test
+  fun `version 9 adds only the title rule to version 8`() {
+    val v8 = SystemPrompts.generation(8).lines()
+    val v9 = SystemPrompts.generation(9).lines()
+    assertEquals(v8.size + 1, v9.size)
+    assertTrue(v8.all { it in v9 }, "Released version 8 rules must survive byte-identically")
+    assertTrue(WORKOUT_TITLE_RULE !in SystemPrompts.generation(8))
+    assertTrue("- $WORKOUT_TITLE_RULE" in v9)
+    assertTrue("- $RESPONSE_LANGUAGE_RULE" in v9)
+  }
+
+  @Test
+  fun `version 9 keeps the language rule of version 8 unchanged`() {
+    val languageLine = "- $RESPONSE_LANGUAGE_RULE"
+    assertEquals(1, SystemPrompts.generation(8).lines().count { it == languageLine })
+    assertEquals(1, SystemPrompts.generation(9).lines().count { it == languageLine })
+  }
+
+  @Test
+  fun `version 9 text is pinned by its hash`() {
+    assertEquals(VERSION_9_SHA256, sha256(SystemPrompts.generation(9)))
+  }
+
+  @Test
+  fun `version 9 text is ASCII`() {
+    assertTrue(SystemPrompts.generation(9).all { it.code < 128 })
   }
 }
 

@@ -349,6 +349,18 @@ class StructuredWorkoutRequestTest {
   }
 
   @Test
+  fun `a title with a check-in value is scrubbed before the plan succeeds`() = runTest {
+    val titled = validPlan.copy(title = "Strength session RPE 7")
+    val client = FakeChatClient(answer(Json.encodeToString(titled), firstUsage))
+    val result =
+      StructuredWorkoutRequest(client, validator, ANTHROPIC_BASE_URL)(messages, TARGET_MINUTES)
+
+    assertTrue(result is StructuredWorkoutResult.Success, result.toString())
+    assertEquals("Strength session", result.plan.title)
+    assertEquals(1, result.attempts)
+  }
+
+  @Test
   fun `omitted optional fields decode as null`() = runTest {
     // The Anthropic schema leaves every nullable field out of `required`; the model may omit them.
     val client = FakeChatClient(answer(omittedPlanJson, firstUsage))

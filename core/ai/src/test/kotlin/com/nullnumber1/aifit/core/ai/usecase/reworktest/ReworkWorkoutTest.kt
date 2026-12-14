@@ -822,7 +822,7 @@ class ReworkWorkoutTest {
   @Test
   fun `rework system message uses the current prompt version`() {
     val messages = ReworkMessages.build(reworkContext, stored(), emptySet(), "feedback", TODAY)
-    assertEquals(8, PromptVersion.CURRENT)
+    assertEquals(9, PromptVersion.CURRENT)
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), messages.first().content)
   }
 
