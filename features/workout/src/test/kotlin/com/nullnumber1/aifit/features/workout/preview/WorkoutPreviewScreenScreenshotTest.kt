@@ -526,8 +526,9 @@ class WorkoutPreviewScreenScreenshotTest {
     onDictate: () -> Unit = {},
     timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
   ) {
+    theme.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(theme.value) {
         Surface {
           FeedbackBar(
             feedback = "Less pressing",
