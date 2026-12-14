@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.summary.vm
 
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.SavedStateHandle
@@ -10,6 +11,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -111,8 +113,9 @@ class SummaryRouteScreenshotTest {
         dictation = dictation,
         speechModels = speechModels,
       )
+    val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { Surface { SummaryRoute(viewModel, onDone = {}) } }
+      AppTheme(theme.value) { Surface { SummaryRoute(viewModel, onDone = {}) } }
     }
     compose.waitForIdle()
     compose.runOnIdle { act(viewModel, dictation, speechModels) }
@@ -120,5 +123,6 @@ class SummaryRouteScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 }
