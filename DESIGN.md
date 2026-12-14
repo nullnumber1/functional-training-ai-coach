@@ -28,6 +28,8 @@ Goal: everything is distinguishable at a glance, nothing looks like a note on a 
 | Unit under a number in a tile | `labelMedium` | interface |
 | Numbers | `AppTheme.numerals.*` (numbers only, never words) | `tnum` |
 
+Exercise names use title case: minor words (a, an, and, at, for, in, of, on, or, the, to, with) are lowercase after the first word.
+
 ### Color and contrast
 
 - Text on a container — only the on-role of that same container (`onPrimaryContainer` on `primaryContainer`, etc.).

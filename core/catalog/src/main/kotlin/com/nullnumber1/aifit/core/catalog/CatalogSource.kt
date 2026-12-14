@@ -46,9 +46,14 @@ class CatalogSource(
   /** Decodes the asset and rejects duplicate ids, which would break history comparisons. */
   fun load(): List<Exercise> {
     val exercises =
-      decodeAsset().let { decoded ->
-        if (path == FREE_EXERCISE_DB_PATH) decoded.map(::withAlternativeKettlebell) else decoded
-      }
+      decodeAsset()
+        .let { decoded ->
+          if (path == FREE_EXERCISE_DB_PATH) decoded.map(::withAlternativeKettlebell) else decoded
+        }
+        .map { exercise ->
+          val name = titleCaseExerciseName(exercise.name)
+          if (name == exercise.name) exercise else exercise.copy(name = name)
+        }
     val seen = HashSet<ExerciseId>()
     exercises.forEach { exercise ->
       if (!seen.add(exercise.id)) {

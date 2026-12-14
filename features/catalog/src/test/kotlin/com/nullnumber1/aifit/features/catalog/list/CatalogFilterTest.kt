@@ -93,6 +93,17 @@ class CatalogFilterTest {
   }
 
   @Test
+  fun `search finds a normalised English name in either casing`() {
+    val stretch =
+      row("stretch", "Chest and Front of Shoulder Stretch", MovementPattern.Mobility)
+        .copy(nameEnglish = "Chest and Front of Shoulder Stretch")
+    val rows = listOf(stretch)
+
+    assertEquals(listOf(stretch), applyFilter(rows, CatalogFilter(query = "chest and front")))
+    assertEquals(listOf(stretch), applyFilter(rows, CatalogFilter(query = "Chest And Front")))
+  }
+
+  @Test
   fun `filtering keeps unavailable rows and custom rows`() {
     assertEquals(
       listOf(dip),
