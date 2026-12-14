@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
@@ -35,6 +36,7 @@ import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -478,12 +480,14 @@ class WorkoutAuditRussianScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
 
-  @Test fun setTableRu() = capture("audit_set_table_ru_light") { SetLogTable(longRows(), {}, {}) }
+  @Test
+  fun setTableRu() =
+    capture("audit_set_table_ru_light", guardThemes = false) { SetLogTable(longRows(), {}, {}) }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun setTableRuLargeFont() =
-    capture("audit_set_table_ru_large_font_light") {
+    capture("audit_set_table_ru_large_font_light", guardThemes = false) {
       SetLogTable(longRows(), {}, {})
     }
 
@@ -534,9 +538,14 @@ class WorkoutAuditRussianScreenshotTest {
       {},
     )
 
-  private fun capture(name: String, content: @Composable () -> Unit) {
+  private fun capture(
+    name: String,
+    guardThemes: Boolean = true,
+    content: @Composable () -> Unit,
+  ) {
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(settings.value) {
         Surface(Modifier.fillMaxSize()) { content() }
       }
     }
@@ -545,6 +554,7 @@ class WorkoutAuditRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    if (guardThemes) compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun longRows() =

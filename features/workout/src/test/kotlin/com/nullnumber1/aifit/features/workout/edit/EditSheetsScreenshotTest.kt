@@ -35,6 +35,7 @@ import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.R as UiR
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -91,8 +92,9 @@ class EditSheetsScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru large font keeps the stepper inside the screen`() {
+    val settings = mutableStateOf(ThemeSettings())
     compose.setContent {
-      AppTheme { Surface { ItemEditSheetContent(cardioState(), {}, {}, {}, {}) } }
+      AppTheme(settings.value) { Surface { ItemEditSheetContent(cardioState(), {}, {}, {}, {}) } }
     }
     val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
     val amount = compose.onNodeWithText("12", substring = true).fetchSemanticsNode().boundsInRoot
@@ -123,6 +125,7 @@ class EditSheetsScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/edit_item_ru_large_font_light.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   @Test fun timerContentLight() = captureTimer(ThemeMode.Light, "edit_timer_content_light")
@@ -378,36 +381,42 @@ class EditSheetsScreenshotTest {
   }
 
   private fun captureItem(mode: ThemeMode, name: String, state: ItemEditState = itemState()) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface { ItemEditSheetContent(state, {}, {}, {}, {}) }
       }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun captureTimer(mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface { TimerEditSheetContent(timerState(), {}, {}) }
       }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun capturePicker(mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         Surface { ExercisePickerSheetContent(options(), "", {}, {}) }
       }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun itemState() =

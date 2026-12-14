@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -12,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -29,6 +31,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class WorkoutRunRussianScreenshotTest {
   @get:Rule val compose = createComposeRule()
+
+  private val theme = mutableStateOf(ThemeSettings())
 
   @Test
   fun `ru strength light`() = capture(longRussianData(sampleRunState()), "run_ru_strength_light")
@@ -66,6 +70,7 @@ class WorkoutRunRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_ru_amrap_large_font_light.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test fun `ru for time last block light`() = capture(forTimeLast(), "run_ru_for_time_last_light")
@@ -136,11 +141,13 @@ class WorkoutRunRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun render(state: RunUiState) {
+    theme.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+      AppTheme(theme.value) {
         WorkoutRunScreen(RunScreenState.Ready(state), {}, {}, {}, {}, {}, {}, {})
       }
     }
