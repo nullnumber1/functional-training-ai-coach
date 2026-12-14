@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,6 +17,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -37,6 +39,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
 class SettingsPlacesScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test fun placeSheetLight() = capturePlace(ThemeMode.Light, 1f, "places_sheet_light")
 
@@ -61,7 +64,7 @@ class SettingsPlacesScreenshotTest {
 
   private fun captureNarrowPlace(name: String, golden: String) {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           PlaceSheetContent(sampleDraft.copy(name = name), canDelete = true, onEvent = {})
         }
@@ -71,11 +74,12 @@ class SettingsPlacesScreenshotTest {
     compose.assertNoMidWordLineBreaks()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureNarrowPicker(golden: String) {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           EquipmentPickerSheetContent(
             target = PickerTarget.Place("gym"),
@@ -92,12 +96,13 @@ class SettingsPlacesScreenshotTest {
     compose.assertNoMidWordLineBreaks()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$golden.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
   fun mountedPlaceSheet() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         PlaceSheet(sampleDraft, canDelete = true, showDelete = true, pool = emptyList(), {}, {})
       }
     }
@@ -107,7 +112,7 @@ class SettingsPlacesScreenshotTest {
   @Test
   fun mountedPickerSheet() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         EquipmentPickerSheet(
           target = PickerTarget.Carried,
           query = "",
@@ -142,10 +147,11 @@ class SettingsPlacesScreenshotTest {
   }
 
   private fun render(mode: ThemeMode, scale: Float, content: @Composable () -> Unit) {
+    themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, fontScale = scale)) {
-        AppTheme(ThemeSettings(mode = mode)) { Surface(Modifier.fillMaxSize(), content = content) }
+        AppTheme(themeSettings.value) { Surface(Modifier.fillMaxSize(), content = content) }
       }
     }
     compose.waitForIdle()
@@ -157,6 +163,7 @@ class SettingsPlacesScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 }
 
@@ -190,22 +197,26 @@ private val sampleSuggestions =
 @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
 class SettingsPlacesRussianScreenshotTest {
   @get:Rule val compose = createComposeRule()
+  private val themeSettings = mutableStateOf(ThemeSettings())
 
   @Test
   fun placeSheet() {
     compose.setContent {
-      AppTheme { Surface(Modifier.fillMaxSize()) { PlaceSheetContent(sampleDraft, true, {}) } }
+      AppTheme(themeSettings.value) {
+        Surface(Modifier.fillMaxSize()) { PlaceSheetContent(sampleDraft, true, {}) }
+      }
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
   fun picker() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           EquipmentPickerSheetContent(
             target = PickerTarget.Carried,
@@ -226,6 +237,7 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   @Test
@@ -254,7 +266,7 @@ class SettingsPlacesRussianScreenshotTest {
 
   private fun captureNarrowRussianPlace() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           PlaceSheetContent(
             sampleDraft.copy(name = LONG_PLACE_NAME_RU),
@@ -268,11 +280,12 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertNoMidWordLineBreaks()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/places_sheet_ru_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureNarrowRussianPicker() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           EquipmentPickerSheetContent(
             target = PickerTarget.Place("ru-gym"),
@@ -289,11 +302,12 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertNoMidWordLineBreaks()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_ru_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureRussianPlace(name: String) {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           PlaceSheetContent(
             sampleDraft.copy(name = LONG_PLACE_NAME_RU),
@@ -307,11 +321,12 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   private fun captureRussianPicker(name: String) {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           EquipmentPickerSheetContent(
             target = PickerTarget.Place("ru-gym"),
@@ -328,5 +343,6 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 }

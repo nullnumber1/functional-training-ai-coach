@@ -1,10 +1,12 @@
 package com.nullnumber1.aifit.features.settings
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -58,19 +60,22 @@ class ImportReplaceDialogScreenshotTest {
     captureNarrow(ThemeMode.Light, "settings_import_replace_dialog_ru_narrow_font_2")
 
   private fun captureNarrow(mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { ImportReplaceDialog(LONG_URI, {}, {}) }
+      AppTheme(settings.value) { ImportReplaceDialog(LONG_URI, {}, {}) }
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun capture(mode: ThemeMode, name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) {
+      AppTheme(settings.value) {
         ImportReplaceDialog("content://synthetic/backup", {}, {})
       }
     }
@@ -78,6 +83,7 @@ class ImportReplaceDialogScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }
 

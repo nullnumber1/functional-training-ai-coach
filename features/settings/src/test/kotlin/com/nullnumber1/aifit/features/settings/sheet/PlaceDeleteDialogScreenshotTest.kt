@@ -1,10 +1,12 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -43,26 +45,30 @@ class PlaceDeleteDialogScreenshotTest {
     captureNarrow("place_delete_dialog_ru_narrow_font_2", LONG_PLACE_RU)
 
   private fun captureNarrow(name: String, place: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) { PlaceDeleteDialog(place, {}, {}) }
+      AppTheme(settings.value) { PlaceDeleteDialog(place, {}, {}) }
     }
     compose.waitForIdle()
     compose.assertNoMidWordLineBreaks()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 
   private fun captureRussian(name: String) = capture(ThemeMode.Light, name, LONG_PLACE_RU)
 
   private fun capture(mode: ThemeMode, name: String, place: String = "Gym") {
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(ThemeSettings(mode = mode)) { PlaceDeleteDialog(place, {}, {}) }
+      AppTheme(settings.value) { PlaceDeleteDialog(place, {}, {}) }
     }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
   }
 }
 

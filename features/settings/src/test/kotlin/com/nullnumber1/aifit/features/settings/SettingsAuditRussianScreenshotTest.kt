@@ -16,9 +16,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.settings.sheet.ApiKeySheetContent
 import com.nullnumber1.aifit.features.settings.sheet.PaletteSheetContent
 import com.nullnumber1.aifit.features.settings.sheet.SourcesSheetContent
@@ -37,6 +40,7 @@ class SettingsAuditRussianScreenshotTest {
   @get:Rule val compose = createComposeRule()
 
   private var screen by mutableStateOf<@Composable () -> Unit>({})
+  private val themeSettings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
@@ -51,7 +55,7 @@ class SettingsAuditRussianScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun apiKeyNarrow() {
     compose.setContent {
-      AppTheme {
+      AppTheme(themeSettings.value) {
         Surface { ApiKeySheetContent("synthetic-key", false, {}, {}, {}, {}) }
       }
     }
@@ -62,6 +66,7 @@ class SettingsAuditRussianScreenshotTest {
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/settings_ru_api_key_both_narrow_font_2.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
   /** Every other settings surface at the narrow double-font size keeps whole words. */
@@ -71,7 +76,7 @@ class SettingsAuditRussianScreenshotTest {
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
-        AppTheme { Surface { screen() } }
+        AppTheme(themeSettings.value) { Surface { screen() } }
       }
     }
     surfaces().forEach { (_, content) ->
@@ -85,7 +90,7 @@ class SettingsAuditRussianScreenshotTest {
     compose.setContent {
       val density = LocalDensity.current.density
       CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-        AppTheme { Surface { screen() } }
+        AppTheme(themeSettings.value) { Surface { screen() } }
       }
     }
     surfaces().forEach { (name, content) ->
@@ -97,6 +102,7 @@ class SettingsAuditRussianScreenshotTest {
       compose
         .onRoot()
         .captureRoboImage("src/test/screenshots/settings_ru_${name}_font_${suffix}.png")
+      compose.assertContrastGuardAcrossThemes(themeSettings)
     }
   }
 
