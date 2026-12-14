@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.checkin.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -111,6 +113,7 @@ fun TodayScreen(
   onDismissRun: () -> Unit = {},
   onRetryRunPlaces: () -> Unit = {},
   onOpenRunSettings: () -> Unit = {},
+  onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Box(
@@ -141,6 +144,7 @@ fun TodayScreen(
             onDismissError = onDismissError,
             onStartRun = onStartRun,
             runEnabled = state.runAvailable,
+            onHeadingLayout = onHeadingLayout,
           )
       }
       val runPlaces = (state as? TodayUiState.Ready)?.runPlaces
@@ -192,6 +196,7 @@ private fun ReadyBody(
   onDismissError: () -> Unit,
   onStartRun: () -> Unit,
   runEnabled: Boolean,
+  onHeadingLayout: (TextLayoutResult) -> Unit,
 ) {
   val error = state.error
   when {
@@ -215,6 +220,7 @@ private fun ReadyBody(
         onOpenSettings = onOpenSettings,
         onDismissError = onDismissError,
         onStartRun = onStartRun,
+        onHeadingLayout = onHeadingLayout,
       )
     error != null ->
       GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
@@ -245,6 +251,7 @@ private fun NextWorkoutBody(
   onDismissError: () -> Unit = {},
   onStartRun: () -> Unit = {},
   runEnabled: Boolean = true,
+  onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   val density = LocalDensity.current.density
   val compactHeight = LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * density
@@ -268,7 +275,7 @@ private fun NextWorkoutBody(
         )
       }
       Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
-      WorkoutHero(next, Modifier.entrance(2))
+      WorkoutHero(next, Modifier.entrance(2), onHeadingLayout)
       Column(
         modifier = Modifier.entrance(3),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -436,14 +443,21 @@ private fun Greeting(
 }
 
 @Composable
-private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
+private fun WorkoutHero(
+  next: NextWorkoutUi,
+  modifier: Modifier = Modifier,
+  onHeadingLayout: (TextLayoutResult) -> Unit = {},
+) {
   val formatter = rememberAppDateFormatter()
   HeroCard(modifier = modifier) {
-    Row(
+    // The badge shares the line only while both fit: at a large font scale the heading needs the
+    // whole width to keep its longest word whole, so FlowRow stacks the badge below it instead.
+    FlowRow(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      verticalAlignment = Alignment.CenterVertically,
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-      Column(modifier = Modifier.weight(1f)) {
+      Column {
         Text(
           text =
             stringResource(
@@ -451,6 +465,7 @@ private fun WorkoutHero(next: NextWorkoutUi, modifier: Modifier = Modifier) {
               else R.string.today_unfinished_workout,
             ),
           style = MaterialTheme.typography.labelLarge,
+          onTextLayout = onHeadingLayout,
         )
         // The hero card provides onPrimaryContainer through LocalContentColor; a surface role
         // would be painted on its gradient background (DESIGN.md, color and contrast).

@@ -6,11 +6,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.time.LocalDate
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,7 +83,29 @@ class TodayScreenUnfinishedWorkoutTest {
     }
   }
 
-  private fun setContent(unfinished: Boolean) {
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `the unfinished heading wraps only at spaces in a narrow window`() {
+    val layouts = mutableListOf<TextLayoutResult>()
+    setContent(unfinished = true, onHeadingLayout = { layouts += it })
+
+    val heading = "Незавершённая тренировка"
+    val layout = layouts.last()
+    assertEquals(heading, layout.layoutInput.text.toString())
+    assertFalse(layout.hasVisualOverflow)
+    (0 until layout.lineCount - 1).forEach { line ->
+      val end = layout.getLineEnd(line, visibleEnd = true)
+      assertTrue(
+        "heading breaks inside a word on line $line at $end",
+        end >= heading.length || heading[end].isWhitespace() || heading[end - 1].isWhitespace(),
+      )
+    }
+  }
+
+  private fun setContent(
+    unfinished: Boolean,
+    onHeadingLayout: (TextLayoutResult) -> Unit = {},
+  ) {
     val next =
       NextWorkoutUi(
         "synthetic-workout",
@@ -100,6 +125,7 @@ class TodayScreenUnfinishedWorkoutTest {
             {},
             {},
             {},
+            onHeadingLayout = onHeadingLayout,
           )
         }
       }
