@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
 import com.nullnumber1.aifit.core.ui.label.doseText
@@ -42,12 +41,6 @@ import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
 import com.nullnumber1.aifit.features.workout.edit.ItemEditSheet
 import com.nullnumber1.aifit.features.workout.edit.TimerEditSheet
 import com.nullnumber1.aifit.features.workout.edit.filterOptions
-import com.nullnumber1.aifit.features.workout.log.MetconResultEvent
-import com.nullnumber1.aifit.features.workout.log.MetconResultSheet
-import com.nullnumber1.aifit.features.workout.log.RunLogSheet
-import com.nullnumber1.aifit.features.workout.log.SetEditEvent
-import com.nullnumber1.aifit.features.workout.log.SetEditSheet
-import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunPlanList
@@ -139,8 +132,8 @@ fun WorkoutRunRoute(
       onNextBlock = viewModel::nextBlock,
       onRoundTap = viewModel::roundTap,
       // The toolbar sends both "finish early" and "finish workout" here; the state decides. A
-      // running for_time block must end through finishEarly so its metcon result is entered before
-      // the workout closes, even when it is the last block (#543).
+      // running for_time block must end through finishEarly so its measured time is saved as a
+      // timer draft before the workout closes, even when it is the last block (#543).
       onFinish = {
         val run = (state as? RunScreenState.Ready)?.run
         if (run?.isLastBlock == true && run.canFinishEarly != true) viewModel.nextBlock()
@@ -177,13 +170,7 @@ fun WorkoutRunRoute(
     adjust,
     snackbarHostState,
     state.blockItems(),
-    RunSheetActions(
-      onAdjustEvent = onAdjustEvent,
-      onSetEvent = viewModel::onSetEditEvent,
-      onSaveSet = { row, kg, reps -> viewModel.editSet(row, kg, reps) },
-      onMetconEvent = viewModel::onMetconEvent,
-      onSaveMetcon = viewModel::saveMetcon,
-    ),
+    RunSheetActions(onAdjustEvent = onAdjustEvent),
   )
 
   if (adjust?.modelDownloadDialog == true) {
@@ -231,15 +218,9 @@ private fun RunSnackbarHost(hostState: SnackbarHostState) {
 }
 
 /** Hoisted callbacks, so the sheet host never forwards the ViewModel itself. */
-private data class RunSheetActions(
-  val onAdjustEvent: (RunAdjustEvent) -> Unit,
-  val onSetEvent: (SetEditEvent) -> Unit,
-  val onSaveSet: (SetRowUi, Double?, Int?) -> Unit,
-  val onMetconEvent: (MetconResultEvent) -> Unit,
-  val onSaveMetcon: (MetconResult) -> Unit,
-)
+private data class RunSheetActions(val onAdjustEvent: (RunAdjustEvent) -> Unit)
 
-/** All sheets of a run: the F6 sheet and its nested editors, or one logging sheet (F8). */
+/** All sheets of a run: the F6 sheet and its nested editors. No result is entered here (F8). */
 @Composable
 private fun RunSheets(
   sheet: RunSheet?,
@@ -262,30 +243,6 @@ private fun RunSheets(
   }
 
   when (val open = sheet) {
-    is RunSheet.SetEdit ->
-      SetEditSheet(
-        state = open.draft,
-        onEvent = actions.onSetEvent,
-        onSave = { actions.onSaveSet(open.row, open.draft.kg, open.draft.reps) },
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
-    is RunSheet.RunEdit ->
-      RunLogSheet(
-        state = open.draft,
-        onEvent = { actions.onAdjustEvent(RunAdjustEvent.RunLogChanged(it)) },
-        onSave = { actions.onSaveSet(open.row, null, null) },
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
-    is RunSheet.Metcon ->
-      MetconResultSheet(
-        state = open.draft,
-        onEvent = actions.onMetconEvent,
-        onSave = actions.onSaveMetcon,
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
     is RunSheet.ItemEdit ->
       ItemEditSheet(
         state = open.draft,

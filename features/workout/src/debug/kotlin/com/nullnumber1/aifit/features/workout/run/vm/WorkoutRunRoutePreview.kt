@@ -140,6 +140,7 @@ internal class FakeRunWorkouts(initial: WorkoutRecord?) :
   val flow = MutableStateFlow(initial)
   val setWrites = mutableListOf<SetLog>()
   val metconWrites = mutableListOf<MetconResult>()
+  val timerDrafts = mutableListOf<MetconResult>()
   val completedWrites = mutableListOf<Int>()
   var startCalls = 0
   var restartCalls = 0
@@ -175,6 +176,11 @@ internal class FakeRunWorkouts(initial: WorkoutRecord?) :
     checkInProgress()
     metconWrites += result
     flow.update { it?.copy(metconResults = it.metconResults + result) }
+  }
+
+  override suspend fun saveTimerDraft(id: String, result: MetconResult) {
+    checkInProgress()
+    timerDrafts += result
   }
 
   override suspend fun markBlockCompleted(id: String, blockIndex: Int) {

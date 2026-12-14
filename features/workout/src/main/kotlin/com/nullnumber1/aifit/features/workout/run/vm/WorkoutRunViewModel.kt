@@ -10,13 +10,11 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
-import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.MetconResult
-import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
-import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.timer.FinishReason
@@ -25,18 +23,7 @@ import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.core.timer.runtime.WorkoutTimerController
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.log.MetconInputMode
-import com.nullnumber1.aifit.features.workout.log.MetconResultEvent
-import com.nullnumber1.aifit.features.workout.log.MetconResultReducer
-import com.nullnumber1.aifit.features.workout.log.MetconResultState
-import com.nullnumber1.aifit.features.workout.log.RunLogEvent
-import com.nullnumber1.aifit.features.workout.log.RunLogReducer
-import com.nullnumber1.aifit.features.workout.log.RunLogState
-import com.nullnumber1.aifit.features.workout.log.SetEditEvent
-import com.nullnumber1.aifit.features.workout.log.SetEditReducer
-import com.nullnumber1.aifit.features.workout.log.SetEditState
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
-import com.nullnumber1.aifit.features.workout.log.metconModeOf
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
@@ -67,23 +54,16 @@ import kotlinx.coroutines.sync.withLock
 /** One combined snapshot: the screen state and the set-table rows it needs. */
 internal data class RunData(val screen: RunScreenState, val rows: List<SetRowUi>)
 
-/** Inputs of the metcon result offer; [sheet] also triggers a recheck when it closes. */
-private data class OfferInputs(
-  val status: TimerStatus?,
-  val block: Int?,
-  val record: WorkoutRecord?,
-  val sheet: RunSheet?,
-)
-
 /** One-off navigation from the run screen. */
 sealed interface RunEvent {
   data class OpenSummary(val id: String) : RunEvent
 }
 
 /**
- * Hosts the F6/F7/F8 run: the current block, its timer through [WorkoutTimerController], set and
- * metcon logging and the move to the next block. Facts are written only through [workouts], whose
- * repository enforces the frozen-block rules (D19); this class keeps no copy of them.
+ * Hosts the F6/F7/F8 run: the current block, its timer through [WorkoutTimerController] and the
+ * move to the next block. No fact is entered during the workout: a finished timer saves its
+ * measured result as a draft. Facts are written only through [workouts], whose repository enforces
+ * the frozen-block rules (D19); this class keeps no copy of them.
  *
  * The block position and the logged facts come from the database, the timer from its own snapshot,
  * and the round counter from [savedState], so the screen survives rotation and process death. All
@@ -108,17 +88,39 @@ class WorkoutRunViewModel(
   private val speechModels: SpeechModelManager? = null,
   appScope: CoroutineScope,
   /**
-   * The app language for numbers in editable drafts. The host passes the configuration locale: the
-   * process default does not follow a language chosen in the app.
+   * Kept in the host contract: the run screen no longer edits locale-formatted drafts, and the
+   * debrief reads its own locale when it writes facts. No run action uses this value.
    */
-  private val locale: () -> Locale = { Locale.getDefault() },
+  // Kept in the host contract; no run action reads it after logging was removed.
+  @Suppress("UNUSED_PARAMETER") locale: () -> Locale = { Locale.getDefault() },
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
-  private val currentBlock = MutableStateFlow<Int?>(null)
+
+  /**
+   * Block anchor, placement flag and counted rounds in one value. A block switch is a single
+   * update, so no intermediate screen state can pair the next block's Rest action with the previous
+   * block's rounds or facts (#233).
+   */
+  private data class RunPosition(
+    val block: Int?,
+    val placed: Boolean,
+    val rounds: Int,
+    val roundsBlock: Int?,
+  )
+
+  private val position =
+    MutableStateFlow(
+      RunPosition(
+        block = null,
+        placed = false,
+        rounds = savedState.get<Int>(KEY_ROUNDS) ?: 0,
+        roundsBlock = savedState.get<Int>(KEY_ROUNDS_BLOCK),
+      ),
+    )
   /** Null when no block is current, including the state where every block is completed. */
-  internal val currentBlockIndex: StateFlow<Int?> = currentBlock.asStateFlow()
-  private val rounds = MutableStateFlow(savedState.get<Int>(KEY_ROUNDS) ?: 0)
+  internal val currentBlockIndex: StateFlow<Int?> =
+    position.map { it.block }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
   private val mutableSheet = MutableStateFlow<RunSheet?>(null)
   private val navigation = Channel<RunEvent>(Channel.BUFFERED)
   /** Outlives this screen, so a model download started in Adjust is not cancelled on exit. */
@@ -139,22 +141,11 @@ class WorkoutRunViewModel(
       sheets = mutableSheet,
       dictation = dictationControl,
       writes = writes,
-      currentBlock = { currentBlock.value },
+      currentBlock = { position.value.block },
       timerStatus = { timer.status.value },
       onTimerChanged = ::restartTimerForEdit,
     )
-  private val pendingSets = mutableSetOf<Pair<Int, Int>>()
   private var advancing = false
-  /** False until the first record places the run; a null block afterwards means all completed. */
-  private val initialized = MutableStateFlow(false)
-  /**
-   * Placement of the run inside the plan. Keeping the flag in a flow matters: on a fresh instance
-   * with every block completed the block stays null, so only the flag change drives the screen out
-   * of Loading.
-   */
-  private val placement: StateFlow<Pair<Int?, Boolean>> =
-    combine(currentBlock, initialized) { block, placed -> block to placed }
-      .stateIn(viewModelScope, SharingStarted.Eagerly, null to false)
   /** Previous block list, kept to tell a plan edit from a simple fact or timer update. */
   private var previousBlocks: List<Block>? = null
 
@@ -169,11 +160,10 @@ class WorkoutRunViewModel(
         workouts.observe(workoutId),
         catalogData(),
         timer.status,
-        placement,
-        rounds,
-      ) { record, catalog, status, position, counted ->
+        position,
+      ) { record, catalog, status, place ->
         val (exercises, texts) = catalog
-        val (block, placed) = position
+        val (block, placed, counted) = place
         when {
           record == null || record.plan.blocks.isEmpty() -> errorData()
           !placed -> RunData(RunScreenState.Loading, emptyList())
@@ -251,10 +241,10 @@ class WorkoutRunViewModel(
         // A completed block is never current: a fresh instance with every block done must show the
         // finish-only state, not a completed block with a ready clock and Start (#21).
         val block = RunMapping.firstOpenBlock(record)
-        if (block != null && savedState.get<Int>(KEY_ROUNDS_BLOCK) != block) setRounds(block, 0)
-        currentBlock.value = block
+        if (block != null && position.value.roundsBlock != block) setRounds(block, 0)
+        position.update { it.copy(block = block) }
       }
-      initialized.value = true
+      position.update { it.copy(placed = true) }
     }
     viewModelScope.launch {
       // Adjust, rework and any other plan replacement can remove or shift the current block. The
@@ -271,16 +261,17 @@ class WorkoutRunViewModel(
         }
     }
     viewModelScope.launch {
-      // Closing any sheet rechecks a metcon that finished while the sheet was open.
+      // A finished timer keeps its measured result regardless of which sheet is open: the run
+      // screen never asks for a result, so nothing here depends on the sheet state.
       combine(
           timer.status,
-          currentBlock,
+          position,
           workouts.observe(workoutId).catch { emit(null) },
-          mutableSheet,
-          ::OfferInputs,
-        )
-        .collect { (status, block, record, sheet) ->
-          if (block != null && record != null) offerMetconResult(record, block, status, sheet)
+        ) { status, place, record ->
+          Triple(status, place.block, record)
+        }
+        .collect { (status, block, record) ->
+          if (block != null && record != null) saveTimerDraft(block, status)
         }
     }
   }
@@ -289,7 +280,7 @@ class WorkoutRunViewModel(
   fun startPause() {
     viewModelScope.launch {
       val record = record() ?: return@launch
-      val block = currentBlock.value ?: return@launch
+      val block = position.value.block ?: return@launch
       val planBlock = record.plan.blocks.getOrNull(block) ?: return@launch
       val status = RunMapping.relevant(timer.status.value, workoutId, block)
       when {
@@ -297,7 +288,7 @@ class WorkoutRunViewModel(
         RunMapping.isRunning(status) -> timer.pause()
         TimerEngine.supports(planBlock.format) -> {
           setRounds(block, 0)
-          savedState.remove<Int>(KEY_METCON_OFFERED)
+          savedState.remove<Int>(KEY_TIMER_DRAFT)
           timer.startBlock(workoutId, block, planBlock.format, planBlock.timer)
         }
         else -> Unit
@@ -307,9 +298,9 @@ class WorkoutRunViewModel(
 
   fun roundTap() {
     viewModelScope.launch {
-      val block = currentBlock.value ?: return@launch
+      val block = position.value.block ?: return@launch
       val format = record()?.plan?.blocks?.getOrNull(block)?.format ?: return@launch
-      if (RunMapping.countsRounds(format)) setRounds(block, rounds.value + 1)
+      if (RunMapping.countsRounds(format)) setRounds(block, position.value.rounds + 1)
     }
   }
 
@@ -321,7 +312,7 @@ class WorkoutRunViewModel(
   private fun startRest() {
     viewModelScope.launch {
       val run = (state.value as? RunScreenState.Ready)?.run ?: return@launch
-      val block = currentBlock.value ?: return@launch
+      val block = position.value.block ?: return@launch
       val restSec = run.restSec?.takeIf { it > 0 } ?: return@launch
       val status = RunMapping.relevant(timer.status.value, workoutId, block)
       if (status != null && RunMapping.isRunning(status) && status.state.phase == TimerPhase.Rest) {
@@ -337,13 +328,13 @@ class WorkoutRunViewModel(
    */
   private fun restartTimerForEdit(block: Int, spec: TimerSpec) {
     viewModelScope.launch {
-      if (currentBlock.value != block) return@launch
+      if (position.value.block != block) return@launch
       val status = RunMapping.relevant(timer.status.value, workoutId, block) ?: return@launch
       if (!RunMapping.isRunning(status) || status.paused) return@launch
       if (status.restOnly) return@launch
       val format = record()?.plan?.blocks?.getOrNull(block)?.format ?: return@launch
       if (!TimerEngine.supports(format)) return@launch
-      savedState.remove<Int>(KEY_METCON_OFFERED)
+      savedState.remove<Int>(KEY_TIMER_DRAFT)
       setRounds(block, 0)
       timer.startBlock(workoutId, block, format, spec)
     }
@@ -368,7 +359,7 @@ class WorkoutRunViewModel(
     if (status != null && !sameBlockAt(before, after, status.blockIndex)) timer.stop()
     // The metcon offer key is cleared only where a timer actually starts (startPause, timer edit,
     // restart): an unrelated plan edit must not bring back a result the owner already dismissed.
-    val previous = currentBlock.value
+    val previous = position.value.block
     if (previous != null && !sameBlockAt(before, after, previous)) {
       reanchor(before, after, completed, previous)
     }
@@ -393,7 +384,7 @@ class WorkoutRunViewModel(
     val anchor = previous.coerceAtMost(after.lastIndex).coerceAtLeast(0)
     val target =
       shifted ?: after.indices.filter { it !in completed }.minByOrNull { abs(it - anchor) }
-    currentBlock.value = target
+    position.update { it.copy(block = target) }
     // Rounds counted for the moved or removed block do not belong to the block now current.
     if (target != null) setRounds(target, 0)
   }
@@ -401,107 +392,10 @@ class WorkoutRunViewModel(
   /** Ends a running for_time block before its cap (F7). */
   fun finishEarly() {
     viewModelScope.launch {
-      val block = currentBlock.value ?: return@launch
+      val block = position.value.block ?: return@launch
       val format = record()?.plan?.blocks?.getOrNull(block)?.format ?: return@launch
       val status = RunMapping.relevant(timer.status.value, workoutId, block)
       if (format == BlockFormat.ForTime && RunMapping.isRunning(status)) timer.finish()
-    }
-  }
-
-  /**
-   * One tap logs the planned set as done and starts the rest after it. On a run line the same tap
-   * logs prescription distance and time as the fact (F8, F18).
-   */
-  fun tapSet(row: SetRowUi) {
-    val key = row.itemIndex to row.setIndex
-    if (row.done || key in pendingSets) return
-    pendingSets += key
-    viewModelScope.launch {
-      try {
-        val record = record() ?: return@launch
-        val block = currentBlock.value ?: return@launch
-        if (row.isRun) {
-          // A prescription missing distance or time cannot be logged as planned: let the row open
-          // the same editor a long press would, already filled with whatever the plan provides.
-          if (row.runLog(block) == null) openSetEdit(row) else tapRun(row, record, block)
-          return@launch
-        }
-        if (!isPlannedSet(record, block, row)) return@launch
-        if (record.setLogs.any { it.matches(block, row) && it.done }) return@launch
-        val logged = write {
-          workouts.logSet(workoutId, row.toLog(block, row.plannedKg, row.plannedReps))
-        }
-        if (!logged) return@launch
-        // Another tap may have written while this one waited for the write mutex. Decide from the
-        // fresh facts, otherwise the last set of the block could start a rest after all.
-        val fresh = record() ?: return@launch
-        startRestAfter(fresh, block, row)
-      } finally {
-        pendingSets -= key
-      }
-    }
-  }
-
-  /** A long press opens the editor with the logged values, or the plan when nothing is logged. */
-  fun openSetEdit(row: SetRowUi) {
-    mutableSheet.value =
-      if (row.isRun) RunSheet.RunEdit(row, RunLogState.from(row, locale()))
-      else
-        RunSheet.SetEdit(
-          row,
-          SetEditState(row.loggedKg ?: row.plannedKg, row.loggedReps ?: row.plannedReps),
-        )
-  }
-
-  fun onSetEditEvent(event: SetEditEvent) {
-    mutableSheet.update { current ->
-      val open = current as? RunSheet.SetEdit ?: return@update current
-      open.copy(draft = SetEditReducer.reduce(open.draft, event))
-    }
-  }
-
-  /** Saves the edited values as a done set; the sheet closes only after a successful write. */
-  fun editSet(row: SetRowUi, kg: Double?, reps: Int?) {
-    viewModelScope.launch {
-      val open = mutableSheet.value
-      val record = record() ?: return@launch
-      val block = currentBlock.value ?: return@launch
-      if (row.isRun) {
-        saveRunEdit(row, open as? RunSheet.RunEdit ?: return@launch, record, block)
-        return@launch
-      }
-      val set = open as? RunSheet.SetEdit ?: return@launch
-      if (set.row.itemIndex != row.itemIndex || set.row.setIndex != row.setIndex) return@launch
-      if (!isPlannedSet(record, block, row)) return@launch
-      if (write { workouts.logSet(workoutId, row.toLog(block, kg, reps)) }) {
-        mutableSheet.update { if (it is RunSheet.SetEdit) null else it }
-      }
-    }
-  }
-
-  private fun applyRunLogEvent(event: RunLogEvent) {
-    mutableSheet.update { current ->
-      val open = current as? RunSheet.RunEdit ?: return@update current
-      open.copy(draft = RunLogReducer.reduce(open.draft, event))
-    }
-  }
-
-  fun onMetconEvent(event: MetconResultEvent) {
-    mutableSheet.update { current ->
-      val open = current as? RunSheet.Metcon ?: return@update current
-      open.copy(draft = MetconResultReducer.reduce(open.draft, event))
-    }
-  }
-
-  fun saveMetcon(result: MetconResult) {
-    viewModelScope.launch {
-      val open = mutableSheet.value as? RunSheet.Metcon ?: return@launch
-      if (open.draft.blockIndex != result.blockIndex) return@launch
-      val record = record() ?: return@launch
-      if (result.blockIndex !in record.plan.blocks.indices) return@launch
-      if (write { workouts.saveMetconResult(workoutId, result) }) {
-        mutableSheet.update { if (it is RunSheet.Metcon) null else it }
-      }
     }
   }
 
@@ -514,7 +408,6 @@ class WorkoutRunViewModel(
       RunAdjustEvent.Rest -> startRest()
       RunAdjustEvent.Restart -> restart()
       RunAdjustEvent.CancelWorkout -> cancelWorkout()
-      is RunAdjustEvent.RunLogChanged -> applyRunLogEvent(event.event)
       else -> adjustControl.onEvent(event)
     }
   }
@@ -540,8 +433,7 @@ class WorkoutRunViewModel(
       timer.clearSnapshot()
       mutableSheet.value = null
       setRounds(0, 0)
-      savedState.remove<Int>(KEY_METCON_OFFERED)
-      currentBlock.value = 0
+      savedState.remove<Int>(KEY_TIMER_DRAFT)
     }
   }
 
@@ -564,23 +456,27 @@ class WorkoutRunViewModel(
       try {
         val record = record() ?: return@launch
         val block =
-          currentBlock.value
+          position.value.block
             ?: run {
               // An edit removed the last uncompleted block: there is nothing left to mark done.
               navigation.send(RunEvent.OpenSummary(workoutId))
               return@launch
             }
+        val next = (block + 1).takeIf { it <= record.plan.blocks.lastIndex }
+        // Switch the anchor first. Marking the block done and stopping its timer both publish a
+        // new record or status; with the old anchor still set, one frame would show the previous
+        // block's Rest action and TalkBack label after the tap (#233). The anchor and the rounds
+        // share one value, so the switch is atomic for every downstream state flow.
+        if (next != null) position.update { it.copy(block = next) }
         // A run session advances without a hand-entered log (F8, F18): its distance and time come
         // from the debrief, so no result sheet blocks the way to the summary.
-        if (!write { workouts.markBlockCompleted(workoutId, block) }) return@launch
+        if (!write { workouts.markBlockCompleted(workoutId, block) }) {
+          if (next != null) position.update { it.copy(block = block) }
+          return@launch
+        }
         timer.stop()
         mutableSheet.value = null
-        if (block >= record.plan.blocks.lastIndex) {
-          navigation.send(RunEvent.OpenSummary(workoutId))
-        } else {
-          setRounds(block + 1, 0)
-          currentBlock.value = block + 1
-        }
+        if (next == null) navigation.send(RunEvent.OpenSummary(workoutId)) else setRounds(next, 0)
       } finally {
         advancing = false
       }
@@ -615,152 +511,50 @@ class WorkoutRunViewModel(
   }
 
   /**
-   * Opens the result sheet once per finished metcon run. An already open sheet keeps the offer
-   * waiting until it closes. A timed non-metcon block (a warmup with intervals, for example) has no
-   * result to log, so its finish never offers the sheet. The offered block is saved, so neither a
-   * dismissal nor a recreated ViewModel brings the sheet back for the same run.
+   * Saves the result a finished timer measured once as a draft of the block (F7, F19). No result
+   * editor opens during the workout: the debrief writes the actual facts later. The saved key keeps
+   * a re-emitted or restored finish from writing the same draft twice. The block stays editable
+   * until "Next block" marks it done; only the draft records today's measured result.
    */
-  private fun offerMetconResult(
-    record: WorkoutRecord,
-    block: Int,
-    status: TimerStatus?,
-    sheet: RunSheet?,
-  ) {
-    val finished =
-      RunMapping.relevant(status, workoutId, block)?.takeIf {
-        !it.restOnly && it.state.phase == TimerPhase.Finished
-      }
-    val target =
-      record.plan.blocks.getOrNull(block)?.let { planBlock ->
-        if (planBlock.kind != BlockKind.Metcon) null
-        else metconModeOf(planBlock.format)?.let { mode -> planBlock to mode }
-      }
-    val alreadyOffered = savedState.get<Int>(KEY_METCON_OFFERED) == block || sheet != null
-    if (finished == null || target == null || alreadyOffered) return
-    if (record.isRunSession()) {
-      // A free run has no prescribed distance or time: ask for the manual fact instead of a metcon
-      // result, and finish the session once it is saved (F18).
-      offerRunLog(block, elapsedWorkSeconds(finished.state.totalElapsed))
-      return
-    }
-    val (planBlock, mode) = target
-    // A for_time result has no rounds to count, so prefill the work time the timer measured:
-    // totalElapsed minus the start countdown. A run that reached its cap prefills the planned cap;
-    // every other mode keeps its fields untouched.
+  private suspend fun saveTimerDraft(block: Int, status: TimerStatus?) {
+    val candidate =
+      RunMapping.relevant(status, workoutId, block)
+        ?.takeIf { !it.restOnly && it.state.phase == TimerPhase.Finished }
+        ?.let { finished ->
+          record()
+            ?.plan
+            ?.blocks
+            ?.getOrNull(block)
+            ?.takeIf { TimerEngine.supports(it.format) }
+            ?.takeIf { savedState.get<Int>(KEY_TIMER_DRAFT) != block }
+            ?.let { planBlock -> finished to planBlock }
+        }
+    if (candidate == null) return
+    val (finished, planBlock) = candidate
     val timeSec =
-      when {
-        mode != MetconInputMode.Time -> 0
-        finished.state.finishReason == FinishReason.TimeCap ->
-          (planBlock.timer.timeCapSec ?: 0).coerceAtMost(MetconResultState.MAX_TIME_SEC)
-        else ->
-          (finished.state.totalElapsed - TimerEngine.COUNTDOWN)
-            .coerceAtLeast(Duration.ZERO)
-            .inWholeSeconds
-            .coerceAtMost(MetconResultState.MAX_TIME_SEC.toLong())
-            .toInt()
-      }
-    savedState[KEY_METCON_OFFERED] = block
-    mutableSheet.value =
-      RunSheet.Metcon(
-        MetconResultState(
-          blockIndex = block,
-          mode = mode,
-          timeCapSec = planBlock.timer.timeCapSec,
-          rounds = rounds.value.coerceAtMost(MetconResultState.MAX_ROUNDS),
-          extraReps = 0,
-          timeSec = timeSec,
-          cappedOut = finished.state.finishReason == FinishReason.TimeCap,
-        ),
+      (finished.state.totalElapsed - TimerEngine.COUNTDOWN)
+        .coerceAtLeast(Duration.ZERO)
+        .inWholeSeconds
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
+    val result =
+      MetconResult(
+        blockIndex = block,
+        rounds = position.value.rounds.takeIf { RunMapping.countsRounds(planBlock.format) },
+        extraReps = null,
+        timeSec = timeSec,
+        cappedOut = finished.state.finishReason == FinishReason.TimeCap,
+        source = FactSource.Timer,
       )
-  }
-
-  /** Work time of a finished clock, without the start countdown, as whole seconds. */
-  private fun elapsedWorkSeconds(totalElapsed: Duration): Int =
-    (totalElapsed - TimerEngine.COUNTDOWN)
-      .coerceAtLeast(Duration.ZERO)
-      .inWholeSeconds
-      .coerceAtMost(Int.MAX_VALUE.toLong())
-      .toInt()
-
-  /** Empty run entry of one finished session; the fact is always entered by the owner (F18). */
-  private fun offerRunLog(block: Int, elapsedSec: Int) {
-    savedState[KEY_METCON_OFFERED] = block
-    mutableSheet.value =
-      RunSheet.RunEdit(
-        SetRowUi(
-          itemIndex = 0,
-          setIndex = 0,
-          exerciseName = "",
-          plannedKg = null,
-          plannedReps = null,
-          loggedKg = null,
-          loggedReps = null,
-          done = false,
-          isRun = true,
-          blockIndex = block,
-        ),
-        RunLogState.freeRun(block, elapsedSec, locale()),
-      )
-  }
-
-  /** Logs a run round; sets-like blocks also start the rest after the round. */
-  private suspend fun tapRun(row: SetRowUi, record: WorkoutRecord, block: Int) {
-    val written = logRunAsPlanned(record, block, row, workouts, workoutId, ::write)
-    val fresh = if (written) record() else null
-    if (fresh != null && fresh.plan.blocks.getOrNull(block)?.format == BlockFormat.Sets) {
-      startRestAfter(fresh, block, row)
+    if (write { workouts.saveTimerDraft(workoutId, result) }) {
+      savedState[KEY_TIMER_DRAFT] = block
     }
-  }
-
-  /** Rest follows a set only while another planned set of the same block is still open. */
-  private fun startRestAfter(record: WorkoutRecord, block: Int, row: SetRowUi) {
-    val done =
-      record.setLogs
-        .filter { it.blockIndex == block && it.done }
-        .map { it.itemIndex to it.setIndex }
-        .toSet()
-    val planBlock = record.plan.blocks[block]
-    val hasOpenSet = planBlock.items.anyOpenSet(done)
-    val restSec = planBlock.items[row.itemIndex].restSec ?: 0
-    if (hasOpenSet && restSec > 0) timer.startRest(workoutId, block, restSec)
-  }
-
-  /** Writes the run draft only while the sheet still matches an open round of the plan. */
-  private suspend fun saveRunEdit(
-    row: SetRowUi,
-    open: RunSheet.RunEdit,
-    record: WorkoutRecord,
-    block: Int,
-  ) {
-    val matches = open.row.itemIndex == row.itemIndex && open.row.setIndex == row.setIndex
-    val log =
-      if (matches && isPlannedRun(record, block, row)) {
-        open.draft.toLog()?.copy(blockIndex = block)
-      } else {
-        null
-      }
-    if (log == null || !write { workouts.logSet(workoutId, log) }) return
-    mutableSheet.value = null
-    if (record.isRunSession()) {
-      // The run log is the last step before the summary; the block is marked done so the session
-      // enters history with its place and the logged fact (F18, F10).
-      if (!write { workouts.markBlockCompleted(workoutId, block) }) return
-      timer.stop()
-      navigation.send(RunEvent.OpenSummary(workoutId))
-    }
-  }
-
-  /** Item and set must exist in the current plan, so a stale row never writes a foreign fact. */
-  private fun isPlannedSet(record: WorkoutRecord, block: Int, row: SetRowUi): Boolean {
-    val planBlock = record.plan.blocks.getOrNull(block)?.takeIf { it.format == BlockFormat.Sets }
-    val sets = planBlock?.items?.getOrNull(row.itemIndex)?.sets ?: 0
-    return row.setIndex in 0 until sets
   }
 
   private fun setRounds(block: Int, value: Int) {
     savedState[KEY_ROUNDS_BLOCK] = block
     savedState[KEY_ROUNDS] = value
-    rounds.value = value
+    position.update { it.copy(block = block, rounds = value, roundsBlock = block) }
   }
 
   private suspend fun record(): WorkoutRecord? = workouts.observe(workoutId).first()
@@ -786,31 +580,8 @@ class WorkoutRunViewModel(
     const val STOP_TIMEOUT_MS = 5_000L
     const val KEY_ROUNDS = "run_rounds"
     const val KEY_ROUNDS_BLOCK = "run_rounds_block"
-    const val KEY_METCON_OFFERED = "run_metcon_offered"
+    const val KEY_TIMER_DRAFT = "run_timer_draft"
   }
-}
-
-/** A stale or edited-away run round never writes a fact into the current block. */
-private fun isPlannedRun(record: WorkoutRecord, block: Int, row: SetRowUi): Boolean {
-  val planBlock = record.plan.blocks.getOrNull(block)
-  val item = planBlock?.items?.getOrNull(row.itemIndex)
-  val rounds = if (planBlock != null && item != null) RunMapping.logRounds(planBlock, item) else 0
-  return row.isRun && row.setIndex in 0 until rounds
-}
-
-/** Logs the planned distance and time of one run round under the shared write gate. */
-private suspend fun logRunAsPlanned(
-  record: WorkoutRecord,
-  block: Int,
-  row: SetRowUi,
-  workouts: WorkoutRepository,
-  workoutId: String,
-  write: suspend (suspend () -> Unit) -> Boolean,
-): Boolean {
-  val allowed =
-    isPlannedRun(record, block, row) && record.setLogs.none { it.matches(block, row) && it.done }
-  val log = if (allowed) row.runLog(block) else null
-  return log != null && write { workouts.logSet(workoutId, log) }
 }
 
 /**
@@ -837,35 +608,3 @@ private fun sameBlockAt(before: List<Block>, after: List<Block>, index: Int): Bo
 
 private fun Block.identity(): BlockIdentity =
   BlockIdentity(kind, format, note, items.map { it.exerciseId ?: it.newExercise?.name })
-
-/** True while at least one planned set of the block is still not marked done. */
-private fun List<Item>.anyOpenSet(done: Set<Pair<Int, Int>>): Boolean = indices.any { itemIndex ->
-  (0 until (this[itemIndex].sets ?: 0)).any { (itemIndex to it) !in done }
-}
-
-private fun SetLog.matches(block: Int, row: SetRowUi): Boolean =
-  blockIndex == block && itemIndex == row.itemIndex && setIndex == row.setIndex
-
-private fun SetRowUi.toLog(block: Int, kg: Double?, reps: Int?): SetLog =
-  SetLog(block, itemIndex, setIndex, kg = kg, reps = reps, timeSec = null, done = true)
-
-/** A tap takes the planned distance and time as the fact, or the earlier edited values. */
-private fun SetRowUi.runLog(block: Int): SetLog? {
-  val distance = loggedDistanceM ?: plannedDistanceM
-  val time = loggedTimeSec ?: plannedTimeSec
-  return when {
-    distance == null || time == null -> null
-    distance <= 0 || time <= 0 -> null
-    else ->
-      SetLog(
-        block,
-        itemIndex,
-        setIndex,
-        kg = null,
-        reps = null,
-        timeSec = time,
-        done = true,
-        distanceM = distance,
-      )
-  }
-}

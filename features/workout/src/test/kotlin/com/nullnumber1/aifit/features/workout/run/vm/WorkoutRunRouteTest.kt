@@ -70,7 +70,7 @@ class WorkoutRunRouteTest {
   }
 
   @Test
-  fun `finishing the last for_time block opens the metcon result`() {
+  fun `finishing the last for_time block opens no result sheet`() {
     val timer = FakeTimer()
     val summaries = mutableListOf<String>()
     render(
@@ -93,7 +93,7 @@ class WorkoutRunRouteTest {
     compose.waitForIdle()
 
     assertEquals(listOf("finish"), timer.calls)
-    compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
+    compose.onAllNodesWithText(app.getString(R.string.log_metcon_result)).assertCountEquals(0)
     assertEquals(emptyList<String>(), summaries)
   }
 
@@ -140,7 +140,7 @@ class WorkoutRunRouteTest {
   }
 
   @Test
-  fun `an arriving metcon result hides the adjust sheet but keeps its draft`() {
+  fun `a finished timer leaves the adjust sheet and its draft open`() {
     val timer = FakeTimer()
     render(timer, RecordingRegistry(answer = true))
 
@@ -157,8 +157,8 @@ class WorkoutRunRouteTest {
     )
     compose.waitForIdle()
 
-    compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
-    compose.onAllNodesWithText(app.getString(R.string.preview_feedback_label)).assertCountEquals(0)
+    compose.onNodeWithText(app.getString(R.string.preview_feedback_label)).assertIsDisplayed()
+    compose.onAllNodesWithText(app.getString(R.string.log_metcon_result)).assertCountEquals(0)
   }
 
   @Test
@@ -220,7 +220,7 @@ class WorkoutRunRouteTest {
     compose.waitForIdle()
     compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.Dismiss) }
     compose.waitForIdle()
-    openMetconSheet(timer)
+    openTechniqueSheet(vm)
 
     failDownload(vm, speechModels)
     val downloadsBeforeRetry = speechModels.downloads
@@ -247,7 +247,7 @@ class WorkoutRunRouteTest {
 
     compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
     compose.waitForIdle()
-    openMetconSheet(timer)
+    openTechniqueSheet(vm)
     failDownload(vm, speechModels)
     val downloadsBeforeRetry = speechModels.downloads
 
@@ -321,16 +321,10 @@ class WorkoutRunRouteTest {
     return root
   }
 
-  private fun openMetconSheet(timer: FakeTimer) {
-    timer.emit(
-      RunVmFixtures.status(
-        RunVmFixtures.AMRAP,
-        TimerPhase.Finished,
-        finishReason = FinishReason.Completed,
-      ),
-    )
+  private fun openTechniqueSheet(vm: WorkoutRunViewModel) {
+    compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.OpenTechnique) }
     compose.waitForIdle()
-    compose.onNodeWithText(app.getString(R.string.log_metcon_result)).assertIsDisplayed()
+    compose.onNodeWithText(app.getString(R.string.workout_technique_empty)).assertIsDisplayed()
   }
 
   private fun failDownload(vm: WorkoutRunViewModel, speechModels: FakeSpeechModels) {

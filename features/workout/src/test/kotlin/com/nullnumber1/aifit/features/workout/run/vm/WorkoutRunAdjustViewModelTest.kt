@@ -220,11 +220,11 @@ class WorkoutRunAdjustViewModelTest {
     }
 
   @Test
-  fun `a metcon result sheet preserves the adjust draft and returns to it on dismissal`() =
+  fun `a finished timer leaves the adjust sheet and its draft alone`() =
     runTest(dispatcher) {
       val timer = FakeTimer()
-      val vm =
-        viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1))), timer)
+      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(0, 1)))
+      val vm = viewModel(workouts, timer)
       advanceUntilIdle()
       vm.onAdjustEvent(Open)
       advanceUntilIdle()
@@ -234,13 +234,14 @@ class WorkoutRunAdjustViewModelTest {
         RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Completed),
       )
       advanceUntilIdle()
-      assertIs<RunSheet.Metcon>(vm.sheet.value)
-      assertEquals("less pressing", assertNotNull(vm.adjust.value).feedback)
-
-      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
-      advanceUntilIdle()
       assertNull(vm.sheet.value)
       assertEquals("less pressing", assertNotNull(vm.adjust.value).feedback)
+      assertEquals(1, workouts.timerDrafts.size)
+
+      vm.onAdjustEvent(RunAdjustEvent.Dismiss)
+      advanceUntilIdle()
+      assertNull(vm.sheet.value)
+      assertNull(vm.adjust.value)
     }
 
   @Test
@@ -326,7 +327,7 @@ class WorkoutRunAdjustViewModelTest {
     }
 
   @Test
-  fun `a rework answer leaves a metcon result sheet open`() =
+  fun `a rework answer leaves the run screen without a result sheet`() =
     runTest(dispatcher) {
       val gate = CompletableDeferred<Unit>()
       val timer = FakeTimer()
@@ -353,11 +354,11 @@ class WorkoutRunAdjustViewModelTest {
         RunVmFixtures.status(AMRAP, TimerPhase.Finished, finishReason = FinishReason.Completed),
       )
       advanceUntilIdle()
-      assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertNull(vm.sheet.value)
 
       gate.complete(Unit)
       advanceUntilIdle()
-      assertIs<RunSheet.Metcon>(vm.sheet.value)
+      assertNull(vm.sheet.value)
       assertEquals("Reworked", checkNotNull(workouts.get(RunVmFixtures.ID)).plan.title)
     }
 
@@ -536,7 +537,7 @@ class WorkoutRunAdjustViewModelTest {
       val saved =
         SavedStateHandle(
           mapOf(
-            "run_metcon_offered" to AMRAP,
+            "run_timer_draft" to AMRAP,
             "run_rounds_block" to AMRAP,
             "run_rounds" to 5,
           ),
@@ -558,7 +559,7 @@ class WorkoutRunAdjustViewModelTest {
       assertEquals(RunPhase.Ready, clock.phase)
       assertEquals(300.seconds, clock.remaining)
       assertEquals(0, run.roundsCounted)
-      assertTrue(vm.sheet.value !is RunSheet.Metcon)
+      assertNull(vm.sheet.value)
       assertTrue(timer.calls.none { it.startsWith("startBlock") })
     }
 

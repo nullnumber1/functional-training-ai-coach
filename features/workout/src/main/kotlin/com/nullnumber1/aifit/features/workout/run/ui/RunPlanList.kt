@@ -49,7 +49,7 @@ internal fun RunPlanList(items: List<ItemUi>, modifier: Modifier = Modifier) {
       val count = item.item.sets?.coerceAtLeast(1) ?: 1
       Text(
         item.name,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier =
           Modifier.padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs)

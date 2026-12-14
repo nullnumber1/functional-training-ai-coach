@@ -165,7 +165,7 @@ internal class RunAdjustController(
   /**
    * Publishes the technique of one position, the hero's or any tapped row; the block position and
    * the timer are left alone. One catalog read, then an atomic publish only if no sheet opened
-   * meanwhile, so a finished metcon result is never overwritten by this hint.
+   * meanwhile, so a sheet opened by another action is never overwritten by this hint.
    */
   private suspend fun publishTechnique(block: Int, item: Int) {
     val source =
