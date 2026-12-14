@@ -507,6 +507,7 @@ private enum class BlockRowSlot {
 
 internal object BlockRowTags {
   const val ROOT = "block-row"
+  const val ICON = "block-row-icon"
 }
 
 /**
@@ -557,10 +558,11 @@ private fun BlockRow(block: BlockLine) {
 }
 
 /**
- * The `IslandRow` of `main` (transparent `ListItem`, touch-target minimum) with the chip either
- * trailing or under the format line. Content is centered vertically at every font size: the default
- * alignment of `ListItem` moves to the top once the row grows, which would leave a trailing chip
- * off center.
+ * The transparent `ListItem` of the block row (touch-target minimum) with the chip either trailing
+ * or under the format line. With [inline] the name and the format are the only two lines, so the
+ * content stays centered at every font size and the trailing chip stays centered with it. When the
+ * chip wraps under the format the row has three lines: the leading icon is aligned with the top of
+ * the first text line, as Material 3 does for three-line list items.
  */
 @Composable
 private fun BlockIslandRow(
@@ -570,7 +572,7 @@ private fun BlockIslandRow(
   headlineModifier: Modifier = Modifier,
 ) {
   ListItem(
-    leadingContent = { BlockKindIcon(block.kind) },
+    leadingContent = { BlockKindIcon(block.kind, modifier = Modifier.testTag(BlockRowTags.ICON)) },
     trailingContent = if (inline) ({ BlockDoseChip(block) }) else null,
     supportingContent = {
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -582,7 +584,7 @@ private fun BlockIslandRow(
         if (!inline) BlockDoseChip(block)
       }
     },
-    verticalAlignment = Alignment.CenterVertically,
+    verticalAlignment = if (inline) Alignment.CenterVertically else Alignment.Top,
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
   ) {
