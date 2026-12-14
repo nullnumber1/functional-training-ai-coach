@@ -68,6 +68,7 @@ import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.HeroCard
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -75,6 +76,7 @@ import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
@@ -238,6 +240,23 @@ private fun ReadyBody(
 /** Material's compact height bucket ends just below 480 dp. */
 private const val COMPACT_HEIGHT_DP = 480
 
+/** The pinned actions may take at most a quarter of the space left for the workout. */
+private const val PINNED_AREA_MAX_SHARE = 0.25f
+
+/** At this scale the workout grows while the fixed-height actions keep their room. */
+private const val LARGE_FONT_SCALE = 2f
+
+internal object TodayActionTags {
+  const val SCROLL = "today-scroll-content"
+  const val PINNED = "today-pinned-actions"
+  const val SECONDARY = "today-secondary-actions"
+}
+
+private enum class TodayBodySlot {
+  Measure,
+  Content,
+}
+
 @Composable
 private fun NextWorkoutBody(
   next: NextWorkoutUi,
@@ -253,61 +272,117 @@ private fun NextWorkoutBody(
   runEnabled: Boolean = true,
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
-  val density = LocalDensity.current.density
-  val compactHeight = LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * density
-  Column(modifier = Modifier.fillMaxSize()) {
-    Column(
-      modifier =
-        Modifier.weight(1f)
-          .fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xl),
-      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
-    ) {
-      // Fixed indices keep the other sections from replaying when an error banner appears.
-      if (error != null) {
-        GenerationErrorBanner(
-          error,
-          onRetry,
-          onOpenSettings,
-          onDismissError,
-          Modifier.entrance(0),
-        )
-      }
-      Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
-      WorkoutHero(next, Modifier.entrance(2), onHeadingLayout)
-      Column(
-        modifier = Modifier.entrance(3),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      ) {
-        SectionHeader(title = stringResource(R.string.today_blocks), count = next.blocks.size)
-        IslandGroup(title = null) {
-          next.blocks.forEachIndexed { index, block -> row(index) { BlockRow(block) } }
+  val localDensity = LocalDensity.current
+  val compactHeight =
+    LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * localDensity.density
+  val largeFont = localDensity.fontScale >= LARGE_FONT_SCALE
+  val scrollState = rememberScrollState()
+  SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+    // Measured, never placed: the pinned height follows the real buttons rather than a guessed
+    // dp value, so a taller action block on any device triggers the same layout.
+    val fullActionsHeight =
+      subcompose(TodayBodySlot.Measure) {
+          TodayActionBlock(
+            next = next,
+            onOpenNext = onOpenNext,
+            onCheckin = onCheckin,
+            onStartRun = onStartRun,
+            runEnabled = runEnabled,
+            modifier = Modifier.clearAndSetSemantics {},
+          )
         }
-      }
-      // In a compact window a pinned action block would leave only a sliver for the workout card,
-      // so the actions become the last item of the scroll instead.
-      if (compactHeight) {
-        TodayActionBlock(
-          next = next,
-          onOpenNext = onOpenNext,
-          onCheckin = onCheckin,
-          onStartRun = onStartRun,
-          runEnabled = runEnabled,
-          modifier = Modifier.entrance(4),
-        )
-      }
-    }
-    if (!compactHeight) {
-      TodayActionBlock(
-        next = next,
-        onOpenNext = onOpenNext,
-        onCheckin = onCheckin,
-        onStartRun = onStartRun,
-        runEnabled = runEnabled,
-        modifier = Modifier.entrance(4),
-      )
-    }
+        .sumOf { it.measure(constraints.copy(minHeight = 0)).height }
+    // Below the large scale the workout fits above the actions; at 2x its text grows while the
+    // buttons keep their minimum heights, so the measured share decides on the real action block.
+    val contentHeight = (constraints.maxHeight - fullActionsHeight).coerceAtLeast(0)
+    val splitActions =
+      !compactHeight && largeFont && fullActionsHeight > contentHeight * PINNED_AREA_MAX_SHARE
+    val body =
+      subcompose(TodayBodySlot.Content) {
+          Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+              modifier =
+                // The fade wraps the scroll, not its content: its bounds must be the viewport,
+                // otherwise the gradient lands below the visible edge.
+                Modifier.weight(1f)
+                  .fillMaxWidth()
+                  .fadeOverflow(scrollState.canScrollForward, FadeOverflowOrientation.Bottom)
+                  .verticalScroll(scrollState)
+                  .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xl)
+                  .testTag(TodayActionTags.SCROLL),
+              verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
+            ) {
+              // Fixed indices keep the other sections from replaying when an error banner appears.
+              if (error != null) {
+                GenerationErrorBanner(
+                  error,
+                  onRetry,
+                  onOpenSettings,
+                  onDismissError,
+                  Modifier.entrance(0),
+                )
+              }
+              Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
+              WorkoutHero(next, Modifier.entrance(2), onHeadingLayout)
+              Column(
+                modifier = Modifier.entrance(3),
+                verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+              ) {
+                SectionHeader(
+                  title = stringResource(R.string.today_blocks),
+                  count = next.blocks.size,
+                )
+                IslandGroup(title = null) {
+                  next.blocks.forEachIndexed { index, block -> row(index) { BlockRow(block) } }
+                }
+              }
+              // A compact window puts every action at the end of the scroll. When the pinned
+              // block is too large only the secondary actions join it there.
+              when {
+                compactHeight ->
+                  TodayActionBlock(
+                    next = next,
+                    onOpenNext = onOpenNext,
+                    onCheckin = onCheckin,
+                    onStartRun = onStartRun,
+                    runEnabled = runEnabled,
+                    modifier = Modifier.entrance(4),
+                  )
+                splitActions ->
+                  TodaySecondaryActions(
+                    secondaryLabel = stringResource(R.string.today_generate_new),
+                    onSecondary = onCheckin,
+                    runLabel = stringResource(R.string.today_start_run),
+                    onStartRun = onStartRun,
+                    runEnabled = runEnabled,
+                    modifier = Modifier.entrance(4).testTag(TodayActionTags.SECONDARY),
+                  )
+              }
+            }
+            if (!compactHeight) {
+              if (splitActions) {
+                TodayPinnedStart(
+                  next = next,
+                  onOpenNext = onOpenNext,
+                  modifier = Modifier.entrance(4).testTag(TodayActionTags.PINNED),
+                )
+              } else {
+                TodayActionBlock(
+                  next = next,
+                  onOpenNext = onOpenNext,
+                  onCheckin = onCheckin,
+                  onStartRun = onStartRun,
+                  runEnabled = runEnabled,
+                  modifier = Modifier.entrance(4).testTag(TodayActionTags.PINNED),
+                )
+              }
+            }
+          }
+        }
+        .map { it.measure(constraints) }
+    val width = body.maxOfOrNull { it.width } ?: constraints.minWidth
+    val height = body.maxOfOrNull { it.height } ?: constraints.minHeight
+    layout(width, height) { body.forEach { it.place(0, 0) } }
   }
 }
 
@@ -321,17 +396,33 @@ private fun TodayActionBlock(
   runEnabled: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  TodayActions(
+    primaryLabel =
+      stringResource(if (next.inProgress) R.string.today_continue else R.string.today_start),
+    onPrimary = onOpenNext,
+    primaryIcon = Icons.Default.PlayArrow,
+    secondaryLabel = stringResource(R.string.today_generate_new),
+    onSecondary = onCheckin,
+    runLabel = stringResource(R.string.today_start_run),
+    onStartRun = onStartRun,
+    runEnabled = runEnabled,
+    modifier = modifier,
+  )
+}
+
+/** Only the primary action is pinned when the full block would crowd the workout. */
+@Composable
+private fun TodayPinnedStart(
+  next: NextWorkoutUi,
+  onOpenNext: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   Column(modifier) {
-    TodayActions(
-      primaryLabel =
+    TodayPrimaryAction(
+      label =
         stringResource(if (next.inProgress) R.string.today_continue else R.string.today_start),
-      onPrimary = onOpenNext,
-      primaryIcon = Icons.Default.PlayArrow,
-      secondaryLabel = stringResource(R.string.today_generate_new),
-      onSecondary = onCheckin,
-      runLabel = stringResource(R.string.today_start_run),
-      onStartRun = onStartRun,
-      runEnabled = runEnabled,
+      onClick = onOpenNext,
+      icon = Icons.Default.PlayArrow,
     )
   }
 }
@@ -656,6 +747,7 @@ private fun NoWorkoutBody(
 private fun TodayActions(
   primaryLabel: String,
   onPrimary: () -> Unit,
+  modifier: Modifier = Modifier,
   primaryIcon: ImageVector? = null,
   secondaryLabel: String? = null,
   onSecondary: () -> Unit = {},
@@ -663,40 +755,68 @@ private fun TodayActions(
   onStartRun: () -> Unit = {},
   runEnabled: Boolean = true,
 ) {
+  Column(modifier) {
+    TodayPrimaryAction(primaryLabel, onPrimary, icon = primaryIcon)
+    TodaySecondaryActions(secondaryLabel, onSecondary, runLabel, onStartRun, runEnabled)
+  }
+}
+
+@Composable
+private fun TodayPrimaryAction(
+  label: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  icon: ImageVector? = null,
+) {
   Button(
-    onClick = onPrimary,
+    onClick = onClick,
     modifier =
-      Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+      modifier
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
         .fillMaxWidth()
         .heightIn(min = AppTheme.sizes.primaryAction),
   ) {
-    if (primaryIcon != null) {
-      Icon(primaryIcon, contentDescription = null)
+    if (icon != null) {
+      Icon(icon, contentDescription = null)
       Spacer(Modifier.width(AppTheme.spacing.s))
     }
-    Text(text = primaryLabel, style = MaterialTheme.typography.titleMedium)
+    Text(text = label, style = MaterialTheme.typography.titleMedium)
   }
-  if (secondaryLabel != null) {
-    TextButton(
-      onClick = onSecondary,
-      modifier =
-        Modifier.fillMaxWidth()
-          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
-          .heightIn(min = AppTheme.sizes.touchTarget),
-    ) {
-      Text(text = secondaryLabel)
+}
+
+/** The two secondary buttons are grouped so they can move together to the end of the scroll. */
+@Composable
+private fun TodaySecondaryActions(
+  secondaryLabel: String?,
+  onSecondary: () -> Unit,
+  runLabel: String?,
+  onStartRun: () -> Unit,
+  runEnabled: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier) {
+    if (secondaryLabel != null) {
+      TextButton(
+        onClick = onSecondary,
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
+            .heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(text = secondaryLabel)
+      }
     }
-  }
-  if (runLabel != null) {
-    TextButton(
-      onClick = onStartRun,
-      enabled = runEnabled,
-      modifier =
-        Modifier.fillMaxWidth()
-          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
-          .heightIn(min = AppTheme.sizes.touchTarget),
-    ) {
-      Text(text = runLabel)
+    if (runLabel != null) {
+      TextButton(
+        onClick = onStartRun,
+        enabled = runEnabled,
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
+            .heightIn(min = AppTheme.sizes.touchTarget),
+      ) {
+        Text(text = runLabel)
+      }
     }
   }
 }

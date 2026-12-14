@@ -221,12 +221,12 @@ class TodayScreenScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun readyRussianLargeFont() {
     capture(ready(nextWorkout), ThemeMode.Light, "today_ready_ru_font_2")
+    // At this scale the secondary actions move to the end of the scroll, below the fold.
     listOf(
         label(R.string.today_greeting_evening),
         quantity(R.plurals.today_last_workout_days, 5),
         label(R.string.today_workout_of_the_day),
         label(R.string.today_start),
-        label(R.string.today_generate_new),
       )
       .forEach { assertWithinScreen(it) }
   }
