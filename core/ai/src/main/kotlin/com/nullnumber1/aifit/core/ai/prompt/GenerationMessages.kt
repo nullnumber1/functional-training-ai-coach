@@ -14,6 +14,7 @@ import java.time.LocalDate
 
 internal const val TODAY_TITLE = "Today"
 internal const val CHECKIN_TITLE = "Check-in"
+internal const val WITH_PARTNER_LINE = "Trains with a partner today"
 private const val NO_CHECKIN = "Not given. Plan for 60 minutes and say so in the rationale."
 private const val NOT_GIVEN = "not given"
 private const val NONE = "none"
@@ -79,6 +80,7 @@ internal fun checkinBody(checkin: Checkin?): String = buildList {
       else "Sore: ${checkin.soreAreas.joinToString(", ") { it.serialName() }}",
     )
     add(checkin.note?.takeIf { it.isNotBlank() }?.let { "Note: $it" } ?: "Note: $NONE")
+    if (checkin.withPartner) add(WITH_PARTNER_LINE)
   }
 }
   .joinToString("\n")

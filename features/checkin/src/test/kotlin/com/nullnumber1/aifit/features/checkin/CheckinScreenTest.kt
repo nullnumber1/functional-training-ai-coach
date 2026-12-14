@@ -2,6 +2,8 @@ package com.nullnumber1.aifit.features.checkin
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -33,6 +36,7 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.EntranceSemantics
+import com.nullnumber1.aifit.core.ui.testing.contrastRatio
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
@@ -165,6 +169,7 @@ class CheckinScreenTest {
         label(com.nullnumber1.aifit.core.ui.R.string.dictation_button_start),
       )
       .assertHasClickAction()
+      .performScrollTo()
       .performClick()
 
     assertEquals(1, dictations)
@@ -208,7 +213,53 @@ class CheckinScreenTest {
   }
 
   @Test
-  fun `four islands enter once and settle without replaying on state changes`() {
+  @Config(fontScale = 2f)
+  fun `partner chip at double font fits and keeps label contrast`() {
+    var colors: ColorScheme? = null
+    compose.setContent {
+      AppTheme {
+        colors = MaterialTheme.colorScheme
+        CheckinScreen(
+          state = CheckinUiState(withPartner = true),
+          onMinutes = {},
+          onEnergy = {},
+          onToggleArea = {},
+          onNote = {},
+          onGenerate = {},
+          onTogglePartner = {},
+        )
+      }
+    }
+
+    val chip =
+      compose
+        .onNodeWithText(label(R.string.checkin_partner_label))
+        .performScrollTo()
+        .assertIsDisplayed()
+    val bounds = chip.fetchSemanticsNode().boundsInRoot
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    assertTrue(
+      "partner chip is clipped: $bounds",
+      bounds.left >= 0f && bounds.right <= screen.width.toFloat(),
+    )
+    assertTrue(
+      "partner chip is clipped vertically: $bounds",
+      bounds.top >= 0f && bounds.bottom <= screen.height.toFloat(),
+    )
+
+    val scheme = checkNotNull(colors)
+    assertTrue(
+      "unselected label contrast is too low",
+      contrastRatio(scheme.onSurface, scheme.surfaceContainer) >= 4.5,
+    )
+    assertTrue(
+      "selected label contrast is too low",
+      contrastRatio(scheme.onPrimary, scheme.primary) >= 4.5,
+    )
+  }
+
+  @Test
+  fun `five islands enter once and settle without replaying on state changes`() {
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     compose.mainClock.autoAdvance = false
     var energy by mutableStateOf<Int?>(null)
@@ -231,10 +282,11 @@ class CheckinScreenTest {
     compose.waitForIdle()
 
     val initial = entranceAlphas()
-    assertEquals(4, initial.size)
+    assertEquals(5, initial.size)
     assertEquals(0f, initial[1])
     assertEquals(0f, initial[2])
     assertEquals(0f, initial[3])
+    assertEquals(0f, initial[4])
 
     compose.mainClock.advanceTimeBy(SETTLE_MS)
     compose.waitForIdle()
@@ -256,7 +308,7 @@ class CheckinScreenTest {
     compose.waitForIdle()
 
     val alphas = entranceAlphas()
-    assertEquals(4, alphas.size)
+    assertEquals(5, alphas.size)
     assertTrue("instant branch was skipped: $alphas", alphas.all { it == 1f })
   }
 
@@ -288,10 +340,11 @@ class CheckinScreenTest {
     val keyboardPx = with(compose.density) { KEYBOARD_DP.dp.toPx() }.toInt()
     val screenHeight = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().size.height
     val keyboardTop = screenHeight.toFloat() - keyboardPx
-    val noteField = compose.onNode(hasSetTextAction())
+    val noteField = compose.onNode(hasSetTextAction()).performScrollTo()
+    val noteBounds = noteField.fetchSemanticsNode().boundsInRoot
     assertTrue(
-      "the test needs a note field below the future keyboard top",
-      noteField.fetchSemanticsNode().boundsInRoot.bottom > keyboardTop,
+      "the test needs a note field below the future keyboard top: $noteBounds",
+      noteBounds.bottom > keyboardTop,
     )
     noteField.performTextInput("x")
     compose.runOnIdle { ime.value = keyboardPx }
@@ -342,8 +395,8 @@ class CheckinScreenTest {
     )
 
   private companion object {
-    /** Screen title plus the four section headers. */
-    const val HEADINGS = 5
+    /** Screen title plus the five section headers shown without a place or carried items. */
+    const val HEADINGS = 6
     const val SETTLE_MS = 2_000L
     const val KEYBOARD_DP = 320
     const val FRAMES_TO_SETTLE = 30

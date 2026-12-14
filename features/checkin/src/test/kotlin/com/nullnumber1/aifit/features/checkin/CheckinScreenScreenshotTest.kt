@@ -74,6 +74,33 @@ class CheckinScreenScreenshotTest {
     capture(ThemeMode.Light, filled = false, "checkin_empty_double_font_light")
 
   @Test
+  @Config(fontScale = 2f)
+  fun partnerSelectedDoubleFontLight() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        CheckinScreen(
+          state =
+            CheckinUiState(
+              minutes = CheckinUiState.LONG_MINUTES,
+              energy = 4,
+              soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
+              note = "Rack is busy",
+              withPartner = true,
+            ),
+          onMinutes = {},
+          onEnergy = {},
+          onToggleArea = {},
+          onNote = {},
+          onGenerate = {},
+          onTogglePartner = {},
+        )
+      }
+    }
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/checkin_partner_double_font_light.png")
+  }
+
+  @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun filledRussian() = capture(ThemeMode.Light, filled = true, "checkin_filled_ru_font_1")
 

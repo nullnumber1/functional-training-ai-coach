@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.core.model.workoutPlanSchema
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val TODAY: LocalDate = LocalDate.parse("2026-12-06")
@@ -74,6 +75,17 @@ class GenerationMessagesTest {
       """
         .trimIndent()
     assertEquals(expected, GenerationMessages.build(context, fullCheckin, TODAY)[1].content)
+  }
+
+  @Test
+  fun `a partner check-in states the partner line and a solo one does not`() {
+    val withPartner =
+      GenerationMessages.build(context, fullCheckin.copy(withPartner = true), TODAY)[1].content
+    val solo = GenerationMessages.build(context, fullCheckin, TODAY)[1].content
+
+    assertTrue(WITH_PARTNER_LINE in withPartner)
+    assertFalse(WITH_PARTNER_LINE in solo)
+    assertTrue("Note: rack is busy\n$WITH_PARTNER_LINE" in withPartner)
   }
 
   @Test
