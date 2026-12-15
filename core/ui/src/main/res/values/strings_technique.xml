@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="technique_open">Technique for %1$s</string>
+  <string name="technique_image">Image %1$d</string>
+  <string name="technique_edit">Edit</string>
+  <string name="technique_empty">No description for this exercise yet</string>
+  <string name="technique_source">Source</string>
+  <string name="technique_license">License</string>
+  <string name="technique_license_cc_by_sa">CC BY-SA 4.0</string>
+</resources>

@@ -29,13 +29,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
+import com.nullnumber1.aifit.core.ui.technique.TECHNIQUE_SCROLL_TAG
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheet
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetContent
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.run.ui.CurrentExercise
 import com.nullnumber1.aifit.features.workout.run.ui.sampleBlock
 import kotlin.math.roundToInt
@@ -329,8 +332,7 @@ class TechniqueSheetTest {
         "Drive through your heels and extend your hips and knees together.",
       )
     val editLabel =
-      ApplicationProvider.getApplicationContext<Context>()
-        .getString(R.string.workout_technique_edit)
+      ApplicationProvider.getApplicationContext<Context>().getString(CoreUiR.string.technique_edit)
     renderWithNavigationBar(navBarDp) {
       TechniqueSheet(
         "Разведение рук перед грудью с резиновым жгутом",

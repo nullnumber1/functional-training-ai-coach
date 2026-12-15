@@ -21,12 +21,12 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
 
 /** Manual edit of a block timer. Sets and flow blocks have no timer and no sheet. */
 @Composable

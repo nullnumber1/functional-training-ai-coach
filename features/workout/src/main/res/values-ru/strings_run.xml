@@ -53,6 +53,4 @@
   <string name="run_loading">Загрузка тренировки</string>
   <string name="run_error">Тренировка недоступна</string>
   <string name="run_back">Назад</string>
-  <string name="run_technique_open">Техника упражнения %1$s</string>
-  <string name="run_technique_image">Изображение %1$d</string>
 </resources>

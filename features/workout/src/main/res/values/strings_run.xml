@@ -50,6 +50,4 @@
   <string name="run_loading">Loading workout</string>
   <string name="run_error">Workout unavailable</string>
   <string name="run_back">Back</string>
-  <string name="run_technique_open">Technique for %1$s</string>
-  <string name="run_technique_image">Image %1$d</string>
 </resources>

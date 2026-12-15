@@ -28,17 +28,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.util.Locale
+
+/** Test hook: locates the exercise title of one review group. */
+internal const val SUMMARY_REVIEW_TITLE_TAG = "summary_review_title"
 
 /** Phase-specific body of the voice debrief; no text placeholders while waiting (F19). */
 @Composable
@@ -66,6 +72,7 @@ internal fun DebriefSection(
         rows = phase.rows,
         onKgChanged = callbacks.onKgChanged,
         onRowClick = { editingKey = it },
+        onTechniqueClick = callbacks.onExerciseClick,
         modifier = modifier,
       )
       val editingRow = editingKey?.let { key -> phase.rows.firstOrNull { it.key == key } }
@@ -173,6 +180,7 @@ private fun ReviewTable(
   rows: List<ReviewRow>,
   onKgChanged: (String, Double?) -> Unit,
   onRowClick: (String) -> Unit,
+  onTechniqueClick: (TechniqueSheetTarget) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -192,10 +200,32 @@ private fun ReviewTable(
     var previousTitle: ReviewTitle? = null
     rows.forEach { row ->
       if (row.title != previousTitle) {
+        val title = row.title.resolve()
+        val technique = row.technique
         Text(
-          text = row.title.resolve(),
+          text = title,
           style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.padding(top = AppTheme.spacing.s),
+          // The title is the exercise name row: tapping it opens its technique, while the value
+          // cells below keep their own edit action. clickable gives the row a 48 dp touch target
+          // without changing the compact table's layout.
+          modifier =
+            Modifier.padding(top = AppTheme.spacing.s)
+              .then(
+                if (technique != null) {
+                  Modifier.clickable(
+                      onClick = {
+                        onTechniqueClick(
+                          TechniqueSheetTarget(content = technique, note = row.note),
+                        )
+                      },
+                      onClickLabel = stringResource(CoreR.string.technique_open, title),
+                      role = Role.Button,
+                    )
+                    .testTag("$SUMMARY_REVIEW_TITLE_TAG:${row.key}")
+                } else {
+                  Modifier
+                },
+              ),
         )
         previousTitle = row.title
       }

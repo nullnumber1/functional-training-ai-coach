@@ -25,6 +25,7 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
@@ -41,7 +42,6 @@ import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.ExercisePi
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.ItemEdit
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.Technique
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewSheet.TimerEdit
-import com.nullnumber1.aifit.features.workout.technique.techniqueOf
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
