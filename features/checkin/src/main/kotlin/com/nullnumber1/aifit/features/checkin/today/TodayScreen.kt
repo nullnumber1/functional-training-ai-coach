@@ -83,6 +83,7 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
+import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.R
 import com.nullnumber1.aifit.features.checkin.generation.GenerationError
@@ -937,7 +938,10 @@ internal fun RunPlaceSheetContent(
       ChoiceButtonGroup(
         options = state.places.map(Place::id),
         selected = state.selectedId,
-        optionLabel = { id -> state.places.first { it.id == id }.name },
+        optionLabel = { id ->
+          val place = state.places.first { it.id == id }
+          placeDisplayName(place.name, place.type)
+        },
         onSelect = onSelect,
         allowOverflow = false,
       )
