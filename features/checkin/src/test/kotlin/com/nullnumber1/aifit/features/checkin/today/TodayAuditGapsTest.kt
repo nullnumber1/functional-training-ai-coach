@@ -2,7 +2,10 @@ package com.nullnumber1.aifit.features.checkin.today
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -173,6 +176,41 @@ class TodayAuditGapsTest {
         .fetchSemanticsNode()
         .boundsInRoot
     val title = text(label(BlockKind.Warmup.labelRes())).boundsInRoot
+    assertTrue(
+      "leading icon top ${icon.top} does not match name top ${title.top}",
+      abs(icon.top - title.top) <= px(1.dp),
+    )
+  }
+
+  // The chip fits beside a short name, but a two-word format label wraps: that still makes three
+  // lines, so the leading icon must follow the first text line instead of staying centered. The
+  // required width reproduces the narrow text column of a longer label or a narrower window.
+  @Test
+  @Config(qualifiers = "ru-w320dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `wrapped format label top aligns leading icon with name`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Column(modifier = Modifier.requiredWidth(395.dp)) {
+            BlockRow(block = BlockLine(BlockKind.Metcon, BlockFormat.ForTime, 3))
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val name = label(BlockKind.Metcon.labelRes())
+    val format = label(BlockFormat.ForTime.labelRes())
+    assertTrue("name wrapped to ${layoutOf(name).lineCount} lines", layoutOf(name).lineCount == 1)
+    assertTrue(
+      "format wrapped to ${layoutOf(format).lineCount} lines",
+      layoutOf(format).lineCount == 2,
+    )
+    val icon =
+      compose
+        .onAllNodes(hasTestTag(BlockRowTags.ICON) and placed, useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val title = text(name).boundsInRoot
     assertTrue(
       "leading icon top ${icon.top} does not match name top ${title.top}",
       abs(icon.top - title.top) <= px(1.dp),
