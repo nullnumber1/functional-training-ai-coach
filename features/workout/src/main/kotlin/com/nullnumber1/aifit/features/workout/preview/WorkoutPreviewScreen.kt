@@ -42,9 +42,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -70,10 +74,13 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -141,13 +148,17 @@ fun WorkoutPreviewScreen(
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
   onCancelRework: (() -> Unit)? = null,
 ) {
-  TonalBackground(modifier = modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  TonalBackground(modifier = modifier.fillMaxSize(), onGeometry = { backgroundGeometry = it }) {
     when (state) {
       PreviewUiState.Loading -> LoadingBody()
       PreviewUiState.NotFound -> NotFoundBody()
       is PreviewUiState.Content ->
         ContentBody(
           state,
+          backgroundGeometry,
           onBack,
           onStart,
           onItemClick,
@@ -183,6 +194,7 @@ private fun NotFoundBody() {
 @Composable
 private fun ContentBody(
   state: PreviewUiState.Content,
+  backgroundGeometry: TonalBackgroundGeometry,
   onBack: () -> Unit,
   onStart: () -> Unit,
   onItemClick: (block: Int, item: Int) -> Unit,
@@ -200,6 +212,8 @@ private fun ContentBody(
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
   val scrollState = rememberScrollState()
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   val (titleBottomPadding, titleRowHeight) =
     with(LocalDensity.current) {
       (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
@@ -288,13 +302,19 @@ private fun ContentBody(
                   // visible edges, otherwise the gradient lands beyond the clipped content.
                   Modifier.weight(1f)
                     .fillMaxWidth()
-                    .fadeOverflow(
+                    .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+                    .fadeOverflowToBackground(
                       largeFont && scrollState.canScrollBackward,
-                      FadeOverflowOrientation.Top,
+                      backgroundPainter,
+                      backgroundGeometry.size,
+                      viewportOrigin - backgroundGeometry.origin,
+                      fromTop = true,
                     )
-                    .fadeOverflow(
+                    .fadeOverflowToBackground(
                       largeFont && scrollState.canScrollForward,
-                      FadeOverflowOrientation.Bottom,
+                      backgroundPainter,
+                      backgroundGeometry.size,
+                      viewportOrigin - backgroundGeometry.origin,
                     )
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(scrollState)

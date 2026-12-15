@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -28,9 +26,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundPainter
-import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -103,37 +99,50 @@ class FadeOverflowTest {
   }
 
   @Test
-  fun `top edge of a scroll viewport fades into the background`() {
+  fun `top edge fades into the painted background and not the one behind it`() {
+    val behind = Color(0xFFF0A040)
+    val painted = Color(0xFF40A0F0)
+    val content = Color(0xFF102030)
     compose.setContent {
       AppTheme {
         Surface {
-          Box(Modifier.fillMaxSize().padding(AppTheme.spacing.l)) {
+          val background = TonalBackgroundPainter(painted, true, emptyList())
+          Box(Modifier.fillMaxSize().background(behind)) {
             Box(
-              Modifier.fillMaxSize()
-                .fadeOverflow(true, FadeOverflowOrientation.Top)
-                .background(MaterialTheme.colorScheme.primary),
-            )
+              Modifier.fillMaxWidth()
+                .height(200.dp)
+                .fadeOverflowToBackground(
+                  true,
+                  background,
+                  Size(1200f, 1200f),
+                  Offset.Zero,
+                  fromTop = true,
+                ),
+            ) {
+              Box(Modifier.fillMaxSize().background(content))
+            }
           }
         }
       }
     }
     compose.waitForIdle()
     val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-    val x = bitmap.width / 2
-    val inset = with(compose.density) { AppTheme.spacing.l.toPx().toInt() }
-    val surface = bitmap.getPixel(2, 2)
-    val top = bitmap.getPixel(x, inset + 4)
-    val bottom = bitmap.getPixel(x, bitmap.height - inset - 4)
+    val bottom = with(compose.density) { 200.dp.toPx().toInt() } - 2
+    assertColor(bitmap, x = 20, y = 0, expected = painted, "top of the viewport stays faded")
+    assertColor(
+      bitmap,
+      x = 20,
+      y = bottom,
+      expected = content,
+      "bottom of the viewport stays opaque",
+    )
+    val middle = Color(bitmap.getPixel(20, fadePx() / 2))
+    val step = 20f / 255f
     assertTrue(
-      colorDistance(top, surface) < colorDistance(bottom, surface),
-      "the top edge must fade into the surface: top=$top bottom=$bottom surface=$surface",
+      middle.blue > content.blue + step && middle.blue < painted.blue - step,
+      "mid fade lifts ink towards the painted background, blue=${middle.blue}",
     )
   }
-
-  private fun colorDistance(first: Int, second: Int): Int =
-    listOf(16, 8, 0).sumOf { shift ->
-      kotlin.math.abs((first shr shift and 0xFF) - (second shr shift and 0xFF))
-    }
 
   @Test
   fun `scroll edge fades into the painted background and not the one behind it`() {

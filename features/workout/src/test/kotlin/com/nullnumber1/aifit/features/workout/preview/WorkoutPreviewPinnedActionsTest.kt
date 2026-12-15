@@ -14,11 +14,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
@@ -73,6 +75,10 @@ class WorkoutPreviewPinnedActionsTest {
       titleLayout(PREVIEW_TITLE_COLLAPSED).lineCount <= 2,
     )
     compose.assertNoMidWordLineBreaks()
+    compose.assertScreenLayout()
+    compose
+      .onRoot()
+      .captureRoboImage("src/test/screenshots/workout_preview_collapsed_title_ru_font_2.png")
   }
 
   private fun checkPlacement(split: Boolean) {
