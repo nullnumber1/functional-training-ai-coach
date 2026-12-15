@@ -95,6 +95,13 @@ private const val RING_TRACK_ALPHA = 0.2f
  */
 private const val COMPACT_HEIGHT_DP = 480
 
+/**
+ * At the default font scale the translated Next control leaves the rest bar enough width in a
+ * compact row. Any enlargement crowds that row, so the toolbar takes the smaller share and the Skip
+ * label wraps between words instead of breaking inside one.
+ */
+private const val DEFAULT_FONT_SCALE = 1f
+
 /** Test hook: locates the floating toolbar when asserting bottom clearance. */
 internal const val RUN_TOOLBAR_TAG = "run_toolbar"
 
@@ -224,10 +231,10 @@ internal fun WorkoutRunScreenContent(
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
       val compact = maxHeight.value < COMPACT_HEIGHT_DP
-      // At large font the translated toolbar label would take almost the whole narrow row, leaving
-      // no room for the Skip label. Only then the bar gets the larger share and the toolbar moves
-      // its secondary action into the overflow menu; normal fonts keep the established row.
-      val squeezeToolbar = compact && restBarVisible && density.fontScale >= 1.5f
+      // At an enlarged font the translated toolbar label would take almost the whole narrow row,
+      // leaving no room for the Skip label. Only then the bar gets the larger share and the toolbar
+      // moves its secondary action into the overflow menu; the default font keeps the old row.
+      val squeezeToolbar = compact && restBarVisible && density.fontScale > DEFAULT_FONT_SCALE
       // A resize changes the controls height for good; remembering the layout mode lets the
       // reservation follow it even while the Rest bar is visible and animating.
       var lastCompact by remember { mutableStateOf(compact) }

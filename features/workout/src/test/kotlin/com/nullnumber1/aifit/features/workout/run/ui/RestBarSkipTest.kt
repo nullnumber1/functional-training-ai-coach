@@ -86,6 +86,10 @@ class RestBarSkipTest {
   @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi", fontScale = 2f)
   fun `russian compact skip fits at double font`() = checkLayout()
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi", fontScale = 1.4f)
+  fun `russian compact skip fits just above the default font scale`() = checkLayout()
+
   /** The window height selects the real compact row, where the toolbar shares the bar's width. */
   private fun render(onClockLayout: (TextLayoutResult) -> Unit = {}) {
     compose.setContent {

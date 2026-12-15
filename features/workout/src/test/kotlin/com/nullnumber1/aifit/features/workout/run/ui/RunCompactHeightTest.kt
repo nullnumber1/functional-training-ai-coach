@@ -221,9 +221,10 @@ class RunCompactHeightTest {
 private const val NAVIGATION_BAR = 24
 
 /**
- * The rest bar now carries a Skip text button. At double font its Russian label takes two lines, so
- * the measured compact band is taller than the 96 dp of the button-free bar.
+ * The rest bar now carries a Skip text button. Measured at 411 dp width: 128 dp in English at
+ * fontScale 1 and 179.3 dp in Russian at fontScale 2, where the label takes two lines. The small
+ * margin keeps the bound tight while absorbing a rounding difference of a fraction of a dp.
  */
-private const val MAX_CONTROLS_HEIGHT = 240
+private const val MAX_CONTROLS_HEIGHT = 184
 private const val CONTROL_WIDTH = 411
 private const val COMPACT_BOUNDARY = 480
