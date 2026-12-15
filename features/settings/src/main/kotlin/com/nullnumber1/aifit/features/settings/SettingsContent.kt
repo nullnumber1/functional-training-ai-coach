@@ -394,7 +394,7 @@ private fun SettingsSection(
 ) {
   Column(
     modifier = modifier,
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
   ) {
     SectionHeader(title = title)
     IslandGroup(title = null, content = content)

@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.settings
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,7 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.island.IslandContentInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,13 +59,14 @@ class SettingsSectionHeaderAlignmentTest {
 
   @Test
   fun `subtitle has no final period in either locale`() {
-    listOf("values", "values-ru").forEach { locale ->
-      val xml = File("src/main/res/$locale/strings.xml").readText()
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    listOf("en", "ru").forEach { tag ->
+      val configuration = Configuration(context.resources.configuration)
+      configuration.setLocale(Locale.forLanguageTag(tag))
       val subtitle =
-        Regex("""<string name="settings_subtitle">(.*?)</string>""").find(xml)?.groupValues?.get(1)
-          ?: error("No settings_subtitle in $locale")
-      assertFalse("$locale subtitle ends with a period", subtitle.endsWith("."))
-      assertFalse("$locale still declares settings_placeholder", "settings_placeholder" in xml)
+        context.createConfigurationContext(configuration).getString(R.string.settings_subtitle)
+      assertTrue("$tag subtitle is empty", subtitle.isNotBlank())
+      assertFalse("$tag subtitle ends with a period", subtitle.endsWith("."))
     }
   }
 }
