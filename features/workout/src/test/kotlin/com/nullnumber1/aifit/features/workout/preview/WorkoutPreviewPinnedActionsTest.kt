@@ -2,12 +2,14 @@ package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -19,9 +21,13 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
@@ -39,6 +45,7 @@ class WorkoutPreviewPinnedActionsTest {
   @get:Rule val compose = createComposeRule()
 
   private val context: Context = ApplicationProvider.getApplicationContext()
+  private val theme = mutableStateOf(ThemeSettings())
 
   // A measurement copy of the actions is never placed; only the placed node is on screen.
   private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
@@ -70,12 +77,16 @@ class WorkoutPreviewPinnedActionsTest {
       "collapsed title keeps the expanded size",
       fontSize(PREVIEW_TITLE_COLLAPSED) < expandedSize,
     )
+    val titleLayout = titleLayout(PREVIEW_TITLE_COLLAPSED)
+    val visibleEnd = titleLayout.getLineEnd(titleLayout.lineCount - 1, visibleEnd = true)
     assertTrue(
-      "collapsed title takes more than two lines",
-      titleLayout(PREVIEW_TITLE_COLLAPSED).lineCount <= 2,
+      "collapsed title must keep every word: $visibleEnd of ${TITLE.length} characters",
+      visibleEnd == TITLE.length,
     )
     compose.assertNoMidWordLineBreaks()
     compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
     compose
       .onRoot()
       .captureRoboImage("src/test/screenshots/workout_preview_collapsed_title_ru_font_2.png")
@@ -105,6 +116,17 @@ class WorkoutPreviewPinnedActionsTest {
         "pinned area takes ${pinnedHeight / windowHeight} of the window",
         pinnedHeight <= windowHeight * 0.25f,
       )
+      // The moved field uses the scroll container's own inset, not a second horizontal padding.
+      compose.onNodeWithText(label(R.string.preview_rework)).performScrollTo()
+      compose.waitForIdle()
+      val viewportLeft = tagged(PreviewActionTags.SCROLL).boundsInRoot.left
+      val expectedLeft = viewportLeft + with(compose.density) { AppTheme.spacing.l.toPx() }
+      val reworkLeft =
+        compose.onNodeWithTag(PreviewActionTags.REWORK).fetchSemanticsNode().boundsInRoot.left
+      assertTrue(
+        "rework field is inset more than the plan content: $reworkLeft vs $expectedLeft",
+        kotlin.math.abs(reworkLeft - expectedLeft) <= 1f,
+      )
     } else {
       assertTrue("rework field left the pinned area", rework.isInside(pinned))
       assertTrue("rework field appeared in the scroll", !rework.isInside(scroll))
@@ -112,8 +134,9 @@ class WorkoutPreviewPinnedActionsTest {
   }
 
   private fun setContent() {
+    theme.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
-      AppTheme {
+      AppTheme(theme.value) {
         Surface {
           WorkoutPreviewScreen(
             content(),
@@ -161,11 +184,12 @@ class WorkoutPreviewPinnedActionsTest {
   }
 
   private companion object {
+    const val TITLE = "Приседания, жим стоя и кузнечные махи"
     const val LAST_ITEM = "Последнее упражнение"
 
     fun content() =
       PreviewUiState.Content(
-        title = "Приседания, жим стоя и кузнечные махи",
+        title = TITLE,
         rationale = "Сбалансируйте движения в одном занятии.",
         estimatedMinutes = 45,
         blocks = listOf(block(0, "Приседание со штангой"), block(1, LAST_ITEM)),

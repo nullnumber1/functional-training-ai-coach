@@ -55,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -70,13 +69,11 @@ import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
-import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
-import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
@@ -117,9 +114,6 @@ private const val PINNED_AREA_MAX_SHARE = 0.25f
  * preview keeps its original layout: the rework field stays pinned.
  */
 private const val LARGE_FONT_SCALE = 1.5f
-
-/** The collapsed title stays a compact two-line header; longer copy fades instead of ellipsis. */
-private const val COLLAPSED_TITLE_MAX_LINES = 2
 
 private enum class PreviewBodySlot {
   Measure,
@@ -241,18 +235,12 @@ private fun ContentBody(
                 ),
           )
         } else {
-          var titleOverflowing by remember { mutableStateOf(false) }
           Text(
             text = state.title,
             style = MaterialTheme.typography.titleLarge,
-            // Keep the collapsed bar compact: a long title fades at its end rather than showing
-            // an ellipsis or breaking inside a word.
-            maxLines = COLLAPSED_TITLE_MAX_LINES,
-            overflow = TextOverflow.Clip,
-            onTextLayout = { titleOverflowing = it.hasVisualOverflow },
-            modifier =
-              Modifier.testTag(PREVIEW_TITLE_COLLAPSED)
-                .fadeOverflow(titleOverflowing, FadeOverflowOrientation.End),
+            // The collapsed title wraps between words and keeps every word; the fade below the
+            // bar softens the cut instead of clipping the text.
+            modifier = Modifier.testTag(PREVIEW_TITLE_COLLAPSED),
           )
         }
       },
@@ -333,11 +321,9 @@ private fun ContentBody(
                 )
                 CoachNote(state.rationale, Modifier.entrance(1))
                 // Presentation-only highlight of the next editable block: a locked block has
-                // recorded
-                // facts (F6, D19) and is frozen, so it is never the one offered for editing here.
-                // The
-                // run has not started, so this block is "up next", not the current block of a live
-                // workout.
+                // recorded facts (F6, D19) and is frozen, so it is never the one offered for
+                // editing here. The run has not started, so this block is "up next", not the
+                // current block of a live workout.
                 val currentIndex = state.blocks.indexOfFirst { !it.completed && !it.locked }
                 state.blocks.forEachIndexed { index, block ->
                   BlockIsland(
@@ -412,11 +398,7 @@ private fun PreviewFeedback(
     dictationButton = state.dictationButton,
     modelDownloadMb = state.modelDownloadMb,
     timeSource = timeSource,
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s)
-        .testTag(PreviewActionTags.REWORK),
+    modifier = modifier.fillMaxWidth().testTag(PreviewActionTags.REWORK),
   )
 }
 
@@ -450,6 +432,8 @@ private fun PreviewBottomArea(
           onDictate = onDictate,
           onCancelRework = onCancelRework,
           timeSource = timeSource,
+          modifier =
+            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
         )
       }
       Button(
