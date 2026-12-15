@@ -23,9 +23,10 @@ private fun SemanticsPropertyReceiver.markFadedOverflow() {
 }
 
 /**
- * Fades the last [AppTheme.spacing.xl] of clipped text into the background instead of drawing an
- * ellipsis (DESIGN.md: truncation is layout, not visible markup). [overflowing] comes from
- * `onTextLayout { it.hasVisualOverflow }`, so text that fits is never faded.
+ * Fades the last [AppTheme.spacing.xl] of content at the chosen edge into the background instead of
+ * drawing an ellipsis (DESIGN.md: truncation is layout, not visible markup). [overflowing] comes
+ * from `onTextLayout { it.hasVisualOverflow }` for text, or from the scroll state for a viewport,
+ * so content that fits is never faded.
  */
 fun Modifier.fadeOverflow(
   overflowing: Boolean,
@@ -64,16 +65,20 @@ fun Modifier.fadeOverflow(
             blendMode = BlendMode.DstIn,
           )
         }
-        FadeOverflowOrientation.Bottom -> {
+        FadeOverflowOrientation.Bottom,
+        FadeOverflowOrientation.Top -> {
           val height = fade.coerceAtMost(size.height)
+          val fromTop = orientation == FadeOverflowOrientation.Top
+          val start = if (fromTop) 0f else size.height - height
           drawRect(
             brush =
               Brush.verticalGradient(
-                listOf(Color.Black, Color.Transparent),
-                startY = size.height - height,
-                endY = size.height,
+                if (fromTop) listOf(Color.Transparent, Color.Black)
+                else listOf(Color.Black, Color.Transparent),
+                startY = start,
+                endY = start + height,
               ),
-            topLeft = Offset(0f, size.height - height),
+            topLeft = Offset(0f, start),
             size = Size(size.width, height),
             blendMode = BlendMode.DstIn,
           )

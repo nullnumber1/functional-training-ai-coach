@@ -1,7 +1,8 @@
 package com.nullnumber1.aifit.core.ui.component
 
-/** Edge where a clipped line fades out: the reading end of a row, or the bottom of a block. */
+/** Edge where clipped content fades out: a row end, or a scroll viewport's top or bottom. */
 enum class FadeOverflowOrientation {
   End,
   Bottom,
+  Top,
 }

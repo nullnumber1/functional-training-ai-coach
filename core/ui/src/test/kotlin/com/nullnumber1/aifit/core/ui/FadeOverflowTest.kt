@@ -1,7 +1,11 @@
 package com.nullnumber1.aifit.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -18,6 +22,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.Test
@@ -87,6 +93,39 @@ class FadeOverflowTest {
     val end = inkAt(LONG_SEED, rtlEndBand())
     assertTrue(end > core + 80, "the RTL end must fade, ink=$end core=$core")
   }
+
+  @Test
+  fun `top edge of a scroll viewport fades into the background`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.fillMaxSize().padding(AppTheme.spacing.l)) {
+            Box(
+              Modifier.fillMaxSize()
+                .fadeOverflow(true, FadeOverflowOrientation.Top)
+                .background(MaterialTheme.colorScheme.primary),
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+    val x = bitmap.width / 2
+    val inset = with(compose.density) { AppTheme.spacing.l.toPx().toInt() }
+    val surface = bitmap.getPixel(2, 2)
+    val top = bitmap.getPixel(x, inset + 4)
+    val bottom = bitmap.getPixel(x, bitmap.height - inset - 4)
+    assertTrue(
+      colorDistance(top, surface) < colorDistance(bottom, surface),
+      "the top edge must fade into the surface: top=$top bottom=$bottom surface=$surface",
+    )
+  }
+
+  private fun colorDistance(first: Int, second: Int): Int =
+    listOf(16, 8, 0).sumOf { shift ->
+      kotlin.math.abs((first shr shift and 0xFF) - (second shr shift and 0xFF))
+    }
 
   private fun render(text: String, direction: LayoutDirection = LayoutDirection.Ltr) {
     compose.setContent {
