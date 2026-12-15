@@ -40,24 +40,10 @@ class HistoryCardMetaAlignmentTest {
   @Config(qualifiers = "ru-w600dp-h900dp-xxhdpi", fontScale = 2f)
   fun `Russian double font meta row shares one center`() = checkAllOnOneLine()
 
-  /** Place and duration stay on the first line while effort wraps; the line stays centered. */
+  /** The badge sits below the text now, so the meta row uses the full width at 411 dp. */
   @Test
   @Config(qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `Wrapped meta row keeps the first line centered`() {
-    show()
-    val (place, duration, effort) = labels()
-    val placeCenter = centerOf(place)
-    val durationCenter = centerOf(duration)
-    val effortCenter = centerOf(effort)
-    assertTrue(
-      abs(placeCenter - durationCenter) <= 1f,
-      "place label is not centered with the chip on its line: $placeCenter, $durationCenter",
-    )
-    assertTrue(
-      effortCenter > placeCenter,
-      "effort did not wrap onto the next line: $placeCenter, $effortCenter",
-    )
-  }
+  fun `Narrow meta row keeps all items on one centered line`() = checkAllOnOneLine()
 
   private fun checkAllOnOneLine() {
     show()
