@@ -88,7 +88,9 @@ class SettingsRussianScreenshotTest {
       "settings_ru_seed",
       { SeedSheet() },
       label(R.string.settings_sheet_seed_title),
+      label(R.string.settings_sheet_seed_label),
       label(R.string.settings_sheet_save),
+      notCut = label(R.string.settings_sheet_seed_label),
     )
 
   @Test
@@ -126,6 +128,7 @@ class SettingsRussianScreenshotTest {
     content: @Composable () -> Unit,
     vararg texts: String,
     ignored: Set<String> = emptySet(),
+    notCut: String? = null,
   ) {
     compose.setContent {
       val density = LocalDensity.current.density
@@ -143,8 +146,26 @@ class SettingsRussianScreenshotTest {
       if (scale == 2f) {
         compose.assertNoMidWordLineBreaks()
         texts.forEach(::assertInsideScreen)
+        notCut?.let(::assertNotCut)
         assertTextsFit(ignored)
       }
+    }
+  }
+
+  /**
+   * A text laid out with ellipsis keeps its node inside the screen, so compare its intrinsic width.
+   */
+  private fun assertNotCut(text: String) {
+    compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+      val action =
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return@forEach
+      val layouts = mutableListOf<TextLayoutResult>()
+      assertTrue("$text did not lay out", action(layouts))
+      val layout = layouts.first()
+      assertTrue(
+        "$text is cut: ${layout.multiParagraph.intrinsics.maxIntrinsicWidth} in ${layout.size}",
+        layout.multiParagraph.intrinsics.maxIntrinsicWidth <= layout.size.width + CLIP_TOLERANCE,
+      )
     }
   }
 
