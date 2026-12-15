@@ -2,7 +2,6 @@
 <resources>
   <string name="checkin_title">Чекин</string>
   <string name="checkin_place_label">Где тренировка?</string>
-  <string name="checkin_default_gym_name">Зал</string>
   <string name="checkin_carried_label">Что взять с собой?</string>
   <string name="checkin_options_error_title">Места не загружены</string>
   <string name="checkin_options_error_body">Загрузка мест и снаряжения недоступна.</string>
