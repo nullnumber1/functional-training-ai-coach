@@ -229,6 +229,63 @@ class WeeklyBarChartTest {
   }
 
   @Test
+  fun `a wide edge date falls back to the whole-word day and clears the previous bar`() {
+    val bars = List(12) { index -> if (index == 10) 2f else 0f }
+    val slot = 64f
+    val labels = List(12) { axisLabel("14 дек.", 150f, 28f) }
+
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
+
+    val current = boxes.first { it.index == 11 }
+    assertEquals("14", current.text)
+    assertEquals(28f, current.width, delta)
+    assertEquals(11 * slot + (slot - 28f) * 0.5f, current.left, delta)
+    assertTrue("own slot center outside the box", current.left <= 11.5f * slot)
+    assertTrue("box covers the bar week", current.left > 10.5f * slot)
+    assertTrue("box leaves the canvas", current.left + current.width <= 12 * slot + delta)
+  }
+
+  @Test
+  fun `a date that fits its slot keeps the full caption`() {
+    val bars = List(12) { index -> if (index == 10) 2f else 0f }
+    val slot = 64f
+    val labels = List(12) { axisLabel("14 дек.", 40f) }
+
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
+
+    val current = boxes.first { it.index == 11 }
+    assertEquals("14 дек.", current.text)
+    assertEquals(40f, current.width, delta)
+    assertEquals(11 * slot + (slot - 40f) * 0.5f, current.left, delta)
+    assertEquals(14f, current.height, delta)
+    assertTrue("own slot center outside the box", current.left <= 11.5f * slot)
+    assertTrue("box covers the bar week", current.left > 10.5f * slot)
+  }
+
+  @Test
+  fun `compact date keeps a whole word in both languages`() {
+    assertEquals("14", compactWeekLabel("14 дек."))
+    assertEquals("14", compactWeekLabel("Dec 14"))
+    assertEquals("7", compactWeekLabel("Dec 7"))
+    assertEquals("12", compactWeekLabel("12"))
+  }
+
+  private fun axisLabel(
+    text: String,
+    width: Float,
+    height: Float = 14f,
+    compactWidth: Float = 28f,
+  ) =
+    WeeklyAxisLabel(
+      text = text,
+      compact = compactWeekLabel(text),
+      width = width,
+      height = height,
+      compactWidth = compactWidth,
+      compactHeight = height,
+    )
+
+  @Test
   fun `en date caption a word space from the last date is dropped`() {
     val gap = axisLabelGapPx(Density(density = 3f, fontScale = 2f))
     val slot = 79f
