@@ -46,6 +46,21 @@ object AppIcons {
   val Remove: ImageVector = icon("Remove", "M19,13H5v-2h14v2z")
 
   /**
+   * Import from a file: an arrow entering a door, the counterpart of the core "exit to app" glyph
+   * on the export row. Material Icons "login", 24 px, filled variant. Source:
+   * google/material-design-icons, src/action/login/materialicons/24px.svg (Apache 2.0). The door
+   * frame spans y 3 to 21, matching the export glyph, and is expressed with absolute commands so
+   * its bounds are measurable in tests.
+   */
+  val Login: ImageVector =
+    icon(
+      "Login",
+      "M11,7L9.6,8.4L12.2,11L2,11L2,13L12.2,13L9.6,15.6L11,17L16,12L11,7z" +
+        "M20,19L12,19L12,21L20,21C21.1,21 22,20.1 22,19L22,5C22,3.9 21.1,3 20,3" +
+        "L12,3L12,5L20,5L20,19z",
+    )
+
+  /**
    * Mobility block: a seated stretch. Material Symbols Sharp, 24 px. Source:
    * google/material-design-icons,
    * symbols/android/self_improvement/materialsymbolssharp/self_improvement_24px.xml (Apache 2.0).
