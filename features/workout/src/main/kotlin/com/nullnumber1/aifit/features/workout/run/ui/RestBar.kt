@@ -213,11 +213,11 @@ private fun RestSkipButton(compact: Boolean, content: Color, onSkipRest: () -> U
 @Composable
 private fun RestBarLayout(
   inlineSkip: Boolean,
-  modifier: Modifier,
   label: @Composable () -> Unit,
   clock: @Composable () -> Unit,
   progress: @Composable () -> Unit,
   skip: @Composable () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   Layout(
     modifier = modifier,
