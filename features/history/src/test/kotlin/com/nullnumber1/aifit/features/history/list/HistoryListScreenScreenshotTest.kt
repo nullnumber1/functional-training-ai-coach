@@ -3,14 +3,19 @@ package com.nullnumber1.aifit.features.history.list
 import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -21,6 +26,10 @@ import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import java.time.YearMonth
+import java.util.Locale
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +87,23 @@ class HistoryListScreenScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "history_list_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `month title starts at the first card edge`() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+      }
+    }
+    val month =
+      AppDateFormatter(Locale.forLanguageTag("ru"))
+        .monthYear(YearMonth.from(sampleHistoryRows.first().date))
+    val title =
+      compose.onNode(hasText(month), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val card = compose.onAllNodesWithTag(HISTORY_ROW_TAG)[0].fetchSemanticsNode().boundsInRoot
+    assertSameStartEdge("Month title", title, card)
+  }
 
   @Test
   fun pendingDebriefLight() =
@@ -167,6 +193,14 @@ class HistoryListScreenScreenshotTest {
       "${ApplicationProvider.getApplicationContext<Context>().getString(R.string.history_effort_label)} 7"
     assertTextWithinBounds(compose, chip)
     compose.onAllNodesWithText(chip, useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  private fun assertSameStartEdge(name: String, title: Rect, card: Rect) {
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    assertTrue(
+      "$name starts at ${title.left} while the first card starts at ${card.left}",
+      abs(title.left - card.left) <= tolerance,
+    )
   }
 
   private fun capture(state: HistoryListUiState, mode: ThemeMode, name: String) {

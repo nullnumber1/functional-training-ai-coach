@@ -65,6 +65,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
@@ -72,6 +73,7 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandChoiceRow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
@@ -140,7 +142,7 @@ fun SettingsContent(
         Column {
           LargeFlexibleTopAppBar(
             title = { Text(text = stringResource(R.string.settings_title)) },
-            subtitle = { Text(text = stringResource(R.string.settings_placeholder)) },
+            subtitle = { Text(text = stringResource(R.string.settings_subtitle)) },
             colors =
               TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
@@ -168,7 +170,7 @@ fun SettingsContent(
             .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
-        IslandGroup(
+        SettingsSection(
           title = stringResource(R.string.settings_coach),
           modifier = Modifier.entrance(0),
         ) {
@@ -242,7 +244,7 @@ fun SettingsContent(
             )
           }
         }
-        IslandGroup(
+        SettingsSection(
           title = stringResource(R.string.settings_about_you),
           modifier = Modifier.entrance(1),
         ) {
@@ -276,7 +278,7 @@ fun SettingsContent(
           onOpenCarried = onOpenCarried,
           modifier = Modifier.entrance(2),
         )
-        IslandGroup(
+        SettingsSection(
           title = stringResource(R.string.settings_appearance),
           modifier = Modifier.entrance(3),
         ) {
@@ -337,7 +339,7 @@ fun SettingsContent(
           confirmDelete = speechDeleteConfirmation,
           modifier = Modifier.entrance(4),
         )
-        IslandGroup(
+        SettingsSection(
           title = stringResource(R.string.settings_data),
           modifier = Modifier.entrance(5),
         ) {
@@ -378,6 +380,25 @@ fun SettingsContent(
     onConfirm = onImportConfirm,
     onDismiss = onImportDismiss,
   )
+}
+
+/**
+ * A settings section: the shared section header on the screen's content edge above a segmented
+ * island. Keeping the header outside the island gives it the same start x as the rows below it.
+ */
+@Composable
+private fun SettingsSection(
+  title: String,
+  modifier: Modifier = Modifier,
+  content: IslandGroupScope.() -> Unit,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+  ) {
+    SectionHeader(title = title)
+    IslandGroup(title = null, content = content)
+  }
 }
 
 /**
@@ -442,7 +463,7 @@ internal fun SpeechSection(
   confirmDelete: Boolean = false,
 ) {
   val headline = stringResource(R.string.settings_speech_model)
-  IslandGroup(title = stringResource(R.string.settings_speech), modifier = modifier) {
+  SettingsSection(title = stringResource(R.string.settings_speech), modifier = modifier) {
     row("speech") {
       when (speech) {
         is SpeechModelUi.NotInstalled ->
@@ -666,7 +687,7 @@ private fun PlacesSection(
   onOpenCarried: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  IslandGroup(title = stringResource(R.string.settings_places), modifier = modifier) {
+  SettingsSection(title = stringResource(R.string.settings_places), modifier = modifier) {
     state.places.forEach { place ->
       row("place-${place.id}") {
         val available = place.inventory.values.count { it == EquipmentStatus.Available }
