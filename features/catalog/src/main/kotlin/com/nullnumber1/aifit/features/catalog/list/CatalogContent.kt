@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.CountBadge
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
@@ -82,6 +84,8 @@ internal const val EXERCISES_LIST_TAG = "catalog_exercises_list"
 internal const val SUGGESTIONS_TAG = "catalog_suggestions"
 internal const val EXERCISES_HEADER_TAG = "catalog_exercises_header"
 internal const val EXERCISE_ROW_TAG = "catalog_exercise_row"
+internal const val FILTERS_BUTTON_TAG = "catalog_filters_button"
+internal const val FILTERS_BADGE_TAG = "catalog_filters_badge"
 
 /** Stateless catalog (F12/F5); the host owns state, filtering and every callback. */
 @Composable
@@ -157,6 +161,12 @@ private fun ContentBody(
   onConfirm: (SuggestionUi) -> Unit,
   onOpenFilters: () -> Unit,
 ) {
+  val activeFilters = state.filter.patterns.size + state.filter.equipment.size
+  val sectionTitle =
+    stringResource(
+      if (state.filter.query.isNotBlank() || activeFilters > 0) R.string.catalog_results
+      else R.string.catalog_all_exercises,
+    )
   Column(
     modifier = Modifier.fillMaxSize().padding(padding).nestedScroll(scroll.nestedScrollConnection),
   ) {
@@ -179,15 +189,23 @@ private fun ContentBody(
             contentDescription = searchLabel
           },
       )
-      val active = state.filter.patterns.size + state.filter.equipment.size
+      val filtersDescription =
+        pluralStringResource(R.plurals.catalog_filters_count, activeFilters, activeFilters)
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         OutlinedButton(
           onClick = onOpenFilters,
-          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+          modifier =
+            Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+              .testTag(FILTERS_BUTTON_TAG)
+              .semantics { contentDescription = filtersDescription },
         ) {
           Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
           Spacer(Modifier.width(AppTheme.spacing.xs))
-          Text(stringResource(R.string.catalog_filters, active))
+          Text(stringResource(R.string.catalog_filters))
+          if (activeFilters > 0) {
+            Spacer(Modifier.width(AppTheme.spacing.xs))
+            CountBadge(activeFilters, Modifier.testTag(FILTERS_BADGE_TAG))
+          }
         }
       }
     }
@@ -221,7 +239,7 @@ private fun ContentBody(
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
           ) {
             SectionHeader(
-              stringResource(R.string.catalog_exercises),
+              sectionTitle,
               count = state.rows.size,
               modifier = Modifier.testTag(EXERCISES_HEADER_TAG),
             )
@@ -233,7 +251,7 @@ private fun ContentBody(
           // The gap sits on the wrapper so the header's own bounds stay at the real text position.
           Box(Modifier.padding(top = sectionTop)) {
             SectionHeader(
-              stringResource(R.string.catalog_exercises),
+              sectionTitle,
               count = state.rows.size,
               modifier = reveal.testTag(EXERCISES_HEADER_TAG),
             )

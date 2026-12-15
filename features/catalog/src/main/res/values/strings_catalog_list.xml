@@ -3,7 +3,11 @@
   <string name="catalog_title">Exercises</string>
   <string name="catalog_subtitle">Search and filter your exercise library</string>
   <string name="catalog_search_label">Search exercises</string>
-  <string name="catalog_filters">Filters (%1$d)</string>
+  <string name="catalog_filters">Filters</string>
+  <plurals name="catalog_filters_count">
+    <item quantity="one">Filters, %1$d selected</item>
+    <item quantity="other">Filters, %1$d selected</item>
+  </plurals>
   <string name="catalog_filters_title">Filters</string>
   <string name="catalog_filter_patterns">Movement pattern</string>
   <string name="catalog_filter_equipment">Equipment</string>
@@ -15,7 +19,8 @@
   <string name="catalog_suggested_by_coach">Suggested by the coach</string>
   <string name="catalog_add_to_catalog">Add to catalog</string>
   <string name="catalog_confirming">Confirming</string>
-  <string name="catalog_exercises">Exercises</string>
+  <string name="catalog_all_exercises">All exercises</string>
+  <string name="catalog_results">Results</string>
   <string name="catalog_custom">Custom</string>
   <string name="catalog_not_available">Not available in your gym</string>
   <string name="catalog_nothing_matches">Nothing matches</string>
