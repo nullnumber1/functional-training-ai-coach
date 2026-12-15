@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -26,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.label.pacePart
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
@@ -51,7 +52,7 @@ fun RunLogSheet(
   snackbarHostState: SnackbarHostState? = null,
 ) {
   val sheetState = rememberRunLogSheetState()
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     SheetSnackbarHost(snackbarHostState) { RunLogSheetContent(state, onEvent, onSave) }
   }
 }
@@ -74,7 +75,8 @@ internal fun RunLogSheetContent(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(stringResource(R.string.log_run_result), style = MaterialTheme.typography.titleLarge)

@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
@@ -36,6 +36,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -65,7 +66,7 @@ internal fun RunAdjustSheet(
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
   val sheetState = rememberRunAdjustSheetState()
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     RunAdjustSheetContent(draft, onEvent, snackbarHostState, timeSource)
   }
 }
@@ -97,7 +98,8 @@ internal fun RunAdjustSheetContent(
           .fillMaxWidth()
           .imePadding()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+          .sheetBottomInset(),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
     ) {
       Text(
