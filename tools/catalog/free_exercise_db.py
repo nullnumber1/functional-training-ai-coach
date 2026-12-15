@@ -53,8 +53,8 @@ JPEG_QUALITIES = (45, 40, 35, 30)
 
 INVENTORY = {
     "bodyweight", "barbell", "dumbbell", "kettlebell", "pull_up_bar", "box", "medicine_ball",
-    "wall_ball", "rings", "rower", "ski_erg", "air_bike", "air_runner", "jump_rope", "bench",
-    "cable", "band",
+    "wall_ball", "rings", "rower", "ski_erg", "air_bike", "air_runner", "treadmill", "jump_rope",
+    "bench", "cable", "band",
 }
 PATTERNS = {
     "squat", "hinge", "push_horizontal", "push_vertical", "pull_horizontal", "pull_vertical",
@@ -88,7 +88,8 @@ REJECTED_EQUIPMENT = {"e-z curl bar", "exercise ball", "foam roll"}
 MACHINE_RULES = [
     (r"\browing stationary\b", "rower"),
     (r"\bfan bike\b", "air_bike"),
-    (r"\b(running|jogging|walking) treadmill\b", "air_runner"),
+    # A motorized treadmill is the `treadmill` in the inventory, not the curved `air_runner`.
+    (r"\b(running|jogging|walking) treadmill\b", "treadmill"),
 ]
 
 # Implements a name implies, added to the source equipment (`other`, body only, free weights).
