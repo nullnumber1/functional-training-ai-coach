@@ -19,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.AssetImage
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -71,7 +71,7 @@ fun TechniqueSheet(
   source: Source? = null,
   snackbarHostState: SnackbarHostState? = null,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
     SheetSnackbarHost(snackbarHostState) {
       TechniqueSheetContent(
         name,

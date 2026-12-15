@@ -14,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -37,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.formatRunClock
 import com.nullnumber1.aifit.core.model.history.parseRunClock
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -100,7 +100,7 @@ fun ReviewEditorSheet(
   modifier: Modifier = Modifier,
 ) {
   val sheetState = rememberReviewEditorSheetState()
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
     ReviewEditorBody(row, onSave)
   }
 }

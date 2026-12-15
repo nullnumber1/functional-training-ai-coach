@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -41,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -70,7 +70,7 @@ fun ItemEditSheet(
   snackbarHostState: SnackbarHostState? = null,
 ) {
   val sheetState = rememberItemEditSheetState()
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     SheetSnackbarHost(snackbarHostState) {
       ItemEditSheetContent(state, onEvent, onPickExercise, onSave, onDelete)
     }

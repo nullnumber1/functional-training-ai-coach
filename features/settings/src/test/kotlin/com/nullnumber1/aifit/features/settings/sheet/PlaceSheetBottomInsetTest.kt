@@ -57,7 +57,16 @@ class PlaceSheetBottomInsetTest {
     checkSaveClearsNavigationBar(24)
 
   private fun checkSaveClearsNavigationBar(navBarDp: Int) {
-    render(navBarDp) { PlaceSheetContent(draft(), canDelete = true, onEvent = {}) }
+    render(navBarDp) {
+      PlaceSheet(
+        draft = draft(),
+        canDelete = true,
+        showDelete = true,
+        pool = emptyList(),
+        onEvent = {},
+        onDismiss = {},
+      )
+    }
     val saveLabel =
       ApplicationProvider.getApplicationContext<Context>()
         .getString(com.nullnumber1.aifit.core.ui.R.string.place_editor_save)
@@ -67,7 +76,8 @@ class PlaceSheetBottomInsetTest {
     compose.waitForIdle()
     save.assertIsDisplayed()
     val bottomPx = save.fetchSemanticsNode().boundsInRoot.bottom
-    val rootBottomPx = compose.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot.bottom
+    val rootBottomPx =
+      compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
     val limitPx = rootBottomPx - with(compose.density) { navBarDp.dp.toPx() }
     val tolerancePx = with(compose.density) { 1.dp.toPx() }
     assertTrue(

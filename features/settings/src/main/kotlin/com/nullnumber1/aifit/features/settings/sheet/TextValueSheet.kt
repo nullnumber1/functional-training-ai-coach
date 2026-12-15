@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
@@ -36,7 +36,7 @@ fun TextValueSheet(
   keyboardType: KeyboardType = KeyboardType.Text,
   error: String? = null,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss) {
+  AppModalBottomSheet(onDismissRequest = onDismiss) {
     TextValueSheetContent(title, value, onValueChange, onSave, keyboardType, error)
   }
 }

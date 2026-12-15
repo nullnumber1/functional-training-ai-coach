@@ -55,7 +55,7 @@ class ModalSheetBottomInsetTest {
   private fun checkSaveClearsNavigationBar(navBarDp: Int) {
     val saveLabel =
       ApplicationProvider.getApplicationContext<Context>().getString(R.string.workout_edit_save)
-    render(navBarDp) { ItemEditSheetContent(allFieldsState(), {}, {}, {}, {}) }
+    render(navBarDp) { ItemEditSheet(allFieldsState(), {}, {}, {}, {}, {}) }
     // The form is taller than the short window; bring the last control into the viewport first.
     val save = compose.onNodeWithText(saveLabel)
     save.performScrollTo()
@@ -63,7 +63,8 @@ class ModalSheetBottomInsetTest {
     compose.waitForIdle()
     save.assertIsDisplayed()
     val bottomPx = save.fetchSemanticsNode().boundsInRoot.bottom
-    val rootBottomPx = compose.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot.bottom
+    val rootBottomPx =
+      compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
     val limitPx = rootBottomPx - with(compose.density) { navBarDp.dp.toPx() }
     val tolerancePx = with(compose.density) { 1.dp.toPx() }
     assertTrue(

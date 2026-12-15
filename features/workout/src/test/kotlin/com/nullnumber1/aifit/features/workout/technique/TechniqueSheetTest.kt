@@ -332,12 +332,13 @@ class TechniqueSheetTest {
       ApplicationProvider.getApplicationContext<Context>()
         .getString(R.string.workout_technique_edit)
     renderWithNavigationBar(navBarDp) {
-      TechniqueSheetContent(
+      TechniqueSheet(
         "Разведение рук перед грудью с резиновым жгутом",
         listOf("missing.png"),
         steps,
         note = "Лёгкая лента, без боли в плечах и локтях",
         onEdit = {},
+        onDismiss = {},
       )
     }
     compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).performScrollToNode(hasText(editLabel))
@@ -364,7 +365,8 @@ class TechniqueSheetTest {
   }
 
   private fun assertAboveNavigationBar(bottomPx: Float, navBarDp: Int) {
-    val rootBottomPx = compose.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot.bottom
+    val rootBottomPx =
+      compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
     val limitPx = rootBottomPx - with(compose.density) { navBarDp.dp.toPx() }
     val tolerancePx = with(compose.density) { 1.dp.toPx() }
     assertTrue(

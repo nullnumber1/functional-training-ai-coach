@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -38,6 +37,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
@@ -67,7 +67,7 @@ fun PlaceSheet(
   confirmDelete: Boolean = false,
 ) {
   val sheetState = rememberPlaceSheetState()
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     PlaceSheetContent(
       draft,
       canDelete,
