@@ -4,11 +4,14 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -95,16 +99,24 @@ class FadeOverflowTest {
   }
 
   @Test
-  fun `scroll edge fades into the supplied background and not the one behind it`() {
+  fun `scroll edge fades into the painted background and not the one behind it`() {
     val behind = Color(0xFFF0A040)
-    val supplied = Color(0xFF40A0F0)
+    val painted = Color(0xFF40A0F0)
     val content = Color(0xFF102030)
     compose.setContent {
       AppTheme {
         Surface {
+          val background = TonalBackgroundPainter(painted, true, emptyList())
           Box(Modifier.fillMaxSize().background(behind)) {
             Box(
-              Modifier.fillMaxSize().height(200.dp).fadeOverflowToBackground(true, supplied),
+              Modifier.fillMaxWidth()
+                .height(200.dp)
+                .fadeOverflowToBackground(
+                  true,
+                  background,
+                  Size(1200f, 1200f),
+                  Offset.Zero,
+                ),
             ) {
               Box(Modifier.fillMaxSize().background(content))
             }
@@ -120,8 +132,14 @@ class FadeOverflowTest {
       bitmap,
       x = 20,
       y = bottom,
-      expected = supplied,
-      "bottom of the viewport fades into the supplied background",
+      expected = painted,
+      "bottom of the viewport fades into the painted background",
+    )
+    val middle = Color(bitmap.getPixel(20, bottom - fadePx() / 2))
+    val step = 20f / 255f
+    assertTrue(
+      middle.blue > content.blue + step && middle.blue < painted.blue - step,
+      "mid fade lifts ink towards the painted background, blue=${middle.blue}",
     )
   }
 
@@ -133,7 +151,7 @@ class FadeOverflowTest {
     message: String,
   ) {
     val actual = Color(bitmap.getPixel(x, y))
-    val delta = 3f
+    val delta = 0.02f
     assertEquals(expected.red, actual.red, delta, "$message: red channel")
     assertEquals(expected.green, actual.green, delta, "$message: green channel")
     assertEquals(expected.blue, actual.blue, delta, "$message: blue channel")

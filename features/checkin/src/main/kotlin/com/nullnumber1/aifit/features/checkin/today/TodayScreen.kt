@@ -37,13 +37,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -74,9 +81,11 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -117,7 +126,13 @@ fun TodayScreen(
   onOpenRunSettings: () -> Unit = {},
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
-  TonalBackground(modifier = modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  TonalBackground(
+    modifier = modifier.fillMaxSize(),
+    onGeometry = { backgroundGeometry = it },
+  ) {
     Box(
       modifier =
         Modifier.fillMaxSize()
@@ -147,6 +162,7 @@ fun TodayScreen(
             onStartRun = onStartRun,
             runEnabled = state.runAvailable,
             onHeadingLayout = onHeadingLayout,
+            backgroundGeometry = backgroundGeometry,
           )
       }
       val runPlaces = (state as? TodayUiState.Ready)?.runPlaces
@@ -199,6 +215,7 @@ private fun ReadyBody(
   onStartRun: () -> Unit,
   runEnabled: Boolean,
   onHeadingLayout: (TextLayoutResult) -> Unit,
+  backgroundGeometry: TonalBackgroundGeometry,
 ) {
   val error = state.error
   when {
@@ -223,6 +240,7 @@ private fun ReadyBody(
         onDismissError = onDismissError,
         onStartRun = onStartRun,
         onHeadingLayout = onHeadingLayout,
+        backgroundGeometry = backgroundGeometry,
       )
     error != null ->
       GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
@@ -266,6 +284,7 @@ private fun NextWorkoutBody(
   next: NextWorkoutUi,
   dayPart: DayPart,
   daysSinceLast: Int?,
+  backgroundGeometry: TonalBackgroundGeometry,
   onOpenNext: () -> Unit,
   onCheckin: () -> Unit,
   error: GenerationErrorKind? = null,
@@ -281,6 +300,8 @@ private fun NextWorkoutBody(
     LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * localDensity.density
   val largeFont = localDensity.fontScale >= LARGE_FONT_SCALE
   val scrollState = rememberScrollState()
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
     // Measured, never placed: the pinned height follows the real buttons rather than a guessed
     // dp value, so a taller action block on any device triggers the same layout.
@@ -310,9 +331,12 @@ private fun NextWorkoutBody(
                 // otherwise the gradient lands below the visible edge.
                 Modifier.weight(1f)
                   .fillMaxWidth()
+                  .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
                   .fadeOverflowToBackground(
                     scrollState.canScrollForward,
-                    MaterialTheme.colorScheme.surface,
+                    backgroundPainter,
+                    backgroundGeometry.size,
+                    viewportOrigin - backgroundGeometry.origin,
                   )
                   .verticalScroll(scrollState)
                   .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xl)
