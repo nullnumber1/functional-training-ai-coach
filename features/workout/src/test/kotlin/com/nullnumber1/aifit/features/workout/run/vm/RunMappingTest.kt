@@ -150,7 +150,7 @@ class RunMappingTest {
   }
 
   @Test
-  fun `sets advances without a manual page and keeps a swiped-back completed item`() {
+  fun `sets advances without a manual page and rejects a completed one`() {
     val first = Item("first", null, 2, 8, null, null, null, null, null, null)
     val second = Item("second", null, 2, 8, null, null, null, null, null, null)
     val block =
@@ -163,10 +163,10 @@ class RunMappingTest {
       )
     val firstDone = setOf(0 to 0, 0 to 1)
 
-    // Automatic position skips the finished item; an explicit page to it is still honoured.
+    // Automatic position skips the finished item; a manual page to it is rejected.
     assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, null))
     assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, null))
-    assertEquals(0, RunMapping.shownItemIndex(block, firstDone, null, 0))
+    assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, 0))
     assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, 1))
   }
 

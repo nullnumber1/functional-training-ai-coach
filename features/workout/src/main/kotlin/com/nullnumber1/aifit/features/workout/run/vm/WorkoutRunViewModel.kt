@@ -51,8 +51,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** One combined snapshot: the screen state and the set-table rows it needs. */
-internal data class RunData(val screen: RunScreenState, val rows: List<SetRowUi>)
+/** One combined snapshot: the screen state, the set-table rows and the current paging context. */
+internal data class RunData(
+  val screen: RunScreenState,
+  val rows: List<SetRowUi>,
+  val paging: PagingContext? = null,
+)
+
+/** What the owner needs to decide whether a reported exercise page may be shown. */
+internal data class PagingContext(
+  val block: Int,
+  val plan: Block,
+  val done: Set<Pair<Int, Int>>,
+)
 
 /** One-off navigation from the run screen. */
 sealed interface RunEvent {
@@ -559,6 +570,7 @@ class WorkoutRunViewModel(
         ),
       ),
       base.rows,
+      paging = null,
     )
   }
 
@@ -604,16 +616,21 @@ class WorkoutRunViewModel(
   }
 
   /**
-   * Remembers the hero page the owner paged to. The mapping ignores it for EMOM and whenever the
-   * page no longer has sets left, so no separate format check is needed here. The block is stored
-   * with the page: rotation and process death restore it, a new block starts at its own first page.
+   * Answers whether a reported hero page was accepted. The mapping rejects EMOM and Sets pages with
+   * no sets left; the pager animates back to the current position when this returns false. An
+   * accepted page is stored with its block, so rotation and process death restore it and a new
+   * block starts at its own first page.
    */
-  fun onExerciseShown(index: Int) {
-    val block = position.value.block ?: return
-    if (savedState.get<Int>(KEY_ITEM_BLOCK) == block && savedState.get<Int>(KEY_ITEM) == index) {
-      return
+  fun onExerciseShown(index: Int): Boolean {
+    val paging = viewData.value.paging?.takeIf { it.block == position.value.block }
+    val round = paging?.let {
+      RunMapping.relevant(timer.status.value, workoutId, it.block)?.state?.round
     }
-    setShownItem(block, index)
+    val accepted =
+      if (paging == null) false
+      else RunMapping.shownItemIndex(paging.plan, paging.done, round, index) == index
+    if (accepted && paging != null) setShownItem(paging.block, index)
+    return accepted
   }
 
   private fun setShownItem(block: Int, index: Int?) {

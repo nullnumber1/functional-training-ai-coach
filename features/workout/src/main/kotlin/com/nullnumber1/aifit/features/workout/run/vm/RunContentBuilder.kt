@@ -77,6 +77,7 @@ internal fun buildRunData(
         ),
       ),
     rows = RunMapping.setRows(planBlock, blockUi, index, record.setLogs, exercises),
+    paging = PagingContext(index, planBlock, done),
   )
 }
 

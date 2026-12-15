@@ -236,17 +236,20 @@ internal object RunMapping {
     }
 
   /**
-   * Position the hero shows. An in-range manual page wins for every format except EMOM, whose page
-   * follows the interval. Without a manual page, Sets shows the first position with sets left, so
-   * finishing the shown item advances the pager. A completed item stays reachable by swiping back.
+   * Position the hero shows. A manual page wins for every format except EMOM, whose page follows
+   * the interval. A Sets page with no sets left is rejected: the automatic position with sets left
+   * stays shown, so finishing an item advances the pager instead of viewing a completed one.
    */
   fun shownItemIndex(block: Block, done: Set<Pair<Int, Int>>, round: Int?, manual: Int?): Int? {
     if (block.items.isEmpty()) return null
     val automatic = currentItemIndex(block, done, round) ?: 0
+    val page = manual?.takeIf { it in block.items.indices }
     return when {
+      page == null -> automatic
       block.format == BlockFormat.Emom -> automatic
-      manual in block.items.indices -> manual
-      else -> automatic
+      block.format == BlockFormat.Sets &&
+        (0 until (block.items[page].sets ?: 0)).all { (page to it) in done } -> automatic
+      else -> page
     }
   }
 

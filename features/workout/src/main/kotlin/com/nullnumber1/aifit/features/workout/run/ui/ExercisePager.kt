@@ -17,6 +17,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.core.ui.theme.rememberAnimatorDurationScale
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.ItemUi
+import kotlinx.coroutines.launch
 
 /** Test hook: locates the exercise pager itself. */
 internal const val RUN_EXERCISE_PAGER_TAG = "run_exercise_pager"
@@ -67,7 +70,7 @@ internal fun ExercisePager(
   techniqueAvailable: Boolean,
   pagingEnabled: Boolean,
   blockKey: Int,
-  onPageChanged: (Int) -> Unit,
+  onPageChanged: (Int) -> Boolean,
   onClick: (Int) -> Unit,
   onTechnique: () -> Unit,
   onNameLayout: (TextLayoutResult) -> Unit,
@@ -78,17 +81,20 @@ internal fun ExercisePager(
   val pagerState = rememberPagerState(initialPage = target, pageCount = { items.size })
   val scale = rememberAnimatorDurationScale()
   val nudgeX = rememberNudgeOffset(blockKey, scale, items.size, pagingEnabled)
+  val scope = rememberCoroutineScope()
+  val wanted = rememberUpdatedState(target)
 
-  // External changes (automatic advance, EMOM interval, accessibility action, restored state) move
-  // the pager; a settled user swipe reports its page back to the owner, which always accepts it.
+  // External changes (automatic advance, EMOM interval, restored state) move the pager. A settled
+  // user swipe is reported to the owner; a rejected page animates back to the current position.
   LaunchedEffect(target, items.size) {
     if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
       pagerState.animateScrollToPage(target)
     }
   }
   LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
-    if (!pagerState.isScrollInProgress && pagerState.currentPage != target) {
-      onPageChanged(pagerState.currentPage)
+    if (!pagerState.isScrollInProgress && pagerState.currentPage != wanted.value) {
+      val accepted = onPageChanged(pagerState.currentPage)
+      if (!accepted) scope.launch { pagerState.animateScrollToPage(wanted.value) }
     }
   }
 
@@ -167,22 +173,16 @@ private fun pagerActions(
   lastIndex: Int,
   previousLabel: String,
   nextLabel: String,
-  onPageChanged: (Int) -> Unit,
+  onPageChanged: (Int) -> Boolean,
 ): List<CustomAccessibilityAction> = buildList {
   if (pagingEnabled && target > 0) {
     add(
-      CustomAccessibilityAction(previousLabel) {
-        onPageChanged(target - 1)
-        true
-      },
+      CustomAccessibilityAction(previousLabel) { onPageChanged(target - 1) },
     )
   }
   if (pagingEnabled && target < lastIndex) {
     add(
-      CustomAccessibilityAction(nextLabel) {
-        onPageChanged(target + 1)
-        true
-      },
+      CustomAccessibilityAction(nextLabel) { onPageChanged(target + 1) },
     )
   }
 }
@@ -197,7 +197,7 @@ private fun ExercisePagerLightPreview() {
       techniqueAvailable = true,
       pagingEnabled = true,
       blockKey = 0,
-      onPageChanged = {},
+      onPageChanged = { true },
       onClick = {},
       onTechnique = {},
       onNameLayout = {},

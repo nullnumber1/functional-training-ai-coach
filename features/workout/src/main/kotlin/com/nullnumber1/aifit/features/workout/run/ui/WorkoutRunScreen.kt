@@ -140,7 +140,7 @@ fun WorkoutRunScreen(
   logContent: @Composable () -> Unit = {},
   onRestart: () -> Unit = {},
   onCancelWorkout: () -> Unit = {},
-  onExerciseShown: (Int) -> Unit = {},
+  onExerciseShown: (Int) -> Boolean = { true },
   workoutId: String = "",
 ) {
   when (state) {
@@ -227,7 +227,7 @@ internal fun WorkoutRunScreenContent(
   workoutId: String = "",
   /** Test hook: reports the rest bar clock layout so a test can catch a clipped clock. */
   onClockLayout: (TextLayoutResult) -> Unit = {},
-  onExerciseShown: (Int) -> Unit = {},
+  onExerciseShown: (Int) -> Boolean = { true },
 ) {
   KeepScreenOn()
   // Full bottom space the rest bar and the toolbar occupy together, including their padding and
@@ -634,7 +634,7 @@ private fun CurrentBlockHero(
   onTitleLayout: (TextLayoutResult) -> Unit,
   onExerciseLayout: (TextLayoutResult) -> Unit,
   workoutId: String,
-  onExerciseShown: (Int) -> Unit,
+  onExerciseShown: (Int) -> Boolean,
 ) {
   HeroCard {
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {

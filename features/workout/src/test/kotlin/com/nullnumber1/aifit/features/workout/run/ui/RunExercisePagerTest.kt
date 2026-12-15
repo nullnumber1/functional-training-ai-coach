@@ -34,7 +34,13 @@ class RunExercisePagerTest {
   @Test
   fun `swiping changes the shown exercise and the position label`() {
     var state by mutableStateOf(sampleRunState().copy(itemIndex = 0))
-    render({ state }, onPageChanged = { state = state.copy(itemIndex = it) })
+    render(
+      { state },
+      onPageChanged = {
+        state = state.copy(itemIndex = it)
+        true
+      },
+    )
     compose.waitForIdle()
     compose.onNodeWithText(position(1)).assertIsDisplayed()
     compose.onNodeWithText("Back squat").assertIsDisplayed()
@@ -58,7 +64,13 @@ class RunExercisePagerTest {
   @Test
   fun `accessibility actions change the shown exercise`() {
     var state by mutableStateOf(sampleRunState().copy(itemIndex = 0))
-    render({ state }, onPageChanged = { state = state.copy(itemIndex = it) })
+    render(
+      { state },
+      onPageChanged = {
+        state = state.copy(itemIndex = it)
+        true
+      },
+    )
     compose.waitForIdle()
     compose.onNodeWithContentDescription(position(1)).assertIsDisplayed()
 
@@ -75,22 +87,30 @@ class RunExercisePagerTest {
     compose.onNodeWithText(position(1)).assertIsDisplayed()
   }
 
-  /** A completed Sets item stays reachable: pager, label and index must all move together. */
+  /** A Sets page with no sets left is rejected: the pager returns to the item still in progress. */
   @Test
-  fun `paging back to a completed sets item keeps all three in agreement`() {
-    var state by mutableStateOf(sampleRunState().copy(itemIndex = 1))
-    render({ state }, onPageChanged = { state = state.copy(itemIndex = it) })
+  fun `a rejected swipe returns the pager and the label to the current item`() {
+    var state by mutableStateOf(sampleRunState().copy(itemIndex = 1, techniqueAvailable = true))
+    render({ state }, onPageChanged = { false })
     compose.waitForIdle()
     assertEquals(1, settledPage())
 
     compose.onNodeWithTag(RUN_EXERCISE_PAGER_TAG).performTouchInput { swipeRight() }
     compose.waitForIdle()
 
-    assertEquals(0, state.itemIndex)
-    assertEquals(0, settledPage())
-    compose.onNodeWithText(position(1)).assertIsDisplayed()
+    assertEquals(1, state.itemIndex)
+    assertEquals(1, settledPage())
+    compose.onNodeWithText(position(2)).assertIsDisplayed()
+    compose.onNodeWithContentDescription("Technique for Romanian deadlift").assertIsDisplayed()
+  }
 
-    runAction(label(R.string.run_next_exercise))
+  @Test
+  fun `a rejected previous action leaves the current item shown`() {
+    var state by mutableStateOf(sampleRunState().copy(itemIndex = 1, techniqueAvailable = true))
+    render({ state }, onPageChanged = { false })
+    compose.waitForIdle()
+
+    runAction(label(R.string.run_previous_exercise))
     compose.waitForIdle()
 
     assertEquals(1, state.itemIndex)
@@ -105,7 +125,13 @@ class RunExercisePagerTest {
       mutableStateOf(
         base.copy(block = base.block.copy(format = BlockFormat.Emom), itemIndex = 1),
       )
-    render({ state }, onPageChanged = { state = state.copy(itemIndex = it) })
+    render(
+      { state },
+      onPageChanged = {
+        state = state.copy(itemIndex = it)
+        true
+      },
+    )
     compose.waitForIdle()
 
     val actions =
@@ -118,7 +144,7 @@ class RunExercisePagerTest {
     compose.onNodeWithText(position(2)).assertIsDisplayed()
   }
 
-  private fun runAction(name: String) {
+  private fun runAction(name: String): Boolean {
     val actions =
       checkNotNull(
         compose
@@ -127,10 +153,10 @@ class RunExercisePagerTest {
           .config[SemanticsActions.CustomActions],
       )
     val action = actions.single { it.label == name }
-    check(action.action()) { "action $name was not handled" }
+    return action.action()
   }
 
-  private fun render(state: () -> RunUiState, onPageChanged: (Int) -> Unit) {
+  private fun render(state: () -> RunUiState, onPageChanged: (Int) -> Boolean) {
     compose.setContent {
       AppTheme {
         val current = state()

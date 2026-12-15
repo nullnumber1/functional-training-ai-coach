@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Rule
@@ -87,6 +88,7 @@ class RunPhaseGoldenTest {
         current = state
         compose.waitForIdle()
         compose.assertScreenLayout()
+        compose.assertContrastGuard()
         compose
           .onRoot()
           .captureRoboImage("src/test/screenshots/run_plan_${phase}_${language}_${scale}.png")
