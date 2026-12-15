@@ -43,14 +43,22 @@ class WorkoutRunBadgeTest {
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `russian badge is not cut and wraps only between words at double font`() {
-    render(running())
-    val node = compose.onNodeWithText("Идёт тренировка", useUnmergedTree = true)
-    val layouts = mutableListOf<TextLayoutResult>()
-    val action =
-      checkNotNull(node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action)
-    assertEquals(true, action(layouts))
-    val layout = layouts.single()
+  fun `russian badge fits a narrow window at double font`() {
+    val layout = renderAndMeasure()
+    assertEquals(BADGE_LABEL, layout.layoutInput.text.toString())
+    val bounds =
+      compose.onNodeWithText(BADGE_LABEL, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+    assertTrue(
+      bounds.left >= root.left && bounds.right <= root.right,
+      "the hero badge is off screen",
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w300dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `russian badge wraps only between words at double font`() {
+    val layout = renderAndMeasure()
     assertFalse(layout.hasVisualOverflow, "the hero badge is cut")
 
     val text = layout.layoutInput.text.toString()
@@ -62,14 +70,18 @@ class WorkoutRunBadgeTest {
           .split(Regex("\\s+"))
           .filter { it.isNotEmpty() }
       }
+    assertTrue(layout.lineCount > 1, "the hero badge did not wrap on a narrow window")
     assertEquals(words, laidOutWords, "the hero badge wrapped inside a word")
+  }
 
-    val bounds = node.fetchSemanticsNode().boundsInRoot
-    val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-    assertTrue(
-      bounds.left >= root.left && bounds.right <= root.right,
-      "the hero badge is off screen",
-    )
+  private fun renderAndMeasure(): TextLayoutResult {
+    render(running())
+    val node = compose.onNodeWithText(BADGE_LABEL, useUnmergedTree = true)
+    val layouts = mutableListOf<TextLayoutResult>()
+    val action =
+      checkNotNull(node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action)
+    assertEquals(true, action(layouts))
+    return layouts.single()
   }
 
   private fun running(): RunUiState = sampleRunState().copy(isFinished = false)
@@ -85,3 +97,5 @@ class WorkoutRunBadgeTest {
     compose.waitForIdle()
   }
 }
+
+private const val BADGE_LABEL = "Идёт тренировка"
