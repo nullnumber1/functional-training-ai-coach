@@ -4988,7 +4988,7 @@
     }
   },
   "Running_Treadmill": {
-    "name": "Бег на Air Runner",
+    "name": "Бег на беговой дорожке",
     "instructions": [],
     "source": {
       "name": "fm-2019",
