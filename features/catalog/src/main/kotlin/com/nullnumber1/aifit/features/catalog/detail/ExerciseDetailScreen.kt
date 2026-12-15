@@ -93,7 +93,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.R
 import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 
 private const val IMAGE_WIDTH_TOKENS = 2
 private const val LARGE_FONT_SCALE = 1.5f
@@ -101,14 +101,15 @@ private const val REGULAR_TITLE_MAX_LINES = 4
 private const val LARGE_TITLE_MAX_LINES = 6
 
 /**
- * The expanded title wraps whole words in [REGULAR_TITLE_MAX_LINES] lines at normal text size,
- * gaining a line with each step up to [LARGE_TITLE_MAX_LINES]. This covers the longest localized
- * name on a 360 dp window at every accessibility size; beyond the limit the fade is a guard, not
- * the normal way to read the name. The collapsed row always stays on one line and fades as before.
+ * The expanded title wraps whole words in [REGULAR_TITLE_MAX_LINES] lines at normal text size and
+ * grows with the font size up to [LARGE_TITLE_MAX_LINES], reached at 1.3x. This covers the longest
+ * localized name on a 360 dp window at every accessibility size; beyond the limit the fade is a
+ * guard, not the normal way to read the name. The collapsed row always stays on one line and fades
+ * as before.
  */
 internal fun expandedTitleMaxLines(fontScale: Float): Int =
-  (REGULAR_TITLE_MAX_LINES * fontScale)
-    .roundToInt()
+  ceil(REGULAR_TITLE_MAX_LINES * fontScale)
+    .toInt()
     .coerceIn(REGULAR_TITLE_MAX_LINES, LARGE_TITLE_MAX_LINES)
 
 internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"

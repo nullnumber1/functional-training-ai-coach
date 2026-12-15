@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.R
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -160,6 +161,24 @@ class ExerciseDetailLongTitleTest {
   }
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.3f)
+  fun `90 90 hamstring title has no visual overflow at small accessibility font`() {
+    assertFullyVisible(HAMSTRING, HAMSTRING_EN, HAMSTRING_ID)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.5f)
+  fun `90 90 hamstring title has no visual overflow at medium accessibility font`() {
+    assertFullyVisible(HAMSTRING, HAMSTRING_EN, HAMSTRING_ID)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.8f)
+  fun `90 90 hamstring title has no visual overflow at large accessibility font`() {
+    assertFullyVisible(HAMSTRING, HAMSTRING_EN, HAMSTRING_ID)
+  }
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
   fun `90 90 hamstring title has no visual overflow at double font`() {
     assertFullyVisible(HAMSTRING, HAMSTRING_EN, HAMSTRING_ID)
@@ -171,8 +190,8 @@ class ExerciseDetailLongTitleTest {
   }
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `longest title has no visual overflow at double font`() {
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.3f)
+  fun `longest title has no visual overflow at small accessibility font`() {
     assertFullyVisible(LONGEST, LONGEST_EN, LONGEST_ID)
   }
 
@@ -186,6 +205,22 @@ class ExerciseDetailLongTitleTest {
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.8f)
   fun `longest title has no visual overflow at large accessibility font`() {
     assertFullyVisible(LONGEST, LONGEST_EN, LONGEST_ID)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `longest title has no visual overflow at double font`() {
+    assertFullyVisible(LONGEST, LONGEST_EN, LONGEST_ID)
+  }
+
+  @Test
+  fun `line limit grows with font size and is capped at six`() {
+    assertEquals(4, expandedTitleMaxLines(1f))
+    assertEquals(5, expandedTitleMaxLines(1.2f))
+    assertEquals(6, expandedTitleMaxLines(1.3f))
+    assertEquals(6, expandedTitleMaxLines(1.5f))
+    assertEquals(6, expandedTitleMaxLines(1.8f))
+    assertEquals(6, expandedTitleMaxLines(2f))
   }
 
   @Test
