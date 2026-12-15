@@ -20,6 +20,7 @@ object SystemPrompts {
       VERSION_7_NUMBER -> VERSION_7_TEXT
       VERSION_8_NUMBER -> VERSION_8_TEXT
       VERSION_9_NUMBER -> VERSION_9_TEXT
+      VERSION_10_NUMBER -> VERSION_10_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
 
@@ -293,3 +294,21 @@ internal const val WORKOUT_TITLE_RULE =
 
 /** Adds the title-content rule on top of the released version 8 text. */
 private val VERSION_9_TEXT = "$VERSION_8_TEXT\n- $WORKOUT_TITLE_RULE"
+
+private const val VERSION_10_NUMBER = 10
+
+/** Shared with the test so the prompt and its guard name the same machine-name rule. */
+internal const val MACHINE_NAME_RULE =
+  "In every text the athlete reads (title, rationale, block notes, item notes), keep machine " +
+    "names in Latin in any response language: Air Runner, Echo Bike or Air Bike, SkiErg, " +
+    "and Concept2 or rower. Never translate these names."
+
+/** Shared with the test so the prompt and its guard name the same load-ownership rule. */
+internal const val LOAD_OWNER_RULE =
+  "In every text the athlete reads (title, rationale, block notes, item notes), attach a load " +
+    "only to the item that carries it. A load is kilograms (kg), kettlebell, dumbbell, sandbag " +
+    "or vest. When the text names several items of a block, keep each item's load with that " +
+    "item and never move it onto a machine or a run."
+
+/** Adds the machine-name and load-ownership rules on top of the released version 9 text. */
+private val VERSION_10_TEXT = "$VERSION_9_TEXT\n- $MACHINE_NAME_RULE\n- $LOAD_OWNER_RULE"
