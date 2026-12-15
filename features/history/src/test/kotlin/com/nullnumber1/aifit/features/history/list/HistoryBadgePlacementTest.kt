@@ -1,18 +1,19 @@
 package com.nullnumber1.aifit.features.history.list
 
-import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
@@ -20,8 +21,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.LONG_EN_TITLE
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
-import com.nullnumber1.aifit.features.history.R
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -35,7 +36,7 @@ private const val FULL_BODY_TITLE = "Full-Body Strength: Deadlift, Press and Squ
 private const val SHORT_TITLE = "Leg Day"
 private const val EXTRA_LINES_TITLE = "Full Body Strength Deadlift Press And Squat Engine"
 
-/** The badge yields to a long workout name whenever it would squeeze a word or an extra line. */
+/** The badge never squeezes the name: every row places it below the text at the title's start. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class HistoryBadgePlacementTest {
@@ -54,25 +55,22 @@ class HistoryBadgePlacementTest {
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w600dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `long title at font 2 moves the badge below when it costs lines`() =
+  fun `long title at font 2 wraps at full width with the badge below`() =
     checkFullWidthWithBadgeBelow(EXTRA_LINES_TITLE)
 
   @Test
-  fun `short title at font 1 keeps the badge trailing`() {
+  fun `short title at font 1 keeps the badge below and aligned with the title`() {
     show(SHORT_TITLE, WorkoutStatus.Completed)
     val name = compose.onNodeWithText(SHORT_TITLE, useUnmergedTree = true).fetchSemanticsNode()
-    val badge =
-      compose
-        .onNodeWithText(label(R.string.history_status_completed), useUnmergedTree = true)
-        .fetchSemanticsNode()
+    val badge = badgeBounds()
+    val tolerance = with(compose.density) { 1.dp.toPx() }
     assertTrue(
-      badge.boundsInRoot.left >= name.boundsInRoot.right,
-      "badge is not trailing $SHORT_TITLE: ${name.boundsInRoot}, ${badge.boundsInRoot}",
+      abs(badge.left - name.boundsInRoot.left) <= tolerance,
+      "badge is not aligned with $SHORT_TITLE: ${name.boundsInRoot}, $badge",
     )
     assertTrue(
-      badge.boundsInRoot.top < name.boundsInRoot.bottom &&
-        badge.boundsInRoot.bottom > name.boundsInRoot.top,
-      "trailing badge is not beside $SHORT_TITLE",
+      badge.top >= name.boundsInRoot.bottom,
+      "badge is not below $SHORT_TITLE: ${name.boundsInRoot}, $badge",
     )
   }
 
@@ -117,14 +115,10 @@ class HistoryBadgePlacementTest {
         "$title breaks inside a word at $end at font ${compose.density.fontScale}",
       )
     }
-    val badge =
-      compose
-        .onNodeWithText(label(R.string.history_status_completed), useUnmergedTree = true)
-        .fetchSemanticsNode()
     assertFalse(
-      name.boundsInRoot.overlaps(badge.boundsInRoot),
+      name.boundsInRoot.overlaps(badgeBounds()),
       "badge overlaps $title at font ${compose.density.fontScale}: " +
-        "${name.boundsInRoot}, ${badge.boundsInRoot}",
+        "${name.boundsInRoot}, ${badgeBounds()}",
     )
   }
 
@@ -157,15 +151,11 @@ class HistoryBadgePlacementTest {
     compose.waitForIdle()
     val name = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
     val layout = layoutOf(name, title)
-    val badge =
-      compose
-        .onNodeWithText(label(R.string.history_status_cancelled), useUnmergedTree = true)
-        .fetchSemanticsNode()
+    val badge = badgeBounds()
     val nameBounds = name.boundsInRoot
-    val badgeBounds = badge.boundsInRoot
     assertTrue(
-      badgeBounds.top >= nameBounds.bottom,
-      "badge did not move below $title: $nameBounds, $badgeBounds",
+      badge.top >= nameBounds.bottom,
+      "badge did not move below $title: $nameBounds, $badge",
     )
     referenceWidth.value = nameBounds.width
     compose.waitForIdle()
@@ -176,6 +166,12 @@ class HistoryBadgePlacementTest {
     )
     assertTrue(layout.lineCount <= 4, "$title wrapped into ${layout.lineCount} lines")
   }
+
+  private fun badgeBounds(): Rect =
+    compose
+      .onNodeWithTag(HISTORY_STATUS_BADGE_TAG, useUnmergedTree = true)
+      .fetchSemanticsNode()
+      .boundsInRoot
 
   private fun show(title: String, status: WorkoutStatus) {
     compose.setContent {
@@ -210,7 +206,4 @@ class HistoryBadgePlacementTest {
       status = status,
       place = PlaceLabel.Named("Outdoors"),
     )
-
-  private fun label(resId: Int): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(resId)
 }
