@@ -7,19 +7,6 @@ allprojects {
       excludeTestsMatching('*SettingsRussianScreenshotTest.settings screen')
       excludeTestsMatching('*SettingsContentScreenshotTest.longValues*LargeFont')
       excludeTestsMatching('*HistoryListScreenScreenshotTest.pendingDebriefRussianDoubleFontLight')
-      // Today's scroll-edge fade shifts the pixels below the workout on Linux; see issue #144.
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyLargeFontLight')
-      excludeTestsMatching('*TodayScreenScreenshotTest.unfinishedLargeFontLight')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyRussian')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyRussianLargeFont')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyRussianLongDataLargeFont')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyBlocksRussian')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyBlocksRussianLargeFont')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyBlocksRussianNarrow')
-      excludeTestsMatching('*TodayScreenScreenshotTest.readyBlocksRussianNarrowLargeFont')
-      excludeTestsMatching('*TodayScreenScreenshotTest.compactInProgressLight')
-      excludeTestsMatching('*TodayScreenScreenshotTest.compactGenerationErrorLight')
-      excludeTestsMatching('*TodayScreenScreenshotTest.errorWithWorkoutLight')
     }
   }
 }
