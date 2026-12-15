@@ -46,10 +46,10 @@ class ExerciseDetailTitleInsetsTest {
   }
 
   @Test
-  fun `expanded title wraps only between words and stays within two lines`() {
+  fun `expanded title wraps only between words within the double font line limit`() {
     setContent()
     val layout = layout()
-    assertEquals(2, layout.layoutInput.maxLines)
+    assertEquals(6, layout.layoutInput.maxLines)
     assertEquals(TITLE, layout.layoutInput.text.text)
     for (line in 0 until layout.lineCount) {
       val end = layout.getLineEnd(line, visibleEnd = true)
