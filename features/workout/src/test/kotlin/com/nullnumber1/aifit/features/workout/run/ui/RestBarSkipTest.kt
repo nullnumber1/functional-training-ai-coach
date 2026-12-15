@@ -4,10 +4,11 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,7 +59,7 @@ class RestBarSkipTest {
     }
     compose.waitForIdle()
 
-    compose.onNodeWithContentDescription("Skip rest").assertIsDisplayed().performClick()
+    compose.onNodeWithText("Skip rest").assertIsDisplayed().performClick()
     compose.waitForIdle()
 
     assertEquals(listOf("skip"), events)
@@ -69,7 +70,7 @@ class RestBarSkipTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun `TalkBack finds the skip control by its Russian label`() {
     render()
-    compose.onNodeWithContentDescription("Пропустить отдых").assertIsDisplayed()
+    compose.onNodeWithText("Пропустить отдых").assertIsDisplayed().assertHasClickAction()
   }
 
   @Test fun `english regular skip fits at double font`() = checkLayout()
@@ -89,6 +90,49 @@ class RestBarSkipTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi", fontScale = 1.4f)
   fun `russian compact skip fits just above the default font scale`() = checkLayout()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi", fontScale = 1f)
+  fun `russian compact skip fits at the default font`() = checkLayout()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h450dp-xxhdpi", fontScale = 1f)
+  fun `english compact skip fits at the default font`() = checkLayout()
+
+  /** Skip is added beside the existing controls: Next block must not move into the menu. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi", fontScale = 2f)
+  fun `russian compact rest at double font keeps Next block on the toolbar`() {
+    val skips = mutableListOf<Unit>()
+    compose.setContent {
+      AppTheme {
+        WorkoutRunScreenContent(
+          sampleRestState(),
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          onSkipRest = { skips += Unit },
+        )
+      }
+    }
+    compose.waitForIdle()
+    val nextBlock =
+      ApplicationProvider.getApplicationContext<Context>().getString(R.string.run_next_block)
+
+    val toolbar = compose.onNodeWithTag(RUN_TOOLBAR_TAG).fetchSemanticsNode().boundsInRoot
+    val next = compose.onNodeWithText(nextBlock).assertIsDisplayed().fetchSemanticsNode()
+    assertTrue(
+      toolbar.contains(next.boundsInRoot.topLeft) &&
+        toolbar.contains(next.boundsInRoot.bottomRight - Offset(1f, 1f)),
+      "Next block ${next.boundsInRoot} is not on the toolbar $toolbar",
+    )
+    compose.onNodeWithText("Пропустить отдых").assertIsDisplayed().performClick()
+    compose.waitForIdle()
+    assertEquals(1, skips.size)
+  }
 
   /** The window height selects the real compact row, where the toolbar shares the bar's width. */
   private fun render(onClockLayout: (TextLayoutResult) -> Unit = {}) {
@@ -139,6 +183,13 @@ class RestBarSkipTest {
     }
 
     val button = compose.onNodeWithTag(REST_SKIP_BUTTON_TAG).fetchSemanticsNode().boundsInRoot
+    // The label must be drawn inside its button, not only inside its own constraints: a label
+    // placed wider than the button's content area is clipped at the button edge.
+    val text = skip.boundsInRoot
+    assertTrue(
+      text.left >= button.left && text.right <= button.right,
+      "the skip label $text is wider than its button $button",
+    )
     val clockBounds =
       compose.onNodeWithText("1:15", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     val minTouch = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }

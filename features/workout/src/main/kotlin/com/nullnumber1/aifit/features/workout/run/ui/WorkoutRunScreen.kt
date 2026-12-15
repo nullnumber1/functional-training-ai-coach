@@ -236,10 +236,10 @@ internal fun WorkoutRunScreenContent(
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
       val compact = maxHeight.value < COMPACT_HEIGHT_DP
-      // At an enlarged font the translated toolbar label would take almost the whole narrow row,
-      // leaving no room for the Skip label. Only then the bar gets the larger share and the toolbar
-      // moves its secondary action into the overflow menu; the default font keeps the old row.
-      val squeezeToolbar = compact && restBarVisible && density.fontScale > DEFAULT_FONT_SCALE
+      // At an enlarged font the translated Next block label takes most of a narrow row, leaving
+      // the rest bar no room for its Skip control. The bar then gets a row of its own above the
+      // toolbar, so every toolbar action stays visible; the default font keeps one row.
+      val stackRestBar = compact && density.fontScale > DEFAULT_FONT_SCALE
       // A resize changes the controls height for good; remembering the layout mode lets the
       // reservation follow it even while the Rest bar is visible and animating.
       var lastCompact by remember { mutableStateOf(compact) }
@@ -318,45 +318,47 @@ internal fun WorkoutRunScreenContent(
         // A short row uses tight side insets so a long translated Rest label still fits beside
         // the toolbar at double font; the toolbar keeps its actions instead of moving them all
         // into the overflow menu.
-        Row(
-          bottomControls,
-          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Box(
-            Modifier.weight(if (squeezeToolbar) 2f else 1f)
-              .padding(horizontal = AppTheme.spacing.xs),
+        val restBar: @Composable (Modifier) -> Unit = { barModifier ->
+          RestBar(
+            timer = state.timer,
+            visible = restBarVisible,
+            modifier = barModifier,
+            onClockLayout = onClockLayout,
+            compact = true,
+            onSkipRest = onSkipRest,
+          )
+        }
+        Column(bottomControls) {
+          if (stackRestBar)
+            restBar(Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.xs))
+          Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            // The bar is declared first: when rest ends it keeps fading out while the button
-            // reappears, and the opaque button must sit above that transient exit animation.
-            RestBar(
-              timer = state.timer,
-              visible = restBarVisible,
-              modifier = Modifier.fillMaxWidth(),
-              onClockLayout = onClockLayout,
-              compact = true,
-              onSkipRest = onSkipRest,
-            )
-            RestButton(
-              restSec = state.restSec,
-              resting = state.timer?.phase == RunPhase.Rest,
-              onClick = onRest,
-              modifier = Modifier.fillMaxWidth(),
-              compact = true,
+            Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.xs)) {
+              // The bar is declared first: when rest ends it keeps fading out while the button
+              // reappears, and the opaque button must sit above that transient exit animation.
+              if (!stackRestBar) restBar(Modifier.fillMaxWidth())
+              RestButton(
+                restSec = state.restSec,
+                resting = state.timer?.phase == RunPhase.Rest,
+                onClick = onRest,
+                modifier = Modifier.fillMaxWidth(),
+                compact = true,
+              )
+            }
+            RunToolbar(
+              state,
+              onStartPause,
+              onNextBlock,
+              onRoundTap,
+              onFinish,
+              // Horizontal safe area and the bottom navigation inset come from the container.
+              Modifier.testTag(RUN_TOOLBAR_TAG).padding(AppTheme.spacing.xs),
+              fillWidth = false,
             )
           }
-          RunToolbar(
-            state,
-            onStartPause,
-            onNextBlock,
-            onRoundTap,
-            onFinish,
-            // Horizontal safe area and the bottom navigation inset come from the row container.
-            Modifier.testTag(RUN_TOOLBAR_TAG)
-              .padding(AppTheme.spacing.xs)
-              .then(if (squeezeToolbar) Modifier.weight(1f) else Modifier),
-            fillWidth = false,
-          )
         }
       } else {
         Column(bottomControls, horizontalAlignment = Alignment.CenterHorizontally) {

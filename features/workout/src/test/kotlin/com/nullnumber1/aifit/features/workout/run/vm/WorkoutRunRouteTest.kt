@@ -188,7 +188,7 @@ class WorkoutRunRouteTest {
 
     compose.onNodeWithTag(RUN_REST_BUTTON_TAG).performClick()
     compose.waitForIdle()
-    compose.onNodeWithContentDescription(app.getString(R.string.run_skip_rest)).performClick()
+    compose.onNodeWithText(app.getString(R.string.run_skip_rest)).performClick()
     compose.waitForIdle()
 
     assertEquals(listOf("startRest 1 90", "skipPhase"), timer.calls)

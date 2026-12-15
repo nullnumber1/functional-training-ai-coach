@@ -5,9 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -136,100 +134,132 @@ private fun RestBarContent(
   val description =
     stringResource(CoreR.string.timer_ring_description, label, remainingSpoken(timer.remaining))
   val colors = restBarColors()
-  val skipLabel = stringResource(R.string.run_skip_rest)
   Surface(
     color = colors.container,
     contentColor = colors.content,
     shape = MaterialTheme.shapes.large,
     modifier = Modifier.fillMaxWidth().padding(bottom = if (compact) 0.dp else AppTheme.spacing.m),
   ) {
-    Column(
-      Modifier.fillMaxWidth()
-        .padding(
-          horizontal = AppTheme.spacing.l,
-          vertical = if (compact) AppTheme.spacing.s else AppTheme.spacing.m,
-        ),
-      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    ) {
-      // Only the clock is merged into one announcement: the skip control must stay a separate
-      // TalkBack node with its own label and click action.
-      RestBarClockRow(
-        label,
-        clockText,
-        onClockLayout,
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
-      )
-      LinearProgressIndicator(
-        progress = { timer.progress.coerceIn(0f, 1f) },
-        // The clock already announces the remaining time; the bar is a visual repeat. Its inflated
-        // accessibility bounds would otherwise overlap the Skip control in the layout guard.
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-        color = colors.indicator,
-        trackColor = colors.track,
-      )
-      TextButton(
-        onClick = onSkipRest,
-        colors = ButtonDefaults.textButtonColors(contentColor = colors.content),
-        // The compact row leaves the bar only part of the width. Tight padding keeps the longest
-        // translated word whole; the label still wraps between words at double font.
-        contentPadding =
-          if (compact) {
-            PaddingValues(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.xs)
-          } else {
-            ButtonDefaults.TextButtonContentPadding
-          },
-        modifier =
-          Modifier.align(Alignment.End)
-            .heightIn(min = AppTheme.sizes.touchTarget)
-            .testTag(REST_SKIP_BUTTON_TAG)
-            .semantics { contentDescription = skipLabel },
-      ) {
-        // No maxLines and no softWrap override: at double font the label wraps between words.
-        Text(skipLabel, style = MaterialTheme.typography.labelLarge)
-      }
-    }
+    RestBarLayout(
+      inlineSkip = compact,
+      modifier =
+        Modifier.fillMaxWidth()
+          .padding(
+            horizontal = AppTheme.spacing.l,
+            vertical = if (compact) AppTheme.spacing.s else AppTheme.spacing.m,
+          ),
+      label = {
+        // The surrounding clock announces the phase; the visible label is a visual repeat.
+        Text(
+          label,
+          style = MaterialTheme.typography.labelLarge,
+          maxLines = 1,
+          modifier = Modifier.clearAndSetSemantics {},
+        )
+      },
+      clock = {
+        // Only the clock is one announcement, and it names the phase even when the label is
+        // dropped for lack of room. The skip control stays a separate TalkBack node.
+        Box(Modifier.clearAndSetSemantics { contentDescription = description }) {
+          Text(
+            clockText,
+            style = AppTheme.numerals.metric,
+            maxLines = 1,
+            onTextLayout = onClockLayout,
+          )
+        }
+      },
+      progress = {
+        LinearProgressIndicator(
+          progress = { timer.progress.coerceIn(0f, 1f) },
+          // The clock already announces the remaining time; the bar is a visual repeat.
+          modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+          color = colors.indicator,
+          trackColor = colors.track,
+        )
+      },
+      skip = { RestSkipButton(compact, colors.content, onSkipRest) },
+    )
+  }
+}
+
+@Composable
+private fun RestSkipButton(compact: Boolean, content: Color, onSkipRest: () -> Unit) {
+  TextButton(
+    onClick = onSkipRest,
+    colors = ButtonDefaults.textButtonColors(contentColor = content),
+    // A compact bar shares its width with the clock, so tight padding leaves the label more room.
+    contentPadding =
+      if (compact) {
+        PaddingValues(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.xs)
+      } else {
+        ButtonDefaults.TextButtonContentPadding
+      },
+    modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(REST_SKIP_BUTTON_TAG),
+  ) {
+    // No maxLines and no softWrap override: when the room is short the label wraps between words.
+    Text(stringResource(R.string.run_skip_rest), style = MaterialTheme.typography.labelLarge)
   }
 }
 
 /**
- * Label and clock of the rest bar. A short row with a large font cannot afford both: the clock is
- * measured first at its intrinsic width and always placed, while the label is placed only when it
- * fits beside the clock with a full [AppTheme.spacing.s] gap. The surface's content description
- * still names the phase when the label is dropped.
+ * Lays out the rest bar. The clock is measured first at its intrinsic width and always placed
+ * whole. With [inlineSkip] the Skip control sits at the end of the clock row when its longest word
+ * fits beside the clock, which keeps a compact bar to a single row; otherwise it goes under the
+ * progress, across the whole bar in a compact bar and at the end in the regular one. The label is
+ * placed only when it fits beside the clock (and an inline Skip) with a full [AppTheme.spacing.s]
+ * gap; the clock's content description still names the phase when the label is dropped.
  */
 @Composable
-private fun RestBarClockRow(
-  label: String,
-  clockText: String,
-  onClockLayout: (TextLayoutResult) -> Unit,
-  modifier: Modifier = Modifier,
+private fun RestBarLayout(
+  inlineSkip: Boolean,
+  modifier: Modifier,
+  label: @Composable () -> Unit,
+  clock: @Composable () -> Unit,
+  progress: @Composable () -> Unit,
+  skip: @Composable () -> Unit,
 ) {
   Layout(
     modifier = modifier,
-    content = {
-      Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-      Text(
-        clockText,
-        style = AppTheme.numerals.metric,
-        maxLines = 1,
-        onTextLayout = onClockLayout,
-      )
-    },
-  ) { measurables, constraints ->
+    contents = listOf(label, clock, progress, skip),
+  ) { (labelM, clockM, progressM, skipM), constraints ->
     val gap = AppTheme.spacing.s.toPx().roundToInt()
-    val clock =
-      measurables[1].measure(
-        constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity),
-      )
-    val label = measurables[0].measure(Constraints(maxHeight = constraints.maxHeight))
-    val room = constraints.maxWidth - clock.width - gap
-    val showLabel = label.width <= room
-    val height = maxOf(clock.height, if (showLabel) label.height else 0)
+    val rowGap = AppTheme.spacing.xs.toPx().roundToInt()
+    val clockP = clockM.single().measure(Constraints(maxHeight = constraints.maxHeight))
     // Never shrink the clock to fit: it stays whole even when it outgrows the incoming width.
-    val width = maxOf(constraints.maxWidth, clock.width)
+    val width = maxOf(constraints.maxWidth, clockP.width)
+    val skipMeasurable = skipM.single()
+    val inlineRoom = width - clockP.width - gap
+    val inline = inlineSkip && skipMeasurable.minIntrinsicWidth(Constraints.Infinity) <= inlineRoom
+    val skipP =
+      if (inline) {
+        skipMeasurable.measure(Constraints(maxWidth = inlineRoom))
+      } else if (inlineSkip) {
+        skipMeasurable.measure(Constraints.fixedWidth(width))
+      } else {
+        skipMeasurable.measure(Constraints(maxWidth = width))
+      }
+    val labelP = labelM.single().measure(Constraints())
+    val labelRoom = width - clockP.width - gap - if (inline) skipP.width + gap else 0
+    val showLabel = labelP.width <= labelRoom
+    val rowHeight =
+      maxOf(
+        clockP.height,
+        if (showLabel) labelP.height else 0,
+        if (inline) skipP.height else 0,
+      )
+    val progressP = progressM.single().measure(Constraints.fixedWidth(width))
+    val height = rowHeight + rowGap + progressP.height + if (inline) 0 else rowGap + skipP.height
     layout(width, height) {
-      clock.place(x = width - clock.width, y = (height - clock.height) / 2)
-      if (showLabel) label.place(x = 0, y = (height - label.height) / 2)
+      val clockRight = if (inline) width - skipP.width - gap else width
+      clockP.place(x = clockRight - clockP.width, y = (rowHeight - clockP.height) / 2)
+      if (showLabel) labelP.place(x = 0, y = (rowHeight - labelP.height) / 2)
+      if (inline) skipP.place(x = width - skipP.width, y = (rowHeight - skipP.height) / 2)
+      val progressY = rowHeight + rowGap
+      progressP.place(x = 0, y = progressY)
+      if (!inline) {
+        skipP.place(x = width - skipP.width, y = progressY + progressP.height + rowGap)
+      }
     }
   }
 }
