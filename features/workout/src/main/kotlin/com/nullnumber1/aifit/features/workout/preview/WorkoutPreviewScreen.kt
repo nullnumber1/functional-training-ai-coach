@@ -60,7 +60,7 @@ import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
-import com.nullnumber1.aifit.core.ui.component.StatTileFlowRow
+import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
@@ -224,7 +224,7 @@ private fun ContentBody(
           .padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
-      StatTileFlowRow(
+      StatTileRow(
         workoutStatParts(
           minutes = state.estimatedMinutes,
           blocks = state.blocks.size,
