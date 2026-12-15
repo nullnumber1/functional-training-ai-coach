@@ -2,8 +2,9 @@ package com.nullnumber1.aifit.features.history
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.res.stringResource
+import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_NAME
+import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 
 /** Displayable place of a workout; raw place ids never reach the screen. */
 @Immutable
@@ -28,5 +29,5 @@ sealed interface PlaceLabel {
 fun PlaceLabel.text(): String =
   when (this) {
     is PlaceLabel.Named -> name
-    PlaceLabel.DefaultPlace -> stringResource(R.string.history_place_default)
+    PlaceLabel.DefaultPlace -> placeDisplayName(DEFAULT_PLACE_ID, DEFAULT_PLACE_NAME)
   }

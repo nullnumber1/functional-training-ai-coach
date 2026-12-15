@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -59,6 +58,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINUTES
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
@@ -155,7 +155,7 @@ fun CheckinScreen(
                 FilterChip(
                   selected = selected,
                   onClick = { onPlace(place.id) },
-                  label = { Text(placeLabel(place)) },
+                  label = { Text(placeDisplayName(place.id, place.name)) },
                   leadingIcon =
                     if (selected) {
                       { Icon(Icons.Default.Check, contentDescription = null) }
@@ -384,15 +384,6 @@ private fun filterChipBorder(selected: Boolean) =
     borderWidth = AppTheme.spacing.xxs,
     selectedBorderWidth = AppTheme.spacing.xxs,
   )
-
-/** The migrated gym keeps its stored name, but that default name is localized in the UI. */
-@Composable
-private fun placeLabel(place: Place): String =
-  if (place.id == DefaultInventory.GYM_ID && place.name == DefaultInventory.GYM_NAME) {
-    stringResource(R.string.checkin_default_gym_name)
-  } else {
-    place.name
-  }
 
 @Composable
 private fun equipmentLabel(item: EquipmentRef, customNames: Map<String, String>): String =

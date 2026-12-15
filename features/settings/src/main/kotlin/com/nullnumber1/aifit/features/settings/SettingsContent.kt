@@ -57,7 +57,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.speech.SpeechModel
@@ -77,6 +76,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -691,9 +691,7 @@ private fun PlacesSection(
     state.places.forEach { place ->
       row("place-${place.id}") {
         val available = place.inventory.values.count { it == EquipmentStatus.Available }
-        val name =
-          if (place.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
-          else place.name
+        val name = placeDisplayName(place.id, place.name)
         val typeLabel = stringResource(place.type.labelRes())
         val locale = LocalConfiguration.current.locales[0]
         // A name equal to the type label would print the same text twice.

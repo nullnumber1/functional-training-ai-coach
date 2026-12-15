@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <!-- Default place name, used by every screen that shows a place (F17). -->
+  <string name="place_default_name">Gym</string>
+
   <!-- Shared place editor (F1, F2, F17): names match the settings sheet wording. -->
   <string name="place_editor_name">Place name</string>
   <string name="place_editor_name_required">Enter a place name</string>
