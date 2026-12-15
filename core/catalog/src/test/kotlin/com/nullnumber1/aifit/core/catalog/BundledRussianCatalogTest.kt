@@ -32,6 +32,41 @@ class BundledRussianCatalogTest {
   }
 
   @Test
+  fun `CrossFit machines keep their Latin names in Russian`() {
+    val expectedNames =
+      mapOf(
+        "row_calories" to "Concept2 (калории)",
+        "ski_erg_calories" to "SkiErg (калории)",
+        "air_bike_calories" to "Echo Bike (калории)",
+        "air_runner_run" to "Бег на Air Runner",
+      )
+    expectedNames.forEach { (id, name) ->
+      assertEquals(name, russianData.entries.getValue(id).name, id)
+    }
+
+    val russianMachineWords =
+      listOf(
+        "ассолтбайк",
+        "аэробайк",
+        "велотренажёр",
+        "лыжн",
+        "гребн",
+        "механической дорожк",
+        "беговой тренажёр",
+      )
+    russianData.entries.forEach { (id, entry) ->
+      (listOf(entry.name) + entry.instructions).forEach { text ->
+        russianMachineWords.forEach { word ->
+          assertTrue(
+            !text.contains(word, ignoreCase = true),
+            "$id still names a machine with '$word': $text",
+          )
+        }
+      }
+    }
+  }
+
+  @Test
   fun `every source in sources json has valid fields and unique title`() {
     assertTrue(russianData.sources.isNotEmpty(), "Bundled sources.json is empty")
     assertTrue(COMPOSED_SOURCE in russianData.sources, "Missing '$COMPOSED_SOURCE' source")

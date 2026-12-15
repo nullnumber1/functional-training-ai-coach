@@ -10,10 +10,10 @@
   <string name="label_equipment_medicine_ball">Набивной мяч</string>
   <string name="label_equipment_wall_ball">Мяч для мишени</string>
   <string name="label_equipment_rings">Гимнастические кольца</string>
-  <string name="label_equipment_rower">Гребной тренажёр</string>
-  <string name="label_equipment_ski_erg">Лыжный тренажёр</string>
-  <string name="label_equipment_air_bike">Аэробайк</string>
-  <string name="label_equipment_air_runner">Беговой тренажёр</string>
+  <string name="label_equipment_rower">Concept2</string>
+  <string name="label_equipment_ski_erg">SkiErg</string>
+  <string name="label_equipment_air_bike">Echo Bike</string>
+  <string name="label_equipment_air_runner">Air Runner</string>
   <string name="label_equipment_jump_rope">Скакалка</string>
   <string name="label_equipment_bench">Скамья</string>
   <string name="label_equipment_cable">Блочный тренажёр</string>
