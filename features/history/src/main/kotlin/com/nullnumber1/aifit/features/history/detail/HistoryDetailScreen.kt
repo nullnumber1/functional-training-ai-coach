@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -104,6 +103,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
@@ -185,6 +185,7 @@ private fun DeleteConfirmationDialog(
   onConfirm: () -> Unit,
   failed: Boolean,
 ) {
+  val colors = destructiveDialogButtonColors()
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.history_detail_delete_title)) },
@@ -201,15 +202,12 @@ private fun DeleteConfirmationDialog(
       }
     },
     confirmButton = {
-      TextButton(
-        onClick = onConfirm,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-      ) {
+      TextButton(onClick = onConfirm, colors = colors.confirm) {
         Text(stringResource(R.string.history_detail_delete_confirm))
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, colors = colors.dismiss) {
         Text(stringResource(R.string.history_detail_delete_cancel))
       }
     },

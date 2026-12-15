@@ -1,7 +1,9 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
 import androidx.lifecycle.SavedStateHandle
+import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import com.nullnumber1.aifit.features.workout.run.ui.RunUiState
@@ -13,6 +15,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -96,6 +99,77 @@ internal class WorkoutRunRestTest {
 
       assertEquals(emptyList<String>(), timer.calls)
       assertEquals(emptyList<SetLog>(), workouts.setWrites)
+    }
+
+  @Test
+  fun `skipping a running rest calls the controller once`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP)))
+      val vm = viewModel(workouts, timer)
+      ready(vm)
+      timer.emit(
+        RunVmFixtures.status(
+          STRENGTH,
+          TimerPhase.Rest,
+          remaining = REST_SEC.seconds,
+          restOnly = true,
+        ),
+      )
+
+      vm.skipRest()
+      advanceUntilIdle()
+
+      assertEquals(listOf("skipPhase"), timer.calls)
+      assertEquals(emptyList<SetLog>(), workouts.setWrites)
+      assertEquals(emptyList<MetconResult>(), workouts.timerDrafts)
+    }
+
+  @Test
+  fun `a finished rest cannot be skipped again`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm =
+        viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))), timer)
+      ready(vm)
+      timer.emit(RunVmFixtures.status(STRENGTH, TimerPhase.Finished, restOnly = true))
+
+      vm.skipRest()
+      advanceUntilIdle()
+
+      assertEquals(emptyList<String>(), timer.calls)
+    }
+
+  @Test
+  fun `a rest phase inside a block timer is not the between sets rest`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm =
+        viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))), timer)
+      ready(vm)
+      timer.emit(RunVmFixtures.status(STRENGTH, TimerPhase.Rest, restOnly = false))
+
+      vm.skipRest()
+      advanceUntilIdle()
+
+      assertEquals(emptyList<String>(), timer.calls)
+    }
+
+  @Test
+  fun `a rest of another workout is not skipped`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm =
+        viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))), timer)
+      ready(vm)
+      timer.emit(
+        RunVmFixtures.status(STRENGTH, TimerPhase.Rest, restOnly = true).copy(workoutId = "other"),
+      )
+
+      vm.skipRest()
+      advanceUntilIdle()
+
+      assertEquals(emptyList<String>(), timer.calls)
     }
 
   private fun TestScope.ready(vm: WorkoutRunViewModel): RunUiState {

@@ -49,11 +49,23 @@ class RunCompactHeightTest {
     assertOneRow(bounds(REST_BAR_TAG), bounds(RUN_TOOLBAR_TAG))
   }
 
-  @Test fun `compact controls fit within 96 dp in both states`() = checkControlsFit()
+  @Test
+  fun `compact controls fit within 96 dp in both states`() = checkControlsFit(MAX_CONTROLS_HEIGHT)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi")
+  fun `narrow russian compact controls fit within 96 dp in both states`() =
+    checkControlsFit(MAX_CONTROLS_HEIGHT)
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h450dp-xxhdpi", fontScale = 2f)
-  fun `russian large compact controls fit within 96 dp in both states`() = checkControlsFit()
+  fun `russian large compact controls keep a bounded height in both states`() =
+    checkControlsFit(MAX_LARGE_FONT_CONTROLS_HEIGHT)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h450dp-xxhdpi", fontScale = 2f)
+  fun `narrow russian large compact controls keep a bounded height in both states`() =
+    checkControlsFit(MAX_LARGE_FONT_CONTROLS_HEIGHT)
 
   /** The rest clock keeps its full m:ss text even when the translated phase label is long. */
   @Test
@@ -80,7 +92,7 @@ class RunCompactHeightTest {
     )
   }
 
-  private fun checkControlsFit() {
+  private fun checkControlsFit(limit: Int) {
     var current by mutableStateOf<RunUiState>(sampleRunState(withTimer = false))
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(navigationBars())) {
@@ -103,8 +115,8 @@ class RunCompactHeightTest {
       compose.waitForIdle()
       val height = controlsHeight()
       assertTrue(
-        height <= MAX_CONTROLS_HEIGHT.dp,
-        "${state.timer?.phase}: controls are $height, limit ${MAX_CONTROLS_HEIGHT.dp}",
+        height <= limit.dp,
+        "${state.timer?.phase}: controls are $height, limit ${limit.dp}",
       )
     }
   }
@@ -219,6 +231,17 @@ class RunCompactHeightTest {
 }
 
 private const val NAVIGATION_BAR = 24
+
+/** One compact row at the default font, including the 24 dp navigation bar. */
 private const val MAX_CONTROLS_HEIGHT = 96
+
+/**
+ * At fontScale 1.5 and above the rest bar takes its own row above the toolbar, so Next block stays
+ * visible beside the Skip control. Measured in Russian at fontScale 2 in a 450 dp window, 411 and
+ * 360 dp wide: 168 dp during rest (72 dp bar, 72 dp toolbar row, 24 dp navigation bar) and 96 dp
+ * without rest. A text Skip button with a 48 dp touch target cannot share the toolbar row at this
+ * font, so the band is about 37% of the window instead of the one third a single row would keep.
+ */
+private const val MAX_LARGE_FONT_CONTROLS_HEIGHT = 170
 private const val CONTROL_WIDTH = 411
 private const val COMPACT_BOUNDARY = 480

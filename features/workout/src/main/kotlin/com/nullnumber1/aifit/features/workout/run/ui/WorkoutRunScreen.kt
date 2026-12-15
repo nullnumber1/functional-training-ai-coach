@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -75,6 +74,7 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TimerRing
 import com.nullnumber1.aifit.core.ui.component.TimerRingColors
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -94,6 +94,13 @@ private const val RING_TRACK_ALPHA = 0.2f
  * value is in dp as a plain number so the feature keeps its raw-dp token rule.
  */
 private const val COMPACT_HEIGHT_DP = 480
+
+/**
+ * At the default font scale the translated Next control leaves the rest bar enough width in a
+ * compact row. Any enlargement crowds that row, so the toolbar takes the smaller share and the Skip
+ * label wraps between words instead of breaking inside one.
+ */
+private const val DEFAULT_FONT_SCALE = 1f
 
 /** Test hook: locates the floating toolbar when asserting bottom clearance. */
 internal const val RUN_TOOLBAR_TAG = "run_toolbar"
@@ -124,6 +131,7 @@ fun WorkoutRunScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
   onRest: () -> Unit = {},
+  onSkipRest: () -> Unit = {},
   onPositionClick: (Int) -> Unit = onItemClick,
   onTechnique: () -> Unit = {},
   logContent: @Composable () -> Unit = {},
@@ -150,6 +158,7 @@ fun WorkoutRunScreen(
         onRestart = onRestart,
         onCancelWorkout = onCancelWorkout,
         onRest = onRest,
+        onSkipRest = onSkipRest,
         workoutId = workoutId,
       )
   }
@@ -203,6 +212,7 @@ internal fun WorkoutRunScreenContent(
   onRestart: () -> Unit = {},
   onCancelWorkout: () -> Unit = {},
   onRest: () -> Unit = {},
+  onSkipRest: () -> Unit = {},
   onTitleLayout: (TextLayoutResult) -> Unit = {},
   onExerciseLayout: (TextLayoutResult) -> Unit = {},
   /** Test hook: owns the scroll position so a test can scroll to a known offset. */
@@ -226,6 +236,10 @@ internal fun WorkoutRunScreenContent(
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
       val compact = maxHeight.value < COMPACT_HEIGHT_DP
+      // At an enlarged font the translated Next block label takes most of a narrow row, leaving
+      // the rest bar no room for its Skip control. The bar then gets a row of its own above the
+      // toolbar, so every toolbar action stays visible; the default font keeps one row.
+      val stackRestBar = compact && density.fontScale > DEFAULT_FONT_SCALE
       // A resize changes the controls height for good; remembering the layout mode lets the
       // reservation follow it even while the Rest bar is visible and animating.
       var lastCompact by remember { mutableStateOf(compact) }
@@ -304,39 +318,47 @@ internal fun WorkoutRunScreenContent(
         // A short row uses tight side insets so a long translated Rest label still fits beside
         // the toolbar at double font; the toolbar keeps its actions instead of moving them all
         // into the overflow menu.
-        Row(
-          bottomControls,
-          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.xs)) {
-            // The bar is declared first: when rest ends it keeps fading out while the button
-            // reappears, and the opaque button must sit above that transient exit animation.
-            RestBar(
-              timer = state.timer,
-              visible = restBarVisible,
-              modifier = Modifier.fillMaxWidth(),
-              onClockLayout = onClockLayout,
-              compact = true,
-            )
-            RestButton(
-              restSec = state.restSec,
-              resting = state.timer?.phase == RunPhase.Rest,
-              onClick = onRest,
-              modifier = Modifier.fillMaxWidth(),
-              compact = true,
+        val restBar: @Composable (Modifier) -> Unit = { barModifier ->
+          RestBar(
+            timer = state.timer,
+            visible = restBarVisible,
+            modifier = barModifier,
+            onClockLayout = onClockLayout,
+            compact = true,
+            onSkipRest = onSkipRest,
+          )
+        }
+        Column(bottomControls) {
+          if (stackRestBar)
+            restBar(Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.xs))
+          Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.xs)) {
+              // The bar is declared first: when rest ends it keeps fading out while the button
+              // reappears, and the opaque button must sit above that transient exit animation.
+              if (!stackRestBar) restBar(Modifier.fillMaxWidth())
+              RestButton(
+                restSec = state.restSec,
+                resting = state.timer?.phase == RunPhase.Rest,
+                onClick = onRest,
+                modifier = Modifier.fillMaxWidth(),
+                compact = true,
+              )
+            }
+            RunToolbar(
+              state,
+              onStartPause,
+              onNextBlock,
+              onRoundTap,
+              onFinish,
+              // Horizontal safe area and the bottom navigation inset come from the container.
+              Modifier.testTag(RUN_TOOLBAR_TAG).padding(AppTheme.spacing.xs),
+              fillWidth = false,
             )
           }
-          RunToolbar(
-            state,
-            onStartPause,
-            onNextBlock,
-            onRoundTap,
-            onFinish,
-            // Horizontal safe area and the bottom navigation inset come from the row container.
-            Modifier.testTag(RUN_TOOLBAR_TAG).padding(AppTheme.spacing.xs),
-            fillWidth = false,
-          )
         }
       } else {
         Column(bottomControls, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -351,6 +373,7 @@ internal fun WorkoutRunScreenContent(
             visible = restBarVisible,
             modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
             onClockLayout = onClockLayout,
+            onSkipRest = onSkipRest,
           )
           RunToolbar(
             state,
@@ -465,20 +488,16 @@ internal fun RunConfirmationDialog(
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val colors = destructiveDialogButtonColors()
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = { Text(body) },
     confirmButton = {
-      TextButton(
-        onClick = onConfirm,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-      ) {
-        Text(confirmLabel)
-      }
+      TextButton(onClick = onConfirm, colors = colors.confirm) { Text(confirmLabel) }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, colors = colors.dismiss) {
         Text(stringResource(R.string.run_keep_workout))
       }
     },
@@ -499,6 +518,7 @@ internal fun RunConfirmationDialogContent(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val colors = destructiveDialogButtonColors()
   Column(
     modifier.fillMaxWidth().padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
@@ -510,15 +530,10 @@ internal fun RunConfirmationDialogContent(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s, Alignment.End),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, colors = colors.dismiss) {
         Text(stringResource(R.string.run_keep_workout))
       }
-      TextButton(
-        onClick = onConfirm,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-      ) {
-        Text(confirmLabel)
-      }
+      TextButton(onClick = onConfirm, colors = colors.confirm) { Text(confirmLabel) }
     }
   }
 }

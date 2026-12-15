@@ -331,6 +331,19 @@ class WorkoutRunViewModel(
   }
 
   /**
+   * Ends the current rest through the same controller command the notification Skip sends. Only a
+   * running rest can be skipped: a late tap must not cut short a block timer. The rest-only timer
+   * finishes without saving a result, so the Rest action of the same item returns.
+   */
+  fun skipRest() {
+    viewModelScope.launch {
+      val block = position.value.block ?: return@launch
+      val status = RunMapping.relevant(timer.status.value, workoutId, block) ?: return@launch
+      if (status.restOnly && status.state.phase == TimerPhase.Rest) timer.skipPhase()
+    }
+  }
+
+  /**
    * Applies a changed TimerSpec to a running block of this workout (#543). A paused or resting
    * timer is left alone: the edit must not silently resume a different phase.
    */
