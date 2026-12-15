@@ -106,4 +106,57 @@ class WorkoutTitleTest {
     val title = "5/3/1 program"
     assertEquals(title, sanitizeWorkoutTitle(title))
   }
+
+  @Test
+  fun `brackets holding only leftovers are removed in English`() {
+    assertEquals("Full Body", sanitizeWorkoutTitle("Full Body (40 min, RPE 7)"))
+    assertEquals("Full Body", sanitizeWorkoutTitle("Full Body [40 min, RPE 7]"))
+  }
+
+  @Test
+  fun `brackets holding only leftovers are removed in Russian`() {
+    assertEquals("Жим", sanitizeWorkoutTitle("Жим (40 МИН, 3/5)"))
+  }
+
+  @Test
+  fun `a separator left next to another separator is collapsed in English`() {
+    assertEquals("Strength: Bench", sanitizeWorkoutTitle("Strength: 40 min, Bench"))
+    assertEquals("Strength, Bench", sanitizeWorkoutTitle("Strength, 40 min, Bench"))
+  }
+
+  @Test
+  fun `a separator left next to another separator is collapsed in Russian`() {
+    assertEquals("Жим: Тяга", sanitizeWorkoutTitle("Жим: 40 мин, Тяга"))
+  }
+
+  @Test
+  fun `a separator left right after an opening bracket is removed`() {
+    assertEquals("Squat (Press)", sanitizeWorkoutTitle("Squat (40 min, Press)"))
+    assertEquals("Присед (Жим)", sanitizeWorkoutTitle("Присед (40 мин, Жим)"))
+  }
+
+  @Test
+  fun `a separator left right before a closing bracket is removed in English`() {
+    assertEquals("Squat (Press)", sanitizeWorkoutTitle("Squat (Press, 40 min)"))
+    assertEquals("Squat [Press]", sanitizeWorkoutTitle("Squat [Press, RPE 7]"))
+  }
+
+  @Test
+  fun `a separator left right before a closing bracket is removed in Russian`() {
+    assertEquals("Жим (Тяга)", sanitizeWorkoutTitle("Жим (Тяга, 40 мин)"))
+    assertEquals("Жим [Тяга]", sanitizeWorkoutTitle("Жим [Тяга, 3/5]"))
+  }
+
+  @Test
+  fun `a hyphen inside a word stays when a value is removed`() {
+    assertEquals("Warm-up", sanitizeWorkoutTitle("Warm-up 40 min"))
+  }
+
+  @Test
+  fun `a title with no values and a normal comma stays unchanged`() {
+    val english = "Squat, Press and Row"
+    val russian = "Присед, Жим и Тяга"
+    assertEquals(english, sanitizeWorkoutTitle(english))
+    assertEquals(russian, sanitizeWorkoutTitle(russian))
+  }
 }

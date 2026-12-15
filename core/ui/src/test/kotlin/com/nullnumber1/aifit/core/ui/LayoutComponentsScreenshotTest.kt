@@ -21,6 +21,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.CountBadge
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.HeroCard
@@ -70,6 +71,10 @@ class LayoutComponentsScreenshotTest {
       "layout_components_dynamic_dark",
     )
 
+  @Test fun countBadgeLight() = countBadgeCapture(ThemeMode.Light, "count_badge_light")
+
+  @Test fun countBadgeDark() = countBadgeCapture(ThemeMode.Dark, "count_badge_dark")
+
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 2f)
   fun statTileRowDoubleFontScale() {
@@ -79,6 +84,11 @@ class LayoutComponentsScreenshotTest {
       }
     }
     compose.onRoot().captureRoboImage("src/test/screenshots/stat_tile_row_font_scale_2.png")
+  }
+
+  private fun countBadgeCapture(mode: ThemeMode, name: String) {
+    compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { CountBadge(3) } } }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 
   private fun capture(settings: ThemeSettings, name: String) {

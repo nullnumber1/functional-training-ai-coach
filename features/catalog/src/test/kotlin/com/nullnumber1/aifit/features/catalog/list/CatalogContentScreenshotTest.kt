@@ -8,6 +8,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasParent
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -95,7 +98,7 @@ class CatalogContentScreenshotTest {
     val title =
       compose
         .onNode(
-          hasText(label(R.string.catalog_exercises)) and
+          hasText(label(R.string.catalog_all_exercises)) and
             hasParent(hasTestTag(EXERCISES_HEADER_TAG)),
           useUnmergedTree = true,
         )
@@ -167,6 +170,85 @@ class CatalogContentScreenshotTest {
   }
 
   @Test
+  fun `no filters shows a plain label with no digits and no badge`() {
+    setContent(sampleCatalogContent())
+
+    assertEquals(listOf(label(R.string.catalog_filters)), textsOf(FILTERS_BUTTON_TAG))
+    compose.onNodeWithTag(FILTERS_BADGE_TAG, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `two filters show a badge of two and a plural content description`() {
+    setContent(
+      sampleCatalogContent()
+        .copy(
+          filter =
+            CatalogFilter(
+              patterns = setOf(MovementPattern.Squat),
+              equipment = setOf(Equipment.Barbell),
+            ),
+        ),
+    )
+
+    assertEquals(listOf("2"), textsOf(FILTERS_BADGE_TAG))
+    assertEquals(
+      listOf(label(R.string.catalog_filters), "2"),
+      textsOf(FILTERS_BUTTON_TAG),
+    )
+    compose
+      .onNodeWithContentDescription(pluralLabel(R.plurals.catalog_filters_count, 2, 2))
+      .assertIsDisplayed()
+  }
+
+  @Test
+  fun `section title is All exercises without search or filters`() {
+    val state = sampleCatalogContent()
+    setContent(state)
+
+    assertEquals(
+      listOf(label(R.string.catalog_all_exercises), state.rows.size.toString()),
+      textsOf(EXERCISES_HEADER_TAG),
+    )
+  }
+
+  @Test
+  fun `section title is Results when search is active`() {
+    val state = sampleCatalogContent().copy(filter = CatalogFilter(query = "squat"))
+    setContent(state)
+
+    assertEquals(
+      listOf(label(R.string.catalog_results), state.rows.size.toString()),
+      textsOf(EXERCISES_HEADER_TAG),
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `section title is All exercises in Russian without search or filters`() {
+    val state = sampleCatalogContent()
+    setContent(state)
+
+    assertEquals(
+      listOf(label(R.string.catalog_all_exercises), state.rows.size.toString()),
+      textsOf(EXERCISES_HEADER_TAG),
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `section title is Results in Russian when a filter is active`() {
+    val state =
+      sampleCatalogContent().copy(filter = CatalogFilter(patterns = setOf(MovementPattern.Squat)))
+    setContent(state)
+
+    assertEquals(
+      listOf(label(R.string.catalog_results), state.rows.size.toString()),
+      textsOf(EXERCISES_HEADER_TAG),
+    )
+  }
+
+  @Test
   fun `sheet chips and clear report toggles`() {
     val events = mutableListOf<String>()
     setContent(
@@ -176,7 +258,7 @@ class CatalogContentScreenshotTest {
       onClearFilters = { events += "clear" },
     )
 
-    compose.onNodeWithText(label(R.string.catalog_filters, 0)).performClick()
+    compose.onNodeWithTag(FILTERS_BUTTON_TAG).performClick()
     compose
       .onNodeWithContentDescription(
         pluralLabel(
@@ -215,7 +297,7 @@ class CatalogContentScreenshotTest {
       ),
     )
 
-    compose.onNodeWithText(label(R.string.catalog_filters, 1)).performClick()
+    compose.onNodeWithTag(FILTERS_BUTTON_TAG).performClick()
     compose
       .onNodeWithContentDescription(
         pluralLabel(
@@ -244,7 +326,7 @@ class CatalogContentScreenshotTest {
       ),
     )
 
-    compose.onNodeWithText(label(R.string.catalog_filters, 0)).performClick()
+    compose.onNodeWithTag(FILTERS_BUTTON_TAG).performClick()
     compose.onNodeWithContentDescription(label(unknown.labelRes())).assertIsDisplayed()
     val squat = label(coreR.string.label_pattern_squat)
     compose
@@ -412,6 +494,14 @@ class CatalogContentScreenshotTest {
       }
     }
     return theme
+  }
+
+  /** Texts under a tagged node; the header and the button merge their children into a heading. */
+  private fun textsOf(tag: String): List<String> {
+    fun SemanticsNode.texts(): List<String> =
+      (if (SemanticsProperties.Text in config) config[SemanticsProperties.Text] else emptyList())
+        .map { it.text } + children.flatMap { it.texts() }
+    return compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().texts()
   }
 
   private fun label(resId: Int, vararg args: Any): String =

@@ -42,6 +42,23 @@ class RussianPluralsTest {
     }
   }
 
+  @Test
+  fun `filter count description has all Russian forms`() {
+    assertForms(
+      R.plurals.catalog_filters_count,
+      listOf(
+        "Фильтры, выбран 1",
+        "Фильтры, выбрано 2",
+        "Фильтры, выбрано 5",
+        "Фильтры, выбрано 11",
+        "Фильтры, выбран 21",
+      ),
+      "strings_catalog_list.xml",
+    ) {
+      arrayOf(it)
+    }
+  }
+
   /** Android selects other only for fractions, which an int quantity cannot express. */
   private fun assertForms(
     resId: Int,

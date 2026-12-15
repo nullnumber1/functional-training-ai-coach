@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,18 +30,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, count: Int? = nu
       modifier = Modifier.weight(1f, fill = false),
     )
     if (count != null) {
-      Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.extraLarge,
-      ) {
-        Text(
-          text = count.toString(),
-          style = AppTheme.numerals.chip,
-          modifier =
-            Modifier.padding(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xxs),
-        )
-      }
+      CountBadge(count)
     }
   }
 }
