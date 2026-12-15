@@ -12,8 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Guards the destructive-import dialog's two buttons. Cancel is an ordinary TextButton, so its
- * content is the scheme's `primary`; Replace is painted `error` in ImportReplaceDialog. Both sit on
+ * Guards the destructive-import dialog's two buttons. Cancel uses the neutral `onSurfaceVariant`,
+ * Replace is painted `error` through the shared destructive-confirmation button colors. Both sit on
  * the dialog's `surfaceContainerHigh` and must stay readable and distinguishable in Classic light
  * and dark (DESIGN.md, "Цвет и контраст"; issue #484).
  */
@@ -24,7 +24,8 @@ class ImportReplaceButtonContrastTest {
     listOf(false, true).forEach { dark ->
       val scheme = paletteColorScheme(AppPalette.Classic, dark = dark)
       val surface = scheme.surfaceContainerHigh
-      listOf("Cancel" to scheme.primary, "Replace" to scheme.error).forEach { (name, content) ->
+      listOf("Cancel" to scheme.onSurfaceVariant, "Replace" to scheme.error).forEach {
+        (name, content) ->
         val ratio = contrast(content, surface)
         assertTrue(
           ratio >= AA_TEXT,
@@ -36,10 +37,10 @@ class ImportReplaceButtonContrastTest {
   }
 
   @Test
-  fun `primary and error are distinct tones in Classic`() {
+  fun `dismiss and confirm are distinct tones in Classic`() {
     listOf(false, true).forEach { dark ->
       val scheme = paletteColorScheme(AppPalette.Classic, dark = dark)
-      val delta = deltaE(scheme.primary, scheme.error)
+      val delta = deltaE(scheme.onSurfaceVariant, scheme.error)
       assertTrue(
         delta >= MIN_DELTA_E,
         "Cancel and Replace are too close in ${if (dark) "dark" else "light"}: " +

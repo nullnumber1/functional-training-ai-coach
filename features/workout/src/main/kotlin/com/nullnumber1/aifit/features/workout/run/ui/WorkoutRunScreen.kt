@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -75,6 +74,7 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TimerRing
 import com.nullnumber1.aifit.core.ui.component.TimerRingColors
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -465,20 +465,16 @@ private fun RunConfirmationDialog(
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val colors = destructiveDialogButtonColors()
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = { Text(body) },
     confirmButton = {
-      TextButton(
-        onClick = onConfirm,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-      ) {
-        Text(confirmLabel)
-      }
+      TextButton(onClick = onConfirm, colors = colors.confirm) { Text(confirmLabel) }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, colors = colors.dismiss) {
         Text(stringResource(R.string.run_keep_workout))
       }
     },
@@ -499,6 +495,7 @@ internal fun RunConfirmationDialogContent(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val colors = destructiveDialogButtonColors()
   Column(
     modifier.fillMaxWidth().padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
@@ -510,15 +507,10 @@ internal fun RunConfirmationDialogContent(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s, Alignment.End),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, colors = colors.dismiss) {
         Text(stringResource(R.string.run_keep_workout))
       }
-      TextButton(
-        onClick = onConfirm,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-      ) {
-        Text(confirmLabel)
-      }
+      TextButton(onClick = onConfirm, colors = colors.confirm) { Text(confirmLabel) }
     }
   }
 }
