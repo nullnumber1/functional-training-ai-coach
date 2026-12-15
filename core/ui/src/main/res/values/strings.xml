@@ -15,6 +15,7 @@
   <string name="timer_unit_seconds">sec</string>
   <string name="timer_unit_minutes">min</string>
   <string name="block_header_state_current">Current block</string>
+  <string name="block_header_state_up_next">Up next</string>
   <string name="block_header_state_locked">Locked block</string>
   <string name="block_header_state_completed">Block done</string>
   <string name="chart_point_spoken">%1$s on %2$s</string>
