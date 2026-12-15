@@ -31,7 +31,13 @@ import java.time.ZoneId
 import kotlin.time.toJavaInstant
 
 /** One planned item with its exercise name and logged sets. Skipped logs are not facts. */
-data class DetailItemData(val name: String, val item: Item, val sets: List<SetFact>)
+data class DetailItemData(
+  val name: String,
+  val item: Item,
+  val sets: List<SetFact>,
+  /** English catalog name shown under [name] only when a localized name differs from it. */
+  val nameEnglish: String? = null,
+)
 
 /** One block of the stored plan with its fact and feedback outcome. */
 data class DetailBlockData(
@@ -144,6 +150,7 @@ internal fun detailState(
   zone: ZoneId,
   placeNames: Map<String, String> = emptyMap(),
   placeTypes: Map<String, PlaceType> = emptyMap(),
+  englishNames: Map<String, String> = emptyMap(),
 ): HistoryDetailVmState.Content {
   val blocks =
     record.plan.blocks.mapIndexed { index, block ->
@@ -155,6 +162,7 @@ internal fun detailState(
           block.items.mapIndexed { itemIndex, item ->
             DetailItemData(
               name = itemName(item, names),
+              nameEnglish = itemEnglishName(item, names, englishNames),
               item = item,
               sets =
                 record.setLogs
@@ -242,7 +250,10 @@ private fun DetailBlockData.toUi(): DetailBlockUi =
     kind = kind,
     format = format,
     timer = timer,
-    items = items.map { item -> DetailItemUi(item.name, item.item, item.sets) },
+    items =
+      items.map { item ->
+        DetailItemUi(item.name, item.item, item.sets, item.nameEnglish)
+      },
     metconResult = metcon,
     rating = rating,
     completed = completed,
@@ -251,6 +262,20 @@ private fun DetailBlockData.toUi(): DetailBlockUi =
 /** Catalog name for a catalog id, or the proposed name; the raw id is the last fallback. */
 private fun itemName(item: Item, names: Map<String, String>): String =
   item.newExercise?.name ?: item.exerciseId?.let { names[it] ?: it }.orEmpty()
+
+/**
+ * English caption of a localized catalog name, with the same rule as a run screen plan row. A
+ * proposed exercise is already stored under its own name, so it never gets a caption.
+ */
+private fun itemEnglishName(
+  item: Item,
+  names: Map<String, String>,
+  englishNames: Map<String, String>,
+): String? {
+  val name = itemName(item, names)
+  val english = item.newExercise?.name ?: item.exerciseId?.let { englishNames[it] }
+  return english?.takeIf { it.isNotEmpty() && it != name }
+}
 
 private fun editChanges(
   before: WorkoutPlan,
