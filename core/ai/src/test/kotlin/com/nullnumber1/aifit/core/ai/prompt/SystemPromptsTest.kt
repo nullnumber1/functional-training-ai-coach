@@ -71,6 +71,9 @@ private const val VERSION_8_SHA256 =
 private const val VERSION_9_SHA256 =
   "b16ff65d230c0c4213ea7df25ec17cfb815e6a19864223c7cb6b4eaafafda079"
 
+private const val VERSION_10_SHA256 =
+  "14709c37011b2c3facb3e56c2599c3f729caf9b3f5b202db46d00aadf0b3d4e7"
+
 private const val RUN_SESSION_RULE =
   "Use exactly one Metcon block in For Time format with one run item and one round"
 private const val RUN_SESSION_EXCEPTION_RULE =
@@ -234,7 +237,7 @@ private fun promptRecord() =
 class SystemPromptsTest {
   @Test
   fun `current version has its own text`() {
-    assertEquals(9, PromptVersion.CURRENT)
+    assertEquals(10, PromptVersion.CURRENT)
     assertTrue(SystemPrompts.generation(PromptVersion.CURRENT).isNotBlank())
     assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
   }
@@ -500,6 +503,8 @@ class SystemPromptsTest {
       assertTrue(USER_FACING_DATE_RULE in text, "$name misses the relative date rule")
       assertTrue(RESPONSE_LANGUAGE_RULE in text, "$name misses the response-language rule")
       assertTrue(WORKOUT_TITLE_RULE in text, "$name misses the title rule")
+      assertTrue(MACHINE_NAME_RULE in text, "$name misses the machine-name rule")
+      assertTrue(LOAD_OWNER_RULE in text, "$name misses the load-ownership rule")
       assertTrue("Write all text in English." !in text, "$name still pins one language")
     }
   }
@@ -547,10 +552,11 @@ class SystemPromptsTest {
   }
 
   @Test
-  fun `version 9 is the current prompt and stays addressable by its own number`() {
-    assertEquals(SystemPrompts.generation(9), SystemPrompts.generation())
-    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
-    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(10) }
+  fun `version 9 stays addressable after CURRENT moves`() {
+    assertTrue(SystemPrompts.generation(9).isNotBlank())
+    assertTrue(WORKOUT_TITLE_RULE in SystemPrompts.generation(9))
+    assertTrue(MACHINE_NAME_RULE !in SystemPrompts.generation(9))
+    assertTrue(LOAD_OWNER_RULE !in SystemPrompts.generation(9))
   }
 
   @Test
@@ -579,6 +585,52 @@ class SystemPromptsTest {
   @Test
   fun `version 9 text is ASCII`() {
     assertTrue(SystemPrompts.generation(9).all { it.code < 128 })
+  }
+
+  @Test
+  fun `version 10 is the current prompt and stays addressable by its own number`() {
+    assertEquals(SystemPrompts.generation(10), SystemPrompts.generation())
+    assertEquals(SystemPrompts.generation(PromptVersion.CURRENT), SystemPrompts.generation())
+    assertFailsWith<IllegalArgumentException> { SystemPrompts.generation(11) }
+  }
+
+  @Test
+  fun `version 10 adds the machine-name and load-ownership rules to version 9`() {
+    val v9 = SystemPrompts.generation(9).lines()
+    val v10 = SystemPrompts.generation(10).lines()
+    assertEquals(v9.size + 2, v10.size)
+    assertTrue(v9.all { it in v10 }, "Released version 9 rules must survive byte-identically")
+    assertTrue(MACHINE_NAME_RULE !in SystemPrompts.generation(9))
+    assertTrue(LOAD_OWNER_RULE !in SystemPrompts.generation(9))
+    assertTrue("- $MACHINE_NAME_RULE" in v10)
+    assertTrue("- $LOAD_OWNER_RULE" in v10)
+    val text = SystemPrompts.generation(10)
+    assertTrue("Air Runner" in text)
+    assertTrue("Echo Bike or Air Bike" in text)
+    assertTrue("SkiErg" in text)
+    assertTrue("Concept2 or rower" in text)
+    assertTrue("kilograms (kg), kettlebell, dumbbell, sandbag" in text)
+    assertTrue("never move it onto a machine or a run" in text)
+  }
+
+  @Test
+  fun `version 10 keeps the title and language rules of version 9 unchanged`() {
+    val titleLine = "- $WORKOUT_TITLE_RULE"
+    val languageLine = "- $RESPONSE_LANGUAGE_RULE"
+    assertEquals(1, SystemPrompts.generation(9).lines().count { it == titleLine })
+    assertEquals(1, SystemPrompts.generation(10).lines().count { it == titleLine })
+    assertEquals(1, SystemPrompts.generation(9).lines().count { it == languageLine })
+    assertEquals(1, SystemPrompts.generation(10).lines().count { it == languageLine })
+  }
+
+  @Test
+  fun `version 10 text is pinned by its hash`() {
+    assertEquals(VERSION_10_SHA256, sha256(SystemPrompts.generation(10)))
+  }
+
+  @Test
+  fun `version 10 text is ASCII`() {
+    assertTrue(SystemPrompts.generation(10).all { it.code < 128 })
   }
 }
 
