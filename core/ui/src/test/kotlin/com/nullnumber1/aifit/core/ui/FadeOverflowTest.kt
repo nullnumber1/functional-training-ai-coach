@@ -99,6 +99,52 @@ class FadeOverflowTest {
   }
 
   @Test
+  fun `top edge fades into the painted background and not the one behind it`() {
+    val behind = Color(0xFFF0A040)
+    val painted = Color(0xFF40A0F0)
+    val content = Color(0xFF102030)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          val background = TonalBackgroundPainter(painted, true, emptyList())
+          Box(Modifier.fillMaxSize().background(behind)) {
+            Box(
+              Modifier.fillMaxWidth()
+                .height(200.dp)
+                .fadeOverflowToBackground(
+                  true,
+                  background,
+                  Size(1200f, 1200f),
+                  Offset.Zero,
+                  fromTop = true,
+                ),
+            ) {
+              Box(Modifier.fillMaxSize().background(content))
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+    val bottom = with(compose.density) { 200.dp.toPx().toInt() } - 2
+    assertColor(bitmap, x = 20, y = 0, expected = painted, "top of the viewport stays faded")
+    assertColor(
+      bitmap,
+      x = 20,
+      y = bottom,
+      expected = content,
+      "bottom of the viewport stays opaque",
+    )
+    val middle = Color(bitmap.getPixel(20, fadePx() / 2))
+    val step = 20f / 255f
+    assertTrue(
+      middle.blue > content.blue + step && middle.blue < painted.blue - step,
+      "mid fade lifts ink towards the painted background, blue=${middle.blue}",
+    )
+  }
+
+  @Test
   fun `scroll edge fades into the painted background and not the one behind it`() {
     val behind = Color(0xFFF0A040)
     val painted = Color(0xFF40A0F0)

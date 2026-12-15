@@ -83,18 +83,19 @@ fun Modifier.fadeOverflow(
     }
 
 /**
- * Fades scrollable content into the composited [TonalBackground] at the bottom edge. The same
- * background layers are redrawn over the content in thin bands at increasing alpha, using source-
- * over only; the DstIn mask in [fadeOverflow] composites through an offscreen layer, which does not
- * render identically on every platform. [backgroundSize] and [backgroundOffset] place the
- * background in the viewport's coordinates, so the fade ends on the exact pixels below it,
- * including any container tint.
+ * Fades scrollable content into the composited [TonalBackground] at a viewport edge. The same
+ * background layers are redrawn over the content in thin bands, using source-over only; the DstIn
+ * mask in [fadeOverflow] composites through an offscreen layer, which does not render identically
+ * on every platform. [backgroundSize] and [backgroundOffset] place the background in the viewport's
+ * coordinates, so the fade ends on the exact pixels behind it, including any container tint. With
+ * [fromTop] the fade runs from the top edge instead of the bottom one.
  */
 fun Modifier.fadeOverflowToBackground(
   overflowing: Boolean,
   background: TonalBackgroundPainter,
   backgroundSize: Size,
   backgroundOffset: Offset,
+  fromTop: Boolean = false,
 ): Modifier =
   this.semantics { if (overflowing) markFadedOverflow() }
     .drawWithContent {
@@ -102,14 +103,15 @@ fun Modifier.fadeOverflowToBackground(
       if (!overflowing) return@drawWithContent
       val fade = AppTheme.spacing.xl.toPx()
       val height = fade.coerceAtMost(size.height)
-      val top = size.height - height
+      val top = if (fromTop) 0f else size.height - height
       val shift = Offset(-backgroundOffset.x, -backgroundOffset.y)
       val steps = 32
       for (step in 0 until steps) {
         val bandTop = top + height * step / steps
         val bandBottom = top + height * (step + 1) / steps
+        val alpha = if (fromTop) (steps - step).toFloat() / steps else (step + 1f) / steps
         clipRect(left = 0f, top = bandTop, right = size.width, bottom = bandBottom) {
-          background.draw(this, alpha = (step + 1f) / steps, size = backgroundSize, offset = shift)
+          background.draw(this, alpha = alpha, size = backgroundSize, offset = shift)
         }
       }
     }

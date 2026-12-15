@@ -13,7 +13,6 @@ import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -64,6 +63,9 @@ class WorkoutAuditGapsTest {
   private val dispatcher = StandardTestDispatcher()
 
   @get:Rule val compose = createComposeRule(ComposeUiTestConfig(effectContext = dispatcher))
+
+  // The preview measures an unplaced copy of the pinned actions; only placed nodes are on screen.
+  private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
   // Item 1: the Edit icon and its label keep the button's icon spacing.
   @Test
@@ -226,7 +228,9 @@ class WorkoutAuditGapsTest {
     val button =
       compose
         .onNode(
-          hasText(start) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+          hasText(start) and
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
+            placed,
         )
         .fetchSemanticsNode()
     assertTrue(
@@ -362,7 +366,8 @@ class WorkoutAuditGapsTest {
   }
 
   private fun layoutOf(value: String): TextLayoutResult {
-    val node = compose.onAllNodesWithText(value, useUnmergedTree = true)[0].fetchSemanticsNode()
+    val node =
+      compose.onAllNodes(hasText(value) and placed, useUnmergedTree = true)[0].fetchSemanticsNode()
     val results = mutableListOf<TextLayoutResult>()
     assertTrue(
       node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) == true,
@@ -372,7 +377,8 @@ class WorkoutAuditGapsTest {
   }
 
   private fun text(value: String): SemanticsNode {
-    val node = compose.onNodeWithText(value, useUnmergedTree = true).fetchSemanticsNode()
+    val node =
+      compose.onNode(hasText(value) and placed, useUnmergedTree = true).fetchSemanticsNode()
     assertTrue(node.boundsInRoot.height > 0f, "text '$value' is outside the viewport")
     return node
   }
