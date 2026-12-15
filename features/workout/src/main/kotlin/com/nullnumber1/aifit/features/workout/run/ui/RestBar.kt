@@ -18,6 +18,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,9 @@ import kotlin.math.roundToInt
 
 /** Test hook: locates the rest bar when asserting bottom clearance. */
 internal const val REST_BAR_TAG = "rest_bar"
+
+/** Test hook: locates the Skip control so a test can tap it and find its TalkBack label. */
+internal const val REST_SKIP_BUTTON_TAG = "rest_skip_button"
 
 /** Colour roles of the rest bar, exposed so a test can compare them with the theme. */
 internal data class RestBarColors(
@@ -100,6 +104,8 @@ internal fun RestBar(
   onClockLayout: (TextLayoutResult) -> Unit = {},
   /** In a compact row the toolbar sits beside the bar, so the bottom separator is not needed. */
   compact: Boolean = false,
+  /** Ends the rest through the same controller command the notification Skip uses. */
+  onSkipRest: () -> Unit = {},
 ) {
   var lastTimer by remember { mutableStateOf(timer) }
   if (timer != null) lastTimer = timer
@@ -110,7 +116,9 @@ internal fun RestBar(
     modifier = modifier,
   ) {
     lastTimer?.let {
-      Box(Modifier.testTag(REST_BAR_TAG)) { RestBarContent(it, onClockLayout, compact) }
+      Box(Modifier.testTag(REST_BAR_TAG)) {
+        RestBarContent(it, onClockLayout, compact, onSkipRest)
+      }
     }
   }
 }
@@ -120,6 +128,7 @@ private fun RestBarContent(
   timer: TimerUi,
   onClockLayout: (TextLayoutResult) -> Unit,
   compact: Boolean,
+  onSkipRest: () -> Unit,
 ) {
   val label = phaseLabel(RunPhase.Rest)
   val clock = clockParts(timer.remaining)
@@ -127,16 +136,12 @@ private fun RestBarContent(
   val description =
     stringResource(CoreR.string.timer_ring_description, label, remainingSpoken(timer.remaining))
   val colors = restBarColors()
+  val skipLabel = stringResource(R.string.run_skip_rest)
   Surface(
     color = colors.container,
     contentColor = colors.content,
     shape = MaterialTheme.shapes.large,
-    modifier =
-      Modifier.fillMaxWidth()
-        .padding(bottom = if (compact) 0.dp else AppTheme.spacing.m)
-        .clearAndSetSemantics {
-          contentDescription = description
-        },
+    modifier = Modifier.fillMaxWidth().padding(bottom = if (compact) 0.dp else AppTheme.spacing.m),
   ) {
     Column(
       Modifier.fillMaxWidth()
@@ -146,13 +151,42 @@ private fun RestBarContent(
         ),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     ) {
-      RestBarClockRow(label, clockText, onClockLayout, Modifier.fillMaxWidth())
+      // Only the clock is merged into one announcement: the skip control must stay a separate
+      // TalkBack node with its own label and click action.
+      RestBarClockRow(
+        label,
+        clockText,
+        onClockLayout,
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
+      )
       LinearProgressIndicator(
         progress = { timer.progress.coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth(),
+        // The clock already announces the remaining time; the bar is a visual repeat. Its inflated
+        // accessibility bounds would otherwise overlap the Skip control in the layout guard.
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
         color = colors.indicator,
         trackColor = colors.track,
       )
+      TextButton(
+        onClick = onSkipRest,
+        colors = ButtonDefaults.textButtonColors(contentColor = colors.content),
+        // The compact row leaves the bar only part of the width. Tight padding keeps the longest
+        // translated word whole; the label still wraps between words at double font.
+        contentPadding =
+          if (compact) {
+            PaddingValues(horizontal = AppTheme.spacing.xs, vertical = AppTheme.spacing.xs)
+          } else {
+            ButtonDefaults.TextButtonContentPadding
+          },
+        modifier =
+          Modifier.align(Alignment.End)
+            .heightIn(min = AppTheme.sizes.touchTarget)
+            .testTag(REST_SKIP_BUTTON_TAG)
+            .semantics { contentDescription = skipLabel },
+      ) {
+        // No maxLines and no softWrap override: at double font the label wraps between words.
+        Text(skipLabel, style = MaterialTheme.typography.labelLarge)
+      }
     }
   }
 }
@@ -282,4 +316,10 @@ private fun RestBarDarkPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
     Surface { RestBar(timer = sampleRestState().timer, visible = true) }
   }
+}
+
+@Preview(name = "Rest bar, compact")
+@Composable
+private fun RestBarCompactPreview() {
+  AppTheme { Surface { RestBar(timer = sampleRestState().timer, visible = true, compact = true) } }
 }

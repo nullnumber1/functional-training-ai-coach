@@ -118,6 +118,7 @@ fun WorkoutRunScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
   onRest: () -> Unit = {},
+  onSkipRest: () -> Unit = {},
   onPositionClick: (Int) -> Unit = onItemClick,
   onTechnique: () -> Unit = {},
   logContent: @Composable () -> Unit = {},
@@ -144,6 +145,7 @@ fun WorkoutRunScreen(
         onRestart = onRestart,
         onCancelWorkout = onCancelWorkout,
         onRest = onRest,
+        onSkipRest = onSkipRest,
         workoutId = workoutId,
       )
   }
@@ -197,6 +199,7 @@ internal fun WorkoutRunScreenContent(
   onRestart: () -> Unit = {},
   onCancelWorkout: () -> Unit = {},
   onRest: () -> Unit = {},
+  onSkipRest: () -> Unit = {},
   onTitleLayout: (TextLayoutResult) -> Unit = {},
   onExerciseLayout: (TextLayoutResult) -> Unit = {},
   /** Test hook: owns the scroll position so a test can scroll to a known offset. */
@@ -220,6 +223,10 @@ internal fun WorkoutRunScreenContent(
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
       val compact = maxHeight.value < COMPACT_HEIGHT_DP
+      // At large font the translated toolbar label would take almost the whole narrow row, leaving
+      // no room for the Skip label. Only then the bar gets the larger share and the toolbar moves
+      // its secondary action into the overflow menu; normal fonts keep the established row.
+      val squeezeToolbar = compact && restBarVisible && density.fontScale >= 1.5f
       // A resize changes the controls height for good; remembering the layout mode lets the
       // reservation follow it even while the Rest bar is visible and animating.
       var lastCompact by remember { mutableStateOf(compact) }
@@ -302,7 +309,10 @@ internal fun WorkoutRunScreenContent(
           horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Box(Modifier.weight(1f).padding(horizontal = AppTheme.spacing.xs)) {
+          Box(
+            Modifier.weight(if (squeezeToolbar) 2f else 1f)
+              .padding(horizontal = AppTheme.spacing.xs),
+          ) {
             // The bar is declared first: when rest ends it keeps fading out while the button
             // reappears, and the opaque button must sit above that transient exit animation.
             RestBar(
@@ -311,6 +321,7 @@ internal fun WorkoutRunScreenContent(
               modifier = Modifier.fillMaxWidth(),
               onClockLayout = onClockLayout,
               compact = true,
+              onSkipRest = onSkipRest,
             )
             RestButton(
               restSec = state.restSec,
@@ -327,7 +338,9 @@ internal fun WorkoutRunScreenContent(
             onRoundTap,
             onFinish,
             // Horizontal safe area and the bottom navigation inset come from the row container.
-            Modifier.testTag(RUN_TOOLBAR_TAG).padding(AppTheme.spacing.xs),
+            Modifier.testTag(RUN_TOOLBAR_TAG)
+              .padding(AppTheme.spacing.xs)
+              .then(if (squeezeToolbar) Modifier.weight(1f) else Modifier),
             fillWidth = false,
           )
         }
@@ -344,6 +357,7 @@ internal fun WorkoutRunScreenContent(
             visible = restBarVisible,
             modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l),
             onClockLayout = onClockLayout,
+            onSkipRest = onSkipRest,
           )
           RunToolbar(
             state,

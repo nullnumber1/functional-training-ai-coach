@@ -20,6 +20,7 @@
   <string name="run_exercises">Exercises</string>
   <string name="run_plan_set">Set %1$d</string>
   <string name="run_rest">Rest</string>
+  <string name="run_skip_rest">Skip rest</string>
   <string name="run_rest_unavailable">Rest unavailable</string>
   <plurals name="run_rest_duration">
     <item quantity="one">Rest %1$d second</item>

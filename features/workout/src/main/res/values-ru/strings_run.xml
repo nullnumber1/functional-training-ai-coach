@@ -22,6 +22,7 @@
   <string name="run_exercises">Упражнения</string>
   <string name="run_plan_set">Подход %1$d</string>
   <string name="run_rest">Отдых</string>
+  <string name="run_skip_rest">Пропустить отдых</string>
   <string name="run_rest_unavailable">Отдых недоступен</string>
   <plurals name="run_rest_duration">
     <item quantity="one">Отдых %1$d секунду</item>
