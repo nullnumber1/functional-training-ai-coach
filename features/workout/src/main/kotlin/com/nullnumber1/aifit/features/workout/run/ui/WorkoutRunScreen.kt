@@ -481,7 +481,7 @@ private fun RunHeader(
 
 /** Confirmation for a destructive run action, using the standard M3 dialog button slots. */
 @Composable
-private fun RunConfirmationDialog(
+internal fun RunConfirmationDialog(
   title: String,
   body: String,
   confirmLabel: String,
