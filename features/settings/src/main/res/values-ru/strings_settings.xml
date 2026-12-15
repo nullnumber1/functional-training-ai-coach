@@ -24,7 +24,7 @@
   <string name="settings_error_server">Сервис ИИ недоступен</string>
   <string name="settings_error_invalid_answer">Некорректный ответ сервиса ИИ</string>
   <string name="settings_about_you">О себе</string>
-  <string name="settings_seed">Сид</string>
+  <string name="settings_seed">О себе и целях</string>
   <string name="settings_frequency">Тренировок в неделю</string>
   <plurals name="settings_frequency_option">
     <item quantity="one">%1$s раз</item>
