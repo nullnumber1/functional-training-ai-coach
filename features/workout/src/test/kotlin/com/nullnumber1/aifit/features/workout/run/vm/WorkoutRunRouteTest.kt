@@ -107,7 +107,7 @@ class WorkoutRunRouteTest {
     compose.onNodeWithText(app.getString(R.string.run_add_round)).assertDoesNotExist()
     compose.onNodeWithText(app.getString(R.string.run_finish)).assertDoesNotExist()
     compose.onNodeWithText(app.getString(R.string.run_finish_workout)).assertIsDisplayed()
-    compose.onNodeWithText(app.getString(R.string.run_current)).assertDoesNotExist()
+    compose.onNodeWithText(app.getString(R.string.run_in_progress)).assertDoesNotExist()
   }
 
   @Test

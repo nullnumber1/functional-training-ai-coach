@@ -28,7 +28,7 @@
     <item quantity="many">Rest %1$d seconds</item>
     <item quantity="other">Rest %1$d seconds</item>
   </plurals>
-  <string name="run_current">Current block</string>
+  <string name="run_in_progress">In progress</string>
   <string name="run_phase_ready">Ready</string>
   <string name="run_phase_countdown">Get ready</string>
   <string name="run_phase_work">Work</string>
