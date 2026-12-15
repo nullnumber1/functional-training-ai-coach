@@ -670,14 +670,21 @@ private fun PlacesSection(
     state.places.forEach { place ->
       row("place-${place.id}") {
         val available = place.inventory.values.count { it == EquipmentStatus.Available }
+        val name =
+          if (place.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
+          else place.name
+        val typeLabel = stringResource(place.type.labelRes())
+        val locale = LocalConfiguration.current.locales[0]
+        // A name equal to the type label would print the same text twice.
+        val supporting =
+          if (name.trim().lowercase(locale) == typeLabel.trim().lowercase(locale)) null
+          else typeLabel
         IslandRow(
-          headline =
-            if (place.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
-            else place.name,
+          headline = name,
           leadingContent = {
             SettingsRowAnchor(Icons.Default.Place)
           },
-          supporting = stringResource(place.type.labelRes()),
+          supporting = supporting,
           trailing = {
             StatusBadge(
               label =
