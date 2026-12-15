@@ -265,6 +265,11 @@ internal class FakeTimer(initial: TimerStatus? = null) : WorkoutTimerController 
 
   override fun skipPhase() {
     calls += "skipPhase"
+    // A skipped rest is the last segment of a rest-only run: it finishes without a result and the
+    // Rest action of the same item comes back.
+    mutableStatus.update { current ->
+      current?.copy(state = current.state.copy(phase = TimerPhase.Finished))
+    }
   }
 
   override fun finish() {
