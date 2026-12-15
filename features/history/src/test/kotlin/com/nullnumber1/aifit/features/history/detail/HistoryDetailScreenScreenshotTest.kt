@@ -236,6 +236,28 @@ class HistoryDetailScreenScreenshotTest {
     )
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+  fun collapsedLongEnglishTitleLight() {
+    captureCollapsed(
+      sampleDetailContent.copy(title = COLLAPSED_LONG_TITLE),
+      DETAIL_FOOTER,
+      ThemeMode.Light,
+      "history_detail_collapsed_long_en_light",
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun collapsedLongRussianTitleLight() {
+    captureCollapsed(
+      russianLongDetail(),
+      RU_DETAIL_FOOTER,
+      ThemeMode.Light,
+      "history_detail_collapsed_long_ru_light",
+    )
+  }
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi", fontScale = 2f)
   fun collapsedLongEnglishTitleDoubleFontLight() {
     captureCollapsed(

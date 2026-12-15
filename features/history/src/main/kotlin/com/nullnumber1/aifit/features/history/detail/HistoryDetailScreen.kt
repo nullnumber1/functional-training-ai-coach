@@ -138,8 +138,23 @@ private const val SAMPLE_RUN_TITLE = "Run"
 private const val SAMPLE_RUN_DISTANCE_M = 1_000
 private const val SAMPLE_RUN_TIME_SEC = 330
 
-/** A collapsed title never grows past two lines, even at the largest accessibility font. */
-private const val COLLAPSED_TITLE_MAX_LINES = 2
+/** The collapsed title is compact: one line at normal fonts, two at large accessibility fonts. */
+private const val COLLAPSED_TITLE_MAX_LINES = 1
+private const val COLLAPSED_TITLE_MAX_LINES_LARGE = 2
+private const val COLLAPSED_TITLE_LARGE_FONT = 1.5f
+
+/** One line is enough below the large-font threshold; large fonts get a second line. */
+private fun collapsedTitleMaxLines(fontScale: Float): Int =
+  if (fontScale < COLLAPSED_TITLE_LARGE_FONT) COLLAPSED_TITLE_MAX_LINES
+  else COLLAPSED_TITLE_MAX_LINES_LARGE
+
+/** A clipped single line fades at its end; dropped lines fade at the bottom. */
+internal fun collapsedFadeOrientation(
+  hasVisualOverflow: Boolean,
+  lineCount: Int,
+): FadeOverflowOrientation? =
+  if (!hasVisualOverflow) null
+  else if (lineCount > 1) FadeOverflowOrientation.Bottom else FadeOverflowOrientation.End
 
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
@@ -324,6 +339,24 @@ private fun Modifier.headerDate(metrics: HeaderMetrics): Modifier =
     }
   }
 
+/** The pinned title fades the edge where its text is actually cut. */
+@Composable
+private fun CollapsedTitle(title: String, maxLines: Int) {
+  var overflow by remember { mutableStateOf<FadeOverflowOrientation?>(null) }
+  Text(
+    title,
+    style = MaterialTheme.typography.titleLarge,
+    maxLines = maxLines,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { layout ->
+      overflow = collapsedFadeOrientation(layout.hasVisualOverflow, layout.lineCount)
+    },
+    modifier =
+      Modifier.testTag(DETAIL_TITLE_COLLAPSED)
+        .fadeOverflow(overflow != null, overflow ?: FadeOverflowOrientation.End),
+  )
+}
+
 @Composable
 private fun ContentBody(
   state: HistoryDetailUiState.Content,
@@ -334,6 +367,7 @@ private fun ContentBody(
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
   val formatter = rememberAppDateFormatter()
+  val collapsedMaxLines = collapsedTitleMaxLines(LocalDensity.current.fontScale)
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
@@ -355,22 +389,7 @@ private fun ContentBody(
                 .testTag(DETAIL_TITLE_EXPANDED),
           )
         } else {
-          var titleOverflowing by remember { mutableStateOf(false) }
-          Text(
-            title,
-            style = MaterialTheme.typography.headlineLarge,
-            // The collapsed title stays a compact two-line header at fontScale 2. Truncation is a
-            // fade, not ellipsis: DESIGN.md forbids text markup on visible text.
-            maxLines = COLLAPSED_TITLE_MAX_LINES,
-            overflow = TextOverflow.Clip,
-            onTextLayout = { titleOverflowing = it.hasVisualOverflow },
-            modifier =
-              Modifier.testTag(DETAIL_TITLE_COLLAPSED)
-                .fadeOverflow(
-                  titleOverflowing,
-                  FadeOverflowOrientation.End,
-                ),
-          )
+          CollapsedTitle(title, collapsedMaxLines)
         }
       },
       subtitle = { expanded ->
@@ -379,7 +398,12 @@ private fun ContentBody(
           style =
             if (expanded) MaterialTheme.typography.titleMedium
             else MaterialTheme.typography.labelMedium,
-          modifier = if (expanded) Modifier.headerDate(headerMetrics) else Modifier,
+          maxLines = 1,
+          // M3 centres the title column in the collapsed row. The padding keeps the date clear of
+          // the bar's bottom edge both when the row is 64 dp and when text grows past it.
+          modifier =
+            if (expanded) Modifier.headerDate(headerMetrics)
+            else Modifier.padding(bottom = AppTheme.spacing.s),
         )
       },
       navigationIcon = {

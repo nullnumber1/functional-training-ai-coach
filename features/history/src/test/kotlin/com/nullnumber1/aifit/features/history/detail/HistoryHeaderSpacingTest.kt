@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,14 +118,38 @@ class HistoryHeaderSpacingTest {
   private fun cardTop(tag: String): Float =
     compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
 
+  @Composable
+  private fun ReferenceTitle() {
+    val compact = LocalTextStyle.current.fontSize <= MaterialTheme.typography.titleLarge.fontSize
+    Text(
+      sampleDetailContent.title,
+      style =
+        if (compact) MaterialTheme.typography.titleLarge
+        else MaterialTheme.typography.headlineLarge,
+    )
+  }
+
+  @Composable
+  private fun ReferenceSubtitle() {
+    val compact = LocalTextStyle.current.fontSize <= MaterialTheme.typography.labelMedium.fontSize
+    Text(
+      ENGLISH_DATE_FORMATTER.full(sampleDetailContent.date),
+      style =
+        if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
+      modifier = if (compact) Modifier.padding(bottom = AppTheme.spacing.s) else Modifier,
+    )
+  }
+
   /** Same title, date, icons, colours, scroll behaviour and content padding as the real screen. */
   @Composable
   private fun LargeFlexibleReference() {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(Modifier.fillMaxSize()) {
       LargeFlexibleTopAppBar(
-        title = { Text(sampleDetailContent.title, style = MaterialTheme.typography.headlineLarge) },
-        subtitle = { Text(ENGLISH_DATE_FORMATTER.full(sampleDetailContent.date)) },
+        // The reference follows the real screen's compact collapsed title; the expanded title keeps
+        // the same headline style, so the measured expanded date-to-card gap stays comparable.
+        title = { ReferenceTitle() },
+        subtitle = { ReferenceSubtitle() },
         navigationIcon = {
           IconButton({}) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         },
