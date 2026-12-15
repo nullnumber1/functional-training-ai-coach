@@ -22,7 +22,7 @@
   <string name="settings_error_server">Server error</string>
   <string name="settings_error_invalid_answer">Invalid answer</string>
   <string name="settings_about_you">About you</string>
-  <string name="settings_seed">Seed</string>
+  <string name="settings_seed">About you and your goals</string>
   <string name="settings_frequency">Training frequency</string>
   <plurals name="settings_frequency_option">
     <item quantity="one">%1$d per week</item>
