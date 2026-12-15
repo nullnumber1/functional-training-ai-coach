@@ -110,6 +110,30 @@ class PlaceDisplayNameTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun `a generated id does not change the rule`() = assertNames(PlaceType.Gym, "Gym" to "Зал")
 
+  @Test
+  fun `many places resolve one label set per type`() {
+    PlaceTypeLabels.clear()
+    val names = listOf("Gym", "Gym", "зал", "  GYM  ", "My gym", "Gym", "Зал у дома")
+    var name by mutableStateOf("")
+    var type by mutableStateOf(PlaceType.Gym)
+    var actual = ""
+    compose.setContent { actual = placeDisplayName(name, type) }
+    names.forEach { value ->
+      name = value
+      compose.waitForIdle()
+    }
+    assertEquals("Зал у дома", actual)
+    assertEquals(1, PlaceTypeLabels.resolutionCount)
+    assertEquals(1, PlaceTypeLabels.cachedTypeCount)
+
+    name = "Home"
+    type = PlaceType.Home
+    compose.waitForIdle()
+    assertEquals("Home", actual)
+    assertEquals(2, PlaceTypeLabels.resolutionCount)
+    assertEquals(2, PlaceTypeLabels.cachedTypeCount)
+  }
+
   private fun assertNames(type: PlaceType, vararg cases: Pair<String, String>) {
     var name by mutableStateOf("")
     var actual = ""
