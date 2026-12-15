@@ -98,7 +98,9 @@ class EquipmentRulesTest(unittest.TestCase):
 
     def test_machines_the_gym_has(self):
         self.assertEqual(["rower"], self.equipment("Rowing, Stationary", "cardio", "machine"))
-        self.assertEqual(["air_runner"], self.equipment("Running, Treadmill", "cardio", "machine"))
+        self.assertEqual(["treadmill"], self.equipment("Running, Treadmill", "cardio", "machine"))
+        self.assertEqual(["treadmill"], self.equipment("Jogging, Treadmill", "cardio", "machine"))
+        self.assertEqual(["treadmill"], self.equipment("Walking, Treadmill", "cardio", "machine"))
         self.assertEqual(["air_bike"], self.equipment("Fan Bike", "cardio", "machine"))
 
     def test_air_bike_crunch_is_not_a_machine(self):
@@ -154,6 +156,11 @@ class ConvertTest(unittest.TestCase):
             dict(exercise("Inverted Row", equipment=None, muscles=["middle back"]), id="Inverted_Row")
         )
         self.assertEqual(["barbell"], result["equipment"])
+
+    def test_treadmill_machines_convert_to_an_inventory_equipment(self):
+        for name in ("Running, Treadmill", "Jogging, Treadmill", "Walking, Treadmill"):
+            result = gen.convert(exercise(name, "cardio", "machine"))
+            self.assertEqual(["treadmill"], result["equipment"], name)
 
     def test_duplicate_ids_stop_the_generator(self):
         squat = exercise("Barbell Squat", equipment="barbell", muscles=["quadriceps"])

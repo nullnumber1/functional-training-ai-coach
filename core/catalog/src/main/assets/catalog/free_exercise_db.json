@@ -6464,7 +6464,7 @@
   "name": "Jogging, Treadmill",
   "pattern": "cardio",
   "equipment": [
-   "air_runner"
+   "treadmill"
   ],
   "primaryMuscles": [
    "quadriceps"
@@ -10469,7 +10469,7 @@
   "name": "Running, Treadmill",
   "pattern": "cardio",
   "equipment": [
-   "air_runner"
+   "treadmill"
   ],
   "primaryMuscles": [
    "quadriceps"
@@ -14236,7 +14236,7 @@
   "name": "Walking, Treadmill",
   "pattern": "cardio",
   "equipment": [
-   "air_runner"
+   "treadmill"
   ],
   "primaryMuscles": [
    "quadriceps"
