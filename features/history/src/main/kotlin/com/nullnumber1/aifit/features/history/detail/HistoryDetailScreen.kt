@@ -148,13 +148,17 @@ private fun collapsedTitleMaxLines(fontScale: Float): Int =
   if (fontScale < COLLAPSED_TITLE_LARGE_FONT) COLLAPSED_TITLE_MAX_LINES
   else COLLAPSED_TITLE_MAX_LINES_LARGE
 
-/** A clipped single line fades at its end; dropped lines fade at the bottom. */
+/**
+ * A clipped single line fades at its end; dropped lines fade at the bottom. [softWrap] tells the
+ * cases apart: a wrapping title can drop the rest while still reporting one visible line, so a line
+ * count alone cannot locate the cut.
+ */
 internal fun collapsedFadeOrientation(
   hasVisualOverflow: Boolean,
-  lineCount: Int,
+  softWrap: Boolean,
 ): FadeOverflowOrientation? =
   if (!hasVisualOverflow) null
-  else if (lineCount > 1) FadeOverflowOrientation.Bottom else FadeOverflowOrientation.End
+  else if (softWrap) FadeOverflowOrientation.Bottom else FadeOverflowOrientation.End
 
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
@@ -343,13 +347,16 @@ private fun Modifier.headerDate(metrics: HeaderMetrics): Modifier =
 @Composable
 private fun CollapsedTitle(title: String, maxLines: Int) {
   var overflow by remember { mutableStateOf<FadeOverflowOrientation?>(null) }
+  // One line runs to the edge and is cut sideways; only the large-font title wraps and drops lines.
+  val softWrap = maxLines > COLLAPSED_TITLE_MAX_LINES
   Text(
     title,
     style = MaterialTheme.typography.titleLarge,
     maxLines = maxLines,
+    softWrap = softWrap,
     overflow = TextOverflow.Clip,
     onTextLayout = { layout ->
-      overflow = collapsedFadeOrientation(layout.hasVisualOverflow, layout.lineCount)
+      overflow = collapsedFadeOrientation(layout.hasVisualOverflow, softWrap)
     },
     modifier =
       Modifier.testTag(DETAIL_TITLE_COLLAPSED)
