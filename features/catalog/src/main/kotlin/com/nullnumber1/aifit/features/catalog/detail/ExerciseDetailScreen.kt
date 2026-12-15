@@ -96,6 +96,18 @@ import java.util.Locale
 
 private const val IMAGE_WIDTH_TOKENS = 2
 private const val LARGE_FONT_SCALE = 1.5f
+private const val DOUBLE_FONT_SCALE = 2f
+private const val REGULAR_TITLE_MAX_LINES = 4
+private const val LARGE_TITLE_MAX_LINES = 6
+
+/**
+ * The expanded title wraps whole words up to [REGULAR_TITLE_MAX_LINES] lines at normal text size
+ * and [LARGE_TITLE_MAX_LINES] at double size, which covers the longest localized name on a 360 dp
+ * window. Beyond that the fade is a guard, not the normal way to read the name. The collapsed row
+ * always stays on one line and fades as before.
+ */
+internal fun expandedTitleMaxLines(fontScale: Float): Int =
+  if (fontScale >= DOUBLE_FONT_SCALE) LARGE_TITLE_MAX_LINES else REGULAR_TITLE_MAX_LINES
 
 internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
 internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
@@ -120,15 +132,16 @@ fun ExerciseDetailScreen(
     if (state is ExerciseDetailUiState.Content) state.exercise.name
     else stringResource(R.string.catalog_detail_title)
   val sharedKey = (state as? ExerciseDetailUiState.Content)?.exercise?.id?.let(::exerciseTitleKey)
+  val density = LocalDensity.current
+  val expandedMaxLines = expandedTitleMaxLines(density.fontScale)
   val (titleBottomPadding, titleRowHeight) =
-    with(LocalDensity.current) {
+    with(density) {
       (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
         (TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
             TopAppBarDefaults.LargeAppBarCollapsedHeight)
           .roundToPx()
     }
-  val titleEndInset =
-    with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
+  val titleEndInset = with(density) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   TonalBackground(modifier.fillMaxSize()) {
     Scaffold(
       containerColor = Color.Transparent,
@@ -152,7 +165,7 @@ fun ExerciseDetailScreen(
             Text(
               text = title,
               style = MaterialTheme.typography.headlineLarge,
-              maxLines = 2,
+              maxLines = if (expanded) expandedMaxLines else 1,
               overflow = TextOverflow.Clip,
               onTextLayout = { titleOverflowing = it.hasVisualOverflow },
               modifier =
