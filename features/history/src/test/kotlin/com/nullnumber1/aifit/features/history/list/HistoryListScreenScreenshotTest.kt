@@ -9,12 +9,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -26,6 +29,7 @@ import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.abs
@@ -35,11 +39,105 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+private const val AUDIT_PLACE = "Outdoors"
+private const val AUDIT_SQUAT = "Присед, жим стоя и махи гирей"
+private const val AUDIT_FATIGUE = "Становая и жим: сила на усталость 3/5"
+private const val AUDIT_HINGE = "Hinge, Press and Row-Squat Burner"
+private const val AUDIT_FULL_BODY = "Full-Body Strength: Deadlift, Press and Squat Engine"
+
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class HistoryListScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `squat press and kettlebell title at font 1 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_SQUAT)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `deadlift press and fatigue title at font 1 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_FATIGUE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `hinge press and row title at font 1 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_HINGE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `full body engine title at font 1 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_FULL_BODY)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `squat press and kettlebell title at font 2 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_SQUAT)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `deadlift press and fatigue title at font 2 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_FATIGUE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `hinge press and row title at font 2 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_HINGE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `full body engine title at font 2 keeps badge below place`() =
+    checkBadgeBelowPlace(AUDIT_FULL_BODY)
+
+  @Test
+  fun `short English title keeps the badge below the place line`() = checkBadgeBelowPlace("Leg Day")
+
+  /** The badge shares the title's start edge and sits under the place in every single row. */
+  private fun checkBadgeBelowPlace(title: String) {
+    compose.setContent {
+      AppTheme {
+        HistoryListScreen(
+          HistoryListUiState.Content(
+            listOf(
+              HistoryRowUi(
+                id = "audit",
+                date = LocalDate.of(2026, 12, 28),
+                title = title,
+                durationMinutes = 58,
+                blockKinds = listOf(BlockKind.Strength),
+                effort = 7,
+                status = WorkoutStatus.Cancelled,
+                place = PlaceLabel.Named(AUDIT_PLACE),
+              ),
+            ),
+          ),
+          onOpen = {},
+          onOpenProgress = {},
+        )
+      }
+    }
+    compose.waitForIdle()
+    val name =
+      compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val place =
+      compose.onNodeWithText(AUDIT_PLACE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val badge =
+      compose
+        .onNodeWithTag(HISTORY_STATUS_BADGE_TAG, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    assertTrue(
+      "$title: badge starts at ${badge.left}, title at ${name.left}",
+      abs(badge.left - name.left) <= tolerance,
+    )
+    assertTrue(
+      "$title: badge top ${badge.top} is not below place bottom ${place.bottom}",
+      badge.top >= place.bottom,
+    )
+  }
 
   @Test
   fun twoMonthsLight() =
