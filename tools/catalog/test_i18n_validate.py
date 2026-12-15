@@ -1,9 +1,16 @@
 """Tests for tools/catalog/i18n_validate.py.
 
-Run: python3 -m unittest discover -s tools/catalog
+Run from the repository root:
+    python3 -m unittest tools/catalog/test_i18n_validate.py
+    python3 -m unittest discover -s tools/catalog
 """
 
+import json
+import sys
 import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import i18n_validate as val
 
@@ -93,6 +100,30 @@ class I18nValidateTest(unittest.TestCase):
         errors = val.validate_data({"ex_open", "ex_comp"}, ru, base_sources(), base_glossary())
         self.assertTrue(any("forbidden markup ['…']" in e for e in errors))
         self.assertTrue(any("forbidden markup ['→']" in e for e in errors))
+
+    def test_whitelisted_latin_brand_in_name(self):
+        glossary = json.loads(val.DEFAULT_GLOSSARY.read_text(encoding="utf-8"))
+        sources = json.loads(val.DEFAULT_SOURCES.read_text(encoding="utf-8"))
+
+        for brand in ("Concept2", "SkiErg", "Echo Bike", "Air Runner"):
+            with self.subTest(brand=brand):
+                ru = {
+                    "brand": {
+                        "name": brand,
+                        "instructions": [],
+                        "source": {"name": "fm-2019", "text": None, "text_mode": "none"},
+                    }
+                }
+                self.assertEqual([], val.validate_data({"brand"}, ru, sources, glossary))
+
+        composed = {
+            "brand": {
+                "name": "SkiErg (калории)",
+                "instructions": [],
+                "source": {"name": "composed", "text": None, "text_mode": "none"},
+            }
+        }
+        self.assertEqual([], val.validate_data({"brand"}, composed, sources, glossary))
 
 
 if __name__ == "__main__":
