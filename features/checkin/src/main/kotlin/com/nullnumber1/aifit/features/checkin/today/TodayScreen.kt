@@ -68,7 +68,6 @@ import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
-import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.HeroCard
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -76,7 +75,7 @@ import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
-import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
@@ -310,7 +309,10 @@ private fun NextWorkoutBody(
                 // otherwise the gradient lands below the visible edge.
                 Modifier.weight(1f)
                   .fillMaxWidth()
-                  .fadeOverflow(scrollState.canScrollForward, FadeOverflowOrientation.Bottom)
+                  .fadeOverflowToBackground(
+                    scrollState.canScrollForward,
+                    MaterialTheme.colorScheme.surface,
+                  )
                   .verticalScroll(scrollState)
                   .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xl)
                   .testTag(TodayActionTags.SCROLL),

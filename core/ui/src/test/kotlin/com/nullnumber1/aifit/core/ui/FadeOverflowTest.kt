@@ -1,10 +1,15 @@
 package com.nullnumber1.aifit.core.ui
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
@@ -18,6 +23,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.Test
@@ -86,6 +92,51 @@ class FadeOverflowTest {
     val core = inkAt(LONG_SEED, rtlCoreBand())
     val end = inkAt(LONG_SEED, rtlEndBand())
     assertTrue(end > core + 80, "the RTL end must fade, ink=$end core=$core")
+  }
+
+  @Test
+  fun `scroll edge fades into the supplied background and not the one behind it`() {
+    val behind = Color(0xFFF0A040)
+    val supplied = Color(0xFF40A0F0)
+    val content = Color(0xFF102030)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.fillMaxSize().background(behind)) {
+            Box(
+              Modifier.fillMaxSize().height(200.dp).fadeOverflowToBackground(true, supplied),
+            ) {
+              Box(Modifier.fillMaxSize().background(content))
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+    val bottom = with(compose.density) { 200.dp.toPx().toInt() } - 2
+    assertColor(bitmap, x = 20, y = 20, expected = content, "top of the viewport stays opaque")
+    assertColor(
+      bitmap,
+      x = 20,
+      y = bottom,
+      expected = supplied,
+      "bottom of the viewport fades into the supplied background",
+    )
+  }
+
+  private fun assertColor(
+    bitmap: Bitmap,
+    x: Int,
+    y: Int,
+    expected: Color,
+    message: String,
+  ) {
+    val actual = Color(bitmap.getPixel(x, y))
+    val delta = 3f
+    assertEquals(expected.red, actual.red, delta, "$message: red channel")
+    assertEquals(expected.green, actual.green, delta, "$message: green channel")
+    assertEquals(expected.blue, actual.blue, delta, "$message: blue channel")
   }
 
   private fun render(text: String, direction: LayoutDirection = LayoutDirection.Ltr) {

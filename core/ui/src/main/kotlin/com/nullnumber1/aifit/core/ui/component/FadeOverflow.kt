@@ -80,3 +80,32 @@ fun Modifier.fadeOverflow(
         }
       }
     }
+
+/**
+ * Fades scrollable content into [backgroundColor] at the bottom edge. The overlay is drawn with
+ * plain source-over compositing, so it produces the same pixels on every platform; the DstIn mask
+ * in [fadeOverflow] draws through an offscreen layer, which renders differently on macOS and Linux.
+ * The start color keeps the background's RGB so the gradient cannot darken the content on the way
+ * out.
+ */
+fun Modifier.fadeOverflowToBackground(
+  overflowing: Boolean,
+  backgroundColor: Color,
+): Modifier =
+  this.semantics { if (overflowing) markFadedOverflow() }
+    .drawWithContent {
+      drawContent()
+      if (!overflowing) return@drawWithContent
+      val fade = AppTheme.spacing.xl.toPx()
+      val height = fade.coerceAtMost(size.height)
+      drawRect(
+        brush =
+          Brush.verticalGradient(
+            listOf(backgroundColor.copy(alpha = 0f), backgroundColor),
+            startY = size.height - height,
+            endY = size.height,
+          ),
+        topLeft = Offset(0f, size.height - height),
+        size = Size(size.width, height),
+      )
+    }
