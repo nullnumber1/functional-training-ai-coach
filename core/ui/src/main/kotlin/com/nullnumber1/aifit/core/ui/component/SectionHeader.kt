@@ -28,18 +28,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, count: Int? = nu
       modifier = Modifier.weight(1f, fill = false),
     )
     if (count != null) {
-      Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.extraLarge,
-      ) {
-        Text(
-          text = count.toString(),
-          style = AppTheme.numerals.chip,
-          modifier =
-            Modifier.padding(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xxs),
-        )
-      }
+      CountBadge(count)
     }
   }
 }

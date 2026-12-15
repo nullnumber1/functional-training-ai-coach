@@ -32,7 +32,7 @@ class SettingsContentCallbacksTest {
         "API key",
         "Context budget",
         "Test connection",
-        "Seed",
+        "About you and your goals",
         "3 per week",
         "Add place",
         "Carried equipment",

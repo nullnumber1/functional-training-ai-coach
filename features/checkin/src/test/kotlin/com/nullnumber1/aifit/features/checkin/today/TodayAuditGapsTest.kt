@@ -2,12 +2,16 @@ package com.nullnumber1.aifit.features.checkin.today
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -127,21 +131,7 @@ class TodayAuditGapsTest {
         "3",
         context.resources.getQuantityString(CoreR.plurals.stat_unit_exercises, 3, 3),
       )
-    // At larger font sizes the block row sits below the fold; bring it and its neighbour into view
-    // so the whole row is inside the viewport and its bounds are not clipped.
-    compose.onNode(hasContentDescription(chip) and placed, useUnmergedTree = true).performScrollTo()
-    compose
-      .onNode(
-        hasContentDescription(
-          context.getString(
-            CoreR.string.value_with_unit,
-            "2",
-            context.resources.getQuantityString(CoreR.plurals.stat_unit_exercises, 2, 2),
-          ),
-        ) and placed,
-        useUnmergedTree = true,
-      )
-      .performScrollTo()
+    scrollToBlocks()
     val row =
       compose
         .onAllNodesWithTag(BlockRowTags.ROOT, useUnmergedTree = true)[0]
@@ -161,6 +151,93 @@ class TodayAuditGapsTest {
       dose.boundsInRoot,
       px(1.dp),
     )
+    if (inline) {
+      val icon =
+        compose
+          .onAllNodes(hasTestTag(BlockRowTags.ICON) and placed, useUnmergedTree = true)[0]
+          .fetchSemanticsNode()
+          .boundsInRoot
+      assertTrue(
+        "leading icon is not vertically centered: $icon, $row",
+        abs(icon.center.y - row.center.y) <= px(1.dp),
+      )
+    }
+  }
+
+  // A three-line block row aligns its leading icon with the first text line, as Material 3 does.
+  @Test
+  @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `three line block row top aligns leading icon with name`() {
+    renderReady()
+    scrollToBlocks()
+    val icon =
+      compose
+        .onAllNodes(hasTestTag(BlockRowTags.ICON) and placed, useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val title = text(label(BlockKind.Warmup.labelRes())).boundsInRoot
+    assertTrue(
+      "leading icon top ${icon.top} does not match name top ${title.top}",
+      abs(icon.top - title.top) <= px(1.dp),
+    )
+  }
+
+  // The chip fits beside a short name, but a two-word format label wraps: that still makes three
+  // lines, so the leading icon must follow the first text line instead of staying centered. The
+  // required width reproduces the narrow text column of a longer label or a narrower window.
+  @Test
+  @Config(qualifiers = "ru-w320dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `wrapped format label top aligns leading icon with name`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Column(modifier = Modifier.requiredWidth(395.dp)) {
+            BlockRow(block = BlockLine(BlockKind.Metcon, BlockFormat.ForTime, 3))
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val name = label(BlockKind.Metcon.labelRes())
+    val format = label(BlockFormat.ForTime.labelRes())
+    assertTrue("name wrapped to ${layoutOf(name).lineCount} lines", layoutOf(name).lineCount == 1)
+    assertTrue(
+      "format wrapped to ${layoutOf(format).lineCount} lines",
+      layoutOf(format).lineCount == 2,
+    )
+    val icon =
+      compose
+        .onAllNodes(hasTestTag(BlockRowTags.ICON) and placed, useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val title = text(name).boundsInRoot
+    assertTrue(
+      "leading icon top ${icon.top} does not match name top ${title.top}",
+      abs(icon.top - title.top) <= px(1.dp),
+    )
+  }
+
+  private fun scrollToBlocks() {
+    // At larger font sizes the block rows sit below the fold; bring them into view so the whole
+    // first row is inside the viewport and its bounds are not clipped.
+    listOf(3, 2).forEach { count ->
+      compose
+        .onNode(
+          hasContentDescription(
+            context.getString(
+              CoreR.string.value_with_unit,
+              count.toString(),
+              context.resources.getQuantityString(
+                CoreR.plurals.stat_unit_exercises,
+                count,
+                count,
+              ),
+            ),
+          ) and placed,
+          useUnmergedTree = true,
+        )
+        .performScrollTo()
+    }
   }
 
   private fun assertChipPlacement(

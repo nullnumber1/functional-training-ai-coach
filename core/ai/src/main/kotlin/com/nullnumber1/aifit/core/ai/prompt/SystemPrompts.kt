@@ -19,6 +19,7 @@ object SystemPrompts {
       VERSION_6_NUMBER -> VERSION_6_TEXT
       VERSION_7_NUMBER -> VERSION_7_TEXT
       VERSION_8_NUMBER -> VERSION_8_TEXT
+      VERSION_9_NUMBER -> VERSION_9_TEXT
       else -> throw IllegalArgumentException("Unknown system prompt version: $version")
     }
 
@@ -280,3 +281,15 @@ private const val RELEASED_ENGLISH_TEXT_RULE = "- Write all text in English."
  */
 private val VERSION_8_TEXT =
   VERSION_7_TEXT.replace(RELEASED_ENGLISH_TEXT_RULE, "- $RESPONSE_LANGUAGE_RULE")
+
+private const val VERSION_9_NUMBER = 9
+
+/** Shared with the test so the prompt and its guard name the same title rule. */
+internal const val WORKOUT_TITLE_RULE =
+  "The title names the main movements or the focus of the session in a few natural words. " +
+    "Never put check-in values or numbers from the request in the title: no energy score, " +
+    "minutes, RPE, dates or counts. The title must read as natural text in the language given " +
+    "in the request."
+
+/** Adds the title-content rule on top of the released version 8 text. */
+private val VERSION_9_TEXT = "$VERSION_8_TEXT\n- $WORKOUT_TITLE_RULE"

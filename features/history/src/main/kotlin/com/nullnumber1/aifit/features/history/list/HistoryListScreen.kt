@@ -204,31 +204,61 @@ private fun HistoryRow(
   // A run session stores a language-neutral title; the row shows the localized name.
   val headline =
     if (entry.runLog != null) stringResource(R.string.history_run_session) else entry.title
-  val nameLayouts = remember { mutableListOf<TextLayoutResult>() }
-  val placeBreaks = remember { mutableListOf<Boolean>() }
+  val trailing = remember { BadgeProbe() }
+  val fullWidth = remember { BadgeProbe() }
   SubcomposeLayout { constraints ->
-    nameLayouts.clear()
-    placeBreaks.clear()
-    // The probe is the same row with the badge trailing. Reading the real text layouts tells us
-    // whether the badge splits a word in the name or in the place; the decision is measured.
-    subcompose("measure") {
+    trailing.clear()
+    fullWidth.clear()
+    // One probe keeps the badge trailing; the other drops it so the name and the place get the
+    // full row width. A trailing badge is crowded when it splits a word or when it costs either
+    // text an extra line, even when every line still ends between words.
+    subcompose("trailing") {
         MeasuredHistoryRow(
           entry,
           headline,
           formatter,
-          onNameLayout = { nameLayouts.add(it) },
-          onPlaceLayout = { text, layout -> placeBreaks.add(layout.breaksWord(text)) },
+          trailingBadge = true,
+          probe = trailing,
+        )
+      }
+      .first()
+      .measure(constraints)
+    subcompose("full") {
+        MeasuredHistoryRow(
+          entry,
+          headline,
+          formatter,
+          trailingBadge = false,
+          probe = fullWidth,
         )
       }
       .first()
       .measure(constraints)
     val badgeCrowdsText =
-      nameLayouts.lastOrNull()?.breaksWord(headline) == true || placeBreaks.lastOrNull() == true
+      trailing.nameBreaksWord ||
+        trailing.placeBreaksWord ||
+        trailing.nameLines > fullWidth.nameLines ||
+        trailing.placeLines > fullWidth.placeLines
     val row =
       subcompose("row") { PlacedHistoryRow(entry, headline, badgeCrowdsText, formatter, onOpen) }
         .first()
         .measure(constraints)
     layout(row.width, row.height) { row.placeRelative(0, 0) }
+  }
+}
+
+/** Text layout facts collected from one never-placed probe of the row. */
+private class BadgeProbe {
+  var nameLines: Int = 0
+  var nameBreaksWord: Boolean = false
+  var placeLines: Int = 0
+  var placeBreaksWord: Boolean = false
+
+  fun clear() {
+    nameLines = 0
+    nameBreaksWord = false
+    placeLines = 0
+    placeBreaksWord = false
   }
 }
 
@@ -250,8 +280,8 @@ private fun MeasuredHistoryRow(
   entry: HistoryRowUi,
   headline: String,
   formatter: AppDateFormatter,
-  onNameLayout: (TextLayoutResult) -> Unit,
-  onPlaceLayout: (String, TextLayoutResult) -> Unit,
+  trailingBadge: Boolean,
+  probe: BadgeProbe,
 ) {
   ListItem(
     supportingContent = {
@@ -274,7 +304,10 @@ private fun MeasuredHistoryRow(
               text = placeText,
               style = MaterialTheme.typography.labelMedium,
               modifier = Modifier.clearAndSetSemantics {},
-              onTextLayout = { onPlaceLayout(placeText, it) },
+              onTextLayout = {
+                probe.placeLines = it.lineCount
+                probe.placeBreaksWord = it.breaksWord(placeText)
+              },
             )
           }
         }
@@ -283,7 +316,12 @@ private fun MeasuredHistoryRow(
     },
     // Widths of the anchor and badge match the placed row; only the probe text is not exposed.
     leadingContent = { Box(Modifier.size(AppTheme.sizes.shapedIcon)) },
-    trailingContent = { MeasuredBadge(entry.status, entry.debriefPending) },
+    trailingContent =
+      if (trailingBadge) {
+        { MeasuredBadge(entry.status, entry.debriefPending) }
+      } else {
+        null
+      },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget).clearAndSetSemantics {},
   ) {
@@ -291,7 +329,10 @@ private fun MeasuredHistoryRow(
       text = headline,
       style = MaterialTheme.typography.titleMedium,
       modifier = Modifier.clearAndSetSemantics {},
-      onTextLayout = onNameLayout,
+      onTextLayout = {
+        probe.nameLines = it.lineCount
+        probe.nameBreaksWord = it.breaksWord(headline)
+      },
     )
   }
 }

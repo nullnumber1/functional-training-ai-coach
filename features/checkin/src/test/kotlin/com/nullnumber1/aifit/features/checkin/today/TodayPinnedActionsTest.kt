@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** At a large font scale the secondary actions must not eat the workout's viewport (Map #5). */
+/** From fontScale 1.5 the pinned actions must not eat the workout's viewport (Map #5). */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "ru-w411dp-h914dp-xxhdpi")
 class TodayPinnedActionsTest {
@@ -38,6 +38,12 @@ class TodayPinnedActionsTest {
   @Test
   @Config(fontScale = 1f)
   fun `normal font keeps the current pinned layout`() = checkPlacement(split = false)
+
+  // The threshold is 1.5, not 2: between them the workout is already cut by the pinned actions.
+  @Test
+  @Config(fontScale = 1.5f)
+  fun `font scale one and a half also moves secondary actions into the scroll`() =
+    checkPlacement(split = true)
 
   private fun checkPlacement(split: Boolean) {
     val state =
