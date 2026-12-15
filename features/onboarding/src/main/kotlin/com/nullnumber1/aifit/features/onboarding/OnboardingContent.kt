@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -55,12 +54,14 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
@@ -286,7 +287,7 @@ private fun EquipmentPickerSheet(
   onAddCustom: (String, String) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  ModalBottomSheet(
+  AppModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState =
       rememberBottomSheetState(
@@ -303,7 +304,8 @@ private fun EquipmentPickerSheet(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
     ) {
       Text(
