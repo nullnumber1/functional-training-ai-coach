@@ -40,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
@@ -107,7 +108,8 @@ internal fun TechniqueSheetContent(
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
         .testTag(TECHNIQUE_SCROLL_TAG)
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(

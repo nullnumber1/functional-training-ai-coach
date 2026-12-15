@@ -61,6 +61,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
@@ -303,7 +304,8 @@ private fun EquipmentPickerSheet(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
     ) {
       Text(

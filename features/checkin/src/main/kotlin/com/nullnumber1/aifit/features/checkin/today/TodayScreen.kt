@@ -90,6 +90,7 @@ import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
@@ -917,7 +918,8 @@ internal fun RunPlaceSheetContent(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(

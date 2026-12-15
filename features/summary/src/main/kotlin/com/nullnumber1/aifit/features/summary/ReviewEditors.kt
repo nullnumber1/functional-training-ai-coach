@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.formatRunClock
 import com.nullnumber1.aifit.core.model.history.parseRunClock
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /** Stable hooks for the Compose test that edits a review row. */
@@ -134,7 +135,8 @@ internal fun ReviewEditorBody(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(text = row.title.resolve(), style = MaterialTheme.typography.titleLarge)
