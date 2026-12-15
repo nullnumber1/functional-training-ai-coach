@@ -4,12 +4,15 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -29,6 +32,7 @@ import com.nullnumber1.aifit.features.checkin.R
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import java.time.LocalDate
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -252,6 +256,28 @@ class TodayScreenScreenshotTest {
     captureScrolledToBlocks(ready(nextWorkout), ThemeMode.Light, "today_blocks_ru_font_2")
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `block section title starts at the first card edge`() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface { TodayScreen(ready(nextWorkout), {}, {}, {}, {}, {}) }
+      }
+    }
+    compose.onAllNodes(hasTestTag(BlockRowTags.ROOT))[0].performScrollTo()
+    val title =
+      compose
+        .onNode(hasText(label(R.string.today_blocks)) and placed, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val card =
+      compose
+        .onAllNodes(hasTestTag(BlockRowTags.ROOT) and placed, useUnmergedTree = true)[0]
+        .fetchSemanticsNode()
+        .boundsInRoot
+    assertSameStartEdge("Block section title", title, card)
+  }
+
+  @Test
   @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi")
   fun readyBlocksRussianNarrow() =
     captureScrolledToBlocks(ready(mobilityWorkout), ThemeMode.Light, "today_blocks_ru_w360_font_1")
@@ -362,6 +388,14 @@ class TodayScreenScreenshotTest {
     ApplicationProvider.getApplicationContext<Context>()
       .resources
       .getQuantityString(id, count, count)
+
+  private fun assertSameStartEdge(name: String, title: Rect, card: Rect) {
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    assertTrue(
+      "$name starts at ${title.left} while the first card starts at ${card.left}",
+      abs(title.left - card.left) <= tolerance,
+    )
+  }
 
   private fun assertWithinScreen(text: String) {
     val bounds =

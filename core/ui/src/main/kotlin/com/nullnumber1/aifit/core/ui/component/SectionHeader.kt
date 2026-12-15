@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,11 +13,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
-/** Section title in `titleLarge` with an optional count badge, as in "Blocks 3". */
+/**
+ * Section title in `titleLarge` with an optional count badge, as in "Blocks 3". The title starts at
+ * the caller's content edge; place it in the same padded container as the cards below it.
+ */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, count: Int? = null) {
   Row(
-    modifier = modifier.padding(horizontal = AppTheme.spacing.xs).semantics { heading() },
+    modifier = modifier.semantics { heading() },
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     verticalAlignment = Alignment.CenterVertically,
   ) {
