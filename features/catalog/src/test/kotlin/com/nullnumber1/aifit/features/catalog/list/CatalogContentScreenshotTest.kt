@@ -7,12 +7,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -38,7 +44,9 @@ import com.nullnumber1.aifit.features.catalog.LONG_RU_SUGGESTION
 import com.nullnumber1.aifit.features.catalog.R
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
 import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
+import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +90,23 @@ class CatalogContentScreenshotTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianDoubleFontLight() = captureRussian(ThemeMode.Light, "catalog_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `exercises title starts at the first card edge`() {
+    setContent(sampleCatalogContent().copy(suggestions = emptyList()))
+    val title =
+      compose
+        .onNode(
+          hasText(label(R.string.catalog_all_exercises)) and
+            hasParent(hasTestTag(EXERCISES_HEADER_TAG)),
+          useUnmergedTree = true,
+        )
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val card = compose.onAllNodesWithTag(EXERCISE_ROW_TAG)[0].fetchSemanticsNode().boundsInRoot
+    assertSameStartEdge("Exercises title", title, card)
+  }
 
   private fun captureRussian(mode: ThemeMode, name: String) {
     capture(mode, sampleCatalogContent(), name)
@@ -403,6 +428,14 @@ class CatalogContentScreenshotTest {
       patternCounts = emptyMap(),
       equipmentCounts = emptyMap(),
     )
+
+  private fun assertSameStartEdge(name: String, title: Rect, card: Rect) {
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    assertTrue(
+      abs(title.left - card.left) <= tolerance,
+      "$name starts at ${title.left} while the first card starts at ${card.left}",
+    )
+  }
 
   private fun capture(mode: ThemeMode, state: CatalogUiState, name: String) {
     val theme = setContent(state, mode)

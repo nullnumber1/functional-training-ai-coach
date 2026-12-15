@@ -11,7 +11,6 @@
   <string name="history_place">Место</string>
   <string name="history_run_session">Бег</string>
   <string name="history_run_km">км</string>
-  <string name="history_place_default">Зал</string>
   <string name="history_status_generated">Создана</string>
   <string name="history_status_in_progress">В процессе</string>
   <string name="history_status_cancelled">Отменена</string>

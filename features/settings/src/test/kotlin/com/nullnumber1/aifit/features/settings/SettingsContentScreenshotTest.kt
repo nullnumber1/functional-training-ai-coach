@@ -61,9 +61,13 @@ class SettingsContentScreenshotTest {
       .captureRoboImage("src/test/screenshots/settings_content_preview_pure_black.png")
   }
 
-  @Test fun busyWithMessageLight() = captureBusy(ThemeMode.Light, "busy_message_light")
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h2000dp-xxhdpi")
+  fun busyWithMessageLight() = captureBusy(ThemeMode.Light, "busy_message_light")
 
-  @Test fun busyWithMessageDark() = captureBusy(ThemeMode.Dark, "busy_message_dark")
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h2000dp-xxhdpi")
+  fun busyWithMessageDark() = captureBusy(ThemeMode.Dark, "busy_message_dark")
 
   /** Every accessibility step gets a reference frame; long values fade instead of ellipsising. */
   @Test
@@ -201,7 +205,10 @@ class SettingsContentScreenshotTest {
       .captureRoboImage("src/test/screenshots/settings_content_crowded_${locale}_font_2.png")
   }
 
-  /** The host really clears the message, so the frame shows a state the app can reach. */
+  /**
+   * The host really clears the message, so the frame shows a state the app can reach. The window is
+   * taller than the class default so the snackbar does not cover the last settings row.
+   */
   private fun captureBusy(mode: ThemeMode, name: String) {
     val message = mutableStateOf<SettingsMessage?>(SettingsMessage.Exported)
     val theme = mutableStateOf(ThemeSettings(mode = mode))
