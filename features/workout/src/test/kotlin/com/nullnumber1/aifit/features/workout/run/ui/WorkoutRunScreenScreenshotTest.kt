@@ -100,6 +100,25 @@ class WorkoutRunScreenScreenshotTest {
     )
 
   @Test
+  fun restartDialogDark() =
+    captureDialog(
+      R.string.run_restart_title,
+      R.string.run_restart_body,
+      R.string.run_restart_confirm,
+      "run_restart_dialog_dark",
+      ThemeMode.Dark,
+    )
+
+  @Test
+  fun cancelDialogLight() =
+    captureDialog(
+      R.string.run_cancel_title,
+      R.string.run_cancel_body,
+      R.string.run_cancel_confirm,
+      "run_cancel_dialog_light",
+    )
+
+  @Test
   fun cancelDialogDark() =
     captureDialog(
       R.string.run_cancel_title,

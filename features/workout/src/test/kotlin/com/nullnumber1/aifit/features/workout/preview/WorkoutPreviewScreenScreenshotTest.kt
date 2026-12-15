@@ -233,7 +233,7 @@ class WorkoutPreviewScreenScreenshotTest {
     val current =
       compose
         .onNodeWithContentDescription(
-          label(CoreUiR.string.block_header_state_current),
+          label(CoreUiR.string.block_header_state_up_next),
           substring = true,
         )
         .fetchSemanticsNode()
@@ -241,7 +241,7 @@ class WorkoutPreviewScreenScreenshotTest {
       current.config[SemanticsProperties.ContentDescription].orEmpty().joinToString(" ")
     assertTrue("Warm-up" in currentSpoken)
     assertTrue("Flow" in currentSpoken)
-    assertTrue(label(CoreUiR.string.block_header_state_current) in currentSpoken)
+    assertTrue(label(CoreUiR.string.block_header_state_up_next) in currentSpoken)
 
     val locked =
       compose
@@ -259,13 +259,13 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
-  fun `a locked partially logged block is not highlighted as current`() {
+  fun `a locked partially logged block is not highlighted as up next`() {
     setContent(content(completed = emptySet(), locked = setOf(0)))
 
     val current =
       compose
         .onAllNodesWithContentDescription(
-          label(CoreUiR.string.block_header_state_current),
+          label(CoreUiR.string.block_header_state_up_next),
           substring = true,
         )
         .fetchSemanticsNodes()
@@ -282,7 +282,7 @@ class WorkoutPreviewScreenScreenshotTest {
     val current =
       compose
         .onAllNodesWithContentDescription(
-          label(CoreUiR.string.block_header_state_current),
+          label(CoreUiR.string.block_header_state_up_next),
           substring = true,
         )
         .fetchSemanticsNodes()

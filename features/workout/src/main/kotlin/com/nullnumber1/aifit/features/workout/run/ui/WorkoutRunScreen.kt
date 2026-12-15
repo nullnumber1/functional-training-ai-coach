@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -463,7 +464,12 @@ private fun RunConfirmationDialog(
     title = { Text(title) },
     text = { Text(body) },
     confirmButton = {
-      TextButton(onClick = onConfirm) { Text(confirmLabel) }
+      TextButton(
+        onClick = onConfirm,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+      ) {
+        Text(confirmLabel)
+      }
     },
     dismissButton = {
       TextButton(onClick = onDismiss) {
@@ -501,7 +507,12 @@ internal fun RunConfirmationDialogContent(
       TextButton(onClick = onDismiss) {
         Text(stringResource(R.string.run_keep_workout))
       }
-      TextButton(onClick = onConfirm) { Text(confirmLabel) }
+      TextButton(
+        onClick = onConfirm,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+      ) {
+        Text(confirmLabel)
+      }
     }
   }
 }

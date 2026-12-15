@@ -356,7 +356,7 @@ fun SettingsContent(
             IslandRow(
               headline = stringResource(R.string.settings_import),
               leadingContent = {
-                SettingsRowAnchor(Icons.Default.Add)
+                SettingsRowAnchor(AppIcons.Login)
               },
               supporting = stringResource(R.string.settings_import_support),
               onClick = onImport,

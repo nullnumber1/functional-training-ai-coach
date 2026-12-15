@@ -19,12 +19,17 @@ internal data class BlockHeaderColors(
   val tileContainer: Color,
 )
 
+/** States painted with the highlighted primary fill and an inverted kind anchor. */
+internal fun BlockHeaderState.isHighlighted(): Boolean =
+  this == BlockHeaderState.Current || this == BlockHeaderState.UpNext
+
 @Composable
 internal fun blockHeaderColors(state: BlockHeaderState): BlockHeaderColors {
   val colors = MaterialTheme.colorScheme
   val (container, content) =
     when (state) {
-      BlockHeaderState.Current -> colors.primary to colors.onPrimary
+      BlockHeaderState.Current,
+      BlockHeaderState.UpNext -> colors.primary to colors.onPrimary
       BlockHeaderState.Locked -> colors.surfaceContainerHigh to colors.onSurface
       BlockHeaderState.Completed -> colors.secondaryContainer to colors.onSecondaryContainer
       BlockHeaderState.Upcoming -> colors.surfaceContainerLow to colors.onSurface
@@ -40,6 +45,7 @@ internal fun blockHeaderColors(state: BlockHeaderState): BlockHeaderColors {
 internal fun blockHeaderLabel(state: BlockHeaderState): String? =
   when (state) {
     BlockHeaderState.Current -> stringResource(R.string.block_header_state_current)
+    BlockHeaderState.UpNext -> stringResource(R.string.block_header_state_up_next)
     BlockHeaderState.Locked -> stringResource(R.string.block_header_state_locked)
     BlockHeaderState.Completed -> stringResource(R.string.block_header_state_completed)
     BlockHeaderState.Upcoming -> null
@@ -63,6 +69,7 @@ internal fun blockHeaderSpoken(
 internal fun blockHeaderTone(state: BlockHeaderState): BadgeTone =
   when (state) {
     BlockHeaderState.Current,
+    BlockHeaderState.UpNext,
     BlockHeaderState.Completed -> BadgeTone.Primary
     BlockHeaderState.Locked,
     BlockHeaderState.Upcoming -> BadgeTone.Neutral
@@ -73,5 +80,6 @@ internal fun blockHeaderIcon(state: BlockHeaderState): ImageVector? =
     BlockHeaderState.Locked -> Icons.Default.Lock
     BlockHeaderState.Completed -> Icons.Default.Check
     BlockHeaderState.Current,
+    BlockHeaderState.UpNext,
     BlockHeaderState.Upcoming -> null
   }
