@@ -23,7 +23,7 @@ class LocalizedNamesTest {
         mapOf(
           "row" to
             ExerciseText(
-              "Гребля на гребном тренажёре",
+              "Concept2 (калории)",
               "Row (Calories)",
               emptyList(),
               TextLanguage.RU,
@@ -31,7 +31,7 @@ class LocalizedNamesTest {
         ),
       )
 
-    assertEquals("Гребля на гребном тренажёре", names["row"])
+    assertEquals("Concept2 (калории)", names["row"])
     assertEquals("Row (Calories)", englishNames["row"])
   }
 
