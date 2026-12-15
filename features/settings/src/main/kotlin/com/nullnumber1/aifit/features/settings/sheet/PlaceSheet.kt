@@ -134,7 +134,7 @@ internal fun PlaceSheetContent(
   }
   if (confirmDelete) {
     // The places list and this confirmation show the same name for the same place.
-    val displayName = placeDisplayName(draft.id, draft.name)
+    val displayName = placeDisplayName(draft.name, draft.type)
     PlaceDeleteDialog(
       placeName = displayName,
       onConfirm = { onEvent(SettingsEvent.DeletePlaceConfirm) },

@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_NAME
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
@@ -87,24 +88,32 @@ sealed interface HistoryDetailVmState {
  * Resolves a stored place id into a display label. A missing, blank or unknown id is no place at
  * all; the default place is localized by the screen only while its stored name is untouched.
  */
-internal fun placeLabelOf(id: String?, placeNames: Map<String, String>): PlaceLabel? {
+internal fun placeLabelOf(
+  id: String?,
+  placeNames: Map<String, String>,
+  placeTypes: Map<String, PlaceType> = emptyMap(),
+): PlaceLabel? {
   val name = id?.takeIf { it.isNotBlank() }?.let { placeNames[it] } ?: return null
   return if (id == DEFAULT_PLACE_ID && name == DEFAULT_PLACE_NAME) {
     PlaceLabel.DefaultPlace
   } else {
-    PlaceLabel.Named(name)
+    PlaceLabel.Named(name, placeTypes[id])
   }
 }
 
 /** Place of a workout, taken from the record, never from its check-in. */
-internal fun placeLabelOf(record: WorkoutRecord, placeNames: Map<String, String>): PlaceLabel? =
-  placeLabelOf(record.placeId, placeNames)
+internal fun placeLabelOf(
+  record: WorkoutRecord,
+  placeNames: Map<String, String>,
+  placeTypes: Map<String, PlaceType> = emptyMap(),
+): PlaceLabel? = placeLabelOf(record.placeId, placeNames, placeTypes)
 
 /** Generated workouts are future sessions, not history rows; the rest are newest first. */
 internal fun historyRows(
   records: List<WorkoutRecord>,
   zone: ZoneId,
   placeNames: Map<String, String> = emptyMap(),
+  placeTypes: Map<String, PlaceType> = emptyMap(),
 ): List<HistoryRowUi> =
   records
     .filter { it.status != WorkoutStatus.Generated }
@@ -120,7 +129,7 @@ internal fun historyRows(
         blockKinds = record.plan.blocks.map { it.kind },
         effort = record.feedback?.effort,
         status = record.status,
-        place = placeLabelOf(record, placeNames),
+        place = placeLabelOf(record, placeNames, placeTypes),
         runLog = record.runSessionLog(),
         debriefPending = record.debriefPending,
         debriefText =
@@ -134,6 +143,7 @@ internal fun detailState(
   names: Map<String, String>,
   zone: ZoneId,
   placeNames: Map<String, String> = emptyMap(),
+  placeTypes: Map<String, PlaceType> = emptyMap(),
 ): HistoryDetailVmState.Content {
   val blocks =
     record.plan.blocks.mapIndexed { index, block ->
@@ -188,7 +198,7 @@ internal fun detailState(
       },
     effort = record.feedback?.effort,
     howItWent = record.feedback?.howItWent,
-    place = placeLabelOf(record, placeNames),
+    place = placeLabelOf(record, placeNames, placeTypes),
     isRunSession = record.isRunSession(),
     debriefPending = record.debriefPending,
   )

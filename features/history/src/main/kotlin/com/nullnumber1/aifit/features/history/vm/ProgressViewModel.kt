@@ -21,6 +21,10 @@ import kotlinx.coroutines.flow.update
 
 private const val STOP_TIMEOUT_MS = 5_000L
 
+/** Names and types travel together so the screen can apply one display rule to each place. */
+private fun WorkoutRepository.observePlaceLabels() =
+  combine(observePlaceNames(), observePlaceTypes()) { names, types -> names to types }
+
 /**
  * Connected progress screen (F13). Workouts and the catalog are observed together: the summary uses
  * movement patterns for recency and catalog names for every chart caption. The selected lift starts
@@ -44,10 +48,11 @@ class ProgressViewModel(
         combine(
             workouts.observeAll(),
             catalog.observeAll(),
-            workouts.observePlaceNames(),
+            workouts.observePlaceLabels(),
             selectedExercise,
             dateFormatter,
-          ) { records, exercises, placeNames, selected, formatter ->
+          ) { records, exercises, placeLabels, selected, formatter ->
+            val (placeNames, placeTypes) = placeLabels
             if (formatter == null) {
               ProgressVmState.Loading
             } else {
@@ -61,7 +66,7 @@ class ProgressViewModel(
                   clock.now().toJavaInstant().atZone(zone).toLocalDate(),
                   placeNames = placeNames,
                 )
-              progressState(summary, names, selected, formatter)
+              progressState(summary, names, selected, formatter, placeTypes)
             }
           }
           .catch { failure ->
