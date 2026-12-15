@@ -62,8 +62,11 @@ class AppIconsTest {
     val points = (icon.root[0] as VectorPath).pathData.flatMap { node -> node.points() }
     val widths = points.map { (x, _) -> x }
     val heights = points.map { (_, y) -> y }
-    assertTrue(widths.max() - widths.min() >= 12f, "${icon.name} is too narrow")
-    assertTrue(heights.max() - heights.min() >= 12f, "${icon.name} is too short")
+    // The frame spans y 3 to 21 and x 2 to 22, like the export glyph it pairs with.
+    assertEquals(2f, widths.min())
+    assertEquals(22f, widths.max())
+    assertEquals(3f, heights.min())
+    assertEquals(21f, heights.max())
   }
 
   private fun PathNode.points(): List<Pair<Float, Float>> =

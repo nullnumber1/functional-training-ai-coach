@@ -48,14 +48,16 @@ object AppIcons {
   /**
    * Import from a file: an arrow entering a door, the counterpart of the core "exit to app" glyph
    * on the export row. Material Icons "login", 24 px, filled variant. Source:
-   * google/material-design-icons, icons/material/login/24px.svg (Apache 2.0).
+   * google/material-design-icons, src/action/login/materialicons/24px.svg (Apache 2.0). The door
+   * frame spans y 3 to 21, matching the export glyph, and is expressed with absolute commands so
+   * its bounds are measurable in tests.
    */
   val Login: ImageVector =
     icon(
       "Login",
-      "M11,7L9.59,8.41L12.17,11L3,11L3,13L12.17,13L9.59,15.59L11,17L16,12L11,7z" +
-        "M20,5L12,5L12,7L20,7L20,19L12,19L12,21L20,21C21.1,21 22,20.1 22,19L22,7" +
-        "C22,5.9 21.1,5 20,5z",
+      "M11,7L9.6,8.4L12.2,11L2,11L2,13L12.2,13L9.6,15.6L11,17L16,12L11,7z" +
+        "M20,19L12,19L12,21L20,21C21.1,21 22,20.1 22,19L22,5C22,3.9 21.1,3 20,3" +
+        "L12,3L12,5L20,5L20,19z",
     )
 
   /**
