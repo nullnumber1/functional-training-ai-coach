@@ -155,7 +155,7 @@ fun CheckinScreen(
                 FilterChip(
                   selected = selected,
                   onClick = { onPlace(place.id) },
-                  label = { Text(placeDisplayName(place.id, place.name)) },
+                  label = { Text(placeDisplayName(place.name, place.type)) },
                   leadingIcon =
                     if (selected) {
                       { Icon(Icons.Default.Check, contentDescription = null) }

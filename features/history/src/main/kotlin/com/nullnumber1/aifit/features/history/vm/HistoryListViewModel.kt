@@ -30,8 +30,12 @@ class HistoryListViewModel(
 ) : ViewModel() {
 
   val state: StateFlow<HistoryListUiState> =
-    combine(workouts.observeAll(), workouts.observePlaceNames()) { records, placeNames ->
-        val rows = historyRows(records, zone, placeNames)
+    combine(
+        workouts.observeAll(),
+        workouts.observePlaceNames(),
+        workouts.observePlaceTypes(),
+      ) { records, placeNames, placeTypes ->
+        val rows = historyRows(records, zone, placeNames, placeTypes)
         if (rows.isEmpty()) HistoryListUiState.Empty else HistoryListUiState.Content(rows)
       }
       .catch { failure ->

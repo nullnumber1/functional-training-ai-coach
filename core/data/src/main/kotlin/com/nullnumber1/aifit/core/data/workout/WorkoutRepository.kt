@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.data.workout
 
 import com.nullnumber1.aifit.core.data.db.DbJson
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
@@ -43,6 +44,12 @@ interface WorkoutQueries {
    * callers fall back to the id.
    */
   fun observePlaceNames(): Flow<Map<String, String>> = flowOf(emptyMap())
+
+  /**
+   * Types of places by id, paired with [observePlaceNames] for the UI display rule. Implementers
+   * without a place store report no types; callers then show the stored name unchanged.
+   */
+  fun observePlaceTypes(): Flow<Map<String, PlaceType>> = flowOf(emptyMap())
 }
 
 /** Writing side of [WorkoutRepository]. */

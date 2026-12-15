@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.data.db.AifitDatabase
 import com.nullnumber1.aifit.core.data.db.WorkoutEntity
 import com.nullnumber1.aifit.core.data.db.WorkoutWithDetails
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
@@ -60,6 +61,10 @@ class RoomWorkoutRepository(
 
   override fun observePlaceNames(): Flow<Map<String, String>> =
     places?.observeAll()?.map { entries -> entries.associate { it.id to it.name } }
+      ?: flowOf(emptyMap())
+
+  override fun observePlaceTypes(): Flow<Map<String, PlaceType>> =
+    places?.observeAll()?.map { entries -> entries.associate { it.id to it.type } }
       ?: flowOf(emptyMap())
 
   override suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String {

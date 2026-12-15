@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.vm
 
 import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummary
 import com.nullnumber1.aifit.core.model.history.summary.MetconHistory
@@ -61,6 +62,7 @@ internal fun progressState(
   names: Map<String, String>,
   selectedId: String? = null,
   formatter: AppDateFormatter,
+  placeTypes: Map<String, PlaceType> = emptyMap(),
 ): ProgressVmState {
   if (summary.completedCount == 0) return ProgressVmState.Empty
   val exercises = keyExercises(summary, names, formatter)
@@ -77,7 +79,7 @@ internal fun progressState(
           byPlace =
             buckets.mapNotNull { bucket ->
               val id = bucket.placeId ?: return@mapNotNull null
-              val place = placeLabelOf(id, summary.placeNames) ?: return@mapNotNull null
+              val place = placeLabelOf(id, summary.placeNames, placeTypes) ?: return@mapNotNull null
               AttendancePlaceCountUi(place, place.key, bucket.count.toFloat())
             },
           noPlace = buckets.singleOrNull { it.placeId == null }?.count ?: 0,
@@ -88,7 +90,7 @@ internal fun progressState(
       selectedId?.takeIf { id -> exercises.any { it.exerciseId == id } }
         ?: exercises.firstOrNull()?.exerciseId,
     metcons = summary.metcons.mapNotNull { metcon -> metconVm(metcon, names, formatter) },
-    running = runningProgress(summary, formatter),
+    running = runningProgress(summary, formatter, placeTypes),
   )
 }
 
@@ -100,13 +102,15 @@ private fun oneDecimalKm(distanceKm: Double): Float =
 private fun runningProgress(
   summary: HistorySummary,
   formatter: AppDateFormatter,
+  placeTypes: Map<String, PlaceType>,
 ): RunningProgressUi? {
   // Repeated runs can exist even when the weekly window holds no run at all.
   val repeated =
     summary.repeatedRuns
       .sortedByDescending { it.latest.completedAt }
       .mapNotNull { run ->
-        val place = placeLabelOf(run.placeId, summary.placeNames) ?: return@mapNotNull null
+        val place =
+          placeLabelOf(run.placeId, summary.placeNames, placeTypes) ?: return@mapNotNull null
         RepeatedRunUi(
           key = "${run.placeId}|${run.roundedDistanceKm}",
           place = place,
