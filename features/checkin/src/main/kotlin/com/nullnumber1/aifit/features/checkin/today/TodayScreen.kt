@@ -514,10 +514,11 @@ internal object BlockRowTags {
  * The block row of `main` with the dose chip trailing, unless the widest word of the block name
  * does not fit beside the chip: then the chip moves under the format line, at the text column's
  * start. The decision measures the headline width the trailing row really offers, so it follows the
- * screen width and font size without a fontScale threshold.
+ * screen width and font size without a fontScale threshold. The measured line counts of the name
+ * and the format decide whether the leading icon is centered or top-aligned.
  */
 @Composable
-private fun BlockRow(block: BlockLine) {
+internal fun BlockRow(block: BlockLine) {
   val name = stringResource(block.kind.labelRes())
   val nameStyle = MaterialTheme.typography.titleMedium
   val measurer = rememberTextMeasurer()
@@ -530,9 +531,14 @@ private fun BlockRow(block: BlockLine) {
           measurer.measure(it, nameStyle).size.width
         } ?: 0
     }
+  val nameLayouts = remember { mutableListOf<TextLayoutResult>() }
+  val formatLayouts = remember { mutableListOf<TextLayoutResult>() }
   SubcomposeLayout(Modifier.fillMaxWidth().testTag(BlockRowTags.ROOT)) { constraints ->
+    nameLayouts.clear()
+    formatLayouts.clear()
     var headlineWidth = Constraints.Infinity
-    // Measured only, never placed: it reports the headline width beside the chip.
+    // Measured only, never placed: it reports the headline width beside the chip and the real line
+    // counts of the texts that share the content column.
     subcompose(BlockRowSlot.Probe) {
         BlockIslandRow(
           block = block,
@@ -544,12 +550,23 @@ private fun BlockRow(block: BlockLine) {
               val placeable = measurable.measure(headline)
               layout(placeable.width, placeable.height) { placeable.place(0, 0) }
             },
+          onNameLayout = { nameLayouts.add(it) },
+          onFormatLayout = { formatLayouts.add(it) },
         )
       }
       .forEach { it.measure(constraints) }
     val inline = widestWord <= headlineWidth
+    // The dose chip is a single line; it joins the content column only when it stops trailing.
+    // Three or more lines top-align the icon the way Material 3 treats a three-line list item.
+    val contentLines =
+      (nameLayouts.lastOrNull()?.lineCount ?: 1) +
+        (formatLayouts.lastOrNull()?.lineCount ?: 1) +
+        if (inline) 0 else 1
+    val topAlign = contentLines >= 3
     val row =
-      subcompose(BlockRowSlot.Row) { BlockIslandRow(block = block, inline = inline) }
+      subcompose(BlockRowSlot.Row) {
+          BlockIslandRow(block = block, inline = inline, topAlign = topAlign)
+        }
         .map { it.measure(constraints) }
     val width = row.maxOfOrNull { it.width } ?: constraints.minWidth
     val height = row.maxOfOrNull { it.height } ?: constraints.minHeight
@@ -559,10 +576,10 @@ private fun BlockRow(block: BlockLine) {
 
 /**
  * The transparent `ListItem` of the block row (touch-target minimum) with the chip either trailing
- * or under the format line. With [inline] the name and the format are the only two lines, so the
- * content stays centered at every font size and the trailing chip stays centered with it. When the
- * chip wraps under the format the row has three lines: the leading icon is aligned with the top of
- * the first text line, as Material 3 does for three-line list items.
+ * or under the format line. [topAlign] comes from the measured line count of every content text: a
+ * two-line row keeps its content centered and the trailing chip centered with it, while three or
+ * more lines align the leading icon with the top of the first text line, as Material 3 does for
+ * three-line list items.
  */
 @Composable
 private fun BlockIslandRow(
@@ -570,6 +587,9 @@ private fun BlockIslandRow(
   inline: Boolean,
   modifier: Modifier = Modifier,
   headlineModifier: Modifier = Modifier,
+  topAlign: Boolean = !inline,
+  onNameLayout: (TextLayoutResult) -> Unit = {},
+  onFormatLayout: (TextLayoutResult) -> Unit = {},
 ) {
   ListItem(
     leadingContent = { BlockKindIcon(block.kind, modifier = Modifier.testTag(BlockRowTags.ICON)) },
@@ -580,11 +600,12 @@ private fun BlockIslandRow(
           text = stringResource(block.format.labelRes()),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          onTextLayout = onFormatLayout,
         )
         if (!inline) BlockDoseChip(block)
       }
     },
-    verticalAlignment = if (inline) Alignment.CenterVertically else Alignment.Top,
+    verticalAlignment = if (topAlign) Alignment.Top else Alignment.CenterVertically,
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
   ) {
@@ -592,6 +613,7 @@ private fun BlockIslandRow(
       text = stringResource(block.kind.labelRes()),
       style = MaterialTheme.typography.titleMedium,
       modifier = headlineModifier,
+      onTextLayout = onNameLayout,
     )
   }
 }
