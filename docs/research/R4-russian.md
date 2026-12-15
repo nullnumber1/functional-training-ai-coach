@@ -88,7 +88,7 @@ Acceptance criteria: validator green; the reviewer found no meaning-changing err
 
 Level 3 additionally: moving literals into resources module by module, `values-ru`, a "no untranslated keys" test. 2–4 tickets.
 
-## 8. Draft glossary (30 terms)
+## 8. Draft glossary (31 terms)
 
 Rule: CrossFit terms that Russian gyms write in Latin script are kept in Latin script; exercise names use established Russian names; transliteration is used only where no Russian word exists. No separator characters: `20 на 10`, not `20/10`.
 
@@ -110,7 +110,7 @@ Rule: CrossFit terms that Russian gyms write in Latin script are kept in Latin s
 | 14 | deadlift | `становая тяга` | translation |
 | 15 | Romanian deadlift | `румынская тяга` | translation |
 | 16 | row (exercise) | `тяга` (to the waist, bent over) | translation |
-| 17 | rower, row (calories) | `гребной тренажёр, гребля` | translation |
+| 17 | rower, row (calories) | `Concept2` — keep the Latin name (owner, 15 Dec); the movement word may stay Russian (`гребля`) | Latin script |
 | 18 | press | `жим` | translation |
 | 19 | squat | `приседание` | translation |
 | 20 | lunge | `выпад` | translation |
@@ -118,12 +118,13 @@ Rule: CrossFit terms that Russian gyms write in Latin script are kept in Latin s
 | 22 | dead bug | `мёртвый жук` | translation |
 | 23 | bridge (glute bridge) | `ягодичный мостик` | translation |
 | 24 | inchworm | `гусеница` | translation |
-| 25 | air bike | `аэробайк` | transliteration |
-| 26 | SkiErg | `лыжный тренажёр` | translation |
+| 25 | air bike | `Echo Bike` — keep the Latin name (owner, 15 Dec) | Latin script |
+| 26 | SkiErg | `SkiErg` — keep the Latin name (owner, 15 Dec) | Latin script |
 | 27 | wall ball | `броски мяча в мишень` | translation |
 | 28 | pronated, supinated, neutral grip | `прямой, обратный, нейтральный хват` | translation |
 | 29 | hamstrings, glutes, lats | `задняя поверхность бедра, ягодичные, широчайшие` | translation |
 | 30 | hinge (pattern) | `наклон с отведением таза` | translation |
+| 31 | Air Runner | `Air Runner` — keep the Latin name (owner, 15 Dec); the movement word may stay Russian (`бег`) | Latin script |
 
 Other patterns for filters: `squat` — `присед`; push/pull horizontal and vertical — horizontal and vertical push and pull; `carry` — `перенос`; `core` — `кор`; `locomotion` — `перемещение`; `cardio` — `кардио`; `mobility` — `мобильность`; `olympic` — weightlifting.
 
