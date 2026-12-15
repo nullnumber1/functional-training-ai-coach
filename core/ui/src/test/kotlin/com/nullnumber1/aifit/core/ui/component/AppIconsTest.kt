@@ -51,6 +51,24 @@ class AppIconsTest {
       }
   }
 
+  @Test
+  fun `import glyph fills the 24 dp viewport`() {
+    val icon = AppIcons.Login
+    assertEquals("Login", icon.name)
+    assertEquals(24.dp, icon.defaultWidth)
+    assertEquals(24.dp, icon.defaultHeight)
+    assertEquals(24f, icon.viewportWidth)
+    assertEquals(24f, icon.viewportHeight)
+    val points = (icon.root[0] as VectorPath).pathData.flatMap { node -> node.points() }
+    val widths = points.map { (x, _) -> x }
+    val heights = points.map { (_, y) -> y }
+    // The frame spans y 3 to 21 and x 2 to 22, like the export glyph it pairs with.
+    assertEquals(2f, widths.min())
+    assertEquals(22f, widths.max())
+    assertEquals(3f, heights.min())
+    assertEquals(21f, heights.max())
+  }
+
   private fun PathNode.points(): List<Pair<Float, Float>> =
     when (this) {
       is PathNode.MoveTo -> listOf(x to y)
