@@ -458,7 +458,7 @@ private fun RunHeader(
 
 /** Confirmation for a destructive run action, using the standard M3 dialog button slots. */
 @Composable
-private fun RunConfirmationDialog(
+internal fun RunConfirmationDialog(
   title: String,
   body: String,
   confirmLabel: String,
@@ -608,9 +608,10 @@ private fun CurrentBlockHero(
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
       if (!state.isFinished) {
         StatusBadge(
-          stringResource(R.string.run_current),
+          stringResource(R.string.run_in_progress),
           BadgeTone.Primary,
           icon = Icons.Default.PlayArrow,
+          wrapLabel = true,
         )
       }
       Text(

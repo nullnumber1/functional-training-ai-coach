@@ -22,6 +22,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 /**
  * Status as a tonal pill with `labelLarge` text and an optional leading glyph. With [fillWidth] the
  * pill spans its container and centers the label (a full-width completion status, for example).
+ * Labels normally stay on one line. Set [wrapLabel] for a long label on a narrow window so it wraps
+ * at word boundaries instead of being cut; the pill keeps its content width.
  */
 @Composable
 fun StatusBadge(
@@ -30,6 +32,7 @@ fun StatusBadge(
   modifier: Modifier = Modifier,
   icon: ImageVector? = null,
   fillWidth: Boolean = false,
+  wrapLabel: Boolean = false,
 ) {
   val (container, content) = tone.colors()
   Surface(
@@ -56,7 +59,11 @@ fun StatusBadge(
           modifier = Modifier.size(AppTheme.spacing.l),
         )
       }
-      Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = if (wrapLabel) Int.MAX_VALUE else 1,
+      )
     }
   }
 }

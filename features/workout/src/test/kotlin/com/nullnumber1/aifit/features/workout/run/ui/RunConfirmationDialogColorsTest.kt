@@ -91,6 +91,59 @@ class RunConfirmationDialogColorsTest {
     }
   }
 
+  @Test
+  fun `real alert dialog keeps distinct colors in both palettes and themes`() {
+    val variants =
+      listOf(
+        Triple(R.string.run_cancel_title, R.string.run_cancel_body, R.string.run_cancel_confirm),
+        Triple(
+          R.string.run_restart_title,
+          R.string.run_restart_body,
+          R.string.run_restart_confirm,
+        ),
+      )
+    var settings by
+      mutableStateOf(
+        ThemeSettings(mode = ThemeMode.Light, palette = AppPalette.Classic),
+      )
+    var variantIndex by mutableStateOf(0)
+    var expectedDismiss = Color.Unspecified
+    var expectedConfirm = Color.Unspecified
+    compose.setContent {
+      AppTheme(settings) {
+        expectedDismiss = MaterialTheme.colorScheme.onSurfaceVariant
+        expectedConfirm = MaterialTheme.colorScheme.error
+        val (title, body, confirm) = variants[variantIndex]
+        RunConfirmationDialog(
+          title = label(title),
+          body = label(body),
+          confirmLabel = label(confirm),
+          onConfirm = {},
+          onDismiss = {},
+        )
+      }
+    }
+
+    listOf(AppPalette.Classic, AppPalette.Ember).forEach { palette ->
+      listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
+        variants.forEachIndexed { index, (_, _, confirm) ->
+          settings = ThemeSettings(mode = mode, palette = palette)
+          variantIndex = index
+          compose.waitForIdle()
+
+          assertDestructiveDialogButtonColors(
+            dismiss = compose.textColor(label(R.string.run_keep_workout)),
+            confirm = compose.textColor(label(confirm)),
+            expectedDismiss = expectedDismiss,
+            expectedConfirm = expectedConfirm,
+            palette = palette,
+            mode = mode,
+          )
+        }
+      }
+    }
+  }
+
   private fun label(resId: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId)
 }
