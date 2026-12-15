@@ -5,13 +5,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Rule
@@ -39,6 +41,20 @@ class RunPhaseGoldenTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `russian phases at double font`() = phases("ru", "2")
 
+  /** A three-item Flow warm-up: the pager shows a position label and the neighbour card. */
+  private fun flowState(): RunUiState {
+    val base = sampleRunState(withTimer = false)
+    return base.copy(
+      block =
+        base.block.copy(
+          kind = BlockKind.Warmup,
+          format = BlockFormat.Flow,
+          items = base.block.items + base.block.items[0].copy(index = 2),
+        ),
+      restSec = null,
+    )
+  }
+
   private fun phases(language: String, scale: String) {
     var current by mutableStateOf(sampleRunState(withTimer = false))
     var scroll: ScrollState? = null
@@ -63,6 +79,7 @@ class RunPhaseGoldenTest {
     }
     listOf(
         "ready" to sampleRunState(withTimer = false),
+        "flow" to flowState(),
         "work" to sampleRunState(RunPhase.Work),
         "rest" to sampleRestState(),
       )
@@ -81,7 +98,7 @@ class RunPhaseGoldenTest {
     val scrollState = checkNotNull(scroll)
     repeat(20) {
       if (scrollState.value >= scrollState.maxValue) return@repeat
-      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+      compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
       compose.waitForIdle()
     }
     check(scrollState.value >= scrollState.maxValue) { "the plan list did not reach its end" }

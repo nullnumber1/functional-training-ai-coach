@@ -113,8 +113,7 @@ internal class WorkoutRunTechniqueViewModelTest {
           )
         val vm = viewModel(FakeRunWorkouts(record))
         val run = content(vm)
-        if (format == BlockFormat.Emom) assertEquals(0, run.itemIndex, "format $format")
-        else assertNull(run.itemIndex, "format $format")
+        assertEquals(0, run.itemIndex, "format $format")
         assertTrue(run.techniqueAvailable, "format $format")
 
         vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)

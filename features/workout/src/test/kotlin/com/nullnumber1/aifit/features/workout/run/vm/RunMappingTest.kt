@@ -140,6 +140,51 @@ class RunMappingTest {
   }
 
   @Test
+  fun `a manual page wins for formats without an automatic position`() {
+    val block = flowBlock(3)
+
+    assertEquals(2, RunMapping.shownItemIndex(block, emptySet(), null, 2))
+    assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, null))
+    // A stale page from a shorter plan falls back to the first item.
+    assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, 7))
+  }
+
+  @Test
+  fun `sets falls forward when the shown item has no sets left`() {
+    val first = Item("first", null, 2, 8, null, null, null, null, null, null)
+    val second = Item("second", null, 2, 8, null, null, null, null, null, null)
+    val block =
+      Block(
+        BlockKind.Strength,
+        BlockFormat.Sets,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(first, second),
+        null,
+      )
+
+    assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, 0))
+    assertEquals(0, RunMapping.shownItemIndex(block, setOf(0 to 0), null, 0))
+    assertEquals(1, RunMapping.shownItemIndex(block, setOf(0 to 0, 0 to 1), null, 0))
+    assertEquals(1, RunMapping.shownItemIndex(block, setOf(0 to 0, 0 to 1), null, 1))
+  }
+
+  @Test
+  fun `emom ignores manual pages and follows its interval`() {
+    val block =
+      Block(
+        BlockKind.Metcon,
+        BlockFormat.Emom,
+        TimerSpec(null, null, 60, null, null, 4),
+        listOf(item(), Item("second", null, null, 10, null, null, null, null, null, null)),
+        null,
+      )
+
+    assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), 1, 1))
+    assertEquals(1, RunMapping.shownItemIndex(block, emptySet(), 2, 0))
+    assertEquals(1, RunMapping.shownItemIndex(block, emptySet(), 2, null))
+  }
+
+  @Test
   fun `three estimated blocks without a timer leave fifteen minutes`() {
     assertEquals(15, RunMapping.remainingMinutes(List(3) { timedBlock(300) }, 0, null))
   }
@@ -453,6 +498,15 @@ class RunMappingTest {
       note = null,
       completed = false,
       locked = false,
+    )
+
+  private fun flowBlock(count: Int) =
+    Block(
+      BlockKind.Warmup,
+      BlockFormat.Flow,
+      TimerSpec(null, null, null, null, null, null),
+      List(count) { item() },
+      null,
     )
 
   private fun timedBlock(seconds: Int) =

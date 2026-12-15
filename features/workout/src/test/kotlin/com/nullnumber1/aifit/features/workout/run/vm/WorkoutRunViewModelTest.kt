@@ -162,11 +162,45 @@ class WorkoutRunViewModelTest {
     }
 
   @Test
-  fun `a step-by-step position is present only for sets blocks`() =
+  fun `every format has a shown position for the exercise pager`() =
     runTest(dispatcher) {
       assertEquals(0, content(viewModelAt(STRENGTH)).run.itemIndex)
-      assertNull(content(viewModelAt(AMRAP)).run.itemIndex)
-      assertNull(content(viewModelAt(WARMUP)).run.itemIndex)
+      assertEquals(0, content(viewModelAt(AMRAP)).run.itemIndex)
+      assertEquals(0, content(viewModelAt(WARMUP)).run.itemIndex)
+    }
+
+  @Test
+  fun `paging to an exercise survives a recreated run and resets on the next block`() =
+    runTest(dispatcher) {
+      val base = RunVmFixtures.record()
+      val first = base.plan.blocks[0].items[0]
+      val record =
+        base.copy(
+          plan =
+            base.plan.copy(
+              blocks =
+                base.plan.blocks.mapIndexed { index, block ->
+                  if (index == 0) block.copy(items = List(3) { first }) else block
+                },
+            ),
+        )
+      val saved = SavedStateHandle()
+      val vm = viewModel(FakeRunWorkouts(record), saved = saved)
+      advanceUntilIdle()
+      assertEquals(0, content(vm).run.itemIndex)
+
+      vm.onExerciseShown(1)
+      assertEquals(1, content(vm).run.itemIndex)
+
+      val restored = viewModel(FakeRunWorkouts(record), saved = saved)
+      assertEquals(1, content(restored).run.itemIndex)
+
+      vm.nextBlock()
+      advanceUntilIdle()
+      val run = content(vm).run
+      assertEquals(1, run.blockIndex)
+      // The page belongs to the finished block: the new one opens at its first exercise.
+      assertEquals(0, run.itemIndex)
     }
 
   @Test

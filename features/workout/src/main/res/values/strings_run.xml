@@ -52,4 +52,7 @@
   <string name="run_back">Back</string>
   <string name="run_technique_open">Technique for %1$s</string>
   <string name="run_technique_image">Image %1$d</string>
+  <string name="run_exercise_position">Exercise %1$d of %2$d</string>
+  <string name="run_next_exercise">Next exercise</string>
+  <string name="run_previous_exercise">Previous exercise</string>
 </resources>

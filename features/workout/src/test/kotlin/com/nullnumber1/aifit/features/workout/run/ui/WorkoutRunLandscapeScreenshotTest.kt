@@ -5,7 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -95,7 +94,7 @@ class WorkoutRunLandscapeScreenshotTest {
   private fun scrollToEnd(state: ScrollState) {
     repeat(20) {
       if (state.value >= state.maxValue) return@repeat
-      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+      compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
       compose.waitForIdle()
     }
     check(state.value >= state.maxValue) { "the plan list did not reach its end" }

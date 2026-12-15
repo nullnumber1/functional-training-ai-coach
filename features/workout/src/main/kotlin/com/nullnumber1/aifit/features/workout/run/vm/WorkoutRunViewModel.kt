@@ -107,6 +107,8 @@ class WorkoutRunViewModel(
     val placed: Boolean,
     val rounds: Int,
     val roundsBlock: Int?,
+    /** Manually selected hero page; null means the automatic position. */
+    val item: Int? = null,
   )
 
   private val position =
@@ -116,6 +118,7 @@ class WorkoutRunViewModel(
         placed = false,
         rounds = savedState.get<Int>(KEY_ROUNDS) ?: 0,
         roundsBlock = savedState.get<Int>(KEY_ROUNDS_BLOCK),
+        item = null,
       ),
     )
   /** Null when no block is current, including the state where every block is completed. */
@@ -163,7 +166,9 @@ class WorkoutRunViewModel(
         position,
       ) { record, catalog, status, place ->
         val (exercises, texts) = catalog
-        val (block, placed, counted) = place
+        val block = place.block
+        val placed = place.placed
+        val counted = place.rounds
         when {
           record == null || record.plan.blocks.isEmpty() -> errorData()
           !placed -> RunData(RunScreenState.Loading, emptyList())
@@ -172,7 +177,16 @@ class WorkoutRunViewModel(
             // finished plan, but offer neither a timer nor a next block: only Finish workout.
             val last = record.plan.blocks.lastIndex
             allCompletedData(
-              buildRunData(record, exercises, texts, null, last, counted, workoutId),
+              buildRunData(
+                record,
+                exercises,
+                texts,
+                null,
+                last,
+                counted,
+                workoutId,
+                manualItemIndex = place.item,
+              ),
             )
           }
           else ->
@@ -184,6 +198,7 @@ class WorkoutRunViewModel(
               block,
               counted,
               workoutId = workoutId,
+              manualItemIndex = place.item,
             )
         }
       }
@@ -241,8 +256,13 @@ class WorkoutRunViewModel(
         // A completed block is never current: a fresh instance with every block done must show the
         // finish-only state, not a completed block with a ready clock and Start (#21).
         val block = RunMapping.firstOpenBlock(record)
-        if (block != null && position.value.roundsBlock != block) setRounds(block, 0)
-        position.update { it.copy(block = block) }
+        if (block != null && position.value.roundsBlock != block) {
+          setRounds(block, 0)
+          clearShownItem()
+        }
+        val restored =
+          savedState.get<Int>(KEY_ITEM)?.takeIf { savedState.get<Int>(KEY_ITEM_BLOCK) == block }
+        position.update { it.copy(block = block, item = restored) }
       }
       position.update { it.copy(placed = true) }
     }
@@ -406,7 +426,8 @@ class WorkoutRunViewModel(
     val target =
       shifted ?: after.indices.filter { it !in completed }.minByOrNull { abs(it - anchor) }
     position.update { it.copy(block = target) }
-    // Rounds counted for the moved or removed block do not belong to the block now current.
+    // Rounds and a selected page belong to the old block and must not follow it to a new index.
+    clearShownItem()
     if (target != null) setRounds(target, 0)
   }
 
@@ -453,6 +474,7 @@ class WorkoutRunViewModel(
       timer.stop()
       timer.clearSnapshot()
       mutableSheet.value = null
+      clearShownItem()
       setRounds(0, 0)
       savedState.remove<Int>(KEY_TIMER_DRAFT)
     }
@@ -489,13 +511,17 @@ class WorkoutRunViewModel(
         // block done and stopping its timer publish a new record or status; with the old anchor or
         // its count still set, a frame would show the previous block's Rest action, TalkBack label
         // or counted rounds after the tap (#233).
-        if (next != null) setRounds(next, 0)
+        if (next != null) {
+          setRounds(next, 0)
+          clearShownItem()
+        }
         // A run session advances without a hand-entered log (F8, F18): its distance and time come
         // from the debrief, so no result sheet blocks the way to the summary.
         if (!write { workouts.markBlockCompleted(workoutId, block) }) {
           if (next != null) {
             savedState[KEY_ROUNDS_BLOCK] = previous.roundsBlock
             savedState[KEY_ROUNDS] = previous.rounds
+            restoreShownItem(block, previous.item)
             position.update { previous }
           }
           return@launch
@@ -577,6 +603,38 @@ class WorkoutRunViewModel(
     }
   }
 
+  /**
+   * Remembers the hero page the owner paged to. The mapping ignores it for EMOM and whenever the
+   * page no longer has sets left, so no separate format check is needed here. The block is stored
+   * with the page: rotation and process death restore it, a new block starts at its own first page.
+   */
+  fun onExerciseShown(index: Int) {
+    val block = position.value.block ?: return
+    if (savedState.get<Int>(KEY_ITEM_BLOCK) == block && savedState.get<Int>(KEY_ITEM) == index) {
+      return
+    }
+    setShownItem(block, index)
+  }
+
+  private fun setShownItem(block: Int, index: Int?) {
+    if (index == null) {
+      savedState.remove<Int>(KEY_ITEM)
+      savedState.remove<Int>(KEY_ITEM_BLOCK)
+    } else {
+      savedState[KEY_ITEM_BLOCK] = block
+      savedState[KEY_ITEM] = index
+    }
+    position.update { it.copy(item = index) }
+  }
+
+  private fun clearShownItem() {
+    savedState.remove<Int>(KEY_ITEM)
+    savedState.remove<Int>(KEY_ITEM_BLOCK)
+    position.update { it.copy(item = null) }
+  }
+
+  private fun restoreShownItem(block: Int, index: Int?) = setShownItem(block, index)
+
   private fun setRounds(block: Int, value: Int) {
     savedState[KEY_ROUNDS_BLOCK] = block
     savedState[KEY_ROUNDS] = value
@@ -606,6 +664,8 @@ class WorkoutRunViewModel(
     const val STOP_TIMEOUT_MS = 5_000L
     const val KEY_ROUNDS = "run_rounds"
     const val KEY_ROUNDS_BLOCK = "run_rounds_block"
+    const val KEY_ITEM = "run_item"
+    const val KEY_ITEM_BLOCK = "run_item_block"
     const val KEY_TIMER_DRAFT = "run_timer_draft"
   }
 }

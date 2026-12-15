@@ -118,6 +118,9 @@ internal const val RUN_BLOCK_SEGMENT_FILL_TAG = "run_block_segment_fill_"
 /** Test hook: locates the whole bottom controls column when measuring its height. */
 internal const val RUN_BOTTOM_CONTROLS_TAG = "run_bottom_controls"
 
+/** Test hook: locates the vertical scroll viewport, separate from the hero's horizontal pager. */
+internal const val RUN_SCROLL_VIEW_TAG = "run_scroll_view"
+
 /** Stateless F7 screen: loading and error presentations, or the ready workout run. */
 @Composable
 fun WorkoutRunScreen(
@@ -137,6 +140,7 @@ fun WorkoutRunScreen(
   logContent: @Composable () -> Unit = {},
   onRestart: () -> Unit = {},
   onCancelWorkout: () -> Unit = {},
+  onExerciseShown: (Int) -> Unit = {},
   workoutId: String = "",
 ) {
   when (state) {
@@ -159,6 +163,7 @@ fun WorkoutRunScreen(
         onCancelWorkout = onCancelWorkout,
         onRest = onRest,
         onSkipRest = onSkipRest,
+        onExerciseShown = onExerciseShown,
         workoutId = workoutId,
       )
   }
@@ -222,6 +227,7 @@ internal fun WorkoutRunScreenContent(
   workoutId: String = "",
   /** Test hook: reports the rest bar clock layout so a test can catch a clipped clock. */
   onClockLayout: (TextLayoutResult) -> Unit = {},
+  onExerciseShown: (Int) -> Unit = {},
 ) {
   KeepScreenOn()
   // Full bottom space the rest bar and the toolbar occupy together, including their padding and
@@ -256,6 +262,7 @@ internal fun WorkoutRunScreenContent(
           .padding(bottom = toolbarSpace)
           .clipToBounds()
           .verticalScroll(scrollState)
+          .testTag(RUN_SCROLL_VIEW_TAG)
           .padding(horizontal = AppTheme.spacing.l)
           .padding(top = AppTheme.spacing.m)
           .padding(bottom = AppTheme.spacing.l),
@@ -276,6 +283,7 @@ internal fun WorkoutRunScreenContent(
           onTitleLayout,
           onExerciseLayout,
           workoutId,
+          onExerciseShown,
         )
         // The plan list passed by the host is the only exercise list on the run screen: a second
         // "Exercises" island would show the same names a second time (#233).
@@ -626,6 +634,7 @@ private fun CurrentBlockHero(
   onTitleLayout: (TextLayoutResult) -> Unit,
   onExerciseLayout: (TextLayoutResult) -> Unit,
   workoutId: String,
+  onExerciseShown: (Int) -> Unit,
 ) {
   HeroCard {
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
@@ -666,11 +675,17 @@ private fun CurrentBlockHero(
         modifier = Modifier.align(Alignment.CenterHorizontally).testTag(RUN_TIMER_RING_TAG),
       )
     }
-    val currentItem =
-      state.itemIndex?.let { state.block.items.getOrNull(it) } ?: state.block.items.firstOrNull()
-    currentItem?.let {
-      CurrentExercise(it, state.techniqueAvailable, onItemClick, onTechnique, onExerciseLayout)
-    }
+    ExercisePager(
+      items = state.block.items,
+      currentIndex = state.itemIndex ?: 0,
+      techniqueAvailable = state.techniqueAvailable,
+      pagingEnabled = state.block.format != BlockFormat.Emom && !state.isFinished,
+      blockKey = state.blockIndex,
+      onPageChanged = onExerciseShown,
+      onClick = onItemClick,
+      onTechnique = onTechnique,
+      onNameLayout = onExerciseLayout,
+    )
     if (state.canCountRounds) RoundsCounter(state.roundsCounted)
   }
 }
@@ -682,8 +697,10 @@ internal fun CurrentExercise(
   onClick: (Int) -> Unit,
   onTechnique: () -> Unit,
   onNameLayout: (TextLayoutResult) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   Surface(
+    modifier = modifier,
     color = MaterialTheme.colorScheme.primary,
     contentColor = MaterialTheme.colorScheme.onPrimary,
     shape = MaterialTheme.shapes.large,
