@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -82,6 +83,38 @@ fun Modifier.fadeOverflow(
             size = Size(size.width, height),
             blendMode = BlendMode.DstIn,
           )
+        }
+      }
+    }
+
+/**
+ * Fades scrollable content into the composited [TonalBackground] at the bottom edge. The same
+ * background layers are redrawn over the content in thin bands at increasing alpha, using source-
+ * over only; the DstIn mask in [fadeOverflow] composites through an offscreen layer, which does not
+ * render identically on every platform. [backgroundSize] and [backgroundOffset] place the
+ * background in the viewport's coordinates, so the fade ends on the exact pixels below it,
+ * including any container tint.
+ */
+fun Modifier.fadeOverflowToBackground(
+  overflowing: Boolean,
+  background: TonalBackgroundPainter,
+  backgroundSize: Size,
+  backgroundOffset: Offset,
+): Modifier =
+  this.semantics { if (overflowing) markFadedOverflow() }
+    .drawWithContent {
+      drawContent()
+      if (!overflowing) return@drawWithContent
+      val fade = AppTheme.spacing.xl.toPx()
+      val height = fade.coerceAtMost(size.height)
+      val top = size.height - height
+      val shift = Offset(-backgroundOffset.x, -backgroundOffset.y)
+      val steps = 32
+      for (step in 0 until steps) {
+        val bandTop = top + height * step / steps
+        val bandBottom = top + height * (step + 1) / steps
+        clipRect(left = 0f, top = bandTop, right = size.width, bottom = bandBottom) {
+          background.draw(this, alpha = (step + 1f) / steps, size = backgroundSize, offset = shift)
         }
       }
     }

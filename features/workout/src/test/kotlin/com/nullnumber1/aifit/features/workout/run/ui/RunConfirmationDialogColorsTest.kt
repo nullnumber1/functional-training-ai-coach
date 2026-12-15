@@ -81,6 +81,51 @@ class RunConfirmationDialogColorsTest {
     }
   }
 
+  @Test
+  fun `real alert dialog uses the error color for confirm and keeps dismiss unchanged`() {
+    val variants =
+      listOf(
+        Triple(R.string.run_cancel_title, R.string.run_cancel_body, R.string.run_cancel_confirm),
+        Triple(
+          R.string.run_restart_title,
+          R.string.run_restart_body,
+          R.string.run_restart_confirm,
+        ),
+      )
+    var mode by mutableStateOf(ThemeMode.Light)
+    var variantIndex by mutableStateOf(0)
+    var expected = Color.Unspecified
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = mode)) {
+        expected = MaterialTheme.colorScheme.error
+        val (title, body, confirm) = variants[variantIndex]
+        RunConfirmationDialog(
+          title = label(title),
+          body = label(body),
+          confirmLabel = label(confirm),
+          onConfirm = {},
+          onDismiss = {},
+        )
+      }
+    }
+
+    listOf(ThemeMode.Light, ThemeMode.Dark).forEach { theme ->
+      variants.forEachIndexed { index, (_, _, confirm) ->
+        mode = theme
+        variantIndex = index
+        compose.waitForIdle()
+
+        val message = "$theme, ${label(confirm)}"
+        assertEquals(expected, textColor(label(confirm)), "confirm, $message")
+        assertNotEquals(
+          expected,
+          textColor(label(R.string.run_keep_workout)),
+          "dismiss, $message",
+        )
+      }
+    }
+  }
+
   /** The colour drawn by the text node, not the colour declared on its button. */
   private fun textColor(text: String): Color {
     val results = mutableListOf<TextLayoutResult>()
