@@ -107,7 +107,7 @@ class OutdoorParkCatalogTest {
     val NEW_MOVEMENTS =
       listOf(
         Movement("outdoor_run", MovementPattern.Locomotion, Equipment.RunningRoute),
-        Movement("treadmill_run", MovementPattern.Locomotion, Equipment.Treadmill),
+        Movement("treadmill_run", MovementPattern.Cardio, Equipment.Treadmill),
         Movement("parallel_bar_dip", MovementPattern.PushVertical, Equipment.ParallelBars),
         Movement("parallel_bar_support_hold", MovementPattern.Core, Equipment.ParallelBars),
         Movement("monkey_bar_traverse", MovementPattern.PullVertical, Equipment.MonkeyBars),

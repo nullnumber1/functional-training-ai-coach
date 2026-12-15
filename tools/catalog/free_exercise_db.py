@@ -121,6 +121,10 @@ REQUIRES_MISSING = [
     (r"\bsmr\b", set(), "foam roller"),
 ]
 
+# Source entries merged into a handwritten exercise (#417). The old id survives as a catalog alias
+# so stored plans still resolve, but regenerating the asset must not bring the duplicate back.
+MERGED_INTO: dict[str, str] = {"Running_Treadmill": "treadmill_run"}
+
 # Source records the rules above get wrong, fixed by id. Each entry says why.
 OVERRIDES: dict[str, dict] = {
     # The name says "no hyperextension bench": the floor is enough.
@@ -351,6 +355,10 @@ def convert(exercise: dict) -> dict | Rejection:
 def select(source: list[dict]) -> tuple[list[dict], list[Rejection]]:
     kept, rejected = [], []
     for exercise in source:
+        ex_id = exercise["id"]
+        if ex_id in MERGED_INTO:
+            rejected.append(Rejection(ex_id, f"merged into {MERGED_INTO[ex_id]}"))
+            continue
         result = convert(exercise)
         (rejected if isinstance(result, Rejection) else kept).append(result)
     ids = [e["id"] for e in kept]

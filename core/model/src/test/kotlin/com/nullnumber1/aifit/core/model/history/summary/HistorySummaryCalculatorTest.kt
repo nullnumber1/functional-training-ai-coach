@@ -57,6 +57,40 @@ class HistorySummaryCalculatorTest {
   }
 
   @Test
+  fun `a merged id and its kept id share one exercise in the summary`() {
+    val records =
+      listOf(
+        completedRecord(
+          "old",
+          "2026-12-05T10:00:00Z",
+          planOf(exerciseItem("Running_Treadmill")),
+          listOf(setLog(kg = 60.0)),
+        ),
+        completedRecord(
+          "current",
+          "2026-12-06T10:00:00Z",
+          planOf(exerciseItem("treadmill_run")),
+          listOf(setLog(kg = 70.0)),
+        ),
+      )
+
+    val summary =
+      HistorySummaryCalculator.calculate(
+        records,
+        mapOf("treadmill_run" to MovementPattern.Cardio),
+        utc,
+        today,
+      )
+
+    assertEquals(listOf("treadmill_run"), summary.exercises.map { it.exerciseId })
+    assertEquals(2, summary.exercises.single().sessions.size)
+    assertEquals(
+      today.minusDays(1),
+      summary.patterns.first { it.pattern == MovementPattern.Cardio }.lastDate,
+    )
+  }
+
+  @Test
   fun `calculate collects every layer from completed workouts only`() {
     val strength =
       Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(exerciseItem("squat")), null)

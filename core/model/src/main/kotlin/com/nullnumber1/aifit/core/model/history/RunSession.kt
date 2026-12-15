@@ -4,14 +4,18 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import java.math.BigDecimal
 
-/** Catalog ids of the run movements (F18); one of them marks the block of a run session. */
-val RUN_EXERCISE_IDS: Set<String> = setOf("outdoor_run", "treadmill_run")
+/**
+ * Catalog ids of the run movements (F18); one of them marks the block of a run session.
+ * `Running_Treadmill` is the id of a merged duplicate: older plans still reference it.
+ */
+val RUN_EXERCISE_IDS: Set<String> = setOf("outdoor_run", "treadmill_run", "Running_Treadmill")
 
 /** Place equipment a run exercise needs; null for a movement that is not a run (F18). */
 fun runSessionEquipment(exerciseId: String): Equipment? =
   when (exerciseId) {
     "outdoor_run" -> Equipment.RunningRoute
-    "treadmill_run" -> Equipment.Treadmill
+    "treadmill_run",
+    "Running_Treadmill" -> Equipment.Treadmill
     else -> null
   }
 

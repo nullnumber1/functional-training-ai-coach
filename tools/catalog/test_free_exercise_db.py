@@ -167,6 +167,14 @@ class ConvertTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             gen.select([squat, squat])
 
+    def test_a_merged_duplicate_never_reappears_in_the_generated_asset(self):
+        duplicate = dict(exercise("Running, Treadmill", "cardio", "machine"), id="Running_Treadmill")
+        kept_source = dict(exercise("Jogging, Treadmill", "cardio", "machine"), id="Jogging_Treadmill")
+        kept, rejected = gen.select([duplicate, kept_source])
+        self.assertEqual(["Jogging_Treadmill"], [entry["id"] for entry in kept])
+        reasons = {item.id: item.reason for item in rejected}
+        self.assertEqual("merged into treadmill_run", reasons["Running_Treadmill"])
+
 
 class PartnerRequiredTest(unittest.TestCase):
     EXPECTED_IDS = {

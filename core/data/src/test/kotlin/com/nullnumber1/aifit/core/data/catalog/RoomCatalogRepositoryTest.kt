@@ -298,6 +298,24 @@ class RoomCatalogRepositoryTest {
     assertEquals(listOf(row), dao.custom())
   }
 
+  private fun mergedIdRepository() =
+    RoomCatalogRepository(
+      listOf(source(exercise("treadmill_run", "Treadmill Run"))),
+      db.catalogDao(),
+      io,
+      i18n =
+        RussianCatalog(
+          AssetOpener { path ->
+            when (path) {
+              RussianCatalog.RU_PATH -> MERGED_FIXTURE_RU.byteInputStream()
+              RussianCatalog.SOURCES_PATH -> FIXTURE_SOURCES.byteInputStream()
+              else -> error("Unexpected i18n asset: $path")
+            }
+          },
+        ),
+      appLocales = MutableAppLocaleSource(listOf(Locale.forLanguageTag("ru"))),
+    )
+
   private fun textRepository(appLocales: List<Locale>, malformed: Boolean = false) =
     textRepository(MutableAppLocaleSource(appLocales), malformed)
 
@@ -398,6 +416,36 @@ class RoomCatalogRepositoryTest {
   }
 
   @Test
+  fun `a stored item with a merged id resolves to the kept exercise in ru and en`() = runTest {
+    val repository = mergedIdRepository()
+
+    val ru = repository.text("Running_Treadmill", TextLanguage.RU)
+    assertEquals("Бег на дорожке", ru.nameLocal)
+    assertEquals("Treadmill Run", ru.nameEnglish)
+    val en = repository.text("Running_Treadmill", TextLanguage.EN)
+    assertEquals("", en.nameLocal)
+    assertEquals("Treadmill Run", en.nameEnglish)
+
+    assertEquals(ru, repository.texts(TextLanguage.RU).getValue("Running_Treadmill"))
+    assertEquals(en, repository.texts(TextLanguage.EN).getValue("Running_Treadmill"))
+    assertEquals(1, repository.all().size, "The alias must not add a catalog exercise")
+  }
+
+  @Test
+  fun `localized names show the kept name for a merged id in ru and en`() = runTest {
+    val repository = mergedIdRepository()
+    val exercises = repository.all()
+
+    val ruNames = localizedNames(exercises, repository.texts(TextLanguage.RU))
+    assertEquals("Бег на дорожке", ruNames.first.getValue("Running_Treadmill"))
+    assertEquals("Treadmill Run", ruNames.second.getValue("Running_Treadmill"))
+
+    val enNames = localizedNames(exercises, repository.texts(TextLanguage.EN))
+    assertEquals("Treadmill Run", enNames.first.getValue("Running_Treadmill"))
+    assertEquals("Treadmill Run", enNames.second.getValue("Running_Treadmill"))
+  }
+
+  @Test
   fun `malformed i18n asset falls back to English text`() = runTest {
     val repository = textRepository(listOf(Locale.forLanguageTag("ru")), malformed = true)
     val text = repository.text("thruster")
@@ -478,6 +526,14 @@ class RoomCatalogRepositoryTest {
           "title": "Правила функционального многоборья",
           "url": "https://example.invalid/fm",
           "license": "official-document"
+        }
+      }"""
+    const val MERGED_FIXTURE_RU =
+      """{
+        "treadmill_run": {
+          "name": "Бег на дорожке",
+          "instructions": [],
+          "source": {"name": "fm", "text": null, "text_mode": "none"}
         }
       }"""
     const val MALFORMED_RU = """{"thruster": {"name": """

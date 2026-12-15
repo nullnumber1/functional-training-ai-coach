@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.vm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.catalog.catalogNames
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
@@ -57,7 +58,7 @@ class ProgressViewModel(
               ProgressVmState.Loading
             } else {
               val patternsById = exercises.associate { it.id.value to it.pattern }
-              val names = exercises.associate { it.id.value to it.name }
+              val names = catalogNames(exercises)
               val summary =
                 HistorySummaryCalculator.calculate(
                   records,
