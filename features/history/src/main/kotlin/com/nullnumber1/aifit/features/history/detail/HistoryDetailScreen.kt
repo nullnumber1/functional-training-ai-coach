@@ -699,9 +699,9 @@ private fun BlocksSection(blocks: List<DetailBlockUi>) {
 
 /**
  * A block heading keeps its kind and format labels whole. The rating pill is measured as a trailing
- * item first; when it squeezes a word in either label it moves below them, where the full width is
- * available. This is the same measured fallback as the history list row, so the header is unchanged
- * at font sizes where the trailing pill fits.
+ * item first and then with the pill below, where the labels get the full width. It moves below when
+ * it splits a word or when it costs either label an extra line. This is the same measured fallback
+ * as the history list row, so the header is unchanged at font sizes where the trailing pill fits.
  */
 @Composable
 private fun BlockHeader(block: DetailBlockUi) {
@@ -715,17 +715,18 @@ private fun BlockHeader(block: DetailBlockUi) {
     } else {
       ""
     }
-  val kindLayouts = remember { mutableListOf<TextLayoutResult>() }
-  val formatLayouts = remember { mutableListOf<TextLayoutResult>() }
+  val trailing = remember { HeaderProbe() }
+  val fullWidth = remember { HeaderProbe() }
   SubcomposeLayout(
     Modifier.padding(horizontal = AppTheme.spacing.xs).semantics(mergeDescendants = true) {
       heading()
     },
   ) { constraints ->
-    kindLayouts.clear()
-    formatLayouts.clear()
-    // Probe with the pill trailing. Its semantics are cleared so the heading reads only once.
-    subcompose("probe") {
+    trailing.clear()
+    fullWidth.clear()
+    // Both probes are measured but never placed; their semantics are cleared so the heading reads
+    // only once.
+    subcompose("trailing") {
         BlockHeaderContent(
           block,
           kind,
@@ -735,15 +736,27 @@ private fun BlockHeader(block: DetailBlockUi) {
           description,
           badgeBelow = false,
           probe = true,
-          onKindLayout = { kindLayouts.add(it) },
-          onFormatLayout = { formatLayouts.add(it) },
+          measure = trailing,
         )
       }
       .first()
       .measure(constraints)
-    val badgeBelow =
-      kindLayouts.lastOrNull()?.breaksWord(kind) == true ||
-        formatLayouts.lastOrNull()?.breaksWord(format) == true
+    subcompose("full") {
+        BlockHeaderContent(
+          block,
+          kind,
+          format,
+          rating,
+          ratingLabel,
+          description,
+          badgeBelow = true,
+          probe = true,
+          measure = fullWidth,
+        )
+      }
+      .first()
+      .measure(constraints)
+    val badgeBelow = headerBadgeBelow(trailing, fullWidth)
     val header =
       subcompose("header") {
           BlockHeaderContent(
@@ -763,6 +776,28 @@ private fun BlockHeader(block: DetailBlockUi) {
   }
 }
 
+/** Text layout facts collected from one never-placed probe of the block heading. */
+internal class HeaderProbe {
+  var kindLines: Int = 0
+  var kindBreaksWord: Boolean = false
+  var formatLines: Int = 0
+  var formatBreaksWord: Boolean = false
+
+  fun clear() {
+    kindLines = 0
+    kindBreaksWord = false
+    formatLines = 0
+    formatBreaksWord = false
+  }
+}
+
+/** The pill yields when it splits a label or costs either label an extra line. */
+internal fun headerBadgeBelow(trailing: HeaderProbe, fullWidth: HeaderProbe): Boolean =
+  trailing.kindBreaksWord ||
+    trailing.formatBreaksWord ||
+    trailing.kindLines > fullWidth.kindLines ||
+    trailing.formatLines > fullWidth.formatLines
+
 @Composable
 private fun BlockHeaderContent(
   block: DetailBlockUi,
@@ -773,8 +808,7 @@ private fun BlockHeaderContent(
   ratingDescription: String,
   badgeBelow: Boolean,
   probe: Boolean,
-  onKindLayout: (TextLayoutResult) -> Unit = {},
-  onFormatLayout: (TextLayoutResult) -> Unit = {},
+  measure: HeaderProbe? = null,
 ) {
   // The probe is measured but never placed; clearing each node keeps its text out of the heading.
   val clear = if (probe) Modifier.clearAndSetSemantics {} else Modifier
@@ -799,14 +833,24 @@ private fun BlockHeaderContent(
         kind,
         style = MaterialTheme.typography.titleLarge,
         modifier = clear,
-        onTextLayout = onKindLayout,
+        onTextLayout = {
+          if (measure != null) {
+            measure.kindLines = it.lineCount
+            measure.kindBreaksWord = it.breaksWord(kind)
+          }
+        },
       )
       Text(
         format,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = clear,
-        onTextLayout = onFormatLayout,
+        onTextLayout = {
+          if (measure != null) {
+            measure.formatLines = it.lineCount
+            measure.formatBreaksWord = it.breaksWord(format)
+          }
+        },
       )
       if (badgeBelow) badge()
     }
