@@ -85,7 +85,7 @@ class HistoryCardMetaAlignmentTest {
   private fun labels(): Triple<String, String, String> {
     val context = ApplicationProvider.getApplicationContext<Context>()
     return Triple(
-      context.getString(R.string.history_place_default),
+      context.getString(CoreR.string.place_default_name),
       "7 " + context.getString(CoreR.string.dose_unit_minutes),
       context.getString(R.string.history_effort_label) + " 7",
     )

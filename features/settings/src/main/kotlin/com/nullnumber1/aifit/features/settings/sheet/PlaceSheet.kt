@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
-import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -45,6 +44,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.label.displayText
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
+import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -133,10 +133,8 @@ internal fun PlaceSheetContent(
     )
   }
   if (confirmDelete) {
-    // The default gym is shown under a localized name in the places list; use it here too.
-    val displayName =
-      if (draft.name == DefaultInventory.GYM_NAME) stringResource(R.string.settings_gym)
-      else draft.name
+    // The places list and this confirmation show the same name for the same place.
+    val displayName = placeDisplayName(draft.id, draft.name)
     PlaceDeleteDialog(
       placeName = displayName,
       onConfirm = { onEvent(SettingsEvent.DeletePlaceConfirm) },

@@ -177,6 +177,41 @@ class HistoryListSemanticsTest {
   }
 
   @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `the default gym reads Зал while a renamed place is shown as typed`() {
+    val rows =
+      listOf(
+        HistoryRowUi(
+          id = "gym-session",
+          date = LocalDate.of(2026, 12, 28),
+          title = "Morning strength",
+          durationMinutes = 58,
+          blockKinds = listOf(BlockKind.Strength),
+          effort = null,
+          status = WorkoutStatus.Completed,
+          place = PlaceLabel.DefaultPlace,
+        ),
+        HistoryRowUi(
+          id = "home-session",
+          date = LocalDate.of(2026, 12, 22),
+          title = "Easy strength",
+          durationMinutes = 44,
+          blockKinds = listOf(BlockKind.Strength),
+          effort = null,
+          status = WorkoutStatus.Completed,
+          place = PlaceLabel.Named("Домашний зал"),
+        ),
+      )
+    compose.setContent {
+      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+    }
+
+    compose.onNodeWithText("Зал", useUnmergedTree = true).assertExists()
+    compose.onNodeWithText("Домашний зал", useUnmergedTree = true).assertExists()
+    compose.onNodeWithText("Gym", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
   fun `a row without a place shows no place label`() {
     val row =
       HistoryRowUi(
