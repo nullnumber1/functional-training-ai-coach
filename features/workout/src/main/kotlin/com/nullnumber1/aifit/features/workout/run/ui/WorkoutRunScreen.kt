@@ -102,6 +102,11 @@ internal const val RUN_TIMER_RING_TAG = "run_timer_ring"
 
 internal const val RUN_BLOCK_SEGMENTS_TAG = "run_block_segments"
 
+/** Test hooks: locate a segment's track and fill so a test can measure the filled fraction. */
+internal const val RUN_BLOCK_SEGMENT_TRACK_TAG = "run_block_segment_track_"
+
+internal const val RUN_BLOCK_SEGMENT_FILL_TAG = "run_block_segment_fill_"
+
 /** Test hook: locates the whole bottom controls column when measuring its height. */
 internal const val RUN_BOTTOM_CONTROLS_TAG = "run_bottom_controls"
 
@@ -245,6 +250,7 @@ internal fun WorkoutRunScreenContent(
         BlockProgress(
           state.blockIndex,
           state.blockCount,
+          state.block.format,
           state.timer?.progress,
           state.remainingMinutes,
         )
@@ -507,12 +513,28 @@ internal fun RunConfirmationDialogContent(
 }
 
 /**
+ * Fraction of the current block's segment. A block with a clock of its own fills by that clock's
+ * progress. A block without one (Sets, Flow) stays whole even while its rest timer runs, because
+ * that rest belongs to the block between sets and is reported separately by the rest bar, not by
+ * the block stepper.
+ */
+internal fun blockSegmentProgress(format: BlockFormat, timerProgress: Float?): Float =
+  if (blockHasOwnTimer(format)) (timerProgress ?: 1f).coerceIn(0f, 1f) else 1f
+
+/**
  * Segments sit on the phase background, so they follow [LocalContentColor]: done blocks are opaque,
- * upcoming ones are a [TRACK_ALPHA] track, and the current one fills its track by [progress] (a
- * block without a timer is filled whole). The captions share that on-color and wrap at large fonts.
+ * upcoming ones are a [TRACK_ALPHA] track, and the current one fills its track by
+ * [blockSegmentProgress]. The captions share that on-color and wrap at large fonts.
  */
 @Composable
-private fun BlockProgress(index: Int, count: Int, progress: Float?, remainingMinutes: Int?) {
+private fun BlockProgress(
+  index: Int,
+  count: Int,
+  format: BlockFormat,
+  timerProgress: Float?,
+  remainingMinutes: Int?,
+) {
+  val currentFraction = blockSegmentProgress(format, timerProgress)
   val filled = LocalContentColor.current
   val track = filled.copy(alpha = TRACK_ALPHA)
   val shape = MaterialTheme.shapes.small
@@ -546,12 +568,23 @@ private fun BlockProgress(index: Int, count: Int, progress: Float?, remainingMin
         val fraction =
           when {
             position < index -> 1f
-            position == index -> (progress ?: 1f).coerceIn(0f, 1f)
+            position == index -> currentFraction
             else -> 0f
           }
-        Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(track)) {
+        Box(
+          Modifier.weight(1f)
+            .fillMaxHeight()
+            .clip(shape)
+            .background(track)
+            .testTag("$RUN_BLOCK_SEGMENT_TRACK_TAG$position"),
+        ) {
           if (fraction > 0f) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(filled))
+            Box(
+              Modifier.fillMaxHeight()
+                .fillMaxWidth(fraction)
+                .background(filled)
+                .testTag("$RUN_BLOCK_SEGMENT_FILL_TAG$position"),
+            )
           }
         }
       }
