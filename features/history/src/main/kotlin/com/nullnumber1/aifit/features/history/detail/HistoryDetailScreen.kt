@@ -903,6 +903,13 @@ private fun ItemFactRow(item: DetailItemUi, hasBlockResult: Boolean) {
   ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
       Text(item.name, style = MaterialTheme.typography.titleMedium, color = textColor)
+      if (item.nameEnglish != null) {
+        Text(
+          item.nameEnglish.orEmpty(),
+          style = MaterialTheme.typography.bodySmall,
+          color = textColor,
+        )
+      }
       Text(
         stringResource(R.string.history_detail_plan),
         style = MaterialTheme.typography.labelMedium,

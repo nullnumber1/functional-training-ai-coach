@@ -1,14 +1,14 @@
-package com.nullnumber1.aifit.features.workout.run.vm
+package com.nullnumber1.aifit.core.data.catalog
 
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseText
 
 /**
- * Display names for plan rows: the localized catalog name first, the English name as a second line
- * only when the two differ. Kept out of the run ViewModel so both of its state flows use the same
- * rule without growing the class.
+ * Display names for plan and history rows: the localized catalog name first, the English name as a
+ * second line only when the two differ. An exercise without a translated name keeps its stored name
+ * in both maps, so callers show no caption for it.
  */
-internal fun localizedNames(
+fun localizedNames(
   exercises: List<Exercise>,
   texts: Map<String, ExerciseText>,
 ): Pair<Map<String, String>, Map<String, String>> {

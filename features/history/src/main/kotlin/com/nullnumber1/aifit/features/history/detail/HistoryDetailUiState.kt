@@ -27,7 +27,13 @@ data class SetFact(
 )
 
 /** One planned item with its completed set facts, in `setIndex` order (F8, F13). */
-data class DetailItemUi(val name: String, val item: Item, val sets: List<SetFact>)
+data class DetailItemUi(
+  val name: String,
+  val item: Item,
+  val sets: List<SetFact>,
+  /** English catalog name shown under [name] only when a localized name differs from it. */
+  val nameEnglish: String? = null,
+)
 
 /** One block of the stored plan together with its fact and outcome (F13). */
 data class DetailBlockUi(
