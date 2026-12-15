@@ -2,7 +2,9 @@ package com.nullnumber1.aifit.features.history.detail
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -10,9 +12,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import java.time.LocalDate
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,57 +24,91 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** The collapsed header must not pin a quarter of the screen at the largest accessibility font. */
+/** The pinned header of a long workout title stays compact and always fades what it cuts. */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+@Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class HistoryDetailCollapsedTitleTest {
 
   @get:Rule val compose = createComposeRule()
 
   @Test
-  fun `long title wraps when expanded but stops at two lines when collapsed`() {
-    setContent()
-    val expanded = layout(DETAIL_TITLE_EXPANDED)
-    assertTrue(!expanded.hasVisualOverflow, "expanded title is truncated")
-
-    collapse()
-    val collapsed = layout(DETAIL_TITLE_COLLAPSED)
-    assertTrue(collapsed.lineCount <= 2, "collapsed title has ${collapsed.lineCount} lines")
-    assertTrue(collapsed.lineCount < expanded.lineCount, "collapsed title did not shrink")
-    assertTrue(collapsed.hasVisualOverflow, "collapsed title is not truncated")
+  fun `clipped single line fades at its end`() {
+    assertEquals(FadeOverflowOrientation.End, collapsedFadeOrientation(true, 1))
   }
 
   @Test
-  fun `collapsed title keeps the full text for screen readers`() {
-    setContent()
-    collapse()
-
-    val node = compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).fetchSemanticsNode()
-    assertEquals(listOf(LONG_TITLE), node.config[SemanticsProperties.Text].map { it.text })
+  fun `dropped lines fade at the bottom`() {
+    assertEquals(FadeOverflowOrientation.Bottom, collapsedFadeOrientation(true, 2))
   }
 
   @Test
-  fun `pinned header fits two title lines and the date`() {
-    setContent()
-    collapse()
-
-    val titleHeight =
-      compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).fetchSemanticsNode().boundsInRoot.height
-    val dateHeight = compose.onNodeWithText(DATE).fetchSemanticsNode().boundsInRoot.height
-    val barHeight =
-      compose.onNodeWithTag(DETAIL_TOP_BAR_TAG).fetchSemanticsNode().boundsInRoot.height
-    val tolerance = with(compose.density) { 8.dp.toPx() }
-
-    assertTrue(
-      barHeight <= titleHeight + dateHeight + tolerance,
-      "pinned header ${barHeight}px exceeds two title lines (${titleHeight}px) " +
-        "plus the date (${dateHeight}px)",
-    )
+  fun `title that fits is not faded`() {
+    assertEquals(null, collapsedFadeOrientation(false, 1))
+    assertEquals(null, collapsedFadeOrientation(false, 2))
   }
 
-  private fun setContent() {
-    compose.setContent { AppTheme { Surface { HistoryDetailScreen(longTitleDetail(), {}) } } }
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1f)
+  fun `audit title at normal font on narrow screen`() = checkCollapsed(expectedLines = 1)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun `audit title at normal font on wide screen`() = checkCollapsed(expectedLines = 1)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1.4f)
+  fun `audit title below the large font threshold stays on one line`() = checkCollapsed(1)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1.5f)
+  fun `audit title at the large font threshold uses two lines without a fade when it fits`() =
+    checkCollapsed(2, expectedOverflow = false)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `audit title at double font on narrow screen`() = checkCollapsed(expectedLines = 2)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `audit title at double font on wide screen`() = checkCollapsed(expectedLines = 2)
+
+  private fun checkCollapsed(expectedLines: Int, expectedOverflow: Boolean = true) {
+    val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
+    val date = formatter.full(sampleDetailContent.date)
+    compose.setContent {
+      AppTheme {
+        Surface { HistoryDetailScreen(sampleDetailContent.copy(title = AUDIT_TITLE), {}) }
+      }
+    }
     compose.waitForIdle()
+    collapse()
+
+    val title = compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).fetchSemanticsNode()
+    val titleLayout = layout(title)
+    assertEquals(expectedLines, titleLayout.lineCount, "collapsed title line count")
+    assertEquals(expectedOverflow, titleLayout.hasVisualOverflow, "collapsed title overflow")
+    assertEquals(
+      if (expectedOverflow) true else null,
+      title.config.getOrNull(FadedOverflow),
+      "collapsed title fade",
+    )
+    assertEquals(listOf(AUDIT_TITLE), title.config[SemanticsProperties.Text].map { it.text })
+    val titleBounds = title.boundsInRoot
+    val tolerancePx = with(compose.density) { 1.dp.toPx() }
+
+    val dateNode = compose.onNodeWithText(date).fetchSemanticsNode()
+    assertEquals(1, layout(dateNode).lineCount, "date wrapped")
+    val dateBounds = dateNode.boundsInRoot
+    val bar = compose.onNodeWithTag(DETAIL_TOP_BAR_TAG).fetchSemanticsNode().boundsInRoot
+    val spacing = with(compose.density) { AppTheme.spacing.s.toPx() }
+    assertTrue(
+      dateBounds.top >= titleBounds.bottom - tolerancePx,
+      "date starts above the collapsed title",
+    )
+    assertTrue(
+      dateBounds.bottom <= bar.bottom - spacing + tolerancePx,
+      "date bottom ${dateBounds.bottom} is closer than spacing.s to bar bottom ${bar.bottom}",
+    )
   }
 
   private fun collapse() {
@@ -80,19 +117,14 @@ class HistoryDetailCollapsedTitleTest {
     compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).assertExists()
   }
 
-  private fun layout(tag: String): TextLayoutResult {
+  private fun layout(node: SemanticsNode): TextLayoutResult {
     val layouts = mutableListOf<TextLayoutResult>()
-    val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
     assertEquals(true, node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts))
     return layouts.single()
   }
 
   private companion object {
-    const val LONG_TITLE =
-      "Push, Row and Jump: Upper Horizontal Focus with a Long Mobility Finisher"
+    const val AUDIT_TITLE = "Приседания, жим стоя и кузнечные махи"
     const val FOOTER = "Heavy squats, finisher felt fast."
-    val DATE = AppDateFormatter(Locale.ENGLISH).full(LocalDate.of(2026, 12, 28))
-
-    fun longTitleDetail() = sampleDetailContent.copy(title = LONG_TITLE)
   }
 }
