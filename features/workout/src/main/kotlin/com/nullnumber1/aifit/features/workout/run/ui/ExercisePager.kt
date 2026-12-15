@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,9 @@ internal const val RUN_EXERCISE_PAGE_TAG = "run_exercise_page_"
 
 /** Test hook: locates the compact position label of the pager. */
 internal const val RUN_EXERCISE_POSITION_TAG = "run_exercise_position"
+
+/** Test hook: the page the pager has actually settled on, independent of the owner's answer. */
+internal val SettledExercisePage = SemanticsPropertyKey<Int>("SettledExercisePage")
 
 private const val NUDGE_OUT_MS = 140
 private const val NUDGE_BACK_MS = 220
@@ -73,10 +77,10 @@ internal fun ExercisePager(
   val target = currentIndex.coerceIn(items.indices)
   val pagerState = rememberPagerState(initialPage = target, pageCount = { items.size })
   val scale = rememberAnimatorDurationScale()
-  val nudgeX = rememberNudgeOffset(blockKey, scale, items.size)
+  val nudgeX = rememberNudgeOffset(blockKey, scale, items.size, pagingEnabled)
 
   // External changes (automatic advance, EMOM interval, accessibility action, restored state) move
-  // the pager; a settled user swipe reports its page back to the owner.
+  // the pager; a settled user swipe reports its page back to the owner, which always accepts it.
   LaunchedEffect(target, items.size) {
     if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
       pagerState.animateScrollToPage(target)
@@ -106,6 +110,7 @@ internal fun ExercisePager(
           .testTag(RUN_EXERCISE_PAGER_TAG)
           .semantics {
             contentDescription = position
+            this[SettledExercisePage] = pagerState.currentPage
             customActions =
               pagerActions(
                 pagingEnabled,
@@ -134,12 +139,18 @@ internal fun ExercisePager(
 
 /** One short horizontal nudge on the first opening of a block; zero when animations are off. */
 @Composable
-private fun rememberNudgeOffset(blockKey: Int, scale: Float, itemCount: Int): Float {
+private fun rememberNudgeOffset(
+  blockKey: Int,
+  scale: Float,
+  itemCount: Int,
+  pagingEnabled: Boolean,
+): Float {
   val density = LocalDensity.current
   val offset = remember { Animatable(0f) }
   var nudged by rememberSaveable(blockKey) { mutableStateOf(false) }
-  LaunchedEffect(blockKey, itemCount, scale) {
-    if (nudged || scale == 0f || itemCount < 2) return@LaunchedEffect
+  LaunchedEffect(blockKey, itemCount, scale, pagingEnabled) {
+    if (nudged || !pagingEnabled) return@LaunchedEffect
+    if (scale == 0f || itemCount < 2) return@LaunchedEffect
     // Mark first: a rotation mid-nudge must not replay it for the same block.
     nudged = true
     val distance = with(density) { AppTheme.spacing.xl.toPx() }

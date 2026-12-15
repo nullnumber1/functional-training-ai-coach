@@ -150,7 +150,7 @@ class RunMappingTest {
   }
 
   @Test
-  fun `sets falls forward when the shown item has no sets left`() {
+  fun `sets advances without a manual page and keeps a swiped-back completed item`() {
     val first = Item("first", null, 2, 8, null, null, null, null, null, null)
     val second = Item("second", null, 2, 8, null, null, null, null, null, null)
     val block =
@@ -161,11 +161,13 @@ class RunMappingTest {
         listOf(first, second),
         null,
       )
+    val firstDone = setOf(0 to 0, 0 to 1)
 
-    assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, 0))
-    assertEquals(0, RunMapping.shownItemIndex(block, setOf(0 to 0), null, 0))
-    assertEquals(1, RunMapping.shownItemIndex(block, setOf(0 to 0, 0 to 1), null, 0))
-    assertEquals(1, RunMapping.shownItemIndex(block, setOf(0 to 0, 0 to 1), null, 1))
+    // Automatic position skips the finished item; an explicit page to it is still honoured.
+    assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, null))
+    assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, null))
+    assertEquals(0, RunMapping.shownItemIndex(block, firstDone, null, 0))
+    assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, 1))
   }
 
   @Test

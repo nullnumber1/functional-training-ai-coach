@@ -43,6 +43,7 @@ class RunExercisePagerTest {
     compose.waitForIdle()
 
     assertEquals(1, state.itemIndex)
+    assertEquals(1, settledPage())
     compose.onNodeWithText(position(2)).assertIsDisplayed()
     compose.onNodeWithTag("${RUN_EXERCISE_PAGE_TAG}1").assertIsDisplayed()
 
@@ -50,6 +51,7 @@ class RunExercisePagerTest {
     compose.waitForIdle()
 
     assertEquals(0, state.itemIndex)
+    assertEquals(0, settledPage())
     compose.onNodeWithText(position(1)).assertIsDisplayed()
   }
 
@@ -63,12 +65,37 @@ class RunExercisePagerTest {
     runAction(label(R.string.run_next_exercise))
     compose.waitForIdle()
     assertEquals(1, state.itemIndex)
+    assertEquals(1, settledPage())
     compose.onNodeWithText(position(2)).assertIsDisplayed()
 
     runAction(label(R.string.run_previous_exercise))
     compose.waitForIdle()
     assertEquals(0, state.itemIndex)
+    assertEquals(0, settledPage())
     compose.onNodeWithText(position(1)).assertIsDisplayed()
+  }
+
+  /** A completed Sets item stays reachable: pager, label and index must all move together. */
+  @Test
+  fun `paging back to a completed sets item keeps all three in agreement`() {
+    var state by mutableStateOf(sampleRunState().copy(itemIndex = 1))
+    render({ state }, onPageChanged = { state = state.copy(itemIndex = it) })
+    compose.waitForIdle()
+    assertEquals(1, settledPage())
+
+    compose.onNodeWithTag(RUN_EXERCISE_PAGER_TAG).performTouchInput { swipeRight() }
+    compose.waitForIdle()
+
+    assertEquals(0, state.itemIndex)
+    assertEquals(0, settledPage())
+    compose.onNodeWithText(position(1)).assertIsDisplayed()
+
+    runAction(label(R.string.run_next_exercise))
+    compose.waitForIdle()
+
+    assertEquals(1, state.itemIndex)
+    assertEquals(1, settledPage())
+    compose.onNodeWithText(position(2)).assertIsDisplayed()
   }
 
   @Test
@@ -120,6 +147,14 @@ class RunExercisePagerTest {
       }
     }
   }
+
+  private fun settledPage(): Int =
+    checkNotNull(
+      compose
+        .onNodeWithTag(RUN_EXERCISE_PAGER_TAG)
+        .fetchSemanticsNode()
+        .config[SettledExercisePage],
+    )
 
   private fun label(resId: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId)
