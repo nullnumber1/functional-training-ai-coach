@@ -241,6 +241,35 @@ class SettingsPlacesRussianScreenshotTest {
   }
 
   @Test
+  fun pickerShowsCrossFitMachineNamesRu() {
+    compose.setContent {
+      AppTheme(themeSettings.value) {
+        Surface(Modifier.fillMaxSize()) {
+          EquipmentPickerSheetContent(
+            target = PickerTarget.Place("ru-gym"),
+            query = "",
+            suggestions =
+              listOf(
+                EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.AirBike)),
+                EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.AirRunner)),
+                EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.SkiErg)),
+                EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.Rower)),
+              ),
+            results = emptyList(),
+            selected = emptySet(),
+            onEvent = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/equipment_picker_machines_ru.png")
+    compose.assertContrastGuardAcrossThemes(themeSettings)
+  }
+
+  @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
   fun placeSheetRussianFont1() = captureRussianPlace("places_sheet_ru_font_1")
 
