@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
@@ -19,6 +20,7 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_PLAN_SET_TAG
 import org.junit.Rule
@@ -39,6 +41,15 @@ class WorkoutRunRouteScreenshotTest {
   @Test fun routeLight() = capture(ThemeMode.Light, "workout_run_route_light")
 
   @Test fun routeDark() = capture(ThemeMode.Dark, "workout_run_route_dark")
+
+  @Test
+  fun `run screen keeps the current block badge`() {
+    render(ThemeMode.Light, listOf(SetLog(RunVmFixtures.STRENGTH, 0, 0, 60.0, 5, null, true)))
+
+    compose
+      .onNodeWithText(app.getString(R.string.run_current), useUnmergedTree = true)
+      .assertIsDisplayed()
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)

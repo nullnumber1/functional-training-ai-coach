@@ -103,10 +103,10 @@ fun BlockHeader(
   }
 }
 
-/** A current block inverts its kind anchor so the glyph stays visible on the primary fill. */
+/** A highlighted block inverts its kind anchor so the glyph stays visible on the primary fill. */
 @Composable
 private fun BlockHeaderAnchor(kind: BlockKind, state: BlockHeaderState) {
-  if (state == BlockHeaderState.Current) {
+  if (state.isHighlighted()) {
     val style = kind.style()
     ShapedIcon(
       icon = style.icon,

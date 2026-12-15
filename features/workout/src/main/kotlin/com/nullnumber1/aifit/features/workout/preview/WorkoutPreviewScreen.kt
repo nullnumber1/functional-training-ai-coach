@@ -234,7 +234,8 @@ private fun ContentBody(
       )
       CoachNote(state.rationale, Modifier.entrance(1))
       // Presentation-only highlight of the next editable block: a locked block has recorded
-      // facts (F6, D19) and is frozen, so it is never the one offered for editing here.
+      // facts (F6, D19) and is frozen, so it is never the one offered for editing here. The run has
+      // not started, so this block is "up next", not the current block of a live workout.
       val currentIndex = state.blocks.indexOfFirst { !it.completed && !it.locked }
       state.blocks.forEachIndexed { index, block ->
         BlockIsland(
@@ -366,7 +367,7 @@ private fun BlockIsland(
     when {
       block.completed -> BlockHeaderState.Completed
       block.locked -> BlockHeaderState.Locked
-      block.index == currentIndex -> BlockHeaderState.Current
+      block.index == currentIndex -> BlockHeaderState.UpNext
       else -> BlockHeaderState.Upcoming
     }
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
