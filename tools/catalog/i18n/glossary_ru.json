@@ -16,6 +16,43 @@
       ],
       "source": "kfu-k-2018",
       "note": "Общепринятое обозначение V-образной формы рукояти (в КФУ-К также V-складка)"
+    },
+    {
+      "term": "Concept2",
+      "forms": [
+        "Concept",
+        "Concept2"
+      ],
+      "source": "owner-2025-12-15",
+      "note": "Название гребного тренажёра остаётся латиницей"
+    },
+    {
+      "term": "SkiErg",
+      "forms": [
+        "SkiErg"
+      ],
+      "source": "owner-2025-12-15",
+      "note": "Название лыжного тренажёра остаётся латиницей"
+    },
+    {
+      "term": "Echo Bike",
+      "forms": [
+        "Echo",
+        "Bike",
+        "Echo Bike"
+      ],
+      "source": "owner-2025-12-15",
+      "note": "Название воздушного велотренажёра остаётся латиницей"
+    },
+    {
+      "term": "Air Runner",
+      "forms": [
+        "Air",
+        "Runner",
+        "Air Runner"
+      ],
+      "source": "owner-2025-12-15",
+      "note": "Название беговой дорожки остаётся латиницей"
     }
   ],
   "terms": [
@@ -266,6 +303,14 @@
       "source": "gto-2025",
       "forms": [
         "лыжном"
+      ]
+    },
+    {
+      "term": "SkiErg",
+      "category": "equipment",
+      "source": "owner-2025-12-15",
+      "forms": [
+        "skierg"
       ]
     },
     {
@@ -939,6 +984,14 @@
       "source": "wp-deadlift",
       "forms": [
         "сумо"
+      ]
+    },
+    {
+      "term": "гребля",
+      "category": "movement",
+      "source": "r4-section-8",
+      "forms": [
+        "гребля"
       ]
     },
     {
@@ -2159,6 +2212,14 @@
       "source": "fm-2019",
       "forms": [
         "дистанции"
+      ]
+    },
+    {
+      "term": "калории",
+      "category": "modifier",
+      "source": "r4-section-8",
+      "forms": [
+        "калории"
       ]
     },
     {

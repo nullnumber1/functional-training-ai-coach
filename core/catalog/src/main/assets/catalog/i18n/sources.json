@@ -144,6 +144,16 @@
     "url": "https://www.sportmaster.ru/media/",
     "license": "terms-only"
   },
+  "owner-2025-12-15": {
+    "title": "Названия станков CrossFit латиницей (решение 15.12.2025)",
+    "url": "https://github.com/nullnumber1/functional-training-ai-coach/blob/main/docs/research/R4-russian.md#8-draft-glossary-31-terms",
+    "license": "owner-decision"
+  },
+  "r4-section-8": {
+    "title": "Черновой глоссарий из R4-russian.md, раздел 8",
+    "url": "https://github.com/nullnumber1/functional-training-ai-coach/blob/main/docs/research/R4-russian.md",
+    "license": "terms-only"
+  },
   "composed": {
     "title": "Название собрано из терминов глоссария",
     "url": "",
