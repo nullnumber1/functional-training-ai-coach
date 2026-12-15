@@ -11,6 +11,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.data.catalog.localizedNames
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
+import com.nullnumber1.aifit.core.model.ExerciseText
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
@@ -24,6 +31,10 @@ import com.nullnumber1.aifit.features.history.LONG_RU_ERROR
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import com.nullnumber1.aifit.features.history.vm.completedWorkout
+import com.nullnumber1.aifit.features.history.vm.detailState
+import com.nullnumber1.aifit.features.history.vm.historyZone
+import com.nullnumber1.aifit.features.history.vm.toUiState
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -81,11 +92,41 @@ class HistoryDetailScreenScreenshotTest {
       "history_detail_pending_ru_double_font_light",
     )
 
+  /** A stored plan resolved through the shared text rule, including its proposed exercise. */
+  private fun localizedDetail(language: TextLanguage): HistoryDetailUiState {
+    val exercise =
+      Exercise(
+        ExerciseId("squat"),
+        "Back squat",
+        MovementPattern.Squat,
+        listOf(Equipment.Barbell),
+      )
+    val text =
+      if (language == TextLanguage.RU) {
+        ExerciseText("Приседание со штангой", "Back squat", emptyList(), TextLanguage.RU)
+      } else {
+        ExerciseText("", "Back squat", emptyList(), TextLanguage.EN)
+      }
+    val (names, englishNames) = localizedNames(listOf(exercise), mapOf("squat" to text))
+    return detailState(completedWorkout, names, historyZone, englishNames = englishNames)
+      .toUiState(errorText = "Synthetic error text")
+  }
+
   private fun pendingDetail(russian: Boolean = false) =
     sampleDetailContent.copy(
       debriefPending = true,
       howItWent = if (russian) "Тяжёлые приседания, финиш прошёл быстро" else DETAIL_FOOTER,
     )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun localizedNamesRussianLight() =
+    capture(localizedDetail(TextLanguage.RU), ThemeMode.Light, "history_detail_localized_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+  fun localizedNamesEnglishLight() =
+    capture(localizedDetail(TextLanguage.EN), ThemeMode.Light, "history_detail_localized_en_light")
 
   @Test fun runLight() = capture(runDetailContent(), ThemeMode.Light, "history_detail_run_light")
 

@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.vm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessor
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
@@ -56,21 +57,20 @@ class HistoryDetailViewModel(
   val state: StateFlow<HistoryDetailVmState> =
     combine(
         workouts.observe(workoutId),
-        catalog.observeAll(),
+        // One catalog snapshot resolves the localized title and the optional English caption with
+        // the same rule the run screen uses for its plan rows.
+        catalog.observeAll().combine(catalog.observeTexts()) { exercises, texts ->
+          localizedNames(exercises, texts)
+        },
         workouts.observePlaceNames(),
         workouts.observePlaceTypes(),
         actions,
-      ) { record, exercises, placeNames, placeTypes, action ->
+      ) { record, localized, placeNames, placeTypes, action ->
         if (record == null) {
           HistoryDetailVmState.NotFound
         } else {
-          detailState(
-              record,
-              exercises.associate { it.id.value to it.name },
-              zone,
-              placeNames,
-              placeTypes,
-            )
+          val (names, englishNames) = localized
+          detailState(record, names, zone, placeNames, placeTypes, englishNames)
             .copy(
               deleteConfirmation = action.confirming,
               deleteError = action.deleteFailed,

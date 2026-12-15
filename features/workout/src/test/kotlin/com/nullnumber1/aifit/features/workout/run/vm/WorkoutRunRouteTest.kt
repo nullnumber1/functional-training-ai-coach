@@ -181,6 +181,21 @@ class WorkoutRunRouteTest {
   }
 
   @Test
+  fun `skipping rest ends it through the controller and brings back the Rest action`() {
+    shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val timer = FakeTimer()
+    render(timer, RecordingRegistry(answer = true), completedBlocks = setOf(0))
+
+    compose.onNodeWithTag(RUN_REST_BUTTON_TAG).performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText(app.getString(R.string.run_skip_rest)).performClick()
+    compose.waitForIdle()
+
+    assertEquals(listOf("startRest 1 90", "skipPhase"), timer.calls)
+    compose.onNodeWithTag(RUN_REST_BUTTON_TAG).assertIsDisplayed()
+  }
+
+  @Test
   fun `a finished timer leaves the adjust sheet and its draft open`() {
     val timer = FakeTimer()
     render(timer, RecordingRegistry(answer = true))

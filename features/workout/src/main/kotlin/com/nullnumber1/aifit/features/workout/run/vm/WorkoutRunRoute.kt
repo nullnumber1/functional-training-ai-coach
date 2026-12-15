@@ -178,6 +178,7 @@ fun WorkoutRunRoute(
         askNotificationPermission()
         onAdjustEvent(RunAdjustEvent.Rest)
       },
+      onSkipRest = viewModel::skipRest,
       workoutId = workoutId,
       logContent = {
         val items = (state as? RunScreenState.Ready)?.run?.block?.items.orEmpty()

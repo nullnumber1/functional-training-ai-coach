@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
+import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Exercise

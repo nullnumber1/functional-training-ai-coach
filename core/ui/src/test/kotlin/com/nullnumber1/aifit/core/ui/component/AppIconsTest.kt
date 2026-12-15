@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,6 +68,22 @@ class AppIconsTest {
     assertEquals(22f, widths.max())
     assertEquals(3f, heights.min())
     assertEquals(21f, heights.max())
+  }
+
+  @Test
+  fun `export glyph follows the upstream logout path`() {
+    val icon = AppIcons.Logout
+    assertEquals("Logout", icon.name)
+    assertEquals(24.dp, icon.defaultWidth)
+    assertEquals(24.dp, icon.defaultHeight)
+    assertEquals(24f, icon.viewportWidth)
+    assertEquals(24f, icon.viewportHeight)
+    assertEquals(1, icon.root.size)
+    // Verbatim from google/material-design-icons, src/action/logout/materialicons/24px.svg.
+    val reference =
+      "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5z" +
+        "M4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"
+    assertEquals(addPathNodes(reference), (icon.root[0] as VectorPath).pathData)
   }
 
   private fun PathNode.points(): List<Pair<Float, Float>> =
