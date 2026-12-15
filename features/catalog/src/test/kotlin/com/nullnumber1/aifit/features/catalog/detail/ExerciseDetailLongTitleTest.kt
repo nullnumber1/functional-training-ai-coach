@@ -79,8 +79,8 @@ class ExerciseDetailLongTitleTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
   fun `90 90 hamstring fits in English at regular font`() =
     capture(
-      HAMSTRING,
       HAMSTRING_EN,
+      null,
       HAMSTRING_ID,
       "exercise_detail_90_90_hamstring_en_411_fs1_light",
     )
@@ -89,8 +89,8 @@ class ExerciseDetailLongTitleTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `90 90 hamstring fits in English at double font`() =
     capture(
-      HAMSTRING,
       HAMSTRING_EN,
+      null,
       HAMSTRING_ID,
       "exercise_detail_90_90_hamstring_en_411_fs2_light",
     )
@@ -99,8 +99,8 @@ class ExerciseDetailLongTitleTest {
   @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi")
   fun `90 90 hamstring fits in English on a narrow window`() =
     capture(
-      HAMSTRING,
       HAMSTRING_EN,
+      null,
       HAMSTRING_ID,
       "exercise_detail_90_90_hamstring_en_360_fs1_light",
     )
@@ -109,8 +109,8 @@ class ExerciseDetailLongTitleTest {
   @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 2f)
   fun `90 90 hamstring fits in English on a narrow window at double font`() =
     capture(
-      HAMSTRING,
       HAMSTRING_EN,
+      null,
       HAMSTRING_ID,
       "exercise_detail_90_90_hamstring_en_360_fs2_light",
     )
@@ -137,22 +137,22 @@ class ExerciseDetailLongTitleTest {
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
   fun `longest name fits in English at regular font`() =
-    capture(LONGEST, LONGEST_EN, LONGEST_ID, "exercise_detail_longest_en_411_fs1_light")
+    capture(LONGEST_EN, null, LONGEST_ID, "exercise_detail_longest_en_411_fs1_light")
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `longest name fits in English at double font`() =
-    capture(LONGEST, LONGEST_EN, LONGEST_ID, "exercise_detail_longest_en_411_fs2_light")
+    capture(LONGEST_EN, null, LONGEST_ID, "exercise_detail_longest_en_411_fs2_light")
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi")
   fun `longest name fits in English on a narrow window`() =
-    capture(LONGEST, LONGEST_EN, LONGEST_ID, "exercise_detail_longest_en_360_fs1_light")
+    capture(LONGEST_EN, null, LONGEST_ID, "exercise_detail_longest_en_360_fs1_light")
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 2f)
   fun `longest name fits in English on a narrow window at double font`() =
-    capture(LONGEST, LONGEST_EN, LONGEST_ID, "exercise_detail_longest_en_360_fs2_light")
+    capture(LONGEST_EN, null, LONGEST_ID, "exercise_detail_longest_en_360_fs2_light")
 
   @Test
   fun `90 90 hamstring title has no visual overflow at regular font`() {
@@ -173,6 +173,18 @@ class ExerciseDetailLongTitleTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
   fun `longest title has no visual overflow at double font`() {
+    assertFullyVisible(LONGEST, LONGEST_EN, LONGEST_ID)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.5f)
+  fun `longest title has no visual overflow at medium accessibility font`() {
+    assertFullyVisible(LONGEST, LONGEST_EN, LONGEST_ID)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 1.8f)
+  fun `longest title has no visual overflow at large accessibility font`() {
     assertFullyVisible(LONGEST, LONGEST_EN, LONGEST_ID)
   }
 
@@ -200,7 +212,7 @@ class ExerciseDetailLongTitleTest {
 
   private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
-  private fun capture(name: String, nameEnglish: String, id: String, golden: String) {
+  private fun capture(name: String, nameEnglish: String?, id: String, golden: String) {
     val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     setContent(name, nameEnglish, id, settings)
     compose.assertScreenLayout()
@@ -209,7 +221,7 @@ class ExerciseDetailLongTitleTest {
     compose.assertContrastGuardAcrossThemes(settings)
   }
 
-  private fun assertFullyVisible(name: String, nameEnglish: String, id: String) {
+  private fun assertFullyVisible(name: String, nameEnglish: String?, id: String) {
     setContent(name, nameEnglish, id, mutableStateOf(ThemeSettings(mode = ThemeMode.Light)))
     val layouts = mutableListOf<TextLayoutResult>()
     val node = compose.onNodeWithTag(DETAIL_TITLE_EXPANDED_TAG).fetchSemanticsNode()
@@ -222,7 +234,7 @@ class ExerciseDetailLongTitleTest {
 
   private fun setContent(
     name: String,
-    nameEnglish: String,
+    nameEnglish: String?,
     id: String,
     settings: MutableState<ThemeSettings>,
   ) {
