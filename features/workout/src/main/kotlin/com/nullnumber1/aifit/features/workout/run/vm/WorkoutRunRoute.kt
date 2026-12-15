@@ -139,6 +139,13 @@ fun WorkoutRunRoute(
       onOpenSettings = context::openAppSettings,
     )
   }
+  // Plan-list headings open the technique of the tapped position in the current block, the same
+  // hint the hero's info button gives for the current one.
+  val onPositionClick: (Int) -> Unit = { item ->
+    (state as? RunScreenState.Ready)?.run?.blockIndex?.let { block ->
+      onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(block, item))
+    }
+  }
   // No Scaffold: the run screen is full-bleed and applies its own navigationBarsPadding, so
   // Scaffold's default systemBars insets would pad it twice and clip the phase background.
   // The host is a sibling below the screen: a snackbar takes its own height and lifts the
@@ -164,11 +171,7 @@ fun WorkoutRunRoute(
       },
       // Both the header control and a position tap open the in-run Adjust sheet.
       onItemClick = { onAdjustEvent(RunAdjustEvent.Open) },
-      onPositionClick = { item ->
-        (state as? RunScreenState.Ready)?.run?.blockIndex?.let { block ->
-          onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(block, item))
-        }
-      },
+      onPositionClick = onPositionClick,
       onAdjust = { onAdjustEvent(RunAdjustEvent.Open) },
       onBack = onBack,
       onRestart = { viewModel.onAdjustEvent(RunAdjustEvent.Restart) },
@@ -182,7 +185,7 @@ fun WorkoutRunRoute(
       workoutId = workoutId,
       logContent = {
         val items = (state as? RunScreenState.Ready)?.run?.block?.items.orEmpty()
-        if (items.isNotEmpty()) RunPlanList(items)
+        if (items.isNotEmpty()) RunPlanList(items, onPositionClick = onPositionClick)
       },
       modifier =
         Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState, routeHost),

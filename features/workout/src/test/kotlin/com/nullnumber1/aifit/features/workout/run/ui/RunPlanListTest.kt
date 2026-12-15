@@ -3,16 +3,22 @@ package com.nullnumber1.aifit.features.workout.run.ui
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.TextUnit
 import androidx.test.core.app.ApplicationProvider
@@ -25,6 +31,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,6 +107,74 @@ class RunPlanListTest {
     assertFalse(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick).matches(node))
   }
 
+  /** Every heading is one target: the name and its English caption both open that position. */
+  @Test
+  fun `tapping the second and last headings opens their positions`() {
+    val positions = mutableListOf<Int>()
+    compose.setContent {
+      AppTheme { Surface { RunPlanList(fourItems(), onPositionClick = { positions += it }) } }
+    }
+    compose.waitForIdle()
+
+    compose.onNodeWithText("Second exercise").performClick()
+    compose.onNodeWithText("Last exercise EN").performClick()
+
+    assertEquals(listOf(1, 3), positions)
+  }
+
+  /** A planned set is not a button: a tap there reports no position (no log during a workout). */
+  @Test
+  fun `tapping a planned set reports no position`() {
+    val positions = mutableListOf<Int>()
+    compose.setContent {
+      AppTheme { Surface { RunPlanList(fourItems(), onPositionClick = { positions += it }) } }
+    }
+    compose.waitForIdle()
+
+    compose
+      .onAllNodesWithTag("$RUN_PLAN_SET_TAG:1:0", useUnmergedTree = true)[0]
+      .performTouchInput { click() }
+
+    assertEquals(emptyList(), positions)
+  }
+
+  /** The heading is a labelled button of at least the documented touch target. */
+  @Test
+  fun `a heading is a labelled button of full touch target height`() {
+    render()
+    val heading =
+      compose
+        .onNode(
+          hasText("Back squat") and
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+        )
+        .fetchSemanticsNode()
+    assertEquals("Technique for Back squat", heading.config[SemanticsActions.OnClick].label)
+    assertTrue(
+      heading.size.height >= with(compose.density) { AppTheme.sizes.touchTarget.toPx() } - 1f,
+      "heading is only ${heading.size.height}px tall",
+    )
+  }
+
+  /** The English caption sits inside the same button as the exercise name. */
+  @Test
+  fun `a caption belongs to the same button as the name`() {
+    compose.setContent { AppTheme { Surface { RunPlanList(fourItems()) } } }
+    compose.waitForIdle()
+
+    val caption =
+      compose
+        .onNode(
+          hasText("Last exercise EN") and
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button),
+        )
+        .fetchSemanticsNode()
+    assertEquals(
+      compose.onNodeWithText("Last exercise").fetchSemanticsNode().id,
+      caption.id,
+    )
+  }
+
   @Test fun lightGolden() = golden(ThemeMode.Light, "run_plan_list_light")
 
   @Test fun darkGolden() = golden(ThemeMode.Dark, "run_plan_list_dark")
@@ -120,6 +195,19 @@ class RunPlanListTest {
   }
 
   private fun items() = sampleBlock().items.map { it.copy(item = it.item.copy(restSec = 90)) }
+
+  private fun fourItems() =
+    listOf("First exercise", "Second exercise", "Third exercise", "Last exercise").mapIndexed {
+      index,
+      name ->
+      sampleBlock()
+        .items[0]
+        .copy(
+          index = index,
+          name = name,
+          nameEnglish = if (index == 3) "Last exercise EN" else null,
+        )
+    }
 
   private fun label(resId: Int): String = context.getString(resId)
 }

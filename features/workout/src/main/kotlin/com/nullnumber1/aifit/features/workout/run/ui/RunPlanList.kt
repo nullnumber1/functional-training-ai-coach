@@ -1,9 +1,11 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,17 +33,26 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 
+/** Test hook: locates one exercise heading in the run plan list. */
+internal const val RUN_PLAN_HEADING_TAG = "run_plan_heading"
+
 /** Test hook: locates one planned set of one exercise in the run plan list. */
 internal const val RUN_PLAN_SET_TAG = "run_plan_set"
 
 /**
  * Plan-only list of the current block (F8, DESIGN.md "run-screen plan list"). Every exercise is a
  * heading over a segmented group of its planned sets; each segment repeats the prescribed dose as
- * chips. Nothing here is clickable: sets are not logged during the workout and the actual results
- * are collected in the debrief. A dose-free item gets one segment and no "No data" cell.
+ * chips. Tapping a heading opens that position's technique through [onPositionClick], exactly as
+ * the preview list does; the planned sets stay non-interactive because results are not logged
+ * during the workout and are collected in the debrief. A dose-free item gets one segment and no "No
+ * data" cell.
  */
 @Composable
-internal fun RunPlanList(items: List<ItemUi>, modifier: Modifier = Modifier) {
+internal fun RunPlanList(
+  items: List<ItemUi>,
+  modifier: Modifier = Modifier,
+  onPositionClick: (Int) -> Unit = {},
+) {
   Column(modifier.semantics { collectionInfo = CollectionInfo(items.size, 1) }) {
     items.forEach { item ->
       val parts = doseParts(item.item)
@@ -48,15 +60,37 @@ internal fun RunPlanList(items: List<ItemUi>, modifier: Modifier = Modifier) {
       // The set count is already the group's shape, so it is not repeated inside every segment.
       val dose = parts.filter { setsUnit == null || it.unit != setsUnit }
       val count = item.item.sets?.coerceAtLeast(1) ?: 1
-      Text(
-        item.name,
-        style = MaterialTheme.typography.titleMedium,
-        // The heading sits straight on the phase-tinted run screen, so it follows the phase colour.
-        color = LocalContentColor.current,
-        modifier =
-          Modifier.padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs)
-            .semantics { heading() },
-      )
+      // The name and its English caption form one button-sized target. The ripple follows the row
+      // shape; the sets below stay untouched so a tap can never log a result during the workout.
+      Column(
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.touchTarget)
+          .clip(MaterialTheme.shapes.small)
+          .clickable(
+            onClick = { onPositionClick(item.index) },
+            onClickLabel = stringResource(R.string.run_technique_open, item.name),
+            role = Role.Button,
+          )
+          .testTag("$RUN_PLAN_HEADING_TAG:${item.index}")
+          .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs)
+          .semantics { heading() },
+        verticalArrangement = Arrangement.Center,
+      ) {
+        Text(
+          item.name,
+          style = MaterialTheme.typography.titleMedium,
+          // The heading sits straight on the phase-tinted run screen, so it follows the phase
+          // colour.
+          color = LocalContentColor.current,
+        )
+        if (item.nameEnglish != null) {
+          Text(
+            item.nameEnglish.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalContentColor.current,
+          )
+        }
+      }
       // Full-width segments give every chip room to show its number and unit at fontScale 2. Equal
       // narrow columns would clip a long dose such as "1 min 30 s rest" down to its number.
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {

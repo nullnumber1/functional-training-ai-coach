@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.features.workout.preview.vm.FakeDictation
 import com.nullnumber1.aifit.features.workout.preview.vm.FakeSpeechModels
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.ui.BLOCK_CHANGE_TAP_DELAY_MS
+import com.nullnumber1.aifit.features.workout.run.ui.RUN_PLAN_HEADING_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_REST_BUTTON_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_START_PAUSE_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_TOOLBAR_OVERFLOW_TAG
@@ -97,6 +98,20 @@ class WorkoutRunRouteTest {
     assertEquals(listOf("finish"), timer.calls)
     compose.onAllNodesWithText(app.getString(R.string.log_metcon_result)).assertCountEquals(0)
     assertEquals(emptyList<String>(), summaries)
+  }
+
+  /** The route forwards a plan-list heading tap to the technique of that position. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `tapping a plan heading opens the technique of that item`() {
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), completedBlocks = setOf(0, 1))
+
+    compose.onNodeWithTag("$RUN_PLAN_HEADING_TAG:0").performClick()
+    compose.waitForIdle()
+
+    val sheet = checkNotNull(vm.sheet.value as? RunSheet.Technique)
+    assertEquals(RunVmFixtures.AMRAP, sheet.block)
+    assertEquals(0, sheet.item)
   }
 
   @Test
