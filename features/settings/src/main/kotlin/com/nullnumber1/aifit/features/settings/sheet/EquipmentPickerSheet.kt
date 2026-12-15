@@ -1,6 +1,5 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
@@ -9,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -27,7 +27,7 @@ fun EquipmentPickerSheet(
   onEvent: (SettingsEvent) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  ModalBottomSheet(
+  AppModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberEquipmentPickerSheetState(),
   ) {
