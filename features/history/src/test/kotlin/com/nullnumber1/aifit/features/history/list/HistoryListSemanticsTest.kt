@@ -17,10 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.vm.placeLabelOf
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -208,6 +210,33 @@ class HistoryListSemanticsTest {
 
     compose.onNodeWithText("Зал", useUnmergedTree = true).assertExists()
     compose.onNodeWithText("Домашний зал", useUnmergedTree = true).assertExists()
+    compose.onNodeWithText("Gym", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `a generated-id place stored as Gym shows the Russian gym label`() {
+    val placeId = "5584fbdc-1c2d-4e3f-9a1b-7d8e9f0a1b2c"
+    val label = placeLabelOf(placeId, mapOf(placeId to "Gym"), mapOf(placeId to PlaceType.Gym))
+    assertEquals(PlaceLabel.Named("Gym", PlaceType.Gym), label)
+    val rows =
+      listOf(
+        HistoryRowUi(
+          id = "gym-session",
+          date = LocalDate.of(2026, 12, 28),
+          title = "Morning strength",
+          durationMinutes = 58,
+          blockKinds = listOf(BlockKind.Strength),
+          effort = null,
+          status = WorkoutStatus.Completed,
+          place = label,
+        ),
+      )
+    compose.setContent {
+      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+    }
+
+    compose.onNodeWithText("Зал", useUnmergedTree = true).assertExists()
     compose.onNodeWithText("Gym", useUnmergedTree = true).assertDoesNotExist()
   }
 

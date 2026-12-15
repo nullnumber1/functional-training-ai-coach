@@ -93,8 +93,8 @@ fun ColumnScope.PlaceEditorBody(
   ChoiceButtonGroup(
     options = PlaceType.entries,
     selected = draft.type,
-    optionLabel = { stringResource(it.placeLabelRes()) },
-    optionDescription = { stringResource(it.placeLabelRes()) },
+    optionLabel = { stringResource(it.labelRes()) },
+    optionDescription = { stringResource(it.labelRes()) },
     onSelect = onType,
   )
   // Shared with Settings: the switch is a plain row, not an island row.
@@ -293,7 +293,7 @@ fun placeSuggestions(type: PlaceType): List<EquipmentItemUi> =
   suggestionsFor(type).map { EquipmentItemUi(it) }
 
 @StringRes
-private fun PlaceType.placeLabelRes(): Int =
+internal fun PlaceType.labelRes(): Int =
   when (this) {
     PlaceType.Gym -> R.string.place_editor_type_gym
     PlaceType.Home -> R.string.place_editor_type_home

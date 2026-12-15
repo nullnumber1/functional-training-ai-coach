@@ -691,7 +691,7 @@ private fun PlacesSection(
     state.places.forEach { place ->
       row("place-${place.id}") {
         val available = place.inventory.values.count { it == EquipmentStatus.Available }
-        val name = placeDisplayName(place.id, place.name)
+        val name = placeDisplayName(place.name, place.type)
         val typeLabel = stringResource(place.type.labelRes())
         val locale = LocalConfiguration.current.locales[0]
         // A name equal to the type label would print the same text twice.

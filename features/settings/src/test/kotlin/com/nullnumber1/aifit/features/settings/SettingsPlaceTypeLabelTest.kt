@@ -47,6 +47,18 @@ class SettingsPlaceTypeLabelTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun `a generated-id place stored as Gym shows the Russian gym label`() {
+    render(
+      previewSettingsUiState.copy(
+        places = listOf(Place("5584fbdc-1c2d-4e3f-9a1b-7d8e9f0a1b2c", "Gym", PlaceType.Gym)),
+      ),
+    )
+    compose.onAllNodesWithText("Зал", useUnmergedTree = true).assertCountEquals(1)
+    compose.onAllNodesWithText("Gym", useUnmergedTree = true).assertCountEquals(0)
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h1800dp-xxhdpi")
   fun `case and whitespace differences do not bring the type line back`() {
     render(
       previewSettingsUiState.copy(places = listOf(Place("gym", "  зал  ", PlaceType.Gym))),
