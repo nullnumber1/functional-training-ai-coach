@@ -43,11 +43,11 @@ class WorkoutRunRouteScreenshotTest {
   @Test fun routeDark() = capture(ThemeMode.Dark, "workout_run_route_dark")
 
   @Test
-  fun `run screen keeps the current block badge`() {
+  fun `run screen keeps the in-progress badge`() {
     render(ThemeMode.Light, listOf(SetLog(RunVmFixtures.STRENGTH, 0, 0, 60.0, 5, null, true)))
 
     compose
-      .onNodeWithText(app.getString(R.string.run_current), useUnmergedTree = true)
+      .onNodeWithText(app.getString(R.string.run_in_progress), useUnmergedTree = true)
       .assertIsDisplayed()
   }
 
