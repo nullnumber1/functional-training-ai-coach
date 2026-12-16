@@ -27,9 +27,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,7 +60,10 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import kotlin.math.roundToInt
@@ -104,7 +115,16 @@ fun SummaryScreen(
   /** Catalog text of both languages, used to resolve review titles in the current locale. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
-  TonalBackground(modifier = modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  val scrollState = rememberScrollState()
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
+  TonalBackground(
+    modifier = modifier.fillMaxSize(),
+    onGeometry = { backgroundGeometry = it },
+  ) {
     Column(
       modifier =
         Modifier.fillMaxSize()
@@ -113,7 +133,20 @@ fun SummaryScreen(
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
       Column(
-        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        modifier =
+          // The fade wraps the scroll, not its content: its bounds must be the viewport,
+          // otherwise the gradient lands below the visible edge.
+          Modifier.weight(1f)
+            .fillMaxWidth()
+            .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+            .fadeOverflowToBackground(
+              scrollState.canScrollForward,
+              backgroundPainter,
+              backgroundGeometry.size,
+              viewportOrigin - backgroundGeometry.origin,
+            )
+            .verticalScroll(scrollState)
+            .testTag(SummaryTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
         Text(
@@ -159,7 +192,10 @@ fun SummaryScreen(
           onClick = bottomAction,
           enabled = state.canSave,
           shape = MaterialTheme.shapes.extraLarge,
-          modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
+          modifier =
+            Modifier.fillMaxWidth()
+              .heightIn(min = AppTheme.sizes.primaryAction)
+              .testTag(SummaryTags.PINNED),
         ) {
           Icon(imageVector = Icons.Default.Check, contentDescription = null)
           Spacer(Modifier.width(AppTheme.spacing.s))
