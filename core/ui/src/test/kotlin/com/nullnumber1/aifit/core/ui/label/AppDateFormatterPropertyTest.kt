@@ -62,7 +62,8 @@ class AppDateFormatterPropertyTest {
   fun `standalone month matches the literal table for all twelve months`() {
     cases.forEach { case ->
       dates.forEach { date ->
-        val expected = (if (case.russian) RU_SHORT_MONTHS else EN_SHORT_MONTHS)[date.monthValue - 1]
+        val expected =
+          (if (case.russian) RU_STANDALONE_MONTHS else EN_SHORT_MONTHS)[date.monthValue - 1]
         val actual = case.formatter.month(date)
         assertEquals(expected, actual, "${case.locale} $date")
       }
@@ -70,16 +71,19 @@ class AppDateFormatterPropertyTest {
   }
 
   @Test
-  fun `short caption carries the day and the month stem`() {
+  fun `short caption carries the day and the format month`() {
     cases.forEach { case ->
       dates.forEach { date ->
         val short = case.formatter.short(date)
-        val month = case.formatter.month(date)
         val where = "${case.locale} $date"
-        assertTrue(short.contains(date.dayOfMonth.toString()), "$where short '$short' has no day")
-        val shortStem = short.filter { it.isLetter() }.take(3).lowercase(Locale.ROOT)
-        val monthStem = month.filter { it.isLetter() }.take(3).lowercase(Locale.ROOT)
-        assertEquals(monthStem, shortStem, "$where month '$month' vs short '$short'")
+        val tokens = short.split(' ')
+        assertEquals(2, tokens.size, "$where short '$short' is not a day and a month")
+        val dayToken = if (case.russian) tokens.first() else tokens.last()
+        val monthToken = if (case.russian) tokens.last() else tokens.first()
+        assertEquals(date.dayOfMonth.toString(), dayToken, "$where short '$short' has wrong day")
+        val expected =
+          (if (case.russian) RU_SHORT_FORMAT_MONTHS else EN_SHORT_MONTHS)[date.monthValue - 1]
+        assertEquals(expected, monthToken, "$where short '$short' has wrong month")
       }
     }
   }
@@ -132,13 +136,30 @@ class AppDateFormatterPropertyTest {
     val ASCII_LETTERS: Set<Char> = (('A'..'Z') + ('a'..'z')).toSet()
     val UPPERCASE_LETTERS: Set<Char> = (('A'..'Z') + ('А'..'Я')).toSet()
 
-    val RU_SHORT_MONTHS =
+    // Stand-alone (LLL) forms: March, May, June and July are full words in CLDR.
+    val RU_STANDALONE_MONTHS =
+      listOf(
+        "янв.",
+        "февр.",
+        "март",
+        "апр.",
+        "май",
+        "июнь",
+        "июль",
+        "авг.",
+        "сент.",
+        "окт.",
+        "нояб.",
+        "дек.",
+      )
+    // Format (MMM) forms: the genitive is correct after a day number.
+    val RU_SHORT_FORMAT_MONTHS =
       listOf(
         "янв.",
         "февр.",
         "мар.",
         "апр.",
-        "май",
+        "мая",
         "июн.",
         "июл.",
         "авг.",
