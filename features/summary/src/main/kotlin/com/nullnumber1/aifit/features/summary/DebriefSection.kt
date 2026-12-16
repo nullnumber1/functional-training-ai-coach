@@ -53,6 +53,8 @@ import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** Test hook: locates the exercise title of one review group. */
 internal const val SUMMARY_REVIEW_TITLE_TAG = "summary_review_title"
@@ -235,10 +237,14 @@ private fun EqualOrStackedActions(
     val share = available / measurables.size.coerceAtLeast(1)
     val sideBySide = measurables.all { it.maxIntrinsicWidth(Constraints.Infinity) <= share }
     if (sideBySide) {
-      // The first actions take the leftover pixels, as a weighted row distributes them.
-      val extra = available - share * measurables.size
-      val placeables = measurables.mapIndexed { index, measurable ->
-        measurable.measure(Constraints.fixedWidth(share + if (index < extra) 1 else 0))
+      // Widths are split as a weighted row splits them: each action gets the rounded share and the
+      // rounding error is paid back one pixel at a time from the first action on.
+      val rounded = (available.toFloat() / measurables.size).roundToInt()
+      var remainder = available - rounded * measurables.size
+      val placeables = measurables.map { measurable ->
+        val correction = remainder.sign
+        remainder -= correction
+        measurable.measure(Constraints.fixedWidth((rounded + correction).coerceAtLeast(0)))
       }
       layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
         var x = 0
