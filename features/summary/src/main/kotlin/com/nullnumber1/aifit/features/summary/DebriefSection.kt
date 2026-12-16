@@ -237,10 +237,9 @@ private fun EqualOrStackedActions(
     if (sideBySide) {
       // The first actions take the leftover pixels, as a weighted row distributes them.
       val extra = available - share * measurables.size
-      val placeables =
-        measurables.mapIndexed { index, measurable ->
-          measurable.measure(Constraints.fixedWidth(share + if (index < extra) 1 else 0))
-        }
+      val placeables = measurables.mapIndexed { index, measurable ->
+        measurable.measure(Constraints.fixedWidth(share + if (index < extra) 1 else 0))
+      }
       layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
         var x = 0
         placeables.forEach {
