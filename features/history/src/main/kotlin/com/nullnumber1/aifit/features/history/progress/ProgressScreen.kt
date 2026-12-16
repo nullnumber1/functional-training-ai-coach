@@ -55,6 +55,7 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.WordBreakAwareLayout
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
@@ -371,21 +372,41 @@ private fun AttendanceIsland(
           verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
         ) {
           stacks.places.forEach { place ->
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-            ) {
+            val placeName = place.text()
+            val swatch: @Composable () -> Unit = {
               Box(
                 Modifier.size(AppTheme.sizes.legendSwatch)
                   .clip(MaterialTheme.shapes.extraSmall)
                   .background(stacks.colorByPlace.getValue(place)),
               )
-              Text(
-                text = place.text(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
             }
+            WordBreakAwareLayout(
+              inline = { onTextLayout ->
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                ) {
+                  swatch()
+                  Text(
+                    text = placeName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    onTextLayout = onTextLayout,
+                  )
+                }
+              },
+              stacked = {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                  swatch()
+                  Text(
+                    text = placeName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              },
+              inputs = arrayOf(placeName),
+            )
           }
         }
       }

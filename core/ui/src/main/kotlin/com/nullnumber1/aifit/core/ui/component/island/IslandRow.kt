@@ -57,6 +57,8 @@ fun IslandRow(
   /** Structured content under [supporting], e.g. a row of `DoseChip`s. */
   supportingContent: (@Composable () -> Unit)? = null,
   avoidCrowdedTrailing: Boolean = false,
+  /** Observes the supporting text layout, e.g. to move a leading anchor below a broken word. */
+  onSupportingTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
   var supportingOverflowing by remember { mutableStateOf(false) }
   val supportingText: (@Composable (((TextLayoutResult) -> Unit)?) -> Unit)? =
@@ -114,7 +116,15 @@ fun IslandRow(
             onTextLayout = onHeadlineLayout,
           )
         },
-        supportingText = supportingText?.let { content -> { content(onSupportingLayout) } },
+        supportingText =
+          supportingText?.let { content ->
+            {
+              content { layout ->
+                onSupportingLayout?.invoke(layout)
+                onSupportingTextLayout?.invoke(layout)
+              }
+            }
+          },
         supportingContent = supportingContent,
         leading = leading,
         leadingContent = leadingContent,
@@ -133,7 +143,7 @@ fun IslandRow(
           modifier = headlineModifier.islandRowHeadline(),
         )
       },
-      supportingText = supportingText?.let { content -> { content(null) } },
+      supportingText = supportingText?.let { content -> { content(onSupportingTextLayout) } },
       supportingContent = supportingContent,
       leading = leading,
       leadingContent = leadingContent,
