@@ -113,7 +113,15 @@ val testGoldenLocales =
     workingDir(layout.projectDirectory)
   }
 
-// CI and the pre-merge gate both run `detekt`, not `check`.
-tasks.named("detekt") { dependsOn(checkGoldenLocales, testGoldenLocales) }
+val testPlurals =
+  tasks.register<Exec>("testPlurals") {
+    group = "verification"
+    description = "Runs the Python unit tests for the plurals checker."
+    commandLine("python3", "-m", "unittest", "tools.test_check_plurals")
+    workingDir(layout.projectDirectory)
+  }
 
-tasks.named("check") { dependsOn(checkGoldenLocales, testGoldenLocales) }
+// CI and the pre-merge gate both run `detekt`, not `check`.
+tasks.named("detekt") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }
+
+tasks.named("check") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }
