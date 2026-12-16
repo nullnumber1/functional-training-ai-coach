@@ -143,4 +143,31 @@ class LayoutInvariantsTest {
     assertNotNull("content below the sheet bottom was accepted", failure)
     assertTrue(failure!!.message!!.contains("below the sheet bottom"))
   }
+
+  @Test
+  fun `an element fully below the sheet bottom is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.testTag("sheet").height(300.dp)) {
+          Box(Modifier.fillMaxSize()) {
+            Text("Visible", Modifier.align(Alignment.TopStart))
+            Text("Fully hidden", Modifier.offset(y = 220.dp))
+          }
+        }
+      }
+    }
+    val sheet = compose.onNodeWithTag("sheet")
+    val bottom =
+      sheet.fetchSemanticsNode().boundsInRoot.bottom - with(compose.density) { 100.dp.toPx() }
+    val hidden = compose.onNodeWithText("Fully hidden").fetchSemanticsNode()
+    check(hidden.boundsInRoot.top >= bottom) {
+      "the node must be fully below the inset: top=${hidden.boundsInRoot.top}, bottom=$bottom"
+    }
+    val failure = runCatching {
+      compose.assertLayoutInvariants(sheet, sheetBottomPx = bottom)
+    }
+      .exceptionOrNull()
+    assertNotNull("content fully below the sheet bottom was accepted", failure)
+    assertTrue(failure!!.message!!.contains("below the sheet bottom"))
+  }
 }

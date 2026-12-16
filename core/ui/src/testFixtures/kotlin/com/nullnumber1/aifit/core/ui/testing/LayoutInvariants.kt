@@ -25,7 +25,8 @@ private const val tolerancePx = 1f
  * and children of scroll containers are not checked against the root edges: a field renders its own
  * label, and scrollable content may legitimately sit outside the viewport while it is not at its
  * end. The sheet inset is checked only once the scroll container has reached its end, which is when
- * the last element must be fully visible.
+ * the last element must be fully visible. The tree walked is the one selected by [root]'s finder;
+ * pass an unmerged interaction when text is merged into its parent.
  *
  * Compose UI Test 1.13.1 does not expose `enableAccessibilityChecks()` on the test classpath: the
  * API moved to the separate `ui-test-junit4-accessibility` artifact. TODO(#426): file a new task
@@ -149,7 +150,6 @@ private fun belowSheetViolation(
   if (
     bounds.left < rootBounds.right &&
       bounds.right > rootBounds.left &&
-      bounds.top < sheetBottomPx - tolerancePx &&
       bounds.bottom > sheetBottomPx + tolerancePx
   ) {
     return "${node.describeText()} ends below the sheet bottom at ${sheetBottomPx.toInt()}px"
