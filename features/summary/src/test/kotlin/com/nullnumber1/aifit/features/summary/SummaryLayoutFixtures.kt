@@ -112,6 +112,6 @@ internal object SummaryLayoutFixtures {
           metconResults = listOf(MetconResult(1, 4, 7, 312, true)),
         ),
         mapOf("iron_crosses_stretch" to LONGEST_EN_NAME),
-      )
+      ),
     )
 }

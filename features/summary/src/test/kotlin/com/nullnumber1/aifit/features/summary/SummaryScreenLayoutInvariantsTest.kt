@@ -73,11 +73,9 @@ class SummaryScreenLayoutInvariantsTest(
   }
 
   private fun scrollToEnd() {
-    compose
-      .onNodeWithTag(SummaryTags.SCROLL)
-      .performSemanticsAction(SemanticsActions.ScrollBy) {
-        check(it(0f, SummaryLayoutFixtures.FAR_PX))
-      }
+    compose.onNodeWithTag(SummaryTags.SCROLL).performSemanticsAction(SemanticsActions.ScrollBy) {
+      check(it(0f, SummaryLayoutFixtures.FAR_PX))
+    }
     compose.waitForIdle()
   }
 

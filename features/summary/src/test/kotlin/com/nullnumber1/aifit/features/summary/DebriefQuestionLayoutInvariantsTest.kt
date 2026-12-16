@@ -47,11 +47,9 @@ class DebriefQuestionLayoutInvariantsTest(
   @Test
   fun actionsAtTheEndOfTheScroll() {
     render(SummaryLayoutFixtures.question())
-    compose
-      .onNodeWithTag(SummaryTags.SCROLL)
-      .performSemanticsAction(SemanticsActions.ScrollBy) {
-        check(it(0f, SummaryLayoutFixtures.FAR_PX))
-      }
+    compose.onNodeWithTag(SummaryTags.SCROLL).performSemanticsAction(SemanticsActions.ScrollBy) {
+      check(it(0f, SummaryLayoutFixtures.FAR_PX))
+    }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
   }

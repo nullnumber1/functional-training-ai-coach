@@ -44,11 +44,9 @@ class ReviewTableLayoutInvariantsTest(
   @Test
   fun tableAtTheEndOfTheScroll() {
     render()
-    compose
-      .onNodeWithTag(SummaryTags.SCROLL)
-      .performSemanticsAction(SemanticsActions.ScrollBy) {
-        check(it(0f, SummaryLayoutFixtures.FAR_PX))
-      }
+    compose.onNodeWithTag(SummaryTags.SCROLL).performSemanticsAction(SemanticsActions.ScrollBy) {
+      check(it(0f, SummaryLayoutFixtures.FAR_PX))
+    }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
   }
