@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Fail when a localized golden screenshot is byte-identical to its en twin.
+"""Fail when an ru golden screenshot is byte-identical to one of its en twins.
 
-Walks every ``src/test/screenshots`` directory under ``--root`` and pairs files whose
-names differ only by a whole ``_``-separated ``ru`` / ``en`` token. A pair is reported
-as ``ru_path == en_path`` when both files have identical bytes; files without a twin
-are ignored. Pairs listed in the allow-list by their ru file name are skipped.
+Walks every ``src/test/screenshots`` directory under ``--root``. For a file with a
+single whole ``_``-separated ``ru`` token, both existing twins are checked: the name
+with ``ru`` replaced by ``en``, and the name with the ``ru`` token removed. The latter
+matters on main, where the en golden usually carries no locale token at all:
+``app_modal_sheet_ru_light.png`` is the twin of ``app_modal_sheet_light.png``. A pair
+is reported as ``ru_path == twin_path`` when both files have identical bytes; files
+without an existing twin are ignored. Pairs listed in the allow-list by their ru file
+name are skipped.
 
 Usage (Python 3.9, stdlib only):
 
@@ -28,36 +32,50 @@ def is_screenshots_dir(path: Path) -> bool:
     return path.parts[-3:] == SCREENSHOTS_SUFFIX
 
 
-def twin_name(name: str, source: str, target: str) -> str | None:
-    """Return ``name`` with its single locale token switched from source to target.
-
-    Only a whole ``_``-separated token counts: ``screen_ru_font_2.png`` has a twin,
-    ``screen_russian_font_2.png`` does not. Returns None unless there is exactly one
-    locale token and it equals ``source``.
-    """
+def split_name(name: str) -> tuple[list[str], str, str]:
+    """Split a file name into its ``_``-separated tokens, dot and extension."""
     stem, dot, ext = name.rpartition(".")
     if not dot:
         stem, ext = name, ""
-    tokens = stem.split("_")
+    return stem.split("_"), dot, ext
+
+
+def assemble_name(tokens: list[str], dot: str, ext: str) -> str:
+    """Rebuild a file name from tokens, dot and extension."""
+    stem = "_".join(tokens)
+    return f"{stem}.{ext}" if dot else stem
+
+
+def twin_names(name: str) -> list[str]:
+    """Return both en twins of a name with a single whole ``ru`` token.
+
+    The first twin replaces ``ru`` with ``en``; the second removes the ``ru`` token.
+    Only a whole ``_``-separated token counts: ``screen_ru_font_2.png`` has twins,
+    ``screen_russian_font_2.png`` does not. Returns an empty list unless there is
+    exactly one locale token and it is ``ru``.
+    """
+    tokens, dot, ext = split_name(name)
     locale_indexes = [i for i, token in enumerate(tokens) if token in LOCALE_TOKENS]
-    if len(locale_indexes) != 1 or tokens[locale_indexes[0]] != source:
-        return None
-    tokens[locale_indexes[0]] = target
-    new_stem = "_".join(tokens)
-    return f"{new_stem}.{ext}" if dot else new_stem
+    if len(locale_indexes) != 1 or tokens[locale_indexes[0]] != "ru":
+        return []
+    index = locale_indexes[0]
+    replaced = list(tokens)
+    replaced[index] = "en"
+    removed = tokens[:index] + tokens[index + 1 :]
+    return [assemble_name(replaced, dot, ext), assemble_name(removed, dot, ext)]
 
 
 def find_pairs(root: Path):
-    """Yield ``(ru_path, en_path)`` pairs found in the same screenshots directory."""
+    """Yield every ``(ru_path, twin_path)`` pair found in a screenshots directory."""
     for current, _dirnames, filenames in os.walk(root):
         directory = Path(current)
         if not is_screenshots_dir(directory):
             continue
         names = set(filenames)
         for name in sorted(names):
-            twin = twin_name(name, "ru", "en")
-            if twin is not None and twin in names:
-                yield directory / name, directory / twin
+            for twin in twin_names(name):
+                if twin in names:
+                    yield directory / name, directory / twin
 
 
 def load_allow_list(path: Path) -> set[str]:
@@ -71,14 +89,14 @@ def load_allow_list(path: Path) -> set[str]:
 
 
 def identical_pairs(root: Path, allow: Path) -> list[str]:
-    """Return formatted ``ru_path == en_path`` lines for non-allowed identical pairs."""
+    """Return formatted ``ru_path == twin_path`` lines for non-allowed identical pairs."""
     allowed = load_allow_list(allow)
     offenders: list[str] = []
-    for ru_path, en_path in find_pairs(root):
+    for ru_path, twin_path in find_pairs(root):
         if ru_path.name in allowed:
             continue
-        if ru_path.read_bytes() == en_path.read_bytes():
-            offenders.append(f"{ru_path.relative_to(root)} == {en_path.relative_to(root)}")
+        if ru_path.read_bytes() == twin_path.read_bytes():
+            offenders.append(f"{ru_path.relative_to(root)} == {twin_path.relative_to(root)}")
     return offenders
 
 
