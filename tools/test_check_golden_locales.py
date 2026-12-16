@@ -103,6 +103,60 @@ class CheckGoldenLocalesTest(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
+    def test_identical_locale_free_twin_fails(self):
+        self.write_golden("x_ru_light.png", b"same bytes")
+        self.write_golden("x_light.png", b"same bytes")
+        result = self.run_script()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        prefix = "module/src/test/screenshots/"
+        self.assertIn(f"{prefix}x_ru_light.png == {prefix}x_light.png", result.stdout)
+
+    def test_identical_en_token_twin_still_fails(self):
+        self.write_golden("x_ru.png", b"same bytes")
+        self.write_golden("x_en.png", b"same bytes")
+        result = self.run_script()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        prefix = "module/src/test/screenshots/"
+        self.assertIn(f"{prefix}x_ru.png == {prefix}x_en.png", result.stdout)
+
+    def test_differing_locale_free_twin_passes(self):
+        self.write_golden("x_ru_light.png", b"russian pixels")
+        self.write_golden("x_light.png", b"english pixels")
+        result = self.run_script()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_locale_free_file_without_ru_twin_is_ignored(self):
+        self.write_golden("x_light.png", b"lonely")
+        result = self.run_script()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_both_twins_are_checked(self):
+        self.write_golden("x_ru.png", b"same")
+        self.write_golden("x_en.png", b"same")
+        self.write_golden("x.png", b"same")
+        result = self.run_script()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        prefix = "module/src/test/screenshots/"
+        self.assertIn(f"{prefix}x_ru.png == {prefix}x_en.png", result.stdout)
+        self.assertIn(f"{prefix}x_ru.png == {prefix}x.png", result.stdout)
+
+    def test_only_the_identical_twin_is_reported(self):
+        self.write_golden("x_ru.png", b"same")
+        self.write_golden("x_en.png", b"same")
+        self.write_golden("x.png", b"different")
+        result = self.run_script()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        prefix = "module/src/test/screenshots/"
+        self.assertIn(f"{prefix}x_ru.png == {prefix}x_en.png", result.stdout)
+        self.assertNotIn(f"{prefix}x_ru.png == {prefix}x.png", result.stdout)
+
+    def test_allow_list_suppresses_locale_free_twin(self):
+        self.write_golden("x_ru_light.png", b"same")
+        self.write_golden("x_light.png", b"same")
+        self.allow.write_text("x_ru_light.png # TODO escaped\n", encoding="utf-8")
+        result = self.run_script()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
