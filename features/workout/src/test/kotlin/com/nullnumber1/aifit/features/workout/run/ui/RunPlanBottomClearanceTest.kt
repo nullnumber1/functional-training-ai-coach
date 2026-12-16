@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -53,7 +52,7 @@ class RunPlanBottomClearanceTest {
     val scrollState = checkNotNull(scroll)
     repeat(20) {
       if (scrollState.value >= scrollState.maxValue) return@repeat
-      compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+      compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
       compose.waitForIdle()
     }
     check(scrollState.value >= scrollState.maxValue) { "the plan list did not reach its end" }

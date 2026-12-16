@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,9 +34,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.RollingText
 import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.rememberValueSlotWidth
@@ -51,7 +52,7 @@ fun SetEditSheet(
   onDismiss: () -> Unit,
   snackbarHostState: SnackbarHostState? = null,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss) {
+  AppModalBottomSheet(onDismissRequest = onDismiss) {
     SheetSnackbarHost(snackbarHostState) { SetEditSheetContent(state, onEvent, onSave) }
   }
 }
@@ -83,7 +84,8 @@ internal fun SetEditSheetContent(
         .padding(
           horizontal = if (compact) AppTheme.spacing.xs else AppTheme.spacing.l,
           vertical = AppTheme.spacing.m,
-        ),
+        )
+        .sheetBottomInset(),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
     ) {
       Text(stringResource(R.string.log_edit_set), style = MaterialTheme.typography.titleLarge)

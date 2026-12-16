@@ -50,4 +50,7 @@
   <string name="run_loading">Loading workout</string>
   <string name="run_error">Workout unavailable</string>
   <string name="run_back">Back</string>
+  <string name="run_exercise_position">Exercise %1$d of %2$d</string>
+  <string name="run_next_exercise">Next exercise</string>
+  <string name="run_previous_exercise">Previous exercise</string>
 </resources>

@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -120,7 +119,7 @@ class RunRestLogScreenshotTest {
       // actually guards the segmented list at the bottom of the screen.
       val lastTag =
         "$RUN_PLAN_SET_TAG:${rows.last().index}:${checkNotNull(rows.last().item.sets) - 1}"
-      compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(lastTag))
+      compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performScrollToNode(hasTestTag(lastTag))
       compose.waitForIdle()
       compose.onNodeWithTag(lastTag).assertIsDisplayed()
       val root = compose.onRoot().fetchSemanticsNode().boundsInRoot

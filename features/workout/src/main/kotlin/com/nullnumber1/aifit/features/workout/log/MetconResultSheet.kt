@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,10 +24,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.component.formatClock
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import kotlin.time.Duration.Companion.seconds
@@ -42,7 +43,7 @@ fun MetconResultSheet(
   onDismiss: () -> Unit,
   snackbarHostState: SnackbarHostState? = null,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss) {
+  AppModalBottomSheet(onDismissRequest = onDismiss) {
     SheetSnackbarHost(snackbarHostState) { MetconResultSheetContent(state, onEvent, onSave) }
   }
 }
@@ -56,7 +57,8 @@ internal fun MetconResultSheetContent(
   Column(
     Modifier.fillMaxWidth()
       .verticalScroll(rememberScrollState())
-      .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+      .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+      .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(stringResource(R.string.log_metcon_result), style = MaterialTheme.typography.titleLarge)

@@ -22,6 +22,7 @@ internal fun buildRunData(
   block: Int,
   counted: Int,
   workoutId: String,
+  manualItemIndex: Int? = null,
 ): RunData {
   val index = block.coerceIn(record.plan.blocks.indices)
   val planBlock = record.plan.blocks[index]
@@ -43,12 +44,11 @@ internal fun buildRunData(
   val done = doneKeys(record, index)
   val round = relevant?.state?.round
   val timer = RunMapping.timerUi(relevant, planBlock.format, planBlock.timer)
-  val itemIndex = RunMapping.currentItemIndex(planBlock, done, round)
+  val itemIndex = RunMapping.shownItemIndex(planBlock, done, round, manualItemIndex)
+  val shownItem = itemIndex?.let { planBlock.items.getOrNull(it) }
   val techniqueAvailable =
-    RunMapping.heroItem(planBlock, done, round)
-      ?.takeIf { it.newExercise == null }
-      ?.exerciseId
-      ?.let { id -> id in techniqueIds } ?: false
+    shownItem?.takeIf { it.newExercise == null }?.exerciseId?.let { id -> id in techniqueIds }
+      ?: false
   return RunData(
     screen =
       RunScreenState.Ready(
@@ -77,6 +77,7 @@ internal fun buildRunData(
         ),
       ),
     rows = RunMapping.setRows(planBlock, blockUi, index, record.setLogs, exercises),
+    paging = PagingContext(index, planBlock, done),
   )
 }
 
