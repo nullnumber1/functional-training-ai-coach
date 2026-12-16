@@ -86,6 +86,7 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
+import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -680,12 +681,12 @@ internal fun BlockRow(block: BlockLine) {
       .forEach { it.measure(constraints) }
     val inline = widestWord <= headlineWidth
     // The dose chip is a single line; it joins the content column only when it stops trailing.
-    // Three or more lines top-align the icon the way Material 3 treats a three-line list item.
-    val contentLines =
-      (nameLayouts.lastOrNull()?.lineCount ?: 1) +
-        (formatLayouts.lastOrNull()?.lineCount ?: 1) +
-        if (inline) 0 else 1
-    val topAlign = contentLines >= 3
+    val topAlign =
+      shouldTopAlignLeadingIcon(
+        kindLines = nameLayouts.lastOrNull()?.lineCount ?: 1,
+        formatLines = formatLayouts.lastOrNull()?.lineCount ?: 1,
+        extraLines = if (inline) 0 else 1,
+      )
     val row =
       subcompose(BlockRowSlot.Row) {
           BlockIslandRow(block = block, inline = inline, topAlign = topAlign)
