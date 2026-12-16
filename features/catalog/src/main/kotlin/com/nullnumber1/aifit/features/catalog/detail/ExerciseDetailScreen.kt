@@ -294,12 +294,16 @@ private fun DetailContent(
         modifier = Modifier.testTag(DETAIL_SUBTITLE_TAG),
       )
     }
-    ExerciseHero(
-      exercise,
-      weights,
-      state.sessionCount,
-      Modifier.testTag(DETAIL_OVERVIEW_CARD_TAG),
-    )
+    // A flat zero is not a key number: with no sessions there is no hero, and the History
+    // empty row stays the single place that says the exercise has not been logged.
+    if (state.sessionCount > 0) {
+      ExerciseHero(
+        exercise,
+        weights,
+        state.sessionCount,
+        Modifier.testTag(DETAIL_OVERVIEW_CARD_TAG),
+      )
+    }
     if (exercise.custom) CustomNotice()
     else if (exercise.images.isNotEmpty()) ImageCarousel(exercise.images)
     MetadataIsland(exercise)
@@ -310,7 +314,11 @@ private fun DetailContent(
   }
 }
 
-/** The hero carries the key numbers: best and latest load plus the number of logged sessions. */
+/**
+ * The hero carries the key numbers: best and latest load plus the number of logged sessions. Shown
+ * only for exercises with at least one session; without one the screen starts at the images and
+ * details and the History empty row says it once.
+ */
 @Composable
 private fun ExerciseHero(
   exercise: ExerciseDetailUi,

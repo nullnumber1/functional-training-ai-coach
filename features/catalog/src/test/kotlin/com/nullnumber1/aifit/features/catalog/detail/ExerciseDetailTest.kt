@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -126,6 +127,28 @@ class ExerciseDetailTest {
     compose.onNodeWithText(label(R.string.catalog_detail_history)).assertExists()
     compose.onNodeWithText("7").assertIsDisplayed()
     compose.onAllNodesWithText("Dec", substring = true).assertCountEquals(5)
+  }
+
+  @Test
+  fun `a never logged exercise has no zero sessions hero`() {
+    assertNoZeroSessionsHero(neverLogged())
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `a never logged exercise has no zero sessions hero in Russian`() {
+    assertNoZeroSessionsHero(neverLogged())
+  }
+
+  @Test
+  fun `an exercise with two sessions shows the count in its hero`() {
+    assertSessionCountInHero(2)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `an exercise with two sessions shows the count in its hero in Russian`() {
+    assertSessionCountInHero(2)
   }
 
   @Test
@@ -276,6 +299,44 @@ class ExerciseDetailTest {
       topKg = listOf(WeightPoint(LocalDate.of(2026, 12, 12), 65f)),
       lastSessions = emptyList(),
     )
+
+  private fun neverLogged() =
+    sampleDetailContent.copy(
+      exercise = sampleDetailContent.exercise.copy(name = "Advanced Kettlebell Windmill"),
+      topKg = emptyList(),
+      lastSessions = emptyList(),
+      sessionCount = 0,
+    )
+
+  private fun assertNoZeroSessionsHero(state: ExerciseDetailUiState.Content) {
+    compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
+
+    compose.onNodeWithTag(DETAIL_OVERVIEW_CARD_TAG).assertDoesNotExist()
+    compose.onNodeWithContentDescription(sessionsLabel(0)).assertDoesNotExist()
+    // The empty state is still present exactly once, in the History row.
+    compose.onNodeWithText(label(R.string.catalog_detail_not_done_yet)).assertExists()
+    compose.onNodeWithText(label(R.string.catalog_detail_details)).assertExists()
+  }
+
+  private fun assertSessionCountInHero(count: Int) {
+    val state = sampleDetailContent.copy(sessionCount = count)
+    compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
+
+    compose.onNodeWithTag(DETAIL_OVERVIEW_CARD_TAG).assertExists()
+    compose.onNodeWithContentDescription(sessionsLabel(count)).assertExists()
+  }
+
+  /** "0 sessions", composed the same way as the tile: the value followed by the plural unit. */
+  private fun sessionsLabel(count: Int): String {
+    val unit =
+      ApplicationProvider.getApplicationContext<Context>()
+        .resources
+        .getQuantityString(
+          R.plurals.catalog_detail_sessions,
+          count,
+        )
+    return "$count $unit"
+  }
 
   private fun label(resId: Int, vararg args: Any): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
