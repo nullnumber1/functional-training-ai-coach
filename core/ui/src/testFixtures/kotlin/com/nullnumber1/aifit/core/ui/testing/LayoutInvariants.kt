@@ -43,7 +43,7 @@ fun ComposeTestRule.assertLayoutInvariants(
   val findings = mutableListOf<String>()
   rootNode.textNodes().forEach { node ->
     overflowViolation(node, rootNode)?.let(findings::add)
-    findings += midWordViolations(node, rootBounds.width)
+    findings += midWordViolations(node)
     outsideRootViolation(node, rootBounds)?.let(findings::add)
     belowSheetViolation(node, sheetBottomPx, rootBounds)?.let(findings::add)
   }

@@ -505,8 +505,14 @@ private fun SemanticsNode.isFaded(): Boolean {
   return false
 }
 
-/** Shared with [ComposeTestRule.assertLayoutInvariants] so mid-word breaks have one detector. */
-internal fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<String> {
+/**
+ * Shared with [ComposeTestRule.assertLayoutInvariants] so mid-word breaks have one detector. A
+ * break at whitespace or a hyphen is legal, and so is one at a URL or path delimiter. When
+ * [lineWidth] is supplied, a word that is wider than that line is exempt: it cannot be kept whole.
+ * Pass null to report every break, which is what a root-scoped invariant check needs because its
+ * bounds may be narrower than the box the text actually wraps in.
+ */
+internal fun midWordViolations(node: SemanticsNode, lineWidth: Float? = null): List<String> {
   val action =
     node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
   val layouts = mutableListOf<TextLayoutResult>()
@@ -514,7 +520,7 @@ internal fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<Stri
   return layouts.flatMap { layout ->
     val input = layout.layoutInput
     val text = input.text.text
-    if (text.isEmpty() || lineWidth <= 0f) return@flatMap emptyList()
+    if (text.isEmpty() || (lineWidth != null && lineWidth <= 0f)) return@flatMap emptyList()
     val measurer =
       TextMeasurer(
         input.fontFamilyResolver,
@@ -533,14 +539,16 @@ internal fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<Stri
           isUrlBoundary(text, end)
       )
         return@mapNotNull null
-      // The whole word is measured with the text's own style; only a word wider than the screen
-      // cannot be moved to another line as a whole.
+      // The whole word is measured with the text's own style. A word wider than the line cannot be
+      // moved as a whole, so that exemption applies only when a line width was supplied.
       var start = end
       while (start > 0 && !text[start - 1].isWordBreak()) start--
       var stop = end
       while (stop < text.length && !text[stop].isWordBreak()) stop++
       val word = text.substring(start, stop)
-      val fits = measurer.measure(word, input.style).size.width <= lineWidth + tolerancePx
+      val fits =
+        lineWidth == null ||
+          measurer.measure(word, input.style).size.width <= lineWidth + tolerancePx
       if (fits) "${node.describe()} wraps inside '$word' at $end" else null
     }
   }
