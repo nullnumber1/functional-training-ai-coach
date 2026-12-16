@@ -10,6 +10,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -51,6 +52,34 @@ class SummaryRouteScreenshotTest {
       viewModel.onDictate()
       dictation.publish(DictationState.Failed(DictationFailure.ModelMissing))
     }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    val viewModel =
+      SummaryViewModel(
+        workoutId = SummaryPreviewFixtures.record.id,
+        workouts = SummaryPreviewFixtures.workouts,
+        journal = SummaryPreviewFixtures.journal,
+        clock = Clock.System,
+        zone = ZoneId.of("UTC"),
+        savedStateHandle = SavedStateHandle(),
+        appScope = appScope,
+        dictation = FakeDictation(),
+        speechModels = FakeSpeechModels(),
+      )
+    compose.setContent { AppTheme { Surface { SummaryRoute(viewModel, onDone = {}) } } }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic plan title and block count from SummaryPreviewFixtures.
+        text == SummaryPreviewFixtures.record.plan.title ||
+          text == SummaryPreviewFixtures.record.plan.blocks.size.toString()
+      },
+    )
+  }
 
   @Test fun route() = capture(ThemeMode.Light, SummaryPreviewFixtures.workouts, "summary_route")
 

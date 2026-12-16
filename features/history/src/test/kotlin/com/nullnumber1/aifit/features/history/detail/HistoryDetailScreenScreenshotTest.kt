@@ -21,6 +21,7 @@ import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -30,6 +31,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.LONG_RU_ERROR
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.PseudoLocaleAllow
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
 import com.nullnumber1.aifit.features.history.vm.completedWorkout
 import com.nullnumber1.aifit.features.history.vm.detailState
@@ -56,6 +58,15 @@ private const val RU_DETAIL_FOOTER = "Тяжёлые приседания, фи�
 class HistoryDetailScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    compose.setContent { AppTheme { Surface { HistoryDetailScreen(sampleDetailContent, {}) } } }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(compose, allow = PseudoLocaleAllow.historyDetail)
+  }
 
   @Test fun completedLight() = capture(sampleDetailContent, ThemeMode.Light, "history_detail_light")
 
