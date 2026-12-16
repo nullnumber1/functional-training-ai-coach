@@ -454,7 +454,7 @@ private fun SemanticsNode.isScrollContainer(): Boolean =
     config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
     config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
 
-private fun SemanticsNode.isInsideTextField(): Boolean {
+internal fun SemanticsNode.isInsideTextField(): Boolean {
   var current = parent
   while (current != null) {
     if (
@@ -488,7 +488,7 @@ private fun edgeGap(a: Rect, b: Rect): Float? {
 private fun Rect.intersectsRoot(root: Rect): Boolean =
   left < root.right && right > root.left && top < root.bottom && bottom > root.top
 
-private fun Rect.isValid(): Boolean =
+internal fun Rect.isValid(): Boolean =
   width > 0f &&
     height > 0f &&
     left.isFinite() &&
@@ -505,7 +505,8 @@ private fun SemanticsNode.isFaded(): Boolean {
   return false
 }
 
-private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<String> {
+/** Shared with [ComposeTestRule.assertLayoutInvariants] so mid-word breaks have one detector. */
+internal fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<String> {
   val action =
     node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
   val layouts = mutableListOf<TextLayoutResult>()
@@ -573,12 +574,17 @@ private fun clippingViolation(node: SemanticsNode): List<String> {
   // The full single-line width is the one that gets cut off; minIntrinsicWidth only measures the
   // longest word, so it misses an ordinary clipped label whose words each fit on their own.
   return layouts
-    .filter {
-      it.layoutInput.maxLines == 1 &&
-        it.multiParagraph.intrinsics.maxIntrinsicWidth > it.size.width + tolerancePx
-    }
+    .filter { it.layoutInput.maxLines == 1 && it.isActuallyClipped() }
     .map { "${node.describe()} clips in ${it.size}" }
 }
+
+/**
+ * `hasVisualOverflow` is also true for healthy text in a full-width column: the paragraph fills the
+ * available space while the glyphs are narrower. Comparing the intrinsic width with the measured
+ * width tells a real clip from that false positive.
+ */
+internal fun TextLayoutResult.isActuallyClipped(): Boolean =
+  multiParagraph.intrinsics.maxIntrinsicWidth > size.width + tolerancePx
 
 private fun SemanticsNode.describe(): String {
   val text =
