@@ -33,18 +33,18 @@ class HistoryDetailCollapsedTitleTest {
 
   @Test
   fun `clipped single line fades at its end`() {
-    assertEquals(FadeOverflowOrientation.End, collapsedFadeOrientation(true, 1))
+    assertEquals(FadeOverflowOrientation.End, collapsedFadeOrientation(true, softWrap = false))
   }
 
   @Test
   fun `dropped lines fade at the bottom`() {
-    assertEquals(FadeOverflowOrientation.Bottom, collapsedFadeOrientation(true, 2))
+    assertEquals(FadeOverflowOrientation.Bottom, collapsedFadeOrientation(true, softWrap = true))
   }
 
   @Test
   fun `title that fits is not faded`() {
-    assertEquals(null, collapsedFadeOrientation(false, 1))
-    assertEquals(null, collapsedFadeOrientation(false, 2))
+    assertEquals(null, collapsedFadeOrientation(false, softWrap = false))
+    assertEquals(null, collapsedFadeOrientation(false, softWrap = true))
   }
 
   @Test
@@ -87,6 +87,20 @@ class HistoryDetailCollapsedTitleTest {
     val titleLayout = layout(title)
     assertEquals(expectedLines, titleLayout.lineCount, "collapsed title line count")
     assertEquals(expectedOverflow, titleLayout.hasVisualOverflow, "collapsed title overflow")
+    // A one-line title is cut horizontally at the reading edge; a two-line title drops whole
+    // lines. Soft wrap is what tells the two apart, since a wrapped title still reports one line.
+    assertEquals(
+      expectedLines > 1,
+      titleLayout.layoutInput.softWrap,
+      "collapsed title wraps when it should cut, or cuts when it should wrap",
+    )
+    if (expectedLines == 1 && expectedOverflow) {
+      assertEquals(
+        AUDIT_TITLE.length,
+        titleLayout.getLineEnd(0, visibleEnd = true),
+        "single line must hold the whole title so the edge cuts it sideways",
+      )
+    }
     assertEquals(
       if (expectedOverflow) true else null,
       title.config.getOrNull(FadedOverflow),
