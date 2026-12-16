@@ -49,9 +49,13 @@ data class ReviewValues(
   val done: Boolean = true,
 )
 
-/** User-facing title of a review row: resolved catalog text or a localized label. */
+/** User-facing title of a review row, resolved in the composition to follow the app language. */
 sealed interface ReviewTitle {
+  /** Free text of a proposed exercise, authored by the user and never translated. */
   data class Text(val value: String) : ReviewTitle
+
+  /** Catalog exercise by id; the localized name is read at composition time. */
+  data class Catalog(val exerciseId: String) : ReviewTitle
 
   data class Resource(@StringRes val res: Int) : ReviewTitle
 }
@@ -138,9 +142,9 @@ internal fun blockRowIndex(key: String): Int? {
 }
 
 /**
- * Builds the review table from the plan and the extracted facts (F19). [names] holds resolved,
- * localized catalog names by exercise id; a missing name falls back to a resource label, never to a
- * raw catalog id.
+ * Builds the review table from the plan and the extracted facts (F19). [names] holds catalog names
+ * by exercise id; it feeds the technique fallback only. Titles of catalog exercises carry the id so
+ * the composition can resolve the name in the current app language.
  */
 internal fun buildReviewRows(
   plan: WorkoutPlan,
@@ -150,23 +154,21 @@ internal fun buildReviewRows(
 ): List<ReviewRow> = buildList {
   plan.blocks.forEachIndexed { blockIndex, block ->
     block.items.forEachIndexed { itemIndex, item ->
-      val title = titleFor(item, names)
+      val title = titleFor(item)
       repeat(item.sets ?: 0) { setIndex ->
-        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title, techniques))
+        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title, names, techniques))
       }
     }
     if (block.format in SCORE_FORMATS) add(scoreRow(blockIndex, block, facts))
   }
 }
 
-private fun titleFor(item: Item, names: Map<String, String>): ReviewTitle {
-  val resolved = item.exerciseId?.let { names[it] }
+private fun titleFor(item: Item): ReviewTitle {
+  val exerciseId = item.exerciseId
+  if (exerciseId != null) return ReviewTitle.Catalog(exerciseId)
   val proposed = item.newExercise?.name?.takeIf { it.isNotBlank() }
-  return when {
-    !resolved.isNullOrBlank() -> ReviewTitle.Text(resolved)
-    proposed != null -> ReviewTitle.Text(proposed)
-    else -> ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown)
-  }
+  return if (proposed != null) ReviewTitle.Text(proposed)
+  else ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown)
 }
 
 private fun setRow(
@@ -176,12 +178,13 @@ private fun setRow(
   item: Item,
   facts: DebriefFacts,
   title: ReviewTitle,
+  names: Map<String, String>,
   techniques: Map<String, TechniqueContent>,
 ): ReviewRow {
   val technique =
     item.exerciseId?.let { techniques[it] }
       ?: item.newExercise?.name?.let { TechniqueContent(it, emptyList(), emptyList()) }
-      ?: (title as? ReviewTitle.Text)?.value?.let { TechniqueContent(it, emptyList(), emptyList()) }
+      ?: item.exerciseId?.let { names[it] }?.let { TechniqueContent(it, emptyList(), emptyList()) }
   val fact =
     facts.setLogs.firstOrNull {
       it.blockIndex == blockIndex && it.itemIndex == itemIndex && it.setIndex == setIndex
