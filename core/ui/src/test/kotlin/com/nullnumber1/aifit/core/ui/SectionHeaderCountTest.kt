@@ -100,7 +100,10 @@ class SectionHeaderCountTest {
     compose.waitForIdle()
   }
 
-  /** CountBadge pads its text by `spacing.s` horizontally, so recover the chip's own bounds. */
+  /**
+   * CountBadge pads its text by `spacing.s` horizontally and `spacing.xxs` vertically. Mirror that
+   * padding to recover the chip's own bounds; keep these in sync with CountBadge.
+   */
   private fun badgeBounds(countText: String): Rect {
     val text =
       compose.onNodeWithText(countText, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot

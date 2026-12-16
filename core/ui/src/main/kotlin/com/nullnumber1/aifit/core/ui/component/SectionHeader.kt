@@ -68,7 +68,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, count: Int? = nu
       if (constraints.hasFixedWidth) constraints.maxWidth else title.width + badge.width + gap
     layout(width, maxOf(title.height, badge.height)) {
       title.place(0, 0)
-      // The callback above runs while the title is placed, so the placement is current here.
+      // The layout callback has reported the last line by this point, so the placement is current.
       val line = placement
       if (line != null) {
         badge.place(
