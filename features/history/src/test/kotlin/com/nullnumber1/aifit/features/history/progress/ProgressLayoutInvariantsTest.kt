@@ -54,8 +54,8 @@ class ProgressLayoutInvariantsTest(
 
   /**
    * Canvas captions have no text semantics, so their exposed boxes are checked directly. The screen
-   * has more than one weekly chart, so every chart is scrolled into view and checked against its own
-   * captions.
+   * has more than one weekly chart, so every chart is scrolled into view and checked against its
+   * own captions.
    */
   @Test
   fun axisCaptionsStayInsideTheChart() {
@@ -88,8 +88,9 @@ class ProgressLayoutInvariantsTest(
     }
   }
 
-  private fun SemanticsNode.descendants(): List<SemanticsNode> =
-    children.flatMap { listOf(it) + it.descendants() }
+  private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap {
+    listOf(it) + it.descendants()
+  }
 
   private fun SemanticsNode.testTag(): String? = config.getOrNull(SemanticsProperties.TestTag)
 
@@ -105,8 +106,8 @@ class ProgressLayoutInvariantsTest(
     compose
       .onNode(hasScrollAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
       .performSemanticsAction(SemanticsActions.ScrollBy) { action ->
-      check(action(0f, FAR_PX)) { "the progress content must scroll" }
-    }
+        check(action(0f, FAR_PX)) { "the progress content must scroll" }
+      }
     compose.waitForIdle()
   }
 
