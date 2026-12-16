@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
+import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
@@ -31,7 +32,6 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
 
 /** Case-insensitive substring search over exercise names; an empty query keeps every option. */
 internal fun filterOptions(options: List<ExerciseOption>, query: String): List<ExerciseOption> {

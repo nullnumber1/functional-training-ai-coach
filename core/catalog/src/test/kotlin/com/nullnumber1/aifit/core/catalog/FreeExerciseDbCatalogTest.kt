@@ -180,7 +180,6 @@ class FreeExerciseDbCatalogTest {
     val expected =
       mapOf(
         "Rowing_Stationary" to listOf(Equipment.Rower),
-        "Running_Treadmill" to listOf(Equipment.Treadmill),
         "Jogging_Treadmill" to listOf(Equipment.Treadmill),
         "Walking_Treadmill" to listOf(Equipment.Treadmill),
         "Barbell_Bench_Press_-_Medium_Grip" to listOf(Equipment.Barbell, Equipment.Bench),

@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.resolveExerciseId
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -115,7 +116,7 @@ internal fun metconHistories(records: List<WorkoutRecord>, zone: ZoneId): List<M
 private fun metconItems(block: Block): List<MetconItemKey> =
   block.items.mapNotNull { item ->
     val id =
-      item.exerciseId
+      item.exerciseId?.let(::resolveExerciseId)
         ?: item.newExercise?.let { "new:${it.name.lowercase()}" }
         ?: return@mapNotNull null
     MetconItemKey(id, item.reps, item.distanceM, item.calories, item.timeSec, item.load)

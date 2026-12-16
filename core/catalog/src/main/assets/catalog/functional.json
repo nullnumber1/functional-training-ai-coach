@@ -407,7 +407,7 @@
   },
   {
     "id": "treadmill_run", "name": "Treadmill Run",
-    "pattern": "locomotion",
+    "pattern": "cardio",
     "equipment": ["treadmill"],
     "primaryMuscles": ["quadriceps", "glutes", "calves"],
     "level": "beginner",

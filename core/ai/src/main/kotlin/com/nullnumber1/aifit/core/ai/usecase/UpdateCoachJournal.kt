@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.JsonSchema
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
+import com.nullnumber1.aifit.core.model.withMergedIds
 import java.time.Clock
 import java.time.ZoneId
 import kotlin.time.Instant
@@ -102,7 +103,7 @@ class UpdateCoachJournal(
     completed: List<WorkoutRecord>,
     newCount: Int,
   ): JournalOutcome {
-    val patternsById = catalog.all().associate { it.id.value to it.pattern }
+    val patternsById = catalog.all().associate { it.id.value to it.pattern }.withMergedIds()
     val now = clock.instant()
     val today = now.atZone(zone).toLocalDate()
     val placeNames = workouts.observePlaceNames().first()

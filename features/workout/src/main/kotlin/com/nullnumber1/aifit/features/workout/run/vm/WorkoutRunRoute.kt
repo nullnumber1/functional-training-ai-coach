@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
@@ -50,7 +51,6 @@ import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunPlanList
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import com.nullnumber1.aifit.features.workout.run.ui.WorkoutRunScreen
-import com.nullnumber1.aifit.features.workout.technique.TechniqueSheet
 
 /**
  * Connected run screen: the screen and its sheets stay stateless, every event goes to the VM.
@@ -316,7 +316,7 @@ private fun RunSheets(
         nameEnglish = open.content.nameEnglish,
         source = open.content.source,
         doseText = item?.let { doseText(it.item) },
-        note = item?.item?.note,
+        note = item?.item?.let { it.note ?: it.newExercise?.description },
         onEdit = { actions.onAdjustEvent(RunAdjustEvent.Open) },
         onDismiss = dismissSheet,
         snackbarHostState = snackbarHostState,

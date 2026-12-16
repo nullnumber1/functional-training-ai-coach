@@ -68,7 +68,7 @@ internal fun RunPlanList(
           .clip(MaterialTheme.shapes.small)
           .clickable(
             onClick = { onPositionClick(item.index) },
-            onClickLabel = stringResource(R.string.run_technique_open, item.name),
+            onClickLabel = stringResource(CoreR.string.technique_open, item.name),
             role = Role.Button,
           )
           .testTag("$RUN_PLAN_HEADING_TAG:${item.index}")

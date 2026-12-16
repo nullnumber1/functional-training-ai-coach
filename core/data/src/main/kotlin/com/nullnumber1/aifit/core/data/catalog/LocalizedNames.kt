@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.data.catalog
 
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseText
+import com.nullnumber1.aifit.core.model.withMergedIds
 
 /**
  * Display names for plan and history rows: the localized catalog name first, the English name as a
@@ -12,11 +13,19 @@ fun localizedNames(
   exercises: List<Exercise>,
   texts: Map<String, ExerciseText>,
 ): Pair<Map<String, String>, Map<String, String>> {
-  val names = exercises.associate {
-    it.id.value to (texts[it.id.value]?.nameLocal?.ifEmpty { it.name } ?: it.name)
-  }
-  val englishNames = exercises.associate {
-    it.id.value to (texts[it.id.value]?.nameEnglish ?: it.name)
-  }
+  val names =
+    exercises
+      .associate {
+        it.id.value to (texts[it.id.value]?.nameLocal?.ifEmpty { it.name } ?: it.name)
+      }
+      .withMergedIds()
+  val englishNames =
+    exercises
+      .associate { it.id.value to (texts[it.id.value]?.nameEnglish ?: it.name) }
+      .withMergedIds()
   return names to englishNames
 }
+
+/** Catalog names by id, including merged ids that older plans still reference. */
+fun catalogNames(exercises: List<Exercise>): Map<String, String> =
+  exercises.associate { it.id.value to it.name }.withMergedIds()

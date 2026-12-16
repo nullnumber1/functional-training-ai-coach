@@ -26,6 +26,7 @@ import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.model.placeInventory
+import com.nullnumber1.aifit.core.model.withMergedIds
 import java.time.Clock
 import java.time.Instant as JavaInstant
 import java.time.LocalDate
@@ -82,7 +83,7 @@ internal suspend fun assembleAiRequest(
   val today = now.atZone(zone).toLocalDate()
   // An empty catalog makes the request fail before the model is called, so no lookup is spent.
   val weatherLine = weatherLine(weather, place, available.isNotEmpty(), now, zone)
-  val patternsById = all.associate { it.id.value to it.pattern }
+  val patternsById = all.associate { it.id.value to it.pattern }.withMergedIds()
   val placeNames = workouts.observePlaceNames().first()
   val summary =
     HistorySummaryCalculator.calculate(

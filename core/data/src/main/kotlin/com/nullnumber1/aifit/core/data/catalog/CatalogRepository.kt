@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.withMergedIds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -51,7 +52,7 @@ interface CatalogRepository {
 
   /** All ids with their resolved text, for list rows and search; one read of the catalog. */
   suspend fun texts(language: TextLanguage = language()): Map<String, ExerciseText> =
-    all().associate { it.id.value to exerciseText(it, null, emptyMap(), language) }
+    all().associate { it.id.value to exerciseText(it, null, emptyMap(), language) }.withMergedIds()
 
   /**
    * One snapshot per language value. A null [language] follows [observeLanguage], so a language
