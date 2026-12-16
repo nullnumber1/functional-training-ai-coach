@@ -1,0 +1,146 @@
+package com.nullnumber1.aifit.core.ui.testing
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class LayoutInvariantsTest {
+
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun `clipped text is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Text("A label far too long for its box", maxLines = 1, modifier = Modifier.width(40.dp))
+        }
+      }
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("clipped text was accepted", failure)
+    assertTrue(failure!!.message!!.contains("visual overflow"))
+  }
+
+  @Test
+  fun `a break inside a word is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface { Text("Тренировка", fontSize = 24.sp, modifier = Modifier.width(48.dp)) }
+      }
+    }
+    val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+    val node = compose.onNodeWithText("Тренировка").fetchSemanticsNode()
+    val action = node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+    check(action.action!!.invoke(layouts))
+    check(layouts.single().lineCount > 1) { "the word must wrap for the check to be meaningful" }
+
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("a mid-word break was accepted", failure)
+    assertTrue(failure!!.message!!.contains("wraps inside"))
+  }
+
+  @Test
+  fun `a break between words passes`() {
+    compose.setContent {
+      AppTheme {
+        Surface { Text("Тренировка длится долго", modifier = Modifier.width(160.dp)) }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `text that fills its parent without clipping passes`() {
+    compose.setContent {
+      AppTheme { Surface { Text("Back squat", modifier = Modifier.fillMaxWidth()) } }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `faded text is allowed to overflow`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Text(
+            "A label far too long for its box",
+            maxLines = 1,
+            modifier =
+              Modifier.width(40.dp).fadeOverflow(overflowing = true, FadeOverflowOrientation.End),
+          )
+        }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `ellipsized text marked as truncating passes`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Text(
+            "A label far too long for its box",
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(40.dp).semantics { this[FadedOverflow] = true },
+          )
+        }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `an element below the sheet bottom is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.testTag("sheet").height(200.dp)) {
+          Box(Modifier.fillMaxSize()) {
+            Text("Visible", Modifier.align(Alignment.TopStart))
+            Text("Hidden", Modifier.offset(y = 170.dp))
+          }
+        }
+      }
+    }
+    val sheet = compose.onNodeWithTag("sheet")
+    val bottom =
+      sheet.fetchSemanticsNode().boundsInRoot.bottom - with(compose.density) { 24.dp.toPx() }
+    val failure = runCatching {
+      compose.assertLayoutInvariants(sheet, sheetBottomPx = bottom)
+    }
+      .exceptionOrNull()
+    assertNotNull("content below the sheet bottom was accepted", failure)
+    assertTrue(failure!!.message!!.contains("below the sheet bottom"))
+  }
+}
