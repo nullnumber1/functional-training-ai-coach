@@ -172,6 +172,26 @@ class ProgressScreenScreenshotTest {
       scrollToText = label(R.string.progress_strength_hint),
     )
 
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun strengthEmptyLargeFontLight() =
+    capture(
+      ThemeMode.Light,
+      strengthEmptyProgress,
+      "progress_strength_empty_large_font_light",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun strengthEmptyRussianLargeFontLight() =
+    capture(
+      ThemeMode.Light,
+      strengthEmptyProgress,
+      "progress_strength_empty_ru_large_font_light",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
   @Test fun emptyLight() = capture(ThemeMode.Light, ProgressUiState.Empty, "progress_empty_light")
 
   @Test fun emptyDark() = capture(ThemeMode.Dark, ProgressUiState.Empty, "progress_empty_dark")
