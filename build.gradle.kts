@@ -87,3 +87,13 @@ tasks.register("testDebugUnitTest") {
   group = "verification"
   dependsOn(buildLogic.task(":test"))
 }
+
+val checkGoldenLocales =
+  tasks.register<Exec>("checkGoldenLocales") {
+    group = "verification"
+    description = "Fails when a localized golden screenshot matches its en twin byte-for-byte."
+    commandLine("python3", "tools/check_golden_locales.py")
+    workingDir(layout.projectDirectory)
+  }
+
+tasks.named("check") { dependsOn(checkGoldenLocales) }
