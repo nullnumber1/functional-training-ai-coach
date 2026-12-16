@@ -28,11 +28,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
+import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.label.pacePart
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
 
 /** The form opens fully expanded so the fields and Save stay above the keyboard (F18). */
 @Composable

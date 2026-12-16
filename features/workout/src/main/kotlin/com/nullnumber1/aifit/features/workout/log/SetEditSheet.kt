@@ -36,12 +36,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.RollingText
+import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.rememberValueSlotWidth
-import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
 
 /** Long-press sheet for one set: two steppers and a save action. */
 @Composable

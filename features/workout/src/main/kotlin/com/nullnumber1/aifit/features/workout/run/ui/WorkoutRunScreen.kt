@@ -66,6 +66,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
@@ -731,7 +732,7 @@ internal fun CurrentExercise(
       if (techniqueAvailable && !item.suggestion) {
         // IconButton has a transparent container and inherits the row's onPrimary content color.
         IconButton(onClick = onTechnique, modifier = Modifier.size(AppTheme.sizes.touchTarget)) {
-          Icon(AppIcons.Info, stringResource(R.string.run_technique_open, item.name))
+          Icon(AppIcons.Info, stringResource(CoreUiR.string.technique_open, item.name))
         }
       }
     }

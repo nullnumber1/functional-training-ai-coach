@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
 import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.planChanges
 import com.nullnumber1.aifit.core.model.history.runSessionLog
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.CheckinUi
 import com.nullnumber1.aifit.features.history.detail.DetailBlockUi
@@ -37,6 +38,8 @@ data class DetailItemData(
   val sets: List<SetFact>,
   /** English catalog name shown under [name] only when a localized name differs from it. */
   val nameEnglish: String? = null,
+  /** Resolved technique already localized by the shared catalog snapshot. */
+  val technique: TechniqueContent = TechniqueContent(name, emptyList(), emptyList()),
 )
 
 /** One block of the stored plan with its fact and feedback outcome. */
@@ -151,6 +154,7 @@ internal fun detailState(
   placeNames: Map<String, String> = emptyMap(),
   placeTypes: Map<String, PlaceType> = emptyMap(),
   englishNames: Map<String, String> = emptyMap(),
+  techniques: Map<String, TechniqueContent> = emptyMap(),
 ): HistoryDetailVmState.Content {
   val blocks =
     record.plan.blocks.mapIndexed { index, block ->
@@ -163,6 +167,7 @@ internal fun detailState(
             DetailItemData(
               name = itemName(item, names),
               nameEnglish = itemEnglishName(item, names, englishNames),
+              technique = itemTechnique(item, itemName(item, names), techniques),
               item = item,
               sets =
                 record.setLogs
@@ -252,12 +257,20 @@ private fun DetailBlockData.toUi(): DetailBlockUi =
     timer = timer,
     items =
       items.map { item ->
-        DetailItemUi(item.name, item.item, item.sets, item.nameEnglish)
+        DetailItemUi(item.name, item.item, item.sets, item.nameEnglish, item.technique)
       },
     metconResult = metcon,
     rating = rating,
     completed = completed,
   )
+
+/** Resolved technique of a row; a proposed exercise keeps its own name and no catalog content. */
+private fun itemTechnique(
+  item: Item,
+  name: String,
+  techniques: Map<String, TechniqueContent>,
+): TechniqueContent =
+  item.exerciseId?.let { techniques[it] } ?: TechniqueContent(name, emptyList(), emptyList())
 
 /** Catalog name for a catalog id, or the proposed name; the raw id is the last fallback. */
 private fun itemName(item: Item, names: Map<String, String>): String =

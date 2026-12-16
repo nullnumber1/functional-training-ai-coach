@@ -3,12 +3,17 @@ package com.nullnumber1.aifit.features.history.vm
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailScreen
 
@@ -28,6 +33,7 @@ fun HistoryDetailRoute(
     (LocalContext.current.applicationContext as? PendingDebriefProcessorOwner)
       ?.pendingDebriefProcessor
   val currentOnBack by rememberUpdatedState(onBack)
+  var technique by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
   LaunchedEffect(viewModel) { viewModel.backEvents.collect { currentOnBack() } }
   HistoryDetailScreen(
     state = state.toUiState(errorText = stringResource(R.string.history_detail_error_body)),
@@ -36,6 +42,8 @@ fun HistoryDetailRoute(
     onDeleteClick = viewModel::requestDelete,
     onDismissDelete = viewModel::dismissDelete,
     onConfirmDelete = viewModel::confirmDelete,
+    onItemClick = { technique = it },
     modifier = modifier,
   )
+  TechniqueSheetHost(target = technique, onDismiss = { technique = null })
 }

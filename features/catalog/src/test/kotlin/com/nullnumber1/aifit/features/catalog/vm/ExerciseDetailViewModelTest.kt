@@ -121,6 +121,53 @@ class ExerciseDetailViewModelTest {
     }
 
   @Test
+  fun `a merged id shows the done facts on the kept exercise detail`() =
+    runTest(dispatcher) {
+      val record =
+        completed("old", "2026-12-05T12:00:00Z", SetLog(0, 0, 0, null, null, 600, true, 2_000.0))
+      val merged =
+        record.copy(
+          plan =
+            record.plan.copy(
+              blocks =
+                record.plan.blocks.map { block ->
+                  block.copy(items = block.items.map { it.copy(exerciseId = "Running_Treadmill") })
+                },
+            ),
+        )
+      val catalog =
+        FakeCatalog(
+          listOf(
+            Exercise(
+              ExerciseId("treadmill_run"),
+              "Treadmill Run",
+              MovementPattern.Cardio,
+              listOf(Equipment.Treadmill),
+            ),
+          ),
+        )
+      val vm =
+        ExerciseDetailViewModel("treadmill_run", catalog, FakeWorkouts(listOf(merged)), catalogZone)
+
+      vm.state.test {
+        assertEquals(ExerciseDetailUiState.Loading, awaitItem())
+        advanceUntilIdle()
+        val content = expectMostRecentItem() as ExerciseDetailUiState.Content
+        assertEquals(1, content.sessionCount)
+        assertEquals(
+          listOf(
+            SessionFacts(
+              LocalDate.of(2026, 12, 5),
+              listOf(SetFact(kg = null, reps = null, timeSec = 600, distanceM = 2_000.0)),
+            ),
+          ),
+          content.lastSessions,
+        )
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
   fun `sessions keep bodyweight reps in setIndex order and drop weight-only and undone logs`() =
     runTest(dispatcher) {
       val records =
