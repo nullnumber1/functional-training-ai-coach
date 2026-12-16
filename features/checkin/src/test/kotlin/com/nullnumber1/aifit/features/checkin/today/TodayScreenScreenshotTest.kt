@@ -21,6 +21,7 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -83,6 +84,27 @@ class TodayScreenScreenshotTest {
   @Test fun readyLight() = capture(ready(nextWorkout), ThemeMode.Light, "today_ready_light")
 
   @Test fun readyDark() = capture(ready(nextWorkout), ThemeMode.Dark, "today_ready_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface { TodayScreen(ready(nextWorkout), {}, {}, {}, {}, {}) }
+      }
+    }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic workout title, AI-generated content, not app copy.
+        text == nextWorkout.title ||
+          // Block count in its own Text; the label beside it comes from resources.
+          text == nextWorkout.blocks.size.toString()
+      },
+    )
+  }
 
   @Test
   @Config(fontScale = 2f)
