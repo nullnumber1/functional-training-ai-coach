@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.resolveExerciseId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
@@ -57,7 +58,7 @@ internal suspend fun CatalogRepository.techniqueOf(source: Item): TechniqueConte
     runCatching { observeAll().first() }
       .onFailure { if (it is CancellationException) throw it }
       .getOrNull() ?: return null
-  val id = source.exerciseId
+  val id = source.exerciseId?.let(::resolveExerciseId)
   val text = id?.let { value ->
     runCatching { text(value) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
   }

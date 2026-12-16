@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.requirePlanReplacement
+import com.nullnumber1.aifit.core.model.history.withCanonicalExerciseIds
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -40,24 +41,25 @@ class RoomWorkoutRepository(
   private val workouts = db.workoutDao()
 
   override fun observeAll(): Flow<List<WorkoutRecord>> =
-    workouts.observeAll().map { rows -> rows.map { it.toRecord() } }
+    workouts.observeAll().map { rows -> rows.map { it.toCanonicalRecord() } }
 
   override fun observe(id: String): Flow<WorkoutRecord?> =
-    workouts.observe(id).map { it?.toRecord() }
+    workouts.observe(id).map { it?.toCanonicalRecord() }
 
-  override suspend fun get(id: String): WorkoutRecord? = workouts.get(id)?.toRecord()
+  override suspend fun get(id: String): WorkoutRecord? = workouts.get(id)?.toCanonicalRecord()
 
-  override fun observeNext(): Flow<WorkoutRecord?> = workouts.observeNext().map { it?.toRecord() }
+  override fun observeNext(): Flow<WorkoutRecord?> =
+    workouts.observeNext().map { it?.toCanonicalRecord() }
 
   override suspend fun recent(limit: Int): List<WorkoutRecord> =
-    workouts.recent(limit).map { it.toRecord() }
+    workouts.recent(limit).map { it.toCanonicalRecord() }
 
   override suspend fun completedCount(): Int = workouts.completedCount()
 
   override suspend fun pendingDebrief(): List<WorkoutRecord> =
-    workouts.pendingDebrief().map { it.toRecord() }
+    workouts.pendingDebrief().map { it.toCanonicalRecord() }
 
-  override suspend fun all(): List<WorkoutRecord> = workouts.all().map { it.toRecord() }
+  override suspend fun all(): List<WorkoutRecord> = workouts.all().map { it.toCanonicalRecord() }
 
   override fun observePlaceNames(): Flow<Map<String, String>> =
     places?.observeAll()?.map { entries -> entries.associate { it.id to it.name } }
@@ -135,8 +137,9 @@ internal class RoomWorkoutCommands(
     ) {
       "Cannot edit a ${current.workout.status} workout: $id"
     }
-    check(current.workout.plan == edit.before) { "Edit of $id is based on a stale plan" }
-    current.toRecord().requirePlanReplacement(edit.after)
+    val record = current.toCanonicalRecord()
+    check(record.plan == edit.before) { "Edit of $id is based on a stale plan" }
+    record.requirePlanReplacement(edit.after)
     workouts.update(current.workout.copy(plan = edit.after))
     edits.insert(edit.toEntity(id))
   }
@@ -237,3 +240,7 @@ internal class RoomWorkoutCommands(
     return details
   }
 }
+
+/** One read path for every stored workout: merged ids never reach a consumer. */
+private fun WorkoutWithDetails.toCanonicalRecord(): WorkoutRecord =
+  toRecord().withCanonicalExerciseIds()

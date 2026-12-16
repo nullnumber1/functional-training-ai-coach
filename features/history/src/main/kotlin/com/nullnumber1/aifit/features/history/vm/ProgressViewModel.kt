@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.catalog.catalogNames
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
+import com.nullnumber1.aifit.core.model.withMergedIds
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import java.time.ZoneId
 import kotlin.time.Clock
@@ -57,7 +58,7 @@ class ProgressViewModel(
             if (formatter == null) {
               ProgressVmState.Loading
             } else {
-              val patternsById = exercises.associate { it.id.value to it.pattern }
+              val patternsById = exercises.associate { it.id.value to it.pattern }.withMergedIds()
               val names = catalogNames(exercises)
               val summary =
                 HistorySummaryCalculator.calculate(

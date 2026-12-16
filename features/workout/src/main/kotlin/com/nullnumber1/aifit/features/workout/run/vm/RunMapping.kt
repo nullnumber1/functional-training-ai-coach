@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.estimatedSeconds
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.withMergedIds
 import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
@@ -125,7 +126,7 @@ internal object RunMapping {
     logs: List<SetLog>,
     exercises: List<Exercise> = emptyList(),
   ): List<SetRowUi> {
-    val patterns = exercises.associate { it.id.value to it.pattern }
+    val patterns = exercises.associate { it.id.value to it.pattern }.withMergedIds()
     val byKey =
       logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
     return block.items.flatMapIndexed { itemIndex, item ->

@@ -13,3 +13,10 @@ val MERGED_EXERCISE_IDS: Map<String, String> =
 
 /** The current catalog id for a stored reference, whether it is current or merged away. */
 fun resolveExerciseId(id: String): String = MERGED_EXERCISE_IDS[id] ?: id
+
+/**
+ * Adds merged ids as keys pointing to the current id's value. Use for id-keyed lookups so a future
+ * merged entry is handled in every path that reads stored references.
+ */
+fun <T> Map<String, T>.withMergedIds(): Map<String, T> =
+  this + MERGED_EXERCISE_IDS.mapNotNull { (old, current) -> this[current]?.let { old to it } }

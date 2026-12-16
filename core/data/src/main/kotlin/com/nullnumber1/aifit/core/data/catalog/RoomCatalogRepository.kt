@@ -12,10 +12,10 @@ import com.nullnumber1.aifit.core.data.settings.NoAppLocales
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.ExerciseText
-import com.nullnumber1.aifit.core.model.MERGED_EXERCISE_IDS
 import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.resolveExerciseId
+import com.nullnumber1.aifit.core.model.withMergedIds
 import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -82,7 +82,7 @@ class RoomCatalogRepository(
           exerciseText(exercise, data.entries[exercise.id.value], data.sources, language)
       }
     // Merged ids resolve to the kept entry's text, so old history rows show the current name.
-    return current + MERGED_EXERCISE_IDS.mapNotNull { (old, id) -> current[id]?.let { old to it } }
+    return current.withMergedIds()
   }
 
   /**
