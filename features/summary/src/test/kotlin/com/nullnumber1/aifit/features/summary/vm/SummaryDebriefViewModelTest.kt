@@ -33,7 +33,6 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.summary.DebriefUiState
-import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.ReviewTitle
 import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
@@ -623,10 +622,8 @@ class SummaryDebriefViewModelTest {
       advanceUntilIdle()
 
       val review = ready(viewModel).summary.debrief as DebriefUiState.Review
-      assertEquals(
-        ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown),
-        review.rows.single().title,
-      )
+      // The id survives a failed catalog read; the composition falls back to the unknown label.
+      assertEquals(ReviewTitle.Catalog("synthetic_rpe"), review.rows.single().title)
     }
 
   @Test
@@ -641,7 +638,7 @@ class SummaryDebriefViewModelTest {
       advanceUntilIdle()
 
       val review = ready(viewModel).summary.debrief as DebriefUiState.Review
-      assertEquals(ReviewTitle.Text("Squat"), review.rows.single().title)
+      assertEquals(ReviewTitle.Catalog("synthetic_rpe"), review.rows.single().title)
       assertEquals(
         TechniqueContent(
           "Squat",
@@ -666,7 +663,8 @@ class SummaryDebriefViewModelTest {
       advanceUntilIdle()
 
       assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), factory.languages)
-      assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), catalog.textRequests)
+      // Catalog text is read once in Russian so its snapshot carries both catalog languages.
+      assertEquals(listOf(TextLanguage.RU, TextLanguage.RU), catalog.textRequests)
     }
 }
 

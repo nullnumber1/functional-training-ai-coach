@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
@@ -93,6 +94,8 @@ sealed interface SummaryVmUiState {
   data class Ready(
     val summary: SummaryUiState,
     val blockKinds: List<BlockKind>,
+    /** Both catalog languages, so review titles follow the locale without a new snapshot. */
+    val reviewNames: Map<String, ExerciseText> = emptyMap(),
     val saveError: Boolean = false,
     val dictationButton: DictationButtonState = DictationButtonState.Idle,
     val modelDownloadDialog: Boolean = false,
@@ -141,6 +144,7 @@ class SummaryViewModel(
   private var debriefFacts: DebriefFacts? = null
   private var exerciseNames: Map<String, String> = emptyMap()
   private var exerciseTechniques: Map<String, TechniqueContent> = emptyMap()
+  private var reviewNames: Map<String, ExerciseText> = emptyMap()
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
@@ -265,6 +269,7 @@ class SummaryViewModel(
       val resolved = resolveExerciseTexts()
       exerciseNames = resolved.names
       exerciseTechniques = resolved.techniques
+      reviewNames = resolved.reviewNames
       runner =
         factory.create(
           plan = record.plan,
@@ -287,6 +292,7 @@ class SummaryViewModel(
             debrief = if (runner != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
+        reviewNames = reviewNames,
         modelDownloadMb = modelDownloadMb,
       )
     // StateFlow collectors may have published dictation or model state while Loading.
@@ -302,24 +308,33 @@ class SummaryViewModel(
    */
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
 
-  /** Localized names and techniques, read in one catalog snapshot so the language is read once. */
+  /**
+   * Names of the current language for the AI, both languages for review titles, plus techniques.
+   */
   private data class ExerciseTexts(
     val names: Map<String, String>,
+    val reviewNames: Map<String, ExerciseText>,
     val techniques: Map<String, TechniqueContent>,
   )
 
   /**
-   * Localized catalog names for review titles and follow-up questions; ids never reach the UI. The
-   * same text snapshot resolves the techniques a review row opens. A failed catalog read must not
-   * block the summary, so rows fall back to their generic label.
+   * Catalog text for follow-up questions and review titles. Russian text carries both the local and
+   * the English name, so one snapshot serves every app language: the composition picks the title
+   * text for the current locale, and a configuration change no longer freezes an old name. A failed
+   * catalog read must not block the summary, so rows fall back to their generic label.
    */
   private suspend fun resolveExerciseTexts(): ExerciseTexts {
-    val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap())
+    val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap(), emptyMap())
     // One failed read must not discard the other: names and techniques resolve independently.
-    val texts = readCatalog { source.texts(language()) }.orEmpty()
+    val texts = readCatalog { source.texts(TextLanguage.RU) }.orEmpty()
     val exercises = readCatalog { source.all() }.orEmpty()
+    val russian = language() == TextLanguage.RU
     return ExerciseTexts(
-      names = texts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+      names =
+        texts.mapValues { (_, text) ->
+          if (russian) text.nameLocal.ifBlank { text.nameEnglish } else text.nameEnglish
+        },
+      reviewNames = texts,
       techniques =
         exercises.associate { it.id.value to techniqueContent(it, it.name, texts[it.id.value]) },
     )

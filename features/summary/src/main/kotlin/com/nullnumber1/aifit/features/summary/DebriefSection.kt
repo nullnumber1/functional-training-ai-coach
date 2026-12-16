@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -46,6 +47,9 @@ import java.util.Locale
 /** Test hook: locates the exercise title of one review group. */
 internal const val SUMMARY_REVIEW_TITLE_TAG = "summary_review_title"
 
+/** Locale of the catalog name shown in a review title. The app supports English and Russian. */
+private const val RUSSIAN_LANGUAGE = "ru"
+
 /** Phase-specific body of the voice debrief; no text placeholders while waiting (F19). */
 @Composable
 internal fun DebriefSection(
@@ -54,6 +58,8 @@ internal fun DebriefSection(
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
+  /** Catalog text of both languages, so a title follows the locale after a configuration change. */
+  reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
   when (phase) {
     DebriefUiState.Idle -> Unit
@@ -70,6 +76,7 @@ internal fun DebriefSection(
       var editingKey by remember { mutableStateOf<String?>(null) }
       ReviewTable(
         rows = phase.rows,
+        reviewNames = reviewNames,
         onKgChanged = callbacks.onKgChanged,
         onRowClick = { editingKey = it },
         onTechniqueClick = callbacks.onExerciseClick,
@@ -79,6 +86,7 @@ internal fun DebriefSection(
       if (editingRow != null) {
         ReviewEditorSheet(
           row = editingRow,
+          reviewNames = reviewNames,
           onSave = { values ->
             callbacks.onRowEdited(editingRow.key, values)
             editingKey = null
@@ -167,17 +175,33 @@ private fun QuestionBody(
   }
 }
 
+/**
+ * Resolves a title against the current configuration. A catalog exercise keeps only its id in the
+ * state, so a language change after the review was built still shows the name in the new language.
+ */
 @Composable
-internal fun ReviewTitle.resolve(): String =
+internal fun ReviewTitle.resolve(reviewNames: Map<String, ExerciseText> = emptyMap()): String =
   when (this) {
     is ReviewTitle.Text -> value
     is ReviewTitle.Resource -> stringResource(res)
+    is ReviewTitle.Catalog -> {
+      val locale = LocalConfiguration.current.locales[0]
+      val text = reviewNames[exerciseId]
+      val resolved =
+        if (locale.language.equals(RUSSIAN_LANGUAGE, ignoreCase = true)) {
+          text?.nameLocal?.takeIf { it.isNotBlank() } ?: text?.nameEnglish
+        } else {
+          text?.nameEnglish
+        }
+      resolved ?: stringResource(R.string.summary_debrief_exercise_unknown)
+    }
   }
 
 /** The single dense plan-versus-actual table; groups share one plan position (DESIGN.md). */
 @Composable
 private fun ReviewTable(
   rows: List<ReviewRow>,
+  reviewNames: Map<String, ExerciseText>,
   onKgChanged: (String, Double?) -> Unit,
   onRowClick: (String) -> Unit,
   onTechniqueClick: (TechniqueSheetTarget) -> Unit,
@@ -201,7 +225,7 @@ private fun ReviewTable(
     rows.forEach { row ->
       val group = reviewGroupKey(row.key)
       if (group != previousGroup) {
-        val title = row.title.resolve()
+        val title = row.title.resolve(reviewNames)
         val technique = row.technique
         // The title is the exercise name row: tapping it opens its technique, while the value cells
         // below keep their own edit action. The whole row is a proper 48 dp touch target.

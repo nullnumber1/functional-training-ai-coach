@@ -17,8 +17,10 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
@@ -44,6 +46,12 @@ import org.robolectric.annotation.Config
 class SummaryScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  private val reviewNames =
+    mapOf(
+      "Barbell_Squat" to
+        ExerciseText("Приседание со штангой", "Back squat", emptyList(), TextLanguage.RU),
+    )
 
   @Test fun light() = capture(ThemeMode.Light, filled = false, "summary_light")
 
@@ -239,14 +247,14 @@ class SummaryScreenScreenshotTest {
       listOf(
         ReviewRow(
           key = "s:0:0:0",
-          title = ReviewTitle.Text("Back squat"),
+          title = ReviewTitle.Catalog("Barbell_Squat"),
           plan = ReviewValues(kg = 60.0, reps = 8),
           actual = ReviewValues(kg = 62.5, reps = 6, done = true),
           editableKg = true,
         ),
         ReviewRow(
           key = "s:0:0:1",
-          title = ReviewTitle.Text("Back squat"),
+          title = ReviewTitle.Catalog("Barbell_Squat"),
           plan = ReviewValues(kg = 60.0, reps = 8),
           actual = ReviewValues(done = false),
         ),
@@ -280,6 +288,7 @@ class SummaryScreenScreenshotTest {
             onSave = {},
             debrief = phase,
             debriefCallbacks = callbacks,
+            reviewNames = reviewNames,
           )
         }
       }
