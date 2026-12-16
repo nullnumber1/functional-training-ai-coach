@@ -142,6 +142,55 @@ class CheckPluralsTest(unittest.TestCase):
         )
         self.assertEqual([], self.errors())
 
+    def test_multiple_plurals_are_all_checked(self):
+        self.write(
+            en=(
+                plural("alpha", [("one", "%d item"), ("other", "%d items")])
+                + plural("beta", [("one", "%d day"), ("other", "%d days")])
+            ),
+            ru=(
+                plural(
+                    "alpha",
+                    [
+                        ("one", "%1$d предмет"),
+                        ("few", "%1$d предмета"),
+                        ("many", "%1$d предметов"),
+                        ("other", "%1$d предмета"),
+                    ],
+                )
+                + plural(
+                    "beta",
+                    [
+                        ("one", "%1$d день"),
+                        ("few", "%1$d дня"),
+                        ("many", "%1$d дней"),
+                        ("other", "%1$d дня"),
+                    ],
+                )
+            ),
+        )
+        self.assertEqual([], self.errors())
+
+    def test_ru_d_for_en_s_fails(self):
+        self.write(
+            en=plural("budget", [("one", "%1$s token"), ("other", "%1$s tokens")]),
+            ru=plural(
+                "budget",
+                [
+                    ("one", "%1$d токен"),
+                    ("few", "%1$d токена"),
+                    ("many", "%1$d токенов"),
+                    ("other", "%1$d токена"),
+                ],
+            ),
+        )
+        self.assertTrue(
+            any(
+                "placeholder mismatch in one: ru uses d at position 1 where en other uses s" in e
+                for e in self.errors()
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

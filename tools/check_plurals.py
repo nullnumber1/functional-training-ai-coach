@@ -5,7 +5,8 @@ For every module, each `<plurals name=X>` in `values-ru` is paired with the same
 name in `values`. A Russian plural must have one, few, many and other; the English
 twin must have one and other; names must exist in both locales; and the argument
 positions used by every Russian item must match the English `other` item (or
-`one` when the number is legitimately omitted from both).
+`one` when the number is legitimately omitted from both), and a Russian `%d`
+is rejected where that English item uses `%s` for the same argument.
 
 Usage (Python 3.9+, stdlib only):
 
@@ -19,30 +20,42 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 REQUIRED_RU = ("one", "few", "many", "other")
 REQUIRED_EN = ("one", "other")
-FORMAT_RE = re.compile(r"%(?:(\d+)\$)?[sd]")
+FORMAT_RE = re.compile(r"%(?:(\d+)\$)?([sd])")
 
 Plural = Dict[str, str]
+Conversions = Dict[int, FrozenSet[str]]
 
 
-def placeholder_positions(text: str) -> Tuple[int, ...]:
-    """Argument positions referenced by `%d`, `%s`, `%1$d`, `%2$s`, etc.
+def placeholders(text: str) -> Conversions:
+    """Argument positions mapped to the `%d`/`%s` conversions used on them.
 
-    The conversion letter is ignored on purpose: `%d`, `%1$d` and `%1$s` all
-    consume the same argument and render the count identically. Explicit
-    numbering advances the implicit counter just like Java's Formatter does.
+    `%d`, `%1$d` and `%1$s` all consume the same argument, so positions are
+    compared regardless of spelling. The conversion letter still matters in one
+    direction: `%s` accepts any argument, while `%d` on a String argument throws
+    IllegalFormatConversionException. Explicit numbering advances the implicit
+    counter just like Java's Formatter does.
     """
-    positions: List[int] = []
+    found: Dict[int, Set[str]] = {}
     implicit = 1
     for match in FORMAT_RE.finditer(text):
         explicit = match.group(1)
         index = int(explicit) if explicit else implicit
-        positions.append(index)
+        found.setdefault(index, set()).add(match.group(2))
         implicit = index + 1
-    return tuple(sorted(set(positions)))
+    return {index: frozenset(chars) for index, chars in found.items()}
+
+
+def unsafe_conversions(ru: Conversions, en: Conversions) -> List[int]:
+    """Positions where Russian uses `%d` for an argument English formats as `%s`."""
+    return sorted(
+        position
+        for position in ru
+        if "d" in ru[position] and "s" in en.get(position, frozenset())
+    )
 
 
 def module_resource_dirs(root: Path) -> List[Path]:
@@ -73,11 +86,11 @@ def collect(directory: Path) -> Dict[str, Tuple[Path, Plural]]:
     return result
 
 
-def reference(en: Plural, ru_positions: Tuple[int, ...]) -> Tuple[Tuple[int, ...], str]:
+def reference(en: Plural, ru: Conversions) -> Tuple[Conversions, str]:
     """English item to compare a Russian item against, and its quantity name."""
-    other = placeholder_positions(en.get("other", ""))
-    one = placeholder_positions(en.get("one", ""))
-    if not ru_positions and other and not one:
+    other = placeholders(en.get("other", ""))
+    one = placeholders(en.get("one", ""))
+    if not ru and other and not one:
         return one, "one"
     return other, "other"
 
@@ -120,12 +133,20 @@ def check(root: Path) -> List[str]:
                 continue
 
             for quantity, text in ru_items.items():
-                ru_positions = placeholder_positions(text)
-                expected, item_name = reference(en_items, ru_positions)
-                if ru_positions != expected:
+                ru_ph = placeholders(text)
+                expected, item_name = reference(en_items, ru_ph)
+                if sorted(ru_ph) != sorted(expected):
                     errors.append(
                         f"{path_of(ru_path)}: {name}: placeholder mismatch in {quantity}: "
-                        f"ru {list(ru_positions)} vs en {item_name} {list(expected)}"
+                        f"ru {sorted(ru_ph)} vs en {item_name} {sorted(expected)}"
+                    )
+                    continue
+                unsafe = unsafe_conversions(ru_ph, expected)
+                if unsafe:
+                    errors.append(
+                        f"{path_of(ru_path)}: {name}: placeholder mismatch in {quantity}: "
+                        f"ru uses d at position {', '.join(map(str, unsafe))} "
+                        f"where en {item_name} uses s"
                     )
     return errors
 
