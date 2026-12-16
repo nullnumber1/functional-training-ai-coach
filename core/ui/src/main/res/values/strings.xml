@@ -25,6 +25,9 @@
   <string name="dictation_button_busy">Dictation in progress</string>
   <string name="dictation_open_settings">Open settings</string>
   <string name="value_with_unit">%1$s %2$s</string>
+  <!-- Sample content of the shared modal sheet screenshot test. -->
+  <string name="modal_sheet_sample_title">Sheet title</string>
+  <string name="modal_sheet_sample_text">Sheet body</string>
   <!-- Animation labels and preview fixtures are tools, not user-facing text. -->
   <string name="loading_dots_transition_label" translatable="false">loading-dots</string>
   <string name="loading_dot_animation_label" translatable="false">loading-dot-%1$d</string>
