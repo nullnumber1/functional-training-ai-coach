@@ -110,6 +110,7 @@ import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -168,6 +169,9 @@ internal fun collapsedFadeOrientation(
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
 internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
+internal const val DETAIL_BLOCK_HEADER_ICON_TAG = "detail_block_header_icon"
+internal const val DETAIL_BLOCK_HEADER_TEXT_TAG = "detail_block_header_text"
+internal const val DETAIL_BLOCK_HEADER_KIND_TAG = "detail_block_header_kind"
 internal const val DETAIL_TITLE_EXPANDED = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED = "detail_title_collapsed"
 internal const val HISTORY_EXERCISE_TAG = "history_detail_exercise"
@@ -745,6 +749,8 @@ private fun BlocksSection(
  * item first and then with the pill below, where the labels get the full width. It moves below when
  * it splits a word or when it costs either label an extra line. This is the same measured fallback
  * as the history list row, so the header is unchanged at font sizes where the trailing pill fits.
+ * When the pill moves below, its line joins the labels: three or more lines top-align the leading
+ * icon with the kind, as on Today (#312), while one and two lines stay centered.
  */
 @Composable
 private fun BlockHeader(block: DetailBlockUi) {
@@ -800,6 +806,16 @@ private fun BlockHeader(block: DetailBlockUi) {
       .first()
       .measure(constraints)
     val badgeBelow = headerBadgeBelow(trailing, fullWidth)
+    // The placed heading has the same label widths as the matching probe: the rating only joins the
+    // column when it moves below. The probe's measured line counts therefore describe the real
+    // text.
+    val measured = if (badgeBelow) fullWidth else trailing
+    val topAlign =
+      shouldTopAlignLeadingIcon(
+        kindLines = measured.kindLines,
+        formatLines = measured.formatLines,
+        extraLines = if (badgeBelow) 1 else 0,
+      )
     val header =
       subcompose("header") {
           BlockHeaderContent(
@@ -811,6 +827,7 @@ private fun BlockHeader(block: DetailBlockUi) {
             description,
             badgeBelow = badgeBelow,
             probe = false,
+            topAlign = topAlign,
           )
         }
         .first()
@@ -851,10 +868,15 @@ private fun BlockHeaderContent(
   ratingDescription: String,
   badgeBelow: Boolean,
   probe: Boolean,
+  topAlign: Boolean = false,
   measure: HeaderProbe? = null,
 ) {
   // The probe is measured but never placed; clearing each node keeps its text out of the heading.
   val clear = if (probe) Modifier.clearAndSetSemantics {} else Modifier
+  // Only the placed heading carries tags, so layout checks never pick up a probe's copy.
+  val iconModifier = if (probe) Modifier else Modifier.testTag(DETAIL_BLOCK_HEADER_ICON_TAG)
+  val textModifier = if (probe) Modifier else Modifier.testTag(DETAIL_BLOCK_HEADER_TEXT_TAG)
+  val kindModifier = if (probe) clear else clear.testTag(DETAIL_BLOCK_HEADER_KIND_TAG)
   val badgeModifier =
     if (probe) clear else Modifier.clearAndSetSemantics { contentDescription = ratingDescription }
   val badge: @Composable () -> Unit = {
@@ -864,18 +886,18 @@ private fun BlockHeaderContent(
   }
   Row(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-    verticalAlignment = Alignment.CenterVertically,
+    verticalAlignment = if (topAlign) Alignment.Top else Alignment.CenterVertically,
   ) {
     if (probe) {
       Box(Modifier.size(AppTheme.sizes.shapedIconLarge))
     } else {
-      BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge)
+      BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge, modifier = iconModifier)
     }
-    Column(Modifier.weight(1f)) {
+    Column(Modifier.weight(1f).then(textModifier)) {
       Text(
         kind,
         style = MaterialTheme.typography.titleLarge,
-        modifier = clear,
+        modifier = kindModifier,
         onTextLayout = {
           if (measure != null) {
             measure.kindLines = it.lineCount
