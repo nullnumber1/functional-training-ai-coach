@@ -126,7 +126,7 @@ class TodayScreenScreenshotTest {
                 text == longWorkout.title ||
                 // A stored start date formatted by java.time, not app copy.
                 text ==
-                  AppDateFormatter(Locale.getDefault())
+                  AppDateFormatter(Locale.ENGLISH)
                     .short(requireNotNull(unfinishedWorkout.unfinishedStart)) ||
                 // Block count in its own Text; the label beside it comes from resources.
                 text == nextWorkout.blocks.size.toString()
