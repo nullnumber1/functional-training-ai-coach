@@ -105,6 +105,8 @@ class ProgressLayoutInvariantsTest(
     /** The screenshot fixtures with the longest names, three-digit weights and places. */
     private fun longProgress(): ProgressUiState.Content {
       val place = PlaceLabel.Named(LONG_PLACE)
+      val running = requireNotNull(repeatedRunsProgress.running)
+      val repeated = running.repeated.first()
       return sampleProgress.copy(
         attendanceByPlace =
           sampleProgress.attendanceByPlace.map { week ->
@@ -139,16 +141,13 @@ class ProgressLayoutInvariantsTest(
           ),
         metcons = listOf(sampleProgress.metcons.first().copy(exercises = LONG_EXERCISE)),
         running =
-          repeatedRunsProgress.running?.copy(
+          running.copy(
             repeated =
               listOf(
-                repeatedRunsProgress.running!!
-                  .repeated
-                  .first()
-                  .copy(
-                    place = place,
-                    points = listOf(ChartPoint("Nov", 3_600f), ChartPoint("Dec", 3_725f)),
-                  ),
+                repeated.copy(
+                  place = place,
+                  points = listOf(ChartPoint("Nov", 3_600f), ChartPoint("Dec", 3_725f)),
+                ),
               ),
           ),
       )
