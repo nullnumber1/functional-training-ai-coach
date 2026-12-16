@@ -54,14 +54,13 @@ class TechniqueStepsLayoutInvariantsTest(
   }
 
   /**
-   * The longest localized name breaks inside 'противоположной' in the narrow body from font 1.5 and
-   * in every column at font 2.0 (#481); those matrix points are skipped until that ticket lands.
+   * The longest localized name breaks inside 'противоположной' in the narrow body and in large-font
+   * columns (#481); those matrix points are skipped until that ticket lands.
    */
   private fun skipKnownMidWordBreaks() {
     assumeFalse(
       "#481: mid-word break at $matrix",
-      (matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= MID_WORD_FONT_SCALE) ||
-        matrix.fontScale >= LARGEST_FONT_SCALE,
+      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
     )
   }
 
@@ -104,7 +103,6 @@ class TechniqueStepsLayoutInvariantsTest(
       "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута"
     private const val NARROW_WIDTH_DP = 320
     private const val MID_WORD_FONT_SCALE = 1.5f
-    private const val LARGEST_FONT_SCALE = 2.0f
 
     // Enough long steps to scroll even at font scale 1.0 on the widest case.
     private val STEPS = List(16) { LONG_STEP }

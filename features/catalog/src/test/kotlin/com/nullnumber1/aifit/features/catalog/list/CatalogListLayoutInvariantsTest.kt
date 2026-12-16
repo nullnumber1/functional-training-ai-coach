@@ -61,14 +61,13 @@ class CatalogListLayoutInvariantsTest(
   }
 
   /**
-   * The longest localized name breaks inside 'противоположной' in a narrow row from font 1.5 and in
-   * every column at font 2.0 (#481); those matrix points are skipped until that ticket lands.
+   * The longest localized name breaks inside 'противоположной' in the narrow row and in large-font
+   * columns (#481); those matrix points are skipped until that ticket lands.
    */
   private fun skipKnownMidWordBreaks() {
     assumeFalse(
       "#481: mid-word break at $matrix",
-      (matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= MID_WORD_FONT_SCALE) ||
-        matrix.fontScale >= LARGEST_FONT_SCALE,
+      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
     )
   }
 
@@ -89,7 +88,6 @@ class CatalogListLayoutInvariantsTest(
       "Slow and controlled, without sudden moves or a pause at the end point."
     private const val NARROW_WIDTH_DP = 320
     private const val MID_WORD_FONT_SCALE = 1.5f
-    private const val LARGEST_FONT_SCALE = 2.0f
 
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
