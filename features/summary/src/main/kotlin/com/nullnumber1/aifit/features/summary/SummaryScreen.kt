@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.ui.component.AppIcons
@@ -111,6 +112,8 @@ fun SummaryScreen(
   /** Null keeps the legacy summary; a non-null phase enables the voice debrief (F19). */
   debrief: DebriefUiState? = null,
   debriefCallbacks: DebriefCallbacks = noDebriefCallbacks,
+  /** Catalog text of both languages, used to resolve review titles in the current locale. */
+  reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
   var backgroundGeometry by remember {
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
@@ -173,6 +176,7 @@ fun SummaryScreen(
             callbacks = debriefCallbacks,
             dictationButton = dictationButton,
             modelDownloadMb = modelDownloadMb,
+            reviewNames = reviewNames,
           )
         }
       }

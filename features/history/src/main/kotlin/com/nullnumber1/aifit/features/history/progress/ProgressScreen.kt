@@ -44,9 +44,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
@@ -59,6 +61,8 @@ import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
@@ -451,11 +455,7 @@ private fun StrengthIsland(
       count = exercises.size.takeIf { it > 0 },
     )
     if (exercises.isEmpty()) {
-      Text(
-        text = stringResource(R.string.progress_strength_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
-      )
+      ProgressEmptyHint(stringResource(R.string.progress_strength_hint), BlockKind.Strength)
     } else {
       Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -515,11 +515,7 @@ private fun StrengthIsland(
           )
         }
       } else {
-        Text(
-          text = stringResource(R.string.progress_select_lift),
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
-        )
+        ProgressEmptyHint(stringResource(R.string.progress_select_lift), BlockKind.Strength)
       }
     }
   }
@@ -596,11 +592,7 @@ private fun MetconsIsland(metcons: List<MetconProgressUi>, modifier: Modifier = 
       count = metcons.size.takeIf { it > 0 },
     )
     if (metcons.isEmpty()) {
-      Text(
-        text = stringResource(R.string.progress_metcons_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
-      )
+      ProgressEmptyHint(stringResource(R.string.progress_metcons_hint), BlockKind.Metcon)
     } else {
       IslandGroup(title = null) {
         metcons.forEach { metcon -> row(metcon.key) { MetconChart(metcon) } }
@@ -648,6 +640,25 @@ private fun MetconChart(metcon: MetconProgressUi) {
       valueLabel = valueLabel,
       modifier = Modifier.fillMaxWidth(),
     )
+  }
+}
+
+/**
+ * Anchored hint for a section without data: an island that starts at the same edge as the section
+ * title and the other islands, a block-kind `ShapedIcon`, and caption text at the row inset. A bare
+ * inset text line has no anchor and reads as a layout accident (DESIGN.md, "Anchors and
+ * structure").
+ */
+@Composable
+private fun ProgressEmptyHint(text: String, kind: BlockKind) {
+  IslandGroup(title = null) {
+    row {
+      IslandRow(
+        headline = text,
+        headlineStyle = MaterialTheme.typography.bodyMedium,
+        leadingContent = { BlockKindIcon(kind, modifier = Modifier.islandRowAnchor()) },
+      )
+    }
   }
 }
 

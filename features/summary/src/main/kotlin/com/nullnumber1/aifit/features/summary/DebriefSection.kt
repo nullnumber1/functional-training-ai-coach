@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,9 +40,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
@@ -46,6 +54,9 @@ import java.util.Locale
 /** Test hook: locates the exercise title of one review group. */
 internal const val SUMMARY_REVIEW_TITLE_TAG = "summary_review_title"
 
+/** Locale of the catalog name shown in a review title. The app supports English and Russian. */
+private const val RUSSIAN_LANGUAGE = "ru"
+
 /** Phase-specific body of the voice debrief; no text placeholders while waiting (F19). */
 @Composable
 internal fun DebriefSection(
@@ -54,6 +65,8 @@ internal fun DebriefSection(
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
+  /** Catalog text of both languages, so a title follows the locale after a configuration change. */
+  reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
   when (phase) {
     DebriefUiState.Idle -> Unit
@@ -70,6 +83,7 @@ internal fun DebriefSection(
       var editingKey by remember { mutableStateOf<String?>(null) }
       ReviewTable(
         rows = phase.rows,
+        reviewNames = reviewNames,
         onKgChanged = callbacks.onKgChanged,
         onRowClick = { editingKey = it },
         onTechniqueClick = callbacks.onExerciseClick,
@@ -79,6 +93,7 @@ internal fun DebriefSection(
       if (editingRow != null) {
         ReviewEditorSheet(
           row = editingRow,
+          reviewNames = reviewNames,
           onSave = { values ->
             callbacks.onRowEdited(editingRow.key, values)
             editingKey = null
@@ -91,6 +106,7 @@ internal fun DebriefSection(
   }
 }
 
+/** The coach's follow-up as one anchored island, like the summary islands above it. */
 @Composable
 private fun QuestionBody(
   phase: DebriefUiState.Question,
@@ -99,85 +115,131 @@ private fun QuestionBody(
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
 ) {
-  Column(
-    modifier = modifier,
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = MaterialTheme.shapes.large,
+    modifier = modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ISLAND),
   ) {
-    // Earlier turns stay visible as a compact list, not chat bubbles (F19).
-    phase.turns.forEachIndexed { index, turn ->
-      Text(
-        text = turn.question,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-      Text(
-        text = turn.answer,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      if (index != phase.turns.lastIndex) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Column(
+      modifier = Modifier.padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      // Earlier turns stay inside the island as question and answer rows, not bare lines (F19).
+      // The answer keeps its supporting on-role, distinct from the question's onSurface role.
+      phase.turns.forEach { turn ->
+        Text(
+          text = turn.question,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_QUESTION),
+        )
+        Text(
+          text = turn.answer,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_ANSWER),
+        )
       }
-    }
-    Text(
-      text = phase.text,
-      style = MaterialTheme.typography.titleMedium,
-      modifier = Modifier.semantics { heading() },
-    )
-    OutlinedTextField(
-      value = phase.answer,
-      onValueChange = callbacks.onAnswer,
-      label = { Text(stringResource(R.string.summary_debrief_answer)) },
-      trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
-      supportingText =
-        modelDownloadMb?.let { (downloaded, total) ->
-          {
-            Text(
-              text =
-                stringResource(
-                  R.string.summary_model_download_progress,
-                  downloaded,
-                  total,
-                ),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-          }
-        },
-      minLines = 2,
-      modifier = Modifier.fillMaxWidth(),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-      Button(
-        onClick = callbacks.onSend,
-        enabled = phase.answer.isNotBlank(),
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      // The current question sits directly above its field, with the coach anchor as its row lead.
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(stringResource(R.string.summary_debrief_send))
+        ShapedIcon(
+          Icons.Default.Person,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_ANCHOR),
+        )
+        Text(
+          text = phase.text,
+          style = MaterialTheme.typography.titleMedium,
+          modifier =
+            Modifier.weight(1f).semantics { heading() }.testTag(SummaryTags.DEBRIEF_QUESTION_TEXT),
+        )
       }
-      OutlinedButton(
-        onClick = callbacks.onEnough,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
-      ) {
-        Text(stringResource(R.string.summary_debrief_enough))
+      OutlinedTextField(
+        value = phase.answer,
+        onValueChange = callbacks.onAnswer,
+        label = { Text(stringResource(R.string.summary_debrief_answer)) },
+        trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
+        supportingText =
+          modelDownloadMb?.let { (downloaded, total) ->
+            {
+              Text(
+                text =
+                  stringResource(
+                    R.string.summary_model_download_progress,
+                    downloaded,
+                    total,
+                  ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          },
+        minLines = 2,
+        modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        Button(
+          onClick = callbacks.onSend,
+          enabled = phase.answer.isNotBlank(),
+          shape = MaterialTheme.shapes.extraLarge,
+          modifier =
+            Modifier.weight(1f)
+              .heightIn(min = AppTheme.sizes.touchTarget)
+              .testTag(SummaryTags.DEBRIEF_QUESTION_SEND),
+        ) {
+          Icon(
+            Icons.AutoMirrored.Filled.Send,
+            contentDescription = null,
+            modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_SEND_ICON),
+          )
+          Spacer(Modifier.width(AppTheme.spacing.xs))
+          Text(stringResource(R.string.summary_debrief_send))
+        }
+        OutlinedButton(
+          onClick = callbacks.onEnough,
+          shape = MaterialTheme.shapes.extraLarge,
+          modifier =
+            Modifier.weight(1f)
+              .heightIn(min = AppTheme.sizes.touchTarget)
+              .testTag(SummaryTags.DEBRIEF_QUESTION_ENOUGH),
+        ) {
+          Text(stringResource(R.string.summary_debrief_enough))
+        }
       }
     }
   }
 }
 
+/**
+ * Resolves a title against the current configuration. A catalog exercise keeps only its id in the
+ * state, so a language change after the review was built still shows the name in the new language.
+ */
 @Composable
-internal fun ReviewTitle.resolve(): String =
+internal fun ReviewTitle.resolve(reviewNames: Map<String, ExerciseText> = emptyMap()): String =
   when (this) {
     is ReviewTitle.Text -> value
     is ReviewTitle.Resource -> stringResource(res)
+    is ReviewTitle.Catalog -> {
+      val locale = LocalConfiguration.current.locales[0]
+      val text = reviewNames[exerciseId]
+      val resolved =
+        if (locale.language.equals(RUSSIAN_LANGUAGE, ignoreCase = true)) {
+          text?.nameLocal?.takeIf { it.isNotBlank() } ?: text?.nameEnglish
+        } else {
+          text?.nameEnglish
+        }
+      resolved ?: stringResource(R.string.summary_debrief_exercise_unknown)
+    }
   }
 
 /** The single dense plan-versus-actual table; groups share one plan position (DESIGN.md). */
 @Composable
 private fun ReviewTable(
   rows: List<ReviewRow>,
+  reviewNames: Map<String, ExerciseText>,
   onKgChanged: (String, Double?) -> Unit,
   onRowClick: (String) -> Unit,
   onTechniqueClick: (TechniqueSheetTarget) -> Unit,
@@ -201,7 +263,7 @@ private fun ReviewTable(
     rows.forEach { row ->
       val group = reviewGroupKey(row.key)
       if (group != previousGroup) {
-        val title = row.title.resolve()
+        val title = row.title.resolve(reviewNames)
         val technique = row.technique
         // The title is the exercise name row: tapping it opens its technique, while the value cells
         // below keep their own edit action. The whole row is a proper 48 dp touch target.

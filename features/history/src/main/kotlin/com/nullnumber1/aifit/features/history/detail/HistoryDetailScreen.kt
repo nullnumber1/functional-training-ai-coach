@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -110,6 +111,7 @@ import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
@@ -175,6 +177,20 @@ internal const val DETAIL_BLOCK_HEADER_KIND_TAG = "detail_block_header_kind"
 internal const val DETAIL_TITLE_EXPANDED = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED = "detail_title_collapsed"
 internal const val HISTORY_EXERCISE_TAG = "history_detail_exercise"
+
+// Check-in and feedback rows share one leading anchor, so their headlines start at one x.
+internal const val DETAIL_CHECKIN_TIME_ANCHOR_TAG = "detail_checkin_time_anchor"
+internal const val DETAIL_CHECKIN_ENERGY_ANCHOR_TAG = "detail_checkin_energy_anchor"
+internal const val DETAIL_CHECKIN_SORE_ANCHOR_TAG = "detail_checkin_sore_anchor"
+internal const val DETAIL_CHECKIN_NOTE_ANCHOR_TAG = "detail_checkin_note_anchor"
+internal const val DETAIL_FEEDBACK_EFFORT_ANCHOR_TAG = "detail_feedback_effort_anchor"
+internal const val DETAIL_FEEDBACK_HOW_ANCHOR_TAG = "detail_feedback_how_anchor"
+internal const val DETAIL_CHECKIN_TIME_HEADLINE_TAG = "detail_checkin_time_headline"
+internal const val DETAIL_CHECKIN_ENERGY_HEADLINE_TAG = "detail_checkin_energy_headline"
+internal const val DETAIL_CHECKIN_SORE_HEADLINE_TAG = "detail_checkin_sore_headline"
+internal const val DETAIL_CHECKIN_NOTE_HEADLINE_TAG = "detail_checkin_note_headline"
+internal const val DETAIL_FEEDBACK_EFFORT_HEADLINE_TAG = "detail_feedback_effort_headline"
+internal const val DETAIL_FEEDBACK_HOW_HEADLINE_TAG = "detail_feedback_how_headline"
 
 /** Stateless card of one stored workout (F13); dose captions come from core:ui (#73, #195). */
 @Composable
@@ -603,6 +619,16 @@ private fun CoachNote(rationale: String) {
   }
 }
 
+/**
+ * Leading anchor of a check-in or feedback row. The icon names the row and stays decorative; the
+ * headline and its value still read as one node. The marker is the one layout guards use for
+ * settings rows, so all anchored islands are checked the same way.
+ */
+@Composable
+private fun HistoryRowAnchor(icon: ImageVector, tag: String) {
+  ShapedIcon(icon, modifier = Modifier.islandRowAnchor().testTag(tag))
+}
+
 @Composable
 private fun CheckinIsland(checkin: CheckinUi) {
   val areas = checkin.sore.map { stringResource(it.labelRes()) }
@@ -613,6 +639,10 @@ private fun CheckinIsland(checkin: CheckinUi) {
         IslandRow(
           stringResource(R.string.history_detail_checkin_time),
           headlineStyle = MaterialTheme.typography.titleMedium,
+          headlineModifier = Modifier.testTag(DETAIL_CHECKIN_TIME_HEADLINE_TAG),
+          leadingContent = {
+            HistoryRowAnchor(AppIcons.Stopwatch, DETAIL_CHECKIN_TIME_ANCHOR_TAG)
+          },
           trailing = {
             DoseChip(
               DosePart(
@@ -628,6 +658,8 @@ private fun CheckinIsland(checkin: CheckinUi) {
           IslandRow(
             stringResource(R.string.history_detail_energy),
             headlineStyle = MaterialTheme.typography.titleMedium,
+            headlineModifier = Modifier.testTag(DETAIL_CHECKIN_ENERGY_HEADLINE_TAG),
+            leadingContent = { HistoryRowAnchor(AppIcons.Bolt, DETAIL_CHECKIN_ENERGY_ANCHOR_TAG) },
             trailing = {
               val description =
                 stringResource(
@@ -650,6 +682,10 @@ private fun CheckinIsland(checkin: CheckinUi) {
         IslandRow(
           stringResource(R.string.history_detail_sore),
           headlineStyle = MaterialTheme.typography.titleMedium,
+          headlineModifier = Modifier.testTag(DETAIL_CHECKIN_SORE_HEADLINE_TAG),
+          leadingContent = {
+            HistoryRowAnchor(Icons.Default.Warning, DETAIL_CHECKIN_SORE_ANCHOR_TAG)
+          },
           supportingContent =
             if (areas.isEmpty()) {
               { Text(stringResource(R.string.history_detail_none)) }
@@ -686,6 +722,10 @@ private fun CheckinIsland(checkin: CheckinUi) {
           IslandRow(
             stringResource(R.string.history_detail_note),
             headlineStyle = MaterialTheme.typography.titleMedium,
+            headlineModifier = Modifier.testTag(DETAIL_CHECKIN_NOTE_HEADLINE_TAG),
+            leadingContent = {
+              HistoryRowAnchor(Icons.Default.Edit, DETAIL_CHECKIN_NOTE_ANCHOR_TAG)
+            },
             supporting = checkin.note,
             supportingMaxLines = 2,
           )
@@ -908,7 +948,9 @@ private fun BlockHeaderContent(
       Text(
         format,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The heading sits on the screen's tonal background; onSurface keeps the caption readable
+        // over every spot, at any content height and in every palette.
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = clear,
         onTextLayout = {
           if (measure != null) {
@@ -1352,6 +1394,10 @@ private fun FeedbackIsland(effort: Int?, howItWent: String?) {
           IslandRow(
             stringResource(R.string.history_detail_effort),
             headlineStyle = MaterialTheme.typography.titleMedium,
+            headlineModifier = Modifier.testTag(DETAIL_FEEDBACK_EFFORT_HEADLINE_TAG),
+            leadingContent = {
+              HistoryRowAnchor(AppIcons.LocalFireDepartment, DETAIL_FEEDBACK_EFFORT_ANCHOR_TAG)
+            },
             trailing = {
               DoseChip(
                 DosePart(
@@ -1371,6 +1417,10 @@ private fun FeedbackIsland(effort: Int?, howItWent: String?) {
           IslandRow(
             stringResource(R.string.history_detail_how_it_went),
             headlineStyle = MaterialTheme.typography.titleMedium,
+            headlineModifier = Modifier.testTag(DETAIL_FEEDBACK_HOW_HEADLINE_TAG),
+            leadingContent = {
+              HistoryRowAnchor(Icons.Default.Edit, DETAIL_FEEDBACK_HOW_ANCHOR_TAG)
+            },
             supporting = howItWent,
             supportingMaxLines = Int.MAX_VALUE,
           )

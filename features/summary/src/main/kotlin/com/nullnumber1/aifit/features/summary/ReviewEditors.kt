@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.history.formatRunClock
 import com.nullnumber1.aifit.core.model.history.parseRunClock
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
@@ -98,10 +99,11 @@ fun ReviewEditorSheet(
   onSave: (ReviewValues) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
   val sheetState = rememberReviewEditorSheetState()
   AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
-    ReviewEditorBody(row, onSave)
+    ReviewEditorBody(row, onSave, reviewNames)
   }
 }
 
@@ -109,6 +111,7 @@ fun ReviewEditorSheet(
 internal fun ReviewEditorBody(
   row: ReviewRow,
   onSave: (ReviewValues) -> Unit,
+  reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
   val initial = row.actual ?: ReviewValues()
   val locale = LocalConfiguration.current.locales[0]
@@ -139,7 +142,7 @@ internal fun ReviewEditorBody(
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
-    Text(text = row.title.resolve(), style = MaterialTheme.typography.titleLarge)
+    Text(text = row.title.resolve(reviewNames), style = MaterialTheme.typography.titleLarge)
     fields.forEach { field ->
       NumberField(row, field, inputs[field.tag].orEmpty()) { value ->
         inputs = inputs + (field.tag to value)
