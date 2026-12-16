@@ -56,6 +56,7 @@ class HistoryDetailTechniqueTest {
     val sheet = compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG)
     sheet.assertIsDisplayed()
     assertTrue("Back squat" in sheetTexts())
+    assertTrue("3 sets, 5 reps" in sheetTexts())
     text(label(CoreR.string.technique_empty), 1)
   }
 

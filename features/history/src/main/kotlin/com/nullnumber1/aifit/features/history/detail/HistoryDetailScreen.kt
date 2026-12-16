@@ -113,6 +113,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
+import com.nullnumber1.aifit.core.ui.label.doseText
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
@@ -937,6 +938,7 @@ private fun ItemFactRow(
     else MaterialTheme.colorScheme.onSurface
   val factColor =
     if (logged) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+  val dose = doseText(item.item)
   // One accessible node per item, as a list item reads.
   Row(
     Modifier.fillMaxWidth()
@@ -947,6 +949,7 @@ private fun ItemFactRow(
           onItemClick(
             TechniqueSheetTarget(
               content = item.technique,
+              doseText = dose,
               note = item.item.note ?: item.item.newExercise?.description,
             ),
           )

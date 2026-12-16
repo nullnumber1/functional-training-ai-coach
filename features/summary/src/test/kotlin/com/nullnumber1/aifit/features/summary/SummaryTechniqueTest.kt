@@ -2,10 +2,12 @@ package com.nullnumber1.aifit.features.summary
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,6 +26,7 @@ import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +37,7 @@ import org.robolectric.annotation.Config
 class SummaryTechniqueTest {
 
   @get:Rule val compose = createComposeRule()
+  private val density = mutableStateOf(1f)
 
   @Test
   fun `tapping a review exercise title opens its technique`() {
@@ -52,6 +56,12 @@ class SummaryTechniqueTest {
     assertEquals(
       label(CoreR.string.technique_open, "Back squat"),
       title.fetchSemanticsNode().config[SemanticsActions.OnClick].label,
+    )
+    val actualHeight = title.fetchSemanticsNode().size.height
+    assertTrue(
+      actualHeight >= AppTheme.sizes.touchTarget.value * density.value - 1f,
+      "title target is $actualHeight px at density ${density.value}, expected at least " +
+        "${AppTheme.sizes.touchTarget.value * density.value} px",
     )
     text("Back squat", 1)
 
@@ -89,6 +99,8 @@ class SummaryTechniqueTest {
     compose.setContent {
       AppTheme {
         Surface {
+          val localDensity = LocalDensity.current
+          LaunchedEffect(Unit) { density.value = localDensity.density }
           var technique by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
           SummaryScreen(
             state = SummaryUiState(workoutTitle = "Morning strength", effort = 7),

@@ -37,11 +37,11 @@ class TechniqueSheetScreenshotTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun russianLight() = capture(ThemeMode.Light, "technique_sheet_ru_light")
+  fun russianLight() = captureRu(ThemeMode.Light, "technique_sheet_ru_light")
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun russianLargeLight() = capture(ThemeMode.Light, "technique_sheet_ru_large_font_light")
+  fun russianLargeLight() = captureRu(ThemeMode.Light, "technique_sheet_ru_large_font_light")
 
   @Test
   fun modalSheet() {
@@ -68,6 +68,7 @@ class TechniqueSheetScreenshotTest {
       }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_sheet_host.png")
   }
 
@@ -77,6 +78,7 @@ class TechniqueSheetScreenshotTest {
       AppTheme { Surface { SheetSnackbarHost(SnackbarHostState()) { Text("Sheet body") } } }
     }
     compose.waitForIdle()
+    compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_snackbar_host.png")
   }
 
@@ -86,6 +88,27 @@ class TechniqueSheetScreenshotTest {
       AppTheme(theme.value) {
         Surface {
           TechniqueSheetContent("Back squat", emptyList(), steps)
+        }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
+  }
+
+  /** An empty Russian sheet exercises the moved localized image and empty-state strings. */
+  private fun captureRu(mode: ThemeMode, name: String) {
+    theme.value = ThemeSettings(mode = mode)
+    compose.setContent {
+      AppTheme(theme.value) {
+        Surface {
+          TechniqueSheetContent(
+            "Трастеры",
+            listOf("missing.png"),
+            emptyList(),
+          )
         }
       }
     }

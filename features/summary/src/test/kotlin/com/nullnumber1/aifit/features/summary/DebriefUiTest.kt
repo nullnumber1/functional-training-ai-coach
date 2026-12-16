@@ -4,10 +4,13 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -56,5 +59,42 @@ class DebriefUiTest {
       ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown),
       rows.first().title,
     )
+  }
+
+  @Test
+  fun `review rows resolve a catalog technique and a proposed exercise note`() {
+    val catalogTechnique =
+      TechniqueContent("Squat", listOf("squat.png"), listOf("Brace your core."))
+    val proposed =
+      Item(
+        null,
+        NewExercise("Burpee", MovementPattern.Cardio, emptyList(), "Coach note"),
+        2,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      )
+    val withProposal = plan.copy(blocks = plan.blocks.copyWith(proposed))
+
+    val rows =
+      buildReviewRows(
+        withProposal,
+        DebriefFacts(),
+        mapOf("Barbell_Squat" to "Squat"),
+        mapOf("Barbell_Squat" to catalogTechnique),
+      )
+
+    assertEquals(catalogTechnique, rows[0].technique)
+    assertEquals(TechniqueContent("Burpee", emptyList(), emptyList()), rows[1].technique)
+    assertEquals("Coach note", rows[1].note)
+    assertEquals(null, rows.last().technique)
+  }
+
+  private fun List<Block>.copyWith(proposed: Item): List<Block> = mapIndexed { index, block ->
+    if (index == 0) block.copy(items = block.items + proposed) else block
   }
 }

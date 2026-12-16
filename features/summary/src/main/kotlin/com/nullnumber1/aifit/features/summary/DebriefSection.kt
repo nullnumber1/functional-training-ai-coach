@@ -202,14 +202,12 @@ private fun ReviewTable(
       if (row.title != previousTitle) {
         val title = row.title.resolve()
         val technique = row.technique
-        Text(
-          text = title,
-          style = MaterialTheme.typography.titleMedium,
-          // The title is the exercise name row: tapping it opens its technique, while the value
-          // cells below keep their own edit action. clickable gives the row a 48 dp touch target
-          // without changing the compact table's layout.
+        // The title is the exercise name row: tapping it opens its technique, while the value cells
+        // below keep their own edit action. The whole row is a proper 48 dp touch target.
+        Row(
           modifier =
-            Modifier.padding(top = AppTheme.spacing.s)
+            Modifier.fillMaxWidth()
+              .heightIn(min = AppTheme.sizes.touchTarget)
               .then(
                 if (technique != null) {
                   Modifier.clickable(
@@ -226,7 +224,10 @@ private fun ReviewTable(
                   Modifier
                 },
               ),
-        )
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(text = title, style = MaterialTheme.typography.titleMedium)
+        }
         previousTitle = row.title
       }
       Row(
