@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.detail
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -36,6 +37,11 @@ class HistoryDetailRowAnchorTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h3600dp-xxhdpi", fontScale = 2f)
   fun `Russian check-in and feedback rows are anchored at double font`() = checkRows()
 
+  private fun SemanticsNode.collectDescribed(out: MutableList<SemanticsNode>) {
+    if (config.getOrNull(SemanticsProperties.ContentDescription) != null) out += this
+    children.forEach { it.collectDescribed(out) }
+  }
+
   private fun checkRows() {
     compose.setContent { AppTheme { Surface { HistoryDetailScreen(fullCheckin(), {}) } } }
     compose.waitForIdle()
@@ -50,9 +56,13 @@ class HistoryDetailRowAnchorTest {
           .onNodeWithTag(headlineTag, useUnmergedTree = true)
           .assertExists()
           .fetchSemanticsNode()
+      // The tag is on the ShapedIcon box, but a description would live on its inner icon. Walk
+      // the whole unmerged subtree so a described glyph fails the guard.
+      val described = mutableListOf<SemanticsNode>()
+      anchor.collectDescribed(described)
       assertTrue(
-        "$anchorTag must be decorative for screen readers",
-        anchor.config.getOrNull(SemanticsProperties.ContentDescription) == null,
+        "$anchorTag subtree must be decorative for screen readers: $described",
+        described.isEmpty(),
       )
       assertTrue(
         "$anchorTag must sit to the left of its headline",
