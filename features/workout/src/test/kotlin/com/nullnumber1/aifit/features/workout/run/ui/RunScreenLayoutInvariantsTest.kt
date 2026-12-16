@@ -21,8 +21,8 @@ import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
-import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustSheetContent
+import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,9 +55,9 @@ class RunScreenLayoutInvariantsTest(
   fun blockList() {
     val state = longState()
     renderRun(state, logContent = { RunPlanList(state.block.items) })
-    compose
-      .onNodeWithTag(RUN_SCROLL_VIEW_TAG)
-      .performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
+    compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performSemanticsAction(SemanticsActions.ScrollBy) {
+      check(it(0f, FAR_PX))
+    }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
   }
@@ -158,7 +158,7 @@ class RunScreenLayoutInvariantsTest(
             note = LONG_NOTE,
             completed = false,
             locked = false,
-          )
+          ),
         ),
       feedback = LONG_FEEDBACK,
       dictationButton = DictationButtonState.Idle,
