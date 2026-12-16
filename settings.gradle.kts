@@ -31,6 +31,9 @@ dependencyResolutionManagement {
 
 include(":app")
 
+// Custom detekt rules are loaded into every module by the aifit.detekt plugin.
+include(":detekt-rules")
+
 include(":navigation")
 
 include(":core:model")
