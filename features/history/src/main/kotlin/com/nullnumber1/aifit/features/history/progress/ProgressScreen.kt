@@ -59,6 +59,7 @@ import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
@@ -73,6 +74,8 @@ import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.text
+import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -756,20 +759,16 @@ internal val paceWithShortRun =
     running =
       RunningProgressUi(
         distanceByWeek =
-          listOf(
-            ChartPoint("Sep 14", 0f),
-            ChartPoint("Sep 21", 5.2f),
-            ChartPoint("Sep 28", 8f),
-            ChartPoint("Oct 5", 0f),
-            ChartPoint("Oct 12", 10.4f),
-            ChartPoint("Oct 19", 6.3f),
-            ChartPoint("Oct 26", 9.1f),
-            ChartPoint("Nov 2", 0f),
-            ChartPoint("Nov 9", 12.4f),
-            ChartPoint("Nov 16", 7.5f),
-            ChartPoint("Nov 23", 11.2f),
-            ChartPoint("Nov 30", 0.4f),
-          ),
+          run {
+            val formatter = AppDateFormatter(Locale.ENGLISH)
+            val first = LocalDate.of(2026, 9, 14)
+            listOf(0f, 5.2f, 8f, 0f, 10.4f, 6.3f, 9.1f, 0f, 12.4f, 7.5f, 11.2f, 0.4f).mapIndexed {
+              index,
+              km ->
+              val week = first.plusWeeks(index.toLong())
+              ChartPoint(formatter.short(week), km, formatter.month(week))
+            }
+          },
         pace =
           listOf(
             ChartPoint("Sep 21", 335f),

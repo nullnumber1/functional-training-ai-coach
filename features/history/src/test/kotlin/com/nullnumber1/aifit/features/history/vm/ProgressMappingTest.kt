@@ -188,7 +188,7 @@ class ProgressMappingTest {
     val content =
       progressState(summary, names, formatter = englishFormatter) as ProgressVmState.Content
 
-    assertEquals(listOf(ChartPoint("Nov 30", 3f)), content.attendance)
+    assertEquals(listOf(ChartPoint("Nov 30", 3f, "Nov")), content.attendance)
   }
 
   @Test
@@ -346,7 +346,7 @@ class ProgressMappingTest {
     val running = requireNotNull(ui.running)
 
     assertEquals(
-      listOf(ChartPoint("Nov 30", 8f), ChartPoint("Dec 7", 12.4f)),
+      listOf(ChartPoint("Nov 30", 8f, "Nov"), ChartPoint("Dec 7", 12.4f, "Dec")),
       running.distanceByWeek.takeLast(2),
     )
     assertEquals(
@@ -379,7 +379,7 @@ class ProgressMappingTest {
         as ProgressUiState.Content
     val running = requireNotNull(ui.running)
 
-    assertEquals(ChartPoint("Dec 7", 3f), running.distanceByWeek.last())
+    assertEquals(ChartPoint("Dec 7", 3f, "Dec"), running.distanceByWeek.last())
     assertEquals(emptyList<ChartPoint>(), running.pace)
   }
 
@@ -404,7 +404,7 @@ class ProgressMappingTest {
       )
     val week = running.distanceByWeek.last()
 
-    assertEquals(ChartPoint("Dec 7", 12.4f), week)
+    assertEquals(ChartPoint("Dec 7", 12.4f, "Dec"), week)
     assertEquals("12.4 km", distanceLabel(week.value, "km", Locale.ENGLISH))
     assertEquals("12.4 км", distanceLabel(week.value, "км", Locale.ENGLISH))
   }
@@ -430,7 +430,7 @@ class ProgressMappingTest {
       )
     val week = running.distanceByWeek.last()
 
-    assertEquals(ChartPoint("Dec 7", 0.4f), week)
+    assertEquals(ChartPoint("Dec 7", 0.4f, "Dec"), week)
     assertEquals("0.4 km", distanceLabel(week.value, "km", Locale.ENGLISH))
     assertEquals("0.4 км", distanceLabel(week.value, "км", Locale.ENGLISH))
   }
