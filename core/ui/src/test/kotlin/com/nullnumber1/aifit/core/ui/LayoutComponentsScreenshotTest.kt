@@ -86,8 +86,25 @@ class LayoutComponentsScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/stat_tile_row_font_scale_2.png")
   }
 
+  @Test fun sectionHeader() = sectionHeaderCapture("section_header_en")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun sectionHeaderDoubleFontScale() = sectionHeaderCapture("section_header_en_font_2")
+
   private fun countBadgeCapture(mode: ThemeMode, name: String) {
     compose.setContent { AppTheme(ThemeSettings(mode = mode)) { Surface { CountBadge(3) } } }
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun sectionHeaderCapture(name: String) {
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxWidth()) {
+          SectionHeader("Exercises with extra equipment", count = 12)
+        }
+      }
+    }
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
   }
 

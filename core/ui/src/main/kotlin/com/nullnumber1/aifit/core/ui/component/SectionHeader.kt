@@ -1,39 +1,76 @@
 package com.nullnumber1.aifit.core.ui.component
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.roundToInt
 
 /**
  * Section title in `titleLarge` with an optional count badge, as in "Blocks 3". The title starts at
- * the caller's content edge; place it in the same padded container as the cards below it.
+ * the caller's content edge; place it in the same padded container as the cards below it. When the
+ * title wraps, the badge follows the end of its last line instead of the row's far edge.
  */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, count: Int? = null) {
-  Row(
-    modifier = modifier.semantics { heading() },
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
+  var placement by remember { mutableStateOf<BadgePlacement?>(null) }
+  Box(modifier.semantics { heading() }) {
+    val onLayout: ((TextLayoutResult) -> Unit)? =
+      if (count != null) {
+        { result ->
+          val lastLine = result.lineCount - 1
+          val next =
+            BadgePlacement(
+              x = result.getLineRight(lastLine),
+              top = result.getLineTop(lastLine),
+              height = result.getLineBottom(lastLine) - result.getLineTop(lastLine),
+            )
+          // Writing an equal value keeps layout from re-triggering composition: the badge is an
+          // overlay and cannot change the width the title is given.
+          if (placement != next) placement = next
+        }
+      } else null
     Text(
       text = title,
       style = MaterialTheme.typography.titleLarge,
-      modifier = Modifier.weight(1f, fill = false),
+      modifier = Modifier.fillMaxWidth(),
+      onTextLayout = onLayout,
     )
-    if (count != null) {
-      CountBadge(count)
+    val badgePlacement = placement
+    if (badgePlacement != null && count != null) {
+      val density = LocalDensity.current
+      val badgeX = badgePlacement.x + with(density) { AppTheme.spacing.s.toPx() }
+      Box(Modifier.offset { IntOffset(badgeX.roundToInt(), badgePlacement.top.roundToInt()) }) {
+        Box(
+          Modifier.height(with(density) { badgePlacement.height.toDp() }),
+          contentAlignment = Alignment.CenterStart,
+        ) {
+          CountBadge(count)
+        }
+      }
     }
   }
 }
+
+/** Position of the count relative to the title's last line, in the title's local pixel space. */
+private data class BadgePlacement(val x: Float, val top: Float, val height: Float)
 
 @Preview
 @Composable
