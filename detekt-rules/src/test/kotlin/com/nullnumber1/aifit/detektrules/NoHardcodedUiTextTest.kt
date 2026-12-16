@@ -2,6 +2,8 @@ package com.nullnumber1.aifit.detektrules
 
 import dev.detekt.api.Config
 import dev.detekt.test.lint
+import dev.detekt.test.utils.compileForTest
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,6 +26,47 @@ class NoHardcodedUiTextTest {
       """
         .trimIndent()
     assertEquals(2, rule.lint(code).size)
+  }
+
+  @Test
+  fun `reports BasicText positional and named literals`() {
+    val code =
+      """
+      import androidx.compose.foundation.text.BasicText
+
+      @Composable
+      fun Screen() {
+        BasicText("Hello")
+        BasicText(text = "Hello")
+      }
+      """
+        .trimIndent()
+    assertEquals(2, rule.lint(code).size)
+  }
+
+  @Test
+  fun `ignores BasicText literals in test fixture files`() {
+    val code =
+      """
+      import androidx.compose.foundation.text.BasicText
+
+      @Composable
+      fun FixtureScreen() {
+        BasicText("Hello")
+        BasicText(text = "Hello")
+      }
+      """
+        .trimIndent()
+    val directory = Files.createTempDirectory("no-hardcoded-ui-text")
+    val fixtures = Files.createDirectories(directory.resolve("src/testFixtures/kotlin"))
+    val source = Files.writeString(fixtures.resolve("FixtureScreen.kt"), code)
+    source.toFile().deleteOnExit()
+    directory.toFile().deleteOnExit()
+
+    assertEquals(
+      emptyList<String>(),
+      rule.lint(compileForTest(source)).map { it.entity.ktElement.text },
+    )
   }
 
   @Test
@@ -56,7 +99,10 @@ class NoHardcodedUiTextTest {
       fun Screen() {
         Text(stringResource(R.string.start))
         Text("%d")
+        Text("%1${'$'}s")
+        Text("%.2f")
         Text("5")
+        Text("...")
         val text = "internal"
       }
 

@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 private const val CORE_UI_PACKAGE = "com.nullnumber1.aifit.core.ui"
 private val TEXT_CALLS = setOf("Text", "BasicText")
 private val TEXT_PARAMETERS = setOf("text", "label", "title", "contentDescription")
-private val TEST_PATH = Regex("""/(?:test|androidTest|commonTest|jvmTest)/""")
+private val TEST_PATH = Regex("""/(?:test|testFixtures|androidTest|commonTest|jvmTest)/""")
 private val FORMAT_ONLY = Regex("""^(?:%[0-9$]*(?:\.[0-9]+)?[a-zA-Z%])+$""")
 private val EXEMPT_ANNOTATIONS = setOf("Preview", "Test")
 private const val MESSAGE = "Visible UI text must come from string resources (use stringResource)."
@@ -26,7 +26,7 @@ private const val MESSAGE = "Visible UI text must come from string resources (us
 /**
  * Reports string literals passed as visible text to Compose calls: the positional or `text`
  * argument of `Text`/`BasicText`, and the `text`, `label`, `title` or `contentDescription` argument
- * of a composable from `core/ui`. Previews and tests are design-time samples, and
+ * of a composable from `core/ui`. Previews, tests and test fixtures are design-time samples, and
  * digit/punctuation-only or format-token literals are not translatable text, so all are exempt.
  */
 class NoHardcodedUiText(config: Config) :
