@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.summary
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,7 +26,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class ReviewTableLayoutInvariantsTest(
   fontScale: Float,
-  localeTag: String,
+  private val localeTag: String,
   widthDp: Int,
 ) {
   private val matrix = LayoutMatrix(fontScale, localeTag, widthDp)
