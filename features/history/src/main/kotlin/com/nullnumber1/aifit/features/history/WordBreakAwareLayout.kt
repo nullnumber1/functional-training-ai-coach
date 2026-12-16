@@ -24,7 +24,7 @@ internal fun WordBreakAwareLayout(
   inline: @Composable (onTextLayout: (TextLayoutResult) -> Unit) -> Unit,
   stacked: @Composable () -> Unit,
   modifier: Modifier = Modifier,
-  vararg inputs: Any?,
+  inputs: Array<out Any?> = emptyArray(),
 ) {
   BoxWithConstraints(modifier) {
     var stack by
