@@ -21,12 +21,12 @@ private const val tolerancePx = 1f
  *
  * A node opts out of the overflow check by carrying the [FadedOverflow] semantics key. The key is
  * set by `Modifier.fadeOverflow`; callers with text designed to truncate (`maxLines` and an
- * ellipsis) set it explicitly on that text. Text fields and children of scroll containers are not
- * checked against the root edges: a field renders its own label, and scrollable content may
- * legitimately sit outside the viewport while it is not at its end. The sheet inset is checked only
- * once the scroll container has reached its end, which is when the last element must be fully
- * visible. The tree walked is the one selected by [root]'s finder; pass an unmerged interaction
- * when text is merged into its parent.
+ * ellipsis) set it explicitly on that text. Text fields, including their own editable node, and
+ * children of scroll containers are not checked against the root edges: a field renders its own
+ * label and editor-driven value, and scrollable content may legitimately sit outside the viewport
+ * while it is not at its end. The sheet inset is checked only once the scroll container has reached
+ * its end, which is when the last element must be fully visible. The tree walked is the one
+ * selected by [root]'s finder; pass an unmerged interaction when text is merged into its parent.
  *
  * Compose UI Test 1.13.1 does not expose `enableAccessibilityChecks()` on the test classpath: the
  * API moved to the separate `ui-test-junit4-accessibility` artifact. TODO(#426): file a new task
@@ -154,7 +154,7 @@ private fun belowSheetViolation(
 }
 
 private fun SemanticsNode.isInsideTextField(): Boolean {
-  var current = parent
+  var current: SemanticsNode? = this
   while (current != null) {
     if (
       current.config.getOrNull(SemanticsProperties.EditableText) != null ||
