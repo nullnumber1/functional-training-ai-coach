@@ -96,4 +96,15 @@ val checkGoldenLocales =
     workingDir(layout.projectDirectory)
   }
 
-tasks.named("check") { dependsOn(checkGoldenLocales) }
+val testGoldenLocales =
+  tasks.register<Exec>("testGoldenLocales") {
+    group = "verification"
+    description = "Runs the Python unit tests for the golden locale checker."
+    commandLine("python3", "-m", "unittest", "tools.test_check_golden_locales")
+    workingDir(layout.projectDirectory)
+  }
+
+// CI and the pre-merge gate both run `detekt`, not `check`.
+tasks.named("detekt") { dependsOn(checkGoldenLocales, testGoldenLocales) }
+
+tasks.named("check") { dependsOn(checkGoldenLocales, testGoldenLocales) }
