@@ -2,9 +2,9 @@ package com.nullnumber1.aifit.features.workout.run.ui
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -64,7 +64,7 @@ class WorkoutRunRussianScreenshotTest {
   fun `ru amrap with round counter large font light`() {
     val state = longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS))
     render(state)
-    compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+    compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
     assertLongNames(state)
     compose.onNodeWithText("раундов выполнено", useUnmergedTree = true).assertExists()
     compose.assertScreenLayout()

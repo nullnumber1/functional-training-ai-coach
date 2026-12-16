@@ -18,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -252,19 +251,23 @@ class WorkoutRunScreenScreenshotTest {
   fun `the plan list replaces the duplicate exercises list`() {
     render({ sampleRunState() }, logContent = { RunPlanList(sampleBlock().items) })
     compose.onAllNodesWithText("Exercises").assertCountEquals(0)
-    compose.onAllNodesWithText("Romanian deadlift").assertCountEquals(1)
+    // Each exercise appears once in the plan and once in the pager (shown or peeking).
+    compose.onAllNodesWithText("Romanian deadlift").assertCountEquals(2)
     compose.onAllNodesWithText("Back squat").assertCountEquals(2)
   }
 
   @Test
-  fun `hero follows the current item index`() {
+  fun `hero follows the current item index and peeks the neighbour`() {
     compose.setContent {
       AppTheme {
         WorkoutRunScreenContent(sampleRunState().copy(itemIndex = 1), {}, {}, {}, {}, {}, {})
       }
     }
+    compose.waitForIdle()
+    compose.onNodeWithTag("${RUN_EXERCISE_PAGE_TAG}1").assertExists()
     compose.onAllNodes(hasText("Romanian deadlift")).assertCountEquals(1)
-    compose.onAllNodes(hasText("Back squat")).assertCountEquals(0)
+    // The previous card peeks in so the swipe is visible without trying it.
+    compose.onAllNodes(hasText("Back squat")).assertCountEquals(1)
   }
 
   @Test
@@ -433,7 +436,7 @@ class WorkoutRunScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun largeFontScrolledLight() {
     render({ sampleRunState() })
-    compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+    compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
@@ -471,9 +474,11 @@ class WorkoutRunScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `content scrolls clear of the floating toolbar`() {
     render({ sampleRunState() }, logContent = { RunPlanList(sampleBlock().items) })
-    compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+    compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
     compose.waitForIdle()
-    val lastPosition = compose.onNodeWithText("Romanian deadlift").fetchSemanticsNode().boundsInRoot
+    // Index 1 is the plan heading; index 0 is the peeking hero card.
+    val lastPosition =
+      compose.onAllNodesWithText("Romanian deadlift")[1].fetchSemanticsNode().boundsInRoot
     val action =
       compose.onNodeWithText(label(R.string.run_next_block)).fetchSemanticsNode().boundsInRoot
     assertTrue(lastPosition.bottom < action.top)

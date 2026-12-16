@@ -176,7 +176,14 @@ fun WorkoutRunRoute(
       onBack = onBack,
       onRestart = { viewModel.onAdjustEvent(RunAdjustEvent.Restart) },
       onCancelWorkout = { viewModel.onAdjustEvent(RunAdjustEvent.CancelWorkout) },
-      onTechnique = { onAdjustEvent(RunAdjustEvent.OpenTechnique) },
+      // The hero's info button belongs to the shown page, not to the automatic position.
+      onTechnique = {
+        val run = (state as? RunScreenState.Ready)?.run
+        if (run != null) {
+          onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
+        }
+      },
+      onExerciseShown = viewModel::onExerciseShown,
       onRest = {
         askNotificationPermission()
         onAdjustEvent(RunAdjustEvent.Rest)
