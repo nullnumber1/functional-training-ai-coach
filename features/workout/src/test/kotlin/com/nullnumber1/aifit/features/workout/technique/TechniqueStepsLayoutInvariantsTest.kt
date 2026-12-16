@@ -44,9 +44,8 @@ class TechniqueStepsLayoutInvariantsTest(
   @Test
   fun stepsKeepLayoutInvariantsAtTheEndOfTheScroll() {
     render()
-    compose
-      .onNodeWithTag(TECHNIQUE_SCROLL_TAG)
-      .performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
+    val scroll = compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG)
+    scroll.performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
   }

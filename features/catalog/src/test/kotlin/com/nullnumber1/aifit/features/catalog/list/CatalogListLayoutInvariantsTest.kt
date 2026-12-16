@@ -43,9 +43,8 @@ class CatalogListLayoutInvariantsTest(
   @Test
   fun rowsKeepLayoutInvariantsAtTheEndOfTheScroll() {
     render()
-    compose
-      .onNodeWithTag(EXERCISES_LIST_TAG)
-      .performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
+    val scroll = compose.onNodeWithTag(EXERCISES_LIST_TAG)
+    scroll.performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
   }
