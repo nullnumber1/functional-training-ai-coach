@@ -40,10 +40,10 @@ class DebriefUiTest {
     )
 
   @Test
-  fun `review titles use resolved names and localized format labels`() {
-    val rows = buildReviewRows(plan, DebriefFacts(), mapOf("Barbell_Squat" to "Присед со штангой"))
+  fun `a catalog item keeps its id in the title and a score uses a localized label`() {
+    val rows = buildReviewRows(plan, DebriefFacts(), mapOf("Barbell_Squat" to "Squat"))
 
-    assertEquals(ReviewTitle.Text("Присед со штангой"), rows.first().title)
+    assertEquals(ReviewTitle.Catalog("Barbell_Squat"), rows.first().title)
     val scoreTitle = rows.last().title
     assertTrue(scoreTitle is ReviewTitle.Resource)
     assertEquals(BlockFormat.Amrap.labelRes(), scoreTitle.res)
@@ -52,13 +52,33 @@ class DebriefUiTest {
   }
 
   @Test
-  fun `a missing catalog name falls back to a label instead of a raw id`() {
+  fun `a catalog id survives a missing name instead of storing a resolved string`() {
     val rows = buildReviewRows(plan, DebriefFacts(), emptyMap())
 
-    assertEquals(
-      ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown),
-      rows.first().title,
-    )
+    assertEquals(ReviewTitle.Catalog("Barbell_Squat"), rows.first().title)
+  }
+
+  @Test
+  fun `a proposed exercise keeps its free text and an unnamed item keeps a resource`() {
+    val proposed =
+      Item(
+        null,
+        NewExercise("Burpee", MovementPattern.Cardio, emptyList(), ""),
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      )
+    val unnamed = proposed.copy(newExercise = null)
+    val withBoth = plan.copy(blocks = plan.blocks.copyWith(proposed).copyWith(unnamed))
+    val rows = buildReviewRows(withBoth, DebriefFacts())
+
+    assertEquals(ReviewTitle.Text("Burpee"), rows[1].title)
+    assertEquals(ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown), rows[2].title)
   }
 
   @Test

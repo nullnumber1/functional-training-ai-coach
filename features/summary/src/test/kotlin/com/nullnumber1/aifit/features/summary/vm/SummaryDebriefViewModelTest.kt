@@ -17,12 +17,15 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.NewExercise
+import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -33,7 +36,6 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.summary.DebriefUiState
-import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.ReviewTitle
 import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
@@ -81,6 +83,7 @@ class SummaryDebriefViewModelTest {
   ) : DebriefRunnerFactory {
     val exchanges = mutableListOf<DebriefExchange>()
     val languages = mutableListOf<TextLanguage>()
+    val observedNames = mutableListOf<Map<String, String>>()
 
     override fun create(
       plan: WorkoutPlan,
@@ -90,6 +93,7 @@ class SummaryDebriefViewModelTest {
       exerciseNames: Map<String, String>,
     ): DebriefRunner {
       languages += language
+      observedNames += exerciseNames
       return DebriefRunner { exchange ->
         exchanges += exchange
         answer(exchange)
@@ -623,10 +627,8 @@ class SummaryDebriefViewModelTest {
       advanceUntilIdle()
 
       val review = ready(viewModel).summary.debrief as DebriefUiState.Review
-      assertEquals(
-        ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown),
-        review.rows.single().title,
-      )
+      // The id survives a failed catalog read; the composition falls back to the unknown label.
+      assertEquals(ReviewTitle.Catalog("synthetic_rpe"), review.rows.single().title)
     }
 
   @Test
@@ -641,7 +643,7 @@ class SummaryDebriefViewModelTest {
       advanceUntilIdle()
 
       val review = ready(viewModel).summary.debrief as DebriefUiState.Review
-      assertEquals(ReviewTitle.Text("Squat"), review.rows.single().title)
+      assertEquals(ReviewTitle.Catalog("synthetic_rpe"), review.rows.single().title)
       assertEquals(
         TechniqueContent(
           "Squat",
@@ -666,7 +668,58 @@ class SummaryDebriefViewModelTest {
       advanceUntilIdle()
 
       assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), factory.languages)
-      assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), catalog.textRequests)
+      assertEquals(
+        listOf(mapOf("synthetic_rpe" to "Присед"), mapOf("synthetic_rpe" to "Squat")),
+        factory.observedNames,
+      )
+    }
+
+  @Test
+  fun `a technique opened in English keeps the English name and steps`() =
+    runTest(dispatcher) {
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel =
+        viewModel(
+          DebriefWorkouts(record, mutableListOf()),
+          factory,
+          catalog = LanguageCatalog(TextLanguage.EN),
+        )
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(
+        TechniqueContent("Squat", emptyList(), listOf("Step")),
+        review.rows.single().technique,
+      )
+    }
+
+  @Test
+  fun `a technique opened in Russian keeps the Russian name and steps`() =
+    runTest(dispatcher) {
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel =
+        viewModel(
+          DebriefWorkouts(record, mutableListOf()),
+          factory,
+          catalog = LanguageCatalog(TextLanguage.RU),
+        )
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(
+        TechniqueContent(
+          "Присед",
+          emptyList(),
+          listOf("Шаг"),
+          "Squat",
+          SYNTHETIC_SOURCE,
+        ),
+        review.rows.single().technique,
+      )
     }
 }
 
@@ -689,19 +742,36 @@ private object NamesOnlyCatalog : CatalogRepository {
     )
 }
 
+private val SYNTHETIC_SOURCE = Source("Synthetic source", "", "")
+
+/** Two distinct text snapshots: identical text in both languages could hide a locale regression. */
 private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {
-  val textRequests = mutableListOf<TextLanguage>()
+  private val exercise =
+    Exercise(
+      ExerciseId("synthetic_rpe"),
+      "Squat",
+      MovementPattern.Squat,
+      listOf(Equipment.Bodyweight),
+      instructions = listOf("Step"),
+    )
 
   override fun language(): TextLanguage = current
 
-  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> {
-    textRequests += language
-    return emptyMap()
-  }
+  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> =
+    mapOf(
+      "synthetic_rpe" to
+        ExerciseText(
+          nameLocal = if (language == TextLanguage.RU) "Присед" else "",
+          nameEnglish = "Squat",
+          steps = listOf(if (language == TextLanguage.RU) "Шаг" else "Step"),
+          stepsLanguage = language,
+          source = if (language == TextLanguage.RU) SYNTHETIC_SOURCE else null,
+        ),
+    )
 
-  override fun observeAll(): Flow<List<Exercise>> = flowOf(emptyList())
+  override fun observeAll(): Flow<List<Exercise>> = flowOf(listOf(exercise))
 
-  override suspend fun all(): List<Exercise> = emptyList()
+  override suspend fun all(): List<Exercise> = listOf(exercise)
 
   override suspend fun custom(): List<Exercise> = emptyList()
 

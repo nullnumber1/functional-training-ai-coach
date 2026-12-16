@@ -156,6 +156,7 @@ fun SummaryRoute(
           modelDownloadMb = ready.modelDownloadMb,
           debrief = ready.summary.debrief,
           debriefCallbacks = debriefCallbacks,
+          reviewNames = ready.reviewNames,
           modifier =
             Modifier.weight(1f)
               .fillMaxWidth()
