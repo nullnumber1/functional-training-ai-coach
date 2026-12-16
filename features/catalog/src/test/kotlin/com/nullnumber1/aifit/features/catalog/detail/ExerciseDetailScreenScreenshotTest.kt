@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -143,6 +144,46 @@ class ExerciseDetailScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianDoubleFontLight() =
     captureRussian(ThemeMode.Light, "exercise_detail_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun collapsedWindmillEnglishTitleLight() =
+    captureCollapsed(WINDMILL, ThemeMode.Light, "exercise_detail_collapsed_windmill_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun collapsedWindmillEnglishTitleDoubleFontLight() =
+    captureCollapsed(WINDMILL, ThemeMode.Light, "exercise_detail_collapsed_windmill_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun collapsedLongestRussianTitleLight() =
+    captureCollapsed(LONGEST_RU, ThemeMode.Light, "exercise_detail_collapsed_longest_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun collapsedLongestRussianTitleDoubleFontLight() =
+    captureCollapsed(LONGEST_RU, ThemeMode.Light, "exercise_detail_collapsed_longest_ru_fs2_light")
+
+  /** Scrolls past the expanded title, then captures the pinned one-line header. */
+  private fun captureCollapsed(title: String, mode: ThemeMode, name: String) {
+    val state =
+      sampleDetailContent.copy(
+        exercise = sampleDetailContent.exercise.copy(id = "audit", name = title),
+      )
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent {
+      AppTheme(settings.value) { Surface { ExerciseDetailScreen(state, {}, {}) } }
+    }
+    compose.waitForIdle()
+    compose.onNodeWithText("Drive through your heels.").performScrollTo()
+    compose.waitForIdle()
+    compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED_TAG).assertExists()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
@@ -286,5 +327,11 @@ class ExerciseDetailScreenScreenshotTest {
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     compose.assertContrastGuardAcrossThemes(settings)
+  }
+
+  private companion object {
+    const val WINDMILL = "Advanced Kettlebell Windmill"
+    const val LONGEST_RU =
+      "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
   }
 }
