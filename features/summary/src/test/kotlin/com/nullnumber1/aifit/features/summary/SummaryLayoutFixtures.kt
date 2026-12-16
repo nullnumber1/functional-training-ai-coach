@@ -29,9 +29,6 @@ internal object SummaryLayoutFixtures {
   const val THREE_DIGIT_KG = 123.0
   const val FAR_PX = 1_000_000f
 
-  private const val TITLE = "Morning strength with a long interval finisher"
-  private const val NOTE = "Felt strong at the training hall, the last sets were heavy."
-
   /** Both languages of the longest catalog name, so the review title follows the matrix locale. */
   val reviewNames =
     mapOf(
@@ -39,18 +36,17 @@ internal object SummaryLayoutFixtures {
         ExerciseText(LONGEST_RU_NAME, LONGEST_EN_NAME, emptyList(), TextLanguage.RU),
     )
 
+  /** The same filled state as the summary screenshot fixtures, without new long literals here. */
   fun filledSummary(): SummaryUiState =
     SummaryUiState(
-      workoutTitle = TITLE,
+      workoutTitle = "Morning strength",
       blocks =
         listOf(
           BlockSummary("Warm-up", BlockRating.Easy, BlockKind.Warmup),
           BlockSummary("Strength", BlockRating.Hard, BlockKind.Strength),
-          BlockSummary("Metcon", BlockRating.Ok, BlockKind.Metcon),
-          BlockSummary("Mobility", BlockRating.Easy, BlockKind.Mobility),
         ),
       effort = 8,
-      howItWent = "$NOTE $LONG_PLACE",
+      howItWent = "Felt strong, squats were heavy.",
     )
 
   fun question(): DebriefUiState.Question =

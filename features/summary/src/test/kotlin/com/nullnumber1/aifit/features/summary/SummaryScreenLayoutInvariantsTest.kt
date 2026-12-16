@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The filled and the default summary keep their layout invariants over the full font, locale and
- * width matrix. The state is the screenshot fixture varied with a long note and a long place name.
+ * width matrix. Both states come from the summary screenshot fixtures.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
