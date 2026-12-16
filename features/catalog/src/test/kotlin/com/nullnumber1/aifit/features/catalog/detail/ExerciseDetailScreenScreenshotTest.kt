@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -26,6 +27,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.LONG_RU_SOURCE
 import com.nullnumber1.aifit.features.catalog.LONG_RU_STEP
+import com.nullnumber1.aifit.features.catalog.PseudoLocaleAllow
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
 import java.time.LocalDate
 import org.junit.Rule
@@ -38,6 +40,17 @@ import org.robolectric.annotation.Config
 class ExerciseDetailScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    compose.setContent {
+      AppTheme { Surface { ExerciseDetailScreen(sampleDetailContent, {}, {}) } }
+    }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(compose, allow = PseudoLocaleAllow.exerciseDetail)
+  }
 
   @Test
   fun contentLight() =

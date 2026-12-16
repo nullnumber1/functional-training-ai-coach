@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -25,6 +26,26 @@ import org.robolectric.annotation.Config
 class OnboardingRouteScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    val viewModel =
+      OnboardingViewModel(
+        defaultSeed = "Synthetic seed from the onboarding module",
+        profile = PreviewDeps(),
+        places = PreviewPlaces(),
+        settings = PreviewDeps(),
+        checker = PreviewAi(),
+        clients = PreviewAi(),
+        clock = Clock.System,
+        zone = ZoneId.of("UTC"),
+      )
+    compose.setContent { AppTheme { Surface { OnboardingRoute(viewModel, onDone = {}) } } }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(compose, allow = { false })
+  }
 
   @Test fun routeLight() = capture(ThemeMode.Light, "onboarding_route_light")
 

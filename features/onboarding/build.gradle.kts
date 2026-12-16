@@ -3,6 +3,12 @@ import org.gradle.api.tasks.testing.Test
 
 plugins { id("aifit.feature") }
 
+android {
+  buildTypes {
+    debug { isPseudoLocalesEnabled = true }
+  }
+}
+
 dependencies {
   implementation(projects.core.data)
   implementation(projects.core.ai)
