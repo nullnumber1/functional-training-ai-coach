@@ -4,7 +4,12 @@ plugins {
   id("aifit.screenshot")
 }
 
-android { testFixtures { enable = true } }
+android {
+  testFixtures { enable = true }
+  buildTypes {
+    debug { isPseudoLocalesEnabled = true }
+  }
+}
 
 dependencies {
   api(libs.materialKolor)

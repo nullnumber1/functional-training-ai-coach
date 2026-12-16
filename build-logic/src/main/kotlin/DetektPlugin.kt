@@ -16,6 +16,8 @@ class DetektPlugin : Plugin<Project> {
       parallel.set(true)
       config.setFrom(target.rootProject.layout.projectDirectory.file("config/detekt/detekt.yml"))
     }
+    // Custom rules are loaded in detekt's own classloader, not on the compile classpath.
+    target.dependencies.add("detektPlugins", target.project(":detekt-rules"))
     registerCodeRulesCheck(target)
   }
 }
