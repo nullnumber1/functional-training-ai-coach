@@ -48,7 +48,7 @@ class RunScreenLayoutInvariantsTest(
   @Test
   fun heroCard() {
     renderRun(longState())
-    compose.assertLayoutInvariants(compose.onRoot())
+    assertScreenInvariants()
   }
 
   @Test
@@ -59,7 +59,16 @@ class RunScreenLayoutInvariantsTest(
       check(it(0f, FAR_PX))
     }
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    assertScreenInvariants()
+  }
+
+  /** Keeps the helper's violation list on one line so CI summaries show which invariant failed. */
+  private fun assertScreenInvariants() {
+    try {
+      compose.assertLayoutInvariants(compose.onRoot())
+    } catch (failure: IllegalStateException) {
+      throw IllegalStateException(failure.message?.replace('\n', ' '), failure)
+    }
   }
 
   @Test
