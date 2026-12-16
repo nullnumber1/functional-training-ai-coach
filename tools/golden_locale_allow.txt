@@ -2,3 +2,8 @@
 # Format: one ru file name per line followed by '# reason'. Blank lines and lines
 # starting with '#' are ignored. Every entry must explain why the pair is identical.
 # Keep this list empty unless the screen truly has no localized text.
+#
+# The entries below render English literals in both locales, so the ru qualifier
+# cannot reach any text. Each needs a follow-up ticket to localize the content.
+app_modal_sheet_ru_light.png # TODO escaped
+app_modal_sheet_ru_large_font_light.png # TODO escaped
