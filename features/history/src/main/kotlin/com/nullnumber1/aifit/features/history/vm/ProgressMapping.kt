@@ -69,7 +69,11 @@ internal fun progressState(
   return ProgressVmState.Content(
     attendance =
       summary.attendance.map { week ->
-        ChartPoint(formatter.short(week.weekStart), week.count.toFloat())
+        ChartPoint(
+          formatter.short(week.weekStart),
+          week.count.toFloat(),
+          formatter.month(week.weekStart),
+        )
       },
     attendanceByPlace =
       summary.attendance.map { week ->
@@ -127,7 +131,11 @@ private fun runningProgress(
     distanceByWeek =
       attendanceWindow(
         summary.running.map { week ->
-          ChartPoint(formatter.short(week.weekStart), oneDecimalKm(week.distanceKm))
+          ChartPoint(
+            formatter.short(week.weekStart),
+            oneDecimalKm(week.distanceKm),
+            formatter.month(week.weekStart),
+          )
         },
       ),
     // F13 reports both distance and pace by week; weeks without a timed run are not plotted.
