@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.ExerciseText
@@ -181,11 +183,8 @@ private fun QuestionBody(
         minLines = 2,
         modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
       )
-      // The actions share the row while both labels fit and stack as whole buttons otherwise, so a
-      // large font or a narrow screen never splits a label inside a word.
-      FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      EqualOrStackedActions(
+        spacing = AppTheme.spacing.s,
         modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ACTIONS),
       ) {
         Button(
@@ -193,8 +192,7 @@ private fun QuestionBody(
           enabled = phase.answer.isNotBlank(),
           shape = MaterialTheme.shapes.extraLarge,
           modifier =
-            Modifier.weight(1f)
-              .heightIn(min = AppTheme.sizes.touchTarget)
+            Modifier.heightIn(min = AppTheme.sizes.touchTarget)
               .testTag(SummaryTags.DEBRIEF_QUESTION_SEND),
         ) {
           Icon(
@@ -209,11 +207,54 @@ private fun QuestionBody(
           onClick = callbacks.onEnough,
           shape = MaterialTheme.shapes.extraLarge,
           modifier =
-            Modifier.weight(1f)
-              .heightIn(min = AppTheme.sizes.touchTarget)
+            Modifier.heightIn(min = AppTheme.sizes.touchTarget)
               .testTag(SummaryTags.DEBRIEF_QUESTION_ENOUGH),
         ) {
           Text(stringResource(R.string.summary_debrief_enough))
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Lays out the actions as equal halves of the row, like a weighted row, while every action fits its
+ * half unbroken; otherwise they stack at full width. A large font or a narrow screen then never
+ * splits a label inside a word, and the common case keeps its equal-width pair.
+ */
+@Composable
+private fun EqualOrStackedActions(
+  spacing: Dp,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  Layout(content = content, modifier = modifier) { measurables, constraints ->
+    val gap = spacing.roundToPx()
+    val width = constraints.maxWidth
+    val available = (width - gap * (measurables.size - 1)).coerceAtLeast(0)
+    val share = available / measurables.size.coerceAtLeast(1)
+    val sideBySide = measurables.all { it.maxIntrinsicWidth(Constraints.Infinity) <= share }
+    if (sideBySide) {
+      // The first actions take the leftover pixels, as a weighted row distributes them.
+      val extra = available - share * measurables.size
+      val placeables =
+        measurables.mapIndexed { index, measurable ->
+          measurable.measure(Constraints.fixedWidth(share + if (index < extra) 1 else 0))
+        }
+      layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
+        var x = 0
+        placeables.forEach {
+          it.placeRelative(x, 0)
+          x += it.width + gap
+        }
+      }
+    } else {
+      val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+      layout(width, placeables.sumOf { it.height } + gap * (placeables.size - 1)) {
+        var y = 0
+        placeables.forEach {
+          it.placeRelative(0, y)
+          y += it.height + gap
         }
       }
     }
