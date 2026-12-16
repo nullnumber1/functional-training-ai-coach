@@ -23,7 +23,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRADLE_ARGS: --max-workers=3 --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+  GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+  # Cap the daemon on this shared 14 GiB runner. Gradle starts a fresh daemon because these
+  # args differ from gradle.properties; local Gradle settings are left unchanged.
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"'
 
 jobs:
   check:
@@ -36,24 +39,35 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Baseline for the lifetime high-water mark reported by Peak memory at the end.
+      - name: Peak memory (start)
+        run: bash .github/ci/peak-memory.sh start
+
       # Step names are Gradle task names: the fleet driver maps them to its gate report.
+      # --max-workers is set per step: two workers bound the peak during tests (see PR body).
       - name: ktfmtCheck
-        run: ./gradlew $GRADLE_ARGS ktfmtCheck
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 ktfmtCheck
 
       - name: detekt
-        run: ./gradlew $GRADLE_ARGS detekt -Paifit.diffBase=origin/main
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 detekt -Paifit.diffBase=origin/main
 
       - name: lintDebug
-        run: ./gradlew $GRADLE_ARGS lintDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 lintDebug
 
       - name: testDebugUnitTest
-        run: ./gradlew $GRADLE_ARGS testDebugUnitTest
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 testDebugUnitTest
 
       - name: verifyRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 verifyRoborazziDebug
 
       - name: assembleDebug
-        run: ./gradlew $GRADLE_ARGS assembleDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
+
+      # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
+      # stops the job before any step can report.
+      - name: Peak memory
+        if: always()
+        run: bash .github/ci/peak-memory.sh end
 
       - name: Reports
         if: failure()
