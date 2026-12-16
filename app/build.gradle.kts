@@ -34,6 +34,10 @@ android {
     }
   }
   buildTypes {
+    debug {
+      // en-XA/en-XB resources let JVM tests detect texts that bypass string resources.
+      isPseudoLocalesEnabled = true
+    }
     release {
       isMinifyEnabled = true
       isShrinkResources = true

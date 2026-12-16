@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -41,6 +42,22 @@ class WorkoutRunRouteScreenshotTest {
   @Test fun routeLight() = capture(ThemeMode.Light, "workout_run_route_light")
 
   @Test fun routeDark() = capture(ThemeMode.Dark, "workout_run_route_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    render(ThemeMode.Light, listOf(SetLog(RunVmFixtures.STRENGTH, 0, 0, 60.0, 5, null, true)))
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic plan title from RunVmFixtures: AI content, not app copy.
+        text == "Synthetic run" ||
+          // Exercise name from the catalog fixture, not a string resource.
+          text == "Back squat"
+      },
+    )
+  }
 
   @Test
   fun `run screen keeps the in-progress badge`() {
