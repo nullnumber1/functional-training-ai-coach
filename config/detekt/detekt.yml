@@ -1,4 +1,8 @@
 # Built upon detekt defaults (buildUponDefaultConfig = true). Only deviations are listed.
+config:
+  # The custom rule set is loaded through detektPlugins in app modules, not in build-logic itself.
+  excludes: ['ui-text']
+
 complexity:
   LongParameterList:
     allowedFunctionParameters: 8
@@ -25,3 +29,10 @@ style:
     active: true
   ForbiddenComment:
     active: false
+
+# Custom rules from :detekt-rules, loaded through detektPlugins by the aifit.detekt plugin.
+ui-text:
+  NoHardcodedUiText:
+    active: true
+    severity: error
+    excludes: ['**/test/**', '**/androidTest/**']
