@@ -27,6 +27,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -56,6 +57,55 @@ class SummaryScreenScreenshotTest {
   @Test fun light() = capture(ThemeMode.Light, filled = false, "summary_light")
 
   @Test fun dark() = capture(ThemeMode.Dark, filled = false, "summary_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    renderFilledSummary()
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic state passed by this test, not app copy.
+        text == "Morning strength" || text == "2" || text == "Warm-up" || text == "Strength"
+      },
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `debrief question texts come from resources`() {
+    val phase = question()
+    renderDebrief(phase)
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic title, question and earlier turns passed by this test.
+        text == "Morning strength" ||
+          text == phase.text ||
+          text in phase.turns.flatMap { listOf(it.question, it.answer) }
+      },
+    )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `debrief review texts come from resources`() {
+    renderDebrief(review())
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic title and resolved catalog names passed by this test.
+        text == "Morning strength" ||
+          text in reviewNames.values.flatMap { listOf(it.nameLocal, it.nameEnglish) }
+      },
+    )
+  }
 
   @Test fun filledLight() = capture(ThemeMode.Light, filled = true, "summary_filled_light")
 
@@ -296,6 +346,59 @@ class SummaryScreenScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+  }
+
+  private fun renderFilledSummary() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SummaryScreen(
+            state =
+              SummaryUiState(
+                workoutTitle = "Morning strength",
+                blocks =
+                  listOf(
+                    BlockSummary("Warm-up", BlockRating.Easy, BlockKind.Warmup),
+                    BlockSummary("Strength", BlockRating.Hard, BlockKind.Strength),
+                  ),
+                effort = 8,
+                howItWent = "Felt strong, squats were heavy.",
+              ),
+            onEffort = {},
+            onBlockRating = { _, _ -> },
+            onHowItWent = {},
+            onDictate = {},
+            onSave = {},
+          )
+        }
+      }
+    }
+  }
+
+  private fun renderDebrief(phase: DebriefUiState) {
+    val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
+    compose.setContent {
+      AppTheme {
+        Surface {
+          SummaryScreen(
+            state =
+              SummaryUiState(
+                workoutTitle = "Morning strength",
+                effort = 8,
+                howItWent = "Felt strong.",
+              ),
+            onEffort = {},
+            onBlockRating = { _, _ -> },
+            onHowItWent = {},
+            onDictate = {},
+            onSave = {},
+            debrief = phase,
+            debriefCallbacks = callbacks,
+            reviewNames = reviewNames,
+          )
+        }
+      }
+    }
   }
 
   private fun label(id: Int): String =

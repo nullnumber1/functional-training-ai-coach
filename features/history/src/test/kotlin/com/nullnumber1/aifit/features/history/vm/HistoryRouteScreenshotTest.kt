@@ -8,6 +8,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -15,7 +17,10 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.HistoryView
+import java.time.YearMonth
+import java.util.Locale
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +31,35 @@ import org.robolectric.annotation.Config
 class HistoryRouteScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    val viewModel =
+      HistoryListViewModel(
+        FakeWorkouts(listOf(completedWorkout)),
+        historyZone,
+      )
+    compose.setContent { AppTheme { Surface { HistoryListRoute(viewModel, {}, {}) } } }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic workout title, formatted date and the single row count.
+        val formatter = AppDateFormatter(Locale.ENGLISH)
+        val date =
+          requireNotNull(completedWorkout.startedAt)
+            .toJavaInstant()
+            .atZone(historyZone)
+            .toLocalDate()
+        text == completedWorkout.plan.title ||
+          text == formatter.short(date) ||
+          text == formatter.monthYear(YearMonth.from(date)) ||
+          text == "1"
+      },
+    )
+  }
 
   @Test
   fun listRoute() {

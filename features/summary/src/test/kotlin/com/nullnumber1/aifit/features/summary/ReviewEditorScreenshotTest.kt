@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -46,6 +47,22 @@ import org.robolectric.annotation.Config
 class ReviewEditorScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    val row = notRecordedRow()
+    compose.setContent { AppTheme { Surface { ReviewEditorBody(row, {}) } } }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic exercise name passed by this test, not app copy.
+        text == (row.title as ReviewTitle.Text).value
+      },
+    )
+  }
 
   @Test fun editorLightFont1() = capture("summary_debrief_editor")
 
