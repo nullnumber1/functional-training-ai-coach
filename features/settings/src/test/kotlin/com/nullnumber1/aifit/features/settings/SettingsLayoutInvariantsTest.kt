@@ -72,10 +72,9 @@ class SettingsLayoutInvariantsTest(
   /** Speech and data rows keep whole words with a long place and a download in progress. */
   @Test
   fun speechAndDataSectionsKeepLayoutInvariants() {
+    val state = crowdedState("Home gym on the embankment near the park")
     render(
-      crowdedState("Home gym on the embankment near the park").copy(
-        speech = SpeechModelUi.Downloading(45_000_000L, SpeechModel.GigaAmV4.totalBytes),
-      ),
+      state.copy(speech = SpeechModelUi.Downloading(45_000_000L, SpeechModel.GigaAmV4.totalBytes)),
     )
     compose.assertLayoutInvariants(compose.onRoot())
   }

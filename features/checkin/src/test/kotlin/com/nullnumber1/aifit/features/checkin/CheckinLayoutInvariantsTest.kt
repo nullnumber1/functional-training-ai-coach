@@ -66,8 +66,9 @@ class CheckinLayoutInvariantsTest(
   @Test
   fun placesAndCarriedKeepLayoutInvariants() {
     val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+    val base = filledState()
     render(
-      filledState().copy(
+      base.copy(
         places =
           listOf(
             Place(DefaultInventory.GYM_ID, DefaultInventory.GYM_NAME, PlaceType.Gym),

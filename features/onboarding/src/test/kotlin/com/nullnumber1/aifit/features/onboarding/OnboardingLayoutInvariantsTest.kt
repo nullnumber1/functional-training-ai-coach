@@ -74,13 +74,14 @@ class OnboardingLayoutInvariantsTest(
   @Test
   fun coachStepKeepsLayoutInvariants() {
     render(
-      state(OnboardingStep.Coach).copy(
-        baseUrl = LONG_BASE_URL,
-        model = LONG_MODEL_ID,
-        apiKey = LONG_KEY,
-        keyVisible = true,
-        connection = ConnectionCheckUi.Failed(ConnectionFailure.Unauthorized),
-      ),
+      state(OnboardingStep.Coach)
+        .copy(
+          baseUrl = LONG_BASE_URL,
+          model = LONG_MODEL_ID,
+          apiKey = LONG_KEY,
+          keyVisible = true,
+          connection = ConnectionCheckUi.Failed(ConnectionFailure.Unauthorized),
+        ),
     )
     compose.assertLayoutInvariants(compose.onRoot())
   }
