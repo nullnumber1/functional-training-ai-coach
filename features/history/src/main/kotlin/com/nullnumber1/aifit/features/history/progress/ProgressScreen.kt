@@ -55,7 +55,6 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
-import com.nullnumber1.aifit.core.ui.component.WordBreakAwareLayout
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
@@ -77,6 +76,7 @@ import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
 import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.WordBreakAwareLayout
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate

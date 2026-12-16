@@ -107,7 +107,6 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
-import com.nullnumber1.aifit.core.ui.component.WordBreakAwareLayout
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
@@ -134,6 +133,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.WordBreakAwareLayout
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 import java.time.LocalDateTime

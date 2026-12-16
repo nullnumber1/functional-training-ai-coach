@@ -1,4 +1,4 @@
-package com.nullnumber1.aifit.core.ui.component
+package com.nullnumber1.aifit.features.history
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
+import com.nullnumber1.aifit.core.ui.component.breaksWord
 
 /**
  * A text column with a side element that gives up its width when a word would otherwise break.
@@ -19,7 +20,7 @@ import androidx.compose.ui.text.TextLayoutResult
  * row restores the inline layout.
  */
 @Composable
-fun WordBreakAwareLayout(
+internal fun WordBreakAwareLayout(
   inline: @Composable (onTextLayout: (TextLayoutResult) -> Unit) -> Unit,
   stacked: @Composable () -> Unit,
   modifier: Modifier = Modifier,
@@ -35,14 +36,5 @@ fun WordBreakAwareLayout(
         if (layout.breaksWord()) stack = true
       }
     }
-  }
-}
-
-/** A line ending in a letter while the next one starts in a letter is a break inside a word. */
-fun TextLayoutResult.breaksWord(): Boolean {
-  val text = layoutInput.text.text
-  return (0 until lineCount).any { line ->
-    val end = getLineEnd(line, visibleEnd = true)
-    end > 0 && end < text.length && text[end - 1].isLetter() && text[end].isLetter()
   }
 }
