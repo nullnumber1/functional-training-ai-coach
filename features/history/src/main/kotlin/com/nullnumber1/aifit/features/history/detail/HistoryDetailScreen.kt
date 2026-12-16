@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.detail
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,9 +70,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
@@ -107,9 +110,11 @@ import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
+import com.nullnumber1.aifit.core.ui.label.doseText
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
@@ -120,6 +125,7 @@ import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -163,8 +169,12 @@ internal fun collapsedFadeOrientation(
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
 internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
+internal const val DETAIL_BLOCK_HEADER_ICON_TAG = "detail_block_header_icon"
+internal const val DETAIL_BLOCK_HEADER_TEXT_TAG = "detail_block_header_text"
+internal const val DETAIL_BLOCK_HEADER_KIND_TAG = "detail_block_header_kind"
 internal const val DETAIL_TITLE_EXPANDED = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED = "detail_title_collapsed"
+internal const val HISTORY_EXERCISE_TAG = "history_detail_exercise"
 
 /** Stateless card of one stored workout (F13); dose captions come from core:ui (#73, #195). */
 @Composable
@@ -176,6 +186,7 @@ fun HistoryDetailScreen(
   onDismissDelete: () -> Unit = {},
   onConfirmDelete: () -> Unit = {},
   onProcessNow: () -> Unit = {},
+  onItemClick: (TechniqueSheetTarget) -> Unit = {},
 ) {
   TonalBackground(modifier.fillMaxSize()) {
     when (state) {
@@ -189,7 +200,8 @@ fun HistoryDetailScreen(
           )
         }
       is HistoryDetailUiState.Error -> ErrorBody(state.message, onBack)
-      is HistoryDetailUiState.Content -> ContentBody(state, onBack, onDeleteClick, onProcessNow)
+      is HistoryDetailUiState.Content ->
+        ContentBody(state, onBack, onDeleteClick, onProcessNow, onItemClick)
     }
   }
   if (state is HistoryDetailUiState.Content && state.deleteConfirmation) {
@@ -370,6 +382,7 @@ private fun ContentBody(
   onBack: () -> Unit,
   onDeleteClick: () -> Unit,
   onProcessNow: () -> Unit,
+  onItemClick: (TechniqueSheetTarget) -> Unit,
 ) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val headerMetrics = remember { HeaderMetrics() }
@@ -456,7 +469,7 @@ private fun ContentBody(
       if (state.debriefPending) DebriefPendingActions(state, onProcessNow)
       if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
-      BlocksSection(state.blocks)
+      BlocksSection(state.blocks, onItemClick)
       if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter)
       if (state.effort != null || state.howItWent != null) {
         FeedbackIsland(state.effort, state.howItWent)
@@ -683,10 +696,13 @@ private fun CheckinIsland(checkin: CheckinUi) {
 }
 
 @Composable
-private fun BlocksSection(blocks: List<DetailBlockUi>) {
+private fun BlocksSection(
+  blocks: List<DetailBlockUi>,
+  onItemClick: (TechniqueSheetTarget) -> Unit,
+) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_blocks), count = blocks.size)
-    blocks.forEach { block ->
+    blocks.forEachIndexed { blockIndex, block ->
       val timer = timerParts(block.format, block.timer)
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
         BlockHeader(block)
@@ -698,7 +714,9 @@ private fun BlocksSection(blocks: List<DetailBlockUi>) {
           }
           // Names may repeat within a block, so rows are keyed by position.
           block.items.forEachIndexed { index, item ->
-            row("item:$index") { ItemFactRow(item, block.metconResult != null) }
+            row("item:$index") {
+              ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
+            }
           }
           if (block.metconResult != null) {
             row("result") {
@@ -731,6 +749,8 @@ private fun BlocksSection(blocks: List<DetailBlockUi>) {
  * item first and then with the pill below, where the labels get the full width. It moves below when
  * it splits a word or when it costs either label an extra line. This is the same measured fallback
  * as the history list row, so the header is unchanged at font sizes where the trailing pill fits.
+ * When the pill moves below, its line joins the labels: three or more lines top-align the leading
+ * icon with the kind, as on Today (#312), while one and two lines stay centered.
  */
 @Composable
 private fun BlockHeader(block: DetailBlockUi) {
@@ -786,6 +806,16 @@ private fun BlockHeader(block: DetailBlockUi) {
       .first()
       .measure(constraints)
     val badgeBelow = headerBadgeBelow(trailing, fullWidth)
+    // The placed heading has the same label widths as the matching probe: the rating only joins the
+    // column when it moves below. The probe's measured line counts therefore describe the real
+    // text.
+    val measured = if (badgeBelow) fullWidth else trailing
+    val topAlign =
+      shouldTopAlignLeadingIcon(
+        kindLines = measured.kindLines,
+        formatLines = measured.formatLines,
+        extraLines = if (badgeBelow) 1 else 0,
+      )
     val header =
       subcompose("header") {
           BlockHeaderContent(
@@ -797,6 +827,7 @@ private fun BlockHeader(block: DetailBlockUi) {
             description,
             badgeBelow = badgeBelow,
             probe = false,
+            topAlign = topAlign,
           )
         }
         .first()
@@ -837,10 +868,15 @@ private fun BlockHeaderContent(
   ratingDescription: String,
   badgeBelow: Boolean,
   probe: Boolean,
+  topAlign: Boolean = false,
   measure: HeaderProbe? = null,
 ) {
   // The probe is measured but never placed; clearing each node keeps its text out of the heading.
   val clear = if (probe) Modifier.clearAndSetSemantics {} else Modifier
+  // Only the placed heading carries tags, so layout checks never pick up a probe's copy.
+  val iconModifier = if (probe) Modifier else Modifier.testTag(DETAIL_BLOCK_HEADER_ICON_TAG)
+  val textModifier = if (probe) Modifier else Modifier.testTag(DETAIL_BLOCK_HEADER_TEXT_TAG)
+  val kindModifier = if (probe) clear else clear.testTag(DETAIL_BLOCK_HEADER_KIND_TAG)
   val badgeModifier =
     if (probe) clear else Modifier.clearAndSetSemantics { contentDescription = ratingDescription }
   val badge: @Composable () -> Unit = {
@@ -850,18 +886,18 @@ private fun BlockHeaderContent(
   }
   Row(
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-    verticalAlignment = Alignment.CenterVertically,
+    verticalAlignment = if (topAlign) Alignment.Top else Alignment.CenterVertically,
   ) {
     if (probe) {
       Box(Modifier.size(AppTheme.sizes.shapedIconLarge))
     } else {
-      BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge)
+      BlockKindIcon(block.kind, size = AppTheme.sizes.shapedIconLarge, modifier = iconModifier)
     }
-    Column(Modifier.weight(1f)) {
+    Column(Modifier.weight(1f).then(textModifier)) {
       Text(
         kind,
         style = MaterialTheme.typography.titleLarge,
-        modifier = clear,
+        modifier = kindModifier,
         onTextLayout = {
           if (measure != null) {
             measure.kindLines = it.lineCount
@@ -912,16 +948,38 @@ private fun TextLayoutResult.breaksWord(text: String): Boolean =
  * Items of a metcon with a block result carry no set facts and are not marked "Not logged".
  */
 @Composable
-private fun ItemFactRow(item: DetailItemUi, hasBlockResult: Boolean) {
+private fun ItemFactRow(
+  item: DetailItemUi,
+  hasBlockResult: Boolean,
+  key: String,
+  onItemClick: (TechniqueSheetTarget) -> Unit,
+) {
   val logged = item.sets.isNotEmpty()
   val textColor =
     if (logged) MaterialTheme.colorScheme.onPrimaryContainer
     else MaterialTheme.colorScheme.onSurface
   val factColor =
     if (logged) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+  val dose = doseText(item.item)
   // One accessible node per item, as a list item reads.
   Row(
     Modifier.fillMaxWidth()
+      // The whole row is about one exercise: tapping it opens that exercise's technique. The check
+      // icon has no own action, so merging keeps one TalkBack node with a button role and a label.
+      .clickable(
+        onClick = {
+          onItemClick(
+            TechniqueSheetTarget(
+              content = item.technique,
+              doseText = dose,
+              note = item.item.note ?: item.item.newExercise?.description,
+            ),
+          )
+        },
+        onClickLabel = stringResource(CoreR.string.technique_open, item.name),
+        role = Role.Button,
+      )
+      .testTag("$HISTORY_EXERCISE_TAG:$key")
       .semantics(mergeDescendants = true) {}
       .then(
         if (logged) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier,

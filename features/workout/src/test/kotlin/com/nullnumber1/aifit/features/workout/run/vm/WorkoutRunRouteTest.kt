@@ -32,6 +32,7 @@ import com.nullnumber1.aifit.core.speech.SpeechModelFailure
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerPhase
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -395,7 +396,7 @@ class WorkoutRunRouteTest {
   private fun openTechniqueSheet(vm: WorkoutRunViewModel) {
     compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.OpenTechnique) }
     compose.waitForIdle()
-    compose.onNodeWithText(app.getString(R.string.workout_technique_empty)).assertIsDisplayed()
+    compose.onNodeWithText(app.getString(CoreUiR.string.technique_empty)).assertIsDisplayed()
   }
 
   private fun failDownload(vm: WorkoutRunViewModel, speechModels: FakeSpeechModels) {

@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -33,6 +34,10 @@ data class DetailItemUi(
   val sets: List<SetFact>,
   /** English catalog name shown under [name] only when a localized name differs from it. */
   val nameEnglish: String? = null,
+  /**
+   * Resolved technique of this item; its own name is enough for an exercise outside the catalog.
+   */
+  val technique: TechniqueContent = TechniqueContent(name, emptyList(), emptyList()),
 )
 
 /** One block of the stored plan together with its fact and outcome (F13). */

@@ -4987,15 +4987,6 @@
       "text_mode": "none"
     }
   },
-  "Running_Treadmill": {
-    "name": "Бег на беговой дорожке",
-    "instructions": [],
-    "source": {
-      "name": "fm-2019",
-      "text": null,
-      "text_mode": "none"
-    }
-  },
   "Russian_Twist": {
     "name": "Повороты корпуса сидя с поднятыми ногами",
     "instructions": [],
