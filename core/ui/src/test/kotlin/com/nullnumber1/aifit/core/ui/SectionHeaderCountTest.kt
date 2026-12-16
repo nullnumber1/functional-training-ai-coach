@@ -31,15 +31,33 @@ class SectionHeaderCountTest {
 
   @Test
   fun `wrapped title keeps the count beside the last line`() {
-    val title = "Изображения техники"
-    setHeader(title)
+    assertCountBesideLastLine("Изображения техники", 1, wrapped = true)
+  }
 
-    val titleNode = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
+  @Test
+  fun `long last line keeps the count inside the header`() {
+    assertCountBesideLastLine("Сила Блоки Все упражнения техники", 12, wrapped = true)
+  }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 1f)
+  fun `one line title keeps the count right after the text`() {
+    assertCountBesideLastLine("Blocks", 1, wrapped = false)
+  }
+
+  /** The gap and the vertical centre are measured against the last line of the title itself. */
+  private fun assertCountBesideLastLine(title: String, count: Int, wrapped: Boolean) {
+    setHeader(title, count)
     val layout = textLayout(title)
     val lastLine = layout.lineCount - 1
-    assertTrue("title did not wrap: ${layout.lineCount} line(s)", lastLine > 0)
+    assertEquals(
+      "title wrap: expected wrapped=$wrapped, got ${layout.lineCount} line(s)",
+      wrapped,
+      lastLine > 0,
+    )
 
-    val badge = badgeBounds()
+    val titleNode = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
+    val badge = badgeBounds(count.toString())
     val lastLineRight = titleNode.boundsInRoot.left + layout.getLineRight(lastLine)
     val gapPx = badge.left - lastLineRight
     val gapTarget = with(compose.density) { AppTheme.spacing.s.toPx() }
@@ -57,39 +75,25 @@ class SectionHeaderCountTest {
       badgeCenterY >= lineTop - tolerance && badgeCenterY <= lineBottom + tolerance,
     )
 
+    val headerRight =
+      compose.onRoot().fetchSemanticsNode().size.width -
+        with(compose.density) { AppTheme.spacing.l.toPx() }
+    assertTrue(
+      "count reaches past the header: badge=$badge, header right=$headerRight",
+      badge.right <= headerRight + tolerance,
+    )
+
     for (line in 0 until lastLine) {
       val breakIndex = layout.getLineEnd(line, visibleEnd = true)
       assertEquals("title breaks inside a word on line $line", ' ', title[breakIndex])
     }
   }
 
-  @Test
-  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 1f)
-  fun `one line title keeps the count right after the text`() {
-    val title = "Blocks"
-    setHeader(title)
-
-    val layout = textLayout(title)
-    assertEquals("one line title wrapped", 1, layout.lineCount)
-    val titleNode = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
-    val lastLineRight = titleNode.boundsInRoot.left + layout.getLineRight(0)
-    val badge = badgeBounds()
-    val gapPx = badge.left - lastLineRight
-    val gapTarget = with(compose.density) { AppTheme.spacing.s.toPx() }
-    val tolerance = with(compose.density) { 1.dp.toPx() }
-    assertTrue(
-      "count is $gapPx px from the title, expected $gapTarget",
-      gapPx >= gapTarget - tolerance && gapPx <= gapTarget + tolerance,
-    )
-    val screenWidth = compose.onRoot().fetchSemanticsNode().size.width.toFloat()
-    assertTrue("count is off screen: $badge", badge.right <= screenWidth)
-  }
-
-  private fun setHeader(title: String) {
+  private fun setHeader(title: String, count: Int) {
     compose.setContent {
       AppTheme {
         Surface(Modifier.fillMaxWidth().padding(horizontal = AppTheme.spacing.l)) {
-          SectionHeader(title, count = 1)
+          SectionHeader(title, count = count)
         }
       }
     }
@@ -97,8 +101,9 @@ class SectionHeaderCountTest {
   }
 
   /** CountBadge pads its text by `spacing.s` horizontally, so recover the chip's own bounds. */
-  private fun badgeBounds(): Rect {
-    val text = compose.onNodeWithText("1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+  private fun badgeBounds(countText: String): Rect {
+    val text =
+      compose.onNodeWithText(countText, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     val horizontal = with(compose.density) { AppTheme.spacing.s.toPx() }
     val vertical = with(compose.density) { AppTheme.spacing.xxs.toPx() }
     return Rect(
