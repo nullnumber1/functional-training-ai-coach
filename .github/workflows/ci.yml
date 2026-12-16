@@ -26,7 +26,7 @@ env:
   GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
   # Cap the daemon on this shared 14 GiB runner. Gradle starts a fresh daemon because these
   # args differ from gradle.properties; local Gradle settings are left unchanged.
-  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError"'
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"'
 
 jobs:
   check:
@@ -38,6 +38,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Baseline for the lifetime high-water mark reported by Peak memory at the end.
+      - name: Peak memory (start)
+        run: bash .github/ci/peak-memory.sh start
 
       # Step names are Gradle task names: the fleet driver maps them to its gate report.
       # --max-workers is set per step: two workers bound the peak during tests (see PR body).
@@ -59,15 +63,11 @@ jobs:
       - name: assembleDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
 
-      # Always run: the peak matters most when an earlier step was killed by the OOM killer.
+      # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
+      # stops the job before any step can report.
       - name: Peak memory
         if: always()
-        run: |
-          if [ -r /sys/fs/cgroup/memory.peak ]; then
-            echo "memory.peak: $(cat /sys/fs/cgroup/memory.peak) bytes"
-          else
-            free -m
-          fi
+        run: bash .github/ci/peak-memory.sh end
 
       - name: Reports
         if: failure()
