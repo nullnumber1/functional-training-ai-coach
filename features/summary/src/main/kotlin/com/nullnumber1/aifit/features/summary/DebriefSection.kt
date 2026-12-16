@@ -117,21 +117,6 @@ private fun QuestionBody(
       modifier = Modifier.padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        ShapedIcon(
-          Icons.Default.Person,
-          modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_ANCHOR),
-        )
-        Text(
-          text = phase.text,
-          style = MaterialTheme.typography.titleMedium,
-          modifier =
-            Modifier.weight(1f).semantics { heading() }.testTag(SummaryTags.DEBRIEF_QUESTION_TEXT),
-        )
-      }
       // Earlier turns stay inside the island as question and answer rows, not bare lines (F19).
       // The answer keeps its supporting on-role, distinct from the question's onSurface role.
       phase.turns.forEach { turn ->
@@ -146,6 +131,22 @@ private fun QuestionBody(
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_ANSWER),
+        )
+      }
+      // The current question sits directly above its field, with the coach anchor as its row lead.
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ShapedIcon(
+          Icons.Default.Person,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_ANCHOR),
+        )
+        Text(
+          text = phase.text,
+          style = MaterialTheme.typography.titleMedium,
+          modifier =
+            Modifier.weight(1f).semantics { heading() }.testTag(SummaryTags.DEBRIEF_QUESTION_TEXT),
         )
       }
       OutlinedTextField(

@@ -28,6 +28,7 @@ class DebriefQuestionIslandTest {
   fun `question field actions and earlier turns share one anchored island`() {
     showQuestion()
     assertAnchoredIsland()
+    assertTurnsPrecedeQuestion()
     assertHeadingAndTouchTargets()
   }
 
@@ -82,6 +83,26 @@ class DebriefQuestionIslandTest {
       )
       .assertExists()
   }
+
+  /** The current question follows earlier turns and sits directly above its own answer field. */
+  private fun assertTurnsPrecedeQuestion() {
+    val turnQuestion = bounds(SummaryTags.DEBRIEF_TURN_QUESTION)
+    val turnAnswer = bounds(SummaryTags.DEBRIEF_TURN_ANSWER)
+    val question = bounds(SummaryTags.DEBRIEF_QUESTION_TEXT)
+    val field = bounds(SummaryTags.DEBRIEF_QUESTION_ANSWER)
+    assertTrue(
+      "earlier turns must precede the current question: $turnAnswer, $question",
+      turnQuestion.bottom <= question.top + 1f && turnAnswer.bottom <= question.top + 1f,
+    )
+    val gapPx = with(compose.density) { AppTheme.spacing.s.toPx() }
+    assertTrue(
+      "the answer field must follow the current question directly: $question, $field",
+      field.top >= question.bottom - 1f && field.top - question.bottom <= gapPx * 2 + 2f,
+    )
+  }
+
+  private fun bounds(tag: String) =
+    compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
   private fun assertHeadingAndTouchTargets() {
     val question =
