@@ -318,25 +318,26 @@ class SummaryViewModel(
   )
 
   /**
-   * Catalog text for follow-up questions and review titles. Russian text carries both the local and
-   * the English name, so one snapshot serves every app language: the composition picks the title
-   * text for the current locale, and a configuration change no longer freezes an old name. A failed
-   * catalog read must not block the summary, so rows fall back to their generic label.
+   * Titles need one snapshot with both catalog languages: the Russian text carries the local and
+   * the English name, so the composition can pick the current locale after a configuration change.
+   * Techniques use a separate snapshot in the app language: their name, steps and attribution must
+   * not change to a language the user did not select. A failed read must not block the summary, so
+   * rows fall back to their generic label.
    */
   private suspend fun resolveExerciseTexts(): ExerciseTexts {
     val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap(), emptyMap())
-    // One failed read must not discard the other: names and techniques resolve independently.
-    val texts = readCatalog { source.texts(TextLanguage.RU) }.orEmpty()
+    // One failed read must not discard the others: titles, techniques and exercises resolve
+    // separately.
+    val titleTexts = readCatalog { source.texts(TextLanguage.RU) }.orEmpty()
+    val appTexts = readCatalog { source.texts(language()) }.orEmpty()
     val exercises = readCatalog { source.all() }.orEmpty()
-    val russian = language() == TextLanguage.RU
     return ExerciseTexts(
-      names =
-        texts.mapValues { (_, text) ->
-          if (russian) text.nameLocal.ifBlank { text.nameEnglish } else text.nameEnglish
-        },
-      reviewNames = texts,
+      names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+      reviewNames = titleTexts,
       techniques =
-        exercises.associate { it.id.value to techniqueContent(it, it.name, texts[it.id.value]) },
+        exercises.associate {
+          it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
+        },
     )
   }
 
