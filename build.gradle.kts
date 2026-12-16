@@ -72,6 +72,14 @@ val uiLiteralCheck =
     report.set(layout.buildDirectory.file("reports/uiLiterals.txt"))
   }
 
+val checkPlurals =
+  tasks.register<Exec>("checkPlurals") {
+    group = "verification"
+    description = "Russian plurals have one/few/many/other and matching placeholders."
+    workingDir = layout.projectDirectory.asFile
+    commandLine("python3", "tools/check_plurals.py")
+  }
+
 tasks.register("detekt") {
   group = "verification"
   dependsOn(
@@ -80,6 +88,7 @@ tasks.register("detekt") {
     codeRulesCheck,
     unicodeMarkupCheck,
     uiLiteralCheck,
+    checkPlurals,
   )
 }
 
