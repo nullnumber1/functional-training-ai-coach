@@ -104,8 +104,8 @@ private const val LARGE_TITLE_MAX_LINES = 6
  * The expanded title wraps whole words in [REGULAR_TITLE_MAX_LINES] lines at normal text size and
  * grows with the font size up to [LARGE_TITLE_MAX_LINES], reached at 1.3x. This covers the longest
  * localized name on a 360 dp window at every accessibility size; beyond the limit the fade is a
- * guard, not the normal way to read the name. The collapsed row always stays on one line and fades
- * as before.
+ * guard, not the normal way to read the name. The collapsed row cuts a single line at the reading
+ * edge: it never wraps, so the rest of the name is dropped beside the End fade instead of below it.
  */
 internal fun expandedTitleMaxLines(fontScale: Float): Int =
   ceil(REGULAR_TITLE_MAX_LINES * fontScale)
@@ -113,6 +113,7 @@ internal fun expandedTitleMaxLines(fontScale: Float): Int =
     .coerceIn(REGULAR_TITLE_MAX_LINES, LARGE_TITLE_MAX_LINES)
 
 internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
+internal const val DETAIL_TITLE_COLLAPSED_TAG = "detail_title_collapsed"
 internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
 internal const val DETAIL_OVERVIEW_CARD_TAG = "detail_overview_card"
 
@@ -154,21 +155,25 @@ fun ExerciseDetailScreen(
         // transition.
         TwoRowsTopAppBar(
           title = { expanded ->
-            // LargeFlexibleTopAppBar pads the title from its last baseline, not from its bottom.
-            // TwoRowsTopAppBar has no such padding, so move the text up by the same amount without
-            // changing its measured height: the header and its screenshot stay put.
+            // Measure the title in the content column so both rows keep an end inset of spacing.l
+            // from the screen edge: the bar has a navigation action but no trailing one.
+            // LargeFlexibleTopAppBar pads the expanded title from its last baseline, not from its
+            // bottom. TwoRowsTopAppBar has no such padding, so move that text up by the same amount
+            // without changing its measured height: the header and its screenshot stay put.
             val placement =
-              if (expanded) {
-                Modifier.twoRowsTitleEndInset(titleEndInset)
-                  .flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
-              } else {
-                Modifier
-              }
+              Modifier.twoRowsTitleEndInset(titleEndInset)
+                .then(
+                  if (expanded) Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
+                  else Modifier,
+                )
             var titleOverflowing by remember { mutableStateOf(false) }
             Text(
               text = title,
               style = MaterialTheme.typography.headlineLarge,
               maxLines = if (expanded) expandedMaxLines else 1,
+              // A wrapped collapsed title drops whole words to a second line that never shows;
+              // cut sideways instead so the End fade marks the place where the name is cut.
+              softWrap = expanded,
               overflow = TextOverflow.Clip,
               onTextLayout = { titleOverflowing = it.hasVisualOverflow },
               modifier =
@@ -177,8 +182,14 @@ fun ExerciseDetailScreen(
                     if (expanded && sharedKey != null) Modifier.sharedTitle(sharedKey)
                     else Modifier,
                   )
-                  .then(if (expanded) Modifier.testTag(DETAIL_TITLE_EXPANDED_TAG) else Modifier)
-                  .fadeOverflow(titleOverflowing, FadeOverflowOrientation.Bottom),
+                  .then(
+                    if (expanded) Modifier.testTag(DETAIL_TITLE_EXPANDED_TAG)
+                    else Modifier.testTag(DETAIL_TITLE_COLLAPSED_TAG),
+                  )
+                  .fadeOverflow(
+                    titleOverflowing,
+                    if (expanded) FadeOverflowOrientation.Bottom else FadeOverflowOrientation.End,
+                  ),
             )
           },
           navigationIcon = {

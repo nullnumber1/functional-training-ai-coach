@@ -1,7 +1,10 @@
 package com.nullnumber1.aifit.features.summary
 
-/** Test seams for the summary islands and their anchors. */
+/** Test seams for the scroll edge, the pinned action, the summary islands and their anchors. */
 internal object SummaryTags {
+  const val SCROLL = "summary-scroll-content"
+  const val PINNED = "summary-pinned-actions"
+
   fun blockIcon(index: Int): String = "summary-block-icon-$index"
 
   const val DEBRIEF_QUESTION_ISLAND = "summary-debrief-question-island"

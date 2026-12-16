@@ -179,26 +179,73 @@ class ChartScreenshotTest {
       Locale.forLanguageTag("ru"),
     )
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthRu411() =
+    captureEdgeCase("bars_edge_month_font_scale_2_ru_411_light", ru = true, ISLAND_411)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthRu360() =
+    captureEdgeCase("bars_edge_month_font_scale_2_ru_360_light", ru = true, ISLAND_360)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthEn411() =
+    captureEdgeCase("bars_edge_month_font_scale_2_en_411_light", ru = false, ISLAND_411)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthEn360() =
+    captureEdgeCase("bars_edge_month_font_scale_2_en_360_light", ru = false, ISLAND_360)
+
+  /** The Progress audit case: only the week before the current one has workouts. */
+  private fun captureEdgeCase(name: String, ru: Boolean, width: Dp) {
+    val formatter = AppDateFormatter(if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH)
+    val first = LocalDate.of(2026, 9, 28)
+    val bars =
+      List(12) { index ->
+        val week = first.plusWeeks(index.toLong())
+        ChartPoint(formatter.short(week), if (index == 10) 2f else 0f, formatter.month(week))
+      }
+    captureWorkoutBars(
+      ThemeMode.Light,
+      name,
+      bars,
+      if (ru) "тренировки" else "workouts",
+      if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH,
+      width,
+    )
+  }
+
   private fun weeklyDatePoints(): List<ChartPoint> =
     previewWeeklyPoints().mapIndexed { index, point ->
-      ChartPoint(WEEK_DATES[index], point.value)
+      ChartPoint(WEEK_DATES[index], point.value, enMonth(index))
     }
 
   private fun weeklyRuDatePoints(): List<ChartPoint> {
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
     val first = LocalDate.of(2026, 9, 21)
     return previewWeeklyPoints().mapIndexed { index, point ->
-      ChartPoint(formatter.short(first.plusWeeks(index.toLong())), point.value)
+      ChartPoint(
+        formatter.short(first.plusWeeks(index.toLong())),
+        point.value,
+        formatter.month(first.plusWeeks(index.toLong())),
+      )
     }
   }
+
+  private fun enMonth(index: Int): String =
+    AppDateFormatter(Locale.ENGLISH).month(FIRST_DATE.plusWeeks(index.toLong()))
 
   /** Sample attendance: week 10 is one of the tallest, the current week 12 is shorter. */
   private fun sampleAttendanceBars(ru: Boolean = false): List<ChartPoint> {
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
     val first = LocalDate.of(2026, 9, 21)
     return listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
-      val label = if (ru) formatter.short(first.plusWeeks(index.toLong())) else WEEK_DATES[index]
-      ChartPoint(label, value)
+      val week = first.plusWeeks(index.toLong())
+      val label = if (ru) formatter.short(week) else WEEK_DATES[index]
+      ChartPoint(label, value, if (ru) formatter.month(week) else enMonth(index))
     }
   }
 
@@ -209,6 +256,7 @@ class ChartScreenshotTest {
     bars: List<ChartPoint>,
     unit: String,
     locale: Locale = Locale.ENGLISH,
+    width: Dp = CHART_WIDTH,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
@@ -216,7 +264,7 @@ class ChartScreenshotTest {
           WeeklyBarChart(
             bars = bars,
             valueLabel = { "${formatChartValue(it, locale)} $unit" },
-            modifier = Modifier.width(CHART_WIDTH),
+            modifier = Modifier.width(width),
           )
         }
       }
@@ -264,5 +312,10 @@ class ChartScreenshotTest {
   private companion object {
     /** Chart width inside an island at 411 dp, where the date captions are tightest. */
     val CHART_WIDTH = 320.dp
+
+    /** Attendance chart width on the Progress tab of a 411 dp and a 360 dp wide screen. */
+    val ISLAND_411 = 347.dp
+    val ISLAND_360 = 296.dp
+    val FIRST_DATE = LocalDate.of(2026, 9, 21)
   }
 }

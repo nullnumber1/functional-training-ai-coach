@@ -21,9 +21,14 @@ data class AppDateFormatter(private val locale: Locale) {
   private val fullFormat =
     formatter(if (russian) "d MMM yyyy 'г.'" else "MMM d, yyyy", effectiveLocale)
   private val monthFormat = formatter("LLLL yyyy", effectiveLocale)
+  // Stand-alone month, not the genitive format form: "май" and "март" read correctly on their own.
+  private val monthShortFormat = formatter("LLL", effectiveLocale)
 
   /** "Nov 30" or "30 нояб." — the axis and row caption. */
   fun short(date: LocalDate): String = shortFormat.format(date)
+
+  /** "Nov" or "окт." — the axis fallback that keeps the month when the full date does not fit. */
+  fun month(date: LocalDate): String = monthShortFormat.format(date)
 
   /** "Nov 30, 2026" or "30 нояб. 2026 г." — the full date in a screen header. */
   fun full(date: LocalDate): String = fullFormat.format(date)
