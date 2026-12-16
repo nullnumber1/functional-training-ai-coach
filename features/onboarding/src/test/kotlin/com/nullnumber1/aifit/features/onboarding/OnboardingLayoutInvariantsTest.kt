@@ -88,9 +88,9 @@ class OnboardingLayoutInvariantsTest(
   }
 
   /**
-   * Localized chrome in the footer and buttons breaks inside a word in narrow columns at large
-   * font scales (#481). Skip only the points that really hit that violation; every other
-   * invariant, and every other point, still fails here.
+   * Localized chrome in the footer and buttons breaks inside a word in narrow columns at large font
+   * scales (#481). Skip only the points that really hit that violation; every other invariant, and
+   * every other point, still fails here.
    */
   private fun assertInvariants() {
     val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
@@ -99,8 +99,9 @@ class OnboardingLayoutInvariantsTest(
     val lines = message.lineSequence().filter { it.isNotBlank() }.toList()
     val hasMidWordBreak = lines.any { "wraps inside" in it }
     // The helper's message starts with a header; keep any other violation from being skipped.
-    val otherViolations =
-      lines.filter { "wraps inside" !in it && it != "Layout invariants are violated:" }
+    val otherViolations = lines.filter {
+      "wraps inside" !in it && it != "Layout invariants are violated:"
+    }
     assumeFalse(
       "#481: mid-word break at $matrix: $message",
       hasMidWordBreak && otherViolations.isEmpty(),
