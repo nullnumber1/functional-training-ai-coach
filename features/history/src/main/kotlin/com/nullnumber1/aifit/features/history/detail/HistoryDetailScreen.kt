@@ -1302,11 +1302,12 @@ private fun AddRemoveRow(name: String, icon: ImageVector, description: String) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(icon, description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    // The full name wraps: a line cap would cut a long exercise name with no visible sign.
     Text(
       name,
       style = MaterialTheme.typography.titleSmall,
       color = MaterialTheme.colorScheme.onSurface,
-      maxLines = 2,
+      modifier = Modifier.weight(1f, fill = false),
     )
   }
 }

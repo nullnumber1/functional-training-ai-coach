@@ -2,10 +2,13 @@ package com.nullnumber1.aifit.features.history.progress
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -49,33 +52,46 @@ class ProgressLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
-  /** Canvas captions have no text semantics, so their exposed boxes are checked directly. */
+  /**
+   * Canvas captions have no text semantics, so their exposed boxes are checked directly. The screen
+   * has more than one weekly chart, so every chart is scrolled into view and checked against its own
+   * captions.
+   */
   @Test
   fun axisCaptionsStayInsideTheChart() {
     render()
-    compose.onNodeWithTag(WeeklyBarChartTags.CHART).performScrollTo()
-    compose.waitForIdle()
-    val chart = compose.onNodeWithTag(WeeklyBarChartTags.CHART).fetchSemanticsNode().boundsInRoot
-    val captions =
-      (0 until 12).mapNotNull { index ->
-        compose
-          .onAllNodesWithTag(WeeklyBarChartTags.axisCaption(index))
-          .fetchSemanticsNodes()
-          .singleOrNull()
-          ?.boundsInRoot
+    val chartCount =
+      compose
+        .onAllNodesWithTag(WeeklyBarChartTags.CHART, useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .size
+    check(chartCount > 0) { "the progress screen must show a weekly chart" }
+    repeat(chartCount) { index ->
+      val chartNode =
+        compose.onAllNodesWithTag(WeeklyBarChartTags.CHART, useUnmergedTree = true)[index]
+      chartNode.performScrollTo()
+      compose.waitForIdle()
+      val chart = chartNode.fetchSemanticsNode()
+      val captions = chart.descendants().filter { it.testTag()?.startsWith(CAPTION_PREFIX) == true }
+      check(captions.isNotEmpty()) { "weekly chart $index must keep axis captions" }
+      captions.forEach { caption ->
+        val bounds = caption.boundsInRoot
+        check(
+          bounds.left >= chart.boundsInRoot.left - TOLERANCE &&
+            bounds.right <= chart.boundsInRoot.right + TOLERANCE &&
+            bounds.bottom <= chart.boundsInRoot.bottom + TOLERANCE,
+        ) {
+          "axis caption $bounds lies outside weekly chart $index ${chart.boundsInRoot}"
+        }
       }
-    check(captions.isNotEmpty()) { "the attendance chart must keep axis captions" }
-    captions.forEach { bounds ->
-      check(
-        bounds.left >= chart.left - TOLERANCE &&
-          bounds.right <= chart.right + TOLERANCE &&
-          bounds.bottom <= chart.bottom + TOLERANCE,
-      ) {
-        "axis caption $bounds lies outside the chart $chart"
-      }
+      compose.assertLayoutInvariants(compose.onRoot())
     }
-    compose.assertLayoutInvariants(compose.onRoot())
   }
+
+  private fun SemanticsNode.descendants(): List<SemanticsNode> =
+    children.flatMap { listOf(it) + it.descendants() }
+
+  private fun SemanticsNode.testTag(): String? = config.getOrNull(SemanticsProperties.TestTag)
 
   private fun render() {
     compose.setContent {
@@ -85,7 +101,10 @@ class ProgressLayoutInvariantsTest(
   }
 
   private fun scrollToEnd() {
-    compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { action ->
+    // The screen scrolls vertically; a horizontal chip row inside it also has a scroll action.
+    compose
+      .onNode(hasScrollAction() and SemanticsMatcher.keyIsDefined(VerticalScrollAxisRange))
+      .performSemanticsAction(SemanticsActions.ScrollBy) { action ->
       check(action(0f, FAR_PX)) { "the progress content must scroll" }
     }
     compose.waitForIdle()
@@ -97,6 +116,7 @@ class ProgressLayoutInvariantsTest(
       "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
     private const val FAR_PX = 1_000_000f
     private const val TOLERANCE = 1f
+    private val CAPTION_PREFIX = WeeklyBarChartTags.axisCaption(0).removeSuffix("0")
 
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
