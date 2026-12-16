@@ -181,24 +181,32 @@ class ChartScreenshotTest {
 
   private fun weeklyDatePoints(): List<ChartPoint> =
     previewWeeklyPoints().mapIndexed { index, point ->
-      ChartPoint(WEEK_DATES[index], point.value)
+      ChartPoint(WEEK_DATES[index], point.value, enMonth(index))
     }
 
   private fun weeklyRuDatePoints(): List<ChartPoint> {
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
     val first = LocalDate.of(2026, 9, 21)
     return previewWeeklyPoints().mapIndexed { index, point ->
-      ChartPoint(formatter.short(first.plusWeeks(index.toLong())), point.value)
+      ChartPoint(
+        formatter.short(first.plusWeeks(index.toLong())),
+        point.value,
+        formatter.month(first.plusWeeks(index.toLong())),
+      )
     }
   }
+
+  private fun enMonth(index: Int): String =
+    AppDateFormatter(Locale.ENGLISH).month(FIRST_DATE.plusWeeks(index.toLong()))
 
   /** Sample attendance: week 10 is one of the tallest, the current week 12 is shorter. */
   private fun sampleAttendanceBars(ru: Boolean = false): List<ChartPoint> {
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
     val first = LocalDate.of(2026, 9, 21)
     return listOf(2f, 3f, 0f, 4f, 3f, 5f, 2f, 4f, 3f, 5f, 4f, 3f).mapIndexed { index, value ->
-      val label = if (ru) formatter.short(first.plusWeeks(index.toLong())) else WEEK_DATES[index]
-      ChartPoint(label, value)
+      val week = first.plusWeeks(index.toLong())
+      val label = if (ru) formatter.short(week) else WEEK_DATES[index]
+      ChartPoint(label, value, if (ru) formatter.month(week) else enMonth(index))
     }
   }
 
@@ -264,5 +272,6 @@ class ChartScreenshotTest {
   private companion object {
     /** Chart width inside an island at 411 dp, where the date captions are tightest. */
     val CHART_WIDTH = 320.dp
+    val FIRST_DATE = LocalDate.of(2026, 9, 21)
   }
 }

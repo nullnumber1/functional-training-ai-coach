@@ -31,10 +31,8 @@ class ProgressAxisCaptionTest {
     val first = LocalDate.of(2026, 9, 28)
     val attendance =
       List(12) { index ->
-        ChartPoint(
-          formatter.short(first.plusWeeks(index.toLong())),
-          if (index == 10) 2f else 0f,
-        )
+        val week = first.plusWeeks(index.toLong())
+        ChartPoint(formatter.short(week), if (index == 10) 2f else 0f, formatter.month(week))
       }
     val state = sampleProgress.copy(attendance = attendance, attendanceByPlace = emptyList())
     compose.setContent { AppTheme { Surface { ProgressScreen(state, {}, {}) } } }
@@ -50,6 +48,11 @@ class ProgressAxisCaptionTest {
     assertTrue(
       "caption center $captionCenter is outside its own slot $ownLeft..$ownRight",
       captionCenter >= ownLeft && captionCenter <= ownRight,
+    )
+    val slotCenter = (ownLeft + ownRight) / 2
+    assertTrue(
+      "slot center $slotCenter is outside the caption $caption",
+      slotCenter >= caption.left && slotCenter <= caption.right,
     )
     val previousBarCenter = chart.left + slot * 10.5f
     assertTrue(

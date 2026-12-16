@@ -194,10 +194,11 @@ private fun WeeklyBarChartContent(
   val topInset = valueHeight + gap
 
   BoxWithConstraints(modifier.aspectRatio(ASPECT_RATIO).testTag(WeeklyBarChartTags.CHART)) {
-    val canvasWidth = with(density) { maxWidth.toPx() }
-    // aspectRatio rounds the measured height to whole pixels; match it so the plot keeps its old
-    // geometry and only the axis caption rule changes.
-    val canvasHeight = (canvasWidth / ASPECT_RATIO).roundToInt().toFloat()
+    // aspectRatio is bounded by both parent constraints and rounds to whole pixels; match the
+    // measured box so bars and captions never land outside the canvas.
+    val canvasWidth = with(density) { minOf(maxWidth.toPx(), maxHeight.toPx() * ASPECT_RATIO) }
+    val canvasHeight =
+      with(density) { minOf(canvasWidth / ASPECT_RATIO, maxHeight.toPx()) }.roundToInt().toFloat()
     val slotWidth = canvasWidth / finiteBars.size
     val barWidth = slotWidth * BAR_WIDTH_FRACTION
     val plotHeight = (canvasHeight - topInset - bottomInset).coerceAtLeast(0f)

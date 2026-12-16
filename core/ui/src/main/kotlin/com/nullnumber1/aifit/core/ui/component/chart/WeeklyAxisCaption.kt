@@ -22,12 +22,9 @@ object WeeklyBarChartTags {
   fun axisCaption(index: Int): String = "weekly_axis_caption_$index"
 }
 
-/** Whole-word shorter date form: the shortest word of [label], e.g. "14" for "14 Dec". */
-internal fun compactWeekLabel(label: String): String =
-  label.split(Regex("\\s+")).filter { it.isNotEmpty() }.minByOrNull { it.length } ?: label
-
 /**
- * One measured axis caption: [compact] is the shorter whole-word form used when [text] is unsafe.
+ * One measured axis caption: [compact] is the month-only form supplied by the date formatter, used
+ * when [text] is unsafe. There is no fallback when the caller supplies no month form.
  */
 internal data class WeeklyAxisLabel(
   val text: String,
@@ -53,7 +50,7 @@ internal fun weeklyAxisLabels(
   measurer: TextMeasurer,
   style: TextStyle,
 ): List<WeeklyAxisLabel> {
-  val compact = bars.map { compactWeekLabel(it.label) }
+  val compact = bars.map { it.compactLabel ?: it.label }
   return bars.indices.map { index ->
     val full = measurer.measure(bars[index].label, style, softWrap = false, maxLines = 1)
     val short = measurer.measure(compact[index], style, softWrap = false, maxLines = 1)
@@ -71,9 +68,11 @@ internal fun weeklyAxisLabels(
 /**
  * X-axis captions for [visibleWeeklyLabelIndices], each box anchored to its own week. A full date
  * is used only when its box contains its slot center and no other slot with a bar; the clamped edge
- * caption at double font scale fails that rule, so it falls back to [WeeklyAxisLabel.compact], a
- * shorter form taken from the same date without breaking a word. Both forms keep [minGap] from the
- * caption to their right, so no caption claims a neighbour's bar.
+ * caption at double font scale fails that rule, so it falls back to [WeeklyAxisLabel.compact], the
+ * month form from the date formatter. Only the box position is clamped to the canvas, never its
+ * width, so the box always matches the text drawn inside it. A caption with no month form, or one
+ * that cannot be placed safely, is dropped rather than showing a number without its month. Both
+ * forms keep [minGap] from the caption to their right.
  */
 internal fun visibleWeeklyLabelBoxes(
   labels: List<WeeklyAxisLabel>,
@@ -92,7 +91,6 @@ internal fun visibleWeeklyLabelBoxes(
       .sortedDescending()) {
     val label = labels[index]
     val ownCenter = index * slotWidth + slotWidth * HALF
-    val compactWidth = label.compactWidth.coerceAtMost(slotWidth)
     val candidates =
       listOf(
         ChartAxisCaption(
@@ -104,8 +102,8 @@ internal fun visibleWeeklyLabelBoxes(
         ),
         ChartAxisCaption(
           index,
-          weeklyLabelX(index, compactWidth, slotWidth, canvasWidth),
-          compactWidth,
+          weeklyLabelX(index, label.compactWidth, slotWidth, canvasWidth),
+          label.compactWidth,
           label.compactHeight,
           label.compact,
         ),

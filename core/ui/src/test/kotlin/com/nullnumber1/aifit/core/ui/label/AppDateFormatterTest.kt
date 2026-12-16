@@ -33,6 +33,16 @@ class AppDateFormatterTest {
   }
 
   @Test
+  fun `month-only captions keep the month in both languages`() {
+    assertEquals("Nov", AppDateFormatter(Locale.ENGLISH).month(date))
+    assertEquals("нояб", AppDateFormatter(Locale.forLanguageTag("ru")).month(date))
+    assertEquals(
+      "дек",
+      AppDateFormatter(Locale.forLanguageTag("ru")).month(LocalDate.of(2026, 12, 14)),
+    )
+  }
+
+  @Test
   fun `a third system locale still gets English captions`() {
     val formatter = AppDateFormatter(Locale.GERMANY)
     assertEquals("Nov 30", formatter.short(date))
