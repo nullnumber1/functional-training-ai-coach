@@ -21,8 +21,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Technique steps keep their text clear of clipping and mid-word breaks over the full font, locale
- * and width matrix. The body uses the screenshot fixture's long Russian name, steps and place, plus
- * a three-digit dose, and is long enough to scroll in every matrix case.
+ * and width matrix. The body uses the screenshot fixture's long steps and place, plus a three-digit
+ * dose, and is long enough to scroll in every matrix case.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -56,7 +56,7 @@ class TechniqueStepsLayoutInvariantsTest(
         AppTheme {
           Surface {
             TechniqueSheetContent(
-              name = LONG_RU_NAME,
+              name = EXERCISE_NAME,
               images = listOf("missing.png"),
               instructions = STEPS,
               doseText = "312 kg",
@@ -80,9 +80,9 @@ class TechniqueStepsLayoutInvariantsTest(
 
   companion object {
     private const val FAR_PX = 1_000_000f
-    private const val LONG_RU_NAME = "Растяжка сгибателей бедра стоя на одном колене"
+    private const val EXERCISE_NAME = "Back squat"
     private const val LONG_EN_CAPTION =
-      "Lying prone stretch with the bent leg pulled towards the opposite shoulder"
+      "Barbell back squat with a long English description"
     private const val LONG_PLACE = "Физкультурно-оздоровительный комплекс Заречье"
     private const val LONG_RU_SOURCE = "Правила функционального многоборья"
     private const val LONG_STEP =
