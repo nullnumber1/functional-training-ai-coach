@@ -69,7 +69,7 @@ class ProgressLayoutInvariantsTest(
       check(
         bounds.left >= chart.left - TOLERANCE &&
           bounds.right <= chart.right + TOLERANCE &&
-          bounds.bottom <= chart.bottom + TOLERANCE
+          bounds.bottom <= chart.bottom + TOLERANCE,
       ) {
         "axis caption $bounds lies outside the chart $chart"
       }
@@ -117,23 +117,25 @@ class ProgressLayoutInvariantsTest(
           },
         exercises =
           listOf(
-            sampleProgress.exercises.first().copy(
-              name = LONG_EXERCISE,
-              topKg =
-                listOf(
-                  ChartPoint("Sep", 123f),
-                  ChartPoint("Oct", 187.5f),
-                  ChartPoint("Nov", 245f),
-                  ChartPoint("Dec", 312f),
-                ),
-              volumeKg =
-                listOf(
-                  ChartPoint("Sep", 1_230f),
-                  ChartPoint("Oct", 1_875f),
-                  ChartPoint("Nov", 2_450f),
-                  ChartPoint("Dec", 3_120f),
-                ),
-            ),
+            sampleProgress.exercises
+              .first()
+              .copy(
+                name = LONG_EXERCISE,
+                topKg =
+                  listOf(
+                    ChartPoint("Sep", 123f),
+                    ChartPoint("Oct", 187.5f),
+                    ChartPoint("Nov", 245f),
+                    ChartPoint("Dec", 312f),
+                  ),
+                volumeKg =
+                  listOf(
+                    ChartPoint("Sep", 1_230f),
+                    ChartPoint("Oct", 1_875f),
+                    ChartPoint("Nov", 2_450f),
+                    ChartPoint("Dec", 3_120f),
+                  ),
+              ),
           ),
         metcons = listOf(sampleProgress.metcons.first().copy(exercises = LONG_EXERCISE)),
         running =
@@ -145,8 +147,7 @@ class ProgressLayoutInvariantsTest(
                   .first()
                   .copy(
                     place = place,
-                    points =
-                      listOf(ChartPoint("Nov", 3_600f), ChartPoint("Dec", 3_725f)),
+                    points = listOf(ChartPoint("Nov", 3_600f), ChartPoint("Dec", 3_725f)),
                   ),
               ),
           ),
