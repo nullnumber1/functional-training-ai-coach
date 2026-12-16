@@ -3,10 +3,12 @@ package com.nullnumber1.aifit.core.ui.component
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -46,8 +48,14 @@ class AppModalBottomSheetScreenshotTest {
     compose.setContent {
       AppTheme(theme.value) {
         AppModalBottomSheet(onDismissRequest = {}) {
-          Text("Sheet title", style = MaterialTheme.typography.titleLarge)
-          Text("Sheet body", style = MaterialTheme.typography.bodyMedium)
+          Text(
+            stringResource(R.string.modal_sheet_sample_title),
+            style = MaterialTheme.typography.titleLarge,
+          )
+          Text(
+            stringResource(R.string.modal_sheet_sample_text),
+            style = MaterialTheme.typography.bodyMedium,
+          )
         }
       }
     }

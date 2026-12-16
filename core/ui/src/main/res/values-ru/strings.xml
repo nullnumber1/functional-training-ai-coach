@@ -26,6 +26,9 @@
   <string name="dictation_button_busy">Идёт диктовка</string>
   <string name="dictation_open_settings">Открыть настройки</string>
   <string name="value_with_unit">%1$s %2$s</string>
+  <!-- Sample content of the shared modal sheet screenshot test. -->
+  <string name="modal_sheet_sample_title">Заголовок</string>
+  <string name="modal_sheet_sample_text">Текст</string>
   <plurals name="timer_ring_minutes">
     <item quantity="one">%1$s минута</item>
     <item quantity="few">%1$s минуты</item>
