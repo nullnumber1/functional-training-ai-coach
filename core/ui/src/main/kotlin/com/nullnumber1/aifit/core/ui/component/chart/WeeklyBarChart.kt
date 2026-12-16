@@ -23,6 +23,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -34,6 +35,9 @@ import kotlin.math.roundToInt
 private const val ASPECT_RATIO = 16f / 9f
 private const val HALF = 0.5f
 private const val BAR_WIDTH_FRACTION = 0.6f
+
+/** Stroke of the tick under a bar whose center lies under another week's caption. */
+private val CAPTION_TICK_WIDTH: Dp = 1.dp
 private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5f, 4f, 3f)
 
 /**
@@ -54,14 +58,15 @@ internal fun axisLabelGapPx(density: Density): Float = with(density) { AXIS_LABE
  * neighbour's number; earlier weeks show the number alone and drop it when it cannot keep
  * [AXIS_LABEL_GAP] from its neighbours. Value and axis captions are thinned out by
  * [visibleWeeklyValueLabels] and [visibleWeeklyLabelIndices] so they never read as one string; the
- * current week is always labeled. Every date box stays inside its own slot; a date too wide for
- * that rule falls back to a whole-word shorter form from the same caption, so it cannot claim a
- * neighbour's bar. The whole chart is announced as one semantics node with [contentDescription];
- * pass a screen-specific summary, or use the overload without it to announce every value with its
- * unit and week caption. Canvas has no text semantics. Non-finite values are ignored; an empty
- * result draws nothing. [minBarHeight] (in pixels) lifts a positive bar that a much larger
- * neighbour would otherwise flatten; [captionValue] keeps whole-number captions for counts, while
- * fractional data passes it through unchanged.
+ * current week is always labeled. Every date box contains its own slot center and no other bar's
+ * center; a date too wide for that rule falls back to the month form from the same caption, so it
+ * cannot claim a neighbour's bar. Only the current week's month form may break that rule, as
+ * described in [visibleWeeklyLabelBoxes]; a bar it covers gets a tick. The whole chart is announced
+ * as one semantics node with [contentDescription]; pass a screen-specific summary, or use the
+ * overload without it to announce every value with its unit and week caption. Canvas has no text
+ * semantics. Non-finite values are ignored; an empty result draws nothing. [minBarHeight] (in
+ * pixels) lifts a positive bar that a much larger neighbour would otherwise flatten; [captionValue]
+ * keeps whole-number captions for counts, while fractional data passes it through unchanged.
  *
  * When [segmentsByBar] carries more than one distinct color, every bar is drawn from its segments
  * in the given order and the value caption stays the total. This covers both several places in one
@@ -217,7 +222,10 @@ private fun WeeklyBarChartContent(
         slotWidth,
         axisGap,
         canvasWidth,
+        scaledCaptionMeasure(measurer, labelStyle),
       )
+    val coveredBars = coveredBarIndices(captionBoxes, finiteBars.map { it.value }, slotWidth)
+    val tickWidth = with(density) { CAPTION_TICK_WIDTH.toPx() }
 
     Canvas(
       Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = description },
@@ -258,6 +266,10 @@ private fun WeeklyBarChartContent(
           )
         }
       }
+      drawCoveredBarTicks(
+        CoveredBarTicks(coveredBars, slotWidth, topInset + plotHeight, gap, tickWidth),
+        colors.onSurfaceVariant,
+      )
       drawWeeklyAxisCaptions(captionBoxes, measurer, labelStyle, canvasHeight)
     }
 

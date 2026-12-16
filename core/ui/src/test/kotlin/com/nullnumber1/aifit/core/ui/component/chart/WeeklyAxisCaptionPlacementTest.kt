@@ -27,7 +27,7 @@ class WeeklyAxisCaptionPlacementTest {
   @get:Rule val compose = createComposeRule()
 
   @Test
-  fun `the wide edge date keeps its month at both font scales and canvas widths`() {
+  fun `the current week keeps its month at both font scales and canvas widths`() {
     val (measurer, style, screenDensity) = measuredStyle()
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
     val date = LocalDate.of(2026, 12, 14)
@@ -41,11 +41,31 @@ class WeeklyAxisCaptionPlacementTest {
       val labels = measureLabels(List(12) { full to month }, measurer, style, density)
       listOf(360f, 411f).forEach { canvasDp ->
         val canvas = with(density) { canvasDp.dp.toPx() }
+        val slot = canvas / bars.size
         val boxes =
-          visibleWeeklyLabelBoxes(labels, bars, canvas / bars.size, axisLabelGapPx(density), canvas)
-        assertBoxes(boxes, bars, canvas / bars.size, canvas)
-        if (fontScale == 2f && canvasDp == 411f) {
-          assertEquals(month, boxes.first { it.index == 11 }.text)
+          visibleWeeklyLabelBoxes(
+            labels,
+            bars,
+            slot,
+            axisLabelGapPx(density),
+            canvas,
+            scaledMeasure(measurer, style, density),
+          )
+        val current = boxes.singleOrNull { it.index == 11 }
+        assertTrue("current week unlabeled at $fontScale x, $canvasDp dp", current != null)
+        assertBoxes(boxes, bars, slot, canvas)
+        if (fontScale == 2f) {
+          assertEquals(month, current!!.text)
+          // Either the month shrinks within the floor and clears the bar, or there is no room even
+          // at
+          // the smallest size: it stays full size, the bar gets a tick and has no caption.
+          if (current.scale < 1f) {
+            assertTrue("scale ${current.scale}", current.scale >= MIN_EDGE_CAPTION_SCALE)
+            assertEquals(emptyList<Int>(), coveredBarIndices(boxes, bars, slot))
+          } else if (coveredBarIndices(boxes, bars, slot).isNotEmpty()) {
+            assertEquals(listOf(10), coveredBarIndices(boxes, bars, slot))
+            assertTrue("the covered week has a caption", boxes.none { it.index == 10 })
+          }
         }
       }
     }
@@ -71,7 +91,15 @@ class WeeklyAxisCaptionPlacementTest {
         val density = Density(screenDensity, 2f)
         val canvas = with(density) { canvasDp.dp.toPx() }
         val slot = canvas / bars.size
-        val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, axisLabelGapPx(density), canvas)
+        val boxes =
+          visibleWeeklyLabelBoxes(
+            labels,
+            bars,
+            slot,
+            axisLabelGapPx(density),
+            canvas,
+            scaledMeasure(measurer, style, density),
+          )
         assertBoxes(boxes, bars, slot, canvas)
         if (canvasDp == 411f) assertTrue("no caption was kept", boxes.isNotEmpty())
         boxes.forEach { box ->
@@ -95,6 +123,21 @@ class WeeklyAxisCaptionPlacementTest {
     }
     return Triple(measurer, style, compose.density.density)
   }
+
+  private fun scaledMeasure(measurer: TextMeasurer, style: TextStyle, density: Density) =
+    ScaledCaptionMeasure { text, scale ->
+      val size =
+        measurer
+          .measure(
+            text,
+            style.copy(fontSize = style.fontSize * scale),
+            density = density,
+            softWrap = false,
+            maxLines = 1,
+          )
+          .size
+      size.width.toFloat() to size.height.toFloat()
+    }
 
   private fun measureLabels(
     forms: List<Pair<String, String>>,
@@ -122,14 +165,23 @@ class WeeklyAxisCaptionPlacementTest {
     slot: Float,
     canvas: Float,
   ) {
+    boxes.zipWithNext().forEach { (left, right) ->
+      assertTrue(
+        "captions ${left.index} and ${right.index} overlap",
+        left.left + left.width < right.left,
+      )
+    }
     boxes.forEach { box ->
+      // Only the current week's month at full size against the right edge may cover a bar.
+      val edgeMonth =
+        box.index == bars.lastIndex && box.scale == 1f && box.left + box.width >= canvas - 1f
       val ownCenter = box.index * slot + slot * HALF_SLOT
       assertTrue(
         "caption ${box.index} misses its own slot center",
         box.left <= ownCenter && ownCenter <= box.left + box.width,
       )
       bars.indices
-        .filter { bars[it] > 0f && it != box.index }
+        .filter { bars[it] > 0f && it != box.index && !edgeMonth }
         .forEach { bar ->
           val barCenter = bar * slot + slot * HALF_SLOT
           assertTrue(

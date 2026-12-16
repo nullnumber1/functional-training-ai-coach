@@ -234,7 +234,7 @@ class WeeklyBarChartTest {
     val slot = 64f
     val labels = List(12) { axisLabel("14 дек.", 150f, compact = "дек.", compactWidth = 28f) }
 
-    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot, linearMeasure(28f))
 
     val current = boxes.first { it.index == 11 }
     assertEquals("дек.", current.text)
@@ -251,7 +251,7 @@ class WeeklyBarChartTest {
     val slot = 64f
     val labels = List(12) { axisLabel("14 дек.", 40f) }
 
-    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot, linearMeasure(28f))
 
     val current = boxes.first { it.index == 11 }
     assertEquals("14 дек.", current.text)
@@ -268,7 +268,7 @@ class WeeklyBarChartTest {
     val slot = 100f
     val labels = List(12) { axisLabel("14 дек.", 240f, compact = "дек.", compactWidth = 141f) }
 
-    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot, linearMeasure(141f))
 
     val current = boxes.first { it.index == 11 }
     assertEquals("дек.", current.text)
@@ -276,6 +276,47 @@ class WeeklyBarChartTest {
     assertEquals(12 * slot - 141f, current.left, delta)
     assertTrue("box covers the bar week", current.left > 10.5f * slot)
     assertEquals(12 * slot, current.left + current.width, delta)
+  }
+
+  @Test
+  fun `the current month form shrinks at the right edge to clear the previous bar`() {
+    val bars = List(12) { index -> if (index == 10) 2f else 0f }
+    val slot = 86.75f
+    val labels = List(12) { axisLabel("14 дек.", 242f, compact = "дек.", compactWidth = 141f) }
+
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 24f, 12 * slot, linearMeasure(141f))
+
+    val current = boxes.first { it.index == 11 }
+    assertEquals("дек.", current.text)
+    assertTrue("scale ${current.scale} not reduced", current.scale < 1f)
+    assertTrue("scale ${current.scale} below the floor", current.scale >= MIN_EDGE_CAPTION_SCALE)
+    assertEquals(141f * current.scale, current.width, delta)
+    assertEquals(12 * slot, current.left + current.width, delta)
+    assertTrue("box covers the bar week", current.left > 10.5f * slot)
+    assertTrue("own slot center outside the box", current.left <= 11.5f * slot)
+    assertEquals(emptyList<Int>(), coveredBarIndices(boxes, bars, slot))
+  }
+
+  @Test
+  fun `the current month form stays full size at the edge when shrinking is not enough`() {
+    val bars = List(12) { index -> if (index == 10) 2f else 0f }
+    val slot = 78.75f
+    val labels = List(12) { axisLabel("14 дек.", 242f, compact = "дек.", compactWidth = 141f) }
+
+    val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 24f, 12 * slot, linearMeasure(141f))
+
+    val current = boxes.first { it.index == 11 }
+    assertEquals("дек.", current.text)
+    assertEquals(1f, current.scale, delta)
+    assertEquals(141f, current.width, delta)
+    assertEquals(12 * slot - 141f, current.left, delta)
+    assertTrue("no caption for the covered week", boxes.none { it.index == 10 })
+    assertEquals(listOf(10), coveredBarIndices(boxes, bars, slot))
+  }
+
+  /** Width and height scale with the font size, as they do for real text up to rounding. */
+  private fun linearMeasure(width: Float) = ScaledCaptionMeasure { _, scale ->
+    width * scale to 14f * scale
   }
 
   private fun axisLabel(

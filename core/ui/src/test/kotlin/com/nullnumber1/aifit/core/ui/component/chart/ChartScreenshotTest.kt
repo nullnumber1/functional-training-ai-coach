@@ -179,6 +179,45 @@ class ChartScreenshotTest {
       Locale.forLanguageTag("ru"),
     )
 
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthRu411() =
+    captureEdgeCase("bars_edge_month_font_scale_2_ru_411_light", ru = true, ISLAND_411)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthRu360() =
+    captureEdgeCase("bars_edge_month_font_scale_2_ru_360_light", ru = true, ISLAND_360)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthEn411() =
+    captureEdgeCase("bars_edge_month_font_scale_2_en_411_light", ru = false, ISLAND_411)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun edgeMonthEn360() =
+    captureEdgeCase("bars_edge_month_font_scale_2_en_360_light", ru = false, ISLAND_360)
+
+  /** The Progress audit case: only the week before the current one has workouts. */
+  private fun captureEdgeCase(name: String, ru: Boolean, width: Dp) {
+    val formatter = AppDateFormatter(if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH)
+    val first = LocalDate.of(2026, 9, 28)
+    val bars =
+      List(12) { index ->
+        val week = first.plusWeeks(index.toLong())
+        ChartPoint(formatter.short(week), if (index == 10) 2f else 0f, formatter.month(week))
+      }
+    captureWorkoutBars(
+      ThemeMode.Light,
+      name,
+      bars,
+      if (ru) "тренировки" else "workouts",
+      if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH,
+      width,
+    )
+  }
+
   private fun weeklyDatePoints(): List<ChartPoint> =
     previewWeeklyPoints().mapIndexed { index, point ->
       ChartPoint(WEEK_DATES[index], point.value, enMonth(index))
@@ -217,6 +256,7 @@ class ChartScreenshotTest {
     bars: List<ChartPoint>,
     unit: String,
     locale: Locale = Locale.ENGLISH,
+    width: Dp = CHART_WIDTH,
   ) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
@@ -224,7 +264,7 @@ class ChartScreenshotTest {
           WeeklyBarChart(
             bars = bars,
             valueLabel = { "${formatChartValue(it, locale)} $unit" },
-            modifier = Modifier.width(CHART_WIDTH),
+            modifier = Modifier.width(width),
           )
         }
       }
@@ -272,6 +312,10 @@ class ChartScreenshotTest {
   private companion object {
     /** Chart width inside an island at 411 dp, where the date captions are tightest. */
     val CHART_WIDTH = 320.dp
+
+    /** Attendance chart width on the Progress tab of a 411 dp and a 360 dp wide screen. */
+    val ISLAND_411 = 347.dp
+    val ISLAND_360 = 296.dp
     val FIRST_DATE = LocalDate.of(2026, 9, 21)
   }
 }
