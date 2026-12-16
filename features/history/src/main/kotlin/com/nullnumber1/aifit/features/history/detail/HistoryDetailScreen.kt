@@ -1127,7 +1127,7 @@ private fun ItemFactRow(
         if (logged) LoggedCheck()
       }
     },
-    inputs = arrayOf(item.name, item.nameEnglish, logged, hasBlockResult),
+    inputs = arrayOf<Any?>(item.name, item.nameEnglish, logged, hasBlockResult),
   )
 }
 
@@ -1233,7 +1233,7 @@ private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
                 EditContent(edit, null, Modifier.fillMaxWidth())
               }
             },
-            inputs = arrayOf(edit.feedbackText, edit.source),
+            inputs = arrayOf<Any?>(edit.feedbackText, edit.source),
           )
         }
       }
