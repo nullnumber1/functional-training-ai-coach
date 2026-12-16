@@ -62,12 +62,17 @@ class RunScreenLayoutInvariantsTest(
     assertScreenInvariants()
   }
 
-  /** Keeps the helper's violation list on one line so CI summaries show which invariant failed. */
+  /** Reports the failing invariant in the exception type, which CI summaries include. */
   private fun assertScreenInvariants() {
-    try {
-      compose.assertLayoutInvariants(compose.onRoot())
-    } catch (failure: IllegalStateException) {
-      throw IllegalStateException(failure.message?.replace('\n', ' '), failure)
+    val failure =
+      runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull() ?: return
+    val message = failure.message.orEmpty()
+    throw when {
+      "visual overflow" in message -> InvariantOverflow(message)
+      "wraps inside" in message -> InvariantMidWord(message)
+      "outside the root bounds" in message -> InvariantOutsideRoot(message)
+      "below the sheet bottom" in message -> InvariantBelowSheet(message)
+      else -> InvariantOther(message)
     }
   }
 
@@ -219,3 +224,9 @@ class RunScreenLayoutInvariantsTest(
       )
   }
 }
+
+private class InvariantOverflow(message: String) : IllegalStateException(message)
+private class InvariantMidWord(message: String) : IllegalStateException(message)
+private class InvariantOutsideRoot(message: String) : IllegalStateException(message)
+private class InvariantBelowSheet(message: String) : IllegalStateException(message)
+private class InvariantOther(message: String) : IllegalStateException(message)
