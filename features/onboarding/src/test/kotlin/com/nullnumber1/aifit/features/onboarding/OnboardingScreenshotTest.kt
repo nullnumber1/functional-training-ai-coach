@@ -27,6 +27,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -51,6 +52,17 @@ class OnboardingScreenshotTest {
   @Test fun aboutLight() = captureStep(OnboardingStep.About, ThemeMode.Light)
 
   @Test fun aboutDark() = captureStep(OnboardingStep.About, ThemeMode.Dark)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    compose.setContent {
+      AppTheme { Surface { OnboardingContent(state(OnboardingStep.About), {}, {}, {}) } }
+    }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(compose, allow = { false })
+  }
 
   @Test
   fun aboutDictationIdleLight() =

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -23,6 +24,37 @@ import org.robolectric.annotation.Config
 class CatalogRouteScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    val viewModel =
+      CatalogViewModel(
+        FakeCatalog(),
+        FakeEquipment(),
+        FakeWorkouts(listOf(generated())),
+        FakeConfirmer(),
+      )
+    compose.setContent { AppTheme { Surface { CatalogRoute(viewModel, onOpen = {}) } } }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(
+      compose,
+      allow = { text ->
+        // Synthetic rows, one proposal and the row/filter counts from the preview fixtures.
+        text in
+          setOf(
+            "Back squat",
+            "Goblet squat",
+            "Ring dip",
+            "Bird dog",
+            "Opposite arm and leg reach.",
+            "4",
+            "1",
+          )
+      },
+    )
+  }
 
   @Test
   fun catalogRoute() {
