@@ -120,6 +120,40 @@ class ExerciseDetailScreenScreenshotTest {
       "exercise_detail_mixed_facts_ru_large_font_light",
     )
 
+  @Test
+  fun neverLoggedEnFont1() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun neverLoggedEnFont2() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun neverLoggedRuFont1() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun neverLoggedRuFont2() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_ru_fs2_light")
+
+  @Test
+  fun loggedEnFont1() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun loggedEnFont2() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun loggedRuFont1() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun loggedRuFont2() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_ru_fs2_light")
+
   @Test fun rowCaloriesDetailsIslandEn() = captureDetailsIsland("exercise_detail_muscles_island_en")
 
   @Test
@@ -306,6 +340,20 @@ class ExerciseDetailScreenScreenshotTest {
     sampleDetailContent.copy(
       topKg = listOf(WeightPoint(LocalDate.of(2026, 12, 12), 65f)),
       lastSessions = emptyList(),
+    )
+
+  private fun neverLogged() =
+    sampleDetailContent.copy(
+      exercise = sampleDetailContent.exercise.copy(name = "Advanced Kettlebell Windmill"),
+      topKg = emptyList(),
+      lastSessions = emptyList(),
+      sessionCount = 0,
+    )
+
+  private fun logged() =
+    sampleDetailContent.copy(
+      exercise = sampleDetailContent.exercise.copy(name = "Advanced Kettlebell Windmill"),
+      sessionCount = 2,
     )
 
   private fun noMuscles() =

@@ -284,15 +284,18 @@ class ComponentSpacingTest {
     }
     val titleBounds =
       compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val layout = textLayout(title)
+    val lastLineRight = titleBounds.left + layout.getLineRight(layout.lineCount - 1)
     val badge =
       compose.onNodeWithText("3", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val badgeLeft = badge.left - with(compose.density) { AppTheme.spacing.s.toPx() }
     val screenWidth = compose.onRoot().fetchSemanticsNode().size.width.toFloat()
-    val minGap = with(compose.density) { AppTheme.spacing.xs.toPx() }
+    val minGap = with(compose.density) { AppTheme.spacing.s.toPx() }
     assertTrue("title is off screen: $titleBounds", titleBounds.right <= screenWidth + 1f)
     assertTrue("count badge is off screen: $badge", badge.right <= screenWidth + 1f)
-    assertTrue("title overlaps the count", badge.left - titleBounds.right >= minGap - 1f)
+    assertTrue("title overlaps the count", badgeLeft - lastLineRight >= minGap - 1f)
     if (wrapped) {
-      assertTrue("title did not wrap", textLayout(title).lineCount > 1)
+      assertTrue("title did not wrap", layout.lineCount > 1)
     }
   }
 
