@@ -10,8 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Property checks over a fixed, reproducible sample of dose and weight values. Each case covers
- * both the compact display formatter and the full-precision editable formatter in every app locale.
+ * Property checks over a fixed, reproducible sample of dose and weight values in both app locales.
+ * Five cases cover the compact display formatter; the round-trip case covers the editable one.
  */
 class NumberFormatPropertyTest {
   private val locales = listOf(Locale.forLanguageTag("ru"), Locale.ENGLISH)

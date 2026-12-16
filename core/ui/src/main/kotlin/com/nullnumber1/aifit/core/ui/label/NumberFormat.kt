@@ -9,18 +9,15 @@ import java.util.Locale
  * A dose number in [locale] with at most one fraction digit and no trailing zero: 60.0 -> "60" and
  * 62.5 -> "62.5" in English or "62,5" in Russian. Grouping stays off so a value keeps its compact
  * form in a narrow log column. Composable callers pass the configuration locale: the process
- * default does not follow the app language selected through LocaleManager. A signed zero prints as
- * "0": DecimalFormat would otherwise add a negative prefix to a negative zero.
+ * default does not follow the app language selected through LocaleManager.
  */
-fun formatNumber(value: Double, locale: Locale): String {
-  val normalized = if (value == 0.0) 0.0 else value
-  return NumberFormat.getNumberInstance(locale)
+fun formatNumber(value: Double, locale: Locale): String =
+  NumberFormat.getNumberInstance(locale)
     .apply {
       isGroupingUsed = false
       maximumFractionDigits = 1
     }
-    .format(normalized)
-}
+    .format(value)
 
 /**
  * Full-precision number for an editable field: no rounding or grouping, only the locale decimal
