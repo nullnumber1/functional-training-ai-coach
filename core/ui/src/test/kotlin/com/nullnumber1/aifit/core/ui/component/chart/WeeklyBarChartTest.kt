@@ -232,12 +232,12 @@ class WeeklyBarChartTest {
   fun `a wide edge date falls back to its month and clears the previous bar`() {
     val bars = List(12) { index -> if (index == 10) 2f else 0f }
     val slot = 64f
-    val labels = List(12) { axisLabel("14 дек.", 150f, compact = "дек", compactWidth = 28f) }
+    val labels = List(12) { axisLabel("14 дек.", 150f, compact = "дек.", compactWidth = 28f) }
 
     val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
 
     val current = boxes.first { it.index == 11 }
-    assertEquals("дек", current.text)
+    assertEquals("дек.", current.text)
     assertEquals(28f, current.width, delta)
     assertEquals(11 * slot + (slot - 28f) * 0.5f, current.left, delta)
     assertTrue("own slot center outside the box", current.left <= 11.5f * slot)
@@ -266,12 +266,12 @@ class WeeklyBarChartTest {
   fun `a month form wider than the slot is end-aligned without clamping its box`() {
     val bars = List(12) { index -> if (index == 10) 2f else 0f }
     val slot = 100f
-    val labels = List(12) { axisLabel("14 дек.", 240f, compact = "дек", compactWidth = 141f) }
+    val labels = List(12) { axisLabel("14 дек.", 240f, compact = "дек.", compactWidth = 141f) }
 
     val boxes = visibleWeeklyLabelBoxes(labels, bars, slot, 8f, 12 * slot)
 
     val current = boxes.first { it.index == 11 }
-    assertEquals("дек", current.text)
+    assertEquals("дек.", current.text)
     assertEquals(141f, current.width, delta)
     assertEquals(12 * slot - 141f, current.left, delta)
     assertTrue("box covers the bar week", current.left > 10.5f * slot)
@@ -282,7 +282,7 @@ class WeeklyBarChartTest {
     text: String,
     width: Float,
     height: Float = 14f,
-    compact: String = "дек",
+    compact: String = "дек.",
     compactWidth: Float = 28f,
   ) =
     WeeklyAxisLabel(

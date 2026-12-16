@@ -33,13 +33,17 @@ class AppDateFormatterTest {
   }
 
   @Test
-  fun `month-only captions keep the month in both languages`() {
-    assertEquals("Nov", AppDateFormatter(Locale.ENGLISH).month(date))
-    assertEquals("нояб", AppDateFormatter(Locale.forLanguageTag("ru")).month(date))
-    assertEquals(
-      "дек",
-      AppDateFormatter(Locale.forLanguageTag("ru")).month(LocalDate.of(2026, 12, 14)),
-    )
+  fun `month-only captions keep the stand-alone month in both languages`() {
+    val english = AppDateFormatter(Locale.ENGLISH)
+    val russian = AppDateFormatter(Locale.forLanguageTag("ru"))
+    assertEquals("Nov", english.month(date))
+    assertEquals("нояб.", russian.month(date))
+    assertEquals("дек.", russian.month(LocalDate.of(2026, 12, 14)))
+    assertEquals("май", russian.month(LocalDate.of(2026, 5, 14)))
+    assertEquals("март", russian.month(LocalDate.of(2026, 3, 14)))
+    assertEquals("окт.", russian.month(LocalDate.of(2026, 10, 14)))
+    assertEquals("июнь", russian.month(LocalDate.of(2026, 6, 14)))
+    assertEquals("июль", russian.month(LocalDate.of(2026, 7, 14)))
   }
 
   @Test

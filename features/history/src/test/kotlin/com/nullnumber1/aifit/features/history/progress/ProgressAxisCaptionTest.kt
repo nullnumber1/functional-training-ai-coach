@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.history.progress
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,7 +27,7 @@ class ProgressAxisCaptionTest {
   @get:Rule val compose = createComposeRule()
 
   @Test
-  fun `current week caption stays clear of the previous week bar`() {
+  fun `no axis caption claims the previous week bar`() {
     val formatter = AppDateFormatter(Locale.forLanguageTag("ru"))
     val first = LocalDate.of(2026, 9, 28)
     val attendance =
@@ -37,27 +38,37 @@ class ProgressAxisCaptionTest {
     val state = sampleProgress.copy(attendance = attendance, attendanceByPlace = emptyList())
     compose.setContent { AppTheme { Surface { ProgressScreen(state, {}, {}) } } }
 
-    val currentCaption = compose.onNodeWithTag(WeeklyBarChartTags.axisCaption(11))
-    currentCaption.performScrollTo()
-    val chart = compose.onNodeWithTag(WeeklyBarChartTags.CHART).getBoundsInRoot()
-    val caption = currentCaption.getBoundsInRoot()
-    val slot = (chart.right - chart.left) / 12
-    val ownLeft = chart.left + slot * 11
-    val ownRight = chart.left + slot * 12
-    val captionCenter = (caption.left + caption.right) / 2
-    assertTrue(
-      "caption center $captionCenter is outside its own slot $ownLeft..$ownRight",
-      captionCenter >= ownLeft && captionCenter <= ownRight,
-    )
-    val slotCenter = (ownLeft + ownRight) / 2
-    assertTrue(
-      "slot center $slotCenter is outside the caption $caption",
-      slotCenter >= caption.left && slotCenter <= caption.right,
-    )
-    val previousBarCenter = chart.left + slot * 10.5f
-    assertTrue(
-      "caption covers the previous week's bar center $previousBarCenter",
-      caption.right <= previousBarCenter || caption.left >= previousBarCenter,
-    )
+    compose.onNodeWithTag(WeeklyBarChartTags.CHART).performScrollTo()
+    val chartBounds = compose.onNodeWithTag(WeeklyBarChartTags.CHART).getBoundsInRoot()
+    val (chartLeft, chartRight) =
+      with(compose.density) { chartBounds.left.toPx() to chartBounds.right.toPx() }
+    val slot = (chartRight - chartLeft) / 12f
+    val barCenter = chartLeft + slot * 10.5f
+    val captions =
+      (0 until 12).flatMap { index ->
+        compose.onAllNodesWithTag(WeeklyBarChartTags.axisCaption(index)).fetchSemanticsNodes()
+      }
+    assertTrue("no axis caption was drawn", captions.isNotEmpty())
+    captions.forEach { caption ->
+      val box = caption.boundsInRoot
+      assertTrue(
+        "a caption covers the previous week's bar center $barCenter",
+        box.right <= barCenter || box.left >= barCenter,
+      )
+    }
+
+    val current =
+      compose.onAllNodesWithTag(WeeklyBarChartTags.axisCaption(11)).fetchSemanticsNodes()
+    // A month form that cannot be placed is dropped rather than drawn over the bar.
+    if (current.isNotEmpty()) {
+      val box = current.first().boundsInRoot
+      val slotCenter = chartLeft + slot * 11.5f
+      assertTrue("slot center is outside the caption box", slotCenter in box.left..box.right)
+      val captionCenter = (box.left + box.right) / 2f
+      assertTrue(
+        "caption center is outside its own slot",
+        captionCenter in (chartLeft + slot * 11)..(chartLeft + slot * 12),
+      )
+    }
   }
 }
