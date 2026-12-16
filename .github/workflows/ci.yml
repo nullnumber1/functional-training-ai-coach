@@ -23,7 +23,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRADLE_ARGS: --max-workers=3 --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+  GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+  # Cap the daemon on this shared 14 GiB runner. Gradle starts a fresh daemon because these
+  # args differ from gradle.properties; local Gradle settings are left unchanged.
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError"'
 
 jobs:
   check:
@@ -37,23 +40,34 @@ jobs:
           persist-credentials: false
 
       # Step names are Gradle task names: the fleet driver maps them to its gate report.
+      # --max-workers is set per step: two workers bound the peak during tests (see PR body).
       - name: ktfmtCheck
-        run: ./gradlew $GRADLE_ARGS ktfmtCheck
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 ktfmtCheck
 
       - name: detekt
-        run: ./gradlew $GRADLE_ARGS detekt -Paifit.diffBase=origin/main
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 detekt -Paifit.diffBase=origin/main
 
       - name: lintDebug
-        run: ./gradlew $GRADLE_ARGS lintDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 lintDebug
 
       - name: testDebugUnitTest
-        run: ./gradlew $GRADLE_ARGS testDebugUnitTest
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 testDebugUnitTest
 
       - name: verifyRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 verifyRoborazziDebug
 
       - name: assembleDebug
-        run: ./gradlew $GRADLE_ARGS assembleDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
+
+      # Always run: the peak matters most when an earlier step was killed by the OOM killer.
+      - name: Peak memory
+        if: always()
+        run: |
+          if [ -r /sys/fs/cgroup/memory.peak ]; then
+            echo "memory.peak: $(cat /sys/fs/cgroup/memory.peak) bytes"
+          else
+            free -m
+          fi
 
       - name: Reports
         if: failure()
