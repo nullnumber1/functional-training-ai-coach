@@ -66,8 +66,8 @@ class DebriefQuestionLayoutInvariantsTest(
   }
 
   /**
-   * The long place name in an earlier answer breaks inside 'оздоровительный' at 320 dp from font 1.3
-   * and at every width from font 1.75 (#481); those matrix points are skipped until that ticket
+   * The long place name in an earlier answer breaks inside 'оздоровительный' at 320 dp from font
+   * 1.3 and at every width from font 1.75 (#481); those matrix points are skipped until that ticket
    * lands. The action row is still asserted over the full matrix.
    */
   private fun skipKnownMidWordBreaks() {
