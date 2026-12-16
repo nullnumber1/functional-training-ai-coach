@@ -41,11 +41,11 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
+import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
 
 /**
  * The sheet skips the partially expanded state: a long form must open fully so the keyboard cannot

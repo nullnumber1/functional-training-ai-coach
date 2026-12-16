@@ -33,6 +33,8 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.ReviewValues
@@ -138,6 +140,7 @@ class SummaryViewModel(
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
   private var exerciseNames: Map<String, String> = emptyMap()
+  private var exerciseTechniques: Map<String, TechniqueContent> = emptyMap()
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
@@ -259,7 +262,9 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
-      exerciseNames = resolveExerciseNames()
+      val resolved = resolveExerciseTexts()
+      exerciseNames = resolved.names
+      exerciseTechniques = resolved.techniques
       runner =
         factory.create(
           plan = record.plan,
@@ -292,27 +297,42 @@ class SummaryViewModel(
   }
 
   /**
-   * Localized catalog names for review titles and follow-up questions; ids never reach the UI. A
-   * failed catalog read must not block the summary, so rows fall back to their generic label.
-   */
-  /**
    * The app language at the moment of the call, from the same locale source as the catalog, so a
    * change in settings reaches the next opened summary without a restart.
    */
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
 
-  private suspend fun resolveExerciseNames(): Map<String, String> {
-    val source = catalog ?: return emptyMap()
-    return try {
-      source.texts(language()).mapValues { (_, text) ->
-        text.nameLocal.ifBlank { text.nameEnglish }
-      }
+  /** Localized names and techniques, read in one catalog snapshot so the language is read once. */
+  private data class ExerciseTexts(
+    val names: Map<String, String>,
+    val techniques: Map<String, TechniqueContent>,
+  )
+
+  /**
+   * Localized catalog names for review titles and follow-up questions; ids never reach the UI. The
+   * same text snapshot resolves the techniques a review row opens. A failed catalog read must not
+   * block the summary, so rows fall back to their generic label.
+   */
+  private suspend fun resolveExerciseTexts(): ExerciseTexts {
+    val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap())
+    // One failed read must not discard the other: names and techniques resolve independently.
+    val texts = readCatalog { source.texts(language()) }.orEmpty()
+    val exercises = readCatalog { source.all() }.orEmpty()
+    return ExerciseTexts(
+      names = texts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+      techniques =
+        exercises.associate { it.id.value to techniqueContent(it, it.name, texts[it.id.value]) },
+    )
+  }
+
+  private suspend fun <T> readCatalog(read: suspend () -> T): T? =
+    try {
+      read()
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (_: Exception) {
-      emptyMap()
+      null
     }
-  }
 
   private suspend fun save() {
     val current = mutableState.value
@@ -364,7 +384,7 @@ class SummaryViewModel(
           if (currentPlan != null) {
             updateDebrief(
               DebriefUiState.Review(
-                buildReviewRows(currentPlan, extraction.facts, exerciseNames),
+                buildReviewRows(currentPlan, extraction.facts, exerciseNames, exerciseTechniques),
               ),
             )
           }
@@ -392,7 +412,9 @@ class SummaryViewModel(
     val currentPlan = plan
     val facts = debriefFacts
     if (busy || currentPlan == null || facts == null) return
-    updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, facts, exerciseNames)))
+    updateDebrief(
+      DebriefUiState.Review(buildReviewRows(currentPlan, facts, exerciseNames, exerciseTechniques)),
+    )
   }
 
   /** Writes the reviewed facts first, then completes the workout (F19). */

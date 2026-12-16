@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="technique_open">Техника упражнения %1$s</string>
+  <string name="technique_image">Изображение %1$d</string>
+  <string name="technique_edit">Изменить</string>
+  <string name="technique_empty">Описание этого упражнения пока отсутствует</string>
+  <string name="technique_source">Источник</string>
+  <string name="technique_license">Лицензия</string>
+  <string name="technique_license_cc_by_sa">CC BY-SA 4.0</string>
+</resources>

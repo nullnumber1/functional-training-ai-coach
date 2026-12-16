@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
+import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
@@ -21,7 +22,6 @@ import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
 import com.nullnumber1.aifit.features.workout.preview.toReworkError
 import com.nullnumber1.aifit.features.workout.preview.vm.itemEditDraft
-import com.nullnumber1.aifit.features.workout.technique.techniqueOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

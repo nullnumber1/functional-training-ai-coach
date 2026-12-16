@@ -9,6 +9,8 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 
 /**
  * Phases of the bounded voice debrief (F19). Null on the screen means the debrief is not active.
@@ -76,6 +78,10 @@ data class ReviewRow(
   val loadPrescribed: Boolean = false,
   /** Incremented by a full editor save so the inline weight cell refreshes from the new values. */
   val revision: Int = 0,
+  /** Non-null for an exercise row: its title opens the shared technique sheet. */
+  val technique: TechniqueContent? = null,
+  /** Coach note of a suggested exercise, shown inside its technique sheet. */
+  val note: String? = null,
 )
 
 /** Callbacks the summary screen needs once the debrief is active. */
@@ -90,6 +96,8 @@ data class DebriefCallbacks(
   val onSaveWithoutDetails: () -> Unit,
   val onSave: () -> Unit,
   val onDictate: () -> Unit,
+  /** Opens the shared technique sheet from a review row's exercise title. */
+  val onExerciseClick: (TechniqueSheetTarget) -> Unit = {},
 )
 
 private const val SET_KEY_PARTS = 4
@@ -110,6 +118,19 @@ internal fun setRowIndices(key: String): Triple<Int, Int, Int>? {
   }
 }
 
+/**
+ * Identity of the exercise group a review row belongs to. Two different positions can share a
+ * localized name, so titles group by plan position rather than by displayed text.
+ */
+internal fun reviewGroupKey(key: String): String {
+  val parts = key.split(':')
+  return if (parts.size == SET_KEY_PARTS && parts[0] == "s") {
+    "${parts[0]}:${parts[1]}:${parts[2]}"
+  } else {
+    key
+  }
+}
+
 /** Parses a block row key into the plan index of a block result. */
 internal fun blockRowIndex(key: String): Int? {
   val parts = key.split(':')
@@ -125,12 +146,13 @@ internal fun buildReviewRows(
   plan: WorkoutPlan,
   facts: DebriefFacts,
   names: Map<String, String> = emptyMap(),
+  techniques: Map<String, TechniqueContent> = emptyMap(),
 ): List<ReviewRow> = buildList {
   plan.blocks.forEachIndexed { blockIndex, block ->
     block.items.forEachIndexed { itemIndex, item ->
       val title = titleFor(item, names)
       repeat(item.sets ?: 0) { setIndex ->
-        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title))
+        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title, techniques))
       }
     }
     if (block.format in SCORE_FORMATS) add(scoreRow(blockIndex, block, facts))
@@ -154,7 +176,12 @@ private fun setRow(
   item: Item,
   facts: DebriefFacts,
   title: ReviewTitle,
+  techniques: Map<String, TechniqueContent>,
 ): ReviewRow {
+  val technique =
+    item.exerciseId?.let { techniques[it] }
+      ?: item.newExercise?.name?.let { TechniqueContent(it, emptyList(), emptyList()) }
+      ?: (title as? ReviewTitle.Text)?.value?.let { TechniqueContent(it, emptyList(), emptyList()) }
   val fact =
     facts.setLogs.firstOrNull {
       it.blockIndex == blockIndex && it.itemIndex == itemIndex && it.setIndex == setIndex
@@ -182,6 +209,8 @@ private fun setRow(
     editableKg = fact?.done == true,
     editor = if (item.distanceM != null) ReviewEditorKind.Run else ReviewEditorKind.Set,
     loadPrescribed = item.load != null,
+    technique = technique,
+    note = item.note ?: item.newExercise?.description,
   )
 }
 

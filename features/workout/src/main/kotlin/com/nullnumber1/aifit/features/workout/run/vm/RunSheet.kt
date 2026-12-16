@@ -1,9 +1,9 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
-import com.nullnumber1.aifit.features.workout.technique.TechniqueContent
 
 /** Bottom sheet open over the run screen; drafts live here so the Route stays stateless. */
 sealed interface RunSheet {

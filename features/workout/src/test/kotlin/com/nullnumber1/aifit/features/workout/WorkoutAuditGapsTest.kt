@@ -27,14 +27,15 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.timer.active.ElapsedTimeSource
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.LoadingDotsTags
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetContent
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.preview.FeedbackBar
 import com.nullnumber1.aifit.features.workout.preview.PreviewUiState
 import com.nullnumber1.aifit.features.workout.preview.WorkoutPreviewScreen
-import com.nullnumber1.aifit.features.workout.technique.TechniqueSheetContent
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -172,7 +173,7 @@ class WorkoutAuditGapsTest {
   private fun checkEditIconGap() {
     setSheet()
     val icon = compose.onNodeWithTag(EDIT_ICON_TAG, useUnmergedTree = true).fetchSemanticsNode()
-    val label = text(label(R.string.workout_technique_edit))
+    val label = text(label(CoreUiR.string.technique_edit))
     assertGap(icon.boundsInRoot, label.boundsInRoot, "edit icon and label")
   }
 

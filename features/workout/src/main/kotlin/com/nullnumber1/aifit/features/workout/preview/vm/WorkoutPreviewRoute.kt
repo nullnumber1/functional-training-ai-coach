@@ -30,6 +30,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
@@ -39,7 +40,6 @@ import com.nullnumber1.aifit.features.workout.edit.filterOptions
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.preview.PreviewUiState
 import com.nullnumber1.aifit.features.workout.preview.WorkoutPreviewScreen
-import com.nullnumber1.aifit.features.workout.technique.TechniqueSheet
 
 /** Connected preview: the screens and their sheets stay stateless, all events go to the VM. */
 @Composable
@@ -144,7 +144,7 @@ fun WorkoutPreviewRoute(
         nameEnglish = current.content.nameEnglish,
         source = current.content.source,
         doseText = item?.let { doseText(it) },
-        note = item?.note,
+        note = item?.let { it.note ?: it.newExercise?.description },
         onEdit = {
           viewModel.onSheetEvent(PreviewSheetEvent.OpenItem(current.block, current.item))
         },
