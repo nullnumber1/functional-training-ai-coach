@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,6 +78,39 @@ class LayoutInvariantsTest {
       }
     }
     compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `a long text wrapped between words passes`() {
+    val text = "A long line of text that wraps between words and stays readable"
+    compose.setContent {
+      AppTheme { Surface { Text(text, modifier = Modifier.width(160.dp)) } }
+    }
+    val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+    val node = compose.onNodeWithText(text).fetchSemanticsNode()
+    val action = node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+    check(action.action!!.invoke(layouts))
+    check(layouts.single().lineCount > 2) { "the text must wrap for the check to be meaningful" }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `an element wholly outside the root is reported`() {
+    compose.setContent {
+      AppTheme {
+        Box(Modifier.testTag("root").size(200.dp)) {
+          Text("Outside", Modifier.offset(x = 260.dp))
+        }
+      }
+    }
+    val root = compose.onNodeWithTag("root")
+    val outside = compose.onNodeWithText("Outside").fetchSemanticsNode()
+    check(outside.boundsInRoot.left >= root.fetchSemanticsNode().boundsInRoot.right) {
+      "the node must be wholly outside the root"
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(root) }.exceptionOrNull()
+    assertNotNull("content outside the root was accepted", failure)
+    assertTrue(failure!!.message!!.contains("outside the root bounds"))
   }
 
   @Test

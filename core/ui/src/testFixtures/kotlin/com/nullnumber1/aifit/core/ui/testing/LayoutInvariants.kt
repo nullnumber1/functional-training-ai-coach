@@ -19,14 +19,14 @@ private const val tolerancePx = 1f
  * `hasVisualOverflow` alone reports healthy text in a full-width column, so a clip is confirmed by
  * the intrinsic width against the measured width.
  *
- * A node opts out of the overflow check by carrying the [FadedOverflow] semantics key. The same key
- * is set by `Modifier.fadeOverflow` and by text that is deliberately truncated with `maxLines` and
- * an ellipsis: both are designed to cut text, so visual overflow is not a defect there. Text fields
- * and children of scroll containers are not checked against the root edges: a field renders its own
- * label, and scrollable content may legitimately sit outside the viewport while it is not at its
- * end. The sheet inset is checked only once the scroll container has reached its end, which is when
- * the last element must be fully visible. The tree walked is the one selected by [root]'s finder;
- * pass an unmerged interaction when text is merged into its parent.
+ * A node opts out of the overflow check by carrying the [FadedOverflow] semantics key. The key is
+ * set by `Modifier.fadeOverflow`; callers with text designed to truncate (`maxLines` and an
+ * ellipsis) set it explicitly on that text. Text fields and children of scroll containers are not
+ * checked against the root edges: a field renders its own label, and scrollable content may
+ * legitimately sit outside the viewport while it is not at its end. The sheet inset is checked only
+ * once the scroll container has reached its end, which is when the last element must be fully
+ * visible. The tree walked is the one selected by [root]'s finder; pass an unmerged interaction
+ * when text is merged into its parent.
  *
  * Compose UI Test 1.13.1 does not expose `enableAccessibilityChecks()` on the test classpath: the
  * API moved to the separate `ui-test-junit4-accessibility` artifact. TODO(#426): file a new task
@@ -42,7 +42,7 @@ fun ComposeTestRule.assertLayoutInvariants(
   val rootBounds = rootNode.boundsInRoot
   val findings = mutableListOf<String?>()
   rootNode.textNodes().forEach { node ->
-    findings += overflowViolation(node)
+    findings += overflowViolation(node, rootNode)
     findings += midWordViolation(node)
     findings += outsideRootViolation(node, rootBounds)
     findings += belowSheetViolation(node, sheetBottomPx, rootBounds)
@@ -61,17 +61,18 @@ private fun SemanticsNode.textNodes(): List<SemanticsNode> = buildList {
 private fun SemanticsNode.isTextNode(): Boolean =
   config.getOrNull(SemanticsProperties.Text)?.isNotEmpty() == true && !isInsideTextField()
 
-private fun SemanticsNode.allowsTruncation(): Boolean {
+private fun SemanticsNode.allowsTruncation(root: SemanticsNode): Boolean {
   var current: SemanticsNode? = this
   while (current != null) {
     if (current.config.getOrNull(FadedOverflow) == true) return true
+    if (current.id == root.id) return false
     current = current.parent
   }
   return false
 }
 
-private fun overflowViolation(node: SemanticsNode): String? {
-  if (node.allowsTruncation()) return null
+private fun overflowViolation(node: SemanticsNode, root: SemanticsNode): String? {
+  if (node.allowsTruncation(root)) return null
   val layouts = node.textLayouts()
   if (layouts.any { it.hasVisualOverflow && it.isActuallyClipped() }) {
     return "${node.describeText()} has visual overflow"
@@ -86,14 +87,12 @@ private fun overflowViolation(node: SemanticsNode): String? {
  * is used by `assertNoClippedSingleLineText()`.
  */
 private fun TextLayoutResult.isActuallyClipped(): Boolean =
-  multiParagraph.intrinsics.maxIntrinsicWidth > size.width + tolerancePx ||
-    (layoutInput.maxLines != Int.MAX_VALUE && lineCount > layoutInput.maxLines)
+  multiParagraph.intrinsics.maxIntrinsicWidth > size.width + tolerancePx
 
 /**
  * Hyphenation is not used in the app, so a line ending in a letter and a following line starting
- * with a letter can only be a break inside one word. Whitespace, a hyphen at either edge, and a
- * break after a hard hyphen in a compound name are legal; text fields are excluded because their
- * own layout is editor-driven.
+ * with a letter can only be a break inside one word. Whitespace or a hyphen at a line edge is a
+ * legal break; text fields are excluded because their own layout is editor-driven.
  */
 private fun midWordViolation(node: SemanticsNode): String? {
   return node.textLayouts().firstNotNullOfOrNull { layout ->
@@ -103,9 +102,8 @@ private fun midWordViolation(node: SemanticsNode): String? {
       if (end <= 0 || end >= text.length) return@firstNotNullOfOrNull null
       val previous = text[end - 1]
       val next = text[end]
-      val start = wordStart(text, end)
-      if (previous.isLetter() && next.isLetter() && (start == 0 || text[start - 1] != '-')) {
-        "${node.describeText()} wraps inside '${text.substring(start, wordEnd(text, end))}' at $end"
+      if (previous.isLetter() && next.isLetter()) {
+        "${node.describeText()} wraps inside '${text.substring(wordStart(text, end), wordEnd(text, end))}' at $end"
       } else null
     }
   }
@@ -125,9 +123,7 @@ private fun wordEnd(text: String, end: Int): Int {
 
 private fun outsideRootViolation(node: SemanticsNode, rootBounds: Rect): String? {
   val bounds = node.boundsInRoot
-  if (!bounds.isValid() || !bounds.intersects(rootBounds) || node.isInsideScrollContainer()) {
-    return null
-  }
+  if (!bounds.isValid() || node.isInsideScrollContainer()) return null
   if (
     bounds.left < rootBounds.left - tolerancePx ||
       bounds.right > rootBounds.right + tolerancePx ||
@@ -222,6 +218,3 @@ private fun Rect.isValid(): Boolean =
     top.isFinite() &&
     right.isFinite() &&
     bottom.isFinite()
-
-private fun Rect.intersects(other: Rect): Boolean =
-  left < other.right && right > other.left && top < other.bottom && bottom > other.top
