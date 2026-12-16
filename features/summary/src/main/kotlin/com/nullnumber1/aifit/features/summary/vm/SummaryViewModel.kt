@@ -315,21 +315,24 @@ class SummaryViewModel(
    */
   private suspend fun resolveExerciseTexts(): ExerciseTexts {
     val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap())
-    return try {
-      val texts = source.texts(language())
-      ExerciseTexts(
-        names = texts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
-        techniques =
-          source.all().associate {
-            it.id.value to techniqueContent(it, it.name, texts[it.id.value])
-          },
-      )
+    // One failed read must not discard the other: names and techniques resolve independently.
+    val texts = readCatalog { source.texts(language()) }.orEmpty()
+    val exercises = readCatalog { source.all() }.orEmpty()
+    return ExerciseTexts(
+      names = texts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+      techniques =
+        exercises.associate { it.id.value to techniqueContent(it, it.name, texts[it.id.value]) },
+    )
+  }
+
+  private suspend fun <T> readCatalog(read: suspend () -> T): T? =
+    try {
+      read()
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (_: Exception) {
-      ExerciseTexts(emptyMap(), emptyMap())
+      null
     }
-  }
 
   private suspend fun save() {
     val current = mutableState.value

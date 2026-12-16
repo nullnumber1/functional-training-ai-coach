@@ -97,4 +97,12 @@ class DebriefUiTest {
   private fun List<Block>.copyWith(proposed: Item): List<Block> = mapIndexed { index, block ->
     if (index == 0) block.copy(items = block.items + proposed) else block
   }
+
+  @Test
+  fun `review groups use plan position instead of a repeated exercise name`() {
+    assertEquals("s:0:0", reviewGroupKey("s:0:0:0"))
+    assertEquals("s:0:0", reviewGroupKey("s:0:0:1"))
+    assertEquals("s:0:1", reviewGroupKey("s:0:1:0"))
+    assertEquals("b:1", reviewGroupKey("b:1"))
+  }
 }

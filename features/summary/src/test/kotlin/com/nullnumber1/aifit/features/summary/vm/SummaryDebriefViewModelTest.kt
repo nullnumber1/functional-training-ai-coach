@@ -31,6 +31,7 @@ import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.ReviewTitle
@@ -629,6 +630,29 @@ class SummaryDebriefViewModelTest {
     }
 
   @Test
+  fun `a failing exercise snapshot keeps the names already resolved from text`() =
+    runTest(dispatcher) {
+      val catalog = NamesOnlyCatalog
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel =
+        viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      val review = ready(viewModel).summary.debrief as DebriefUiState.Review
+      assertEquals(ReviewTitle.Text("Squat"), review.rows.single().title)
+      assertEquals(
+        TechniqueContent(
+          "Squat",
+          emptyList(),
+          emptyList(),
+        ),
+        review.rows.single().technique,
+      )
+    }
+
+  @Test
   fun `the debrief follows the app language at the moment the summary opens`() =
     runTest(dispatcher) {
       val catalog = LanguageCatalog(TextLanguage.RU)
@@ -644,6 +668,25 @@ class SummaryDebriefViewModelTest {
       assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), factory.languages)
       assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), catalog.textRequests)
     }
+}
+
+private object NamesOnlyCatalog : CatalogRepository {
+  override fun observeAll(): Flow<List<Exercise>> = flowOf(emptyList())
+
+  override suspend fun all(): List<Exercise> = throw IOException("synthetic snapshot failure")
+
+  override suspend fun custom(): List<Exercise> = emptyList()
+
+  override suspend fun addCustom(newExercise: NewExercise): ExerciseId =
+    ExerciseId("custom_synthetic")
+
+  override suspend fun replaceCustom(exercises: List<Exercise>) = Unit
+
+  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> =
+    mapOf(
+      "synthetic_rpe" to
+        ExerciseText("Squat", "Squat", listOf("Brace your core."), TextLanguage.EN),
+    )
 }
 
 private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {

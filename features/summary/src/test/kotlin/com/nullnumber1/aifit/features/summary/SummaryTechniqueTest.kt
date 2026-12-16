@@ -95,6 +95,36 @@ class SummaryTechniqueTest {
     text(label(CoreR.string.technique_empty), 0)
   }
 
+  @Test
+  fun `two positions sharing a name each keep a tappable title`() {
+    showReview(
+      listOf(
+        ReviewRow(
+          key = "s:0:0:0",
+          title = ReviewTitle.Text("Back squat"),
+          plan = ReviewValues(reps = 5),
+          actual = ReviewValues(reps = 5),
+          technique = TechniqueContent("Back squat", emptyList(), listOf("First technique.")),
+        ),
+        ReviewRow(
+          key = "s:0:1:0",
+          title = ReviewTitle.Text("Back squat"),
+          plan = ReviewValues(reps = 3),
+          actual = ReviewValues(reps = 3),
+          technique = TechniqueContent("Back squat", emptyList(), listOf("Second technique.")),
+        ),
+      ),
+    )
+
+    compose.onNodeWithTag("$SUMMARY_REVIEW_TITLE_TAG:s:0:0:0").assertExists()
+    compose.onNodeWithTag("$SUMMARY_REVIEW_TITLE_TAG:s:0:1:0").performClick()
+    compose.waitForIdle()
+
+    compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertIsDisplayed()
+    text("Second technique.", 1)
+    text("First technique.", 0)
+  }
+
   private fun showReview(rows: List<ReviewRow>) {
     compose.setContent {
       AppTheme {

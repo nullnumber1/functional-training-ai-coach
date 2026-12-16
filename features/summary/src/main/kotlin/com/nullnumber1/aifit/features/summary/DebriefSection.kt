@@ -174,7 +174,7 @@ internal fun ReviewTitle.resolve(): String =
     is ReviewTitle.Resource -> stringResource(res)
   }
 
-/** The single dense plan-versus-actual table; groups share the exercise title (DESIGN.md). */
+/** The single dense plan-versus-actual table; groups share one plan position (DESIGN.md). */
 @Composable
 private fun ReviewTable(
   rows: List<ReviewRow>,
@@ -197,9 +197,10 @@ private fun ReviewTable(
       )
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    var previousTitle: ReviewTitle? = null
+    var previousGroup: String? = null
     rows.forEach { row ->
-      if (row.title != previousTitle) {
+      val group = reviewGroupKey(row.key)
+      if (group != previousGroup) {
         val title = row.title.resolve()
         val technique = row.technique
         // The title is the exercise name row: tapping it opens its technique, while the value cells
@@ -228,7 +229,7 @@ private fun ReviewTable(
         ) {
           Text(text = title, style = MaterialTheme.typography.titleMedium)
         }
-        previousTitle = row.title
+        previousGroup = group
       }
       Row(
         modifier =

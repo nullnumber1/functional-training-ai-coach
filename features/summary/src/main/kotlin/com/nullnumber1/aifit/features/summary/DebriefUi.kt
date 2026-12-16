@@ -118,6 +118,19 @@ internal fun setRowIndices(key: String): Triple<Int, Int, Int>? {
   }
 }
 
+/**
+ * Identity of the exercise group a review row belongs to. Two different positions can share a
+ * localized name, so titles group by plan position rather than by displayed text.
+ */
+internal fun reviewGroupKey(key: String): String {
+  val parts = key.split(':')
+  return if (parts.size == SET_KEY_PARTS && parts[0] == "s") {
+    "${parts[0]}:${parts[1]}:${parts[2]}"
+  } else {
+    key
+  }
+}
+
 /** Parses a block row key into the plan index of a block result. */
 internal fun blockRowIndex(key: String): Int? {
   val parts = key.split(':')
