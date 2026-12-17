@@ -104,7 +104,7 @@ class ExerciseDetailViewModel(
     restart.value++
   }
 
-  /** Newest first, at most five; a session with no facts still gets its date. */
+  /** Newest first, at most five; a session with no facts still gets its date and workout title. */
   private fun lastSessions(
     records: List<WorkoutRecord>,
     stats: ExerciseStats?,
@@ -112,7 +112,11 @@ class ExerciseDetailViewModel(
     val byId = records.associateBy { it.id }
     return stats?.sessions.orEmpty().asReversed().take(MAX_SESSIONS).map { session ->
       val record = byId.getValue(session.workoutId)
-      SessionFacts(session.date, sets(record))
+      SessionFacts(
+        date = session.date,
+        sets = sets(record),
+        workoutTitle = record.plan.title,
+      )
     }
   }
 

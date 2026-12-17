@@ -57,6 +57,10 @@ class ExerciseDetailViewModelTest {
     workouts: WorkoutRepository = FakeWorkouts(records),
   ) = ExerciseDetailViewModel(id, FakeCatalog(), workouts, catalogZone)
 
+  /** Every completed fixture is built from the same synthetic plan, so its title is identical. */
+  private fun syntheticSession(date: LocalDate, sets: List<SetFact>) =
+    SessionFacts(date = date, sets = sets, workoutTitle = "Synthetic session")
+
   /** Fails on every read until [recover] switches the fake back to synthetic records. */
   private class FailingWorkouts(
     private val delegate: FakeWorkouts = FakeWorkouts(),
@@ -108,14 +112,28 @@ class ExerciseDetailViewModelTest {
         )
         assertEquals(
           listOf(
-            SessionFacts(LocalDate.of(2026, 12, 12), listOf(SetFact(65.0, 5))),
-            SessionFacts(
+            syntheticSession(LocalDate.of(2026, 12, 12), listOf(SetFact(65.0, 5))),
+            syntheticSession(
               LocalDate.of(2026, 12, 5),
               listOf(SetFact(60.0, 5), SetFact(60.0, 5)),
             ),
           ),
           content.lastSessions,
         )
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `a session row carries the workout title from the record plan`() =
+    runTest(dispatcher) {
+      val base = completed("w1", "2026-12-13T12:00:00Z", SetLog(0, 0, 0, 60.0, 5, null, true))
+      val record = base.copy(plan = base.plan.copy(title = "Inchworm day"))
+      viewModel(listOf(record)).state.test {
+        assertEquals(ExerciseDetailUiState.Loading, awaitItem())
+        advanceUntilIdle()
+        val content = expectMostRecentItem() as ExerciseDetailUiState.Content
+        assertEquals("Inchworm day", content.lastSessions.single().workoutTitle)
         cancelAndIgnoreRemainingEvents()
       }
     }
@@ -156,7 +174,7 @@ class ExerciseDetailViewModelTest {
         assertEquals(1, content.sessionCount)
         assertEquals(
           listOf(
-            SessionFacts(
+            syntheticSession(
               LocalDate.of(2026, 12, 5),
               listOf(SetFact(kg = null, reps = null, timeSec = 600, distanceM = 2_000.0)),
             ),
@@ -190,8 +208,8 @@ class ExerciseDetailViewModelTest {
         assertEquals(2, content.sessionCount)
         assertEquals(
           listOf(
-            SessionFacts(LocalDate.of(2026, 12, 12), listOf(SetFact(kg = null, reps = 10))),
-            SessionFacts(
+            syntheticSession(LocalDate.of(2026, 12, 12), listOf(SetFact(kg = null, reps = 10))),
+            syntheticSession(
               LocalDate.of(2026, 12, 5),
               listOf(SetFact(60.0, 5), SetFact(kg = null, reps = 8), SetFact(62.5, 3)),
             ),
@@ -232,17 +250,17 @@ class ExerciseDetailViewModelTest {
         assertEquals(4, content.sessionCount)
         assertEquals(
           listOf(
-            SessionFacts(
+            syntheticSession(
               LocalDate.of(2026, 12, 12),
               listOf(SetFact(kg = null, reps = null, timeSec = 330, distanceM = 1_000.0)),
             ),
             // Weight with no reps keeps the date but is not a fact.
-            SessionFacts(LocalDate.of(2026, 12, 11), emptyList()),
-            SessionFacts(
+            syntheticSession(LocalDate.of(2026, 12, 11), emptyList()),
+            syntheticSession(
               LocalDate.of(2026, 12, 8),
               listOf(SetFact(kg = null, reps = null, timeSec = 60)),
             ),
-            SessionFacts(
+            syntheticSession(
               LocalDate.of(2026, 12, 3),
               listOf(SetFact(kg = null, reps = 8), SetFact(kg = null, reps = 10)),
             ),
@@ -297,7 +315,7 @@ class ExerciseDetailViewModelTest {
         assertEquals(5, content.lastSessions.size)
         assertEquals(7, content.topKg.size)
         assertEquals(
-          SessionFacts(LocalDate.of(2026, 12, 7), listOf(SetFact(67.0, 5))),
+          syntheticSession(LocalDate.of(2026, 12, 7), listOf(SetFact(67.0, 5))),
           content.lastSessions.first(),
         )
         cancelAndIgnoreRemainingEvents()

@@ -39,6 +39,7 @@
   <string name="catalog_detail_top_weight">Top weight</string>
   <string name="catalog_detail_chart_description">Weight history, best %1$s %2$s, latest %3$s %4$s</string>
   <string name="catalog_detail_not_done_yet">Not done yet</string>
+  <string name="catalog_detail_not_logged">Not logged</string>
   <string name="catalog_detail_technique">Technique</string>
   <string name="catalog_detail_step">Step %1$d</string>
   <string name="catalog_detail_source">Source</string>
