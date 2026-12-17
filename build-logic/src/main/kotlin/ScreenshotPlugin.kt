@@ -10,11 +10,14 @@ private const val LAYOUT_MATRIX_PROPERTY = "layout.matrix"
 private const val FAST_MODE = "fast"
 private const val FULL_MODE = "full"
 
-/** Mirrors `LayoutMatrix.cases()` in the core/ui test fixtures; keep these counts in sync. */
+// Mirrors `LayoutMatrix.cases()` in the core/ui test fixtures; keep these counts in sync.
+private const val FAST_POINT_COUNT = 2
+private const val FULL_POINT_COUNT = 30
+
 private fun matrixPointCount(mode: String): Int =
   when (mode) {
-    FAST_MODE -> 2
-    FULL_MODE -> 30
+    FAST_MODE -> FAST_POINT_COUNT
+    FULL_MODE -> FULL_POINT_COUNT
     else ->
       throw IllegalArgumentException(
         "Unsupported $LAYOUT_MATRIX_PROPERTY=$mode; allowed values: $FAST_MODE, $FULL_MODE",
