@@ -57,14 +57,12 @@ class TodayCardLayoutInvariantsTest(
 
   @Test
   fun readyCard() {
-    skipKnownTitleBreaks()
     render(ready(longWorkout()))
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun unfinishedCard() {
-    skipKnownTitleBreaks()
     render(ready(unfinishedWorkout()))
     compose.assertLayoutInvariants(compose.onRoot())
   }
@@ -96,14 +94,6 @@ class TodayCardLayoutInvariantsTest(
     }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
-  }
-
-  /** The long hero title can break inside a word in the narrow column at a large font (#481). */
-  private fun skipKnownTitleBreaks() {
-    assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale > BASE_FONT_SCALE,
-    )
   }
 
   /**
