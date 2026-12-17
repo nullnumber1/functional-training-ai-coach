@@ -21,12 +21,12 @@ class CatalogRowMeasurementGuardTest {
       source.substringAfter("private fun ExerciseRow(").substringBefore("\nprivate fun rowColor(")
 
     assertTrue(
-      "ExerciseRow must measure its width in a single BoxWithConstraints",
       Regex("BoxWithConstraints").findAll(row).count() == 1,
+      "ExerciseRow must measure its width in a single BoxWithConstraints",
     )
     assertTrue(
-      "ExerciseRow must pass the measured width to IslandRow",
       Regex("availableWidth\\s*=\\s*maxWidth").containsMatchIn(row),
+      "ExerciseRow must pass the measured width to IslandRow",
     )
   }
 }
