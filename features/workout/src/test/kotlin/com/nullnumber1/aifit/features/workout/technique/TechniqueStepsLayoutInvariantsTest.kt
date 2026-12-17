@@ -50,17 +50,20 @@ class TechniqueStepsLayoutInvariantsTest(
     val scroll = compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG)
     scroll.performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    val root = compose.onRoot()
+    val sheetBottom = root.fetchSemanticsNode().boundsInRoot.bottom
+    compose.assertLayoutInvariants(root, sheetBottomPx = sheetBottom)
   }
 
   /**
-   * The longest localized name breaks inside 'противоположной' in the narrow body and in large-font
-   * columns (#481); those matrix points are skipped until that ticket lands.
+   * The place name's hyphenated compound 'Физкультурно-оздоровительный' breaks at these points
+   * (#481); only they are skipped until that ticket lands.
    */
   private fun skipKnownMidWordBreaks() {
     assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
+      "#481: hyphenated compound break at $matrix",
+      (matrix.fontScale == MID_WORD_FONT_SCALE && matrix.widthDp == NARROW_WIDTH_DP) ||
+        (matrix.fontScale == LARGE_FONT_SCALE && matrix.widthDp == WIDE_WIDTH_DP),
     )
   }
 
@@ -102,7 +105,9 @@ class TechniqueStepsLayoutInvariantsTest(
     private const val LONG_STEP =
       "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута"
     private const val NARROW_WIDTH_DP = 320
-    private const val MID_WORD_FONT_SCALE = 1.5f
+    private const val WIDE_WIDTH_DP = 412
+    private const val MID_WORD_FONT_SCALE = 1.3f
+    private const val LARGE_FONT_SCALE = 1.75f
 
     // Enough long steps to scroll even at font scale 1.0 on the widest case.
     private val STEPS = List(16) { LONG_STEP }

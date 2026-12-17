@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
@@ -138,7 +141,11 @@ fun TechniqueSheetContent(
   ) {
     Text(
       name,
-      style = MaterialTheme.typography.titleLarge,
+      style =
+        MaterialTheme.typography.titleLarge.copy(
+          lineBreak = LineBreak.Paragraph,
+          hyphens = Hyphens.Auto,
+        ),
       modifier = Modifier.semantics { heading() },
     )
     // The English name is a separate line, not a separator inside the headline. bodySmall uses
@@ -199,15 +206,25 @@ fun TechniqueSheetContent(
     // Attribution is only for local steps. Label and value are separate elements; the title is a
     // link to the source, not text decorated with a colon or other markup symbols.
     if (source != null) {
-      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+      // Label and value wrap as whole elements; a narrow column must not squeeze either into
+      // a break inside a word.
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
         Text(
           stringResource(R.string.technique_source),
           style = MaterialTheme.typography.bodySmall,
         )
+        val sourceStyle =
+          MaterialTheme.typography.bodySmall.copy(
+            lineBreak = LineBreak.Paragraph,
+            hyphens = Hyphens.Auto,
+          )
         if (source.url.isNotBlank()) {
           Text(
             source.title,
-            style = MaterialTheme.typography.bodySmall,
+            style = sourceStyle,
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
               Modifier.heightIn(min = AppTheme.sizes.touchTarget)
@@ -215,11 +232,14 @@ fun TechniqueSheetContent(
                 .semantics { role = Role.Button },
           )
         } else {
-          Text(source.title, style = MaterialTheme.typography.bodySmall)
+          Text(source.title, style = sourceStyle)
         }
       }
       if (source.mode == TextMode.CC_BY_SA) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
           Text(
             stringResource(R.string.technique_license),
             style = MaterialTheme.typography.bodySmall,

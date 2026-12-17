@@ -54,6 +54,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -306,7 +308,11 @@ private fun SuggestionIsland(
         )
         Text(
           stringResource(R.string.catalog_suggested_by_coach),
-          style = MaterialTheme.typography.titleLarge,
+          style =
+            MaterialTheme.typography.titleLarge.copy(
+              lineBreak = LineBreak.Paragraph,
+              hyphens = Hyphens.Auto,
+            ),
           modifier = Modifier.weight(1f),
         )
         StatusBadge(suggestions.size.toString(), BadgeTone.Secondary)
@@ -320,12 +326,26 @@ private fun SuggestionIsland(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
           ) {
-            Text(suggestion.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+              suggestion.name,
+              style =
+                MaterialTheme.typography.titleMedium.copy(
+                  lineBreak = LineBreak.Paragraph,
+                  hyphens = Hyphens.Auto,
+                ),
+            )
             Text(
               stringResource(suggestion.pattern.labelRes()),
               style = MaterialTheme.typography.bodyMedium,
             )
-            Text(suggestion.description, style = MaterialTheme.typography.bodyMedium)
+            Text(
+              suggestion.description,
+              style =
+                MaterialTheme.typography.bodyMedium.copy(
+                  lineBreak = LineBreak.Paragraph,
+                  hyphens = Hyphens.Auto,
+                ),
+            )
           }
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (suggestion.key() in confirming) {
@@ -362,6 +382,7 @@ private fun ExerciseRow(row: ExerciseRowUi, onOpen: (String) -> Unit) {
       ),
     headlineModifier = Modifier.sharedTitle(exerciseTitleKey(row.id)),
     supporting = stringResource(row.pattern.labelRes()),
+    avoidCrowdedTrailing = true,
     leadingContent = {
       ShapedIcon(
         AppIcons.Dumbbell,

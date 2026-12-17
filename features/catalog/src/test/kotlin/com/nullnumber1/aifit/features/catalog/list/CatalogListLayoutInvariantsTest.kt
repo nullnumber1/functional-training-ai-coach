@@ -13,7 +13,6 @@ import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.catalog.LONG_RU_SUGGESTION
 import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,14 +37,12 @@ class CatalogListLayoutInvariantsTest(
 
   @Test
   fun rowsKeepLayoutInvariantsAtTheTop() {
-    skipKnownMidWordBreaks()
     render()
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun rowsKeepLayoutInvariantsAtTheEndOfTheScroll() {
-    skipKnownMidWordBreaks()
     render()
     val scroll = compose.onNodeWithTag(EXERCISES_LIST_TAG)
     scroll.performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
@@ -55,20 +52,8 @@ class CatalogListLayoutInvariantsTest(
 
   @Test
   fun suggestionKeepsLayoutInvariants() {
-    skipKnownMidWordBreaks()
     render()
     compose.assertLayoutInvariants(compose.onNodeWithTag(SUGGESTIONS_TAG))
-  }
-
-  /**
-   * The longest localized name breaks inside 'противоположной' in the narrow row and in large-font
-   * columns (#481); those matrix points are skipped until that ticket lands.
-   */
-  private fun skipKnownMidWordBreaks() {
-    assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
-    )
   }
 
   private fun render() {
@@ -86,8 +71,6 @@ class CatalogListLayoutInvariantsTest(
       "Kneeling hip flexor stretch with a long English description"
     private const val SUGGESTION_DESCRIPTION =
       "Slow and controlled, without sudden moves or a pause at the end point."
-    private const val NARROW_WIDTH_DP = 320
-    private const val MID_WORD_FONT_SCALE = 1.5f
 
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")

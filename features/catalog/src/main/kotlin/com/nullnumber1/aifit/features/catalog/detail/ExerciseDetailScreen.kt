@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.catalog.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -169,7 +172,11 @@ fun ExerciseDetailScreen(
             var titleOverflowing by remember { mutableStateOf(false) }
             Text(
               text = title,
-              style = MaterialTheme.typography.headlineLarge,
+              style =
+                MaterialTheme.typography.headlineLarge.copy(
+                  lineBreak = LineBreak.Paragraph,
+                  hyphens = Hyphens.Auto,
+                ),
               maxLines = if (expanded) expandedMaxLines else 1,
               // A wrapped collapsed title drops whole words to a second line that never shows;
               // cut sideways instead so the End fade marks the place where the name is cut.
@@ -289,7 +296,11 @@ private fun DetailContent(
     if (exercise.nameEnglish != null) {
       Text(
         exercise.nameEnglish.orEmpty(),
-        style = MaterialTheme.typography.bodySmall,
+        style =
+          MaterialTheme.typography.bodySmall.copy(
+            lineBreak = LineBreak.Paragraph,
+            hyphens = Hyphens.Auto,
+          ),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag(DETAIL_SUBTITLE_TAG),
       )
@@ -618,8 +629,9 @@ private fun TechniqueIsland(instructions: List<String>, source: Source?) {
           )
         }
         if (source.mode == TextMode.CC_BY_SA) {
-          Row(
+          FlowRow(
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
             modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
           ) {
             Text(

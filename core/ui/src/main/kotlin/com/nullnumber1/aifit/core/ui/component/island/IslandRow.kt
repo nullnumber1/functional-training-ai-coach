@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
@@ -64,7 +66,11 @@ fun IslandRow(
       { onLayout ->
         Text(
           text = supporting,
-          style = MaterialTheme.typography.bodyMedium,
+          style =
+            MaterialTheme.typography.bodyMedium.copy(
+              lineBreak = LineBreak.Paragraph,
+              hyphens = Hyphens.Auto,
+            ),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = supportingMaxLines,
           // One line is clipped by width, not at a word boundary: the fade must land on ink.
@@ -109,7 +115,11 @@ fun IslandRow(
         headline = {
           Text(
             text = headline,
-            style = headlineStyle,
+            style =
+              headlineStyle.copy(
+                lineBreak = LineBreak.Paragraph,
+                hyphens = Hyphens.Auto,
+              ),
             modifier = headlineModifier.islandRowHeadline(),
             onTextLayout = onHeadlineLayout,
           )
@@ -129,7 +139,11 @@ fun IslandRow(
       headline = {
         Text(
           text = headline,
-          style = headlineStyle,
+          style =
+            headlineStyle.copy(
+              lineBreak = LineBreak.Paragraph,
+              hyphens = Hyphens.Auto,
+            ),
           modifier = headlineModifier.islandRowHeadline(),
         )
       },

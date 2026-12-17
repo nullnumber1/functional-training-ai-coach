@@ -15,7 +15,6 @@ import com.nullnumber1.aifit.features.catalog.LONG_RU_SOURCE
 import com.nullnumber1.aifit.features.catalog.LONG_RU_STEP
 import com.nullnumber1.aifit.features.catalog.LONG_RU_SUGGESTION
 import java.time.LocalDate
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,14 +40,12 @@ class ExerciseCardLayoutInvariantsTest(
 
   @Test
   fun overviewKeepsLayoutInvariantsAtTheTop() {
-    skipKnownMidWordBreaks()
     render()
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun techniqueKeepsLayoutInvariantsAtTheEndOfTheScroll() {
-    skipKnownMidWordBreaks()
     render()
     compose.onNodeWithText(LAST_STEP, useUnmergedTree = true).performScrollTo()
     compose.waitForIdle()
@@ -57,22 +54,10 @@ class ExerciseCardLayoutInvariantsTest(
 
   @Test
   fun collapsedTitleKeepsLayoutInvariants() {
-    skipKnownMidWordBreaks()
     render()
     compose.onNodeWithText(LAST_STEP, useUnmergedTree = true).performScrollTo()
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED_TAG))
-  }
-
-  /**
-   * The long localized name and source break inside words in the narrow columns at the largest font
-   * scale (#481); those matrix points are skipped until that ticket lands.
-   */
-  private fun skipKnownMidWordBreaks() {
-    assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= LARGEST_FONT_SCALE,
-    )
   }
 
   private fun render() {
@@ -86,8 +71,6 @@ class ExerciseCardLayoutInvariantsTest(
     private const val LAST_STEP = "Drive through your heels with control."
     private const val LONG_EN_CAPTION =
       "Lying prone stretch with the bent leg pulled towards the opposite shoulder"
-    private const val NARROW_WIDTH_DP = 320
-    private const val LARGEST_FONT_SCALE = 2.0f
     private val DATE = LocalDate.of(2026, 12, 12)
 
     @JvmStatic
