@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.catalog.list
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,8 +55,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -296,26 +295,47 @@ private fun SuggestionIsland(
       Modifier.padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        ShapedIcon(
-          Icons.Default.Add,
-          size = AppTheme.sizes.shapedIconLarge,
-          containerColor = MaterialTheme.colorScheme.surfaceBright,
-          contentColor = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-          stringResource(R.string.catalog_suggested_by_coach),
-          style =
-            MaterialTheme.typography.titleLarge.copy(
-              lineBreak = LineBreak.Paragraph,
-              hyphens = Hyphens.Auto,
-            ),
-          modifier = Modifier.weight(1f),
-        )
-        StatusBadge(suggestions.size.toString(), BadgeTone.Secondary)
+      BoxWithConstraints {
+        // A badge beside the icon squeezes the label into mid-word breaks on a narrow island, so
+        // there the badge shares the icon's line and the label gets the full width.
+        if (maxWidth < AppTheme.sizes.statTileMin * 3) {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              ShapedIcon(
+                Icons.Default.Add,
+                size = AppTheme.sizes.shapedIconLarge,
+                containerColor = MaterialTheme.colorScheme.surfaceBright,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+              )
+              StatusBadge(suggestions.size.toString(), BadgeTone.Secondary)
+            }
+            Text(
+              stringResource(R.string.catalog_suggested_by_coach),
+              style = MaterialTheme.typography.titleLarge,
+            )
+          }
+        } else {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            ShapedIcon(
+              Icons.Default.Add,
+              size = AppTheme.sizes.shapedIconLarge,
+              containerColor = MaterialTheme.colorScheme.surfaceBright,
+              contentColor = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+              stringResource(R.string.catalog_suggested_by_coach),
+              style = MaterialTheme.typography.titleLarge,
+              modifier = Modifier.weight(1f),
+            )
+            StatusBadge(suggestions.size.toString(), BadgeTone.Secondary)
+          }
+        }
       }
       suggestions.forEach { suggestion ->
         val confirmingLabel = stringResource(R.string.catalog_confirming)
@@ -326,26 +346,12 @@ private fun SuggestionIsland(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
           ) {
-            Text(
-              suggestion.name,
-              style =
-                MaterialTheme.typography.titleMedium.copy(
-                  lineBreak = LineBreak.Paragraph,
-                  hyphens = Hyphens.Auto,
-                ),
-            )
+            Text(suggestion.name, style = MaterialTheme.typography.titleMedium)
             Text(
               stringResource(suggestion.pattern.labelRes()),
               style = MaterialTheme.typography.bodyMedium,
             )
-            Text(
-              suggestion.description,
-              style =
-                MaterialTheme.typography.bodyMedium.copy(
-                  lineBreak = LineBreak.Paragraph,
-                  hyphens = Hyphens.Auto,
-                ),
-            )
+            Text(suggestion.description, style = MaterialTheme.typography.bodyMedium)
           }
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (suggestion.key() in confirming) {
