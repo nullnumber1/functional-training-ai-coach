@@ -34,6 +34,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -53,10 +58,12 @@ import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -155,7 +162,7 @@ fun CheckinScreen(
                 FilterChip(
                   selected = selected,
                   onClick = { onPlace(place.id) },
-                  label = { Text(placeDisplayName(place.name, place.type)) },
+                  label = { ChipLabel(placeDisplayName(place.name, place.type)) },
                   leadingIcon =
                     if (selected) {
                       { Icon(Icons.Default.Check, contentDescription = null) }
@@ -183,7 +190,7 @@ fun CheckinScreen(
                 FilterChip(
                   selected = selected,
                   onClick = { onToggleCarried(item) },
-                  label = { Text(equipmentLabel(item, state.customNames)) },
+                  label = { ChipLabel(equipmentLabel(item, state.customNames)) },
                   leadingIcon =
                     if (selected) {
                       { Icon(Icons.Default.Check, contentDescription = null) }
@@ -384,6 +391,24 @@ private fun filterChipBorder(selected: Boolean) =
     borderWidth = AppTheme.spacing.xxs,
     selectedBorderWidth = AppTheme.spacing.xxs,
   )
+
+/**
+ * A chip label with user-provided data. A name longer than the chip fades at its edge instead of
+ * breaking inside a word; the full value stays in Settings and in the chip's accessibility text.
+ */
+@Composable
+private fun ChipLabel(text: String) {
+  var overflowing by remember { mutableStateOf(false) }
+  Text(
+    text = text,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { overflowing = it.hasVisualOverflow },
+    modifier =
+      if (overflowing) Modifier.fadeOverflow(true, FadeOverflowOrientation.End) else Modifier,
+  )
+}
 
 @Composable
 private fun equipmentLabel(item: EquipmentRef, customNames: Map<String, String>): String =

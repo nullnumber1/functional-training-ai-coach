@@ -32,6 +32,7 @@ fun <T> ChoiceRow(
   optionLabel: @Composable (T) -> String,
   onSelect: (T) -> Unit,
   modifier: Modifier = Modifier,
+  wrapWhenCrowded: Boolean = false,
 ) {
   Column(
     modifier =
@@ -49,6 +50,7 @@ fun <T> ChoiceRow(
       allowOverflow = false,
       unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
       unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+      wrapWhenCrowded = wrapWhenCrowded,
     )
   }
 }
