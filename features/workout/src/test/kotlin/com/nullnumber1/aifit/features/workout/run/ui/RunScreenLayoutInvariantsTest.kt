@@ -23,7 +23,6 @@ import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustSheetContent
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,14 +48,12 @@ class RunScreenLayoutInvariantsTest(
 
   @Test
   fun heroCard() {
-    skipKnownMidWordBreaks()
     renderRun(longState())
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun blockList() {
-    skipKnownMidWordBreaks()
     val state = longState()
     renderRun(state, logContent = { RunPlanList(state.block.items) })
     scrollToEnd(RUN_SCROLL_VIEW_TAG)
@@ -103,17 +100,6 @@ class RunScreenLayoutInvariantsTest(
     }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
-  }
-
-  /**
-   * The longest catalog name breaks inside 'отведением' and 'противоположной' in the hero card and
-   * the plan rows at 320 dp from font 1.3 (#481). The wider points stay guarded.
-   */
-  private fun skipKnownMidWordBreaks() {
-    assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= FIRST_BREAK_FONT_SCALE,
-    )
   }
 
   private fun renderRun(state: RunUiState, logContent: @Composable () -> Unit = {}) {
@@ -210,8 +196,6 @@ class RunScreenLayoutInvariantsTest(
     const val LONG_FEEDBACK = "Less pressing today, more time on the single leg movements."
     const val THREE_DIGIT_KG = 123.0
     const val FAR_PX = 1_000_000f
-    const val NARROW_WIDTH_DP = 320
-    const val FIRST_BREAK_FONT_SCALE = 1.3f
 
     val INSTRUCTIONS =
       listOf(
