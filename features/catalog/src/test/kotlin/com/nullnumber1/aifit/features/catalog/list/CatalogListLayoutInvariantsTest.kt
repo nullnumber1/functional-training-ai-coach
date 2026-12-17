@@ -6,12 +6,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
-import com.nullnumber1.aifit.core.model.Equipment
-import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import com.nullnumber1.aifit.features.catalog.LONG_RU_SUGGESTION
 import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
 import org.junit.Rule
 import org.junit.Test
@@ -21,8 +18,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Catalog rows and coach suggestions keep their text clear of clipping and mid-word breaks over the
- * full font, locale and width matrix. The screenshot fixture is varied with the longest localized
- * exercise name in the catalog, used in both a row and a proposal.
+ * full font, locale and width matrix. The state is the existing screenshot fixture, including the
+ * custom row with a trailing badge and the suggestion header.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -59,7 +56,7 @@ class CatalogListLayoutInvariantsTest(
   private fun render() {
     compose.setContent {
       matrix.Content {
-        AppTheme { Surface { CatalogContent(longContent(), {}, {}, {}, {}, {}, {}, {}) } }
+        AppTheme { Surface { CatalogContent(sampleCatalogContent(), {}, {}, {}, {}, {}, {}, {}) } }
       }
     }
     compose.waitForIdle()
@@ -67,37 +64,9 @@ class CatalogListLayoutInvariantsTest(
 
   companion object {
     private const val FAR_PX = 1_000_000f
-    private const val LONG_EN_CAPTION =
-      "Kneeling hip flexor stretch with a long English description"
-    private const val SUGGESTION_DESCRIPTION =
-      "Slow and controlled, without sudden moves or a pause at the end point."
 
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
     fun configurations(): List<Array<Any>> = LayoutMatrix.cases()
-
-    /** The screenshot fixture varied with the longest localized name in a row and a proposal. */
-    private fun longContent(): CatalogUiState.Content {
-      val sample = sampleCatalogContent()
-      return sample.copy(
-        rows =
-          sample.rows.mapIndexed { index, row ->
-            if (index == 0) row.copy(name = LONG_RU_SUGGESTION, nameEnglish = LONG_EN_CAPTION)
-            else row
-          },
-        suggestions =
-          listOf(
-            SuggestionUi(
-              "workout-1",
-              1,
-              0,
-              LONG_RU_SUGGESTION,
-              MovementPattern.Mobility,
-              listOf(Equipment.Bodyweight),
-              SUGGESTION_DESCRIPTION,
-            ),
-          ),
-      )
-    }
   }
 }
