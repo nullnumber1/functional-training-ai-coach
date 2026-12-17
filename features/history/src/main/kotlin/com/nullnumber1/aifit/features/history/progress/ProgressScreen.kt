@@ -603,7 +603,7 @@ private fun TrendBadge(trend: Trend) {
       Trend.Down ->
         Triple(R.string.progress_trend_down, Icons.Filled.KeyboardArrowDown, BadgeTone.Tertiary)
     }
-  StatusBadge(label = stringResource(label), tone = tone, icon = icon)
+  StatusBadge(label = stringResource(label), tone = tone, icon = icon, wrapLabel = true)
 }
 
 @Composable

@@ -506,9 +506,14 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         WorkoutStatus.Generated -> BadgeTone.Secondary to Icons.Default.DateRange
         WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
       }
-    StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
+    // Long translations wrap at word boundaries instead of being cut at large font.
+    StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon, wrapLabel = true)
     if (state.debriefPending) {
-      StatusBadge(stringResource(R.string.history_debrief_pending), BadgeTone.Tertiary)
+      StatusBadge(
+        stringResource(R.string.history_debrief_pending),
+        BadgeTone.Tertiary,
+        wrapLabel = true,
+      )
     }
     val place = state.place
     if (place != null) {
