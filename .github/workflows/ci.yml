@@ -23,10 +23,21 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
-  # Cap the daemon on this shared 14 GiB runner. Gradle starts a fresh daemon because these
-  # args differ from gradle.properties; local Gradle settings are left unchanged.
-  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"'
+  GRADLE_ARGS: >-
+    --build-cache
+    --init-script .github/ci/linux-screenshot-excludes.init.gradle
+    --init-script .github/ci/memory-budget.init.gradle
+  # JVM budget for the shared 14 GiB runner (4 cores, ~3 GiB swap), issue #502. Configured
+  # maxima in the worst case (--max-workers=2 during tests):
+  #   Gradle daemon   2048m heap + 512m metaspace
+  #   Kotlin daemon   1024m heap + 512m metaspace (gradle.properties)
+  #   2 test workers  2 x (1536m heap + 384m metaspace) (memory-budget.init.gradle)
+  #   Gradle client     64m heap
+  #   total           ~8 GiB of heap + metaspace
+  # Gradle starts a fresh daemon because these args differ from gradle.properties; local Gradle
+  # settings are left unchanged. The Kotlin daemon is capped in gradle.properties.
+  GRADLE_OPTS: >-
+    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 jobs:
   check:
