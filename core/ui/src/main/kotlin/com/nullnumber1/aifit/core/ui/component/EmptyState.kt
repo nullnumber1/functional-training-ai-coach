@@ -25,12 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
-/** Test hooks of the shared empty state. */
-object EmptyStateTags {
-  const val ROOT = "empty-state"
-  const val ICON = "empty-state-icon"
-}
-
 /**
  * Empty state used by screens that are not built yet and by real empty states: an Expressive shape
  * as the accent, a title and a short explanation.
