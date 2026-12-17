@@ -53,6 +53,7 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
@@ -261,7 +262,7 @@ private fun RowChips(
           tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-          text = place.text(),
+          text = place.text().breakableAfterHyphens(),
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurface,
         )

@@ -107,6 +107,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
@@ -511,7 +512,7 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
     }
     val place = state.place
     if (place != null) {
-      val placeName = place.text()
+      val placeName = place.text().breakableAfterHyphens()
       WordBreakAwareLayout(
         inline = { onTextLayout ->
           Row(

@@ -55,6 +55,7 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
@@ -372,7 +373,7 @@ private fun AttendanceIsland(
           verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
         ) {
           stacks.places.forEach { place ->
-            val placeName = place.text()
+            val placeName = place.text().breakableAfterHyphens()
             val swatch: @Composable () -> Unit = {
               Box(
                 Modifier.size(AppTheme.sizes.legendSwatch)
