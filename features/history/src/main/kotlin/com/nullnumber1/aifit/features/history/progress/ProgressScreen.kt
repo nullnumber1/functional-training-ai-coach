@@ -41,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -267,7 +268,11 @@ private fun RepeatedRunCard(run: RepeatedRunUi) {
       // name. Automatic hyphenation is forbidden because it inserts hyphens into ordinary words and
       // renders differently on the device than in the layout used by tests.
       text = title.breakableAfterHyphens(),
-      style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Paragraph),
+      style =
+        MaterialTheme.typography.titleMedium.copy(
+          lineBreak = LineBreak.Paragraph,
+          hyphens = Hyphens.None,
+        ),
       modifier = Modifier.semantics { heading() },
     )
     Text(
