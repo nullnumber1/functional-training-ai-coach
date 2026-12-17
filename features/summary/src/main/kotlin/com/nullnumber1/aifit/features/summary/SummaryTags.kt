@@ -17,4 +17,7 @@ internal object SummaryTags {
   const val DEBRIEF_QUESTION_ACTIONS = "summary-debrief-question-actions"
   const val DEBRIEF_TURN_QUESTION = "summary-debrief-turn-question"
   const val DEBRIEF_TURN_ANSWER = "summary-debrief-turn-answer"
+  const val DEBRIEF_ERROR_ACTIONS = "summary-debrief-error-actions"
+  const val DEBRIEF_ERROR_RETRY = "summary-debrief-error-retry"
+  const val DEBRIEF_ERROR_SAVE_WITHOUT = "summary-debrief-error-save-without"
 }
