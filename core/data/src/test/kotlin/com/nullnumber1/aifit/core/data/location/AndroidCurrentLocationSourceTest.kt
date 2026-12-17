@@ -105,7 +105,8 @@ class AndroidCurrentLocationSourceTest {
       val services =
         FakeServices(
           enabledProviders = setOf(NETWORK),
-          lastKnown = mapOf(NETWORK to fix(52.52, 13.41, elapsed = NOW_NANOS - MINUTE_NANOS)),
+          lastKnownByProvider =
+            mapOf(NETWORK to fix(52.52, 13.41, elapsed = NOW_NANOS - MINUTE_NANOS)),
         )
       assertEquals(
         CurrentLocationResult.Located(GeoPoint(52.52, 13.41)),
@@ -119,7 +120,7 @@ class AndroidCurrentLocationSourceTest {
     runTest(dispatcher) {
       val services =
         FakeServices(
-          lastKnown =
+          lastKnownByProvider =
             mapOf(
               FUSED to fix(52.5, 13.4, elapsed = NOW_NANOS - 11 * MINUTE_NANOS),
               NETWORK to fix(52.52, 13.41, elapsed = NOW_NANOS - MINUTE_NANOS),
@@ -138,7 +139,7 @@ class AndroidCurrentLocationSourceTest {
       val services =
         FakeServices(
           enabledProviders = setOf(NETWORK),
-          lastKnown =
+          lastKnownByProvider =
             mapOf(
               NETWORK to
                 fix(52.5, 13.4, elapsed = NOW_NANOS - 11 * MINUTE_NANOS, time = Long.MAX_VALUE),
@@ -158,7 +159,7 @@ class AndroidCurrentLocationSourceTest {
       val services =
         FakeServices(
           enabledProviders = setOf(NETWORK),
-          lastKnown = mapOf(NETWORK to fix(52.5, 13.4, elapsed = NOW_NANOS + 1L)),
+          lastKnownByProvider = mapOf(NETWORK to fix(52.5, 13.4, elapsed = NOW_NANOS + 1L)),
           answer = { fix(52.53, 13.42) },
         )
       assertEquals(
@@ -174,7 +175,8 @@ class AndroidCurrentLocationSourceTest {
       val services =
         FakeServices(
           enabledProviders = setOf(NETWORK),
-          lastKnown = mapOf(NETWORK to fix(52.5, 13.4, elapsed = 0L, time = Long.MAX_VALUE)),
+          lastKnownByProvider =
+            mapOf(NETWORK to fix(52.5, 13.4, elapsed = 0L, time = Long.MAX_VALUE)),
           answer = { fix(52.53, 13.42) },
         )
       assertEquals(
@@ -190,7 +192,8 @@ class AndroidCurrentLocationSourceTest {
       val atLimit =
         FakeServices(
           enabledProviders = setOf(NETWORK),
-          lastKnown = mapOf(NETWORK to fix(52.52, 13.41, elapsed = NOW_NANOS - MAX_AGE_NANOS)),
+          lastKnownByProvider =
+            mapOf(NETWORK to fix(52.52, 13.41, elapsed = NOW_NANOS - MAX_AGE_NANOS)),
         )
       assertEquals(
         CurrentLocationResult.Located(GeoPoint(52.52, 13.41)),
@@ -201,7 +204,8 @@ class AndroidCurrentLocationSourceTest {
       val overdue =
         FakeServices(
           enabledProviders = setOf(NETWORK),
-          lastKnown = mapOf(NETWORK to fix(52.5, 13.4, elapsed = NOW_NANOS - MAX_AGE_NANOS - 1L)),
+          lastKnownByProvider =
+            mapOf(NETWORK to fix(52.5, 13.4, elapsed = NOW_NANOS - MAX_AGE_NANOS - 1L)),
           answer = { fix(52.53, 13.42) },
         )
       assertEquals(
@@ -253,7 +257,8 @@ class AndroidCurrentLocationSourceTest {
     runTest(dispatcher) {
       val services =
         FakeServices(
-          lastKnown = mapOf(FUSED to fix(52.52, 13.41, elapsed = NOW_NANOS - MINUTE_NANOS)),
+          lastKnownByProvider =
+            mapOf(FUSED to fix(52.52, 13.41, elapsed = NOW_NANOS - MINUTE_NANOS)),
         )
       assertEquals(
         CurrentLocationResult.Located(GeoPoint(52.52, 13.41)),
