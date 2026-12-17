@@ -32,6 +32,13 @@ class LayoutMatrixTest {
     }
 
   @Test
+  fun `every fast point is part of the full matrix`() {
+    val full = withMode(LayoutMatrix.FULL_MODE) { LayoutMatrix.cases().map { it.toList() } }
+    val fast = withMode(LayoutMatrix.FAST_MODE) { LayoutMatrix.cases().map { it.toList() } }
+    assertTrue(fast.all { it in full })
+  }
+
+  @Test
   fun `an unknown mode is rejected with the allowed values`() =
     withMode("unknown") {
       val error = assertFailsWith<IllegalArgumentException> { LayoutMatrix.cases() }
@@ -40,7 +47,7 @@ class LayoutMatrixTest {
       assertTrue(message.contains(LayoutMatrix.FULL_MODE))
     }
 
-  private fun withMode(mode: String?, block: () -> Unit) {
+  private fun <T> withMode(mode: String?, block: () -> T): T {
     val previous = System.getProperty(LayoutMatrix.MATRIX_PROPERTY)
     try {
       if (mode == null) System.clearProperty(LayoutMatrix.MATRIX_PROPERTY)
