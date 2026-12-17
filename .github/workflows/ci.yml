@@ -61,7 +61,9 @@ jobs:
       # one invocation runs the Robolectric suite once; the verify step below then reuses the task
       # outputs (UP-TO-DATE / FROM-CACHE) instead of executing the suite a second time.
       - name: testDebugUnitTest
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX testDebugUnitTest verifyRoborazziDebug
+        run: |
+          echo "Layout matrix mode: $LAYOUT_MATRIX"
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX testDebugUnitTest verifyRoborazziDebug
 
       - name: verifyRoborazziDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX verifyRoborazziDebug
