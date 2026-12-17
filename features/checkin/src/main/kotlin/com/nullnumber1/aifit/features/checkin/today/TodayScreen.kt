@@ -68,6 +68,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
@@ -274,6 +275,8 @@ internal object TodayActionTags {
   const val SCROLL = "today-scroll-content"
   const val PINNED = "today-pinned-actions"
   const val SECONDARY = "today-secondary-actions"
+  const val PRIMARY = "today-primary-action"
+  const val PRIMARY_ICON = "today-primary-action-icon"
 }
 
 private enum class TodayBodySlot {
@@ -761,35 +764,27 @@ private fun NoWorkoutBody(
   runEnabled: Boolean,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
-    Column(
-      modifier = Modifier.weight(1f).fillMaxWidth().padding(AppTheme.spacing.l),
-      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      Text(
-        text = stringResource(R.string.today_title),
-        style = MaterialTheme.typography.headlineLarge,
-        textAlign = TextAlign.Center,
-      )
-      Text(
-        text =
-          when {
-            daysSinceLast == null -> stringResource(R.string.today_no_workouts)
-            daysSinceLast == 0 -> stringResource(R.string.today_last_workout_today)
-            else ->
-              pluralStringResource(
-                R.plurals.today_last_workout_days,
-                daysSinceLast,
-                daysSinceLast,
-              )
-          },
-        style = MaterialTheme.typography.bodyLarge,
-        textAlign = TextAlign.Center,
-      )
-    }
+    EmptyState(
+      title = stringResource(R.string.today_no_workout_title),
+      body =
+        when {
+          daysSinceLast == null -> stringResource(R.string.today_no_workouts)
+          daysSinceLast == 0 -> stringResource(R.string.today_last_workout_today)
+          else ->
+            pluralStringResource(
+              R.plurals.today_last_workout_days,
+              daysSinceLast,
+              daysSinceLast,
+            )
+        },
+      modifier = Modifier.weight(1f),
+      icon = AppIcons.Dumbbell,
+      titleStyle = MaterialTheme.typography.displaySmall,
+    )
     TodayActions(
       primaryLabel = stringResource(R.string.today_checkin_generate),
       onPrimary = onCheckin,
+      primaryIcon = Icons.Default.PlayArrow,
       secondaryLabel = stringResource(R.string.today_generate_without_checkin),
       onSecondary = onGenerateWithoutCheckin,
       runLabel = stringResource(R.string.today_start_run),
@@ -831,13 +826,24 @@ private fun TodayPrimaryAction(
       modifier
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
         .fillMaxWidth()
-        .heightIn(min = AppTheme.sizes.primaryAction),
+        .heightIn(min = AppTheme.sizes.primaryAction)
+        .testTag(TodayActionTags.PRIMARY),
   ) {
     if (icon != null) {
-      Icon(icon, contentDescription = null)
+      Icon(
+        icon,
+        contentDescription = null,
+        modifier = Modifier.testTag(TodayActionTags.PRIMARY_ICON),
+      )
       Spacer(Modifier.width(AppTheme.spacing.s))
     }
-    Text(text = label, style = MaterialTheme.typography.titleMedium)
+    // A wrapped label centers its lines; the default start alignment puts the second line under
+    // the first word instead of under the middle of the button.
+    Text(
+      text = label,
+      style = MaterialTheme.typography.titleMedium,
+      textAlign = TextAlign.Center,
+    )
   }
 }
 
