@@ -46,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -239,6 +240,8 @@ private fun ColumnScope.PlacesEmptyStep(
         textAlign = TextAlign.Center,
       )
     }
+    val addLabel = stringResource(R.string.onboarding_place_add)
+    var labelBreaksWord by remember(addLabel) { mutableStateOf(false) }
     Button(
       onClick = { onEvent(OnboardingEvent.AddPlace) },
       modifier =
@@ -246,11 +249,27 @@ private fun ColumnScope.PlacesEmptyStep(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(OnboardingPlacesTags.ADD_PLACE),
     ) {
-      Icon(Icons.Default.Add, contentDescription = null)
-      Text(stringResource(R.string.onboarding_place_add))
+      // A long localized label must not share its width with the icon: when a word would break,
+      // stack the icon above the label so the label gets the full button width.
+      if (labelBreaksWord) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Icon(Icons.Default.Add, contentDescription = null)
+          Text(addLabel)
+        }
+      } else {
+        Icon(Icons.Default.Add, contentDescription = null)
+        Text(addLabel, onTextLayout = { if (it.breaksWord(addLabel)) labelBreaksWord = true })
+      }
     }
   }
 }
+
+/** A line ending inside a word means the label needs the width the icon currently takes. */
+private fun TextLayoutResult.breaksWord(text: String): Boolean =
+  (0 until lineCount).any { line ->
+    val end = getLineEnd(line, visibleEnd = true)
+    end < text.length && !text[end].isWhitespace() && (end == 0 || text[end - 1] != '-')
+  }
 
 /** One place rendered entirely with the shared editor used by Settings. */
 @Composable
