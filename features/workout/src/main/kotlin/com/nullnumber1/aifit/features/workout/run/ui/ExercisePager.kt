@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LocalContentColor
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -75,6 +77,7 @@ internal fun ExercisePager(
   onTechnique: () -> Unit,
   onNameLayout: (TextLayoutResult) -> Unit,
   modifier: Modifier = Modifier,
+  compact: Boolean = false,
 ) {
   if (items.isEmpty()) return
   val target = currentIndex.coerceIn(items.indices)
@@ -106,7 +109,10 @@ internal fun ExercisePager(
       position,
       style = MaterialTheme.typography.labelMedium,
       color = LocalContentColor.current,
-      modifier = Modifier.align(Alignment.End).testTag(RUN_EXERCISE_POSITION_TAG),
+      modifier =
+        Modifier.align(Alignment.End)
+          .padding(horizontal = if (compact) AppTheme.spacing.l else 0.dp)
+          .testTag(RUN_EXERCISE_POSITION_TAG),
     )
     HorizontalPager(
       state = pagerState,
@@ -127,7 +133,8 @@ internal fun ExercisePager(
                 onPageChanged,
               )
           },
-      contentPadding = PaddingValues(horizontal = AppTheme.spacing.xl),
+      contentPadding =
+        if (compact) PaddingValues(0.dp) else PaddingValues(horizontal = AppTheme.spacing.xl),
       pageSpacing = AppTheme.spacing.s,
       userScrollEnabled = pagingEnabled && items.size > 1,
     ) { page ->
@@ -138,6 +145,7 @@ internal fun ExercisePager(
         onTechnique = onTechnique,
         onNameLayout = if (page == target) onNameLayout else { _ -> Unit },
         modifier = Modifier.testTag("$RUN_EXERCISE_PAGE_TAG$page"),
+        compact = compact,
       )
     }
   }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /**
@@ -67,11 +68,11 @@ fun SwitchRow(
       }
     val nextLayout = layout.next(hasLeading = leading != null)
     val onHeadlineLayout: ((TextLayoutResult) -> Unit)? = nextLayout?.let { next ->
-      { if (it.breaksWord(headline)) layout = next }
+      { if (it.breaksWord()) layout = next }
     }
     val onSupportingLayout: ((TextLayoutResult) -> Unit)? =
       if (supporting != null && nextLayout != null) {
-        { if (it.breaksWord(supporting)) layout = nextLayout }
+        { if (it.breaksWord()) layout = nextLayout }
       } else null
     if (layout == SwitchRowLayout.Stacked && leading != null) {
       StackedSwitchRow(

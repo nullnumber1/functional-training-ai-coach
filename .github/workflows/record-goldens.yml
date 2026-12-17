@@ -1,0 +1,53 @@
+name: Record goldens
+
+# Re-records Roborazzi goldens on the self-hosted runner, where every screenshot build runs.
+# Push a branch named ci/record/<anything>: the job records goldens for that commit and uploads
+# only the PNGs that changed as the artifact "goldens" (paths relative to the repository root).
+# Copy them into the source branch, review each image, commit, then delete the ci/record branch.
+on:
+  push:
+    branches: ['ci/record/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: record-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"'
+
+jobs:
+  record:
+    runs-on: [self-hosted, fitness-ci]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: recordRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 recordRoborazziDebug
+
+      - name: Collect changed goldens
+        id: collect
+        run: |
+          mkdir -p "$RUNNER_TEMP/goldens"
+          git status --porcelain -uall -- '*.png' | awk '{print $2}' > "$RUNNER_TEMP/changed.txt"
+          echo "changed goldens: $(wc -l < "$RUNNER_TEMP/changed.txt")"
+          cat "$RUNNER_TEMP/changed.txt"
+          while read -r f; do
+            mkdir -p "$RUNNER_TEMP/goldens/$(dirname "$f")"
+            cp "$f" "$RUNNER_TEMP/goldens/$f"
+          done < "$RUNNER_TEMP/changed.txt"
+          cp "$RUNNER_TEMP/changed.txt" "$RUNNER_TEMP/goldens/CHANGED.txt"
+
+      - name: Upload goldens
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldens
+          path: ${{ runner.temp }}/goldens
+          retention-days: 7

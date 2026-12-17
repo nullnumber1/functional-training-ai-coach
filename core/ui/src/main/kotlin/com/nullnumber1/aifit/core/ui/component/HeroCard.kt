@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.max
 import kotlin.math.min
@@ -55,7 +56,11 @@ internal fun contrast(a: Color, b: Color): Float {
  * else is an island.
  */
 @Composable
-fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun HeroCard(
+  modifier: Modifier = Modifier,
+  horizontalPadding: Dp = AppTheme.spacing.xl,
+  content: @Composable ColumnScope.() -> Unit,
+) {
   val colors = MaterialTheme.colorScheme
   val gradient = Brush.linearGradient(heroGradient(colors))
   CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
@@ -65,7 +70,7 @@ fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
           .fillMaxWidth()
           .clip(MaterialTheme.shapes.extraLarge)
           .background(gradient)
-          .padding(AppTheme.spacing.xl),
+          .padding(horizontal = horizontalPadding, vertical = AppTheme.spacing.xl),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
       content = content,
     )
