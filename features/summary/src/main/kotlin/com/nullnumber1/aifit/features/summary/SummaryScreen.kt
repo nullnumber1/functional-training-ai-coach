@@ -1,9 +1,7 @@
 package com.nullnumber1.aifit.features.summary
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -21,9 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.FilledTonalToggleButton
-import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,24 +38,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -366,88 +350,21 @@ private fun BlockRatingField(
         modifier = Modifier.weight(1f, fill = false),
       )
     }
-    val style = MaterialTheme.typography.labelLarge
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-      if (ratingChoicesFit(labels, block.rating, maxWidth, density, measurer, style)) {
-        ChoiceButtonGroup(
-          options = labels.keys.toList(),
-          selected = block.rating,
-          optionLabel = { labels.getValue(it) },
-          onSelect = { onBlockRating(index, it) },
-          onDeselect = { onBlockRating(index, null) },
-          // The island is surfaceContainer; unselected segments must stay one step above it.
-          unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        )
-      } else {
-        // A long single-word label cannot wrap inside the connected group: stack the choices so
-        // every word keeps one line at a large font in a narrow window.
-        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
-          labels.forEach { (rating, label) ->
-            val checked = block.rating == rating
-            FilledTonalToggleButton(
-              checked = checked,
-              onCheckedChange = { selected ->
-                onBlockRating(index, if (selected) rating else null)
-              },
-              colors =
-                FilledTonalToggleButtonDefaults.colors(
-                  containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                  contentColor = MaterialTheme.colorScheme.onSurface,
-                  checkedContainerColor = MaterialTheme.colorScheme.primary,
-                  checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-              // Match the connected group's padding and leave room for a double-size label.
-              contentPadding =
-                PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
-              modifier =
-                Modifier.fillMaxWidth()
-                  .heightIn(min = AppTheme.sizes.touchTarget + AppTheme.spacing.xs)
-                  .semantics {
-                    role = Role.RadioButton
-                    this@semantics.selected = checked
-                  },
-            ) {
-              if (checked) {
-                Icon(
-                  imageVector = Icons.Default.Check,
-                  contentDescription = null,
-                  modifier = Modifier.size(AppTheme.sizes.choiceCheck),
-                )
-                Spacer(Modifier.width(AppTheme.spacing.xxs))
-              }
-              Text(text = label, style = style)
-            }
-          }
-        }
-      }
-    }
+    ChoiceButtonGroup(
+      options = labels.keys.toList(),
+      selected = block.rating,
+      optionLabel = { labels.getValue(it) },
+      onSelect = { onBlockRating(index, it) },
+      onDeselect = { onBlockRating(index, null) },
+      // A long single-word label cannot wrap inside the connected group: the shared group stacks
+      // the
+      // choices instead of moving one into an overflow menu.
+      allowOverflow = false,
+      stackWhenCrowded = true,
+      // The island is surfaceContainer; unselected segments must stay one step above it.
+      unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
   }
-}
-
-/**
- * Whether every rating label keeps one line in the connected group. Mirrors the measurement
- * [ChoiceButtonGroup] uses so the stacked fallback appears exactly when the inline group would clip
- * or move a choice into its overflow menu.
- */
-private fun ratingChoicesFit(
-  labels: Map<BlockRating, String>,
-  selected: BlockRating?,
-  maxWidth: Dp,
-  density: Density,
-  measurer: TextMeasurer,
-  style: TextStyle,
-): Boolean {
-  val check = if (selected != null) AppTheme.sizes.choiceCheck + AppTheme.spacing.xxs else 0.dp
-  val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (labels.size - 1).coerceAtLeast(0)
-  val widths =
-    labels.values.map { label ->
-      with(density) { measurer.measure(label, style).size.width.toDp() } +
-        AppTheme.spacing.s * 2 +
-        check
-    }
-  return widths.fold(0.dp) { sum, width -> sum + width } + gaps <= maxWidth
 }
 
 @Composable
