@@ -305,12 +305,16 @@ private fun <T> StackedChoiceButtons(
           ),
         colors = choiceColors(unselectedContainerColor, unselectedContentColor),
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+        // Stacked rows keep the extra room a double-size label needs, as the screens that used
+        // their own stack before did, so a crowded group keeps its height at a large font.
         modifier =
-          Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics {
-            if (description != null) contentDescription = description
-            role = Role.RadioButton
-            this@semantics.selected = isSelected
-          },
+          Modifier.fillMaxWidth()
+            .heightIn(min = AppTheme.sizes.touchTarget + AppTheme.spacing.xs)
+            .semantics {
+              if (description != null) contentDescription = description
+              role = Role.RadioButton
+              this@semantics.selected = isSelected
+            },
       ) {
         if (isSelected) {
           Icon(

@@ -357,8 +357,7 @@ private fun BlockRatingField(
       onSelect = { onBlockRating(index, it) },
       onDeselect = { onBlockRating(index, null) },
       // A long single-word label cannot wrap inside the connected group: the shared group stacks
-      // the
-      // choices instead of moving one into an overflow menu.
+      // the choices instead of moving one into an overflow menu.
       allowOverflow = false,
       stackWhenCrowded = true,
       // The island is surfaceContainer; unselected segments must stay one step above it.
