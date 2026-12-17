@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.summary
 
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -60,6 +61,9 @@ internal object SummaryLayoutFixtures {
       answer = "One hundred and twenty three kg in the last set",
       followUps = 2,
     )
+
+  /** Extraction failure with the same fixed Retry and Save labels as the screenshot fixture. */
+  fun failed(): DebriefUiState.Failed = DebriefUiState.Failed(AiFailureKind.Offline)
 
   fun review(): DebriefUiState.Review =
     DebriefUiState.Review(

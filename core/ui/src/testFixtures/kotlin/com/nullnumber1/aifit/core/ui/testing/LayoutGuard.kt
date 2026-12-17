@@ -454,8 +454,9 @@ private fun SemanticsNode.isScrollContainer(): Boolean =
     config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
     config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
 
-private fun SemanticsNode.isInsideTextField(): Boolean {
-  var current = parent
+internal fun SemanticsNode.isInsideTextField(): Boolean {
+  // Start at the node: the editable node itself holds the text, not only its descendants.
+  var current: SemanticsNode? = this
   while (current != null) {
     if (
       current.config.getOrNull(SemanticsProperties.EditableText) != null ||
@@ -488,7 +489,7 @@ private fun edgeGap(a: Rect, b: Rect): Float? {
 private fun Rect.intersectsRoot(root: Rect): Boolean =
   left < root.right && right > root.left && top < root.bottom && bottom > root.top
 
-private fun Rect.isValid(): Boolean =
+internal fun Rect.isValid(): Boolean =
   width > 0f &&
     height > 0f &&
     left.isFinite() &&
@@ -505,7 +506,14 @@ private fun SemanticsNode.isFaded(): Boolean {
   return false
 }
 
-private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<String> {
+/**
+ * Shared with [ComposeTestRule.assertLayoutInvariants] so mid-word breaks have one detector. A
+ * break at whitespace or a hyphen is legal, and so is one at a URL or path delimiter. When
+ * [lineWidth] is supplied, a word that is wider than that line is exempt: it cannot be kept whole.
+ * Pass null to report every break, which is what a root-scoped invariant check needs because its
+ * bounds may be narrower than the box the text actually wraps in.
+ */
+internal fun midWordViolations(node: SemanticsNode, lineWidth: Float? = null): List<String> {
   val action =
     node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
   val layouts = mutableListOf<TextLayoutResult>()
@@ -513,7 +521,7 @@ private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<Strin
   return layouts.flatMap { layout ->
     val input = layout.layoutInput
     val text = input.text.text
-    if (text.isEmpty() || lineWidth <= 0f) return@flatMap emptyList()
+    if (text.isEmpty() || (lineWidth != null && lineWidth <= 0f)) return@flatMap emptyList()
     val measurer =
       TextMeasurer(
         input.fontFamilyResolver,
@@ -533,14 +541,16 @@ private fun midWordViolations(node: SemanticsNode, lineWidth: Float): List<Strin
           isUrlBoundary(text, end)
       )
         return@mapNotNull null
-      // The whole word is measured with the text's own style; only a word wider than the screen
-      // cannot be moved to another line as a whole.
+      // The whole word is measured with the text's own style. A word wider than the line cannot be
+      // moved as a whole, so that exemption applies only when a line width was supplied.
       var start = end
       while (start > 0 && !text[start - 1].isWordBreak()) start--
       var stop = end
       while (stop < text.length && !text[stop].isWordBreak()) stop++
       val word = text.substring(start, stop)
-      val fits = measurer.measure(word, input.style).size.width <= lineWidth + tolerancePx
+      val fits =
+        lineWidth == null ||
+          measurer.measure(word, input.style).size.width <= lineWidth + tolerancePx
       if (fits) "${node.describe()} wraps inside '$word' at $end" else null
     }
   }
@@ -574,12 +584,17 @@ private fun clippingViolation(node: SemanticsNode): List<String> {
   // The full single-line width is the one that gets cut off; minIntrinsicWidth only measures the
   // longest word, so it misses an ordinary clipped label whose words each fit on their own.
   return layouts
-    .filter {
-      it.layoutInput.maxLines == 1 &&
-        it.multiParagraph.intrinsics.maxIntrinsicWidth > it.size.width + tolerancePx
-    }
+    .filter { it.layoutInput.maxLines == 1 && it.isActuallyClipped() }
     .map { "${node.describe()} clips in ${it.size}" }
 }
+
+/**
+ * `hasVisualOverflow` is also true for healthy text in a full-width column: the paragraph fills the
+ * available space while the glyphs are narrower. Comparing the intrinsic width with the measured
+ * width tells a real clip from that false positive.
+ */
+internal fun TextLayoutResult.isActuallyClipped(): Boolean =
+  multiParagraph.intrinsics.maxIntrinsicWidth > size.width + tolerancePx
 
 private fun SemanticsNode.describe(): String {
   val text =
