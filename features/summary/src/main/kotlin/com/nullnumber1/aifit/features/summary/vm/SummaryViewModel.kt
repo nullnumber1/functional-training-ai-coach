@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
@@ -33,6 +34,8 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.ReviewValues
@@ -91,6 +94,8 @@ sealed interface SummaryVmUiState {
   data class Ready(
     val summary: SummaryUiState,
     val blockKinds: List<BlockKind>,
+    /** Both catalog languages, so review titles follow the locale without a new snapshot. */
+    val reviewNames: Map<String, ExerciseText> = emptyMap(),
     val saveError: Boolean = false,
     val dictationButton: DictationButtonState = DictationButtonState.Idle,
     val modelDownloadDialog: Boolean = false,
@@ -138,6 +143,8 @@ class SummaryViewModel(
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
   private var exerciseNames: Map<String, String> = emptyMap()
+  private var exerciseTechniques: Map<String, TechniqueContent> = emptyMap()
+  private var reviewNames: Map<String, ExerciseText> = emptyMap()
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
@@ -259,7 +266,10 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
-      exerciseNames = resolveExerciseNames()
+      val resolved = resolveExerciseTexts()
+      exerciseNames = resolved.names
+      exerciseTechniques = resolved.techniques
+      reviewNames = resolved.reviewNames
       runner =
         factory.create(
           plan = record.plan,
@@ -282,6 +292,7 @@ class SummaryViewModel(
             debrief = if (runner != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
+        reviewNames = reviewNames,
         modelDownloadMb = modelDownloadMb,
       )
     // StateFlow collectors may have published dictation or model state while Loading.
@@ -292,27 +303,52 @@ class SummaryViewModel(
   }
 
   /**
-   * Localized catalog names for review titles and follow-up questions; ids never reach the UI. A
-   * failed catalog read must not block the summary, so rows fall back to their generic label.
-   */
-  /**
    * The app language at the moment of the call, from the same locale source as the catalog, so a
    * change in settings reaches the next opened summary without a restart.
    */
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
 
-  private suspend fun resolveExerciseNames(): Map<String, String> {
-    val source = catalog ?: return emptyMap()
-    return try {
-      source.texts(language()).mapValues { (_, text) ->
-        text.nameLocal.ifBlank { text.nameEnglish }
-      }
+  /**
+   * Names of the current language for the AI, both languages for review titles, plus techniques.
+   */
+  private data class ExerciseTexts(
+    val names: Map<String, String>,
+    val reviewNames: Map<String, ExerciseText>,
+    val techniques: Map<String, TechniqueContent>,
+  )
+
+  /**
+   * Titles need one snapshot with both catalog languages: the Russian text carries the local and
+   * the English name, so the composition can pick the current locale after a configuration change.
+   * Techniques use a separate snapshot in the app language: their name, steps and attribution must
+   * not change to a language the user did not select. A failed read must not block the summary, so
+   * rows fall back to their generic label.
+   */
+  private suspend fun resolveExerciseTexts(): ExerciseTexts {
+    val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap(), emptyMap())
+    // One failed read must not discard the others: titles, techniques and exercises resolve
+    // separately.
+    val titleTexts = readCatalog { source.texts(TextLanguage.RU) }.orEmpty()
+    val appTexts = readCatalog { source.texts(language()) }.orEmpty()
+    val exercises = readCatalog { source.all() }.orEmpty()
+    return ExerciseTexts(
+      names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+      reviewNames = titleTexts,
+      techniques =
+        exercises.associate {
+          it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
+        },
+    )
+  }
+
+  private suspend fun <T> readCatalog(read: suspend () -> T): T? =
+    try {
+      read()
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (_: Exception) {
-      emptyMap()
+      null
     }
-  }
 
   private suspend fun save() {
     val current = mutableState.value
@@ -364,7 +400,7 @@ class SummaryViewModel(
           if (currentPlan != null) {
             updateDebrief(
               DebriefUiState.Review(
-                buildReviewRows(currentPlan, extraction.facts, exerciseNames),
+                buildReviewRows(currentPlan, extraction.facts, exerciseNames, exerciseTechniques),
               ),
             )
           }
@@ -392,7 +428,9 @@ class SummaryViewModel(
     val currentPlan = plan
     val facts = debriefFacts
     if (busy || currentPlan == null || facts == null) return
-    updateDebrief(DebriefUiState.Review(buildReviewRows(currentPlan, facts, exerciseNames)))
+    updateDebrief(
+      DebriefUiState.Review(buildReviewRows(currentPlan, facts, exerciseNames, exerciseTechniques)),
+    )
   }
 
   /** Writes the reviewed facts first, then completes the workout (F19). */

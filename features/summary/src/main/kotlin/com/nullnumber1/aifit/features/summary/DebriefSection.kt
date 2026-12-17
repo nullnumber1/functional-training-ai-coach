@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -24,21 +30,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
+import com.nullnumber1.aifit.core.model.ExerciseText
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlin.math.sign
+
+/** Test hook: locates the exercise title of one review group. */
+internal const val SUMMARY_REVIEW_TITLE_TAG = "summary_review_title"
+
+/** Locale of the catalog name shown in a review title. The app supports English and Russian. */
+private const val RUSSIAN_LANGUAGE = "ru"
 
 /** Phase-specific body of the voice debrief; no text placeholders while waiting (F19). */
 @Composable
@@ -48,6 +70,8 @@ internal fun DebriefSection(
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
+  /** Catalog text of both languages, so a title follows the locale after a configuration change. */
+  reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
   when (phase) {
     DebriefUiState.Idle -> Unit
@@ -64,14 +88,17 @@ internal fun DebriefSection(
       var editingKey by remember { mutableStateOf<String?>(null) }
       ReviewTable(
         rows = phase.rows,
+        reviewNames = reviewNames,
         onKgChanged = callbacks.onKgChanged,
         onRowClick = { editingKey = it },
+        onTechniqueClick = callbacks.onExerciseClick,
         modifier = modifier,
       )
       val editingRow = editingKey?.let { key -> phase.rows.firstOrNull { it.key == key } }
       if (editingRow != null) {
         ReviewEditorSheet(
           row = editingRow,
+          reviewNames = reviewNames,
           onSave = { values ->
             callbacks.onRowEdited(editingRow.key, values)
             editingKey = null
@@ -84,6 +111,7 @@ internal fun DebriefSection(
   }
 }
 
+/** The coach's follow-up as one anchored island, like the summary islands above it. */
 @Composable
 private fun QuestionBody(
   phase: DebriefUiState.Question,
@@ -92,87 +120,182 @@ private fun QuestionBody(
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
 ) {
-  Column(
-    modifier = modifier,
-    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  Surface(
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = MaterialTheme.shapes.large,
+    modifier = modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ISLAND),
   ) {
-    // Earlier turns stay visible as a compact list, not chat bubbles (F19).
-    phase.turns.forEachIndexed { index, turn ->
-      Text(
-        text = turn.question,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-      Text(
-        text = turn.answer,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      if (index != phase.turns.lastIndex) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Column(
+      modifier = Modifier.padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    ) {
+      // Earlier turns stay inside the island as question and answer rows, not bare lines (F19).
+      // The answer keeps its supporting on-role, distinct from the question's onSurface role.
+      phase.turns.forEach { turn ->
+        Text(
+          text = turn.question,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_QUESTION),
+        )
+        Text(
+          text = turn.answer,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_ANSWER),
+        )
       }
-    }
-    Text(
-      text = phase.text,
-      style = MaterialTheme.typography.titleMedium,
-      modifier = Modifier.semantics { heading() },
-    )
-    OutlinedTextField(
-      value = phase.answer,
-      onValueChange = callbacks.onAnswer,
-      label = { Text(stringResource(R.string.summary_debrief_answer)) },
-      trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
-      supportingText =
-        modelDownloadMb?.let { (downloaded, total) ->
-          {
-            Text(
-              text =
-                stringResource(
-                  R.string.summary_model_download_progress,
-                  downloaded,
-                  total,
-                ),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-          }
-        },
-      minLines = 2,
-      modifier = Modifier.fillMaxWidth(),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-      Button(
-        onClick = callbacks.onSend,
-        enabled = phase.answer.isNotBlank(),
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      // The current question sits directly above its field, with the coach anchor as its row lead.
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(stringResource(R.string.summary_debrief_send))
+        ShapedIcon(
+          Icons.Default.Person,
+          modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_ANCHOR),
+        )
+        Text(
+          text = phase.text,
+          style = MaterialTheme.typography.titleMedium,
+          modifier =
+            Modifier.weight(1f).semantics { heading() }.testTag(SummaryTags.DEBRIEF_QUESTION_TEXT),
+        )
       }
-      OutlinedButton(
-        onClick = callbacks.onEnough,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+      OutlinedTextField(
+        value = phase.answer,
+        onValueChange = callbacks.onAnswer,
+        label = { Text(stringResource(R.string.summary_debrief_answer)) },
+        trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
+        supportingText =
+          modelDownloadMb?.let { (downloaded, total) ->
+            {
+              Text(
+                text =
+                  stringResource(
+                    R.string.summary_model_download_progress,
+                    downloaded,
+                    total,
+                  ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          },
+        minLines = 2,
+        modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
+      )
+      EqualOrStackedActions(
+        spacing = AppTheme.spacing.s,
+        modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ACTIONS),
       ) {
-        Text(stringResource(R.string.summary_debrief_enough))
+        Button(
+          onClick = callbacks.onSend,
+          enabled = phase.answer.isNotBlank(),
+          shape = MaterialTheme.shapes.extraLarge,
+          modifier =
+            Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+              .testTag(SummaryTags.DEBRIEF_QUESTION_SEND),
+        ) {
+          Icon(
+            Icons.AutoMirrored.Filled.Send,
+            contentDescription = null,
+            modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_SEND_ICON),
+          )
+          Spacer(Modifier.width(AppTheme.spacing.xs))
+          Text(stringResource(R.string.summary_debrief_send))
+        }
+        OutlinedButton(
+          onClick = callbacks.onEnough,
+          shape = MaterialTheme.shapes.extraLarge,
+          modifier =
+            Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+              .testTag(SummaryTags.DEBRIEF_QUESTION_ENOUGH),
+        ) {
+          Text(stringResource(R.string.summary_debrief_enough))
+        }
       }
     }
   }
 }
 
+/**
+ * Lays out the actions as equal halves of the row, like a weighted row, while every action fits its
+ * half unbroken; otherwise they stack at full width. A large font or a narrow screen then never
+ * splits a label inside a word, and the common case keeps its equal-width pair.
+ */
 @Composable
-internal fun ReviewTitle.resolve(): String =
+private fun EqualOrStackedActions(
+  spacing: Dp,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  Layout(content = content, modifier = modifier) { measurables, constraints ->
+    val gap = spacing.roundToPx()
+    val width = constraints.maxWidth
+    val available = (width - gap * (measurables.size - 1)).coerceAtLeast(0)
+    val share = available / measurables.size.coerceAtLeast(1)
+    val sideBySide = measurables.all { it.maxIntrinsicWidth(Constraints.Infinity) <= share }
+    if (sideBySide) {
+      // Widths are split as a weighted row splits them: each action gets the rounded share and the
+      // rounding error is paid back one pixel at a time from the first action on.
+      val rounded = (available.toFloat() / measurables.size).roundToInt()
+      var remainder = available - rounded * measurables.size
+      val placeables = measurables.map { measurable ->
+        val correction = remainder.sign
+        remainder -= correction
+        measurable.measure(Constraints.fixedWidth((rounded + correction).coerceAtLeast(0)))
+      }
+      layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
+        var x = 0
+        placeables.forEach {
+          it.placeRelative(x, 0)
+          x += it.width + gap
+        }
+      }
+    } else {
+      val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+      layout(width, placeables.sumOf { it.height } + gap * (placeables.size - 1)) {
+        var y = 0
+        placeables.forEach {
+          it.placeRelative(0, y)
+          y += it.height + gap
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Resolves a title against the current configuration. A catalog exercise keeps only its id in the
+ * state, so a language change after the review was built still shows the name in the new language.
+ */
+@Composable
+internal fun ReviewTitle.resolve(reviewNames: Map<String, ExerciseText> = emptyMap()): String =
   when (this) {
     is ReviewTitle.Text -> value
     is ReviewTitle.Resource -> stringResource(res)
+    is ReviewTitle.Catalog -> {
+      val locale = LocalConfiguration.current.locales[0]
+      val text = reviewNames[exerciseId]
+      val resolved =
+        if (locale.language.equals(RUSSIAN_LANGUAGE, ignoreCase = true)) {
+          text?.nameLocal?.takeIf { it.isNotBlank() } ?: text?.nameEnglish
+        } else {
+          text?.nameEnglish
+        }
+      resolved ?: stringResource(R.string.summary_debrief_exercise_unknown)
+    }
   }
 
-/** The single dense plan-versus-actual table; groups share the exercise title (DESIGN.md). */
+/** The single dense plan-versus-actual table; groups share one plan position (DESIGN.md). */
 @Composable
 private fun ReviewTable(
   rows: List<ReviewRow>,
+  reviewNames: Map<String, ExerciseText>,
   onKgChanged: (String, Double?) -> Unit,
   onRowClick: (String) -> Unit,
+  onTechniqueClick: (TechniqueSheetTarget) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -189,15 +312,39 @@ private fun ReviewTable(
       )
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    var previousTitle: ReviewTitle? = null
+    var previousGroup: String? = null
     rows.forEach { row ->
-      if (row.title != previousTitle) {
-        Text(
-          text = row.title.resolve(),
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.padding(top = AppTheme.spacing.s),
-        )
-        previousTitle = row.title
+      val group = reviewGroupKey(row.key)
+      if (group != previousGroup) {
+        val title = row.title.resolve(reviewNames)
+        val technique = row.technique
+        // The title is the exercise name row: tapping it opens its technique, while the value cells
+        // below keep their own edit action. The whole row is a proper 48 dp touch target.
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .heightIn(min = AppTheme.sizes.touchTarget)
+              .then(
+                if (technique != null) {
+                  Modifier.clickable(
+                      onClick = {
+                        onTechniqueClick(
+                          TechniqueSheetTarget(content = technique, note = row.note),
+                        )
+                      },
+                      onClickLabel = stringResource(CoreR.string.technique_open, title),
+                      role = Role.Button,
+                    )
+                    .testTag("$SUMMARY_REVIEW_TITLE_TAG:${row.key}")
+                } else {
+                  Modifier
+                },
+              ),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(text = title, style = MaterialTheme.typography.titleMedium)
+        }
+        previousGroup = group
       }
       Row(
         modifier =
@@ -364,18 +511,25 @@ private fun DebriefError(
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurface,
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    EqualOrStackedActions(
+      spacing = AppTheme.spacing.s,
+      modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_ERROR_ACTIONS),
+    ) {
       Button(
         onClick = callbacks.onRetry,
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+            .testTag(SummaryTags.DEBRIEF_ERROR_RETRY),
       ) {
         Text(stringResource(R.string.summary_retry))
       }
       OutlinedButton(
         onClick = callbacks.onSaveWithoutDetails,
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+            .testTag(SummaryTags.DEBRIEF_ERROR_SAVE_WITHOUT),
       ) {
         Text(stringResource(R.string.summary_debrief_save_without))
       }

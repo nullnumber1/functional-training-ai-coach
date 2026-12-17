@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpSize
@@ -183,7 +182,7 @@ class RunBottomControlsTest {
       }
     }
     compose.waitForIdle()
-    val viewport = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+    val viewport = compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).fetchSemanticsNode().boundsInRoot
     val toolbar = bounds(RUN_TOOLBAR_TAG)
     val rest = bounds(REST_BAR_TAG)
     val tolerance = with(compose.density) { 1.dp.toPx() }

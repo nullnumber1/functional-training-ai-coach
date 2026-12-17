@@ -7,6 +7,8 @@ import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessor
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import java.time.ZoneId
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -57,20 +59,35 @@ class HistoryDetailViewModel(
   val state: StateFlow<HistoryDetailVmState> =
     combine(
         workouts.observe(workoutId),
-        // One catalog snapshot resolves the localized title and the optional English caption with
-        // the same rule the run screen uses for its plan rows.
+        // One catalog snapshot resolves the localized title, the English caption and the technique
+        // of every exercise, so a tapped history row opens the same sheet as the preview does.
         catalog.observeAll().combine(catalog.observeTexts()) { exercises, texts ->
-          localizedNames(exercises, texts)
+          val (names, englishNames) = localizedNames(exercises, texts)
+          CatalogSnapshot(
+            names = names,
+            englishNames = englishNames,
+            techniques =
+              exercises.associate {
+                it.id.value to techniqueContent(it, it.name, texts[it.id.value])
+              },
+          )
         },
         workouts.observePlaceNames(),
         workouts.observePlaceTypes(),
         actions,
-      ) { record, localized, placeNames, placeTypes, action ->
+      ) { record, snapshot, placeNames, placeTypes, action ->
         if (record == null) {
           HistoryDetailVmState.NotFound
         } else {
-          val (names, englishNames) = localized
-          detailState(record, names, zone, placeNames, placeTypes, englishNames)
+          detailState(
+              record,
+              snapshot.names,
+              zone,
+              placeNames,
+              placeTypes,
+              snapshot.englishNames,
+              snapshot.techniques,
+            )
             .copy(
               deleteConfirmation = action.confirming,
               deleteError = action.deleteFailed,
@@ -91,6 +108,12 @@ class HistoryDetailViewModel(
 
   private val navigation = Channel<Unit>(Channel.BUFFERED)
   val backEvents = navigation.receiveAsFlow()
+
+  private data class CatalogSnapshot(
+    val names: Map<String, String>,
+    val englishNames: Map<String, String>,
+    val techniques: Map<String, TechniqueContent>,
+  )
 
   private data class Actions(
     val confirming: Boolean,

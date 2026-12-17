@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -139,7 +140,7 @@ class SummaryDebriefUiTest {
 
     val rowTag = "summary-review-row-s:0:0:0"
     compose.onNodeWithText(label(R.string.summary_debrief_not_recorded)).assertExists()
-    compose.onNodeWithTag(rowTag).performClick()
+    compose.onNodeWithTag(rowTag).performScrollTo().performClick()
     compose.waitForIdle()
     compose.onNodeWithTag(ReviewEditors.REPS).performTextReplacement("6")
     compose.onNodeWithTag(ReviewEditors.KG).performTextReplacement("62.5")

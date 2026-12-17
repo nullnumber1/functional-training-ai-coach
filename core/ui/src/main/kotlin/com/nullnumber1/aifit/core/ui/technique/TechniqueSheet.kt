@@ -1,9 +1,10 @@
-package com.nullnumber1.aifit.features.workout.technique
+package com.nullnumber1.aifit.core.ui.technique
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,22 +39,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
+import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.run.ui.SheetSnackbarHost
 
 private const val IMAGE_WIDTH_TOKENS = 2
 
 /** Test hook: the sheet's vertical scroller, distinct from the image carousel's horizontal one. */
-internal const val TECHNIQUE_SCROLL_TAG = "technique_scroll"
+const val TECHNIQUE_SCROLL_TAG = "technique_scroll"
 
 /** Test hook for the Edit button's icon, so its gap to the label can be measured. */
-internal const val TECHNIQUE_EDIT_ICON_TAG = "technique_edit_icon"
+const val TECHNIQUE_EDIT_ICON_TAG = "technique_edit_icon"
 
 /**
- * Secondary choice shared by the preview and the run screen: the technique of one position opens as
- * a modal bottom sheet. [onEdit] is present when the caller can return to its editor.
+ * Secondary choice shared by every feature that shows an exercise: the technique of one position
+ * opens as a modal bottom sheet. [onEdit] is present when the caller can return to its editor.
  */
 @Composable
 fun TechniqueSheet(
@@ -70,7 +72,7 @@ fun TechniqueSheet(
   source: Source? = null,
   snackbarHostState: SnackbarHostState? = null,
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
     SheetSnackbarHost(snackbarHostState) {
       TechniqueSheetContent(
         name,
@@ -86,9 +88,33 @@ fun TechniqueSheet(
   }
 }
 
+/** Hosts the [TechniqueSheetTarget] a feature holds, so no feature copies the sheet. */
+@Composable
+fun TechniqueSheetHost(
+  target: TechniqueSheetTarget?,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+  snackbarHostState: SnackbarHostState? = null,
+) {
+  val open = target ?: return
+  TechniqueSheet(
+    name = open.content.name,
+    images = open.content.images,
+    instructions = open.content.instructions,
+    doseText = open.doseText,
+    note = open.note,
+    onEdit = open.onEdit,
+    nameEnglish = open.content.nameEnglish,
+    source = open.content.source,
+    onDismiss = onDismiss,
+    modifier = modifier,
+    snackbarHostState = snackbarHostState,
+  )
+}
+
 /** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
 @Composable
-internal fun TechniqueSheetContent(
+fun TechniqueSheetContent(
   name: String,
   images: List<String>,
   instructions: List<String>,
@@ -107,7 +133,8 @@ internal fun TechniqueSheetContent(
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
         .testTag(TECHNIQUE_SCROLL_TAG)
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(
@@ -131,7 +158,7 @@ internal fun TechniqueSheetContent(
         itemSpacing = AppTheme.spacing.s,
         modifier = Modifier.fillMaxWidth(),
       ) { index ->
-        val imageLabel = stringResource(R.string.run_technique_image, index + 1)
+        val imageLabel = stringResource(R.string.technique_image, index + 1)
         // The placeholder has no painter, so the description lives on the carousel item: it is
         // announced both before and after the bundled bitmap is decoded.
         Box(
@@ -173,9 +200,12 @@ internal fun TechniqueSheetContent(
     // Attribution is only for local steps. Label and value are separate elements; the title is a
     // link to the source, not text decorated with a colon or other markup symbols.
     if (source != null) {
-      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
         Text(
-          stringResource(R.string.workout_technique_source),
+          stringResource(R.string.technique_source),
           style = MaterialTheme.typography.bodySmall,
         )
         if (source.url.isNotBlank()) {
@@ -193,13 +223,16 @@ internal fun TechniqueSheetContent(
         }
       }
       if (source.mode == TextMode.CC_BY_SA) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
           Text(
-            stringResource(R.string.workout_technique_license),
+            stringResource(R.string.technique_license),
             style = MaterialTheme.typography.bodySmall,
           )
           Text(
-            stringResource(R.string.workout_technique_license_cc_by_sa),
+            stringResource(R.string.technique_license_cc_by_sa),
             style = MaterialTheme.typography.bodySmall,
           )
         }
@@ -210,7 +243,7 @@ internal fun TechniqueSheetContent(
     }
     if (instructions.isEmpty() && note == null) {
       Text(
-        stringResource(R.string.workout_technique_empty),
+        stringResource(R.string.technique_empty),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -226,7 +259,7 @@ internal fun TechniqueSheetContent(
           modifier = Modifier.testTag(TECHNIQUE_EDIT_ICON_TAG),
         )
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.workout_technique_edit))
+        Text(stringResource(R.string.technique_edit))
       }
     }
   }
@@ -282,4 +315,21 @@ private fun TechniqueWithoutImagePreview() {
 @Composable
 private fun TechniqueEmptyPreview() {
   AppTheme { Surface { TechniqueSheetContent("New movement", emptyList(), emptyList()) } }
+}
+
+@Preview(name = "Technique host")
+@Composable
+private fun TechniqueHostPreview() {
+  AppTheme {
+    Surface {
+      TechniqueSheetHost(
+        target =
+          TechniqueSheetTarget(
+            techniqueContent(null, "New movement"),
+            note = "Keep your back flat",
+          ),
+        onDismiss = {},
+      )
+    }
+  }
 }

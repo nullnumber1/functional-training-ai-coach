@@ -19,6 +19,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -27,6 +28,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.PseudoLocaleAllow
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
 import java.time.LocalDate
@@ -137,6 +139,19 @@ class HistoryListScreenScreenshotTest {
       "$title: badge top ${badge.top} is not below place bottom ${place.bottom}",
       badge.top >= place.bottom,
     )
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    compose.setContent {
+      AppTheme {
+        Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+      }
+    }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(compose, allow = PseudoLocaleAllow.historyList)
   }
 
   @Test

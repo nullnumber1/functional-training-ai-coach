@@ -72,6 +72,14 @@ val uiLiteralCheck =
     report.set(layout.buildDirectory.file("reports/uiLiterals.txt"))
   }
 
+val checkPlurals =
+  tasks.register<Exec>("checkPlurals") {
+    group = "verification"
+    description = "Russian plurals have one/few/many/other and matching placeholders."
+    workingDir = layout.projectDirectory.asFile
+    commandLine("python3", "tools/check_plurals.py")
+  }
+
 tasks.register("detekt") {
   group = "verification"
   dependsOn(
@@ -80,6 +88,7 @@ tasks.register("detekt") {
     codeRulesCheck,
     unicodeMarkupCheck,
     uiLiteralCheck,
+    checkPlurals,
   )
 }
 
@@ -87,3 +96,32 @@ tasks.register("testDebugUnitTest") {
   group = "verification"
   dependsOn(buildLogic.task(":test"))
 }
+
+val checkGoldenLocales =
+  tasks.register<Exec>("checkGoldenLocales") {
+    group = "verification"
+    description = "Fails when a localized golden screenshot matches its en twin byte-for-byte."
+    commandLine("python3", "tools/check_golden_locales.py")
+    workingDir(layout.projectDirectory)
+  }
+
+val testGoldenLocales =
+  tasks.register<Exec>("testGoldenLocales") {
+    group = "verification"
+    description = "Runs the Python unit tests for the golden locale checker."
+    commandLine("python3", "-m", "unittest", "tools.test_check_golden_locales")
+    workingDir(layout.projectDirectory)
+  }
+
+val testPlurals =
+  tasks.register<Exec>("testPlurals") {
+    group = "verification"
+    description = "Runs the Python unit tests for the plurals checker."
+    commandLine("python3", "-m", "unittest", "tools.test_check_plurals")
+    workingDir(layout.projectDirectory)
+  }
+
+// CI and the pre-merge gate both run `detekt`, not `check`.
+tasks.named("detekt") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }
+
+tasks.named("check") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }

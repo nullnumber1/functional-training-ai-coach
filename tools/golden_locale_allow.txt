@@ -1,0 +1,4 @@
+# Allow-list for ru golden files whose en twin is legitimately byte-identical.
+# Format: one ru file name per line followed by '# reason'. Blank lines and lines
+# starting with '#' are ignored. Every entry must explain why the pair is identical.
+# Keep this list empty unless the screen truly has no localized text.

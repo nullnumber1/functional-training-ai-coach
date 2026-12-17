@@ -44,9 +44,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
@@ -59,6 +61,9 @@ import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
@@ -73,6 +78,8 @@ import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.text
+import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -448,11 +455,7 @@ private fun StrengthIsland(
       count = exercises.size.takeIf { it > 0 },
     )
     if (exercises.isEmpty()) {
-      Text(
-        text = stringResource(R.string.progress_strength_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
-      )
+      ProgressEmptyHint(stringResource(R.string.progress_strength_hint), BlockKind.Strength)
     } else {
       Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -512,11 +515,7 @@ private fun StrengthIsland(
           )
         }
       } else {
-        Text(
-          text = stringResource(R.string.progress_select_lift),
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
-        )
+        ProgressEmptyHint(stringResource(R.string.progress_select_lift), BlockKind.Strength)
       }
     }
   }
@@ -593,11 +592,7 @@ private fun MetconsIsland(metcons: List<MetconProgressUi>, modifier: Modifier = 
       count = metcons.size.takeIf { it > 0 },
     )
     if (metcons.isEmpty()) {
-      Text(
-        text = stringResource(R.string.progress_metcons_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = AppTheme.spacing.xs),
-      )
+      ProgressEmptyHint(stringResource(R.string.progress_metcons_hint), BlockKind.Metcon)
     } else {
       IslandGroup(title = null) {
         metcons.forEach { metcon -> row(metcon.key) { MetconChart(metcon) } }
@@ -645,6 +640,25 @@ private fun MetconChart(metcon: MetconProgressUi) {
       valueLabel = valueLabel,
       modifier = Modifier.fillMaxWidth(),
     )
+  }
+}
+
+/**
+ * Anchored hint for a section without data: an island that starts at the same edge as the section
+ * title and the other islands, a block-kind `ShapedIcon`, and caption text at the row inset. A bare
+ * inset text line has no anchor and reads as a layout accident (DESIGN.md, "Anchors and
+ * structure").
+ */
+@Composable
+private fun ProgressEmptyHint(text: String, kind: BlockKind) {
+  IslandGroup(title = null) {
+    row {
+      IslandRow(
+        headline = text,
+        headlineStyle = MaterialTheme.typography.bodyMedium,
+        leadingContent = { BlockKindIcon(kind, modifier = Modifier.islandRowAnchor()) },
+      )
+    }
   }
 }
 
@@ -756,20 +770,16 @@ internal val paceWithShortRun =
     running =
       RunningProgressUi(
         distanceByWeek =
-          listOf(
-            ChartPoint("Sep 14", 0f),
-            ChartPoint("Sep 21", 5.2f),
-            ChartPoint("Sep 28", 8f),
-            ChartPoint("Oct 5", 0f),
-            ChartPoint("Oct 12", 10.4f),
-            ChartPoint("Oct 19", 6.3f),
-            ChartPoint("Oct 26", 9.1f),
-            ChartPoint("Nov 2", 0f),
-            ChartPoint("Nov 9", 12.4f),
-            ChartPoint("Nov 16", 7.5f),
-            ChartPoint("Nov 23", 11.2f),
-            ChartPoint("Nov 30", 0.4f),
-          ),
+          run {
+            val formatter = AppDateFormatter(Locale.ENGLISH)
+            val first = LocalDate.of(2026, 9, 14)
+            listOf(0f, 5.2f, 8f, 0f, 10.4f, 6.3f, 9.1f, 0f, 12.4f, 7.5f, 11.2f, 0.4f).mapIndexed {
+              index,
+              km ->
+              val week = first.plusWeeks(index.toLong())
+              ChartPoint(formatter.short(week), km, formatter.month(week))
+            }
+          },
         pace =
           listOf(
             ChartPoint("Sep 21", 335f),

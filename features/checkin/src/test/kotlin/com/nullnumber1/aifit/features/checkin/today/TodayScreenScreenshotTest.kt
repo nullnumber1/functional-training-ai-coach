@@ -21,6 +21,8 @@ import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -32,6 +34,7 @@ import com.nullnumber1.aifit.features.checkin.R
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationProgress
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -83,6 +86,57 @@ class TodayScreenScreenshotTest {
   @Test fun readyLight() = capture(ready(nextWorkout), ThemeMode.Light, "today_ready_light")
 
   @Test fun readyDark() = capture(ready(nextWorkout), ThemeMode.Dark, "today_ready_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources in every state`() {
+    val current = mutableStateOf<TodayUiState>(TodayUiState.Loading)
+    compose.setContent {
+      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+        Surface { TodayScreen(current.value, {}, {}, {}, {}, {}) }
+      }
+    }
+    listOf(
+        "loading" to TodayUiState.Loading,
+        "read error" to TodayUiState.Error,
+        "needs setup" to TodayUiState.NeedsSetup,
+        "ready" to ready(nextWorkout),
+        "no workout" to ready(),
+        "no workouts" to ready(days = null),
+        "first workout" to ready(nextWorkout, days = null),
+        "first workout in progress" to ready(nextWorkout.copy(inProgress = true), days = null),
+        "workout today" to ready(nextWorkout, days = 0),
+        "generating" to ready(generating = true),
+        "generating late" to ready(generating = true, late = true),
+        "generation error" to ready(error = GenerationErrorKind.Offline),
+        "generation error with workout" to
+          ready(next = nextWorkout, error = GenerationErrorKind.Offline),
+        "unfinished" to ready(unfinishedWorkout),
+        "long data" to ready(longWorkout),
+      )
+      .forEach { (name, state) ->
+        current.value = state
+        compose.waitForIdle()
+        try {
+          assertAllTextFromResources(
+            compose,
+            allow = { text ->
+              // Synthetic workout titles, AI-generated content, not app copy.
+              text == nextWorkout.title ||
+                text == longWorkout.title ||
+                // A stored start date formatted by java.time, not app copy.
+                text ==
+                  AppDateFormatter(Locale.ENGLISH)
+                    .short(requireNotNull(unfinishedWorkout.unfinishedStart)) ||
+                // Block count in its own Text; the label beside it comes from resources.
+                text == nextWorkout.blocks.size.toString()
+            },
+          )
+        } catch (failure: IllegalStateException) {
+          throw IllegalStateException("State '$name': ${failure.message}", failure)
+        }
+      }
+  }
 
   @Test
   @Config(fontScale = 2f)

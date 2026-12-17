@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -17,6 +18,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Source
 import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -25,6 +27,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.LONG_RU_SOURCE
 import com.nullnumber1.aifit.features.catalog.LONG_RU_STEP
+import com.nullnumber1.aifit.features.catalog.PseudoLocaleAllow
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
 import java.time.LocalDate
 import org.junit.Rule
@@ -37,6 +40,17 @@ import org.robolectric.annotation.Config
 class ExerciseDetailScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
+  fun `all visible texts come from resources`() {
+    compose.setContent {
+      AppTheme { Surface { ExerciseDetailScreen(sampleDetailContent, {}, {}) } }
+    }
+    compose.waitForIdle()
+
+    assertAllTextFromResources(compose, allow = PseudoLocaleAllow.exerciseDetail)
+  }
 
   @Test
   fun contentLight() =
@@ -119,6 +133,40 @@ class ExerciseDetailScreenScreenshotTest {
       "exercise_detail_mixed_facts_ru_large_font_light",
     )
 
+  @Test
+  fun neverLoggedEnFont1() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun neverLoggedEnFont2() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun neverLoggedRuFont1() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun neverLoggedRuFont2() =
+    capture(neverLogged(), ThemeMode.Light, "exercise_detail_never_logged_ru_fs2_light")
+
+  @Test
+  fun loggedEnFont1() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun loggedEnFont2() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun loggedRuFont1() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun loggedRuFont2() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_ru_fs2_light")
+
   @Test fun rowCaloriesDetailsIslandEn() = captureDetailsIsland("exercise_detail_muscles_island_en")
 
   @Test
@@ -143,6 +191,46 @@ class ExerciseDetailScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianDoubleFontLight() =
     captureRussian(ThemeMode.Light, "exercise_detail_ru_large_font_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun collapsedWindmillEnglishTitleLight() =
+    captureCollapsed(WINDMILL, ThemeMode.Light, "exercise_detail_collapsed_windmill_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun collapsedWindmillEnglishTitleDoubleFontLight() =
+    captureCollapsed(WINDMILL, ThemeMode.Light, "exercise_detail_collapsed_windmill_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun collapsedLongestRussianTitleLight() =
+    captureCollapsed(LONGEST_RU, ThemeMode.Light, "exercise_detail_collapsed_longest_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun collapsedLongestRussianTitleDoubleFontLight() =
+    captureCollapsed(LONGEST_RU, ThemeMode.Light, "exercise_detail_collapsed_longest_ru_fs2_light")
+
+  /** Scrolls past the expanded title, then captures the pinned one-line header. */
+  private fun captureCollapsed(title: String, mode: ThemeMode, name: String) {
+    val state =
+      sampleDetailContent.copy(
+        exercise = sampleDetailContent.exercise.copy(id = "audit", name = title),
+      )
+    val settings = mutableStateOf(ThemeSettings(mode = mode))
+    compose.setContent {
+      AppTheme(settings.value) { Surface { ExerciseDetailScreen(state, {}, {}) } }
+    }
+    compose.waitForIdle()
+    compose.onNodeWithText("Drive through your heels.").performScrollTo()
+    compose.waitForIdle()
+    compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED_TAG).assertExists()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(settings)
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
@@ -267,6 +355,20 @@ class ExerciseDetailScreenScreenshotTest {
       lastSessions = emptyList(),
     )
 
+  private fun neverLogged() =
+    sampleDetailContent.copy(
+      exercise = sampleDetailContent.exercise.copy(name = "Advanced Kettlebell Windmill"),
+      topKg = emptyList(),
+      lastSessions = emptyList(),
+      sessionCount = 0,
+    )
+
+  private fun logged() =
+    sampleDetailContent.copy(
+      exercise = sampleDetailContent.exercise.copy(name = "Advanced Kettlebell Windmill"),
+      sessionCount = 2,
+    )
+
   private fun noMuscles() =
     sampleDetailContent.copy(
       exercise = sampleDetailContent.exercise.copy(muscles = emptyList()),
@@ -286,5 +388,11 @@ class ExerciseDetailScreenScreenshotTest {
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     compose.assertContrastGuardAcrossThemes(settings)
+  }
+
+  private companion object {
+    const val WINDMILL = "Advanced Kettlebell Windmill"
+    const val LONGEST_RU =
+      "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
   }
 }

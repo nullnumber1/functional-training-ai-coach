@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.estimatedSeconds
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.withMergedIds
 import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
@@ -125,7 +126,7 @@ internal object RunMapping {
     logs: List<SetLog>,
     exercises: List<Exercise> = emptyList(),
   ): List<SetRowUi> {
-    val patterns = exercises.associate { it.id.value to it.pattern }
+    val patterns = exercises.associate { it.id.value to it.pattern }.withMergedIds()
     val byKey =
       logs.filter { it.blockIndex == blockIndex }.associateBy { it.itemIndex to it.setIndex }
     return block.items.flatMapIndexed { itemIndex, item ->
@@ -235,10 +236,22 @@ internal object RunMapping {
       else -> null
     }
 
-  /** The exercise the hero shows: the current position, or the first item of other formats. */
-  fun heroItem(block: Block, done: Set<Pair<Int, Int>>, round: Int?): Item? {
-    val index = currentItemIndex(block, done, round)
-    return index?.let { block.items.getOrNull(it) } ?: block.items.firstOrNull()
+  /**
+   * Position the hero shows. A manual page wins for every format except EMOM, whose page follows
+   * the interval. A Sets page with no sets left is rejected: the automatic position with sets left
+   * stays shown, so finishing an item advances the pager instead of viewing a completed one.
+   */
+  fun shownItemIndex(block: Block, done: Set<Pair<Int, Int>>, round: Int?, manual: Int?): Int? {
+    if (block.items.isEmpty()) return null
+    val automatic = currentItemIndex(block, done, round) ?: 0
+    val page = manual?.takeIf { it in block.items.indices }
+    return when {
+      page == null -> automatic
+      block.format == BlockFormat.Emom -> automatic
+      block.format == BlockFormat.Sets &&
+        (0 until (block.items[page].sets ?: 0)).all { (page to it) in done } -> automatic
+      else -> page
+    }
   }
 
   private fun runningTimer(status: TimerStatus, format: BlockFormat): TimerUi {

@@ -9,6 +9,8 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 
 /**
  * Phases of the bounded voice debrief (F19). Null on the screen means the debrief is not active.
@@ -47,9 +49,13 @@ data class ReviewValues(
   val done: Boolean = true,
 )
 
-/** User-facing title of a review row: resolved catalog text or a localized label. */
+/** User-facing title of a review row, resolved in the composition to follow the app language. */
 sealed interface ReviewTitle {
+  /** Free text of a proposed exercise, authored by the user and never translated. */
   data class Text(val value: String) : ReviewTitle
+
+  /** Catalog exercise by id; the localized name is read at composition time. */
+  data class Catalog(val exerciseId: String) : ReviewTitle
 
   data class Resource(@StringRes val res: Int) : ReviewTitle
 }
@@ -76,6 +82,10 @@ data class ReviewRow(
   val loadPrescribed: Boolean = false,
   /** Incremented by a full editor save so the inline weight cell refreshes from the new values. */
   val revision: Int = 0,
+  /** Non-null for an exercise row: its title opens the shared technique sheet. */
+  val technique: TechniqueContent? = null,
+  /** Coach note of a suggested exercise, shown inside its technique sheet. */
+  val note: String? = null,
 )
 
 /** Callbacks the summary screen needs once the debrief is active. */
@@ -90,6 +100,8 @@ data class DebriefCallbacks(
   val onSaveWithoutDetails: () -> Unit,
   val onSave: () -> Unit,
   val onDictate: () -> Unit,
+  /** Opens the shared technique sheet from a review row's exercise title. */
+  val onExerciseClick: (TechniqueSheetTarget) -> Unit = {},
 )
 
 private const val SET_KEY_PARTS = 4
@@ -110,6 +122,19 @@ internal fun setRowIndices(key: String): Triple<Int, Int, Int>? {
   }
 }
 
+/**
+ * Identity of the exercise group a review row belongs to. Two different positions can share a
+ * localized name, so titles group by plan position rather than by displayed text.
+ */
+internal fun reviewGroupKey(key: String): String {
+  val parts = key.split(':')
+  return if (parts.size == SET_KEY_PARTS && parts[0] == "s") {
+    "${parts[0]}:${parts[1]}:${parts[2]}"
+  } else {
+    key
+  }
+}
+
 /** Parses a block row key into the plan index of a block result. */
 internal fun blockRowIndex(key: String): Int? {
   val parts = key.split(':')
@@ -117,34 +142,33 @@ internal fun blockRowIndex(key: String): Int? {
 }
 
 /**
- * Builds the review table from the plan and the extracted facts (F19). [names] holds resolved,
- * localized catalog names by exercise id; a missing name falls back to a resource label, never to a
- * raw catalog id.
+ * Builds the review table from the plan and the extracted facts (F19). [names] holds catalog names
+ * by exercise id; it feeds the technique fallback only. Titles of catalog exercises carry the id so
+ * the composition can resolve the name in the current app language.
  */
 internal fun buildReviewRows(
   plan: WorkoutPlan,
   facts: DebriefFacts,
   names: Map<String, String> = emptyMap(),
+  techniques: Map<String, TechniqueContent> = emptyMap(),
 ): List<ReviewRow> = buildList {
   plan.blocks.forEachIndexed { blockIndex, block ->
     block.items.forEachIndexed { itemIndex, item ->
-      val title = titleFor(item, names)
+      val title = titleFor(item)
       repeat(item.sets ?: 0) { setIndex ->
-        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title))
+        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title, names, techniques))
       }
     }
     if (block.format in SCORE_FORMATS) add(scoreRow(blockIndex, block, facts))
   }
 }
 
-private fun titleFor(item: Item, names: Map<String, String>): ReviewTitle {
-  val resolved = item.exerciseId?.let { names[it] }
+private fun titleFor(item: Item): ReviewTitle {
+  val exerciseId = item.exerciseId
+  if (exerciseId != null) return ReviewTitle.Catalog(exerciseId)
   val proposed = item.newExercise?.name?.takeIf { it.isNotBlank() }
-  return when {
-    !resolved.isNullOrBlank() -> ReviewTitle.Text(resolved)
-    proposed != null -> ReviewTitle.Text(proposed)
-    else -> ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown)
-  }
+  return if (proposed != null) ReviewTitle.Text(proposed)
+  else ReviewTitle.Resource(R.string.summary_debrief_exercise_unknown)
 }
 
 private fun setRow(
@@ -154,7 +178,13 @@ private fun setRow(
   item: Item,
   facts: DebriefFacts,
   title: ReviewTitle,
+  names: Map<String, String>,
+  techniques: Map<String, TechniqueContent>,
 ): ReviewRow {
+  val technique =
+    item.exerciseId?.let { techniques[it] }
+      ?: item.newExercise?.name?.let { TechniqueContent(it, emptyList(), emptyList()) }
+      ?: item.exerciseId?.let { names[it] }?.let { TechniqueContent(it, emptyList(), emptyList()) }
   val fact =
     facts.setLogs.firstOrNull {
       it.blockIndex == blockIndex && it.itemIndex == itemIndex && it.setIndex == setIndex
@@ -182,6 +212,8 @@ private fun setRow(
     editableKg = fact?.done == true,
     editor = if (item.distanceM != null) ReviewEditorKind.Run else ReviewEditorKind.Set,
     loadPrescribed = item.load != null,
+    technique = technique,
+    note = item.note ?: item.newExercise?.description,
   )
 }
 

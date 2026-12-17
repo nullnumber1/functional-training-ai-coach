@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
@@ -24,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
@@ -56,7 +56,7 @@ fun SeedSheet(
       initialValue = SheetValue.Hidden,
       enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     SeedSheetContent(
       value,
       onValueChange,

@@ -1,7 +1,7 @@
 package com.nullnumber1.aifit.core.ui.component.chart
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -33,6 +35,9 @@ import kotlin.math.roundToInt
 private const val ASPECT_RATIO = 16f / 9f
 private const val HALF = 0.5f
 private const val BAR_WIDTH_FRACTION = 0.6f
+
+/** Stroke of the tick under a bar whose center lies under another week's caption. */
+private val CAPTION_TICK_WIDTH: Dp = 1.dp
 private val PREVIEW_WEEKLY_VALUES = listOf(3f, 4f, 0f, 5f, 2f, 4f, 3f, 0f, 6f, 5f, 4f, 3f)
 
 /**
@@ -53,12 +58,15 @@ internal fun axisLabelGapPx(density: Density): Float = with(density) { AXIS_LABE
  * neighbour's number; earlier weeks show the number alone and drop it when it cannot keep
  * [AXIS_LABEL_GAP] from its neighbours. Value and axis captions are thinned out by
  * [visibleWeeklyValueLabels] and [visibleWeeklyLabelIndices] so they never read as one string; the
- * current week is always labeled. The whole chart is announced as one semantics node with
- * [contentDescription]; pass a screen-specific summary, or use the overload without it to announce
- * every value with its unit and week caption. Canvas has no text semantics. Non-finite values are
- * ignored; an empty result draws nothing. [minBarHeight] (in pixels) lifts a positive bar that a
- * much larger neighbour would otherwise flatten; [captionValue] keeps whole-number captions for
- * counts, while fractional data passes it through unchanged.
+ * current week is always labeled. Every date box contains its own slot center and no other bar's
+ * center; a date too wide for that rule falls back to the month form from the same caption, so it
+ * cannot claim a neighbour's bar. Only the current week's month form may break that rule, as
+ * described in [visibleWeeklyLabelBoxes]; a bar it covers gets a tick. The whole chart is announced
+ * as one semantics node with [contentDescription]; pass a screen-specific summary, or use the
+ * overload without it to announce every value with its unit and week caption. Canvas has no text
+ * semantics. Non-finite values are ignored; an empty result draws nothing. [minBarHeight] (in
+ * pixels) lifts a positive bar that a much larger neighbour would otherwise flatten; [captionValue]
+ * keeps whole-number captions for counts, while fractional data passes it through unchanged.
  *
  * When [segmentsByBar] carries more than one distinct color, every bar is drawn from its segments
  * in the given order and the value caption stays the total. This covers both several places in one
@@ -186,35 +194,42 @@ private fun WeeklyBarChartContent(
     )
   }
   val valueHeight = valueCaptions.maxOf { it.height }
-  val labelMeasurements = finiteBars.map { measurer.measure(it.label, labelStyle) }
-  val bottomInset = labelMeasurements.maxOf { it.size.height } + gap
+  val axisLabels = weeklyAxisLabels(finiteBars, measurer, labelStyle)
+  val bottomInset = axisLabels.maxOf { it.height } + gap
   val topInset = valueHeight + gap
 
-  Box(
-    modifier.aspectRatio(ASPECT_RATIO).clearAndSetSemantics {
-      this.contentDescription = description
-    },
-  ) {
-    Canvas(Modifier.fillMaxSize()) {
-      val plotHeight = (size.height - topInset - bottomInset).coerceAtLeast(0f)
-      val heights = barHeights(finiteBars.map { it.value }, plotHeight, minBarHeight)
-      val slotWidth = size.width / finiteBars.size
-      val barWidth = slotWidth * BAR_WIDTH_FRACTION
-      // A caption whose box comes within the gap of the unit row shares that row horizontally.
-      val topRowIndices =
-        finiteBars.indices.filter { plotHeight - heights[it] < valueHeight + gap }.toSet()
-      val valueLabels =
-        weeklyValueLabels(valueCaptions, slotWidth, axisGap, size.width, topRowIndices)
-          .associateBy {
-            it.index
-          }
-      val labeledIndices =
-        visibleWeeklyLabelIndices(
-          labelMeasurements.map { it.size.width.toFloat() },
-          slotWidth,
-          axisGap,
-          size.width,
-        )
+  BoxWithConstraints(modifier.aspectRatio(ASPECT_RATIO).testTag(WeeklyBarChartTags.CHART)) {
+    // aspectRatio is bounded by both parent constraints and rounds to whole pixels; match the
+    // measured box so bars and captions never land outside the canvas.
+    val canvasWidth = with(density) { minOf(maxWidth.toPx(), maxHeight.toPx() * ASPECT_RATIO) }
+    val canvasHeight =
+      with(density) { minOf(canvasWidth / ASPECT_RATIO, maxHeight.toPx()) }.roundToInt().toFloat()
+    val slotWidth = canvasWidth / finiteBars.size
+    val barWidth = slotWidth * BAR_WIDTH_FRACTION
+    val plotHeight = (canvasHeight - topInset - bottomInset).coerceAtLeast(0f)
+    val heights = barHeights(finiteBars.map { it.value }, plotHeight, minBarHeight)
+    // A caption whose box comes within the gap of the unit row shares that row horizontally.
+    val topRowIndices =
+      finiteBars.indices.filter { plotHeight - heights[it] < valueHeight + gap }.toSet()
+    val valueLabels =
+      weeklyValueLabels(valueCaptions, slotWidth, axisGap, canvasWidth, topRowIndices).associateBy {
+        it.index
+      }
+    val captionBoxes =
+      visibleWeeklyLabelBoxes(
+        axisLabels,
+        finiteBars.map { it.value },
+        slotWidth,
+        axisGap,
+        canvasWidth,
+        scaledCaptionMeasure(measurer, labelStyle),
+      )
+    val coveredBars = coveredBarIndices(captionBoxes, finiteBars.map { it.value }, slotWidth)
+    val tickWidth = with(density) { CAPTION_TICK_WIDTH.toPx() }
+
+    Canvas(
+      Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = description },
+    ) {
       finiteBars.forEachIndexed { index, bar ->
         val height = heights[index]
         val left = index * slotWidth + (slotWidth - barWidth) * HALF
@@ -250,18 +265,15 @@ private fun WeeklyBarChartContent(
             softWrap = false,
           )
         }
-        if (index in labeledIndices) {
-          val measuredLabel = labelMeasurements[index]
-          val x = weeklyLabelX(index, measuredLabel.size.width.toFloat(), slotWidth, size.width)
-          drawText(
-            measurer,
-            bar.label,
-            topLeft = Offset(x, size.height - measuredLabel.size.height),
-            style = labelStyle,
-          )
-        }
       }
+      drawCoveredBarTicks(
+        CoveredBarTicks(coveredBars, slotWidth, topInset + plotHeight, gap, tickWidth),
+        colors.onSurfaceVariant,
+      )
+      drawWeeklyAxisCaptions(captionBoxes, measurer, labelStyle, canvasHeight)
     }
+
+    WeeklyCaptionBounds(captionBoxes, density, canvasHeight)
   }
 }
 

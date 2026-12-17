@@ -29,7 +29,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -69,6 +68,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
@@ -86,10 +86,12 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
+import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
@@ -679,12 +681,12 @@ internal fun BlockRow(block: BlockLine) {
       .forEach { it.measure(constraints) }
     val inline = widestWord <= headlineWidth
     // The dose chip is a single line; it joins the content column only when it stops trailing.
-    // Three or more lines top-align the icon the way Material 3 treats a three-line list item.
-    val contentLines =
-      (nameLayouts.lastOrNull()?.lineCount ?: 1) +
-        (formatLayouts.lastOrNull()?.lineCount ?: 1) +
-        if (inline) 0 else 1
-    val topAlign = contentLines >= 3
+    val topAlign =
+      shouldTopAlignLeadingIcon(
+        kindLines = nameLayouts.lastOrNull()?.lineCount ?: 1,
+        formatLines = formatLayouts.lastOrNull()?.lineCount ?: 1,
+        extraLines = if (inline) 0 else 1,
+      )
     val row =
       subcompose(BlockRowSlot.Row) {
           BlockIslandRow(block = block, inline = inline, topAlign = topAlign)
@@ -890,7 +892,7 @@ internal fun RunPlaceSheet(
   onOpenSettings: () -> Unit,
   sheetState: SheetState = rememberRunPlaceSheetState(),
 ) {
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     RunPlaceSheetContent(state, onSelect, onConfirm, onDismiss, onRetry, onOpenSettings)
   }
 }
@@ -917,7 +919,8 @@ internal fun RunPlaceSheetContent(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
+        .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
     Text(
@@ -968,6 +971,7 @@ internal fun RunPlaceSheetContent(
         },
         onSelect = onSelect,
         allowOverflow = false,
+        stackWhenCrowded = true,
       )
     }
     if (state.saveFailed) {

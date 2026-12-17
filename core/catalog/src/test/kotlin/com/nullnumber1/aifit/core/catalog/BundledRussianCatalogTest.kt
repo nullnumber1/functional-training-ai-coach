@@ -69,13 +69,12 @@ class BundledRussianCatalogTest {
 
   @Test
   fun `the motorized treadmill and the air runner have distinct Russian names`() {
-    val treadmillName = russianData.entries.getValue("Running_Treadmill").name
+    val treadmillName = russianData.entries.getValue("treadmill_run").name
     val airRunnerName = russianData.entries.getValue("air_runner_run").name
-    assertEquals("Бег на беговой дорожке", treadmillName)
+    assertEquals("Бег на дорожке", treadmillName)
     assertNotEquals(airRunnerName, treadmillName)
 
-    val cardioIds =
-      listOf("air_runner_run", "Running_Treadmill", "Rowing_Stationary", "row_calories")
+    val cardioIds = listOf("air_runner_run", "treadmill_run", "Rowing_Stationary", "row_calories")
     val names = cardioIds.map { it to russianData.entries.getValue(it).name }
     assertEquals(names.toMap().values.toSet().size, names.size, "Duplicated cardio names: $names")
   }

@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStatsCalculator
+import com.nullnumber1.aifit.core.model.resolveExerciseId
 import com.nullnumber1.aifit.features.catalog.detail.ExerciseDetailUi
 import com.nullnumber1.aifit.features.catalog.detail.ExerciseDetailUiState
 import com.nullnumber1.aifit.features.catalog.detail.SessionFacts
@@ -122,7 +123,8 @@ class ExerciseDetailViewModel(
         .withIndex()
         .flatMap { (blockIndex, block) ->
           block.items.withIndex().mapNotNull { (itemIndex, item) ->
-            if (item.exerciseId == exerciseId) blockIndex to itemIndex else null
+            if (item.exerciseId?.let(::resolveExerciseId) == exerciseId) blockIndex to itemIndex
+            else null
           }
         }
         .toSet()

@@ -18,8 +18,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +38,8 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.DebriefCallbacks
 import com.nullnumber1.aifit.features.summary.R
@@ -52,6 +56,7 @@ fun SummaryRoute(
   val state by viewModel.state.collectAsStateWithLifecycle()
   val currentOnDone by rememberUpdatedState(onDone)
   val snackbarHostState = remember { SnackbarHostState() }
+  var technique by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
   val context = LocalContext.current
   val saveErrorText = stringResource(R.string.summary_save_error)
   val microphoneText = stringResource(R.string.summary_no_microphone)
@@ -88,6 +93,7 @@ fun SummaryRoute(
       onSaveWithoutDetails = { viewModel.onEvent(Event.SaveWithoutDetails) },
       onSave = { viewModel.onEvent(Event.Save) },
       onDictate = requestDictation,
+      onExerciseClick = { technique = it },
     )
 
   LaunchedEffect(viewModel) {
@@ -150,6 +156,7 @@ fun SummaryRoute(
           modelDownloadMb = ready.modelDownloadMb,
           debrief = ready.summary.debrief,
           debriefCallbacks = debriefCallbacks,
+          reviewNames = ready.reviewNames,
           modifier =
             Modifier.weight(1f)
               .fillMaxWidth()
@@ -184,6 +191,7 @@ fun SummaryRoute(
       }
     }
   }
+  TechniqueSheetHost(target = technique, onDismiss = { technique = null })
 }
 
 @Composable

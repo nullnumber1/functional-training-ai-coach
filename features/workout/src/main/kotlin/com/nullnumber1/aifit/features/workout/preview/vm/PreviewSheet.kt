@@ -2,12 +2,12 @@ package com.nullnumber1.aifit.features.workout.preview.vm
 
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditEvent
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
-import com.nullnumber1.aifit.features.workout.technique.TechniqueContent
 
 /**
  * Transient state of the sheet opened from the preview (F5, F6). The ViewModel owns it so a config

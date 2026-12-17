@@ -173,6 +173,36 @@ class MetconHistoryTest {
   }
 
   @Test
+  fun `a merged id and its kept id form one repeating metcon`() {
+    fun record(id: String, day: Int, exerciseId: String) =
+      completedRecord(
+        id,
+        "2026-12-0${day}T10:00:00Z",
+        planOfBlocks(
+          metconBlock(
+            BlockFormat.ForTime,
+            timer(durationSec = 600),
+            metconItem(exerciseId, distanceM = 1_000),
+          ),
+        ),
+        metconResults = listOf(metconResult(0)),
+      )
+
+    val result =
+      metconHistories(
+        listOf(
+          record("a", 1, "Running_Treadmill"),
+          record("b", 2, "treadmill_run"),
+        ),
+        utc,
+      )
+
+    assertEquals(1, result.size)
+    assertEquals(listOf("a", "b"), result.single().entries.map { it.workoutId })
+    assertEquals(listOf("treadmill_run"), result.single().exerciseIds)
+  }
+
+  @Test
   fun `unsupported formats and blocks of other kinds are not metcons`() {
     val plan =
       planOfBlocks(

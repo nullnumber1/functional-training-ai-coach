@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.model.history.summary
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.resolveExerciseId
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.time.Instant
@@ -24,7 +25,7 @@ object ExerciseStatsCalculator {
         val positionsByExercise = mutableMapOf<String, MutableList<Position>>()
         record.plan.blocks.forEachIndexed { blockIndex, block ->
           block.items.forEachIndexed { itemIndex, item ->
-            val exerciseId = item.exerciseId
+            val exerciseId = item.exerciseId?.let(::resolveExerciseId)
             if (exerciseId != null) {
               positionsByExercise
                 .getOrPut(exerciseId) { mutableListOf() }
@@ -59,7 +60,9 @@ object ExerciseStatsCalculator {
           .asSequence()
           .flatMap { it.items.asSequence() }
           .forEach { item ->
-            val pattern = item.newExercise?.pattern ?: item.exerciseId?.let { patternsById[it] }
+            val pattern =
+              item.newExercise?.pattern
+                ?: item.exerciseId?.let { patternsById[resolveExerciseId(it)] }
             if (pattern != null) {
               val previous = lastDates[pattern]
               if (previous == null || date > previous) {
