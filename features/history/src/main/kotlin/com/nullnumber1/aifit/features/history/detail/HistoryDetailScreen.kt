@@ -107,6 +107,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
@@ -133,6 +134,7 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.WordBreakAwareLayout
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -504,23 +506,40 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
         WorkoutStatus.Generated -> BadgeTone.Secondary to Icons.Default.DateRange
         WorkoutStatus.Cancelled -> BadgeTone.Error to Icons.Default.Close
       }
-    StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon)
+    // Long translations wrap at word boundaries instead of being cut at large font.
+    StatusBadge(stringResource(state.status.labelRes()), tone, icon = icon, wrapLabel = true)
     if (state.debriefPending) {
-      StatusBadge(stringResource(R.string.history_debrief_pending), BadgeTone.Tertiary)
+      StatusBadge(
+        stringResource(R.string.history_debrief_pending),
+        BadgeTone.Tertiary,
+        wrapLabel = true,
+      )
     }
     val place = state.place
     if (place != null) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-      ) {
-        Icon(
-          Icons.Default.Place,
-          contentDescription = stringResource(R.string.history_place),
-          tint = LocalContentColor.current,
-        )
-        Text(place.text(), style = MaterialTheme.typography.labelMedium)
-      }
+      val placeName = place.text().breakableAfterHyphens()
+      WordBreakAwareLayout(
+        inline = { onTextLayout ->
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          ) {
+            PlaceIcon()
+            Text(
+              placeName,
+              style = MaterialTheme.typography.labelMedium,
+              onTextLayout = onTextLayout,
+            )
+          }
+        },
+        stacked = {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            PlaceIcon()
+            Text(placeName, style = MaterialTheme.typography.labelMedium)
+          }
+        },
+        inputs = arrayOf(placeName),
+      )
     }
     val minutes = state.durationMin
     val sets =
@@ -547,6 +566,16 @@ private fun StatsHeader(state: HistoryDetailUiState.Content) {
       contentColor = MaterialTheme.colorScheme.onSurface,
     )
   }
+}
+
+/** The place marker stays decorative; the name text beside it carries the information. */
+@Composable
+private fun PlaceIcon() {
+  Icon(
+    Icons.Default.Place,
+    contentDescription = stringResource(R.string.history_place),
+    tint = LocalContentColor.current,
+  )
 }
 
 /** Manual extraction of a saved debrief; a failed attempt stays pending and offers a retry. */
@@ -597,23 +626,59 @@ private fun CoachNote(rationale: String) {
     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     shape = MaterialTheme.shapes.extraLarge,
   ) {
+    WordBreakAwareLayout(
+      inline = { onTextLayout ->
+        CoachNoteBody(rationale, stacked = false, onRationaleLayout = onTextLayout)
+      },
+      stacked = { CoachNoteBody(rationale, stacked = true) },
+      inputs = arrayOf(rationale),
+    )
+  }
+}
+
+@Composable
+private fun CoachNoteBody(
+  rationale: String,
+  stacked: Boolean,
+  onRationaleLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
+  val icon: @Composable () -> Unit = {
+    ShapedIcon(
+      Icons.Default.Person,
+      shape = MaterialShapes.Cookie9Sided,
+      size = AppTheme.sizes.shapedIconLarge,
+      containerColor = MaterialTheme.colorScheme.primary,
+      contentColor = MaterialTheme.colorScheme.onPrimary,
+    )
+  }
+  val why: @Composable () -> Unit = {
+    Text(stringResource(R.string.history_detail_why), style = MaterialTheme.typography.titleMedium)
+  }
+  val body: @Composable () -> Unit = {
+    Text(
+      rationale,
+      style = MaterialTheme.typography.bodyLarge,
+      onTextLayout = onRationaleLayout,
+    )
+  }
+  if (stacked) {
+    Column(
+      Modifier.fillMaxWidth().padding(AppTheme.spacing.l),
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    ) {
+      icon()
+      why()
+      body()
+    }
+  } else {
     Row(
       Modifier.fillMaxWidth().padding(AppTheme.spacing.l),
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
     ) {
-      ShapedIcon(
-        Icons.Default.Person,
-        shape = MaterialShapes.Cookie9Sided,
-        size = AppTheme.sizes.shapedIconLarge,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-      )
+      icon()
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-        Text(
-          stringResource(R.string.history_detail_why),
-          style = MaterialTheme.typography.titleMedium,
-        )
-        Text(rationale, style = MaterialTheme.typography.bodyLarge)
+        why()
+        body()
       }
     }
   }
@@ -643,6 +708,7 @@ private fun CheckinIsland(checkin: CheckinUi) {
           leadingContent = {
             HistoryRowAnchor(AppIcons.Stopwatch, DETAIL_CHECKIN_TIME_ANCHOR_TAG)
           },
+          avoidCrowdedTrailing = true,
           trailing = {
             DoseChip(
               DosePart(
@@ -660,6 +726,7 @@ private fun CheckinIsland(checkin: CheckinUi) {
             headlineStyle = MaterialTheme.typography.titleMedium,
             headlineModifier = Modifier.testTag(DETAIL_CHECKIN_ENERGY_HEADLINE_TAG),
             leadingContent = { HistoryRowAnchor(AppIcons.Bolt, DETAIL_CHECKIN_ENERGY_ANCHOR_TAG) },
+            avoidCrowdedTrailing = true,
             trailing = {
               val description =
                 stringResource(
@@ -718,16 +785,32 @@ private fun CheckinIsland(checkin: CheckinUi) {
         )
       }
       if (checkin.note != null) {
+        val note = checkin.note
         row("note") {
-          IslandRow(
-            stringResource(R.string.history_detail_note),
-            headlineStyle = MaterialTheme.typography.titleMedium,
-            headlineModifier = Modifier.testTag(DETAIL_CHECKIN_NOTE_HEADLINE_TAG),
-            leadingContent = {
-              HistoryRowAnchor(Icons.Default.Edit, DETAIL_CHECKIN_NOTE_ANCHOR_TAG)
+          WordBreakAwareLayout(
+            inline = { onTextLayout ->
+              IslandRow(
+                stringResource(R.string.history_detail_note),
+                headlineStyle = MaterialTheme.typography.titleMedium,
+                headlineModifier = Modifier.testTag(DETAIL_CHECKIN_NOTE_HEADLINE_TAG),
+                leadingContent = {
+                  HistoryRowAnchor(Icons.Default.Edit, DETAIL_CHECKIN_NOTE_ANCHOR_TAG)
+                },
+                supporting = note,
+                supportingMaxLines = 2,
+                onSupportingTextLayout = onTextLayout,
+              )
             },
-            supporting = checkin.note,
-            supportingMaxLines = 2,
+            stacked = {
+              IslandRow(
+                stringResource(R.string.history_detail_note),
+                headlineStyle = MaterialTheme.typography.titleMedium,
+                headlineModifier = Modifier.testTag(DETAIL_CHECKIN_NOTE_HEADLINE_TAG),
+                supporting = note,
+                supportingMaxLines = 2,
+              )
+            },
+            inputs = arrayOf(note),
           )
         }
       }
@@ -1004,82 +1087,123 @@ private fun ItemFactRow(
     if (logged) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
   val dose = doseText(item.item)
   // One accessible node per item, as a list item reads.
-  Row(
-    Modifier.fillMaxWidth()
-      // The whole row is about one exercise: tapping it opens that exercise's technique. The check
-      // icon has no own action, so merging keeps one TalkBack node with a button role and a label.
-      .clickable(
-        onClick = {
-          onItemClick(
-            TechniqueSheetTarget(
-              content = item.technique,
-              doseText = dose,
-              note = item.item.note ?: item.item.newExercise?.description,
-            ),
-          )
-        },
-        onClickLabel = stringResource(CoreR.string.technique_open, item.name),
-        role = Role.Button,
-      )
-      .testTag("$HISTORY_EXERCISE_TAG:$key")
-      .semantics(mergeDescendants = true) {}
-      .then(
-        if (logged) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier,
-      )
-      .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-      Text(item.name, style = MaterialTheme.typography.titleMedium, color = textColor)
-      if (item.nameEnglish != null) {
-        Text(
-          item.nameEnglish.orEmpty(),
-          style = MaterialTheme.typography.bodySmall,
-          color = textColor,
+  WordBreakAwareLayout(
+    modifier =
+      Modifier.fillMaxWidth()
+        // The whole row is about one exercise: tapping it opens that exercise's technique. The
+        // check icon has no own action, so merging keeps one TalkBack node with a button role.
+        .clickable(
+          onClick = {
+            onItemClick(
+              TechniqueSheetTarget(
+                content = item.technique,
+                doseText = dose,
+                note = item.item.note ?: item.item.newExercise?.description,
+              ),
+            )
+          },
+          onClickLabel = stringResource(CoreR.string.technique_open, item.name),
+          role = Role.Button,
         )
+        .testTag("$HISTORY_EXERCISE_TAG:$key")
+        .semantics(mergeDescendants = true) {}
+        .then(
+          if (logged) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier,
+        )
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    inline = { onTextLayout ->
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ItemFactContent(
+          item,
+          hasBlockResult,
+          logged,
+          textColor,
+          factColor,
+          Modifier.weight(1f),
+          onTextLayout,
+        )
+        if (logged) LoggedCheck()
       }
+    },
+    stacked = {
+      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        ItemFactContent(item, hasBlockResult, logged, textColor, factColor, Modifier.fillMaxWidth())
+        if (logged) LoggedCheck()
+      }
+    },
+    inputs = arrayOf<Any?>(item.name, item.nameEnglish, logged, hasBlockResult),
+  )
+}
+
+@Composable
+private fun ItemFactContent(
+  item: DetailItemUi,
+  hasBlockResult: Boolean,
+  logged: Boolean,
+  textColor: Color,
+  factColor: Color,
+  modifier: Modifier = Modifier,
+  onNameLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Text(
+      item.name,
+      style = MaterialTheme.typography.titleMedium,
+      color = textColor,
+      onTextLayout = onNameLayout,
+    )
+    if (item.nameEnglish != null) {
       Text(
-        stringResource(R.string.history_detail_plan),
-        style = MaterialTheme.typography.labelMedium,
+        item.nameEnglish.orEmpty(),
+        style = MaterialTheme.typography.bodySmall,
         color = textColor,
       )
-      val plan = doseParts(item.item)
-      if (plan.isNotEmpty()) DoseChipRow(plan)
-      when {
-        logged ->
-          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-            Text(
-              stringResource(R.string.history_detail_done),
-              style = MaterialTheme.typography.titleSmall,
-              color = factColor,
-            )
-            // One chip row per completed set, in setIndex order from the mapper. A logged run
-            // shows distance, time and computed pace; all other facts keep the generic dose.
-            item.sets.forEach { fact ->
-              if (fact.distanceM != null && fact.distanceM > 0) {
-                DoseChipRow(runFactParts(fact.distanceM, fact.timeSec))
-              } else {
-                DoseChipRow(setFactParts(fact.kg, fact.reps, fact.timeSec))
-              }
+    }
+    Text(
+      stringResource(R.string.history_detail_plan),
+      style = MaterialTheme.typography.labelMedium,
+      color = textColor,
+    )
+    val plan = doseParts(item.item)
+    if (plan.isNotEmpty()) DoseChipRow(plan)
+    when {
+      logged ->
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+          Text(
+            stringResource(R.string.history_detail_done),
+            style = MaterialTheme.typography.titleSmall,
+            color = factColor,
+          )
+          // One chip row per completed set, in setIndex order from the mapper. A logged run
+          // shows distance, time and computed pace; all other facts keep the generic dose.
+          item.sets.forEach { fact ->
+            if (fact.distanceM != null && fact.distanceM > 0) {
+              DoseChipRow(runFactParts(fact.distanceM, fact.timeSec))
+            } else {
+              DoseChipRow(setFactParts(fact.kg, fact.reps, fact.timeSec))
             }
           }
-        !hasBlockResult ->
-          Text(
-            stringResource(R.string.history_detail_not_logged),
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor,
-          )
-      }
-    }
-    if (logged) {
-      Icon(
-        Icons.Default.Check,
-        stringResource(R.string.history_detail_logged),
-        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-      )
+        }
+      !hasBlockResult ->
+        Text(
+          stringResource(R.string.history_detail_not_logged),
+          style = MaterialTheme.typography.bodyMedium,
+          color = textColor,
+        )
     }
   }
+}
+
+@Composable
+private fun LoggedCheck() {
+  Icon(
+    Icons.Default.Check,
+    stringResource(R.string.history_detail_logged),
+    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+  )
 }
 
 @Composable
@@ -1089,60 +1213,101 @@ private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
     IslandGroup(null) {
       edits.forEachIndexed { index, edit ->
         row("edit:$index") {
-          Row(
-            Modifier.fillMaxWidth()
-              .padding(
-                horizontal = AppTheme.spacing.l,
-                vertical = AppTheme.spacing.m,
-              ),
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
-          ) {
-            // Date and clock are separate lines: one combined string would squeeze the edit text.
-            Column {
-              Text(
-                formatter.short(edit.at.toLocalDate()),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-              )
-              Text(
-                formatter.time(edit.at),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-              )
-            }
-            TimelineAnchor()
-            Column(
-              Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-            ) {
-              Text(
-                edit.sourceText(),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              if (edit.source == EditSource.AiFeedback && edit.feedbackText != null) {
-                Text(
-                  edit.feedbackText,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+          WordBreakAwareLayout(
+            inline = { onTextLayout ->
+              Row(
+                Modifier.fillMaxWidth()
+                  .padding(
+                    horizontal = AppTheme.spacing.l,
+                    vertical = AppTheme.spacing.m,
+                  ),
+                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+              ) {
+                EditStamp(edit, formatter)
+                EditContent(edit, onTextLayout, Modifier.weight(1f))
               }
-              edit.changes.forEach { EditChangeRow(it) }
-            }
-          }
+            },
+            stacked = {
+              Column(
+                Modifier.fillMaxWidth()
+                  .padding(
+                    horizontal = AppTheme.spacing.l,
+                    vertical = AppTheme.spacing.m,
+                  ),
+                verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+              ) {
+                EditStamp(edit, formatter)
+                EditContent(edit, null, Modifier.fillMaxWidth())
+              }
+            },
+            inputs = arrayOf<Any?>(edit.feedbackText, edit.source, edit.changes),
+          )
         }
       }
     }
   }
 }
 
-/** One edit part rendered with icons, names and dose chips instead of a pre-glued string. */
+/** Date and clock are separate lines: one combined string would squeeze the edit text. */
 @Composable
-private fun EditChangeRow(change: EditChangeUi) {
+private fun EditStamp(edit: EditUi, formatter: AppDateFormatter) {
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column {
+      Text(
+        formatter.short(edit.at.toLocalDate()),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        softWrap = false,
+      )
+      Text(
+        formatter.time(edit.at),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        softWrap = false,
+      )
+    }
+    TimelineAnchor()
+  }
+}
+
+/** Source, coach feedback and the change rows of one edit. */
+@Composable
+private fun EditContent(
+  edit: EditUi,
+  onTextLayout: ((TextLayoutResult) -> Unit)?,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    Text(
+      edit.sourceText(),
+      style = MaterialTheme.typography.titleSmall,
+      color = MaterialTheme.colorScheme.onSurface,
+      onTextLayout = onTextLayout,
+    )
+    if (edit.source == EditSource.AiFeedback && edit.feedbackText != null) {
+      Text(
+        edit.feedbackText,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        onTextLayout = onTextLayout,
+      )
+    }
+    edit.changes.forEach { EditChangeRow(it, onTextLayout) }
+  }
+}
+
+/**
+ * One edit part rendered with icons, names and dose chips instead of a pre-glued string. A name
+ * that still breaks inside a word on its own line reports to [onNameLayout], so the edit row can
+ * give its content the full width.
+ */
+@Composable
+private fun EditChangeRow(change: EditChangeUi, onNameLayout: ((TextLayoutResult) -> Unit)?) {
   when (change) {
     is EditChangeUi.ExerciseSwapped -> ExerciseSwapRow(change)
     is EditChangeUi.DoseChanged ->
@@ -1162,12 +1327,14 @@ private fun EditChangeRow(change: EditChangeUi) {
         change.exercise,
         Icons.Default.Add,
         stringResource(R.string.history_detail_edit_exercise_added),
+        onNameLayout,
       )
     is EditChangeUi.ItemRemoved ->
       AddRemoveRow(
         change.exercise,
         AppIcons.Remove,
         stringResource(R.string.history_detail_edit_exercise_removed),
+        onNameLayout,
       )
     is EditChangeUi.ItemChanged ->
       Text(
@@ -1180,12 +1347,14 @@ private fun EditChangeRow(change: EditChangeUi) {
         stringResource(change.kind.labelRes()),
         Icons.Default.Add,
         stringResource(R.string.history_detail_edit_block_added),
+        onNameLayout,
       )
     is EditChangeUi.BlockRemoved ->
       AddRemoveRow(
         stringResource(change.kind.labelRes()),
         AppIcons.Remove,
         stringResource(R.string.history_detail_edit_block_removed),
+        onNameLayout,
       )
     is EditChangeUi.BlockChanged ->
       Text(
@@ -1295,21 +1464,46 @@ private fun ChangeDoseValue(part: DosePart?, muted: Boolean) {
 }
 
 @Composable
-private fun AddRemoveRow(name: String, icon: ImageVector, description: String) {
-  Row(
-    Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(icon, description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    // The full name wraps: a line cap would cut a long exercise name with no visible sign.
-    Text(
-      name,
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.weight(1f, fill = false),
-    )
-  }
+private fun AddRemoveRow(
+  name: String,
+  icon: ImageVector,
+  description: String,
+  onNameLayout: ((TextLayoutResult) -> Unit)?,
+) {
+  WordBreakAwareLayout(
+    inline = { onTextLayout ->
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(icon, description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The full name wraps: a line cap would cut a long exercise name with no visible sign.
+        Text(
+          name,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f, fill = false),
+          onTextLayout = onTextLayout,
+        )
+      }
+    },
+    stacked = {
+      Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
+        Icon(icon, description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+          name,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          onTextLayout = onNameLayout,
+        )
+      }
+    },
+    inputs = arrayOf(name),
+  )
 }
 
 @Composable
@@ -1399,6 +1593,7 @@ private fun FeedbackIsland(effort: Int?, howItWent: String?) {
             leadingContent = {
               HistoryRowAnchor(AppIcons.LocalFireDepartment, DETAIL_FEEDBACK_EFFORT_ANCHOR_TAG)
             },
+            avoidCrowdedTrailing = true,
             trailing = {
               DoseChip(
                 DosePart(

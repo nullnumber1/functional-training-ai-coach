@@ -64,6 +64,8 @@ fun IslandRow(
   supportingContent: (@Composable () -> Unit)? = null,
   avoidCrowdedTrailing: Boolean = false,
   stackLeading: Boolean = false,
+  /** Observes the supporting text layout, e.g. to move a leading anchor below a broken word. */
+  onSupportingTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
   val hasLeading = leading != null || leadingContent != null
   // Only rows that can move a trailing badge need the available width. BoxWithConstraints is a
@@ -82,6 +84,7 @@ fun IslandRow(
       onClick = onClick,
       hasLeading = hasLeading,
       stackLeading = stackLeading,
+      onSupportingTextLayout = onSupportingTextLayout,
       modifier = modifier,
       headlineModifier = headlineModifier,
     )
@@ -96,7 +99,7 @@ fun IslandRow(
       },
       supportingText =
         if (supporting != null) {
-          { IslandRowSupportingText(supporting, supportingMaxLines, onLayout = null) }
+          { IslandRowSupportingText(supporting, supportingMaxLines, onSupportingTextLayout) }
         } else null,
       supportingContent = supportingContent,
       leading = leading,
@@ -124,6 +127,7 @@ private fun AdaptiveIslandRow(
   onClick: (() -> Unit)?,
   hasLeading: Boolean,
   stackLeading: Boolean,
+  onSupportingTextLayout: ((TextLayoutResult) -> Unit)?,
   modifier: Modifier = Modifier,
   headlineModifier: Modifier = Modifier,
 ) {
@@ -157,7 +161,12 @@ private fun AdaptiveIslandRow(
       },
       supportingText =
         if (supporting != null) {
-          { IslandRowSupportingText(supporting, supportingMaxLines, onLayout) }
+          {
+            IslandRowSupportingText(supporting, supportingMaxLines) { layout ->
+              onLayout?.invoke(layout)
+              onSupportingTextLayout?.invoke(layout)
+            }
+          }
         } else null,
       supportingContent = supportingContent,
       leading = leading,
