@@ -5,28 +5,23 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.CancellationSignal
+import android.os.SystemClock
 import androidx.core.location.LocationManagerCompat
 import androidx.core.util.Consumer
 import com.nullnumber1.aifit.core.model.GeoPoint
 import java.util.concurrent.Executor
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
-private const val MAX_LAST_KNOWN_AGE_MS = 10 * 60 * 1000L
+private const val MAX_LAST_KNOWN_AGE_NANOS = 10 * 60 * 1_000_000_000L
+private const val MIN_PROVIDER_BUDGET_MS = 1L
 
-/** Outcome of a provider request; a revoked permission must not collapse into a missing fix. */
-internal sealed interface LocationFix {
-  data class Fix(val location: Location?) : LocationFix
-
-  data object Denied : LocationFix
-
-  data object Unavailable : LocationFix
-}
+/** A provider answer; a null location means it had no fix to offer. */
+internal data class LocationFix(val location: Location?)
 
 /** Test seam over the platform location service; unit tests substitute a synthetic provider. */
 internal interface LocationServices {
@@ -75,26 +70,30 @@ internal class AndroidLocationServices(context: Context) : LocationServices {
     signal: CancellationSignal,
     callback: (LocationFix) -> Unit,
   ) {
-    try {
-      LocationManagerCompat.getCurrentLocation(
-        manager,
-        provider,
-        signal,
-        executor,
-        Consumer { location -> callback(LocationFix.Fix(location)) },
-      )
-    } catch (_: SecurityException) {
-      callback(LocationFix.Denied)
-    }
+    LocationManagerCompat.getCurrentLocation(
+      manager,
+      provider,
+      signal,
+      executor,
+      Consumer { location -> callback(LocationFix(location)) },
+    )
   }
+}
+
+/** Outcome of one provider attempt within a request. */
+private sealed interface ProviderOutcome {
+  data class Fix(val location: Location) : ProviderOutcome
+
+  data object NoFix : ProviderOutcome
+
+  data object SecurityError : ProviderOutcome
 }
 
 /** One fresh coarse fix, requested only from the editor; no updates are registered. */
 class AndroidCurrentLocationSource
 internal constructor(
   private val services: LocationServices,
-  private val nowMs: () -> Long = { System.currentTimeMillis() },
-  private val apiLevel: Int = Build.VERSION.SDK_INT,
+  private val nowNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
 ) : CurrentLocationSource {
   constructor(context: Context) : this(AndroidLocationServices(context))
 
@@ -102,58 +101,79 @@ internal constructor(
     when {
       !services.permissionGranted -> CurrentLocationResult.PermissionDenied
       !services.locationEnabled -> CurrentLocationResult.LocationOff
-      else -> freshResult(timeoutMs)
-    }
-
-  private suspend fun freshResult(timeoutMs: Long): CurrentLocationResult {
-    val provider = pickProvider() ?: return CurrentLocationResult.Unavailable
-    val last = services.lastKnown(provider)
-    return if (last != null && nowMs() - last.time <= MAX_LAST_KNOWN_AGE_MS) {
-      CurrentLocationResult.Located(GeoPoint(last.latitude, last.longitude))
-    } else {
-      when (val requested = requestFresh(provider, timeoutMs)) {
-        is LocationFix.Fix ->
-          requested.location?.let {
-            CurrentLocationResult.Located(GeoPoint(it.latitude, it.longitude))
-          } ?: CurrentLocationResult.Unavailable
-        LocationFix.Denied -> CurrentLocationResult.PermissionDenied
-        LocationFix.Unavailable -> CurrentLocationResult.Unavailable
-      }
-    }
-  }
-
-  /** Fused wins on API 31+, then network, then any other provider coarse permission allows. */
-  private fun pickProvider(): String? =
-    when {
-      apiLevel >= Build.VERSION_CODES.S &&
-        LocationManager.FUSED_PROVIDER in services.enabledProviders ->
-        LocationManager.FUSED_PROVIDER
-      LocationManager.NETWORK_PROVIDER in services.enabledProviders ->
-        LocationManager.NETWORK_PROVIDER
-      else -> COARSE_PROVIDERS.firstOrNull(services.enabledProviders::contains)
-    }
-
-  private suspend fun requestFresh(provider: String, timeoutMs: Long): LocationFix =
-    try {
-      withTimeout(timeoutMs) {
-        suspendCancellableCoroutine<LocationFix> { continuation ->
-          val signal = CancellationSignal()
-          continuation.invokeOnCancellation { signal.cancel() }
-          services.requestCurrent(provider, Dispatchers.IO.asExecutor(), signal) { fix ->
-            continuation.resumeWith(Result.success(fix))
-          }
+      else -> {
+        val providers = PREFERRED_PROVIDERS.filter(services.enabledProviders::contains)
+        val recent = providers.firstNotNullOfOrNull { provider ->
+          services.lastKnown(provider)?.takeIf(::isFresh)
+        }
+        when {
+          recent != null ->
+            CurrentLocationResult.Located(GeoPoint(recent.latitude, recent.longitude))
+          timeoutMs <= 0L -> CurrentLocationResult.Unavailable
+          else -> requestFresh(providers, timeoutMs)
         }
       }
-    } catch (_: TimeoutCancellationException) {
-      LocationFix.Unavailable
+    }
+
+  /** Wall clock and Location.time may jump; only elapsed realtime measures age. */
+  private fun isFresh(location: Location): Boolean {
+    val stamped = location.elapsedRealtimeNanos
+    if (stamped <= 0L) return false
+    return nowNanos() - stamped in 0..MAX_LAST_KNOWN_AGE_NANOS
+  }
+
+  /** One overall budget; a hanging provider cannot consume the next one's turn. */
+  private suspend fun requestFresh(
+    providers: List<String>,
+    timeoutMs: Long,
+  ): CurrentLocationResult =
+    withTimeoutOrNull(timeoutMs) {
+      val started = TimeSource.Monotonic.markNow()
+      var providersLeft = providers.size
+      for (provider in providers) {
+        val budget =
+          maxOf(
+            MIN_PROVIDER_BUDGET_MS,
+            (timeoutMs - started.elapsedNow().inWholeMilliseconds) / providersLeft,
+          )
+        providersLeft--
+        when (val outcome = requestOne(provider, budget)) {
+          is ProviderOutcome.Fix ->
+            return@withTimeoutOrNull CurrentLocationResult.Located(
+              GeoPoint(outcome.location.latitude, outcome.location.longitude),
+            )
+          ProviderOutcome.SecurityError ->
+            if (!services.permissionGranted) {
+              return@withTimeoutOrNull CurrentLocationResult.PermissionDenied
+            }
+          ProviderOutcome.NoFix,
+          null -> Unit
+        }
+      }
+      CurrentLocationResult.Unavailable
+    } ?: CurrentLocationResult.Unavailable
+
+  /** A revoked permission is denied; a SecurityException with permission intact is no fix. */
+  private suspend fun requestOne(provider: String, budgetMs: Long): ProviderOutcome? =
+    withTimeoutOrNull(budgetMs) {
+      try {
+        val fix =
+          suspendCancellableCoroutine<LocationFix> { continuation ->
+            val signal = CancellationSignal()
+            continuation.invokeOnCancellation { signal.cancel() }
+            services.requestCurrent(provider, Dispatchers.IO.asExecutor(), signal) { answer ->
+              continuation.resumeWith(Result.success(answer))
+            }
+          }
+        fix.location?.let(ProviderOutcome::Fix) ?: ProviderOutcome.NoFix
+      } catch (_: SecurityException) {
+        ProviderOutcome.SecurityError
+      }
     }
 
   private companion object {
-    val COARSE_PROVIDERS =
-      listOf(
-        LocationManager.FUSED_PROVIDER,
-        LocationManager.NETWORK_PROVIDER,
-        LocationManager.PASSIVE_PROVIDER,
-      )
+    /** Passive updates never yield a new fix; coarse permission only allows these two. */
+    val PREFERRED_PROVIDERS =
+      listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
   }
 }
