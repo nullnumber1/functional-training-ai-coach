@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.ui.component.breaksWord
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -22,6 +23,14 @@ import org.robolectric.annotation.Config
 class WordBreakLayoutTest {
 
   @get:Rule val compose = createComposeRule()
+
+  private lateinit var measurer: TextMeasurer
+
+  @Before
+  fun setUp() {
+    compose.setContent { measurer = rememberTextMeasurer() }
+    compose.waitForIdle()
+  }
 
   @Test
   fun `wrapping inside a number reports a word break`() {
@@ -48,15 +57,11 @@ class WordBreakLayoutTest {
     assertFalse(layout.breaksWord())
   }
 
-  private fun measure(text: String, maxWidth: Int): TextLayoutResult {
-    lateinit var measurer: TextMeasurer
-    compose.setContent { measurer = rememberTextMeasurer() }
-    compose.waitForIdle()
-    return measurer.measure(
+  private fun measure(text: String, maxWidth: Int): TextLayoutResult =
+    measurer.measure(
       text,
       TextStyle.Default,
       density = compose.density,
       constraints = Constraints(maxWidth = maxWidth),
     )
-  }
 }
