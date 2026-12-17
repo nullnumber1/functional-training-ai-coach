@@ -29,9 +29,9 @@ private const val tolerancePx = 1f
  * selected by [root]'s finder; pass an unmerged interaction when text is merged into its parent.
  *
  * Compose UI Test 1.13.1 does not expose `enableAccessibilityChecks()` on the test classpath: the
- * API moved to the separate `ui-test-junit4-accessibility` artifact. TODO(#426): file a new task
- * under this map to enable the Compose accessibility checks once that artifact may be added to the
- * test dependencies.
+ * API moved to the separate `ui-test-junit4-accessibility` artifact. Enabling the Compose
+ * accessibility checks is tracked in #472; do it there once that artifact may be added to the test
+ * dependencies.
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,
@@ -40,14 +40,14 @@ fun ComposeTestRule.assertLayoutInvariants(
   waitForIdle()
   val rootNode = root.fetchSemanticsNode()
   val rootBounds = rootNode.boundsInRoot
-  val findings = mutableListOf<String?>()
+  val findings = mutableListOf<String>()
   rootNode.textNodes().forEach { node ->
-    findings += overflowViolation(node, rootNode)
-    findings += midWordViolation(node)
-    findings += outsideRootViolation(node, rootBounds)
-    findings += belowSheetViolation(node, sheetBottomPx, rootBounds)
+    overflowViolation(node, rootNode)?.let(findings::add)
+    findings += midWordViolations(node)
+    outsideRootViolation(node, rootBounds)?.let(findings::add)
+    belowSheetViolation(node, sheetBottomPx, rootBounds)?.let(findings::add)
   }
-  val violations = findings.filterNotNull().distinct()
+  val violations = findings.distinct()
   check(violations.isEmpty()) {
     "Layout invariants are violated:\n" + violations.joinToString("\n")
   }
@@ -80,47 +80,6 @@ private fun overflowViolation(node: SemanticsNode, root: SemanticsNode): String?
   return null
 }
 
-/**
- * `TextLayoutResult.hasVisualOverflow` is also true for a normal text in a full-width column: its
- * paragraph is as wide as the available space, while the glyphs are much narrower. The intrinsic
- * width against the measured width tells a real clip from that false positive; the same comparison
- * is used by `assertNoClippedSingleLineText()`.
- */
-private fun TextLayoutResult.isActuallyClipped(): Boolean =
-  multiParagraph.intrinsics.maxIntrinsicWidth > size.width + tolerancePx
-
-/**
- * Hyphenation is not used in the app, so a line ending in a letter and a following line starting
- * with a letter can only be a break inside one word. Whitespace or a hyphen at a line edge is a
- * legal break; text fields are excluded because their own layout is editor-driven.
- */
-private fun midWordViolation(node: SemanticsNode): String? {
-  return node.textLayouts().firstNotNullOfOrNull { layout ->
-    val text = layout.layoutInput.text.text
-    (0 until layout.lineCount - 1).firstNotNullOfOrNull { line ->
-      val end = layout.getLineEnd(line, visibleEnd = true)
-      if (end <= 0 || end >= text.length) return@firstNotNullOfOrNull null
-      val previous = text[end - 1]
-      val next = text[end]
-      if (previous.isLetter() && next.isLetter()) {
-        "${node.describeText()} wraps inside '${text.substring(wordStart(text, end), wordEnd(text, end))}' at $end"
-      } else null
-    }
-  }
-}
-
-private fun wordStart(text: String, end: Int): Int {
-  var start = end
-  while (start > 0 && text[start - 1].isLetter()) start--
-  return start
-}
-
-private fun wordEnd(text: String, end: Int): Int {
-  var stop = end
-  while (stop < text.length && text[stop].isLetter()) stop++
-  return stop
-}
-
 private fun outsideRootViolation(node: SemanticsNode, rootBounds: Rect): String? {
   val bounds = node.boundsInRoot
   if (!bounds.isValid() || node.isInsideScrollContainer()) return null
@@ -151,21 +110,6 @@ private fun belowSheetViolation(
     return "${node.describeText()} ends below the sheet bottom at ${sheetBottomPx.toInt()}px"
   }
   return null
-}
-
-private fun SemanticsNode.isInsideTextField(): Boolean {
-  var current: SemanticsNode? = this
-  while (current != null) {
-    if (
-      current.config.getOrNull(SemanticsProperties.EditableText) != null ||
-        current.config.getOrNull(SemanticsActions.SetText) != null ||
-        current.config.getOrNull(SemanticsProperties.Password) != null
-    ) {
-      return true
-    }
-    current = current.parent
-  }
-  return false
 }
 
 private fun SemanticsNode.isInsideScrollContainer(): Boolean = nearestScrollContainer() != null
@@ -210,11 +154,3 @@ private fun SemanticsNode.describeText(): String =
       it.isNotBlank()
     }
     ?: "<text>"
-
-private fun Rect.isValid(): Boolean =
-  width > 0f &&
-    height > 0f &&
-    left.isFinite() &&
-    top.isFinite() &&
-    right.isFinite() &&
-    bottom.isFinite()

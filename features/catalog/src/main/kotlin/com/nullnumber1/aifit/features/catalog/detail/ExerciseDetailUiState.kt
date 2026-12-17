@@ -39,8 +39,15 @@ data class SetFact(
 /** One point of the best-weight chart; the axis caption is built where the UI locale is known. */
 data class WeightPoint(val date: LocalDate, val kg: Float)
 
-/** One past session: its date and the done sets of this exercise. */
-data class SessionFacts(val date: LocalDate, val sets: List<SetFact>)
+/**
+ * One past session: its date, the title of the workout it belongs to and the done sets of this
+ * exercise. [workoutTitle] is raw model text from the plan; the UI only renders it as a caption.
+ */
+data class SessionFacts(
+  val date: LocalDate,
+  val sets: List<SetFact>,
+  val workoutTitle: String = "",
+)
 
 /** Immutable state of the exercise detail screen; the host supplies it and handles `onBack`. */
 sealed interface ExerciseDetailUiState {

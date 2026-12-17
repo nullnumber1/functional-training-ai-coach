@@ -18,9 +18,10 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The coach's follow-up, the answer field and its actions keep their layout invariants over the
- * full font, locale and width matrix. The state is the follow-up screenshot fixture with longer
- * turns, a three-digit load and a long place name.
+ * The coach's follow-up, its answer field and the extraction-failure actions keep their layout
+ * invariants over the full font, locale and width matrix. The question state is the follow-up
+ * screenshot fixture with longer turns, a three-digit load and a long place name; the error state
+ * uses the same Retry and Save labels as its screenshot fixture.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -37,6 +38,12 @@ class DebriefQuestionLayoutInvariantsTest(
   fun actionsKeepWholeLabels() {
     render(SummaryLayoutFixtures.question())
     compose.assertLayoutInvariants(compose.onNodeWithTag(SummaryTags.DEBRIEF_QUESTION_ACTIONS))
+  }
+
+  @Test
+  fun errorActionsKeepWholeLabels() {
+    render(SummaryLayoutFixtures.failed())
+    compose.assertLayoutInvariants(compose.onNodeWithTag(SummaryTags.DEBRIEF_ERROR_ACTIONS))
   }
 
   @Test
@@ -80,7 +87,7 @@ class DebriefQuestionLayoutInvariantsTest(
 
   private fun questionIsland() = compose.onNodeWithTag(SummaryTags.DEBRIEF_QUESTION_ISLAND)
 
-  private fun render(phase: DebriefUiState.Question, modelDownloadMb: Pair<Int, Int>? = null) {
+  private fun render(phase: DebriefUiState, modelDownloadMb: Pair<Int, Int>? = null) {
     compose.setContent {
       matrix.Content {
         AppTheme {
