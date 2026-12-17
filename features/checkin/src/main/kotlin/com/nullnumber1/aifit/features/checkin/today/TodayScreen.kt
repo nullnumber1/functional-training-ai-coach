@@ -971,6 +971,7 @@ internal fun RunPlaceSheetContent(
         },
         onSelect = onSelect,
         allowOverflow = false,
+        stackWhenCrowded = true,
       )
     }
     if (state.saveFailed) {

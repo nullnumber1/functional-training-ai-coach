@@ -1,6 +1,10 @@
 package com.nullnumber1.aifit.features.history.detail
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
@@ -17,7 +22,6 @@ import com.nullnumber1.aifit.features.history.LONG_RU_ERROR
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDateTime
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,14 +45,14 @@ class HistoryDetailLayoutInvariantsTest(
   companion object {
     private const val DETAIL_FOOTER = "Heavy squats, finisher felt fast."
     private const val RU_DETAIL_FOOTER = "Тяжёлые приседания, финиш прошёл быстро"
+    private const val RAW_TITLE_TAG = "raw-title"
+    private const val TITLE_WIDTH_DP = 48
     private const val LONG_TITLE =
       "Upper body push and pull with a long interval finisher, mobility and an extended stretch"
     /** The longest Russian name in the catalog, used as a stored item name. */
     private const val LONG_EXERCISE =
       "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
     private const val LONG_PLACE = "Физкультурно-оздоровительный комплекс Заречье"
-    private const val NARROW_WIDTH_DP = 320
-    private const val MID_WORD_FONT_SCALE = 1.5f
     private const val LONG_RATIONALE =
       "Толчок и тяга в балансе с коротким интервальным финишем перед растяжкой и дыханием"
 
@@ -89,26 +93,47 @@ class HistoryDetailLayoutInvariantsTest(
   }
 
   /**
-   * Long Russian words break mid-word in the narrow detail columns at 320 dp and from font 1.5
-   * (#481); those matrix points are skipped until that ticket lands, the rest stay guarded.
+   * The local mutation behind the collapsed-title pilot, kept as a guard: the same title without a
+   * FadedOverflow marking fails the overflow check in every matrix case.
    */
-  private fun skipKnownMidWordBreaks() {
-    assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
-    )
+  @Test
+  fun collapsedLongTitleWithoutFadeIsRejected() {
+    compose.setContent {
+      matrix.Content {
+        AppTheme {
+          Surface {
+            Text(
+              LONG_TITLE,
+              maxLines = 1,
+              modifier = Modifier.testTag(RAW_TITLE_TAG).width(TITLE_WIDTH_DP.dp),
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val title = compose.onNodeWithTag(RAW_TITLE_TAG, useUnmergedTree = true)
+    val layouts = mutableListOf<TextLayoutResult>()
+    val getLayout = title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+    check(getLayout.action!!.invoke(layouts))
+    check(layouts.single().hasVisualOverflow) { "the unmarked title must overflow its box" }
+    val failure = runCatching {
+      compose.assertLayoutInvariants(compose.onNodeWithTag(RAW_TITLE_TAG))
+    }
+      .exceptionOrNull()
+    check(failure?.message?.contains("visual overflow") == true) {
+      "an unmarked long title must fail the overflow guard: $failure"
+    }
   }
 
   @Test
   fun fullContentKeepsLayoutInvariants() {
-    skipKnownMidWordBreaks()
     render(longContent())
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun scrolledContentKeepsLayoutInvariants() {
-    skipKnownMidWordBreaks()
     render(longContent())
     compose.onNodeWithText(RU_DETAIL_FOOTER).performScrollTo()
     compose.waitForIdle()
