@@ -65,7 +65,7 @@ class AndroidCurrentLocationSourceTest {
   @Test
   fun `a SecurityException with the permission still granted is unavailable`() =
     runTest(dispatcher) {
-      val services = FakeServices(enabledProviders = setOf(FUSED), securityFor = FUSED)
+      val services = FakeServices(enabledProviders = setOf(FUSED), throwSecurityFor = FUSED)
       assertEquals(CurrentLocationResult.Unavailable, source(services).current())
     }
 
@@ -277,6 +277,7 @@ class AndroidCurrentLocationSourceTest {
     private val answer: (String) -> Location? = { fix(52.5, 13.4) },
     private val hang: (String) -> Boolean = { false },
     private val securityFor: String? = null,
+    private val throwSecurityFor: String? = null,
     private val revokeOnSecurity: Boolean = false,
   ) : LocationServices {
     val requested = mutableListOf<String>()
@@ -292,11 +293,13 @@ class AndroidCurrentLocationSourceTest {
     ) {
       requested += provider
       signal.setOnCancelListener { cancelled += provider }
-      if (provider == securityFor) {
+      if (provider == securityFor || provider == throwSecurityFor) {
         if (revokeOnSecurity) permissionGranted = false
-        throw SecurityException("synthetic denial")
+        if (provider == throwSecurityFor) throw SecurityException("synthetic denial")
+        callback(LocationFix.SecurityError)
+        return
       }
-      if (!hang(provider)) callback(LocationFix(answer(provider)))
+      if (!hang(provider)) callback(LocationFix.Fix(answer(provider)))
     }
   }
 

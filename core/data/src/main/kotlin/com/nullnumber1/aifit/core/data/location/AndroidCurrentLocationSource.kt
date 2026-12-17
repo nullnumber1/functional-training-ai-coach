@@ -20,8 +20,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val MAX_LAST_KNOWN_AGE_NANOS = 10 * 60 * 1_000_000_000L
 private const val MIN_PROVIDER_BUDGET_MS = 1L
 
-/** A provider answer; a null location means it had no fix to offer. */
-internal data class LocationFix(val location: Location?)
+/** Outcome of a platform request; a revoked permission must not collapse into a missing fix. */
+internal sealed interface LocationFix {
+  /** A null location means the provider had no fix to offer. */
+  data class Fix(val location: Location?) : LocationFix
+
+  /** The platform call was rejected; the source decides what that means for this request. */
+  data object SecurityError : LocationFix
+}
 
 /** Test seam over the platform location service; unit tests substitute a synthetic provider. */
 internal interface LocationServices {
@@ -70,13 +76,17 @@ internal class AndroidLocationServices(context: Context) : LocationServices {
     signal: CancellationSignal,
     callback: (LocationFix) -> Unit,
   ) {
-    LocationManagerCompat.getCurrentLocation(
-      manager,
-      provider,
-      signal,
-      executor,
-      Consumer { location -> callback(LocationFix(location)) },
-    )
+    try {
+      LocationManagerCompat.getCurrentLocation(
+        manager,
+        provider,
+        signal,
+        executor,
+        Consumer { location -> callback(LocationFix.Fix(location)) },
+      )
+    } catch (_: SecurityException) {
+      callback(LocationFix.SecurityError)
+    }
   }
 }
 
@@ -165,7 +175,10 @@ internal constructor(
               continuation.resumeWith(Result.success(answer))
             }
           }
-        fix.location?.let(ProviderOutcome::Fix) ?: ProviderOutcome.NoFix
+        when (fix) {
+          is LocationFix.Fix -> fix.location?.let(ProviderOutcome::Fix) ?: ProviderOutcome.NoFix
+          LocationFix.SecurityError -> ProviderOutcome.SecurityError
+        }
       } catch (_: SecurityException) {
         ProviderOutcome.SecurityError
       }
