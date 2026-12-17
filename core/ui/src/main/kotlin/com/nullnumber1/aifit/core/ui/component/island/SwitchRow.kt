@@ -71,8 +71,9 @@ fun SwitchRow(
         layout == SwitchRowLayout.SwitchBelow && leading != null -> SwitchRowLayout.Stacked
         else -> null
       }
-    val onHeadlineLayout: ((TextLayoutResult) -> Unit)? =
-      nextLayout?.let { next -> { if (it.breaksWord(headline)) layout = next } }
+    val onHeadlineLayout: ((TextLayoutResult) -> Unit)? = nextLayout?.let { next ->
+      { if (it.breaksWord(headline)) layout = next }
+    }
     val onSupportingLayout: ((TextLayoutResult) -> Unit)? =
       if (supporting != null && nextLayout != null) {
         { if (it.breaksWord(supporting)) layout = nextLayout }
