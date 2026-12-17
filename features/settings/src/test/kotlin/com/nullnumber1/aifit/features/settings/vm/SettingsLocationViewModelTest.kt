@@ -267,14 +267,17 @@ class SettingsLocationViewModelTest {
   @Test
   fun `the initial camera echo does not cancel the first map fix`() =
     runTest(dispatcher) {
-      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)))
+      val gate = CompletableDeferred<Unit>()
+      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)), gate)
       val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
       advanceUntilIdle()
 
       vm.onEvent(SettingsEvent.OpenPlace("gym"))
       vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
       val echoed = (vm.state.value as Ready).mapCamera!!
       vm.onEvent(SettingsEvent.MapCameraMoved(echoed))
+      gate.complete(Unit)
       advanceUntilIdle()
 
       val target = MapCamera(GeoPoint(52.5, 13.4), MapDefaults.CURRENT_ZOOM)
