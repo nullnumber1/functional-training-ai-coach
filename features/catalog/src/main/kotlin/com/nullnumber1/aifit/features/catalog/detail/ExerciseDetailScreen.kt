@@ -116,6 +116,7 @@ internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED_TAG = "detail_title_collapsed"
 internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
 internal const val DETAIL_OVERVIEW_CARD_TAG = "detail_overview_card"
+internal const val DETAIL_SESSION_ROW_TAG = "detail_session_row"
 
 /** "62.3", not the binary tail of the float ("62.29999923706055"). */
 internal fun Float.kgLabel(locale: Locale): String = formatNumber(toString().toDouble(), locale)
@@ -500,7 +501,9 @@ private fun HistoryIsland(
           weights.size == 1 -> row("single") { SingleWeight(weights.single(), kgUnit) }
         }
         state.lastSessions.forEachIndexed { index, session ->
-          row("session:$index") { SessionRow(session, formatter) }
+          row("session:$index") {
+            SessionRow(session, formatter, Modifier.testTag("$DETAIL_SESSION_ROW_TAG:$index"))
+          }
         }
       }
     }
@@ -551,15 +554,33 @@ private fun SingleWeight(kg: Float, kgUnit: String) {
   )
 }
 
-/** Date above the facts; each done set gets its own chip row in setIndex order. */
+/**
+ * Date above the workout title; each done set gets its own chip row in setIndex order. A session
+ * with no facts says so instead of leaving an empty supporting area: two rows on one date would
+ * otherwise read as duplicates.
+ */
 @Composable
-private fun SessionRow(session: SessionFacts, formatter: AppDateFormatter) {
+private fun SessionRow(
+  session: SessionFacts,
+  formatter: AppDateFormatter,
+  modifier: Modifier = Modifier,
+) {
   IslandRow(
     formatter.short(session.date),
     headlineStyle = MaterialTheme.typography.titleMedium,
+    // One line: a long plan title is cut sideways with an end fade, never wrapped or elided.
+    supporting = session.workoutTitle.takeIf { it.isNotEmpty() },
+    supportingMaxLines = 1,
     supportingContent =
-      if (session.sets.isEmpty()) null
-      else {
+      if (session.sets.isEmpty()) {
+        {
+          Text(
+            stringResource(R.string.catalog_detail_not_logged),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      } else {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             session.sets.forEach { fact ->
@@ -572,6 +593,7 @@ private fun SessionRow(session: SessionFacts, formatter: AppDateFormatter) {
         }
       },
     leadingContent = { ShapedIcon(Icons.Filled.DateRange) },
+    modifier = modifier,
   )
 }
 

@@ -39,6 +39,7 @@
   <string name="catalog_detail_top_weight">Лучший вес</string>
   <string name="catalog_detail_chart_description">Лучший вес %1$s %2$s, последний %3$s %4$s</string>
   <string name="catalog_detail_not_done_yet">Ещё не выполнялось</string>
+  <string name="catalog_detail_not_logged">Не записано</string>
   <string name="catalog_detail_technique">Техника</string>
   <string name="catalog_detail_step">Шаг %1$d</string>
   <string name="catalog_detail_source">Источник</string>
