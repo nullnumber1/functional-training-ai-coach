@@ -703,6 +703,7 @@ private fun CheckinIsland(checkin: CheckinUi) {
           leadingContent = {
             HistoryRowAnchor(AppIcons.Stopwatch, DETAIL_CHECKIN_TIME_ANCHOR_TAG)
           },
+          avoidCrowdedTrailing = true,
           trailing = {
             DoseChip(
               DosePart(
@@ -1234,7 +1235,7 @@ private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
                 EditContent(edit, null, Modifier.fillMaxWidth())
               }
             },
-            inputs = arrayOf<Any?>(edit.feedbackText, edit.source),
+            inputs = arrayOf<Any?>(edit.feedbackText, edit.source, edit.changes),
           )
         }
       }
@@ -1291,13 +1292,17 @@ private fun EditContent(
         onTextLayout = onTextLayout,
       )
     }
-    edit.changes.forEach { EditChangeRow(it) }
+    edit.changes.forEach { EditChangeRow(it, onTextLayout) }
   }
 }
 
-/** One edit part rendered with icons, names and dose chips instead of a pre-glued string. */
+/**
+ * One edit part rendered with icons, names and dose chips instead of a pre-glued string. A name
+ * that still breaks inside a word on its own line reports to [onNameLayout], so the edit row can
+ * give its content the full width.
+ */
 @Composable
-private fun EditChangeRow(change: EditChangeUi) {
+private fun EditChangeRow(change: EditChangeUi, onNameLayout: ((TextLayoutResult) -> Unit)?) {
   when (change) {
     is EditChangeUi.ExerciseSwapped -> ExerciseSwapRow(change)
     is EditChangeUi.DoseChanged ->
@@ -1317,12 +1322,14 @@ private fun EditChangeRow(change: EditChangeUi) {
         change.exercise,
         Icons.Default.Add,
         stringResource(R.string.history_detail_edit_exercise_added),
+        onNameLayout,
       )
     is EditChangeUi.ItemRemoved ->
       AddRemoveRow(
         change.exercise,
         AppIcons.Remove,
         stringResource(R.string.history_detail_edit_exercise_removed),
+        onNameLayout,
       )
     is EditChangeUi.ItemChanged ->
       Text(
@@ -1335,12 +1342,14 @@ private fun EditChangeRow(change: EditChangeUi) {
         stringResource(change.kind.labelRes()),
         Icons.Default.Add,
         stringResource(R.string.history_detail_edit_block_added),
+        onNameLayout,
       )
     is EditChangeUi.BlockRemoved ->
       AddRemoveRow(
         stringResource(change.kind.labelRes()),
         AppIcons.Remove,
         stringResource(R.string.history_detail_edit_block_removed),
+        onNameLayout,
       )
     is EditChangeUi.BlockChanged ->
       Text(
@@ -1450,7 +1459,12 @@ private fun ChangeDoseValue(part: DosePart?, muted: Boolean) {
 }
 
 @Composable
-private fun AddRemoveRow(name: String, icon: ImageVector, description: String) {
+private fun AddRemoveRow(
+  name: String,
+  icon: ImageVector,
+  description: String,
+  onNameLayout: ((TextLayoutResult) -> Unit)?,
+) {
   WordBreakAwareLayout(
     inline = { onTextLayout ->
       Row(
@@ -1479,6 +1493,7 @@ private fun AddRemoveRow(name: String, icon: ImageVector, description: String) {
           name,
           style = MaterialTheme.typography.titleSmall,
           color = MaterialTheme.colorScheme.onSurface,
+          onTextLayout = onNameLayout,
         )
       }
     },
