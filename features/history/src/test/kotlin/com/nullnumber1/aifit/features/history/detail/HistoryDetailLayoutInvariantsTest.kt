@@ -1,6 +1,5 @@
 package com.nullnumber1.aifit.features.history.detail
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,9 +105,11 @@ class HistoryDetailLayoutInvariantsTest(
       matrix.Content {
         AppTheme {
           Surface {
-            Box(Modifier.testTag(RAW_TITLE_TAG)) {
-              Text(LONG_TITLE, maxLines = 1, modifier = Modifier.width(TITLE_WIDTH_DP.dp))
-            }
+            Text(
+              LONG_TITLE,
+              maxLines = 1,
+              modifier = Modifier.testTag(RAW_TITLE_TAG).width(TITLE_WIDTH_DP.dp),
+            )
           }
         }
       }
