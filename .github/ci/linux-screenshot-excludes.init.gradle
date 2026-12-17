@@ -2,6 +2,12 @@
 // They are still verified by the fleet gate on macOS. Remove a line once its reference is platform-stable.
 allprojects {
   tasks.withType(Test).configureEach {
+    // The fleet driver reads the CI log to tell a golden mismatch ("Roborazzi: ... .png is changed")
+    // from a real test failure; the short format prints only "AssertionError at File.kt:N".
+    testLogging {
+      events 'failed'
+      exceptionFormat = 'full'
+    }
     filter {
       excludeTestsMatching('*SettingsContentScreenshotTest.fontScaleSteps')
       excludeTestsMatching('*SettingsRussianScreenshotTest.settings screen')

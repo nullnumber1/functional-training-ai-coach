@@ -27,6 +27,8 @@ env:
     --build-cache
     --init-script .github/ci/linux-screenshot-excludes.init.gradle
     --init-script .github/ci/memory-budget.init.gradle
+  # Pushes to gate branches (ci/batch/gate-*) run the fast layout subset; every other run uses full.
+  LAYOUT_MATRIX: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-') && 'fast' || 'full' }}
   # JVM budget for the shared 14 GiB runner (4 cores, ~3 GiB swap), issue #502. Configured
   # maxima in the worst case (--max-workers=2 during tests):
   #   Gradle daemon   2048m heap + 512m metaspace
@@ -70,10 +72,10 @@ jobs:
       # one invocation runs the Robolectric suite once; the verify step below then reuses the task
       # outputs (UP-TO-DATE / FROM-CACHE) instead of executing the suite a second time.
       - name: testDebugUnitTest
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 testDebugUnitTest verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX testDebugUnitTest verifyRoborazziDebug
 
       - name: verifyRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX verifyRoborazziDebug
 
       - name: assembleDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
