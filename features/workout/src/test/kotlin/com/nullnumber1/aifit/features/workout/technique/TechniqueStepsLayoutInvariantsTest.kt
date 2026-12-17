@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.technique
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -38,33 +39,54 @@ class TechniqueStepsLayoutInvariantsTest(
 
   @Test
   fun stepsKeepLayoutInvariantsAtTheTop() {
-    skipKnownMidWordBreaks()
-    render()
+    skipKnownCompoundBreak()
+    render(note = LONG_PLACE)
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun stepsKeepLayoutInvariantsAtTheEndOfTheScroll() {
-    skipKnownMidWordBreaks()
-    render()
+    skipKnownCompoundBreak()
+    render(note = LONG_PLACE)
+    scrollToEndAndAssertSheetBottom()
+  }
+
+  @Test
+  fun attributionKeepsLayoutInvariants() {
+    render(note = null)
+    compose.assertLayoutInvariants(compose.onRoot())
+    scrollToEndAndAssertSheetBottom()
+  }
+
+  private fun scrollToEndAndAssertSheetBottom() {
     val scroll = compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG)
     scroll.performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    val range = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+    check(range.maxValue() > 0f) { "the sheet body must scroll to check its bottom edge" }
+    check(range.value() >= range.maxValue()) {
+      "the sheet body must be at the end of its scroll: ${range.value()} of ${range.maxValue()}"
+    }
+    val root = compose.onRoot()
+    val sheetBottomPx = root.fetchSemanticsNode().boundsInRoot.bottom
+    compose.assertLayoutInvariants(root, sheetBottomPx = sheetBottomPx)
   }
 
   /**
-   * The longest localized name breaks inside 'противоположной' in the narrow body and in large-font
-   * columns (#481); those matrix points are skipped until that ticket lands.
+   * Minikin does not break after the hyphen in 'Физкультурно-оздоровительный' (#481), so even in a
+   * full-width body that compound word breaks mid-word at 18 exact matrix points: 320 dp at font
+   * 1.3/1.5/1.75/2.0 (indices 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28) and 412 dp at font
+   * 1.75/2.0 (indices 19, 21, 23, 25, 27, 29). Every other matrix point stays guarded.
    */
-  private fun skipKnownMidWordBreaks() {
+  private fun skipKnownCompoundBreak() {
     assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
+      "#481: hyphenated compound place name breaks mid-word at $matrix",
+      (matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= NARROW_COMPOUND_FONT_SCALE) ||
+        matrix.fontScale >= WIDE_COMPOUND_FONT_SCALE,
     )
   }
 
-  private fun render() {
+  private fun render(note: String?) {
     compose.setContent {
       matrix.Content {
         AppTheme {
@@ -74,7 +96,7 @@ class TechniqueStepsLayoutInvariantsTest(
               images = listOf("missing.png"),
               instructions = STEPS,
               doseText = "312 kg",
-              note = LONG_PLACE,
+              note = note,
               onEdit = {},
               nameEnglish = LONG_EN_CAPTION,
               source =
@@ -102,7 +124,8 @@ class TechniqueStepsLayoutInvariantsTest(
     private const val LONG_STEP =
       "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута"
     private const val NARROW_WIDTH_DP = 320
-    private const val MID_WORD_FONT_SCALE = 1.5f
+    private const val NARROW_COMPOUND_FONT_SCALE = 1.3f
+    private const val WIDE_COMPOUND_FONT_SCALE = 1.75f
 
     // Enough long steps to scroll even at font scale 1.0 on the widest case.
     private val STEPS = List(16) { LONG_STEP }

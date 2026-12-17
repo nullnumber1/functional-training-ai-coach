@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -199,7 +200,10 @@ fun TechniqueSheetContent(
     // Attribution is only for local steps. Label and value are separate elements; the title is a
     // link to the source, not text decorated with a colon or other markup symbols.
     if (source != null) {
-      Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+      ) {
         Text(
           stringResource(R.string.technique_source),
           style = MaterialTheme.typography.bodySmall,
@@ -219,7 +223,10 @@ fun TechniqueSheetContent(
         }
       }
       if (source.mode == TextMode.CC_BY_SA) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+        ) {
           Text(
             stringResource(R.string.technique_license),
             style = MaterialTheme.typography.bodySmall,

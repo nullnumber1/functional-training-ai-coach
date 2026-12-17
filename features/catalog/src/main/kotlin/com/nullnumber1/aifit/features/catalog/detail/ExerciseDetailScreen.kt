@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.catalog.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +48,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +75,7 @@ import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
@@ -166,16 +170,33 @@ fun ExerciseDetailScreen(
                   if (expanded) Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
                   else Modifier,
                 )
+            val expandedStyles =
+              listOf(
+                MaterialTheme.typography.headlineLarge,
+                MaterialTheme.typography.headlineMedium,
+                MaterialTheme.typography.headlineSmall,
+                MaterialTheme.typography.titleLarge,
+              )
+            val windowWidth = LocalWindowInfo.current.containerSize.width
+            var styleIndex by
+              remember(title, expanded, density, windowWidth) { mutableIntStateOf(0) }
+            val titleStyle =
+              if (expanded) expandedStyles[styleIndex] else MaterialTheme.typography.headlineLarge
             var titleOverflowing by remember { mutableStateOf(false) }
             Text(
               text = title,
-              style = MaterialTheme.typography.headlineLarge,
+              style = titleStyle,
               maxLines = if (expanded) expandedMaxLines else 1,
               // A wrapped collapsed title drops whole words to a second line that never shows;
               // cut sideways instead so the End fade marks the place where the name is cut.
               softWrap = expanded,
               overflow = TextOverflow.Clip,
-              onTextLayout = { titleOverflowing = it.hasVisualOverflow },
+              onTextLayout = { result ->
+                titleOverflowing = result.hasVisualOverflow
+                if (expanded && styleIndex < expandedStyles.lastIndex && result.breaksWord()) {
+                  styleIndex++
+                }
+              },
               modifier =
                 placement
                   .then(
@@ -618,8 +639,9 @@ private fun TechniqueIsland(instructions: List<String>, source: Source?) {
           )
         }
         if (source.mode == TextMode.CC_BY_SA) {
-          Row(
+          FlowRow(
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
             modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
           ) {
             Text(

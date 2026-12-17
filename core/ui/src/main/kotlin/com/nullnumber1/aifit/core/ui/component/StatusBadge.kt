@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
@@ -33,6 +34,7 @@ fun StatusBadge(
   icon: ImageVector? = null,
   fillWidth: Boolean = false,
   wrapLabel: Boolean = false,
+  onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
   val (container, content) = tone.colors()
   Surface(
@@ -63,6 +65,7 @@ fun StatusBadge(
         text = label,
         style = MaterialTheme.typography.labelLarge,
         maxLines = if (wrapLabel) Int.MAX_VALUE else 1,
+        onTextLayout = onTextLayout,
       )
     }
   }
