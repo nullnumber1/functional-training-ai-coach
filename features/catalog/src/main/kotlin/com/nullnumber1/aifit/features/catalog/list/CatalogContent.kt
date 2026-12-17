@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.catalog.list
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,11 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,7 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandSegment
@@ -294,22 +299,50 @@ private fun SuggestionIsland(
       Modifier.padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
+      val headerTitle = stringResource(R.string.catalog_suggested_by_coach)
+      val headerIcon: @Composable () -> Unit = {
         ShapedIcon(
           Icons.Default.Add,
           size = AppTheme.sizes.shapedIconLarge,
           containerColor = MaterialTheme.colorScheme.surfaceBright,
           contentColor = MaterialTheme.colorScheme.onSurface,
         )
-        Text(
-          stringResource(R.string.catalog_suggested_by_coach),
-          style = MaterialTheme.typography.titleLarge,
-          modifier = Modifier.weight(1f),
-        )
+      }
+      val headerBadge: @Composable () -> Unit = {
         StatusBadge(suggestions.size.toString(), BadgeTone.Secondary)
+      }
+      BoxWithConstraints(Modifier.fillMaxWidth()) {
+        var stackHeader by
+          remember(headerTitle, suggestions.size, maxWidth, LocalDensity.current) {
+            mutableStateOf(false)
+          }
+        if (stackHeader) {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              headerIcon()
+              headerBadge()
+            }
+            Text(headerTitle, style = MaterialTheme.typography.titleLarge)
+          }
+        } else {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            headerIcon()
+            Text(
+              headerTitle,
+              style = MaterialTheme.typography.titleLarge,
+              onTextLayout = { if (it.breaksWord()) stackHeader = true },
+              modifier = Modifier.weight(1f),
+            )
+            headerBadge()
+          }
+        }
       }
       suggestions.forEach { suggestion ->
         val confirmingLabel = stringResource(R.string.catalog_confirming)
@@ -354,58 +387,81 @@ private fun SuggestionIsland(
 
 @Composable
 private fun ExerciseRow(row: ExerciseRowUi, onOpen: (String) -> Unit) {
-  IslandRow(
-    headline = row.name,
-    headlineStyle =
-      MaterialTheme.typography.titleMedium.copy(
-        color = rowColor(MaterialTheme.colorScheme, row.available),
-      ),
-    headlineModifier = Modifier.sharedTitle(exerciseTitleKey(row.id)),
-    supporting = stringResource(row.pattern.labelRes()),
-    leadingContent = {
-      ShapedIcon(
-        AppIcons.Dumbbell,
-        containerColor =
-          if (row.available) MaterialTheme.colorScheme.primaryContainer
-          else MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor =
-          if (row.available) MaterialTheme.colorScheme.onPrimaryContainer
-          else MaterialTheme.colorScheme.onSurface,
-      )
-    },
-    supportingContent = {
-      // Name and caption are separate elements so neither needs a separator character. A long
-      // caption wraps; neither line has a maxLine limit at double font size.
-      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-        if (row.nameEnglish != null) {
-          Text(
-            row.nameEnglish.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-        }
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-        ) {
-          row.equipment.forEach { StatusBadge(stringResource(it.labelRes()), BadgeTone.Secondary) }
-          if (!row.available) {
-            StatusBadge(
-              stringResource(R.string.catalog_not_available),
-              BadgeTone.Secondary,
-              icon = Icons.Default.Close,
+  BoxWithConstraints {
+    var stackLeading by remember(row, maxWidth, LocalDensity.current) { mutableStateOf(false) }
+    val onBadgeLayout: ((TextLayoutResult) -> Unit)? =
+      if (!stackLeading) {
+        { if (it.breaksWord()) stackLeading = true }
+      } else null
+    IslandRow(
+      headline = row.name,
+      headlineStyle =
+        MaterialTheme.typography.titleMedium.copy(
+          color = rowColor(MaterialTheme.colorScheme, row.available),
+        ),
+      headlineModifier = Modifier.sharedTitle(exerciseTitleKey(row.id)),
+      supporting = stringResource(row.pattern.labelRes()),
+      leadingContent = {
+        ShapedIcon(
+          AppIcons.Dumbbell,
+          containerColor =
+            if (row.available) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHighest,
+          contentColor =
+            if (row.available) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurface,
+        )
+      },
+      supportingContent = {
+        // Name and caption are separate elements so neither needs a separator character. A long
+        // caption wraps; neither line has a maxLine limit at double font size.
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+          if (row.nameEnglish != null) {
+            Text(
+              row.nameEnglish.orEmpty(),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+          ) {
+            row.equipment.forEach {
+              StatusBadge(
+                stringResource(it.labelRes()),
+                BadgeTone.Secondary,
+                wrapLabel = true,
+                onTextLayout = onBadgeLayout,
+              )
+            }
+            if (!row.available) {
+              StatusBadge(
+                stringResource(R.string.catalog_not_available),
+                BadgeTone.Secondary,
+                icon = Icons.Default.Close,
+                wrapLabel = true,
+                onTextLayout = onBadgeLayout,
+              )
+            }
+          }
         }
-      }
-    },
-    trailing = {
-      if (row.custom) {
-        StatusBadge(stringResource(R.string.catalog_custom), BadgeTone.Primary)
-      }
-    },
-    onClick = { onOpen(row.id) },
-  )
+      },
+      trailing = {
+        if (row.custom) {
+          StatusBadge(
+            stringResource(R.string.catalog_custom),
+            BadgeTone.Primary,
+            wrapLabel = true,
+            onTextLayout = onBadgeLayout,
+          )
+        }
+      },
+      onClick = { onOpen(row.id) },
+      avoidCrowdedTrailing = true,
+      stackLeading = stackLeading,
+    )
+  }
 }
 
 private fun rowColor(colors: ColorScheme, available: Boolean) =
