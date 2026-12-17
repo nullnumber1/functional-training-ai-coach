@@ -109,29 +109,17 @@ fun <T> ChoiceButtonGroup(
     // Only the checked option carries a checkmark. Reserving its width for every option would
     // starve short labels once the content padding grows at a large font scale.
     val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1).coerceAtLeast(0)
-    val singleLineWidths = labels.mapIndexed { index, label ->
-      val check = if (options[index] == selected) checkWidth else 0.dp
-      textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = false) +
-        horizontalPadding * 2 +
-        check
-    }
-    // Keep the single-line allocation while it fits. Only a row whose labels cannot all stay on
-    // one line switches to the widest-word widths, so a wrapped label keeps every line instead
-    // of being clipped by an equal share.
     val naturalWidths =
-      if (
-        allowOverflow ||
-          singleLineWidths.fold(0.dp) { sum, width -> sum + width } + gaps <= maxWidth
-      ) {
-        singleLineWidths
-      } else {
-        labels.mapIndexed { index, label ->
-          val check = if (options[index] == selected) wrappedCheckWidth else 0.dp
-          textMeasurer.naturalLabelWidth(label, textStyle, density, wrap = true) +
-            horizontalPadding * 2 +
-            check
-        }
-      }
+      textMeasurer.choiceNaturalWidths(
+        labels = labels,
+        checked = options.map { it == selected },
+        textStyle = textStyle,
+        density = density,
+        horizontalPadding = horizontalPadding,
+        checkWidth = checkWidth,
+        wrappedCheckWidth = wrappedCheckWidth,
+        available = if (allowOverflow) Dp.Infinity else maxWidth - gaps,
+      )
     val total = naturalWidths.fold(0.dp) { sum, width -> sum + width } + gaps
     if (wrapWhenCrowded && !allowOverflow && total > maxWidth) {
       WrappedChoiceFlow(
@@ -153,10 +141,7 @@ fun <T> ChoiceButtonGroup(
         // Material 3 1.5 keeps the incoming minWidth when it measures a content-width item, so a
         // filled group of natural-width options fails with minWidth > maxWidth. Intrinsic height
         // gives every button the height of the tallest label, even when only one label wraps.
-        modifier =
-          (if (weights != null) Modifier.fillMaxWidth() else Modifier)
-            .then(if (allowOverflow) Modifier else Modifier.height(IntrinsicSize.Min))
-            .selectableGroup(),
+        modifier = choiceGroupModifier(filled = weights != null, allowOverflow = allowOverflow),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
       ) {
@@ -271,6 +256,36 @@ private fun <T> WrappedChoiceFlow(
  * equal shares do not fit). Equal shares come first; an inline-only row whose labels fit side by
  * side splits the width by natural label width so a short word keeps one line.
  */
+/**
+ * Option widths that keep every label on one line. An inline-only row whose single-line labels do
+ * not fit in [available] switches to the widest-word widths, so a wrapped label keeps every line
+ * instead of being clipped by an equal share. Only the checked option reserves the checkmark.
+ */
+private fun TextMeasurer.choiceNaturalWidths(
+  labels: List<String>,
+  checked: List<Boolean>,
+  textStyle: TextStyle,
+  density: Density,
+  horizontalPadding: Dp,
+  checkWidth: Dp,
+  wrappedCheckWidth: Dp,
+  available: Dp,
+): List<Dp> {
+  fun widths(wrap: Boolean, check: Dp): List<Dp> = labels.mapIndexed { index, label ->
+    naturalLabelWidth(label, textStyle, density, wrap = wrap) +
+      horizontalPadding * 2 +
+      (if (checked[index]) check else 0.dp)
+  }
+  val singleLine = widths(wrap = false, check = checkWidth)
+  return if (singleLine.fold(0.dp) { sum, width -> sum + width } <= available) singleLine
+  else widths(wrap = true, check = wrappedCheckWidth)
+}
+
+private fun choiceGroupModifier(filled: Boolean, allowOverflow: Boolean): Modifier =
+  (if (filled) Modifier.fillMaxWidth() else Modifier)
+    .then(if (allowOverflow) Modifier else Modifier.height(IntrinsicSize.Min))
+    .selectableGroup()
+
 private fun choiceWeights(
   naturalWidths: List<Dp>,
   gaps: Dp,

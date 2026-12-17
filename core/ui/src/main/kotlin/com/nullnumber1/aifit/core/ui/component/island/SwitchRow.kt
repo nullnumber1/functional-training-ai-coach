@@ -65,12 +65,7 @@ fun SwitchRow(
       remember(headline, supporting, leading, maxWidth, LocalDensity.current) {
         mutableStateOf(SwitchRowLayout.Inline)
       }
-    val nextLayout =
-      when {
-        layout == SwitchRowLayout.Inline -> SwitchRowLayout.SwitchBelow
-        layout == SwitchRowLayout.SwitchBelow && leading != null -> SwitchRowLayout.Stacked
-        else -> null
-      }
+    val nextLayout = layout.next(hasLeading = leading != null)
     val onHeadlineLayout: ((TextLayoutResult) -> Unit)? = nextLayout?.let { next ->
       { if (it.breaksWord(headline)) layout = next }
     }
@@ -88,45 +83,17 @@ fun SwitchRow(
         modifier = rowModifier,
       )
     } else {
-      val supportingText: (@Composable () -> Unit)? =
-        if (supporting != null) {
-          {
-            Text(
-              text = supporting,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              onTextLayout = onSupportingLayout,
-            )
-          }
-        } else null
-      val switchBelow = layout == SwitchRowLayout.SwitchBelow
-      ListItem(
-        leadingContent =
-          leading?.let { icon -> { ShapedIcon(icon, modifier = Modifier.islandRowAnchor()) } },
-        supportingContent =
-          if (switchBelow) {
-            {
-              Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-                supportingText?.invoke()
-                Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-              }
-            }
-          } else supportingText,
-        trailingContent =
-          if (switchBelow) null
-          else {
-            { Switch(checked = checked, onCheckedChange = null, enabled = enabled) }
-          },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+      ListItemSwitchRow(
+        headline = headline,
+        supporting = supporting,
+        leading = leading,
+        checked = checked,
+        enabled = enabled,
+        switchBelow = layout == SwitchRowLayout.SwitchBelow,
+        onHeadlineLayout = onHeadlineLayout,
+        onSupportingLayout = onSupportingLayout,
         modifier = rowModifier,
-      ) {
-        Text(
-          text = headline,
-          style = MaterialTheme.typography.bodyLarge,
-          modifier = Modifier.islandRowHeadline(),
-          onTextLayout = onHeadlineLayout,
-        )
-      }
+      )
     }
   }
 }
@@ -135,6 +102,66 @@ private enum class SwitchRowLayout {
   Inline,
   SwitchBelow,
   Stacked,
+}
+
+/** The next, more relaxed layout after a word broke in this one; null when none is left. */
+private fun SwitchRowLayout.next(hasLeading: Boolean): SwitchRowLayout? =
+  when {
+    this == SwitchRowLayout.Inline -> SwitchRowLayout.SwitchBelow
+    this == SwitchRowLayout.SwitchBelow && hasLeading -> SwitchRowLayout.Stacked
+    else -> null
+  }
+
+@Composable
+private fun ListItemSwitchRow(
+  headline: String,
+  supporting: String?,
+  leading: ImageVector?,
+  checked: Boolean,
+  enabled: Boolean,
+  switchBelow: Boolean,
+  onHeadlineLayout: ((TextLayoutResult) -> Unit)?,
+  onSupportingLayout: ((TextLayoutResult) -> Unit)?,
+  modifier: Modifier = Modifier,
+) {
+  val supportingText: (@Composable () -> Unit)? =
+    if (supporting != null) {
+      {
+        Text(
+          text = supporting,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          onTextLayout = onSupportingLayout,
+        )
+      }
+    } else null
+  ListItem(
+    leadingContent =
+      leading?.let { icon -> { ShapedIcon(icon, modifier = Modifier.islandRowAnchor()) } },
+    supportingContent =
+      if (switchBelow) {
+        {
+          Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+            supportingText?.invoke()
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+          }
+        }
+      } else supportingText,
+    trailingContent =
+      if (switchBelow) null
+      else {
+        { Switch(checked = checked, onCheckedChange = null, enabled = enabled) }
+      },
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    modifier = modifier,
+  ) {
+    Text(
+      text = headline,
+      style = MaterialTheme.typography.bodyLarge,
+      modifier = Modifier.islandRowHeadline(),
+      onTextLayout = onHeadlineLayout,
+    )
+  }
 }
 
 @Composable
