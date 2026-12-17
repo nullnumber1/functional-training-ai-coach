@@ -29,9 +29,9 @@ private const val tolerancePx = 1f
  * when text is merged into its parent.
  *
  * Compose UI Test 1.13.1 does not expose `enableAccessibilityChecks()` on the test classpath: the
- * API moved to the separate `ui-test-junit4-accessibility` artifact. Compose accessibility checks
- * are tracked by the dedicated accessibility follow-up task under map #426; enable them there once
- * that artifact may be added to the test dependencies.
+ * API moved to the separate `ui-test-junit4-accessibility` artifact. Enabling the Compose
+ * accessibility checks is tracked in #472; do it there once that artifact may be added to the test
+ * dependencies.
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,

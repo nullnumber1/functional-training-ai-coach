@@ -455,7 +455,8 @@ private fun SemanticsNode.isScrollContainer(): Boolean =
     config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
 
 internal fun SemanticsNode.isInsideTextField(): Boolean {
-  var current = parent
+  // Start at the node: the editable node itself holds the text, not only its descendants.
+  var current: SemanticsNode? = this
   while (current != null) {
     if (
       current.config.getOrNull(SemanticsProperties.EditableText) != null ||
