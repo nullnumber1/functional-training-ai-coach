@@ -107,8 +107,11 @@ class TechniqueStepsLayoutInvariantsTest(
     private const val LONG_STEP =
       "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута"
 
-    // Enough long steps to scroll even at font scale 1.0 on the widest case.
-    private val STEPS = List(16) { LONG_STEP }
+    // Enough long steps to scroll even at font scale 1.0 on the widest case. The first step carries
+    // the hyphenated compound so the narrower step column is guarded too, not only the full-width
+    // note.
+    private val STEPS =
+      List(16) { index -> if (index == 0) "$LONG_PLACE. $LONG_STEP" else LONG_STEP }
 
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
