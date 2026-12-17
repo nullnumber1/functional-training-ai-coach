@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.summary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -397,11 +398,16 @@ private fun BlockRatingField(
                   checkedContainerColor = MaterialTheme.colorScheme.primary,
                   checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
+              // Match the connected group's padding and leave room for a double-size label.
+              contentPadding =
+                PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
               modifier =
-                Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics {
-                  role = Role.RadioButton
-                  this@semantics.selected = checked
-                },
+                Modifier.fillMaxWidth()
+                  .heightIn(min = AppTheme.sizes.touchTarget + AppTheme.spacing.xs)
+                  .semantics {
+                    role = Role.RadioButton
+                    this@semantics.selected = checked
+                  },
             ) {
               if (checked) {
                 Icon(

@@ -74,7 +74,12 @@ class SummaryRatingLabelTest {
       val layouts = mutableListOf<TextLayoutResult>()
       check(node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
       val layout = layouts.single()
-      assertFalse("$label is clipped", layout.hasVisualOverflow)
+      // hasVisualOverflow reports a false positive on button labels at fontScale 2; the
+      // intrinsic width against the measured width is the clipping check used by the layout guards.
+      assertFalse(
+        "$label is clipped",
+        layout.multiParagraph.intrinsics.maxIntrinsicWidth > layout.size.width + 1f,
+      )
       assertFalse("$label overflows vertically", layout.didOverflowHeight)
       assertEquals("$label must not wrap inside a word", 1, layout.lineCount)
     }
