@@ -48,6 +48,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
@@ -134,13 +135,13 @@ private fun QuestionBody(
       // The answer keeps its supporting on-role, distinct from the question's onSurface role.
       phase.turns.forEach { turn ->
         Text(
-          text = turn.question,
+          text = turn.question.breakableAfterHyphens(),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_QUESTION),
         )
         Text(
-          text = turn.answer,
+          text = turn.answer.breakableAfterHyphens(),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_ANSWER),

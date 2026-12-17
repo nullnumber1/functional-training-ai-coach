@@ -537,6 +537,7 @@ internal fun midWordViolations(node: SemanticsNode, lineWidth: Float? = null): L
           end >= text.length ||
           text[end].isWordBreak() ||
           text[end - 1] == '-' ||
+          text[end - 1] == '\u200B' ||
           isUrlBoundary(text, end)
       )
         return@mapNotNull null
@@ -555,7 +556,7 @@ internal fun midWordViolations(node: SemanticsNode, lineWidth: Float? = null): L
   }
 }
 
-private fun Char.isWordBreak(): Boolean = isWhitespace() || this == '-'
+private fun Char.isWordBreak(): Boolean = isWhitespace() || this == '-' || this == '\u200B'
 
 private val queryDelimiters = setOf('?', '&', '=')
 

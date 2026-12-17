@@ -22,7 +22,6 @@ import com.nullnumber1.aifit.features.history.LONG_RU_ERROR
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDateTime
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,8 +53,6 @@ class HistoryDetailLayoutInvariantsTest(
     private const val LONG_EXERCISE =
       "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
     private const val LONG_PLACE = "Физкультурно-оздоровительный комплекс Заречье"
-    private const val NARROW_WIDTH_DP = 320
-    private const val MID_WORD_FONT_SCALE = 1.5f
     private const val LONG_RATIONALE =
       "Толчок и тяга в балансе с коротким интервальным финишем перед растяжкой и дыханием"
 
@@ -129,27 +126,14 @@ class HistoryDetailLayoutInvariantsTest(
     }
   }
 
-  /**
-   * Long Russian words break mid-word in the narrow detail columns at 320 dp and from font 1.5
-   * (#481); those matrix points are skipped until that ticket lands, the rest stay guarded.
-   */
-  private fun skipKnownMidWordBreaks() {
-    assumeFalse(
-      "#481: mid-word break at $matrix",
-      matrix.widthDp == NARROW_WIDTH_DP || matrix.fontScale >= MID_WORD_FONT_SCALE,
-    )
-  }
-
   @Test
   fun fullContentKeepsLayoutInvariants() {
-    skipKnownMidWordBreaks()
     render(longContent())
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun scrolledContentKeepsLayoutInvariants() {
-    skipKnownMidWordBreaks()
     render(longContent())
     compose.onNodeWithText(RU_DETAIL_FOOTER).performScrollTo()
     compose.waitForIdle()
