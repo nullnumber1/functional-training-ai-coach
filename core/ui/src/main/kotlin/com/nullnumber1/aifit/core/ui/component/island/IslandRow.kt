@@ -65,77 +65,26 @@ fun IslandRow(
   avoidCrowdedTrailing: Boolean = false,
   stackLeading: Boolean = false,
 ) {
-  var supportingOverflowing by remember { mutableStateOf(false) }
-  val supportingText: (@Composable (((TextLayoutResult) -> Unit)?) -> Unit)? =
-    if (supporting != null) {
-      { onLayout ->
-        Text(
-          text = supporting,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = supportingMaxLines,
-          // One line is clipped by width, not at a word boundary: the fade must land on ink.
-          softWrap = supportingMaxLines != 1,
-          overflow = TextOverflow.Clip,
-          onTextLayout = { result ->
-            supportingOverflowing = result.hasVisualOverflow
-            onLayout?.invoke(result)
-          },
-          modifier =
-            Modifier.fadeOverflow(
-              supportingOverflowing,
-              if (supportingMaxLines == 1) FadeOverflowOrientation.End
-              else FadeOverflowOrientation.Bottom,
-            ),
-        )
-      }
-    } else null
   val hasLeading = leading != null || leadingContent != null
   // Only rows that can move a trailing badge need the available width. BoxWithConstraints is a
   // SubcomposeLayout: wrapping every row costs an extra subcomposition and makes intrinsic
   // measurement (e.g. Modifier.height(IntrinsicSize.Min)) throw for callers that need it.
   if (avoidCrowdedTrailing && (trailing != null || hasLeading)) {
-    BoxWithConstraints {
-      // The decision depends on the width the texts get, which changes with the row width, the
-      // texts themselves and the font scale. Recompute it from a clean state whenever one of those
-      // inputs changes so a wider row, a shorter text or a smaller font can restore the inline
-      // layout. Within one set of inputs each latch only moves false -> true: flipping back would
-      // squeeze the text again and re-break the word on the next layout pass.
-      var badgeBelow by
-        remember(headline, supporting, maxWidth, LocalDensity.current) {
-          mutableStateOf(trailing == null)
-        }
-      var leadingAbove by
-        remember(headline, supporting, maxWidth, LocalDensity.current) {
-          mutableStateOf(false)
-        }
-      val stackedLeading = hasLeading && (stackLeading || leadingAbove)
-      val onLayout: ((TextLayoutResult) -> Unit)? =
-        if (!badgeBelow) {
-          { if (it.breaksWord()) badgeBelow = true }
-        } else if (hasLeading && !stackedLeading) {
-          { if (it.breaksWord()) leadingAbove = true }
-        } else null
-      IslandRowContent(
-        headline = {
-          Text(
-            text = headline,
-            style = headlineStyle,
-            modifier = headlineModifier.islandRowHeadline(),
-            onTextLayout = onLayout,
-          )
-        },
-        supportingText = supportingText?.let { content -> { content(onLayout) } },
-        supportingContent = supportingContent,
-        leading = leading,
-        leadingContent = leadingContent,
-        trailing = trailing,
-        onClick = onClick,
-        below = badgeBelow,
-        leadingAbove = stackedLeading,
-        modifier = modifier,
-      )
-    }
+    AdaptiveIslandRow(
+      headline = headline,
+      headlineStyle = headlineStyle,
+      supporting = supporting,
+      supportingMaxLines = supportingMaxLines,
+      supportingContent = supportingContent,
+      leading = leading,
+      leadingContent = leadingContent,
+      trailing = trailing,
+      onClick = onClick,
+      hasLeading = hasLeading,
+      stackLeading = stackLeading,
+      modifier = modifier,
+      headlineModifier = headlineModifier,
+    )
   } else {
     IslandRowContent(
       headline = {
@@ -145,7 +94,10 @@ fun IslandRow(
           modifier = headlineModifier.islandRowHeadline(),
         )
       },
-      supportingText = supportingText?.let { content -> { content(null) } },
+      supportingText =
+        if (supporting != null) {
+          { IslandRowSupportingText(supporting, supportingMaxLines, onLayout = null) }
+        } else null,
       supportingContent = supportingContent,
       leading = leading,
       leadingContent = leadingContent,
@@ -156,6 +108,94 @@ fun IslandRow(
       modifier = modifier,
     )
   }
+}
+
+/** Measures row width to move a crowded trailing badge below or stack the leading anchor above. */
+@Composable
+private fun AdaptiveIslandRow(
+  headline: String,
+  headlineStyle: TextStyle,
+  supporting: String?,
+  supportingMaxLines: Int,
+  supportingContent: (@Composable () -> Unit)?,
+  leading: ImageVector?,
+  leadingContent: (@Composable () -> Unit)?,
+  trailing: (@Composable () -> Unit)?,
+  onClick: (() -> Unit)?,
+  hasLeading: Boolean,
+  stackLeading: Boolean,
+  modifier: Modifier = Modifier,
+  headlineModifier: Modifier = Modifier,
+) {
+  BoxWithConstraints {
+    // The decision depends on the width the texts get, which changes with the row width, the
+    // texts themselves and the font scale. Recompute it from a clean state whenever one of those
+    // inputs changes so a wider row, a shorter text or a smaller font can restore the inline
+    // layout. Within one set of inputs each latch only moves false -> true: flipping back would
+    // squeeze the text again and re-break the word on the next layout pass.
+    var badgeBelow by
+      remember(headline, supporting, maxWidth, LocalDensity.current) {
+        mutableStateOf(trailing == null)
+      }
+    var leadingAbove by
+      remember(headline, supporting, maxWidth, LocalDensity.current) { mutableStateOf(false) }
+    val stackedLeading = hasLeading && (stackLeading || leadingAbove)
+    val onLayout: ((TextLayoutResult) -> Unit)? =
+      if (!badgeBelow) {
+        { if (it.breaksWord()) badgeBelow = true }
+      } else if (hasLeading && !stackedLeading) {
+        { if (it.breaksWord()) leadingAbove = true }
+      } else null
+    IslandRowContent(
+      headline = {
+        Text(
+          text = headline,
+          style = headlineStyle,
+          modifier = headlineModifier.islandRowHeadline(),
+          onTextLayout = onLayout,
+        )
+      },
+      supportingText =
+        if (supporting != null) {
+          { IslandRowSupportingText(supporting, supportingMaxLines, onLayout) }
+        } else null,
+      supportingContent = supportingContent,
+      leading = leading,
+      leadingContent = leadingContent,
+      trailing = trailing,
+      onClick = onClick,
+      below = badgeBelow,
+      leadingAbove = stackedLeading,
+      modifier = modifier,
+    )
+  }
+}
+
+@Composable
+private fun IslandRowSupportingText(
+  text: String,
+  maxLines: Int,
+  onLayout: ((TextLayoutResult) -> Unit)?,
+) {
+  var overflowing by remember { mutableStateOf(false) }
+  Text(
+    text = text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = maxLines,
+    // One line is clipped by width, not at a word boundary: the fade must land on ink.
+    softWrap = maxLines != 1,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { result ->
+      overflowing = result.hasVisualOverflow
+      onLayout?.invoke(result)
+    },
+    modifier =
+      Modifier.fadeOverflow(
+        overflowing,
+        if (maxLines == 1) FadeOverflowOrientation.End else FadeOverflowOrientation.Bottom,
+      ),
+  )
 }
 
 /** Places the row, moving the trailing badge below or stacking the leading anchor above text. */

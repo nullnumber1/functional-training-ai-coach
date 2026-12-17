@@ -140,97 +140,10 @@ fun ExerciseDetailScreen(
     if (state is ExerciseDetailUiState.Content) state.exercise.name
     else stringResource(R.string.catalog_detail_title)
   val sharedKey = (state as? ExerciseDetailUiState.Content)?.exercise?.id?.let(::exerciseTitleKey)
-  val density = LocalDensity.current
-  val expandedMaxLines = expandedTitleMaxLines(density.fontScale)
-  val (titleBottomPadding, titleRowHeight) =
-    with(density) {
-      (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
-        (TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
-            TopAppBarDefaults.LargeAppBarCollapsedHeight)
-          .roundToPx()
-    }
-  val titleEndInset = with(density) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   TonalBackground(modifier.fillMaxSize()) {
     Scaffold(
       containerColor = Color.Transparent,
-      topBar = {
-        // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
-        // would register two shared elements with the same key and never settle after the
-        // transition.
-        TwoRowsTopAppBar(
-          title = { expanded ->
-            // Measure the title in the content column so both rows keep an end inset of spacing.l
-            // from the screen edge: the bar has a navigation action but no trailing one.
-            // LargeFlexibleTopAppBar pads the expanded title from its last baseline, not from its
-            // bottom. TwoRowsTopAppBar has no such padding, so move that text up by the same amount
-            // without changing its measured height: the header and its screenshot stay put.
-            val placement =
-              Modifier.twoRowsTitleEndInset(titleEndInset)
-                .then(
-                  if (expanded) Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
-                  else Modifier,
-                )
-            val expandedStyles =
-              listOf(
-                MaterialTheme.typography.headlineLarge,
-                MaterialTheme.typography.headlineMedium,
-                MaterialTheme.typography.headlineSmall,
-                MaterialTheme.typography.titleLarge,
-              )
-            val windowWidth = LocalWindowInfo.current.containerSize.width
-            var styleIndex by
-              remember(title, expanded, density, windowWidth) { mutableIntStateOf(0) }
-            val titleStyle =
-              if (expanded) expandedStyles[styleIndex] else MaterialTheme.typography.headlineLarge
-            var titleOverflowing by remember { mutableStateOf(false) }
-            Text(
-              text = title,
-              style = titleStyle,
-              maxLines = if (expanded) expandedMaxLines else 1,
-              // A wrapped collapsed title drops whole words to a second line that never shows;
-              // cut sideways instead so the End fade marks the place where the name is cut.
-              softWrap = expanded,
-              overflow = TextOverflow.Clip,
-              onTextLayout = { result ->
-                titleOverflowing = result.hasVisualOverflow
-                if (expanded && styleIndex < expandedStyles.lastIndex && result.breaksWord()) {
-                  styleIndex++
-                }
-              },
-              modifier =
-                placement
-                  .then(
-                    if (expanded && sharedKey != null) Modifier.sharedTitle(sharedKey)
-                    else Modifier,
-                  )
-                  .then(
-                    if (expanded) Modifier.testTag(DETAIL_TITLE_EXPANDED_TAG)
-                    else Modifier.testTag(DETAIL_TITLE_COLLAPSED_TAG),
-                  )
-                  .fadeOverflow(
-                    titleOverflowing,
-                    if (expanded) FadeOverflowOrientation.Bottom else FadeOverflowOrientation.End,
-                  ),
-            )
-          },
-          navigationIcon = {
-            IconButton(onClick = onBack) {
-              Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.catalog_detail_back),
-              )
-            }
-          },
-          collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
-          expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
-          colors =
-            TopAppBarDefaults.topAppBarColors(
-              containerColor = Color.Transparent,
-              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-          scrollBehavior = scrollBehavior,
-        )
-      },
+      topBar = { DetailTopBar(title, sharedKey, scrollBehavior, onBack) },
     ) { padding ->
       when (state) {
         ExerciseDetailUiState.Loading ->
@@ -249,6 +162,126 @@ fun ExerciseDetailScreen(
       }
     }
   }
+}
+
+@Composable
+private fun DetailTopBar(
+  title: String,
+  sharedKey: String?,
+  scrollBehavior: TopAppBarScrollBehavior,
+  onBack: () -> Unit,
+) {
+  val density = LocalDensity.current
+  val expandedMaxLines = expandedTitleMaxLines(density.fontScale)
+  val (titleBottomPadding, titleRowHeight) =
+    with(density) {
+      (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
+        (TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
+            TopAppBarDefaults.LargeAppBarCollapsedHeight)
+          .roundToPx()
+    }
+  val titleEndInset = with(density) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
+  // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
+  // would register two shared elements with the same key and never settle after the
+  // transition.
+  TwoRowsTopAppBar(
+    title = { expanded ->
+      if (expanded) {
+        ExpandedDetailTitle(
+          title = title,
+          maxLines = expandedMaxLines,
+          sharedKey = sharedKey,
+          endInset = titleEndInset,
+          bottomPadding = titleBottomPadding,
+          rowHeight = titleRowHeight,
+        )
+      } else {
+        CollapsedDetailTitle(title = title, endInset = titleEndInset)
+      }
+    },
+    navigationIcon = {
+      IconButton(onClick = onBack) {
+        Icon(
+          Icons.AutoMirrored.Filled.ArrowBack,
+          contentDescription = stringResource(R.string.catalog_detail_back),
+        )
+      }
+    },
+    collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+    expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
+    colors =
+      TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+      ),
+    scrollBehavior = scrollBehavior,
+  )
+}
+
+@Composable
+private fun ExpandedDetailTitle(
+  title: String,
+  maxLines: Int,
+  sharedKey: String?,
+  endInset: Int,
+  bottomPadding: Int,
+  rowHeight: Int,
+) {
+  // Measure the title in the content column so both rows keep an end inset of spacing.l
+  // from the screen edge: the bar has a navigation action but no trailing one.
+  // LargeFlexibleTopAppBar pads the expanded title from its last baseline, not from its
+  // bottom. TwoRowsTopAppBar has no such padding, so move that text up by the same amount
+  // without changing its measured height: the header and its screenshot stay put.
+  val placement =
+    Modifier.twoRowsTitleEndInset(endInset).flexibleTitlePlacement(bottomPadding, rowHeight)
+  val expandedStyles =
+    listOf(
+      MaterialTheme.typography.headlineLarge,
+      MaterialTheme.typography.headlineMedium,
+      MaterialTheme.typography.headlineSmall,
+      MaterialTheme.typography.titleLarge,
+    )
+  val density = LocalDensity.current
+  val windowWidth = LocalWindowInfo.current.containerSize.width
+  var styleIndex by remember(title, density, windowWidth) { mutableIntStateOf(0) }
+  var titleOverflowing by remember { mutableStateOf(false) }
+  Text(
+    text = title,
+    style = expandedStyles[styleIndex],
+    maxLines = maxLines,
+    softWrap = true,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { result ->
+      titleOverflowing = result.hasVisualOverflow
+      if (styleIndex < expandedStyles.lastIndex && result.breaksWord()) {
+        styleIndex++
+      }
+    },
+    modifier =
+      placement
+        .then(if (sharedKey != null) Modifier.sharedTitle(sharedKey) else Modifier)
+        .testTag(DETAIL_TITLE_EXPANDED_TAG)
+        .fadeOverflow(titleOverflowing, FadeOverflowOrientation.Bottom),
+  )
+}
+
+@Composable
+private fun CollapsedDetailTitle(title: String, endInset: Int) {
+  var titleOverflowing by remember { mutableStateOf(false) }
+  Text(
+    text = title,
+    style = MaterialTheme.typography.headlineLarge,
+    maxLines = 1,
+    // A wrapped collapsed title drops whole words to a second line that never shows;
+    // cut sideways instead so the End fade marks the place where the name is cut.
+    softWrap = false,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { result -> titleOverflowing = result.hasVisualOverflow },
+    modifier =
+      Modifier.twoRowsTitleEndInset(endInset)
+        .testTag(DETAIL_TITLE_COLLAPSED_TAG)
+        .fadeOverflow(titleOverflowing, FadeOverflowOrientation.End),
+  )
 }
 
 @Composable
