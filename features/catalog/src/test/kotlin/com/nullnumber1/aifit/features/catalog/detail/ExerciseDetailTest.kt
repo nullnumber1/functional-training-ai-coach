@@ -151,8 +151,12 @@ class ExerciseDetailTest {
         useUnmergedTree = true,
       )
       .assertExists()
-    compose.onAllNodesWithContentDescription("5 reps", useUnmergedTree = true).assertCountEquals(1)
-    compose.onAllNodesWithContentDescription("3 reps", useUnmergedTree = true).assertCountEquals(1)
+    compose
+      .onAllNodesWithContentDescription(repsChip(5), useUnmergedTree = true)
+      .assertCountEquals(1)
+    compose
+      .onAllNodesWithContentDescription(repsChip(3), useUnmergedTree = true)
+      .assertCountEquals(1)
     compose
       .onNode(
         hasText(label(R.string.catalog_detail_not_logged)) and hasAnyAncestor(hasTestTag(second)),
@@ -410,6 +414,15 @@ class ExerciseDetailTest {
           R.plurals.catalog_detail_sessions,
           count,
         )
+    return "$count $unit"
+  }
+
+  /** Spoken chip text, composed from the plural unit of the current UI locale. */
+  private fun repsChip(count: Int): String {
+    val unit =
+      ApplicationProvider.getApplicationContext<Context>()
+        .resources
+        .getQuantityString(CoreR.plurals.dose_unit_reps, count)
     return "$count $unit"
   }
 
