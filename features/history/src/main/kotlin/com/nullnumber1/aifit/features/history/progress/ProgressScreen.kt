@@ -41,7 +41,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -262,15 +261,13 @@ private fun RepeatedRunCard(run: RepeatedRunUi) {
     modifier = Modifier.padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
+    val title = stringResource(R.string.progress_repeated_run_title, place, titleDistance)
     Text(
-      text = stringResource(R.string.progress_repeated_run_title, place, titleDistance),
-      // ICU breaking keeps words whole and allows a split after an existing hyphen; a word that
-      // cannot fit on a line at all gets a visible hyphen from the text locale's hyphenation rules.
-      style =
-        MaterialTheme.typography.titleMedium.copy(
-          lineBreak = LineBreak.Paragraph,
-          hyphens = Hyphens.Auto,
-        ),
+      // Display only: the zero-width space is a break opportunity after a hyphen already in the
+      // name. Automatic hyphenation is forbidden because it inserts hyphens into ordinary words and
+      // renders differently on the device than in the layout used by tests.
+      text = title.breakableAfterHyphens(),
+      style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Paragraph),
       modifier = Modifier.semantics { heading() },
     )
     Text(
