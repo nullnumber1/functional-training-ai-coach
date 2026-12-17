@@ -224,7 +224,7 @@ private fun IslandListItem(
 }
 
 /** A line ending inside a word means a trailing badge needs the width it currently takes. */
-private fun TextLayoutResult.breaksWord(text: String): Boolean =
+internal fun TextLayoutResult.breaksWord(text: String): Boolean =
   (0 until lineCount).any { line ->
     val end = getLineEnd(line, visibleEnd = true)
     end < text.length && !text[end].isWhitespace() && (end == 0 || text[end - 1] != '-')

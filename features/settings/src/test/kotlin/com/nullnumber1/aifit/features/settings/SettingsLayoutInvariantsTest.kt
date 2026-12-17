@@ -13,7 +13,6 @@ import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,28 +46,11 @@ class SettingsLayoutInvariantsTest(
     private const val GENERIC_SEED =
       "I want to build full-body strength and endurance. I have some strength training experience " +
         "and can use basic gym equipment. I can train three times a week."
-    private const val NARROW_WIDTH_DP = 320
-    private const val RUSSIAN_LOCALE = "ru"
-    private const val EXPANDED_FONT_SCALE = 1.3f
-  }
-
-  /**
-   * Localized Russian row text does not fit the 320 dp column from font 1.3 (#481). Skip only those
-   * points; every other point and every other invariant still fails here.
-   */
-  private fun skipNarrowRussianOverflow() {
-    assumeFalse(
-      "#481: narrow Russian settings column at $matrix",
-      matrix.localeTag == RUSSIAN_LOCALE &&
-        matrix.widthDp == NARROW_WIDTH_DP &&
-        matrix.fontScale >= EXPANDED_FONT_SCALE,
-    )
   }
 
   /** Coach and about-you rows: a long endpoint, model id, three-digit budget and seed preview. */
   @Test
   fun coachAndProfileSectionsKeepLayoutInvariants() {
-    skipNarrowRussianOverflow()
     render(
       previewSettingsUiState.copy(
         baseUrl = LONG_BASE_URL,
@@ -83,7 +65,6 @@ class SettingsLayoutInvariantsTest(
   /** Places and appearance rows share the width with a long place name and a failed badge. */
   @Test
   fun placesAndAppearanceSectionsKeepLayoutInvariants() {
-    skipNarrowRussianOverflow()
     render(crowdedState(LONG_PLACE_NAME_RU))
     compose.assertLayoutInvariants(compose.onRoot())
   }
@@ -91,7 +72,6 @@ class SettingsLayoutInvariantsTest(
   /** Speech and data rows keep whole words with a long place and a download in progress. */
   @Test
   fun speechAndDataSectionsKeepLayoutInvariants() {
-    skipNarrowRussianOverflow()
     val state = crowdedState("Home gym on the embankment near the park")
     render(
       state.copy(speech = SpeechModelUi.Downloading(45_000_000L, SpeechModel.GigaAmV4.totalBytes)),

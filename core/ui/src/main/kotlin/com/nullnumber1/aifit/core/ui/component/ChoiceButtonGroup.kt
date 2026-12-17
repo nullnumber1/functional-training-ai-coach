@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -75,7 +76,9 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * A checked inline-only label that wraps keeps an extra [AppTheme.spacing.s] free at its end and
  * starts its lines right after the checkmark: the check already takes part of the width, and a
  * centred last line would run into the rounded end of the connected shape. Labels that fit on one
- * line are laid out as before.
+ * line are laid out as before. With [wrapWhenCrowded], an inline-only group whose widest words no
+ * longer fit side by side wraps its options as content-sized buttons in a `FlowRow` instead of
+ * breaking inside a word.
  */
 @Composable
 fun <T> ChoiceButtonGroup(
@@ -89,6 +92,7 @@ fun <T> ChoiceButtonGroup(
   allowOverflow: Boolean = true,
   unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
   unselectedContentColor: Color = MaterialTheme.colorScheme.onSurface,
+  wrapWhenCrowded: Boolean = false,
 ) {
   val labels = options.map { optionLabel(it) }
   val descriptions = options.map { optionDescription(it) }
@@ -128,67 +132,135 @@ fun <T> ChoiceButtonGroup(
             check
         }
       }
-    val weights = choiceWeights(naturalWidths, gaps, maxWidth, allowOverflow)
-    ButtonGroup(
-      // Material 3 1.5 keeps the incoming minWidth when it measures a content-width item, so a
-      // filled group of natural-width options fails with minWidth > maxWidth. Intrinsic height
-      // gives every button the height of the tallest label, even when only one label wraps.
-      modifier =
-        (if (weights != null) Modifier.fillMaxWidth() else Modifier)
-          .then(if (allowOverflow) Modifier else Modifier.height(IntrinsicSize.Min))
-          .selectableGroup(),
-      horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-      overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-    ) {
-      options.forEachIndexed { index, option ->
-        val isSelected = selected == option
-        customItem(
-          buttonGroupContent = {
-            val description = descriptions[index]
-            FilledTonalToggleButton(
-              checked = isSelected,
-              onCheckedChange = { checked ->
-                if (checked) onSelect(option) else onDeselect?.invoke()
-              },
-              shapes = choiceShapes(index, options.size),
-              colors = choiceColors(unselectedContainerColor, unselectedContentColor),
-              contentPadding =
-                PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
-              modifier =
-                Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
-                  .heightIn(min = AppTheme.sizes.touchTarget)
-                  .semantics {
-                    if (description != null) contentDescription = description
-                    role = Role.RadioButton
-                    this@semantics.selected = isSelected
-                  },
-            ) {
-              if (isSelected) {
-                Icon(
-                  imageVector = Icons.Default.Check,
-                  contentDescription = null,
-                  modifier =
-                    Modifier.size(AppTheme.sizes.choiceCheck).testTag(ChoiceButtonGroupTags.CHECK),
-                )
-                Spacer(Modifier.width(AppTheme.spacing.xxs))
+    val total = naturalWidths.fold(0.dp) { sum, width -> sum + width } + gaps
+    if (wrapWhenCrowded && !allowOverflow && total > maxWidth) {
+      WrappedChoiceFlow(
+        options = options,
+        labels = labels,
+        descriptions = descriptions,
+        selected = selected,
+        textStyle = textStyle,
+        horizontalPadding = horizontalPadding,
+        verticalPadding = verticalPadding,
+        unselectedContainerColor = unselectedContainerColor,
+        unselectedContentColor = unselectedContentColor,
+        onSelect = onSelect,
+        onDeselect = onDeselect,
+      )
+    } else {
+      val weights = choiceWeights(naturalWidths, gaps, maxWidth, allowOverflow)
+      ButtonGroup(
+        // Material 3 1.5 keeps the incoming minWidth when it measures a content-width item, so a
+        // filled group of natural-width options fails with minWidth > maxWidth. Intrinsic height
+        // gives every button the height of the tallest label, even when only one label wraps.
+        modifier =
+          (if (weights != null) Modifier.fillMaxWidth() else Modifier)
+            .then(if (allowOverflow) Modifier else Modifier.height(IntrinsicSize.Min))
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+      ) {
+        options.forEachIndexed { index, option ->
+          val isSelected = selected == option
+          customItem(
+            buttonGroupContent = {
+              val description = descriptions[index]
+              FilledTonalToggleButton(
+                checked = isSelected,
+                onCheckedChange = { checked ->
+                  if (checked) onSelect(option) else onDeselect?.invoke()
+                },
+                shapes = choiceShapes(index, options.size),
+                colors = choiceColors(unselectedContainerColor, unselectedContentColor),
+                contentPadding =
+                  PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+                modifier =
+                  Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
+                    .heightIn(min = AppTheme.sizes.touchTarget)
+                    .semantics {
+                      if (description != null) contentDescription = description
+                      role = Role.RadioButton
+                      this@semantics.selected = isSelected
+                    },
+              ) {
+                if (isSelected) {
+                  Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier =
+                      Modifier.size(AppTheme.sizes.choiceCheck)
+                        .testTag(ChoiceButtonGroupTags.CHECK),
+                  )
+                  Spacer(Modifier.width(AppTheme.spacing.xxs))
+                }
+                ChoiceLabel(labels[index], textStyle, textMeasurer, allowOverflow, isSelected)
+                CheckedEndGap(isSelected && !allowOverflow)
               }
-              ChoiceLabel(labels[index], textStyle, textMeasurer, allowOverflow, isSelected)
-              CheckedEndGap(isSelected && !allowOverflow)
-            }
+            },
+            menuContent = { menuState ->
+              DropdownMenuItem(
+                text = { Text(labels[index]) },
+                onClick = {
+                  if (isSelected) onDeselect?.invoke() else onSelect(option)
+                  menuState.dismiss()
+                },
+                trailingIcon = {
+                  if (isSelected) Icon(imageVector = Icons.Default.Check, contentDescription = null)
+                },
+              )
+            },
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun <T> WrappedChoiceFlow(
+  options: List<T>,
+  labels: List<String>,
+  descriptions: List<String?>,
+  selected: T?,
+  textStyle: TextStyle,
+  horizontalPadding: Dp,
+  verticalPadding: Dp,
+  unselectedContainerColor: Color,
+  unselectedContentColor: Color,
+  onSelect: (T) -> Unit,
+  onDeselect: (() -> Unit)?,
+  modifier: Modifier = Modifier,
+) {
+  FlowRow(
+    modifier = modifier.fillMaxWidth().selectableGroup(),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    options.forEachIndexed { index, option ->
+      val isSelected = selected == option
+      val description = descriptions[index]
+      FilledTonalToggleButton(
+        checked = isSelected,
+        onCheckedChange = { checked -> if (checked) onSelect(option) else onDeselect?.invoke() },
+        colors = choiceColors(unselectedContainerColor, unselectedContentColor),
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget).semantics {
+            if (description != null) contentDescription = description
+            role = Role.RadioButton
+            this@semantics.selected = isSelected
           },
-          menuContent = { menuState ->
-            DropdownMenuItem(
-              text = { Text(labels[index]) },
-              onClick = {
-                if (isSelected) onDeselect?.invoke() else onSelect(option)
-                menuState.dismiss()
-              },
-              trailingIcon = {
-                if (isSelected) Icon(imageVector = Icons.Default.Check, contentDescription = null)
-              },
-            )
-          },
-        )
+      ) {
+        if (isSelected) {
+          Icon(
+            imageVector = Icons.Default.Check,
+            contentDescription = null,
+            modifier =
+              Modifier.size(AppTheme.sizes.choiceCheck).testTag(ChoiceButtonGroupTags.CHECK),
+          )
+          Spacer(Modifier.width(AppTheme.spacing.xxs))
+        }
+        Text(text = labels[index], style = textStyle)
       }
     }
   }
