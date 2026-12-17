@@ -141,7 +141,7 @@ fun <T> ChoiceButtonGroup(
         // Material 3 1.5 keeps the incoming minWidth when it measures a content-width item, so a
         // filled group of natural-width options fails with minWidth > maxWidth. Intrinsic height
         // gives every button the height of the tallest label, even when only one label wraps.
-        modifier = choiceGroupModifier(filled = weights != null, allowOverflow = allowOverflow),
+        modifier = Modifier.choiceGroup(filled = weights != null, allowOverflow = allowOverflow),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
       ) {
@@ -281,8 +281,8 @@ private fun TextMeasurer.choiceNaturalWidths(
   else widths(wrap = true, check = wrappedCheckWidth)
 }
 
-private fun choiceGroupModifier(filled: Boolean, allowOverflow: Boolean): Modifier =
-  (if (filled) Modifier.fillMaxWidth() else Modifier)
+private fun Modifier.choiceGroup(filled: Boolean, allowOverflow: Boolean): Modifier =
+  this.then(if (filled) Modifier.fillMaxWidth() else Modifier)
     .then(if (allowOverflow) Modifier else Modifier.height(IntrinsicSize.Min))
     .selectableGroup()
 
