@@ -284,13 +284,6 @@ class SummaryScreenScreenshotTest {
               ),
               null,
             ),
-            Block(
-              BlockKind.Metcon,
-              BlockFormat.Amrap,
-              TimerSpec(720, null, null, null, null, null),
-              emptyList(),
-              null,
-            ),
           ),
         ),
         DebriefFacts(setLogs = listOf(SetLog(0, 0, 0, 62.5, 6, null, true))),
