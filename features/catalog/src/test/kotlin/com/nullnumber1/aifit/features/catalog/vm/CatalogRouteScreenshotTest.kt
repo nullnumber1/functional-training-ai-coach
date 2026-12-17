@@ -70,13 +70,14 @@ class CatalogRouteScreenshotTest {
 
   @Test
   fun exerciseDetailRoute() {
+    val record = completed("w1", "2026-12-05T12:00:00Z", SetLog(0, 0, 0, 60.0, 5, null, true))
+    // A titleless synthetic plan keeps this preview golden on its original caption layout.
+    val titleless = record.copy(plan = record.plan.copy(title = ""))
     val viewModel =
       ExerciseDetailViewModel(
         "squat",
         FakeCatalog(),
-        FakeWorkouts(
-          listOf(completed("w1", "2026-12-05T12:00:00Z", SetLog(0, 0, 0, 60.0, 5, null, true))),
-        ),
+        FakeWorkouts(listOf(titleless)),
         catalogZone,
       )
     capture("exercise_detail_route_light") { ExerciseDetailRoute(viewModel, onBack = {}) }

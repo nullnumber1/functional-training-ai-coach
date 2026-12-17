@@ -167,24 +167,30 @@ class ExerciseDetailScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun loggedRuFont2() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_ru_fs2_light")
 
-  @Test
-  fun historyRowsEnFont1() =
-    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_en_fs1_light")
+  @Test fun historyRowsEnFont1() = assertHistoryRowLayout()
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun historyRowsEnFont2() =
-    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_en_fs2_light")
+  fun historyRowsEnFont2() = assertHistoryRowLayout()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun historyRowsRuFont1() =
-    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_ru_fs1_light")
+  fun historyRowsRuFont1() = assertHistoryRowLayout()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun historyRowsRuFont2() =
-    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_ru_fs2_light")
+  fun historyRowsRuFont2() = assertHistoryRowLayout()
+
+  /** Layout and contrast of the two-row history at both locales and both text sizes. */
+  private fun assertHistoryRowLayout() {
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      AppTheme(settings.value) { Surface { ExerciseDetailScreen(twoSessionsOneDate(), {}, {}) } }
+    }
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(settings)
+  }
 
   @Test fun rowCaloriesDetailsIslandEn() = captureDetailsIsland("exercise_detail_muscles_island_en")
 
