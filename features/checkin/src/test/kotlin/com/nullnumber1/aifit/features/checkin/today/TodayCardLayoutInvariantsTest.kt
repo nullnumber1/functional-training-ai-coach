@@ -16,7 +16,6 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import java.time.LocalDate
 import org.junit.After
-import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -69,7 +68,6 @@ class TodayCardLayoutInvariantsTest(
 
   @Test
   fun runPlaceSheet() {
-    skipKnownCompoundBreak()
     compose.setContent {
       matrix.Content {
         AppTheme {
@@ -94,20 +92,6 @@ class TodayCardLayoutInvariantsTest(
     }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
-  }
-
-  /**
-   * Minikin does not break after the hyphen in 'Физкультурно-оздоровительный' (#481), so even in a
-   * full-width stacked button that compound word overflows at 18 exact matrix points: 320 dp at
-   * font 1.3/1.5/1.75/2.0 (indices 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28) and 412 dp at font
-   * 1.75/2.0 (indices 19, 21, 23, 25, 27, 29). Every other matrix point stays guarded.
-   */
-  private fun skipKnownCompoundBreak() {
-    assumeFalse(
-      "#481: hyphenated compound place name breaks mid-word at $matrix",
-      (matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= NARROW_COMPOUND_FONT_SCALE) ||
-        matrix.fontScale >= WIDE_COMPOUND_FONT_SCALE,
-    )
   }
 
   private fun render(state: TodayUiState) {
@@ -146,8 +130,5 @@ class TodayCardLayoutInvariantsTest(
       "Интервальная тренировка на беговой дорожке с гантелями в длинной формулировке"
     const val LONG_PLACE = "Физкультурно-оздоровительный комплекс Заречье"
     const val LONG_PLACE_ID = "long-place"
-    const val NARROW_WIDTH_DP = 320
-    const val NARROW_COMPOUND_FONT_SCALE = 1.3f
-    const val WIDE_COMPOUND_FONT_SCALE = 1.75f
   }
 }
