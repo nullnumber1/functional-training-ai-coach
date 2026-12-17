@@ -36,12 +36,32 @@ class LayoutMatrix(
   companion object {
     const val HEIGHT_DP = 891
 
-    /** Parameter arrays for a JUnit runner, ordered by font scale, locale and width. */
-    @JvmStatic
-    fun cases(): List<Array<Any>> = FONT_SCALES.flatMap { scale ->
-      LOCALES.flatMap { locale -> WIDTHS.map { width -> arrayOf(scale, locale, width) } }
-    }
+    /** System property that selects the subset of points returned by [cases]. */
+    const val MATRIX_PROPERTY = "layout.matrix"
 
+    const val FAST_MODE = "fast"
+    const val FULL_MODE = "full"
+
+    /**
+     * Parameter arrays for a JUnit runner. Unset or [FAST_MODE] selects the two points that are
+     * cheapest and most likely to break a layout; [FULL_MODE] selects every combination, ordered by
+     * font scale, locale and width. Any other value is a configuration error.
+     */
+    @JvmStatic
+    fun cases(): List<Array<Any>> =
+      when (val mode = System.getProperty(MATRIX_PROPERTY) ?: FAST_MODE) {
+        FAST_MODE -> FAST_CASES
+        FULL_MODE ->
+          FONT_SCALES.flatMap { scale ->
+            LOCALES.flatMap { locale -> WIDTHS.map { width -> arrayOf(scale, locale, width) } }
+          }
+        else ->
+          throw IllegalArgumentException(
+            "Unsupported $MATRIX_PROPERTY=$mode; allowed values: $FAST_MODE, $FULL_MODE",
+          )
+      }
+
+    private val FAST_CASES = listOf(arrayOf(2.0f, "ru", 320), arrayOf(1.0f, "en", 412))
     private val FONT_SCALES = listOf(1.0f, 1.3f, 1.5f, 1.75f, 2.0f)
     private val LOCALES = listOf("en", "ru", "en-XA")
     private val WIDTHS = listOf(320, 412)
