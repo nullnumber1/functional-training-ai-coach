@@ -49,7 +49,7 @@ class LayoutMatrixTest {
 
   private fun <T> withMode(mode: String?, block: () -> T): T {
     val previous = System.getProperty(LayoutMatrix.MATRIX_PROPERTY)
-    try {
+    return try {
       if (mode == null) System.clearProperty(LayoutMatrix.MATRIX_PROPERTY)
       else System.setProperty(LayoutMatrix.MATRIX_PROPERTY, mode)
       block()
