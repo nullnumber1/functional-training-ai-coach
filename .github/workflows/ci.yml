@@ -39,7 +39,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Baseline for the lifetime high-water mark reported by Peak memory at the end.
+      # Baseline for the lifetime high-water mark reported by Peak memory at the end; also starts
+      # the 5 s sampler whose peak is printed by that final step.
       - name: Peak memory (start)
         run: bash .github/ci/peak-memory.sh start
 
@@ -54,8 +55,11 @@ jobs:
       - name: lintDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 lintDebug
 
+      # Roborazzi 1.81 selects verify mode from the requested task graph. Asking for both tasks in
+      # one invocation runs the Robolectric suite once; the verify step below then reuses the task
+      # outputs (UP-TO-DATE / FROM-CACHE) instead of executing the suite a second time.
       - name: testDebugUnitTest
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 testDebugUnitTest
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 testDebugUnitTest verifyRoborazziDebug
 
       - name: verifyRoborazziDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=2 verifyRoborazziDebug
@@ -64,7 +68,8 @@ jobs:
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
 
       # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
-      # stops the job before any step can report.
+      # stops the job before any step can report. Prints this job's sampled peak next to the
+      # lifetime high-water mark.
       - name: Peak memory
         if: always()
         run: bash .github/ci/peak-memory.sh end

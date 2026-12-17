@@ -14,6 +14,7 @@ internal object SummaryTags {
   const val DEBRIEF_QUESTION_SEND = "summary-debrief-question-send"
   const val DEBRIEF_QUESTION_SEND_ICON = "summary-debrief-question-send-icon"
   const val DEBRIEF_QUESTION_ENOUGH = "summary-debrief-question-enough"
+  const val DEBRIEF_QUESTION_ACTIONS = "summary-debrief-question-actions"
   const val DEBRIEF_TURN_QUESTION = "summary-debrief-turn-question"
   const val DEBRIEF_TURN_ANSWER = "summary-debrief-turn-answer"
 }
