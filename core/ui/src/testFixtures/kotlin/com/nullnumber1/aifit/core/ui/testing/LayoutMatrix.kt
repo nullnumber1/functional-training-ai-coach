@@ -53,7 +53,9 @@ class LayoutMatrix(
         FAST_MODE -> FAST_CASES
         FULL_MODE ->
           FONT_SCALES.flatMap { scale ->
-            LOCALES.flatMap { locale -> WIDTHS.map { width -> arrayOf(scale, locale, width) } }
+            LOCALES.flatMap { locale ->
+              WIDTHS.map { width -> arrayOf<Any>(scale, locale, width) }
+            }
           }
         else ->
           throw IllegalArgumentException(
@@ -61,7 +63,8 @@ class LayoutMatrix(
           )
       }
 
-    private val FAST_CASES = listOf(arrayOf(2.0f, "ru", 320), arrayOf(1.0f, "en", 412))
+    private val FAST_CASES: List<Array<Any>> =
+      listOf(arrayOf<Any>(2.0f, "ru", 320), arrayOf<Any>(1.0f, "en", 412))
     private val FONT_SCALES = listOf(1.0f, 1.3f, 1.5f, 1.75f, 2.0f)
     private val LOCALES = listOf("en", "ru", "en-XA")
     private val WIDTHS = listOf(320, 412)

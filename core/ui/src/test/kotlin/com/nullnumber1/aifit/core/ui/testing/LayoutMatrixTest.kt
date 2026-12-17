@@ -53,6 +53,6 @@ class LayoutMatrixTest {
   }
 
   companion object {
-    private val FAST_CASES = listOf(listOf(2.0f, "ru", 320), listOf(1.0f, "en", 412))
+    private val FAST_CASES = listOf(listOf<Any>(2.0f, "ru", 320), listOf<Any>(1.0f, "en", 412))
   }
 }
