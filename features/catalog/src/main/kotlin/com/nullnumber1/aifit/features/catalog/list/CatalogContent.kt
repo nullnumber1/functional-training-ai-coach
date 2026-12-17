@@ -460,6 +460,7 @@ private fun ExerciseRow(row: ExerciseRowUi, onOpen: (String) -> Unit) {
       onClick = { onOpen(row.id) },
       avoidCrowdedTrailing = true,
       stackLeading = stackLeading,
+      availableWidth = maxWidth,
     )
   }
 }

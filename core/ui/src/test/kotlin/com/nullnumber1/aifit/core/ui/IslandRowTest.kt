@@ -58,6 +58,40 @@ class IslandRowTest {
   }
 
   @Test
+  fun `supplied width keeps the badge responsive to the row width`() {
+    render(supplyWidth = true)
+    assertTrue(badgeIsBelow(), "a narrow row must move the badge below the headline")
+
+    rowWidth = 360.dp
+    compose.waitForIdle()
+
+    assertTrue(!badgeIsBelow(), "a wider row must return the badge to the trailing position")
+  }
+
+  @Test
+  fun `supplied width lays out inside intrinsic height without a subcomposition`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Box(Modifier.height(IntrinsicSize.Min)) {
+            IslandRow(
+              headline = "Note",
+              leadingContent = { Box(Modifier.testTag("leading").size(AppTheme.sizes.shapedIcon)) },
+              trailing = { Text("Add", modifier = Modifier.testTag("badge")) },
+              avoidCrowdedTrailing = true,
+              availableWidth = 160.dp,
+            )
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+
+    compose.onNodeWithText("Note").assertExists()
+    compose.onNodeWithTag("badge", useUnmergedTree = true).assertExists()
+  }
+
+  @Test
   fun `badge moves below when the supporting text breaks mid-word`() {
     compose.setContent {
       AppTheme {
@@ -124,7 +158,7 @@ class IslandRowTest {
     compose.onNodeWithText("Note").assertExists()
   }
 
-  private fun render() {
+  private fun render(supplyWidth: Boolean = false) {
     compose.setContent {
       AppTheme {
         Surface {
@@ -133,6 +167,7 @@ class IslandRowTest {
               headline = headline,
               trailing = { Text("Add", modifier = Modifier.testTag("badge")) },
               avoidCrowdedTrailing = true,
+              availableWidth = if (supplyWidth) rowWidth else null,
             )
           }
         }

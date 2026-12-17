@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
@@ -44,7 +45,8 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * [stackLeading] is set). The decision comes from the text's own layout; a badge that leaves every
  * word whole keeps its place at the end of the row. The decision is recomputed when either text,
  * the row width or the font scale changes. Only rows that opt in measure their width through
- * subcomposition; the rest lay out directly.
+ * subcomposition; the rest lay out directly. A caller that already measured the row can pass
+ * [availableWidth] and avoid a second nested subcomposition for the same constraints.
  */
 @Composable
 fun IslandRow(
@@ -64,6 +66,8 @@ fun IslandRow(
   supportingContent: (@Composable () -> Unit)? = null,
   avoidCrowdedTrailing: Boolean = false,
   stackLeading: Boolean = false,
+  /** Width measured by a caller that already subcomposes; when null, this row measures itself. */
+  availableWidth: Dp? = null,
 ) {
   val hasLeading = leading != null || leadingContent != null
   // Only rows that can move a trailing badge need the available width. BoxWithConstraints is a
@@ -82,6 +86,7 @@ fun IslandRow(
       onClick = onClick,
       hasLeading = hasLeading,
       stackLeading = stackLeading,
+      availableWidth = availableWidth,
       modifier = modifier,
       headlineModifier = headlineModifier,
     )
@@ -124,21 +129,24 @@ private fun AdaptiveIslandRow(
   onClick: (() -> Unit)?,
   hasLeading: Boolean,
   stackLeading: Boolean,
+  availableWidth: Dp?,
   modifier: Modifier = Modifier,
   headlineModifier: Modifier = Modifier,
 ) {
-  BoxWithConstraints {
+  // A caller that measured the row already passes the width down: measuring it here too would open
+  // a second subcomposition for the same constraints.
+  val content: @Composable (Dp) -> Unit = { width ->
     // The decision depends on the width the texts get, which changes with the row width, the
     // texts themselves and the font scale. Recompute it from a clean state whenever one of those
     // inputs changes so a wider row, a shorter text or a smaller font can restore the inline
     // layout. Within one set of inputs each latch only moves false -> true: flipping back would
     // squeeze the text again and re-break the word on the next layout pass.
     var badgeBelow by
-      remember(headline, supporting, maxWidth, LocalDensity.current) {
+      remember(headline, supporting, width, LocalDensity.current) {
         mutableStateOf(trailing == null)
       }
     var leadingAbove by
-      remember(headline, supporting, maxWidth, LocalDensity.current) { mutableStateOf(false) }
+      remember(headline, supporting, width, LocalDensity.current) { mutableStateOf(false) }
     val stackedLeading = hasLeading && (stackLeading || leadingAbove)
     val onLayout: ((TextLayoutResult) -> Unit)? =
       if (!badgeBelow) {
@@ -169,6 +177,7 @@ private fun AdaptiveIslandRow(
       modifier = modifier,
     )
   }
+  if (availableWidth != null) content(availableWidth) else BoxWithConstraints { content(maxWidth) }
 }
 
 @Composable
