@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -161,7 +162,10 @@ fun CheckinScreen(
               contentDescription = null,
               modifier =
                 Modifier.size(iconSize)
-                  .offset(y = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp))
+                  .offset {
+                    val offset = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp)
+                    IntOffset(0, offset.roundToPx())
+                  }
                   .testTag(CheckinTags.GENERATE_ICON),
             )
             Spacer(Modifier.width(AppTheme.spacing.s))
