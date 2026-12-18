@@ -73,6 +73,14 @@ class TechniqueSheetScreenshotTest {
   }
 
   @Test
+  fun infoButton() {
+    compose.setContent { AppTheme { Surface { TechniqueInfoButton("Back squat", {}) } } }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.onRoot().captureRoboImage("src/test/screenshots/technique_info_button.png")
+  }
+
+  @Test
   fun snackbarHost() {
     compose.setContent {
       AppTheme { Surface { SheetSnackbarHost(SnackbarHostState()) { Text("Sheet body") } } }

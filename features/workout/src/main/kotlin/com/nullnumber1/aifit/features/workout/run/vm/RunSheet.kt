@@ -20,10 +20,16 @@ sealed interface RunSheet {
     val query: String = "",
   ) : RunSheet
 
-  /** F12 technique sheet of one position; opening it never touches the timer. */
+  /**
+   * F12 technique sheet of one exercise; opening it never touches the timer. [returnTo] keeps the
+   * sheet a technique was opened from (item draft or picker), so dismissing returns to it with the
+   * same draft and query; [draft] is set only for the item sheet's own exercise and dose.
+   */
   data class Technique(
     val block: Int,
     val item: Int,
     val content: TechniqueContent,
+    val returnTo: RunSheet? = null,
+    val draft: ItemEditState? = null,
   ) : RunSheet
 }
