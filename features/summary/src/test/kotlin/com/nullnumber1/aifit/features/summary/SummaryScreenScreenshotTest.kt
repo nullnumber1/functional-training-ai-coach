@@ -206,6 +206,32 @@ class SummaryScreenScreenshotTest {
   fun debriefReviewRuLargeFont() =
     captureDebrief(review(), "summary_debrief_review_ru_font_2", ru = true)
 
+  // The metcon time cap sits below the squat rows; these captures scroll it into view so the cap
+  // cell itself is on the golden (#409).
+  @Test
+  fun debriefReviewCap() =
+    captureDebrief(review(), "summary_debrief_review_cap", scrollTo = "12 min")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewCapRu() =
+    captureDebrief(review(), "summary_debrief_review_cap_ru", ru = true, scrollTo = "12 мин")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefReviewCapLargeFont() =
+    captureDebrief(review(), "summary_debrief_review_cap_font_2", scrollTo = "12 min")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefReviewCapRuLargeFont() =
+    captureDebrief(
+      review(),
+      "summary_debrief_review_cap_ru_font_2",
+      ru = true,
+      scrollTo = "12 мин",
+    )
+
   @Test fun debriefError() = captureDebrief(error(), "summary_debrief_error")
 
   @Test
@@ -325,6 +351,7 @@ class SummaryScreenScreenshotTest {
     name: String,
     ru: Boolean = false,
     mode: ThemeMode = ThemeMode.Light,
+    scrollTo: String? = null,
   ) {
     val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
     compose.setContent {
@@ -349,6 +376,10 @@ class SummaryScreenScreenshotTest {
           )
         }
       }
+    }
+    if (scrollTo != null) {
+      compose.onNodeWithText(scrollTo, useUnmergedTree = true).performScrollTo()
+      compose.waitForIdle()
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
