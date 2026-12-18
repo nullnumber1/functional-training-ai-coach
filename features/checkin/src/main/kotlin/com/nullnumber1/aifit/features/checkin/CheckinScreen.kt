@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -40,14 +42,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -62,8 +73,11 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -104,7 +118,16 @@ fun CheckinScreen(
   onToggleCarried: (EquipmentRef) -> Unit = {},
   onTogglePartner: () -> Unit = {},
 ) {
-  TonalBackground(modifier = modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  val scrollState = rememberScrollState()
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
+  TonalBackground(
+    modifier = modifier.fillMaxSize(),
+    onGeometry = { backgroundGeometry = it },
+  ) {
     Scaffold(
       modifier = Modifier.fillMaxSize(),
       containerColor = Color.Transparent,
@@ -123,23 +146,62 @@ fun CheckinScreen(
                 ),
               )
               .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-              .heightIn(min = AppTheme.sizes.primaryAction),
+              .heightIn(min = AppTheme.sizes.primaryAction)
+              .testTag(CheckinTags.PINNED),
         ) {
-          Icon(Icons.Default.PlayArrow, contentDescription = null)
-          Spacer(Modifier.width(AppTheme.spacing.s))
-          Text(
-            text = stringResource(R.string.checkin_generate),
-            style = MaterialTheme.typography.titleMedium,
-          )
+          val density = LocalDensity.current
+          val iconSize = AppTheme.spacing.xl
+          var firstLineCenter by remember { mutableStateOf(0.dp) }
+          Row(
+            // Half an icon-slot to the start: the row keeps its full width for the text, while the
+            // label box moves onto the pill's center line and the icon sits beside it.
+            modifier = Modifier.fillMaxWidth().offset(x = -(AppTheme.spacing.xxl / 2)),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Top,
+          ) {
+            Icon(
+              Icons.Default.PlayArrow,
+              contentDescription = null,
+              modifier =
+                Modifier.size(iconSize)
+                  .offset {
+                    val offset = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp)
+                    IntOffset(0, offset.roundToPx())
+                  }
+                  .testTag(CheckinTags.GENERATE_ICON),
+            )
+            Spacer(Modifier.width(AppTheme.spacing.s))
+            Text(
+              text = stringResource(R.string.checkin_generate),
+              style = MaterialTheme.typography.titleMedium,
+              // A wrapped label centers its lines; the default start alignment puts the second
+              // line under the first word instead of under the middle of the pill.
+              textAlign = TextAlign.Center,
+              onTextLayout = { layout ->
+                firstLineCenter =
+                  with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
+              },
+            )
+          }
         }
       },
     ) { contentPadding ->
       Column(
         modifier =
           Modifier.padding(contentPadding)
-            .verticalScroll(rememberScrollState())
+            // The fade wraps the scroll, not its content: its bounds must be the viewport,
+            // otherwise the gradient lands below the visible edge.
+            .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+            .fadeOverflowToBackground(
+              scrollState.canScrollForward,
+              backgroundPainter,
+              backgroundGeometry.size,
+              viewportOrigin - backgroundGeometry.origin,
+            )
+            .verticalScroll(scrollState)
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .testTag(CheckinTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
         Text(

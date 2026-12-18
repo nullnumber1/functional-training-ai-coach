@@ -51,6 +51,8 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.core.ui.label.runTimeLabel
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.util.Locale
@@ -385,6 +387,14 @@ private fun RowScope.ValueCell(
   onKgChanged: (String, Double?) -> Unit,
 ) {
   val locale = LocalConfiguration.current.locales[0]
+  // Dose captions come from the shared label helpers, so a metcon cap reads like the run screen
+  // ("12 min" / "1 min 30 s") instead of a bare number of seconds.
+  val valuePattern = stringResource(CoreR.string.value_with_unit)
+  val hoursUnit = stringResource(CoreR.string.dose_unit_hours)
+  val minutesUnit = stringResource(CoreR.string.dose_unit_minutes)
+  val secondsUnit = stringResource(CoreR.string.dose_unit_seconds)
+  val kgUnit = stringResource(CoreR.string.dose_unit_kg)
+  val metersUnit = stringResource(CoreR.string.dose_unit_meters)
   Column(
     modifier = Modifier.weight(1f).padding(vertical = AppTheme.spacing.xs),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
@@ -413,7 +423,7 @@ private fun RowScope.ValueCell(
     } else {
       values.kg?.let { kg ->
         Text(
-          text = stringResource(R.string.summary_debrief_kg, formatNumber(kg, locale)),
+          text = formatValueWithUnit(valuePattern, formatNumber(kg, locale), kgUnit),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurface,
         )
@@ -421,35 +431,50 @@ private fun RowScope.ValueCell(
     }
     values.reps?.let {
       Text(
-        text = pluralStringResource(R.plurals.summary_debrief_reps, it, it),
+        text =
+          formatValueWithUnit(
+            valuePattern,
+            it.toString(),
+            pluralStringResource(CoreR.plurals.dose_unit_reps, it),
+          ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
     }
     values.timeSec?.let {
       Text(
-        text = stringResource(R.string.summary_debrief_time, it),
+        text = runTimeLabel(it, hoursUnit, minutesUnit, secondsUnit, valuePattern),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
     }
     values.distanceM?.let {
       Text(
-        text = stringResource(R.string.summary_debrief_distance, formatNumber(it, locale)),
+        text = formatValueWithUnit(valuePattern, formatNumber(it, locale), metersUnit),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
     }
     values.rounds?.let {
       Text(
-        text = pluralStringResource(R.plurals.summary_debrief_rounds, it, it),
+        text =
+          formatValueWithUnit(
+            valuePattern,
+            it.toString(),
+            pluralStringResource(CoreR.plurals.dose_unit_rounds, it),
+          ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
     }
     values.extraReps?.let {
       Text(
-        text = pluralStringResource(R.plurals.summary_debrief_reps, it, it),
+        text =
+          formatValueWithUnit(
+            valuePattern,
+            it.toString(),
+            pluralStringResource(CoreR.plurals.dose_unit_reps, it),
+          ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
