@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.summary.Trend
@@ -58,6 +59,7 @@ import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
@@ -68,6 +70,7 @@ import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
@@ -561,7 +564,7 @@ private fun StrengthIsland(
           FilterChip(
             selected = selected,
             onClick = { onSelectExercise(exercise.exerciseId) },
-            label = { Text(exercise.name, maxLines = 1) },
+            label = { LiftChipLabel(exercise.name) },
             // Single choice: primary fill with an onPrimary check, as required by DESIGN.md.
             leadingIcon =
               if (selected) {
@@ -619,6 +622,25 @@ private fun StrengthIsland(
       }
     }
   }
+}
+
+/**
+ * A lift chip label stays on one line; a name longer than the chip fades at its edge instead of
+ * being clipped mid-glyph (DESIGN.md: truncation is `fadeOverflow`, not an ellipsis). The full name
+ * stays in the chip's text semantics and in the technique button's spoken label.
+ */
+@Composable
+private fun LiftChipLabel(text: String) {
+  var overflowing by remember { mutableStateOf(false) }
+  Text(
+    text = text,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { overflowing = it.hasVisualOverflow },
+    modifier =
+      if (overflowing) Modifier.fadeOverflow(true, FadeOverflowOrientation.End) else Modifier,
+  )
 }
 
 @Composable
