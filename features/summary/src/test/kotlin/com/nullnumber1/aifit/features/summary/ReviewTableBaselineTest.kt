@@ -81,7 +81,7 @@ class ReviewTableBaselineTest {
         it.config.getOrNull(SemanticsProperties.Text) != null
       }
     val layout = layoutOf(compose.onNodeWithTag(KG_TAG).fetchSemanticsNode())
-    return valueNode.boundsInRoot.top + layout.getFirstBaseline(0)
+    return valueNode.boundsInRoot.top + layout.firstBaseline
   }
 
   private fun assertPlanBaseline(planText: String, actualBaseline: Float) {
@@ -97,7 +97,7 @@ class ReviewTableBaselineTest {
 
   /** The first baseline of a node that carries its text layout, in root coordinates. */
   private fun baselineOf(node: SemanticsNode): Float =
-    node.boundsInRoot.top + layoutOf(node).getFirstBaseline(0)
+    node.boundsInRoot.top + layoutOf(node).firstBaseline
 
   private fun layoutOf(node: SemanticsNode): TextLayoutResult {
     val layouts = mutableListOf<TextLayoutResult>()
