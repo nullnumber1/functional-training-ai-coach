@@ -1,0 +1,26 @@
+// CI-only JVM budget for the shared 14 GiB Mini PC runner (issue #502).
+//
+// The Gradle daemon is capped by GRADLE_OPTS in .github/workflows/ci.yml and the Kotlin daemon in
+// gradle.properties. This script caps the forked test workers, so build-logic keeps its defaults.
+//
+// Worst case in the check job with --max-workers=2 during tests, all values are configured maxima:
+//   Gradle daemon   2048 MiB heap + 512 MiB metaspace
+//   Kotlin daemon   1024 MiB heap + 512 MiB metaspace
+//   2 test workers  2 x (1536 MiB heap + 384 MiB metaspace)
+//   Gradle client     64 MiB heap
+//   total           ~8 GiB of heap + metaspace
+//
+// maxParallelForks is 1 per test task; --max-workers=2 bounds how many forked test JVMs run at
+// once (each fork holds a Gradle worker lease). forkEvery starts a fresh JVM before Robolectric's
+// cached sandbox class loaders can grow metaspace past the cap.
+
+gradle.projectsEvaluated {
+  gradle.rootProject.allprojects { project ->
+    project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach { test ->
+      test.maxParallelForks = 1
+      test.maxHeapSize = '1536m'
+      test.forkEvery = 25L
+      test.jvmArgs('-XX:MaxMetaspaceSize=384m', '-XX:+ExitOnOutOfMemoryError')
+    }
+  }
+}
