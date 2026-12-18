@@ -97,6 +97,7 @@ jobs:
           path: |
             **/build/reports/**
             **/build/test-results/**
+            **/build/outputs/roborazzi/**
           retention-days: 7
 
       # Keep the freshly built debug APK of every green run so the test device can be flashed
