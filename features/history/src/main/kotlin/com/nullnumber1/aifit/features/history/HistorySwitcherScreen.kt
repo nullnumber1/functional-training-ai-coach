@@ -6,28 +6,48 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.TopAppBarState
+import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.util.lerp
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
@@ -39,6 +59,7 @@ import com.nullnumber1.aifit.features.history.list.sampleHistoryRows
 import com.nullnumber1.aifit.features.history.progress.ProgressContent
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.sampleProgress
+import kotlin.math.roundToInt
 
 /** Marks the scroll viewport whose top edge is faded under the pinned switch. */
 internal const val HISTORY_SCROLL_VIEWPORT_TAG = "history_scroll_viewport"
@@ -138,20 +159,155 @@ fun HistorySwitcherScreen(
   }
 }
 
+/** Marks the History top bar, so tests can capture the collapsing header. */
+internal const val HISTORY_TOP_BAR_TAG = "history_top_bar"
+
+/**
+ * The [LargeFlexibleTopAppBar] layout with one readable title at every collapse offset (#501).
+ *
+ * M3 composes the title in both rows and cross-fades the copies: a half-collapsed bar drew a faded
+ * collapsed title above an expanded title whose top was cut by its shrinking row, and the collapsed
+ * copy stays nearly transparent until the bar is almost collapsed. Here the M3 copies are drawn
+ * only at their own end of the range, at rest and fully collapsed, so both ends look exactly as in
+ * [LargeFlexibleTopAppBar]. In between a single [MovingHistoryTitle] is drawn: it moves and scales
+ * from the expanded copy to the collapsed one, using the positions M3 gave them, and stays inside
+ * the bar, so no row edge cuts it.
+ */
 @Composable
-private fun HistoryTopBar(scrollBehavior: TopAppBarScrollBehavior) {
-  LargeFlexibleTopAppBar(
-    title = { Text(stringResource(R.string.history_title)) },
-    colors =
-      TopAppBarDefaults.topAppBarColors(
-        containerColor = Color.Transparent,
-        // The collapsed bar keeps the TonalBackground, like the pinned switch below it, so the
-        // two form one surface and the content fade ends on the pixels behind the bar (#396).
-        scrolledContainerColor = Color.Transparent,
-      ),
-    scrollBehavior = scrollBehavior,
+internal fun HistoryTopBar(scrollBehavior: TopAppBarScrollBehavior) {
+  val state = scrollBehavior.state
+  val geometry = remember { TitleGeometry() }
+  val colors =
+    TopAppBarDefaults.topAppBarColors(
+      containerColor = Color.Transparent,
+      // The collapsed bar keeps the TonalBackground, like the pinned switch below it, so the
+      // two form one surface and the content fade ends on the pixels behind the bar (#396).
+      scrolledContainerColor = Color.Transparent,
+    )
+  Box(
+    modifier =
+      Modifier.testTag(HISTORY_TOP_BAR_TAG).onGloballyPositioned {
+        geometry.bar = it.positionInRoot()
+      },
+  ) {
+    TwoRowsTopAppBar(
+      title = { expanded ->
+        if (expanded) ExpandedTitleCopy(state, geometry) else CollapsedTitleCopy(state, geometry)
+      },
+      collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+      expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
+      colors = colors,
+      scrollBehavior = scrollBehavior,
+    )
+    MovingHistoryTitle(state, geometry, colors.titleContentColor, Modifier.matchParentSize())
+  }
+}
+
+/** Where M3 placed the two title copies, in root coordinates; written after every layout. */
+@Stable
+private class TitleGeometry {
+  var bar by mutableStateOf(Offset.Zero)
+  var expanded by mutableStateOf(Rect.Zero)
+  var collapsed by mutableStateOf(Rect.Zero)
+}
+
+@Composable
+private fun ExpandedTitleCopy(state: TopAppBarState, geometry: TitleGeometry) {
+  val atRest by remember(state) { derivedStateOf { state.collapsedFraction == 0f } }
+  // M3 pads the large title 28 dp below the baseline (LargeTitleBottomPadding in AppBar.kt);
+  // TwoRowsTopAppBar leaves that to the title.
+  val bottomPadding = AppTheme.spacing.xl + AppTheme.spacing.xs
+  ProvideTextStyle(MaterialTheme.typography.displaySmall) {
+    Text(
+      text = stringResource(R.string.history_title),
+      modifier =
+        Modifier.largeTitleBottomPadding(bottomPadding, LargeFlexibleTitleRowHeight)
+          .onGloballyPositioned { geometry.expanded = it.boundsUnclipped() }
+          .then(if (atRest) Modifier else Modifier.graphicsLayer { alpha = 0f }),
+    )
+  }
+}
+
+@Composable
+private fun CollapsedTitleCopy(state: TopAppBarState, geometry: TitleGeometry) {
+  val collapsed by remember(state) { derivedStateOf { state.collapsedFraction == 1f } }
+  Text(
+    text = stringResource(R.string.history_title),
+    modifier =
+      Modifier.onGloballyPositioned { geometry.collapsed = it.boundsUnclipped() }
+        .then(if (collapsed) Modifier else Modifier.graphicsLayer { alpha = 0f }),
   )
 }
+
+/**
+ * The only title drawn while the bar is between rest and fully collapsed. It is the expanded copy
+ * moved from its place at rest to the collapsed copy's place and scaled to its height, linearly in
+ * the collapse fraction. Both ends lie inside the bar and the bar shrinks linearly too, so the
+ * title never leaves it. Position and scale are read while drawing: scrolling neither recomposes
+ * nor remeasures anything.
+ */
+@Composable
+private fun MovingHistoryTitle(
+  state: TopAppBarState,
+  geometry: TitleGeometry,
+  color: Color,
+  modifier: Modifier = Modifier,
+) {
+  val moving by
+    remember(state) {
+      derivedStateOf { state.collapsedFraction > 0f && state.collapsedFraction < 1f }
+    }
+  if (!moving) return
+  Box(modifier) {
+    ProvideTextStyle(MaterialTheme.typography.displaySmall) {
+      Text(
+        text = stringResource(R.string.history_title),
+        color = color,
+        modifier =
+          Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+            // The M3 copies keep the title semantics; this one only draws.
+            .clearAndSetSemantics {}
+            .graphicsLayer {
+              val fraction = state.collapsedFraction
+              val expanded = geometry.expanded
+              val collapsed = geometry.collapsed
+              // The expanded row shrinks by the rounded height offset and keeps its title at its
+              // bottom, so the copy's place at rest is its current place minus that offset.
+              val restTop = expanded.top - state.heightOffset.roundToInt()
+              val collapsedScale =
+                if (expanded.height > 0f) collapsed.height / expanded.height else 1f
+              val scale = lerp(1f, collapsedScale, fraction)
+              transformOrigin = TransformOrigin(0f, 0f)
+              scaleX = scale
+              scaleY = scale
+              translationX = lerp(expanded.left, collapsed.left, fraction) - geometry.bar.x
+              translationY = lerp(restTop, collapsed.top, fraction) - geometry.bar.y
+            },
+      )
+    }
+  }
+}
+
+private val LargeFlexibleTitleRowHeight =
+  TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
+    TopAppBarDefaults.LargeAppBarCollapsedHeight
+
+/** Bounds in root coordinates, not clipped by the shrinking row the copy sits in. */
+private fun LayoutCoordinates.boundsUnclipped(): Rect = Rect(positionInRoot(), size.toSize())
+
+/**
+ * Pads the large title below its baseline the way M3 pads it in [LargeFlexibleTopAppBar]: up to
+ * [padding] from the baseline, but never making the title taller than its row.
+ */
+private fun Modifier.largeTitleBottomPadding(padding: Dp, rowHeight: Dp): Modifier =
+  layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val baseline = placeable[LastBaseline].takeIf { it != AlignmentLine.Unspecified } ?: 0
+    val fromBaseline = padding.roundToPx() - (placeable.height - baseline)
+    val room = (rowHeight.roundToPx() - placeable.height).coerceAtLeast(0)
+    val bottom = fromBaseline.coerceIn(0, room)
+    layout(placeable.width, placeable.height + bottom) { placeable.place(0, 0) }
+  }
 
 @Preview(name = "History switcher, workouts")
 @Composable
