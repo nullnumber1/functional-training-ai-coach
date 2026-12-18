@@ -244,6 +244,95 @@ class SettingsLocationViewModelTest {
     }
 
   @Test
+  fun `a pan cancels the pending map fix and its late result is dropped`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)), gate)
+      val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      val panned = MapCamera(GeoPoint(40.0, -70.0), MapDefaults.COUNTRY_ZOOM)
+
+      vm.onEvent(SettingsEvent.MapCameraMoved(panned))
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      assertEquals(panned, (vm.state.value as Ready).mapCamera)
+      assertEquals(null, (vm.state.value as Ready).mapFollow)
+    }
+
+  @Test
+  fun `the initial camera echo does not cancel the first map fix`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val fix = FakeCurrentLocation(CurrentLocationResult.Located(GeoPoint(52.5, 13.4)), gate)
+      val vm = viewModel(places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym))))
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.OpenMap(fix))
+      advanceUntilIdle()
+      val echoed = (vm.state.value as Ready).mapCamera!!
+      vm.onEvent(SettingsEvent.MapCameraMoved(echoed))
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      val target = MapCamera(GeoPoint(52.5, 13.4), MapDefaults.CURRENT_ZOOM)
+      assertEquals(target, (vm.state.value as Ready).mapCamera)
+      assertEquals(target, (vm.state.value as Ready).mapFollow)
+    }
+
+  @Test
+  fun `clearing the location cancels a running request and drops its late fix`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val fix = FakeCurrentLocation(GeoPoint(52.52, 13.41), gate)
+      val vm = viewModel()
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.CurrentLocation(fix))
+      dispatcher.scheduler.runCurrent()
+      assertEquals(
+        LocationSearchUi.CurrentLocationLoading,
+        (vm.state.value as Ready).locationSearch,
+      )
+
+      vm.onEvent(SettingsEvent.ClearLocation)
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      assertNull((vm.state.value as Ready).placeDraft!!.location)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
+  fun `a new current location request works after clearing`() =
+    runTest(dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      val first = FakeCurrentLocation(GeoPoint(52.52, 13.41), gate)
+      val second = FakeCurrentLocation(GeoPoint(40.0, -70.0))
+      val vm = viewModel()
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.AddPlace)
+      vm.onEvent(SettingsEvent.CurrentLocation(first))
+      dispatcher.scheduler.runCurrent()
+      vm.onEvent(SettingsEvent.ClearLocation)
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.CurrentLocation(second))
+      advanceUntilIdle()
+
+      assertEquals(GeoPoint(40.0, -70.0), (vm.state.value as Ready).placeDraft!!.location)
+      assertEquals(LocationSearchUi.Idle, (vm.state.value as Ready).locationSearch)
+    }
+
+  @Test
   fun `a failed search shows an error and leaves the stored location alone`() =
     runTest(dispatcher) {
       val stored = GeoPoint(52.52, 13.41)

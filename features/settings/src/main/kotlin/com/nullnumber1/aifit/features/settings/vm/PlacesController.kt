@@ -174,6 +174,7 @@ internal class PlacesController(
       }
       SettingsEvent.ClearLocation -> {
         cancelSearchWork()
+        cancelLocationWork()
         locationSearch.value = LocationSearchUi.Idle
         setLocation(null)
         true
@@ -279,7 +280,10 @@ internal class PlacesController(
   /** The live camera survives rotation; once it reaches the fix, the fix is no longer followed. */
   private fun onMapCameraMoved(camera: MapCamera) {
     if (camera == mapFollow.value) mapFollow.value = null
-    if (mapCamera.value != null && mapCamera.value != camera) mapCamera.value = camera
+    if (mapCamera.value != null && mapCamera.value != camera) {
+      cancelMapLocationWork()
+      mapCamera.value = camera
+    }
   }
 
   /** A fix requested for the map must not move a camera the user has already left. */
