@@ -102,6 +102,7 @@ internal object PreviewActionTags {
   const val SCROLL = "preview-scroll-content"
   const val PINNED = "preview-pinned-actions"
   const val REWORK = "preview-rework-actions"
+  const val APP_BAR = "preview-app-bar"
 }
 
 private const val PREVIEW_PLAN_TITLE = "Full body strength"
@@ -221,6 +222,7 @@ private fun ContentBody(
     // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), so a
     // shared key on both would never let the nav settle. Keep it on the expanded row only.
     TwoRowsTopAppBar(
+      modifier = Modifier.testTag(PreviewActionTags.APP_BAR),
       title = { expanded ->
         if (expanded) {
           Text(

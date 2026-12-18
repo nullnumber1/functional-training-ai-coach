@@ -72,6 +72,19 @@ val uiLiteralCheck =
     report.set(layout.buildDirectory.file("reports/uiLiterals.txt"))
   }
 
+val fadeEdgeCoverageCheck =
+  tasks.register<FadeEdgeCoverageCheckTask>("fadeEdgeCoverageCheck") {
+    group = "verification"
+    description = "Every fadeOverflowToBackground call site has a layout test in the covered list."
+    sources.from(
+      fileTree(".") {
+        include("**/src/main/**/*.kt")
+        exclude("build-logic/**", "**/build/**", "**/.gradle/**")
+      },
+    )
+    report.set(layout.buildDirectory.file("reports/fadeEdgeCoverage.txt"))
+  }
+
 val checkPlurals =
   tasks.register<Exec>("checkPlurals") {
     group = "verification"
@@ -88,6 +101,7 @@ tasks.register("detekt") {
     codeRulesCheck,
     unicodeMarkupCheck,
     uiLiteralCheck,
+    fadeEdgeCoverageCheck,
     checkPlurals,
   )
 }
