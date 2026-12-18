@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.workout.edit
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.Locales
@@ -46,6 +45,13 @@ class TechniqueButtonLayoutTest {
     }
     forEachCase(state) {
       assertButton(name = it.name, textTag = "item_exercise_name")
+      val button = compose.onNodeWithTag(TECHNIQUE_INFO_TAG).fetchSemanticsNode().boundsInRoot
+      val dropdown =
+        compose
+          .onNodeWithTag("item_exercise_icon", useUnmergedTree = true)
+          .fetchSemanticsNode()
+          .boundsInRoot
+      assertFalse(button.overlaps(dropdown), "button $button overlaps dropdown $dropdown")
     }
   }
 
@@ -99,9 +105,6 @@ class TechniqueButtonLayoutTest {
     assertFalse(button.overlaps(text), "button $button overlaps name $text")
   }
 
-  private fun Rect.overlaps(other: Rect): Boolean =
-    left < other.right && other.left < right && top < other.bottom && other.top < bottom
-
   @androidx.compose.runtime.Composable
   private fun Override(matrix: Matrix, content: @androidx.compose.runtime.Composable () -> Unit) {
     DeviceConfigurationOverride(
@@ -118,7 +121,7 @@ class TechniqueButtonLayoutTest {
         if (locale == "ru") {
           "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
         } else {
-          "Single-arm kettlebell overhead squat with a pause"
+          "Lying prone stretch with the bent leg pulled towards the opposite shoulder"
         }
   }
 

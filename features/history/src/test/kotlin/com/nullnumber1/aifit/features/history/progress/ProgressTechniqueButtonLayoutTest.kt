@@ -1,7 +1,6 @@
 package com.nullnumber1.aifit.features.history.progress
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.Locales
@@ -66,9 +65,6 @@ class ProgressTechniqueButtonLayoutTest {
     assertFalse(button.overlaps(chip), "button $button overlaps chip $chip")
   }
 
-  private fun Rect.overlaps(other: Rect): Boolean =
-    left < other.right && other.left < right && top < other.bottom && other.top < bottom
-
   private fun progress(name: String): ProgressUiState.Content =
     sampleProgress.copy(
       exercises = listOf(sampleProgress.exercises.first().copy(name = name)),
@@ -81,7 +77,7 @@ class ProgressTechniqueButtonLayoutTest {
         if (locale == "ru") {
           "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
         } else {
-          "Single-arm kettlebell overhead squat with a pause"
+          "Lying prone stretch with the bent leg pulled towards the opposite shoulder"
         }
   }
 
