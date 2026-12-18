@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -144,15 +148,38 @@ fun CheckinScreen(
               .heightIn(min = AppTheme.sizes.primaryAction)
               .testTag(CheckinTags.PINNED),
         ) {
-          Icon(Icons.Default.PlayArrow, contentDescription = null)
-          Spacer(Modifier.width(AppTheme.spacing.s))
-          Text(
-            text = stringResource(R.string.checkin_generate),
-            style = MaterialTheme.typography.titleMedium,
-            // A wrapped label centers its lines; the default start alignment puts the second
-            // line under the first word instead of under the middle of the pill.
-            textAlign = TextAlign.Center,
-          )
+          val density = LocalDensity.current
+          val iconSize = AppTheme.spacing.xl
+          var firstLineCenter by remember { mutableStateOf(0.dp) }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Top,
+          ) {
+            Icon(
+              Icons.Default.PlayArrow,
+              contentDescription = null,
+              modifier =
+                Modifier.size(iconSize)
+                  .offset(y = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp))
+                  .testTag(CheckinTags.GENERATE_ICON),
+            )
+            Spacer(Modifier.width(AppTheme.spacing.s))
+            Text(
+              text = stringResource(R.string.checkin_generate),
+              style = MaterialTheme.typography.titleMedium,
+              // A wrapped label centers its lines; the default start alignment puts the second
+              // line under the first word instead of under the middle of the pill.
+              textAlign = TextAlign.Center,
+              onTextLayout = { layout ->
+                firstLineCenter =
+                  with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
+              },
+            )
+            // Balances the icon and its gap on the other side, so the label box, and with it every
+            // centered line, sits on the pill's center line instead of half an icon to its right.
+            Spacer(Modifier.width(AppTheme.spacing.xxl))
+          }
         }
       },
     ) { contentPadding ->

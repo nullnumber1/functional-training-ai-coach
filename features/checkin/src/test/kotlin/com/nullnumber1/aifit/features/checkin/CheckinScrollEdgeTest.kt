@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -46,10 +47,13 @@ class CheckinScrollEdgeTest {
       scrollNode().config.getOrNull(FadedOverflow) == true,
     )
 
+    val range = scrollNode().config[SemanticsProperties.VerticalScrollAxisRange]
+    val remaining = range.maxValue() - range.value()
+    assertTrue("the test needs content below the fold: $range", remaining > 0f)
     compose.onNodeWithTag(CheckinTags.SCROLL, useUnmergedTree = true).performSemanticsAction(
       SemanticsActions.ScrollBy,
     ) { action ->
-      assertTrue("the scroll action was rejected", action.invoke(0f, 10_000f))
+      assertTrue("the scroll action was rejected", action.invoke(0f, remaining))
     }
     compose.waitForIdle()
 
@@ -60,20 +64,37 @@ class CheckinScrollEdgeTest {
   }
 
   @Test
-  fun `wrapped generate label centers its lines and breaks only between words`() {
+  fun `wrapped generate label centers its lines in the pill and stays on the first line`() {
     render()
 
     val layout = generateLabelLayout()
     assertTrue("the label did not wrap: ${layout.lineCount} line(s)", layout.lineCount >= 2)
+    val labelBounds = generateLabelBounds()
+    val pill =
+      compose.onNodeWithTag(CheckinTags.PINNED, useUnmergedTree = true).fetchSemanticsNode()
     val tolerance = with(compose.density) { 1.dp.toPx() }
     for (line in 0 until layout.lineCount) {
-      val left = layout.getLineLeft(line)
-      val right = layout.size.width - layout.getLineRight(line)
+      val left = labelBounds.left + layout.getLineLeft(line)
+      val right = labelBounds.left + layout.getLineRight(line)
+      val leftGap = left - pill.boundsInRoot.left
+      val rightGap = pill.boundsInRoot.right - right
       assertTrue(
-        "line $line of the generate label is not centered: left $left, right $right",
-        abs(left - right) <= tolerance,
+        "line $line of the generate label is not centered in the pill: " +
+          "left gap $leftGap, right gap $rightGap",
+        abs(leftGap - rightGap) <= tolerance,
       )
     }
+
+    val icon =
+      compose
+        .onNodeWithTag(CheckinTags.GENERATE_ICON, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+    val firstLineCenter = labelBounds.top + (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
+    assertTrue(
+      "the icon is not on the first line: icon ${icon.center.y}, line $firstLineCenter",
+      abs(icon.center.y - firstLineCenter) <= tolerance,
+    )
     compose.assertNoMidWordLineBreaks()
   }
 
@@ -105,11 +126,15 @@ class CheckinScrollEdgeTest {
   private fun scrollNode(): SemanticsNode =
     compose.onNodeWithTag(CheckinTags.SCROLL, useUnmergedTree = true).fetchSemanticsNode()
 
+  private fun generateLabelBounds() = generateLabelNode().boundsInRoot
+
+  private fun generateLabelNode(): SemanticsNode =
+    compose
+      .onNode(hasText(context.getString(R.string.checkin_generate)), useUnmergedTree = true)
+      .fetchSemanticsNode()
+
   private fun generateLabelLayout(): TextLayoutResult {
-    val node =
-      compose
-        .onNode(hasText(context.getString(R.string.checkin_generate)), useUnmergedTree = true)
-        .fetchSemanticsNode()
+    val node = generateLabelNode()
     val layouts = mutableListOf<TextLayoutResult>()
     assertTrue(
       "no text layout for the generate label",
