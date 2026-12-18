@@ -49,7 +49,6 @@ class RussianPluralsTest {
     listOf(
         "today_generating_elapsed",
         "today_generating_blocks",
-        "today_generating_blocks_unit",
         "today_last_workout_days",
       )
       .forEach { name ->
@@ -84,14 +83,6 @@ class RussianPluralsTest {
             5 to "Готово 5 блоков",
             11 to "Готово 11 блоков",
             21 to "Готов 21 блок",
-          ),
-        R.plurals.today_generating_blocks_unit to
-          mapOf(
-            1 to "блок",
-            2 to "блока",
-            5 to "блоков",
-            11 to "блоков",
-            21 to "блок",
           ),
       )
     expected.forEach { (id, cases) ->

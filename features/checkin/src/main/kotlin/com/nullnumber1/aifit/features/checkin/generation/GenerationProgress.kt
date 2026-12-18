@@ -1,12 +1,13 @@
 package com.nullnumber1.aifit.features.checkin.generation
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +28,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamStage
 import com.nullnumber1.aifit.core.ui.component.LoadingDots
-import com.nullnumber1.aifit.core.ui.component.StatTile
-import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.R
 
@@ -73,7 +72,7 @@ fun GenerationProgress(
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
         if (blocksReady != null) {
-          BlocksReady(blocksReady)
+          BlocksProgress(blocksReady)
         }
         if (elapsedSeconds != null) {
           Text(
@@ -116,24 +115,20 @@ private fun captionRes(late: Boolean, stage: WorkoutStreamStage?): Int =
   }
 
 /**
- * Stream progress after the first block: the ready-block count as a key-number tile. The raw
- * received-character count is deliberately not shown, it is a technical detail of the stream that
- * changes several times a second. The tile is exposed as one state description so a screen reader
- * hears "2 blocks ready" instead of two separate numbers.
+ * Stream progress after the first block: an animated indicator whose state description carries the
+ * ready-block count. The raw received-character count is deliberately not shown: it is a technical
+ * detail of the stream that changes several times a second.
  */
 @Composable
-private fun BlocksReady(count: Int) {
+private fun BlocksProgress(count: Int) {
   val ready = pluralStringResource(R.plurals.today_generating_blocks, count, count)
-  val unit = pluralStringResource(R.plurals.today_generating_blocks_unit, count)
-  Box(
+  LinearWavyProgressIndicator(
     modifier =
-      Modifier.clearAndSetSemantics {
+      Modifier.fillMaxWidth().clearAndSetSemantics {
         testTag = GenerationTags.BLOCKS
         stateDescription = ready
       },
-  ) {
-    StatTile(part = DosePart(count.toString(), unit))
-  }
+  )
 }
 
 /** Test tags for the F4 progress controls that are easy to confuse with other screen actions. */

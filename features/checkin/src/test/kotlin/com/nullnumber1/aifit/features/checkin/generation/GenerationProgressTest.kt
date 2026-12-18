@@ -160,7 +160,6 @@ class GenerationProgressTest {
     listOf(
         R.plurals.today_generating_elapsed,
         R.plurals.today_generating_blocks,
-        R.plurals.today_generating_blocks_unit,
       )
       .forEach { id ->
         listOf(0, 1, 2, 5, 11, 21).forEach { count ->
@@ -211,7 +210,7 @@ class GenerationProgressTest {
       }
     assertNodeFits(
       compose.onNodeWithTag(GenerationTags.BLOCKS, useUnmergedTree = true).fetchSemanticsNode(),
-      "blocks tile",
+      "blocks progress",
     )
     assertDots(caption)
   }

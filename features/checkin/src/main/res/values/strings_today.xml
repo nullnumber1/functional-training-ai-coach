@@ -40,10 +40,6 @@
     <item quantity="one">%1$d block ready</item>
     <item quantity="other">%1$d blocks ready</item>
   </plurals>
-  <plurals name="today_generating_blocks_unit">
-    <item quantity="one">block</item>
-    <item quantity="other">blocks</item>
-  </plurals>
   <string name="today_cancel">Cancel</string>
   <string name="today_error_with_workout">Generation failed. Your saved workout is still ready.</string>
   <string name="today_dismiss_error">Dismiss</string>
