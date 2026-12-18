@@ -387,7 +387,8 @@ class SummaryScreenScreenshotTest {
       // performScrollTo only brings the text to the viewport edge, under the save button's fade;
       // scroll the screen to its end, where the bottom padding lifts the last row above the button.
       compose.onNodeWithText(scrollTo, useUnmergedTree = true).performScrollTo()
-      compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy ->
+      val screen = compose.onNode(hasScrollAction())
+      screen.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy ->
         check(scrollBy(0f, MAX_SCROLL_PX)) { "the summary did not scroll toward its end" }
       }
       compose.waitForIdle()
