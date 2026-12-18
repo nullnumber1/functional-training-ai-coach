@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,9 +23,11 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * While the History header collapses, exactly one title is drawn and the large one is not cut by
- * the edge of its shrinking row (#501). M3 cross-fades a title copy in each row and clears the
- * semantics of the inactive one, so only the pixels show whether both copies are drawn.
+ * While the History header collapses, it draws exactly one readable title, never cut by an edge
+ * (#501). M3 cross-fades a title copy in each row and clears the semantics of the inactive one, so
+ * only the pixels show whether two copies are drawn: two copies make two separate bands of title
+ * pixels, a faded copy has no solid pixels, and a copy cut by its row is shorter than the title at
+ * either end of the collapse.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "ru-w412dp-h891dp-xxhdpi", fontScale = 2f)
@@ -34,13 +35,13 @@ class HistoryTitleCollapseTest {
 
   @get:Rule val compose = createComposeRule()
 
-  @Test fun `one uncut title at every collapse offset on a wide screen`() = assertOneUncutTitle()
+  @Test fun `one readable title at every collapse offset on a wide screen`() = assertOneTitle()
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w320dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `one uncut title at every collapse offset on a narrow screen`() = assertOneUncutTitle()
+  fun `one readable title at every collapse offset on a narrow screen`() = assertOneTitle()
 
-  private fun assertOneUncutTitle() {
+  private fun assertOneTitle() {
     lateinit var state: TopAppBarState
     var background = 0
     compose.setContent {
@@ -55,53 +56,71 @@ class HistoryTitleCollapseTest {
     val limit = state.heightOffsetLimit
     assertTrue("the bar must be able to collapse: limit $limit", limit < 0f)
 
+    val atRest = titleAt(state, 0f, background)
+    val collapsed = titleAt(state, 1f, background)
+    assertEquals("one title at rest: $atRest", 1, atRest.bands.size)
+    assertEquals("one title when collapsed: $collapsed", 1, collapsed.bands.size)
+    val shortest = minOf(atRest.bands.single().count(), collapsed.bands.single().count())
+    val solid = minOf(atRest.darkest, collapsed.darkest) * SOLID_SHARE
+
     for (step in 1 until STEPS) {
       val fraction = step.toFloat() / STEPS
-      compose.runOnIdle { state.heightOffset = limit * fraction }
-      val image = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).captureToImage().asAndroidBitmap()
-      // The expanded row is the bottom of the bar; M3 shrinks it by the rounded height offset.
-      val expandedRow = (-limit + state.heightOffset.roundToInt()).roundToInt()
-      val edge = image.height - expandedRow
-      val collapsedInk = image.inkRows(0, edge, background)
-      val expandedInk = image.inkRows(edge, image.height, background)
-
+      val title = titleAt(state, fraction, background)
       assertEquals(
-        "at collapse fraction $fraction exactly one row must draw the title: " +
-          "collapsed row ink $collapsedInk, expanded row ink $expandedInk",
+        "at collapse fraction $fraction one title must be drawn: $title",
         1,
-        listOf(collapsedInk, expandedInk).count { it > 0 },
+        title.bands.size,
       )
-      val atEdge = image.maxDelta(edge, (edge + EDGE_ROWS).coerceAtMost(image.height), background)
       assertTrue(
-        "at collapse fraction $fraction the large title is cut by its row edge: " +
-          "channel delta $atEdge right below the edge",
-        atEdge <= MAX_EDGE_DELTA,
+        "at collapse fraction $fraction the title is cut: ${title.bands.single().count()} " +
+          "pixel rows, the title has $shortest at the shorter end",
+        title.bands.single().count() >= shortest * WHOLE_SHARE,
+      )
+      assertTrue(
+        "at collapse fraction $fraction the title is faded: darkest ${title.darkest}, " +
+          "at least $solid expected",
+        title.darkest >= solid,
       )
     }
   }
 
-  private fun Bitmap.inkRows(from: Int, to: Int, background: Int): Int =
-    (from until to).count { y -> (0 until width).any { x -> getPixel(x, y) != background } }
+  private fun titleAt(state: TopAppBarState, fraction: Float, background: Int): TitleInk {
+    compose.runOnIdle { state.heightOffset = state.heightOffsetLimit * fraction }
+    val image = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).captureToImage().asAndroidBitmap()
+    val inkRows = (0 until image.height).filter { y -> image.rowDelta(y, background) > 0 }
+    val bands = mutableListOf<IntRange>()
+    inkRows.forEach { y ->
+      val last = bands.lastOrNull()
+      if (last != null && y == last.last + 1) bands[bands.lastIndex] = last.first..y
+      else bands += y..y
+    }
+    return TitleInk(bands, inkRows.maxOfOrNull { image.rowDelta(it, background) } ?: 0)
+  }
 
-  private fun Bitmap.maxDelta(from: Int, to: Int, background: Int): Int =
-    (from until to).maxOfOrNull { y ->
-      (0 until width).maxOf { x ->
-        val pixel = getPixel(x, y)
-        CHANNEL_SHIFTS.maxOf { shift ->
-          abs((pixel shr shift and CHANNEL) - (background shr shift and CHANNEL))
-        }
+  /** Largest channel difference from [background] in pixel row [y]. */
+  private fun Bitmap.rowDelta(y: Int, background: Int): Int =
+    (0 until width).maxOf { x ->
+      val pixel = getPixel(x, y)
+      CHANNEL_SHIFTS.maxOf { shift ->
+        abs((pixel shr shift and CHANNEL) - (background shr shift and CHANNEL))
       }
-    } ?: 0
+    }
+
+  /** Vertical bands of rows holding title pixels, and the strongest difference in them. */
+  private data class TitleInk(val bands: List<IntRange>, val darkest: Int)
 
   private companion object {
     /** Collapse fractions 0.05, 0.10 … 0.95: strictly between rest and fully collapsed. */
     const val STEPS = 20
 
-    /** Pixel rows right below the edge of the expanded row that must hold no solid letter. */
-    const val EDGE_ROWS = 2
+    /**
+     * The moving title is the large one scaled to the collapsed copy's line height; the two styles
+     * place glyphs a little differently in their lines, so its height is compared with a margin.
+     */
+    const val WHOLE_SHARE = 0.8f
 
-    /** Largest colour change allowed there; a hard-cut letter changes a channel by over 100. */
-    const val MAX_EDGE_DELTA = 24
+    /** A readable title keeps most of the contrast it has at either end. */
+    const val SOLID_SHARE = 0.8f
 
     const val CHANNEL = 0xFF
     val CHANNEL_SHIFTS = listOf(0, 8, 16)
