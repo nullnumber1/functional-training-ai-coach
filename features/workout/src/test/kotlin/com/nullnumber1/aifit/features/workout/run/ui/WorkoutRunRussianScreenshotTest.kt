@@ -5,7 +5,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -18,8 +17,7 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import com.nullnumber1.aifit.features.workout.run.vm.RunMapping
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
@@ -52,21 +50,15 @@ class WorkoutRunRussianScreenshotTest {
     compose.onAllNodesWithText("Упражнения").assertCountEquals(0)
   }
 
-  @Test
-  fun `ru amrap with round counter light`() =
-    capture(
-      longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS)),
-      "run_ru_amrap_light",
-    )
+  @Test fun `ru amrap light`() = capture(longRussianData(sampleAmrapState()), "run_ru_amrap_light")
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `ru amrap with round counter large font light`() {
-    val state = longRussianData(sampleAmrapState().copy(roundsCounted = AMRAP_ROUNDS))
+  fun `ru amrap large font light`() {
+    val state = longRussianData(sampleAmrapState())
     render(state)
     compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
     assertLongNames(state)
-    compose.onNodeWithText("раундов выполнено", useUnmergedTree = true).assertExists()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_ru_amrap_large_font_light.png")
@@ -81,23 +73,6 @@ class WorkoutRunRussianScreenshotTest {
     val state = forTimeLast()
     capture(state, "run_ru_for_time_last_large_font_light")
     assertLongNames(state)
-  }
-
-  /** The counter shows the number once: the plural label next to it has no number (PR #473). */
-  @Test
-  fun `ru rounds counter shows the number once`() {
-    render(sampleRunState().copy(canCountRounds = true, roundsCounted = 3))
-    assertTrue(
-      compose.onAllNodesWithText("3", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(),
-    )
-    compose.onNodeWithText("раунда выполнено", useUnmergedTree = true).assertExists()
-    assertEquals(
-      0,
-      compose
-        .onAllNodesWithText("3 раунда", substring = true, useUnmergedTree = true)
-        .fetchSemanticsNodes()
-        .size,
-    )
   }
 
   /** A For Time block on the last position, with an elapsed clock and no interval rounds. */
@@ -133,7 +108,11 @@ class WorkoutRunRussianScreenshotTest {
 
   private fun assertLongNames(state: RunUiState) {
     compose.onAllNodesWithText(state.title)[0].assertExists()
-    compose.onAllNodesWithText(EXERCISE_LONG)[0].assertExists()
+    // Without a hero card the exercise name lives only in the plan list, which this golden does
+    // not render.
+    if (RunMapping.heroShowsExercise(state.block)) {
+      compose.onAllNodesWithText(EXERCISE_LONG)[0].assertExists()
+    }
   }
 
   private fun capture(state: RunUiState, name: String) {
@@ -158,7 +137,6 @@ class WorkoutRunRussianScreenshotTest {
 private const val TITLE_LONG = "Тренировка всего тела с длинным названием блока"
 private const val EXERCISE_LONG = "Приседание со штангой на спине с длинным названием"
 private const val EXERCISE_SECOND = "Румынская тяга со штангой в длинной формулировке"
-private const val AMRAP_ROUNDS = 12
 private const val FOR_TIME_ELAPSED = 95
 private const val FOR_TIME_PROGRESS = 0.4f
 private const val FOR_TIME_MINUTES_LEFT = 2

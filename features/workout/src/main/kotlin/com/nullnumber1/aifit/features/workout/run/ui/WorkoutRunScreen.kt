@@ -90,6 +90,7 @@ import com.nullnumber1.aifit.core.ui.theme.TRACK_ALPHA
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
+import com.nullnumber1.aifit.features.workout.run.vm.RunMapping
 import kotlin.time.Duration.Companion.seconds
 
 private const val RING_TRACK_ALPHA = 0.2f
@@ -648,7 +649,10 @@ private fun CurrentBlockHero(
   val density = LocalDensity.current
   val nameStyle = MaterialTheme.typography.titleMedium
   val textMeasurer = rememberTextMeasurer()
-  val currentItem = currentBlockItem(state)
+  // A block without a known current exercise draws no card, so its name must not drive the
+  // compact layout either: a long first name would otherwise narrow a card that has no name.
+  val showExercise = RunMapping.heroShowsExercise(state.block)
+  val currentItem = currentBlockItem(state).takeIf { showExercise }
   val widestWord =
     remember(currentItem?.name, nameStyle, textMeasurer) {
       widestWordWidthPx(currentItem?.name, nameStyle, textMeasurer)
@@ -665,9 +669,10 @@ private fun CurrentBlockHero(
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     // Nested card, pager peek and row insets can leave a narrow screen too tight for a long
     // Russian word at large font. Reclaim the peek and card side insets for the exercise pager
-    // alone so the header, ring and counter keep their exact spacing while the name stays whole.
+    // alone so the header and ring keep their exact spacing while the name stays whole.
     val compactExercise =
-      needsCompactExercise(widestWordDp, maxWidth, baseInsets + techniqueWidth, tolerance)
+      showExercise &&
+        needsCompactExercise(widestWordDp, maxWidth, baseInsets + techniqueWidth, tolerance)
     val innerPadding = if (compactExercise) AppTheme.spacing.l else 0.dp
     val cardPadding = if (compactExercise) AppTheme.spacing.s else AppTheme.spacing.xl
     HeroCard(horizontalPadding = cardPadding) {
@@ -676,20 +681,19 @@ private fun CurrentBlockHero(
         state,
         Modifier.align(Alignment.CenterHorizontally).padding(horizontal = innerPadding),
       )
-      ExercisePager(
-        items = state.block.items,
-        currentIndex = state.itemIndex ?: 0,
-        techniqueAvailable = state.techniqueAvailable,
-        pagingEnabled = state.block.format != BlockFormat.Emom && !state.isFinished,
-        blockKey = state.blockIndex,
-        onPageChanged = onExerciseShown,
-        onClick = onItemClick,
-        onTechnique = onTechnique,
-        onNameLayout = onExerciseLayout,
-        compact = compactExercise,
-      )
-      if (state.canCountRounds) {
-        RoundsCounter(state.roundsCounted, Modifier.padding(horizontal = innerPadding))
+      if (showExercise) {
+        ExercisePager(
+          items = state.block.items,
+          currentIndex = state.itemIndex ?: 0,
+          techniqueAvailable = state.techniqueAvailable,
+          pagingEnabled = state.block.format != BlockFormat.Emom && !state.isFinished,
+          blockKey = state.blockIndex,
+          onPageChanged = onExerciseShown,
+          onClick = onItemClick,
+          onTechnique = onTechnique,
+          onNameLayout = onExerciseLayout,
+          compact = compactExercise,
+        )
       }
     }
   }
@@ -842,21 +846,6 @@ private fun CurrentExerciseDetails(
       )
     }
     DoseChipRow(doseParts(item.item))
-  }
-}
-
-@Composable
-private fun RoundsCounter(count: Int, modifier: Modifier = Modifier) {
-  Row(
-    modifier = modifier,
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(count.toString(), style = AppTheme.numerals.metric)
-    Text(
-      pluralStringResource(R.plurals.run_round_unit, count, count),
-      style = MaterialTheme.typography.labelLarge,
-    )
   }
 }
 
