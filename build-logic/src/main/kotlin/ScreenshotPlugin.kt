@@ -32,7 +32,10 @@ private fun matrixPointCount(mode: String): Int =
 class ScreenshotPlugin : Plugin<Project> {
   override fun apply(target: Project) {
     val matrixMode = target.providers.gradleProperty(LAYOUT_MATRIX_PROPERTY).orElse(FAST_MODE).get()
-    target.logger.lifecycle(
+    // Info level: the CI test step prints the mode once, at lifecycle level. Every Gradle
+    // invocation configures this plugin, so a lifecycle line here also appeared in ktfmt, detekt,
+    // lint and assemble logs, where it showed the default mode instead of the test mode (#506).
+    target.logger.info(
       "${target.path}: $LAYOUT_MATRIX_PROPERTY=$matrixMode (${matrixPointCount(matrixMode)} points)",
     )
     target.pluginManager.apply("io.github.takahirom.roborazzi")
