@@ -164,6 +164,30 @@ internal class WorkoutRunTechniqueViewModelTest {
     }
 
   @Test
+  fun `technique follows the sets item the finished rests moved the hero to`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModel(FakeRunWorkouts(threePositionRecord()), timer)
+      val collector = launch { vm.state.collect {} }
+      advanceUntilIdle()
+      repeat(2) {
+        vm.onAdjustEvent(RunAdjustEvent.Rest)
+        advanceUntilIdle()
+        vm.skipRest()
+        advanceUntilIdle()
+      }
+      assertEquals(1, assertIs<RunScreenState.Ready>(vm.state.value).run.itemIndex)
+
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      advanceUntilIdle()
+      collector.cancel()
+
+      val sheet = assertIs<RunSheet.Technique>(vm.sheet.value)
+      assertEquals(1, sheet.item)
+      assertEquals("Second movement", sheet.content.name)
+    }
+
+  @Test
   fun `a position without catalog technique still opens a sheet`() =
     runTest(dispatcher) {
       val vm =

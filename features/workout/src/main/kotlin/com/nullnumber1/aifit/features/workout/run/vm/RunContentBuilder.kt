@@ -23,6 +23,7 @@ internal fun buildRunData(
   counted: Int,
   workoutId: String,
   manualItemIndex: Int? = null,
+  restCounts: RestCounts = RestCounts(),
 ): RunData {
   val index = block.coerceIn(record.plan.blocks.indices)
   val planBlock = record.plan.blocks[index]
@@ -41,7 +42,7 @@ internal fun buildRunData(
         englishNames,
       )[index]
   val relevant = RunMapping.relevant(status, workoutId, index)
-  val done = doneKeys(record, index)
+  val done = runProgress(record, index, restCounts)
   val round = relevant?.state?.round
   val timer = RunMapping.timerUi(relevant, planBlock.format, planBlock.timer)
   val itemIndex = RunMapping.shownItemIndex(planBlock, done, round, manualItemIndex)
@@ -88,9 +89,3 @@ private fun plannedRestSec(planBlock: Block, itemIndex: Int?): Int? =
   } else {
     null
   }
-
-private fun doneKeys(record: WorkoutRecord, index: Int): Set<Pair<Int, Int>> =
-  record.setLogs
-    .filter { it.blockIndex == index && it.done }
-    .map { it.itemIndex to it.setIndex }
-    .toSet()

@@ -10,7 +10,6 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
-import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
@@ -56,7 +55,11 @@ internal class RunAdjustController(
   private val dictation: RunDictationController,
   private val writes: Mutex,
   private val currentBlock: () -> Int?,
-  private val timerStatus: () -> TimerStatus?,
+  /**
+   * Position the hero shows in a block of the given record: the same progress signal and manual
+   * page as the hero itself (#439), so the technique button opens the exercise on screen.
+   */
+  private val heroItem: (WorkoutRecord, Int) -> Int?,
   /** Applied only when the edit changes the spec of a currently running block (#543). */
   private val onTimerChanged: (Int, TimerSpec) -> Unit,
 ) {
@@ -152,14 +155,8 @@ internal class RunAdjustController(
       if (sheets.value != null) return@launch
       val current = record() ?: return@launch
       val block = currentBlock() ?: return@launch
-      val planBlock = current.plan.blocks.getOrNull(block) ?: return@launch
-      val done =
-        current.setLogs
-          .filter { it.blockIndex == block && it.done }
-          .map { it.itemIndex to it.setIndex }
-          .toSet()
-      val round = RunMapping.relevant(timerStatus(), workoutId, block)?.state?.round
-      publishTechnique(block, RunMapping.currentItemIndex(planBlock, done, round) ?: 0)
+      if (current.plan.blocks.getOrNull(block) == null) return@launch
+      publishTechnique(block, heroItem(current, block) ?: 0)
     }
   }
 
