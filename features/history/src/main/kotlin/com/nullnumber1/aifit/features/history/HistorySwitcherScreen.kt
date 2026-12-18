@@ -10,30 +10,43 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.TopAppBarState
+import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.lerp
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
@@ -45,7 +58,6 @@ import com.nullnumber1.aifit.features.history.list.sampleHistoryRows
 import com.nullnumber1.aifit.features.history.progress.ProgressContent
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.sampleProgress
-import kotlin.math.roundToInt
 
 /** Marks the scroll viewport whose top edge is faded under the pinned switch. */
 internal const val HISTORY_SCROLL_VIEWPORT_TAG = "history_scroll_viewport"
@@ -145,138 +157,150 @@ fun HistorySwitcherScreen(
   }
 }
 
-/** Marks the top bar so layout tests can measure a title against it. */
+/** Marks the History top bar, so tests can capture the collapsing header. */
 internal const val HISTORY_TOP_BAR_TAG = "history_top_bar"
 
-/** The M3 row copies of the title and the single title drawn between them. */
-internal const val HISTORY_TITLE_EXPANDED_TAG = "history_title_expanded"
-internal const val HISTORY_TITLE_COLLAPSED_TAG = "history_title_collapsed"
-internal const val HISTORY_TITLE_TAG = "history_title"
-
 /**
- * The expanded title copy is the one M3 gives a bigger text style than the collapsed copy. The
- * exact sizes come from the theme, so only their order is fixed here.
+ * Collapse fraction at which the title moves from the expanded row to the collapsed one. M3 moves
+ * the title semantics between the rows at the same point.
  */
-private const val EXPANDED_TITLE_MIN_FONT_SIZE = 30f
-
-/** Part of the collapse over which the M3 copies hand over to [HistoryTitle]. */
-private const val TITLE_HANDOFF = 0.05f
+private const val TITLE_SWAP_FRACTION = 0.5f
 
 /**
- * A large top app bar with exactly one title at every scroll offset. M3 composes the title slot in
- * both rows: the expanded copy fades out while the collapsed copy fades in, so a half-collapsed bar
- * draws the title twice and clips the expanded one to its shrinking row. Each M3 copy is kept only
- * at the end of its range, and [HistoryTitle] draws the title in between.
+ * The [LargeFlexibleTopAppBar] layout with one visible title at every collapse offset (#501).
+ *
+ * M3 composes the title in both rows and cross-fades the copies, so a half-collapsed bar drew a
+ * faded collapsed title above an expanded title whose top was cut by its shrinking row. Here the
+ * expanded copy is the only one drawn until [TITLE_SWAP_FRACTION], and the collapsed copy the only
+ * one from there on. The expanded copy fades to nothing by that point and its letters dissolve at
+ * the edge of its row instead of being cut by it.
  */
 @Composable
-private fun HistoryTopBar(scrollBehavior: TopAppBarScrollBehavior) {
-  val fraction = scrollBehavior.state.collapsedFraction
-  Layout(
-    content = {
-      LargeFlexibleTopAppBar(
-        title = { HistoryBarTitle(fraction) },
-        colors =
-          TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            // The collapsed bar keeps the TonalBackground, like the pinned switch below it, so
-            // the two form one surface and the content fade ends on the pixels behind it (#396).
-            scrolledContainerColor = Color.Transparent,
-          ),
-        scrollBehavior = scrollBehavior,
-      )
-      if (fraction > TITLE_HANDOFF && fraction < 1f) {
-        HistoryTitle(fraction, Modifier.fillMaxSize())
+internal fun HistoryTopBar(scrollBehavior: TopAppBarScrollBehavior) {
+  val state = scrollBehavior.state
+  TwoRowsTopAppBar(
+    title = { expanded ->
+      if (expanded) {
+        ExpandedHistoryTitle(state, rowHeight = LargeFlexibleTitleRowHeight)
+      } else {
+        CollapsedHistoryTitle(state)
       }
     },
     modifier = Modifier.testTag(HISTORY_TOP_BAR_TAG),
-  ) { measurables, constraints ->
-    val bar = measurables.first().measure(constraints)
-    val title = measurables.getOrNull(1)?.measure(Constraints.fixed(bar.width, bar.height))
-    layout(bar.width, bar.height) {
-      bar.placeRelative(0, 0)
-      title?.placeRelative(0, 0)
-    }
+    collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+    expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
+    colors =
+      TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        // The collapsed bar keeps the TonalBackground, like the pinned switch below it, so the
+        // two form one surface and the content fade ends on the pixels behind the bar (#396).
+        scrolledContainerColor = Color.Transparent,
+      ),
+    scrollBehavior = scrollBehavior,
+  )
+}
+
+private val LargeFlexibleTitleRowHeight =
+  TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
+    TopAppBarDefaults.LargeAppBarCollapsedHeight
+
+/** Alpha of the expanded title: full at rest, none from [TITLE_SWAP_FRACTION]. */
+private fun expandedTitleAlpha(collapsedFraction: Float): Float =
+  (1f - collapsedFraction / TITLE_SWAP_FRACTION).coerceIn(0f, 1f)
+
+@Composable
+private fun ExpandedHistoryTitle(state: TopAppBarState, rowHeight: Dp) {
+  // Recomposes only when the bar leaves or reaches rest; the alpha and the clipped edge are read
+  // while drawing, so scrolling neither recomposes nor remeasures the bar. At rest the title is
+  // drawn without a layer, exactly as LargeFlexibleTopAppBar draws it.
+  val collapsing by remember(state) { derivedStateOf { state.collapsedFraction > 0f } }
+  val hiddenTop = remember { mutableFloatStateOf(0f) }
+  val fade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
+  // M3 pads the large title 28 dp below the baseline (LargeTitleBottomPadding in AppBar.kt);
+  // TwoRowsTopAppBar leaves that to the title.
+  val bottomPadding = AppTheme.spacing.xl + AppTheme.spacing.xs
+  ProvideTextStyle(MaterialTheme.typography.displaySmall) {
+    Text(
+      text = stringResource(R.string.history_title),
+      modifier =
+        Modifier.largeTitleBottomPadding(bottomPadding, rowHeight)
+          .then(
+            if (collapsing) {
+              Modifier.onGloballyPositioned { hiddenTop.floatValue = it.clippedTop() }
+                .dissolveAtRowEdge(
+                  alpha = { expandedTitleAlpha(state.collapsedFraction) },
+                  edge = { hiddenTop.floatValue },
+                  fade = fade,
+                )
+            } else {
+              Modifier
+            },
+          ),
+    )
   }
 }
 
-/** One M3 row copy: the large title only while it fits, the collapsed one only when collapsed. */
 @Composable
-private fun HistoryBarTitle(fraction: Float) {
-  val expandedCopy = LocalTextStyle.current.fontSize.value >= EXPANDED_TITLE_MIN_FONT_SIZE
-  val title = stringResource(R.string.history_title)
-  when {
-    expandedCopy && fraction <= TITLE_HANDOFF -> {
-      val fade = 1f - fraction / TITLE_HANDOFF
-      Text(
-        text = title,
-        modifier =
-          Modifier.testTag(HISTORY_TITLE_EXPANDED_TAG)
-            .then(
-              // Leaving the modifier out at rest keeps the golden pixels identical.
-              if (fade < 1f) Modifier.graphicsLayer { alpha = fade } else Modifier,
-            ),
-      )
+private fun CollapsedHistoryTitle(state: TopAppBarState) {
+  val shown by
+    remember(state) {
+      derivedStateOf { state.collapsedFraction >= TITLE_SWAP_FRACTION }
     }
-    !expandedCopy && fraction >= 1f ->
-      Text(text = title, modifier = Modifier.testTag(HISTORY_TITLE_COLLAPSED_TAG))
-  }
+  Text(
+    text = stringResource(R.string.history_title),
+    // Hidden, the copy keeps its size, so the collapsed row is measured as before.
+    modifier = if (shown) Modifier else Modifier.graphicsLayer { alpha = 0f },
+  )
 }
 
 /**
- * The single title between the two M3 copies: its style shrinks from the expanded one to the
- * collapsed one and its position moves from the bottom of the bar to the collapsed row as the bar
- * collapses. It never leaves the bar, so no letters are cut by a hard edge.
+ * Pads the large title below its baseline the way M3 pads it in [LargeFlexibleTopAppBar]: up to
+ * [padding] from the baseline, but never making the title taller than its row.
  */
-@Composable
-private fun HistoryTitle(fraction: Float, modifier: Modifier = Modifier) {
-  val title = stringResource(R.string.history_title)
-  val style =
-    lerp(MaterialTheme.typography.displaySmall, MaterialTheme.typography.titleLarge, fraction)
-  val titleAlpha = ((fraction - TITLE_HANDOFF) / TITLE_HANDOFF).coerceIn(0f, 1f)
-  val expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight
-  val collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight
-  val startInset = AppTheme.spacing.l
-  val bottomInset = AppTheme.spacing.s
-  Layout(
-    content = {
-      Text(
-        text = title,
-        style = style,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.testTag(HISTORY_TITLE_TAG).graphicsLayer { this.alpha = titleAlpha },
-      )
-    },
-    modifier = modifier,
-  ) { measurables, constraints ->
-    val gutter = startInset.roundToPx()
-    val placeable =
-      measurables
-        .single()
-        .measure(
-          constraints.copy(
-            minWidth = 0,
-            minHeight = 0,
-            maxWidth = (constraints.maxWidth - 2 * gutter).coerceAtLeast(0),
+private fun Modifier.largeTitleBottomPadding(padding: Dp, rowHeight: Dp): Modifier =
+  layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val baseline = placeable[LastBaseline].takeIf { it != AlignmentLine.Unspecified } ?: 0
+    val fromBaseline = padding.roundToPx() - (placeable.height - baseline)
+    val room = (rowHeight.roundToPx() - placeable.height).coerceAtLeast(0)
+    val bottom = fromBaseline.coerceIn(0, room)
+    layout(placeable.width, placeable.height + bottom) { placeable.place(0, 0) }
+  }
+
+/** Pixels at the top of this node hidden by the bounds of its ancestors (its row clips it). */
+private fun LayoutCoordinates.clippedTop(): Float {
+  val visible = boundsInRoot()
+  return if (visible.height > 0f) visible.top - positionInRoot().y else size.height.toFloat()
+}
+
+/**
+ * Draws the content at [alpha] and dissolves it over [fade] pixels below [edge], the line where its
+ * row clips it, so no letter is cut by a hard edge.
+ */
+private fun Modifier.dissolveAtRowEdge(
+  alpha: () -> Float,
+  edge: () -> Float,
+  fade: Float,
+): Modifier = graphicsLayer {
+  compositingStrategy = CompositingStrategy.Offscreen
+  this.alpha = alpha()
+}
+  .drawWithContent {
+    drawContent()
+    val top = edge()
+    if (top > 0f) {
+      drawRect(
+        // DstIn keeps the content by the mask's alpha only; the mask colour is irrelevant.
+        brush =
+          Brush.verticalGradient(
+            listOf(Color.Transparent, Color.Transparent.copy(alpha = 1f)),
+            startY = top,
+            endY = top + fade,
           ),
-        )
-    val contentHeight =
-      (expandedHeight.toPx() + (collapsedHeight.toPx() - expandedHeight.toPx()) * fraction)
-        .roundToInt()
-    // The bar is as tall as its inset plus the current content height; only the inset is unknown.
-    val insetTop = (constraints.maxHeight - contentHeight).coerceAtLeast(0)
-    val expandedTop = constraints.maxHeight - placeable.height - bottomInset.roundToPx()
-    val collapsedTop = insetTop + (collapsedHeight.roundToPx() - placeable.height) / 2
-    val lowest = (constraints.maxHeight - placeable.height).coerceAtLeast(insetTop)
-    val top =
-      (expandedTop + (collapsedTop - expandedTop) * fraction).coerceIn(
-        insetTop.toFloat(),
-        lowest.toFloat(),
+        blendMode = BlendMode.DstIn,
       )
-    layout(constraints.maxWidth, constraints.maxHeight) {
-      placeable.placeRelative(gutter, top.roundToInt())
     }
   }
-}
 
 @Preview(name = "History switcher, workouts")
 @Composable
