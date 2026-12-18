@@ -334,7 +334,9 @@ private fun Placeable.baseline(): Int =
 /**
  * One number with its unit text. The unit text wraps beside the number at its own word spaces; it
  * moves under the number only when its first word does not fit beside it, so a number and the first
- * word of its unit part only when the two together are wider than the line.
+ * word of its unit part only when the two together are wider than the line. When a later unit word
+ * is wider than the room beside the number, only the first word stays there and the rest starts a
+ * full-width line, so no unit word is split (#440).
  */
 @Composable
 private fun RollingDoseGroup(
@@ -346,11 +348,22 @@ private fun RollingDoseGroup(
   onTextLayout: (TextLayoutResult) -> Unit,
 ) {
   val measurer = rememberTextMeasurer()
+  val words = trailing?.trim()?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
+  val firstWord = words.firstOrNull().orEmpty()
   Layout(
     content = {
       if (leading != null) Text(leading, style = unitStyle, onTextLayout = onTextLayout)
       RollingText(value, style = numberStyle)
-      if (trailing != null) Text(trailing, style = unitStyle, onTextLayout = onTextLayout)
+      if (trailing != null) {
+        // Only the texts the measure below picks are measured, so only those report a layout.
+        Text(trailing, style = unitStyle, onTextLayout = onTextLayout)
+        Text(" $firstWord", style = unitStyle, onTextLayout = onTextLayout)
+        Text(
+          trailing.trimStart().removePrefix(firstWord).trimStart(),
+          style = unitStyle,
+          onTextLayout = onTextLayout,
+        )
+      }
     },
   ) { measurables, constraints ->
     val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -358,7 +371,9 @@ private fun RollingDoseGroup(
     var index = 0
     val leadingText = leading?.let { measurables[index++].measure(loose) }
     val number = measurables[index++].measure(loose)
-    val trailingMeasurable = trailing?.let { measurables[index] }
+    val unitTexts = trailing?.let {
+      UnitTexts(measurables[index], measurables[index + 1], measurables[index + 2])
+    }
     // Rows of the group, each aligned by baseline; a row is a list of placeables side by side.
     val rows = mutableListOf<List<Placeable>>()
     if (leadingText != null) {
@@ -367,40 +382,62 @@ private fun RollingDoseGroup(
     } else {
       rows.add(listOf(number))
     }
-    if (trailing != null && trailingMeasurable != null) {
-      val firstWord = trailing.trim().substringBefore(' ')
-      val firstWordWidth =
+    if (unitTexts != null) {
+      placeTrailing(rows, unitTexts, words, loose) { text ->
         measurer
-          .measure(" $firstWord", unitStyle, density = this, layoutDirection = layoutDirection)
+          .measure(text, unitStyle, density = this, layoutDirection = layoutDirection)
           .size
           .width
-      val besideWidth =
-        if (loose.hasBoundedWidth) maxWidth - rows.last().sumOf { it.width } else maxWidth
-      if (firstWordWidth <= besideWidth) {
-        val text =
-          trailingMeasurable.measure(
-            if (loose.hasBoundedWidth) loose.copy(maxWidth = besideWidth) else loose,
-          )
-        rows[rows.lastIndex] = rows.last() + text
-      } else {
-        rows.add(listOf(trailingMeasurable.measure(loose)))
       }
     }
-    val baselines = rows.map { row -> row.maxOf { it.baseline() } }
-    val heights = rows.mapIndexed { i, row ->
-      baselines[i] + row.maxOf { it.height - it.baseline() }
+    layoutRows(rows)
+  }
+}
+
+/** The unit text after a number: [whole], or its first word [head] and the rest [tail]. */
+private class UnitTexts(val whole: Measurable, val head: Measurable, val tail: Measurable)
+
+/**
+ * Adds the unit text after the number in the last of [rows]: beside the number when its first word
+ * fits there, whole when every later word fits there too, otherwise only the first word beside and
+ * the rest on a full-width row below.
+ */
+private fun placeTrailing(
+  rows: MutableList<List<Placeable>>,
+  texts: UnitTexts,
+  words: List<String>,
+  loose: Constraints,
+  textWidth: (String) -> Int,
+) {
+  val besideWidth =
+    if (loose.hasBoundedWidth) loose.maxWidth - rows.last().sumOf { it.width } else loose.maxWidth
+  val beside = if (loose.hasBoundedWidth) loose.copy(maxWidth = besideWidth) else loose
+  when {
+    textWidth(" ${words.firstOrNull().orEmpty()}") > besideWidth ->
+      rows.add(listOf(texts.whole.measure(loose)))
+    words.drop(1).all { textWidth(it) <= besideWidth } ->
+      rows[rows.lastIndex] = rows.last() + texts.whole.measure(beside)
+    else -> {
+      rows[rows.lastIndex] = rows.last() + texts.head.measure(beside)
+      rows.add(listOf(texts.tail.measure(loose)))
     }
-    val width = rows.maxOf { row -> row.sumOf { it.width } }
-    layout(width, heights.sum(), mapOf(FirstBaseline to baselines.first())) {
-      var y = 0
-      rows.forEachIndexed { i, row ->
-        var x = 0
-        row.forEach {
-          it.placeRelative(x, y + baselines[i] - it.baseline())
-          x += it.width
-        }
-        y += heights[i]
+  }
+}
+
+/** Stacks [rows], each aligned by baseline; the first baseline is the group's. */
+private fun MeasureScope.layoutRows(rows: List<List<Placeable>>): MeasureResult {
+  val baselines = rows.map { row -> row.maxOf { it.baseline() } }
+  val heights = rows.mapIndexed { i, row -> baselines[i] + row.maxOf { it.height - it.baseline() } }
+  val width = rows.maxOf { row -> row.sumOf { it.width } }
+  return layout(width, heights.sum(), mapOf(FirstBaseline to baselines.first())) {
+    var y = 0
+    rows.forEachIndexed { i, row ->
+      var x = 0
+      row.forEach {
+        it.placeRelative(x, y + baselines[i] - it.baseline())
+        x += it.width
       }
+      y += heights[i]
     }
   }
 }
