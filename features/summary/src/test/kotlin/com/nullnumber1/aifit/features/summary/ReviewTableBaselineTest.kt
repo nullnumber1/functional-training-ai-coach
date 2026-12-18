@@ -4,9 +4,6 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,7 +13,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.runTimeLabel
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
@@ -53,7 +49,7 @@ class ReviewTableBaselineTest {
         "80",
         context.getString(CoreR.string.dose_unit_kg),
       )
-    assertPlanBaseline(planKg, fieldBaseline(context))
+    assertPlanBaseline(planKg, fieldBaseline())
 
     // Read-only row: both values are plain text lines.
     val valuePattern = context.getString(CoreR.string.value_with_unit)
@@ -69,19 +65,28 @@ class ReviewTableBaselineTest {
   }
 
   /**
-   * The baseline of the value text inside the weight field. The field's outer node holds the text
-   * layout but its bounds are the whole box; the visible value line is the node that carries the
-   * visual text, and its top is the top of the drawn line.
+   * The baseline of the value text inside the weight field. The field node holds the text layout,
+   * but its bounds are the whole outlined box, and the node that carries the visual text still
+   * includes the inner padding of the input. The drawn value line is the descendant whose bounds
+   * have the size of the text layout.
    */
-  private fun fieldBaseline(context: Context): Float {
-    val locale = context.resources.configuration.locales[0]
-    val value = formatEditableNumber(FIELD_KG, locale)
-    val valueNode =
-      compose.onAllNodes(hasText(value), useUnmergedTree = true).fetchSemanticsNodes().single {
-        it.config.getOrNull(SemanticsProperties.Text) != null
+  private fun fieldBaseline(): Float {
+    val field = compose.onNodeWithTag(KG_TAG, useUnmergedTree = true).fetchSemanticsNode()
+    val layout = layoutOf(field)
+    val lines =
+      field.descendants().filter {
+        abs(it.boundsInRoot.height - layout.size.height) < HALF_PX &&
+          abs(it.boundsInRoot.width - layout.size.width) < HALF_PX
       }
-    val layout = layoutOf(compose.onNodeWithTag(KG_TAG).fetchSemanticsNode())
-    return valueNode.boundsInRoot.top + layout.firstBaseline
+    val line =
+      checkNotNull(lines.singleOrNull()) {
+        "expected one drawn value line of ${layout.size} in the weight field, found ${lines.size}"
+      }
+    return line.boundsInRoot.top + layout.firstBaseline
+  }
+
+  private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap {
+    listOf(it) + it.descendants()
   }
 
   private fun assertPlanBaseline(planText: String, actualBaseline: Float) {
@@ -148,5 +153,6 @@ class ReviewTableBaselineTest {
   private companion object {
     const val KG_TAG = "summary-review-kg-s:0:0:0"
     const val FIELD_KG = 62.5
+    const val HALF_PX = 0.5f
   }
 }
