@@ -12,12 +12,15 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,6 +105,35 @@ class ChoiceButtonGroupTest {
 
     options.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     compose.onNodeWithContentDescription(MORE_OPTIONS).assertIsNotDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w320dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `crowded inline options stack vertically instead of breaking short words`() {
+    val firstPlace = "Cardiovascular Hall"
+    val selection = mutableStateOf(firstPlace)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf(firstPlace, "Riverside Park", "Home"),
+            selected = selection.value,
+            optionLabel = { it },
+            onSelect = { selection.value = it },
+            allowOverflow = false,
+            stackWhenCrowded = true,
+          )
+        }
+      }
+    }
+
+    compose.assertLayoutInvariants(compose.onRoot())
+    val first = compose.onNodeWithText(firstPlace).fetchSemanticsNode().boundsInRoot
+    val last = compose.onNodeWithText("Home").fetchSemanticsNode().boundsInRoot
+    assertTrue("expected stacked buttons: first=$first last=$last", last.top >= first.bottom)
+
+    compose.onNodeWithText("Home").performClick()
+    assertEquals("Home", selection.value)
   }
 
   private companion object {

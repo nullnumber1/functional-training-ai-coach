@@ -7,6 +7,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -73,17 +76,93 @@ class ExerciseDetailTest {
   }
 
   @Test
-  fun `a session without weighted sets shows only its date`() {
+  fun `a session without logged sets shows its workout title and Not logged`() {
     val state =
       sampleDetailContent.copy(
         topKg = emptyList(),
-        lastSessions = listOf(SessionFacts(LocalDate.of(2026, 12, 5), emptyList())),
+        lastSessions =
+          listOf(
+            SessionFacts(
+              LocalDate.of(2026, 12, 5),
+              emptyList(),
+              workoutTitle = "Morning strength",
+            ),
+          ),
       )
     compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
 
     compose.onNodeWithText("Dec 5").assertExists()
+    compose.onNodeWithText("Morning strength").assertExists()
+    compose.onNodeWithText(label(R.string.catalog_detail_not_logged)).assertExists()
     compose.onNodeWithText(label(R.string.catalog_detail_not_done_yet)).assertDoesNotExist()
     compose.onAllNodesWithContentDescription("kg", substring = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun `two sessions on one date tell their workouts apart in English`() {
+    assertDistinctSessionRows()
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `two sessions on one date tell their workouts apart in Russian`() {
+    assertDistinctSessionRows()
+  }
+
+  /** One empty and one logged session on the same date: each row names its workout and state. */
+  private fun assertDistinctSessionRows() {
+    val state =
+      sampleDetailContent.copy(
+        topKg = emptyList(),
+        sessionCount = 2,
+        lastSessions =
+          listOf(
+            SessionFacts(
+              LocalDate.of(2026, 12, 13),
+              emptyList(),
+              workoutTitle = "Morning strength",
+            ),
+            SessionFacts(
+              LocalDate.of(2026, 12, 13),
+              listOf(SetFact(60.0, 5), SetFact(62.5, 3)),
+              workoutTitle = "Evening session",
+            ),
+          ),
+      )
+    compose.setContent { AppTheme { Surface { ExerciseDetailScreen(state, {}, {}) } } }
+
+    val first = "$DETAIL_SESSION_ROW_TAG:0"
+    val second = "$DETAIL_SESSION_ROW_TAG:1"
+    compose
+      .onNode(
+        hasText("Morning strength") and hasAnyAncestor(hasTestTag(first)),
+        useUnmergedTree = true,
+      )
+      .assertExists()
+    compose
+      .onNode(
+        hasText(label(R.string.catalog_detail_not_logged)) and hasAnyAncestor(hasTestTag(first)),
+        useUnmergedTree = true,
+      )
+      .assertExists()
+    compose
+      .onNode(
+        hasText("Evening session") and hasAnyAncestor(hasTestTag(second)),
+        useUnmergedTree = true,
+      )
+      .assertExists()
+    compose
+      .onAllNodesWithContentDescription(repsChip(5), useUnmergedTree = true)
+      .assertCountEquals(1)
+    compose
+      .onAllNodesWithContentDescription(repsChip(3), useUnmergedTree = true)
+      .assertCountEquals(1)
+    compose
+      .onNode(
+        hasText(label(R.string.catalog_detail_not_logged)) and hasAnyAncestor(hasTestTag(second)),
+        useUnmergedTree = true,
+      )
+      .assertDoesNotExist()
   }
 
   @Test
@@ -335,6 +414,15 @@ class ExerciseDetailTest {
           R.plurals.catalog_detail_sessions,
           count,
         )
+    return "$count $unit"
+  }
+
+  /** Spoken chip text, composed from the plural unit of the current UI locale. */
+  private fun repsChip(count: Int): String {
+    val unit =
+      ApplicationProvider.getApplicationContext<Context>()
+        .resources
+        .getQuantityString(CoreR.plurals.dose_unit_reps, count)
     return "$count $unit"
   }
 

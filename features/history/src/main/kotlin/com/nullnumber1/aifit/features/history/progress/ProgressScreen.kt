@@ -55,6 +55,7 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
@@ -76,6 +77,7 @@ import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
 import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.WordBreakAwareLayout
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.text
 import java.time.LocalDate
@@ -260,14 +262,16 @@ private fun RepeatedRunCard(run: RepeatedRunUi) {
     modifier = Modifier.padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
+    val title = stringResource(R.string.progress_repeated_run_title, place, titleDistance)
     Text(
-      text = stringResource(R.string.progress_repeated_run_title, place, titleDistance),
-      // ICU breaking keeps words whole and allows a split after an existing hyphen; a word that
-      // cannot fit on a line at all gets a visible hyphen from the text locale's hyphenation rules.
+      // Display only: the zero-width space is a break opportunity after a hyphen already in the
+      // name. Automatic hyphenation is forbidden because it inserts hyphens into ordinary words and
+      // renders differently on the device than in the layout used by tests.
+      text = title.breakableAfterHyphens(),
       style =
         MaterialTheme.typography.titleMedium.copy(
           lineBreak = LineBreak.Paragraph,
-          hyphens = Hyphens.Auto,
+          hyphens = Hyphens.None,
         ),
       modifier = Modifier.semantics { heading() },
     )
@@ -371,21 +375,41 @@ private fun AttendanceIsland(
           verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
         ) {
           stacks.places.forEach { place ->
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-            ) {
+            val placeName = place.text().breakableAfterHyphens()
+            val swatch: @Composable () -> Unit = {
               Box(
                 Modifier.size(AppTheme.sizes.legendSwatch)
                   .clip(MaterialTheme.shapes.extraSmall)
                   .background(stacks.colorByPlace.getValue(place)),
               )
-              Text(
-                text = place.text(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
             }
+            WordBreakAwareLayout(
+              inline = { onTextLayout ->
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+                ) {
+                  swatch()
+                  Text(
+                    text = placeName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    onTextLayout = onTextLayout,
+                  )
+                }
+              },
+              stacked = {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                  swatch()
+                  Text(
+                    text = placeName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              },
+              inputs = arrayOf(placeName),
+            )
           }
         }
       }
@@ -581,7 +605,7 @@ private fun TrendBadge(trend: Trend) {
       Trend.Down ->
         Triple(R.string.progress_trend_down, Icons.Filled.KeyboardArrowDown, BadgeTone.Tertiary)
     }
-  StatusBadge(label = stringResource(label), tone = tone, icon = icon)
+  StatusBadge(label = stringResource(label), tone = tone, icon = icon, wrapLabel = true)
 }
 
 @Composable

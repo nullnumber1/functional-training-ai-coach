@@ -174,6 +174,8 @@ Every change passes the same local gate:
 ./gradlew ktfmtCheck detekt lintDebug testDebugUnitTest verifyRoborazziDebug assembleDebug
 ```
 
+Layout matrix tests run the fast subset by default (2 points: font 2.0, ru, 320dp and font 1.0, en, 412dp). Add `-Playout.matrix=full` to run all 30 points; CI uses `full` on every run except the executor gate branches (`ci/batch/gate-*`).
+
 Golden images are recorded on one machine only, because fonts differ across operating systems: `./gradlew recordRoborazziDebug`, or for one module `./gradlew :features:workout:recordRoborazziDebug`.
 
 ## Disclaimer
