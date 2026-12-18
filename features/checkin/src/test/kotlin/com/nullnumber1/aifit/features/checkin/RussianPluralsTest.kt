@@ -48,7 +48,6 @@ class RussianPluralsTest {
     val xml = File("src/main/res/values-ru/strings_today.xml").readText()
     listOf(
         "today_generating_elapsed",
-        "today_generating_chars",
         "today_generating_blocks",
         "today_last_workout_days",
       )
@@ -76,14 +75,6 @@ class RussianPluralsTest {
             5 to "5 секунд",
             11 to "11 секунд",
             21 to "21 секунда",
-          ),
-        R.plurals.today_generating_chars to
-          mapOf(
-            1 to "Получен 1 символ",
-            2 to "Получено 2 символа",
-            5 to "Получено 5 символов",
-            11 to "Получено 11 символов",
-            21 to "Получен 21 символ",
           ),
         R.plurals.today_generating_blocks to
           mapOf(

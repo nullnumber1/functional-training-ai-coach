@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ai.structured.WorkoutStreamProgress
@@ -60,25 +64,15 @@ fun GenerationProgress(
       // The row's bottom alignment line sits on the caption baseline, not below its descenders.
       LoadingDots(modifier = Modifier.alignBy { it.measuredHeight }, color = captionColor)
     }
-    val detail = detailCount(progress)
+    val blocksReady = progress?.completedBlocks?.takeIf { it > 0 }
     // No empty column in the idle state: existing golden screenshots keep their spacing.
-    if (detail != null || elapsedSeconds != null) {
+    if (blocksReady != null || elapsedSeconds != null) {
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
-        if (detail != null) {
-          Text(
-            modifier = Modifier.semantics { testTag = GenerationTags.DETAIL },
-            text =
-              pluralStringResource(
-                detail.first,
-                detail.second,
-                detail.second,
-              ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
+        if (blocksReady != null) {
+          BlocksProgress(blocksReady)
         }
         if (elapsedSeconds != null) {
           Text(
@@ -120,19 +114,27 @@ private fun captionRes(late: Boolean, stage: WorkoutStreamStage?): Int =
     WorkoutStreamStage.Repairing -> R.string.today_generating_repairing
   }
 
-/** Blocks take precedence over characters; null means there is nothing to count yet. */
-private fun detailCount(progress: WorkoutStreamProgress?): Pair<Int, Int>? =
-  when {
-    progress == null -> null
-    progress.completedBlocks > 0 -> R.plurals.today_generating_blocks to progress.completedBlocks
-    progress.receivedChars > 0 -> R.plurals.today_generating_chars to progress.receivedChars
-    else -> null
-  }
+/**
+ * Stream progress after the first block: an animated indicator whose state description carries the
+ * ready-block count. The raw received-character count is deliberately not shown: it is a technical
+ * detail of the stream that changes several times a second.
+ */
+@Composable
+private fun BlocksProgress(count: Int) {
+  val ready = pluralStringResource(R.plurals.today_generating_blocks, count, count)
+  LinearWavyProgressIndicator(
+    modifier =
+      Modifier.fillMaxWidth().clearAndSetSemantics {
+        testTag = GenerationTags.BLOCKS
+        stateDescription = ready
+      },
+  )
+}
 
 /** Test tags for the F4 progress controls that are easy to confuse with other screen actions. */
 internal object GenerationTags {
   const val CANCEL = "generation-cancel"
-  const val DETAIL = "generation-detail"
+  const val BLOCKS = "generation-blocks"
   const val ELAPSED = "generation-elapsed"
 }
 
