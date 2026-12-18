@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessor
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.withMergedIds
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import java.time.ZoneId
@@ -66,10 +67,12 @@ class HistoryDetailViewModel(
           CatalogSnapshot(
             names = names,
             englishNames = englishNames,
+            // Merged ids point at the kept exercise, so an item stored under a dropped id opens
+            // the same sheet as the current one (#417, #443).
             techniques =
-              exercises.associate {
-                it.id.value to techniqueContent(it, it.name, texts[it.id.value])
-              },
+              exercises
+                .associate { it.id.value to techniqueContent(it, it.name, texts[it.id.value]) }
+                .withMergedIds(),
           )
         },
         workouts.observePlaceNames(),
