@@ -36,10 +36,6 @@
     <item quantity="one">%1$d s</item>
     <item quantity="other">%1$d s</item>
   </plurals>
-  <plurals name="today_generating_chars">
-    <item quantity="one">Received %1$d character</item>
-    <item quantity="other">Received %1$d characters</item>
-  </plurals>
   <plurals name="today_generating_blocks">
     <item quantity="one">%1$d block ready</item>
     <item quantity="other">%1$d blocks ready</item>

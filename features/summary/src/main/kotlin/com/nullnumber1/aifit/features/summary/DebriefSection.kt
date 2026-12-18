@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,6 +50,8 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
+import com.nullnumber1.aifit.core.ui.label.runTimeLabel
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.util.Locale
@@ -347,121 +348,224 @@ private fun ReviewTable(
         }
         previousGroup = group
       }
-      Row(
+      val locale = LocalConfiguration.current.locales[0]
+      val planLines = row.plan.lines(editable = false)
+      val actualLines = row.actual.lines(editable = row.editableKg)
+      Column(
         modifier =
           Modifier.fillMaxWidth()
             .clickable(
               onClick = { onRowClick(row.key) },
               onClickLabel = stringResource(R.string.summary_debrief_edit_row),
             )
-            .testTag("summary-review-row-${row.key}"),
+            .testTag("summary-review-row-${row.key}")
+            .padding(vertical = AppTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
-        ValueCell(
-          row.plan,
-          editable = false,
-          key = row.key,
-          revision = row.revision,
-          onKgChanged = { _, _ -> },
-        )
-        ValueCell(
-          row.actual,
-          editable = row.editableKg,
-          key = row.key,
-          revision = row.revision,
-          onKgChanged = onKgChanged,
-        )
+        // The first plan and actual lines align on their first baseline: the value inside the kg
+        // field reports the baseline of its text, so the plan line sits on the same line as the
+        // entered weight, and two plain lines share it as well.
+        Row(modifier = Modifier.fillMaxWidth()) {
+          ReviewLineContent(
+            planLines.firstOrNull(),
+            key = row.key,
+            revision = row.revision,
+            locale = locale,
+            onKgChanged = onKgChanged,
+            modifier = Modifier.weight(1f).alignByBaseline(),
+          )
+          ReviewLineContent(
+            actualLines.firstOrNull(),
+            key = row.key,
+            revision = row.revision,
+            locale = locale,
+            onKgChanged = onKgChanged,
+            modifier = Modifier.weight(1f).alignByBaseline(),
+          )
+        }
+        if (planLines.size > 1 || actualLines.size > 1) {
+          Row(modifier = Modifier.fillMaxWidth()) {
+            ReviewLines(
+              planLines.drop(1),
+              key = row.key,
+              revision = row.revision,
+              locale = locale,
+              onKgChanged = onKgChanged,
+              modifier = Modifier.weight(1f),
+            )
+            ReviewLines(
+              actualLines.drop(1),
+              key = row.key,
+              revision = row.revision,
+              locale = locale,
+              onKgChanged = onKgChanged,
+              modifier = Modifier.weight(1f),
+            )
+          }
+        }
       }
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
   }
 }
 
+/**
+ * One value line of a review cell, in the order the cell shows its values. The table renders the
+ * first plan and actual line together so they can share a baseline, and the rest below.
+ */
+private sealed interface ReviewLine {
+  data class KgField(val kg: Double?) : ReviewLine
+
+  data class Kg(val kg: Double) : ReviewLine
+
+  data class Reps(val count: Int) : ReviewLine
+
+  data class Time(val seconds: Int) : ReviewLine
+
+  data class Distance(val meters: Double) : ReviewLine
+
+  data class Rounds(val count: Int) : ReviewLine
+
+  data class ExtraReps(val count: Int) : ReviewLine
+
+  data object Capped : ReviewLine
+
+  data object NotRecorded : ReviewLine
+
+  data object Skipped : ReviewLine
+}
+
+/** Splits a cell into lines, keeping the order and the "not recorded" / "skipped" markers. */
+private fun ReviewValues?.lines(editable: Boolean): List<ReviewLine> {
+  val values = this ?: return listOf(ReviewLine.NotRecorded)
+  return buildList {
+    if (!values.done) add(ReviewLine.Skipped)
+    // Every done set has a weight cell, even when the debrief did not extract a kg value. A
+    // skipped set has no cell and is not reported as missing a weight.
+    if (editable && values.done) add(ReviewLine.KgField(values.kg))
+    else values.kg?.let { add(ReviewLine.Kg(it)) }
+    values.reps?.let { add(ReviewLine.Reps(it)) }
+    values.timeSec?.let { add(ReviewLine.Time(it)) }
+    values.distanceM?.let { add(ReviewLine.Distance(it)) }
+    values.rounds?.let { add(ReviewLine.Rounds(it)) }
+    values.extraReps?.let { add(ReviewLine.ExtraReps(it)) }
+    if (values.cappedOut == true) add(ReviewLine.Capped)
+  }
+}
+
+/** Stacks the remaining lines of one cell under its first line. */
 @Composable
-private fun RowScope.ValueCell(
-  values: ReviewValues?,
-  editable: Boolean,
+private fun ReviewLines(
+  lines: List<ReviewLine>,
   key: String,
   revision: Int,
+  locale: Locale,
   onKgChanged: (String, Double?) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val locale = LocalConfiguration.current.locales[0]
   Column(
-    modifier = Modifier.weight(1f).padding(vertical = AppTheme.spacing.xs),
+    modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
   ) {
-    if (values == null) {
-      Text(
-        text = stringResource(R.string.summary_debrief_not_recorded),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-      return@Column
-    }
-    if (!values.done) {
-      Text(
-        text = stringResource(R.string.summary_debrief_skipped),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-    // Every done set has a weight cell, even when the debrief did not extract a kg value. A skipped
-    // set has no cell and is not reported as missing a weight.
-    if (editable && values.done) {
-      EditableKg(key = key, revision = revision, kg = values.kg, locale = locale) {
-        onKgChanged(key, it)
-      }
-    } else {
-      values.kg?.let { kg ->
-        Text(
-          text = stringResource(R.string.summary_debrief_kg, formatNumber(kg, locale)),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-      }
-    }
-    values.reps?.let {
-      Text(
-        text = pluralStringResource(R.plurals.summary_debrief_reps, it, it),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-    values.timeSec?.let {
-      Text(
-        text = stringResource(R.string.summary_debrief_time, it),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-    values.distanceM?.let {
-      Text(
-        text = stringResource(R.string.summary_debrief_distance, formatNumber(it, locale)),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-    values.rounds?.let {
-      Text(
-        text = pluralStringResource(R.plurals.summary_debrief_rounds, it, it),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-    values.extraReps?.let {
-      Text(
-        text = pluralStringResource(R.plurals.summary_debrief_reps, it, it),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-    if (values.cappedOut == true) {
-      Text(
-        text = stringResource(R.string.summary_debrief_capped),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+    lines.forEach {
+      ReviewLineContent(
+        it,
+        key = key,
+        revision = revision,
+        locale = locale,
+        onKgChanged = onKgChanged,
       )
     }
   }
+}
+
+@Composable
+private fun ReviewLineContent(
+  line: ReviewLine?,
+  key: String,
+  revision: Int,
+  locale: Locale,
+  onKgChanged: (String, Double?) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  if (line == null) {
+    // A cell with no value keeps its column width so the other column stays in place.
+    Box(modifier)
+    return
+  }
+  // Dose captions come from the shared label helpers, so a metcon cap reads like the run screen
+  // ("12 min" / "1 min 30 s") instead of a bare number of seconds.
+  val valuePattern = stringResource(CoreR.string.value_with_unit)
+  val hoursUnit = stringResource(CoreR.string.dose_unit_hours)
+  val minutesUnit = stringResource(CoreR.string.dose_unit_minutes)
+  val secondsUnit = stringResource(CoreR.string.dose_unit_seconds)
+  val kgUnit = stringResource(CoreR.string.dose_unit_kg)
+  val metersUnit = stringResource(CoreR.string.dose_unit_meters)
+  when (line) {
+    is ReviewLine.KgField ->
+      EditableKg(
+        key = key,
+        revision = revision,
+        kg = line.kg,
+        locale = locale,
+        modifier = modifier,
+      ) {
+        onKgChanged(key, it)
+      }
+    is ReviewLine.Kg ->
+      ValueText(formatValueWithUnit(valuePattern, formatNumber(line.kg, locale), kgUnit), modifier)
+    is ReviewLine.Reps ->
+      ValueText(
+        formatValueWithUnit(
+          valuePattern,
+          line.count.toString(),
+          pluralStringResource(CoreR.plurals.dose_unit_reps, line.count),
+        ),
+        modifier,
+      )
+    is ReviewLine.Time ->
+      ValueText(
+        runTimeLabel(line.seconds, hoursUnit, minutesUnit, secondsUnit, valuePattern),
+        modifier,
+      )
+    is ReviewLine.Distance ->
+      ValueText(
+        formatValueWithUnit(valuePattern, formatNumber(line.meters, locale), metersUnit),
+        modifier,
+      )
+    is ReviewLine.Rounds ->
+      ValueText(
+        formatValueWithUnit(
+          valuePattern,
+          line.count.toString(),
+          pluralStringResource(CoreR.plurals.dose_unit_rounds, line.count),
+        ),
+        modifier,
+      )
+    is ReviewLine.ExtraReps ->
+      ValueText(
+        formatValueWithUnit(
+          valuePattern,
+          line.count.toString(),
+          pluralStringResource(CoreR.plurals.dose_unit_reps, line.count),
+        ),
+        modifier,
+      )
+    ReviewLine.Capped -> ValueText(stringResource(R.string.summary_debrief_capped), modifier)
+    ReviewLine.NotRecorded ->
+      ValueText(stringResource(R.string.summary_debrief_not_recorded), modifier)
+    ReviewLine.Skipped -> ValueText(stringResource(R.string.summary_debrief_skipped), modifier)
+  }
+}
+
+@Composable
+private fun ValueText(text: String, modifier: Modifier = Modifier) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurface,
+    modifier = modifier,
+  )
 }
 
 @Composable
@@ -470,6 +574,7 @@ private fun EditableKg(
   revision: Int,
   kg: Double?,
   locale: Locale,
+  modifier: Modifier = Modifier,
   onChange: (Double?) -> Unit,
 ) {
   // A full editor save bumps the revision and refreshes the field; inline typing keeps its text.
@@ -483,9 +588,17 @@ private fun EditableKg(
       text = value
       onChange(value.replace(',', '.').toDoubleOrNull())
     },
-    label = { Text(stringResource(R.string.summary_debrief_kg_label)) },
+    // The unit is an inline suffix instead of a floating label: without the label the value text
+    // is centered in the field, on the same line as the plan value beside it.
+    suffix = {
+      Text(
+        text = stringResource(CoreR.string.dose_unit_kg),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+    },
+    textStyle = MaterialTheme.typography.bodyMedium,
     singleLine = true,
-    modifier = Modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
+    modifier = modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
   )
 }
 

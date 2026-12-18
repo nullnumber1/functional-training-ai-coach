@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,6 +44,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+
+/** Larger than any screen's scroll range: a scroll by it lands at the end. */
+private const val MAX_SCROLL_PX = 100_000f
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -100,9 +106,10 @@ class SummaryScreenScreenshotTest {
     assertAllTextFromResources(
       compose,
       allow = { text ->
-        // Synthetic title and resolved catalog names passed by this test.
+        // Synthetic title, resolved catalog names and the entered weight passed by this test.
         text == "Morning strength" ||
-          text in reviewNames.values.flatMap { listOf(it.nameLocal, it.nameEnglish) }
+          text in reviewNames.values.flatMap { listOf(it.nameLocal, it.nameEnglish) } ||
+          text == "62.5"
       },
     )
   }
@@ -206,6 +213,32 @@ class SummaryScreenScreenshotTest {
   fun debriefReviewRuLargeFont() =
     captureDebrief(review(), "summary_debrief_review_ru_font_2", ru = true)
 
+  // The metcon time cap sits below the squat rows; these captures scroll it into view so the cap
+  // cell itself is on the golden (#409).
+  @Test
+  fun debriefReviewCap() =
+    captureDebrief(review(), "summary_debrief_review_cap", scrollTo = "12 min")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun debriefReviewCapRu() =
+    captureDebrief(review(), "summary_debrief_review_cap_ru", ru = true, scrollTo = "12 мин")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun debriefReviewCapLargeFont() =
+    captureDebrief(review(), "summary_debrief_review_cap_font_2", scrollTo = "12 min")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun debriefReviewCapRuLargeFont() =
+    captureDebrief(
+      review(),
+      "summary_debrief_review_cap_ru_font_2",
+      ru = true,
+      scrollTo = "12 мин",
+    )
+
   @Test fun debriefError() = captureDebrief(error(), "summary_debrief_error")
 
   @Test
@@ -284,6 +317,13 @@ class SummaryScreenScreenshotTest {
               ),
               null,
             ),
+            Block(
+              BlockKind.Metcon,
+              BlockFormat.Amrap,
+              TimerSpec(720, null, null, null, null, null),
+              emptyList(),
+              null,
+            ),
           ),
         ),
         DebriefFacts(setLogs = listOf(SetLog(0, 0, 0, 62.5, 6, null, true))),
@@ -318,6 +358,7 @@ class SummaryScreenScreenshotTest {
     name: String,
     ru: Boolean = false,
     mode: ThemeMode = ThemeMode.Light,
+    scrollTo: String? = null,
   ) {
     val callbacks = DebriefCallbacks({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
     compose.setContent {
@@ -342,6 +383,17 @@ class SummaryScreenScreenshotTest {
           )
         }
       }
+    }
+    if (scrollTo != null) {
+      // performScrollTo only brings the text to the viewport edge, under the save button's fade;
+      // scroll the screen to its end, where the bottom padding lifts the last row above the button.
+      compose.onNodeWithText(scrollTo, useUnmergedTree = true).performScrollTo()
+      val screen = compose.onNode(hasScrollAction())
+      screen.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy ->
+        check(scrollBy(0f, MAX_SCROLL_PX)) { "the summary did not scroll toward its end" }
+      }
+      compose.waitForIdle()
+      compose.onNodeWithText(scrollTo, useUnmergedTree = true).assertIsDisplayed()
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()

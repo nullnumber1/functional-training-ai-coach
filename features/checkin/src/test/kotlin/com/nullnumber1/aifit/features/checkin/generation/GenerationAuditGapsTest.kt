@@ -88,8 +88,8 @@ class GenerationAuditGapsTest {
     val center = compose.onRoot().fetchSemanticsNode().size.width / 2f
     val tolerance = with(compose.density) { 1.dp.toPx() }
     listOf(
-        GenerationTags.DETAIL to
-          compose.onNodeWithTag(GenerationTags.DETAIL, useUnmergedTree = true).fetchSemanticsNode(),
+        GenerationTags.BLOCKS to
+          compose.onNodeWithTag(GenerationTags.BLOCKS, useUnmergedTree = true).fetchSemanticsNode(),
         GenerationTags.ELAPSED to
           compose
             .onNodeWithTag(GenerationTags.ELAPSED, useUnmergedTree = true)

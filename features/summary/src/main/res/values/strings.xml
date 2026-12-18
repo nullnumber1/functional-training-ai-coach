@@ -39,7 +39,6 @@
   <string name="summary_debrief_edit_row">Edit result</string>
   <string name="summary_debrief_exercise_unknown">Exercise</string>
   <string name="summary_debrief_skipped">Skipped</string>
-  <string name="summary_debrief_kg">%1$s kg</string>
   <string name="summary_debrief_kg_label">kg</string>
   <string name="summary_debrief_reps_label">Reps</string>
   <string name="summary_debrief_time_label">Time (minutes and seconds)</string>
@@ -49,18 +48,8 @@
   <string name="summary_debrief_rounds_label">Rounds</string>
   <string name="summary_debrief_extra_reps_label">Extra reps</string>
   <string name="summary_debrief_distance_label">Distance in meters</string>
-  <string name="summary_debrief_time">%1$d s</string>
-  <string name="summary_debrief_distance">%1$s m</string>
   <string name="summary_debrief_capped">Time cap</string>
   <string name="summary_debrief_error_title">Couldn\'t determine the results</string>
   <string name="summary_debrief_error_body">Check the connection and try again, or save the workout without details.</string>
   <string name="summary_debrief_save_without">Save without details</string>
-  <plurals name="summary_debrief_reps">
-    <item quantity="one">%1$d rep</item>
-    <item quantity="other">%1$d reps</item>
-  </plurals>
-  <plurals name="summary_debrief_rounds">
-    <item quantity="one">%1$d round</item>
-    <item quantity="other">%1$d rounds</item>
-  </plurals>
 </resources>

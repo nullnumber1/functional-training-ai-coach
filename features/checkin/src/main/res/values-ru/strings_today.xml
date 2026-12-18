@@ -40,12 +40,6 @@
     <item quantity="many">%1$d секунд</item>
     <item quantity="other">%1$d секунды</item>
   </plurals>
-  <plurals name="today_generating_chars">
-    <item quantity="one">Получен %1$d символ</item>
-    <item quantity="few">Получено %1$d символа</item>
-    <item quantity="many">Получено %1$d символов</item>
-    <item quantity="other">Получено %1$d символа</item>
-  </plurals>
   <plurals name="today_generating_blocks">
     <item quantity="one">Готов %1$d блок</item>
     <item quantity="few">Готово %1$d блока</item>
