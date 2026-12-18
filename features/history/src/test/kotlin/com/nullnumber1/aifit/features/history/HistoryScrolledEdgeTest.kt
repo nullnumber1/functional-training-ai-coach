@@ -20,7 +20,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
-import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeTop
+import com.nullnumber1.aifit.core.ui.testing.FadeEdge
+import com.nullnumber1.aifit.core.ui.testing.assertScrollEdgeFade
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
@@ -87,6 +89,22 @@ class HistoryScrolledEdgeTest {
     assertFadeApplied(viewportScrolls = true)
   }
 
+  @Test
+  @Config(fontScale = 1f)
+  fun `top fade meets the pinned switch at font scale one`() = checkTopFade()
+
+  @Test fun `top fade meets the pinned switch at font scale two`() = checkTopFade()
+
+  /** The switch is pinned over the viewport and stays transparent on the tonal background. */
+  private fun checkTopFade() {
+    setWorkouts(LazyListState())
+    compose.assertScrollEdgeFade(
+      HISTORY_SCROLL_VIEWPORT_TAG,
+      HISTORY_SWITCH_TAG,
+      FadeEdge.Top,
+    )
+  }
+
   private fun setWorkouts(listScroll: LazyListState) {
     compose.setContent {
       AppTheme {
@@ -135,12 +153,12 @@ class HistoryScrolledEdgeTest {
     val faded = compose.onNodeWithTag(HISTORY_SCROLL_VIEWPORT_TAG, useUnmergedTree = true)
     if (viewportScrolls) {
       assertTrue(
-        faded.fetchSemanticsNode().config.getOrNull(FadedOverflow) == true,
+        faded.fetchSemanticsNode().config.getOrNull(ScrollEdgeFadeTop) == true,
         "scrolled content is cut by the switch without the scroll-edge fade",
       )
     } else {
       assertTrue(
-        faded.fetchSemanticsNode().config.getOrNull(FadedOverflow) != true,
+        faded.fetchSemanticsNode().config.getOrNull(ScrollEdgeFadeTop) != true,
         "the top edge is faded before any content is clipped",
       )
     }
