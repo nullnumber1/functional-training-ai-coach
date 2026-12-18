@@ -183,10 +183,12 @@ internal fun ProgressTechniqueHost(
   LaunchedEffect(openId, open?.name) {
     val exercise = open
     target =
-      if (exercise == null || currentTechniqueOf == null) {
+      if (exercise == null) {
         null
       } else {
-        currentTechniqueOf(exercise.exerciseId, exercise.name)?.let { TechniqueSheetTarget(it) }
+        currentTechniqueOf?.invoke(exercise.exerciseId, exercise.name)?.let {
+          TechniqueSheetTarget(it)
+        }
       }
   }
   content { exercise ->
