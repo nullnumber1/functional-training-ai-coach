@@ -45,10 +45,14 @@ class WorkoutRunForTimeScreenshotTest {
     compose.assertContrastGuardAcrossThemes(theme)
   }
 
-  /** A For Time block with two movements and an elapsed clock counting up to its cap. */
+  /**
+   * A For Time block with two movements and an elapsed clock counting up to its cap, on the last
+   * position so the block label and the finish action agree.
+   */
   private fun forTimeState(): RunUiState {
     val amrap = sampleAmrapState()
     return amrap.copy(
+      blockIndex = amrap.blockCount - 1,
       block = amrap.block.copy(format = BlockFormat.ForTime),
       timer =
         amrap.timer?.copy(

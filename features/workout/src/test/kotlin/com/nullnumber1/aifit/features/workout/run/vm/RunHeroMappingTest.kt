@@ -13,23 +13,33 @@ import kotlin.test.assertTrue
 /** The hero names an exercise only where the run knows which one is being done. */
 class RunHeroMappingTest {
 
+  // Row: Sets always has a position, the next item with sets left.
+  @Test fun `sets with several items shows the exercise`() = assertTrue(shows(BlockFormat.Sets, 2))
+
+  // Row: EMOM follows its interval.
+  @Test fun `emom with several items shows the exercise`() = assertTrue(shows(BlockFormat.Emom, 2))
+
+  // Row: a block with exactly one item knows its exercise whatever the format.
   @Test
-  fun `the hero names an exercise only when the position is known`() {
-    // Sets and EMOM always have a position: sets left, or the interval.
-    assertTrue(shows(BlockFormat.Sets, 2))
-    assertTrue(shows(BlockFormat.Emom, 2))
-    // A single item is known whatever the format.
+  fun `a single-item block shows the exercise in every format`() =
     BlockFormat.entries.forEach { format -> assertTrue(shows(format, 1), format.name) }
-    // Multi-item complexes and interval formats have no defined current exercise.
-    listOf(
-        BlockFormat.Amrap,
-        BlockFormat.ForTime,
-        BlockFormat.Flow,
-        BlockFormat.Intervals,
-        BlockFormat.Tabata,
-      )
-      .forEach { format -> assertFalse(shows(format, 2), format.name) }
-  }
+
+  // Row: AMRAP, For Time, Flow, Intervals and Tabata with two or more items have no current
+  // exercise.
+  @Test
+  fun `amrap with several items shows no exercise`() = assertFalse(shows(BlockFormat.Amrap, 2))
+
+  @Test
+  fun `for time with several items shows no exercise`() = assertFalse(shows(BlockFormat.ForTime, 2))
+
+  @Test fun `flow with several items shows no exercise`() = assertFalse(shows(BlockFormat.Flow, 2))
+
+  @Test
+  fun `intervals with several items shows no exercise`() =
+    assertFalse(shows(BlockFormat.Intervals, 2))
+
+  @Test
+  fun `tabata with several items shows no exercise`() = assertFalse(shows(BlockFormat.Tabata, 2))
 
   private fun shows(format: BlockFormat, count: Int): Boolean =
     RunHeroMapping.heroShowsExercise(

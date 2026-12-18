@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.workout.run.ui
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -17,7 +18,6 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import com.nullnumber1.aifit.features.workout.run.vm.RunHeroMapping
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
@@ -40,7 +40,7 @@ class WorkoutRunRussianScreenshotTest {
   fun `ru strength large font light`() {
     val state = longRussianData(sampleRunState())
     capture(state, "run_ru_strength_large_font_light")
-    assertLongNames(state)
+    assertLongNames(state, heroShowsExercise = true)
   }
 
   /** The plan list replaces the duplicate exercises list in Russian as well. */
@@ -58,7 +58,7 @@ class WorkoutRunRussianScreenshotTest {
     val state = longRussianData(sampleAmrapState())
     render(state)
     compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG).performTouchInput { swipeUp() }
-    assertLongNames(state)
+    assertLongNames(state, heroShowsExercise = false)
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/run_ru_amrap_large_font_light.png")
@@ -72,7 +72,7 @@ class WorkoutRunRussianScreenshotTest {
   fun `ru for time last block large font light`() {
     val state = forTimeLast()
     capture(state, "run_ru_for_time_last_large_font_light")
-    assertLongNames(state)
+    assertLongNames(state, heroShowsExercise = false)
   }
 
   /** A For Time block on the last position, with an elapsed clock and no interval rounds. */
@@ -106,12 +106,17 @@ class WorkoutRunRussianScreenshotTest {
     return state.copy(title = TITLE_LONG, block = state.block.copy(items = items))
   }
 
-  private fun assertLongNames(state: RunUiState) {
+  /**
+   * The long title is always shown. [heroShowsExercise] is the expected hero for the case, stated
+   * by the test rather than read from the production mapping: a Sets hero names the long exercise,
+   * a multi-item AMRAP or For Time hero has no exercise card at all.
+   */
+  private fun assertLongNames(state: RunUiState, heroShowsExercise: Boolean) {
     compose.onAllNodesWithText(state.title)[0].assertExists()
-    // Without a hero card the exercise name lives only in the plan list, which this golden does
-    // not render.
-    if (RunHeroMapping.heroShowsExercise(state.block)) {
+    if (heroShowsExercise) {
       compose.onAllNodesWithText(EXERCISE_LONG)[0].assertExists()
+    } else {
+      compose.onAllNodesWithTag(RUN_EXERCISE_PAGER_TAG).assertCountEquals(0)
     }
   }
 
