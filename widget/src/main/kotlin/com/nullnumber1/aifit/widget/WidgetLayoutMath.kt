@@ -150,25 +150,9 @@ internal fun layoutNextWorkout(
       inProgressLineHeight = progressHeight,
       detailTopPadding = 0f,
     )
-  var shownLogicalLines = 0
-  var titleLines = 0
-  while (shownLogicalLines < wrappedTitleLines.size) {
-    val next = wrappedTitleLines[shownLogicalLines].visualLines
-    if (titleLines + next > maxTitleLines) break
-    shownLogicalLines++
-    titleLines += next
-  }
-  if (shownLogicalLines == 0) {
-    // The title always keeps one line, even when that single word is wider than the cell.
-    shownLogicalLines = 1
-    titleLines = wrappedTitleLines.firstOrNull()?.visualLines ?: MIN_TITLE_LINES
-  }
-  val title =
-    if (shownLogicalLines >= wrappedTitleLines.size) {
-      wrappedTitleLines.joinToString(" ") { it.text }
-    } else {
-      trimDanglingTitle(wrappedTitleLines.take(shownLogicalLines).joinToString(" ") { it.text })
-    }
+  val titleBudget = budgetTitle(wrappedTitleLines, maxTitleLines)
+  val titleLines = titleBudget.lines
+  val title = titleBudget.text
   var remaining =
     contentHeight(size) -
       titleLines * metrics.title.lineHeightDp -
@@ -212,6 +196,36 @@ internal fun layoutNextWorkout(
     showProgress = inProgress,
     freeHeightDp = remaining.coerceAtLeast(0f),
   )
+}
+
+/** Title text and the number of lines it will occupy after the height budget. */
+private data class TitleBudget(val text: String, val lines: Int)
+
+/**
+ * Takes whole wrapped lines while their visual line count fits [maxTitleLines]. The first line is
+ * always kept, and a cut title loses a trailing separator or lone conjunction.
+ */
+private fun budgetTitle(wrappedTitleLines: List<TitleLine>, maxTitleLines: Int): TitleBudget {
+  var shownLogicalLines = 0
+  var lines = 0
+  while (shownLogicalLines < wrappedTitleLines.size) {
+    val next = wrappedTitleLines[shownLogicalLines].visualLines
+    if (lines + next > maxTitleLines) break
+    shownLogicalLines++
+    lines += next
+  }
+  if (shownLogicalLines == 0) {
+    // The title always keeps one line, even when that single word is wider than the cell.
+    shownLogicalLines = 1
+    lines = wrappedTitleLines.firstOrNull()?.visualLines ?: MIN_TITLE_LINES
+  }
+  val text =
+    if (shownLogicalLines >= wrappedTitleLines.size) {
+      wrappedTitleLines.joinToString(" ") { it.text }
+    } else {
+      trimDanglingTitle(wrappedTitleLines.take(shownLogicalLines).joinToString(" ") { it.text })
+    }
+  return TitleBudget(text = text, lines = lines)
 }
 
 /** Height of the one-line chip row: its text line, font padding and the vertical chip padding. */
