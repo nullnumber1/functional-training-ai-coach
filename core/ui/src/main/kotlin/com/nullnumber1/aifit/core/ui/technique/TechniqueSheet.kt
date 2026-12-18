@@ -43,6 +43,7 @@ import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.AssetImage
 import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
@@ -190,7 +191,7 @@ fun TechniqueSheetContent(
           modifier = Modifier.alignBy(FirstBaseline),
         )
         Text(
-          step,
+          step.breakableAfterHyphens(),
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.weight(1f).alignBy(FirstBaseline),
@@ -239,7 +240,7 @@ fun TechniqueSheetContent(
       }
     }
     if (note != null) {
-      Text(note, style = MaterialTheme.typography.bodyLarge)
+      Text(note.breakableAfterHyphens(), style = MaterialTheme.typography.bodyLarge)
     }
     if (instructions.isEmpty() && note == null) {
       Text(

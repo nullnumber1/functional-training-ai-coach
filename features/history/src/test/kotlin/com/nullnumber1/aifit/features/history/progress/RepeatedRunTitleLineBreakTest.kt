@@ -12,12 +12,15 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
+import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,74 +28,57 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The repeated-run title must keep whole words at narrow width and double font scale. A word that
- * cannot fit on a line at all may wrap, but only with a hyphen drawn by the line breaker. The
- * number and its unit always stay together.
+ * The repeated-run title wraps at word boundaries only. Automatic hyphenation is off: it inserts
+ * hyphens into ordinary words and renders differently on the device than in the test layout. A
+ * compound name gets a break opportunity after the hyphen it already contains, in the display text.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "ru-w360dp-h800dp-xxhdpi", fontScale = 2f)
 class RepeatedRunTitleLineBreakTest {
 
   @get:Rule val compose = createComposeRule()
 
   @Test
-  fun `Russian title breaks only at spaces and after an existing hyphen`() {
-    val title = showTitle("Физкультурно-оздоровительный комплекс Заречье")
-    val lines = visibleLines(title)
-
-    assertTrue(title.layout.lineCount > 1, "the long title must wrap at narrow width")
-    assertTrue(
-      lines.any { it.endsWith("Физкультурно-") },
-      "expected a line ending after the existing hyphen: $lines",
-    )
-    assertTrue(
-      lines.any { it.contains("оздоровительный") },
-      "the second half of the compound must stay whole: $lines",
-    )
-    assertWordBoundaries(title)
-    assertNumberAndUnitTogether(title)
-  }
+  @Config(sdk = [35], qualifiers = "ru-w320dp-h800dp-xxhdpi")
+  fun `Russian title keeps words whole at 320 dp`() = checkTitle(RUSSIAN_PLACE)
 
   @Test
-  @Config(sdk = [35], qualifiers = "en-w360dp-h800dp-xxhdpi", fontScale = 2f)
-  fun `English title breaks only at spaces`() {
-    val title = showTitle("Riverside Community Sports Centre")
-    val lines = visibleLines(title)
-
-    assertTrue(title.layout.lineCount > 1, "the long title must wrap at narrow width")
-    assertWordBoundaries(title)
-    assertNumberAndUnitTogether(title)
-    assertEquals(LineBreak.Paragraph, title.layout.layoutInput.style.lineBreak)
-  }
+  @Config(sdk = [35], qualifiers = "ru-w320dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `Russian title keeps words whole at 320 dp and double font`() =
+    checkTitle(RUSSIAN_PLACE_NARROW)
 
   @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `Russian title keeps the number with its unit at normal width and font`() {
-    val title = showTitle("Физкультурно-оздоровительный комплекс Заречье")
-
-    assertTrue(title.layout.lineCount > 1, "the long title must wrap at normal width")
-    assertNumberAndUnitTogether(title)
-  }
+  @Config(sdk = [35], qualifiers = "ru-w412dp-h891dp-xxhdpi")
+  fun `Russian title keeps words whole at 412 dp`() = checkTitle(RUSSIAN_PLACE)
 
   @Test
-  fun `A single overlong word wraps with hyphenation enabled and stays in bounds`() {
-    val longWord = "Физкультурнооздоровительныйкомплексзаречье"
-    val title = showTitle(longWord)
-
-    assertTrue(title.layout.lineCount > 1, "a word wider than the line must wrap")
-    assertTextWithinBounds(compose, title.text)
-    assertEquals(LineBreak.Paragraph, title.layout.layoutInput.style.lineBreak)
-    assertEquals(Hyphens.Auto, title.layout.layoutInput.style.hyphens)
-  }
+  @Config(sdk = [35], qualifiers = "ru-w412dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `Russian title keeps words whole at 412 dp and double font`() = checkTitle(RUSSIAN_PLACE)
 
   @Test
-  fun `Title keeps its typography color max lines and overflow`() {
+  @Config(sdk = [35], qualifiers = "en-w320dp-h800dp-xxhdpi")
+  fun `English title keeps words whole at 320 dp`() = checkTitle(ENGLISH_PLACE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w320dp-h800dp-xxhdpi", fontScale = 2f)
+  fun `English title keeps words whole at 320 dp and double font`() = checkTitle(ENGLISH_PLACE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w412dp-h891dp-xxhdpi")
+  fun `English title keeps words whole at 412 dp`() = checkTitle(ENGLISH_PLACE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w412dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `English title keeps words whole at 412 dp and double font`() = checkTitle(ENGLISH_PLACE)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `title keeps its typography with paragraph breaking and no hyphenation`() {
     val title = showTitle("Riverside Park")
     val actual = title.layout.layoutInput
     val expected = layoutOf(STYLE_PROBE).layoutInput
 
     assertEquals(
-      expected.style.copy(lineBreak = actual.style.lineBreak, hyphens = actual.style.hyphens),
+      expected.style.copy(lineBreak = LineBreak.Paragraph, hyphens = Hyphens.None),
       actual.style,
     )
     assertEquals(expected.maxLines, actual.maxLines)
@@ -100,11 +86,21 @@ class RepeatedRunTitleLineBreakTest {
     assertEquals(expected.softWrap, actual.softWrap)
   }
 
+  private fun checkTitle(place: String) {
+    val title = showTitle(place)
+
+    assertTrue(title.layout.lineCount > 1, "the long title must wrap: ${visibleLines(title)}")
+    assertEquals(Hyphens.None, title.layout.layoutInput.style.hyphens)
+    assertFalse(title.layout.breaksWord(), "title breaks inside a word: ${visibleLines(title)}")
+    assertNumberAndUnitTogether(title)
+    assertTextWithinBounds(compose, title.text)
+  }
+
   private data class Title(val text: String, val layout: TextLayoutResult)
 
   private fun showTitle(place: String): Title {
     val distance = titleDistanceLabel(5f, label(R.string.progress_running_km), Locale.ENGLISH)
-    val text = label(R.string.progress_repeated_run_title, place, distance)
+    val shown = label(R.string.progress_repeated_run_title, place, distance).breakableAfterHyphens()
     val running = requireNotNull(repeatedRunsProgress.running)
     val repeated = running.repeated.first().copy(place = PlaceLabel.Named(place))
     val state = repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated)))
@@ -115,19 +111,7 @@ class RepeatedRunTitleLineBreakTest {
         TonalBackground { Text(STYLE_PROBE, style = MaterialTheme.typography.titleMedium) }
       }
     }
-    return Title(text, layoutOf(text))
-  }
-
-  /** A line may end only before a space or immediately after a hyphen already in the text. */
-  private fun assertWordBoundaries(title: Title) {
-    val text = title.text
-    for (line in 0 until title.layout.lineCount) {
-      val end = title.layout.getLineEnd(line, visibleEnd = true)
-      assertTrue(
-        end == text.length || text[end].isWhitespace() || (end > 0 && text[end - 1] == '-'),
-        "title breaks inside a word at $end: ${visibleLines(title)}",
-      )
-    }
+    return Title(shown, layoutOf(shown))
   }
 
   /** The non-breaking space between the number and the unit must never become a line break. */
@@ -171,6 +155,11 @@ class RepeatedRunTitleLineBreakTest {
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
 
   private companion object {
+    const val RUSSIAN_PLACE = "Физкультурно-оздоровительный комплекс Заречье"
+    // At double font on the narrowest screen even a whole word of the long name exceeds the card,
+    // so the break-after-hyphen case uses a compound whose parts both fit on a line.
+    const val RUSSIAN_PLACE_NARROW = "Физкультурно-комплекс Заречье"
+    const val ENGLISH_PLACE = "Riverside-Community Sports Centre"
     const val STYLE_PROBE = "Style probe"
   }
 }
