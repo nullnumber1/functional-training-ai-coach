@@ -95,9 +95,18 @@ class HistoryScrolledEdgeTest {
 
   @Test fun `top fade meets the pinned switch at font scale two`() = checkTopFade()
 
+  @Test
+  @Config(fontScale = 1f)
+  fun `progress top fade meets the pinned switch at font scale one`() =
+    checkTopFade(progress = true)
+
+  @Test
+  fun `progress top fade meets the pinned switch at font scale two`() =
+    checkTopFade(progress = true)
+
   /** The switch is pinned over the viewport and stays transparent on the tonal background. */
-  private fun checkTopFade() {
-    setWorkouts(LazyListState())
+  private fun checkTopFade(progress: Boolean = false) {
+    if (progress) setProgress(ScrollState(0)) else setWorkouts(LazyListState())
     compose.assertScrollEdgeFade(
       HISTORY_SCROLL_VIEWPORT_TAG,
       HISTORY_SWITCH_TAG,

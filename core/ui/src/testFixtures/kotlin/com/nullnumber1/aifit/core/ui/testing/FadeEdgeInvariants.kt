@@ -144,32 +144,68 @@ fun ComposeTestRule.assertScrollEdgeFade(
   }
 }
 
-/** Scrolls the scrollable node tagged [tag], or its scrollable child, to the middle. */
-fun ComposeTestRule.scrollToMiddle(tag: String) = scrollBy(tag) { value, max -> (max - value) / 2f }
-
-/** Scrolls the scrollable node tagged [tag], or its scrollable child, past its end. */
-fun ComposeTestRule.scrollToEnd(tag: String) =
-  scrollBy(tag) { value, max -> max - value + SCROLL_SLACK }
-
-/** Scrolls the scrollable node tagged [tag], or its scrollable child, past its start. */
-fun ComposeTestRule.scrollToStart(tag: String) = scrollBy(tag) { value, _ -> -value - SCROLL_SLACK }
-
-/** A lazy list may report an estimated range; the container clamps an oversized scroll. */
-private const val SCROLL_SLACK = 10_000f
-
-private fun ComposeTestRule.scrollBy(tag: String, delta: (value: Float, max: Float) -> Float) {
-  waitForIdle()
-  val node =
-    onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().scrollable()
-      ?: error("$tag is not scrollable")
-  val range = node.config[SemanticsProperties.VerticalScrollAxisRange]
-  val value = range.value()
-  val max = range.maxValue()
-  check(max.isFinite() && max > 0f) { "$tag has nothing to scroll: $range" }
-  val action = node.config[SemanticsActions.ScrollBy].action ?: error("$tag has no ScrollBy")
-  check(action(0f, delta(value, max))) { "ScrollBy was rejected for $tag at $value of $max" }
-  waitForIdle()
+/** Scrolls the viewport tagged [tag] until half of its scroll range lies behind it. */
+private fun ComposeTestRule.scrollToMiddle(tag: String) {
+  val reached = scrollInSteps(tag, forward = true) { value, max -> value >= max / 2f }
+  check(reached) { "$tag could not be scrolled to the middle of its content" }
 }
+
+/** Scrolls the viewport tagged [tag] to the end of its content. */
+private fun ComposeTestRule.scrollToEnd(tag: String) {
+  scrollInSteps(tag, forward = true) { value, max -> value >= max }
+}
+
+/** Scrolls the viewport tagged [tag] back to the start of its content. */
+private fun ComposeTestRule.scrollToStart(tag: String) {
+  scrollInSteps(tag, forward = false) { value, _ -> value <= 0f }
+}
+
+/**
+ * Upper bound of scroll steps; a screen of this app is far shorter than this many half viewports.
+ */
+private const val MAX_SCROLL_STEPS = 200
+
+/**
+ * Scrolls by half a viewport at a time until [done]. The axis range is compared only with itself: a
+ * scroll container reports pixels, a lazy list reports item positions, so a single jump computed
+ * from the range would land at a different place in a lazy list. Stepping in pixels through the
+ * `ScrollBy` action also lets a collapsing top bar take its share first, as a real drag does.
+ *
+ * @return whether [done] was reached before the content stopped moving.
+ */
+private fun ComposeTestRule.scrollInSteps(
+  tag: String,
+  forward: Boolean,
+  done: (value: Float, max: Float) -> Boolean,
+): Boolean {
+  waitForIdle()
+  val viewport = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+  val step = viewport.boundsInRoot.height / 2f * if (forward) 1f else -1f
+  check(step != 0f) { "$tag has no height" }
+  var stalled = 0
+  repeat(MAX_SCROLL_STEPS) {
+    val node = scrollableUnder(tag)
+    val range = node.config[SemanticsProperties.VerticalScrollAxisRange]
+    val value = range.value()
+    val max = range.maxValue()
+    check(max.isFinite() && max > 0f) { "$tag has nothing to scroll: $range" }
+    if (done(value, max)) return true
+    val action = node.config[SemanticsActions.ScrollBy].action ?: error("$tag has no ScrollBy")
+    // The action refuses a scroll the container cannot take: the content is already at its end.
+    if (!action(0f, step)) return false
+    waitForIdle()
+    val after = scrollableUnder(tag).config[SemanticsProperties.VerticalScrollAxisRange].value()
+    // A collapsing top bar may take a whole step without moving the content; two still steps in
+    // a row mean the content is at its end.
+    stalled = if (after == value) stalled + 1 else 0
+    if (stalled == 2) return done(after, max)
+  }
+  return false
+}
+
+private fun ComposeTestRule.scrollableUnder(tag: String): SemanticsNode =
+  onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().scrollable()
+    ?: error("$tag is not scrollable")
 
 private fun SemanticsNode.scrollable(): SemanticsNode? {
   if (

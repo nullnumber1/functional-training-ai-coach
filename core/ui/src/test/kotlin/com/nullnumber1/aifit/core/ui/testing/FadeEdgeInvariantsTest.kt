@@ -20,9 +20,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundPainter
@@ -77,6 +80,15 @@ class FadeEdgeInvariantsTest {
     compose.assertNoFadeAtEdge(FADE, FadeEdge.Top)
   }
 
+  @Test
+  fun `a scroll-edge fade does not hide clipped text from the overflow check`() {
+    render(FadeEdge.Bottom)
+    val viewport = compose.onNodeWithTag(FADE, useUnmergedTree = true).fetchSemanticsNode()
+    check(viewport.config.getOrNull(FadedOverflow) == null) {
+      "fadeOverflowToBackground marks its viewport as faded text, so the layout guards skip it"
+    }
+  }
+
   private fun failureOf(block: () -> Unit): String =
     runCatching(block).exceptionOrNull()?.message.orEmpty()
 
@@ -104,8 +116,9 @@ private fun EdgeScreen(
   overflowing: Boolean,
 ) {
   var geometry by remember { mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero)) }
-  val painter = rememberTonalBackgroundPainter()
   AppTheme {
+    // The painter reads the palette, so it must be created inside the theme the screen uses.
+    val painter = rememberTonalBackgroundPainter()
     TonalBackground(Modifier.fillMaxSize(), onGeometry = { geometry = it }) {
       Column {
         if (edge == FadeEdge.Top) {
