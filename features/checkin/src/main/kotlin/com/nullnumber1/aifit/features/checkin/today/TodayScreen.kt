@@ -639,8 +639,10 @@ internal object BlockRowTags {
  * The block row of `main` with the dose chip trailing, unless the widest word of the block name
  * does not fit beside the chip: then the chip moves under the format line, at the text column's
  * start. The decision measures the headline width the trailing row really offers, so it follows the
- * screen width and font size without a fontScale threshold. The measured line counts of the name
- * and the format decide whether the leading icon is centered or top-aligned.
+ * screen width and font size without a fontScale threshold. A trailing chip that wraps stays
+ * vertically centered; one that would take more than two lines moves under the format line too
+ * (#440). The measured line counts of the name and the format decide whether the leading icon is
+ * centered or top-aligned.
  */
 @Composable
 internal fun BlockRow(block: BlockLine) {
@@ -656,12 +658,15 @@ internal fun BlockRow(block: BlockLine) {
           measurer.measure(it, nameStyle).size.width
         } ?: 0
     }
+  val chipTextStyle = MaterialTheme.typography.labelLarge
+  val chipPadding = AppTheme.spacing.xs
   val nameLayouts = remember { mutableListOf<TextLayoutResult>() }
   val formatLayouts = remember { mutableListOf<TextLayoutResult>() }
   SubcomposeLayout(Modifier.fillMaxWidth().testTag(BlockRowTags.ROOT)) { constraints ->
     nameLayouts.clear()
     formatLayouts.clear()
     var headlineWidth = Constraints.Infinity
+    var chipHeight = 0
     // Measured only, never placed: it reports the headline width beside the chip and the real line
     // counts of the texts that share the content column.
     subcompose(BlockRowSlot.Probe) {
@@ -677,10 +682,19 @@ internal fun BlockRow(block: BlockLine) {
             },
           onNameLayout = { nameLayouts.add(it) },
           onFormatLayout = { formatLayouts.add(it) },
+          chipModifier =
+            Modifier.layout { measurable, chip ->
+              val placeable = measurable.measure(chip)
+              chipHeight = placeable.height
+              layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
         )
       }
       .forEach { it.measure(constraints) }
-    val inline = widestWord <= headlineWidth
+    val threeLineChipHeight =
+      measurer.measure(THREE_LINES, chipTextStyle, density = this).size.height +
+        2 * chipPadding.roundToPx()
+    val inline = trailingChipFits(widestWord, headlineWidth, chipHeight, threeLineChipHeight)
     // The dose chip is a single line; it joins the content column only when it stops trailing.
     val topAlign =
       shouldTopAlignLeadingIcon(
@@ -712,13 +726,14 @@ private fun BlockIslandRow(
   inline: Boolean,
   modifier: Modifier = Modifier,
   headlineModifier: Modifier = Modifier,
+  chipModifier: Modifier = Modifier,
   topAlign: Boolean = !inline,
   onNameLayout: (TextLayoutResult) -> Unit = {},
   onFormatLayout: (TextLayoutResult) -> Unit = {},
 ) {
   ListItem(
     leadingContent = { BlockKindIcon(block.kind, modifier = Modifier.testTag(BlockRowTags.ICON)) },
-    trailingContent = if (inline) ({ BlockDoseChip(block) }) else null,
+    trailingContent = if (inline) ({ BlockDoseChip(block, chipModifier) }) else null,
     supportingContent = {
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
         Text(
@@ -744,14 +759,30 @@ private fun BlockIslandRow(
 }
 
 @Composable
-private fun BlockDoseChip(block: BlockLine) {
+private fun BlockDoseChip(block: BlockLine, modifier: Modifier = Modifier) {
   DoseChip(
     DosePart(
       value = block.itemCount.toString(),
       unit = pluralStringResource(CoreR.plurals.stat_unit_exercises, block.itemCount),
     ),
+    modifier = modifier,
   )
 }
+
+/**
+ * The dose chip trails the block name while the widest word of the name fits beside it and the
+ * chip, wrapped or not, takes at most two lines: it is lower than [threeLineChipHeight], the height
+ * of a three-line chip. Otherwise the chip moves under the format line.
+ */
+internal fun trailingChipFits(
+  widestWord: Int,
+  headlineWidth: Int,
+  chipHeight: Int,
+  threeLineChipHeight: Int,
+): Boolean = widestWord <= headlineWidth && chipHeight < threeLineChipHeight
+
+/** Three lines of chip text, measured for the height of a three-line chip. */
+private const val THREE_LINES = "0\n0\n0"
 
 @Composable
 private fun NoWorkoutBody(
