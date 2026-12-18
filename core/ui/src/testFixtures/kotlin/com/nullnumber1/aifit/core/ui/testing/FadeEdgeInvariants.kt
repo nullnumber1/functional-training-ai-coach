@@ -9,6 +9,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.core.graphics.get
 import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeBottom
 import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeTop
 import kotlin.math.abs
@@ -93,7 +94,7 @@ fun ComposeTestRule.assertFadeMeetsNeighbour(
   for (x in left until right) {
     if (contentColumns.any { x in it }) continue
     compared++
-    val delta = channelDelta(bitmap.getPixel(x, fadeRow), bitmap.getPixel(x, comparisonRow))
+    val delta = channelDelta(bitmap[x, fadeRow], bitmap[x, comparisonRow])
     if (delta > CHANNEL_TOLERANCE) {
       mismatched++
       if (delta > worst) {
