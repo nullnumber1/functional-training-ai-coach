@@ -61,6 +61,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
@@ -150,7 +151,7 @@ fun SummaryScreen(
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
         Text(
-          text = state.workoutTitle,
+          text = state.workoutTitle.breakableAfterHyphens(),
           style = MaterialTheme.typography.displaySmall,
           modifier = Modifier.semantics { heading() },
         )

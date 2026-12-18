@@ -437,7 +437,7 @@ private fun ContentBody(
       title = { expanded ->
         if (expanded) {
           Text(
-            title,
+            title.breakableAfterHyphens(),
             style = MaterialTheme.typography.headlineLarge,
             // The expanded title keeps wrapping in full; only the collapsed row is limited.
             modifier =
@@ -447,7 +447,7 @@ private fun ContentBody(
                 .testTag(DETAIL_TITLE_EXPANDED),
           )
         } else {
-          CollapsedTitle(title, collapsedMaxLines)
+          CollapsedTitle(title.breakableAfterHyphens(), collapsedMaxLines)
         }
       },
       subtitle = { expanded ->
