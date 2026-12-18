@@ -41,7 +41,10 @@ class ProgressTechniqueTest {
     compose.onNodeWithText("Bench press").performScrollTo().performClick()
     assertEquals(listOf("bench-press"), selected)
 
-    compose.onNodeWithContentDescription("Technique for Back squat").performScrollTo().performClick()
+    compose
+      .onNodeWithContentDescription("Technique for Back squat")
+      .performScrollTo()
+      .performClick()
     compose.waitForIdle()
     compose.onNodeWithText("Back squat step").assertExists()
     assertEquals(listOf("bench-press"), selected)

@@ -88,8 +88,7 @@ class TechniqueButtonLayoutTest {
 
   private fun assertButton(name: String, textTag: String?) {
     val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-    val button =
-      compose.onNodeWithTag(TECHNIQUE_INFO_TAG).fetchSemanticsNode().boundsInRoot
+    val button = compose.onNodeWithTag(TECHNIQUE_INFO_TAG).fetchSemanticsNode().boundsInRoot
     assertTrue(button.left >= root.left && button.right <= root.right, "button $button in $root")
     val text =
       if (textTag != null) {
