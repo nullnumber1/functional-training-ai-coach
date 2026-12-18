@@ -4,11 +4,11 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.runTimeLabel
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
@@ -26,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * In the plan-versus-actual table the first plan value and the first actual value of a set share
+ * In the plan-versus-actual table the first plan value and the first actual value of a row share
  * one baseline, whether the actual value sits in the editable weight field or is a plain text.
  */
 @RunWith(AndroidJUnit4::class)
@@ -52,19 +53,7 @@ class ReviewTableBaselineTest {
         "80",
         context.getString(CoreR.string.dose_unit_kg),
       )
-    // A text field exposes its semantics on the decoration and on the inner input; the inner one
-    // is the smallest node and its bounds are the bounds of the value text itself.
-    val fieldValue =
-      compose
-        .onAllNodes(
-          hasSetTextAction() and hasAnyAncestor(hasTestTag(KG_TAG)),
-          useUnmergedTree = true,
-        )
-        .fetchSemanticsNodes()
-        .filter { it.config.getOrNull(SemanticsActions.GetTextLayoutResult) != null }
-        .minByOrNull { it.boundsInRoot.height }
-    checkNotNull(fieldValue) { "no editable value node inside $KG_TAG" }
-    assertOneBaseline(planKg, fieldValue)
+    assertPlanBaseline(planKg, fieldBaseline(context))
 
     // Read-only row: both values are plain text lines.
     val valuePattern = context.getString(CoreR.string.value_with_unit)
@@ -73,16 +62,31 @@ class ReviewTableBaselineTest {
     val seconds = context.getString(CoreR.string.dose_unit_seconds)
     val planTime = runTimeLabel(615, hours, minutes, seconds, valuePattern)
     val actualTime = runTimeLabel(75, hours, minutes, seconds, valuePattern)
-    assertOneBaseline(
+    assertPlanBaseline(
       planTime,
-      compose.onNodeWithText(actualTime, useUnmergedTree = true).fetchSemanticsNode(),
+      baselineOf(compose.onNodeWithText(actualTime, useUnmergedTree = true).fetchSemanticsNode()),
     )
   }
 
-  private fun assertOneBaseline(planText: String, actual: SemanticsNode) {
+  /**
+   * The baseline of the value text inside the weight field. The field's outer node holds the text
+   * layout but its bounds are the whole box; the visible value line is the node that carries the
+   * visual text, and its top is the top of the drawn line.
+   */
+  private fun fieldBaseline(context: Context): Float {
+    val locale = context.resources.configuration.locales[0]
+    val value = formatEditableNumber(FIELD_KG, locale)
+    val valueNode =
+      compose.onAllNodes(hasText(value), useUnmergedTree = true).fetchSemanticsNodes().single {
+        it.config.getOrNull(SemanticsProperties.Text) != null
+      }
+    val layout = layoutOf(compose.onNodeWithTag(KG_TAG).fetchSemanticsNode())
+    return valueNode.boundsInRoot.top + layout.getFirstBaseline(0)
+  }
+
+  private fun assertPlanBaseline(planText: String, actualBaseline: Float) {
     val plan = compose.onNodeWithText(planText, useUnmergedTree = true).fetchSemanticsNode()
     val planBaseline = baselineOf(plan)
-    val actualBaseline = baselineOf(actual)
     val oneDp =
       ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
     assertTrue(
@@ -91,15 +95,18 @@ class ReviewTableBaselineTest {
     )
   }
 
-  /** The first baseline of a text node in root coordinates. */
-  private fun baselineOf(node: SemanticsNode): Float {
+  /** The first baseline of a node that carries its text layout, in root coordinates. */
+  private fun baselineOf(node: SemanticsNode): Float =
+    node.boundsInRoot.top + layoutOf(node).getFirstBaseline(0)
+
+  private fun layoutOf(node: SemanticsNode): TextLayoutResult {
     val layouts = mutableListOf<TextLayoutResult>()
     val action =
       checkNotNull(node.config[SemanticsActions.GetTextLayoutResult].action) {
         "no text layout result on ${node.config}"
       }
     check(action(layouts)) { "the node did not report its text layout" }
-    return node.boundsInRoot.top + layouts.single().getFirstBaseline(0)
+    return layouts.single()
   }
 
   private fun render() {
@@ -110,7 +117,7 @@ class ReviewTableBaselineTest {
             key = "s:0:0:0",
             title = ReviewTitle.Text("Back squat"),
             plan = ReviewValues(kg = 80.0, reps = 8),
-            actual = ReviewValues(kg = 62.5, reps = 6, done = true),
+            actual = ReviewValues(kg = FIELD_KG, reps = 6, done = true),
             editableKg = true,
           ),
           ReviewRow(
@@ -140,5 +147,6 @@ class ReviewTableBaselineTest {
 
   private companion object {
     const val KG_TAG = "summary-review-kg-s:0:0:0"
+    const val FIELD_KG = 62.5
   }
 }
