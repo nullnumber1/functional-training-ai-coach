@@ -99,7 +99,6 @@ private val editedWorkout: WorkoutRecord =
     plan = third,
     setLogs = emptyList(),
     metconResults = emptyList(),
-    feedback = null,
     completedBlocks = emptySet(),
     edits =
       listOf(
