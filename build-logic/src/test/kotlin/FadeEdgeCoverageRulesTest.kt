@@ -28,11 +28,15 @@ class FadeEdgeCoverageRulesTest {
 
   @Test
   fun `a mention in a comment or string does not count`() {
+    val source =
+      """
+      // fadeOverflowToBackground(
+      val name = "fadeOverflowToBackground("
+      """
     val problems =
       FadeEdgeCoverageRules.check(
         coveredSources() +
-          ("/repo/features/new/src/main/kotlin/com/nullnumber1/aifit/NewScreen.kt" to
-            "// fadeOverflowToBackground(\nval name = \"fadeOverflowToBackground(\""),
+          ("/repo/features/new/src/main/kotlin/com/nullnumber1/aifit/NewScreen.kt" to source),
       )
     assertEquals(emptyList(), problems)
   }
