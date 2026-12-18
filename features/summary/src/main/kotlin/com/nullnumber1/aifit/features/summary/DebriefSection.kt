@@ -351,14 +351,6 @@ private fun ReviewTable(
       val locale = LocalConfiguration.current.locales[0]
       val planLines = row.plan.lines(editable = false)
       val actualLines = row.actual.lines(editable = row.editableKg)
-      // The value inside a field is centered in its box, so the plan line centers against it;
-      // two plain lines align at the top and share their first baseline at any line count.
-      val firstLineAlignment =
-        if (actualLines.firstOrNull() is ReviewLine.KgField) {
-          Alignment.CenterVertically
-        } else {
-          Alignment.Top
-        }
       Column(
         modifier =
           Modifier.fillMaxWidth()
@@ -370,14 +362,17 @@ private fun ReviewTable(
             .padding(vertical = AppTheme.spacing.xs),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = firstLineAlignment) {
+        // The first plan and actual lines align on their first baseline: the value inside the kg
+        // field reports the baseline of its text, so the plan line sits on the same line as the
+        // entered weight, and two plain lines share it as well.
+        Row(modifier = Modifier.fillMaxWidth()) {
           ReviewLineContent(
             planLines.firstOrNull(),
             key = row.key,
             revision = row.revision,
             locale = locale,
             onKgChanged = onKgChanged,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alignByBaseline(),
           )
           ReviewLineContent(
             actualLines.firstOrNull(),
@@ -385,7 +380,7 @@ private fun ReviewTable(
             revision = row.revision,
             locale = locale,
             onKgChanged = onKgChanged,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alignByBaseline(),
           )
         }
         if (planLines.size > 1 || actualLines.size > 1) {
