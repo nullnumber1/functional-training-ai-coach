@@ -356,13 +356,22 @@ private fun RollingDoseGroup(
       RollingText(value, style = numberStyle)
       if (trailing != null) {
         // Only the texts the measure below picks are measured, so only those report a layout.
+        // The whole unit text alone carries the semantics text; the split pair is a drawn copy.
         Text(trailing, style = unitStyle, onTextLayout = onTextLayout)
-        Text(" $firstWord", style = unitStyle, onTextLayout = onTextLayout)
-        Text(
-          trailing.trimStart().removePrefix(firstWord).trimStart(),
-          style = unitStyle,
-          onTextLayout = onTextLayout,
-        )
+        if (words.size > 1) {
+          Text(
+            " $firstWord",
+            style = unitStyle,
+            onTextLayout = onTextLayout,
+            modifier = Modifier.clearAndSetSemantics {},
+          )
+          Text(
+            trailing.trimStart().removePrefix(firstWord).trimStart(),
+            style = unitStyle,
+            onTextLayout = onTextLayout,
+            modifier = Modifier.clearAndSetSemantics {},
+          )
+        }
       }
     },
   ) { measurables, constraints ->
@@ -372,7 +381,11 @@ private fun RollingDoseGroup(
     val leadingText = leading?.let { measurables[index++].measure(loose) }
     val number = measurables[index++].measure(loose)
     val unitTexts = trailing?.let {
-      UnitTexts(measurables[index], measurables[index + 1], measurables[index + 2])
+      UnitTexts(
+        measurables[index],
+        measurables.getOrNull(index + 1),
+        measurables.getOrNull(index + 2),
+      )
     }
     // Rows of the group, each aligned by baseline; a row is a list of placeables side by side.
     val rows = mutableListOf<List<Placeable>>()
@@ -394,8 +407,11 @@ private fun RollingDoseGroup(
   }
 }
 
-/** The unit text after a number: [whole], or its first word [head] and the rest [tail]. */
-private class UnitTexts(val whole: Measurable, val head: Measurable, val tail: Measurable)
+/**
+ * The unit text after a number: [whole], or its first word [head] and the rest [tail]; the split
+ * pair exists only for a unit of more than one word.
+ */
+private class UnitTexts(val whole: Measurable, val head: Measurable?, val tail: Measurable?)
 
 /**
  * Adds the unit text after the number in the last of [rows]: beside the number when its first word
@@ -412,14 +428,16 @@ private fun placeTrailing(
   val besideWidth =
     if (loose.hasBoundedWidth) loose.maxWidth - rows.last().sumOf { it.width } else loose.maxWidth
   val beside = if (loose.hasBoundedWidth) loose.copy(maxWidth = besideWidth) else loose
+  val head = texts.head
+  val tail = texts.tail
   when {
     textWidth(" ${words.firstOrNull().orEmpty()}") > besideWidth ->
       rows.add(listOf(texts.whole.measure(loose)))
-    words.drop(1).all { textWidth(it) <= besideWidth } ->
+    head == null || tail == null || words.drop(1).all { textWidth(it) <= besideWidth } ->
       rows[rows.lastIndex] = rows.last() + texts.whole.measure(beside)
     else -> {
-      rows[rows.lastIndex] = rows.last() + texts.head.measure(beside)
-      rows.add(listOf(texts.tail.measure(loose)))
+      rows[rows.lastIndex] = rows.last() + head.measure(beside)
+      rows.add(listOf(tail.measure(loose)))
     }
   }
 }
