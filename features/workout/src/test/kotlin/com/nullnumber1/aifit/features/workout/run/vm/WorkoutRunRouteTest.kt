@@ -26,6 +26,8 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.SpeechModelFailure
@@ -48,6 +50,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -286,13 +290,14 @@ class WorkoutRunRouteTest {
   fun `a message arriving in another sheet with Adjust closed is hosted above the scrim`() {
     val timer = FakeTimer()
     val speechModels = FakeSpeechModels()
-    val vm = render(timer, RecordingRegistry(answer = true), speechModels)
+    val vm =
+      render(timer, RecordingRegistry(answer = true), speechModels, catalog = techniqueCatalog)
 
     compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
     compose.waitForIdle()
     compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.Dismiss) }
     compose.waitForIdle()
-    openTechniqueSheet(vm)
+    openTechniqueSheet()
 
     failDownload(vm, speechModels)
     val downloadsBeforeRetry = speechModels.downloads
@@ -315,11 +320,12 @@ class WorkoutRunRouteTest {
   fun `a message arriving above an open Adjust sheet is hosted by the top sheet`() {
     val timer = FakeTimer()
     val speechModels = FakeSpeechModels()
-    val vm = render(timer, RecordingRegistry(answer = true), speechModels)
+    val vm =
+      render(timer, RecordingRegistry(answer = true), speechModels, catalog = techniqueCatalog)
 
     compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
     compose.waitForIdle()
-    openTechniqueSheet(vm)
+    openTechniqueSheet()
     failDownload(vm, speechModels)
     val downloadsBeforeRetry = speechModels.downloads
 
@@ -393,8 +399,12 @@ class WorkoutRunRouteTest {
     return root
   }
 
-  private fun openTechniqueSheet(vm: WorkoutRunViewModel) {
-    compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.OpenTechnique) }
+  private fun openTechniqueSheet() {
+    compose
+      .onNodeWithContentDescription(
+        app.getString(CoreUiR.string.technique_open, PreviewVmFixtures.exercises.first().name),
+      )
+      .performClick()
     compose.waitForIdle()
     compose.onNodeWithText(app.getString(CoreUiR.string.technique_empty)).assertIsDisplayed()
   }
@@ -427,13 +437,14 @@ class WorkoutRunRouteTest {
     dictation: FakeDictation? = null,
     completedBlocks: Set<Int> = setOf(0, 1),
     onOpenSummary: (String) -> Unit = {},
+    catalog: CatalogRepository = PreviewVmFixtures.catalog,
   ): WorkoutRunViewModel {
     val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = completedBlocks))
     val vm =
       WorkoutRunViewModel(
         RunVmFixtures.ID,
         workouts,
-        PreviewVmFixtures.catalog,
+        catalog,
         timer,
         SavedStateHandle(),
         app::getString,
@@ -454,6 +465,22 @@ class WorkoutRunRouteTest {
     return vm
   }
 }
+
+/**
+ * The shared catalog with an image on the hero exercise: its technique button shows, while the
+ * sheet still has no steps and keeps the empty-technique text.
+ */
+private val techniqueCatalog: CatalogRepository =
+  object : CatalogRepository by PreviewVmFixtures.catalog {
+    private val hero = PreviewVmFixtures.exercises.first().id
+
+    override fun observeAll(): Flow<List<Exercise>> =
+      flowOf(
+        PreviewVmFixtures.exercises.map { exercise ->
+          if (exercise.id == hero) exercise.copy(images = listOf("missing.png")) else exercise
+        },
+      )
+  }
 
 /** Answers every permission request at once and remembers what was asked. */
 private class RecordingRegistry(private val answer: Boolean) : ActivityResultRegistry() {

@@ -163,7 +163,6 @@ class WorkoutRunViewModel(
       dictation = dictationControl,
       writes = writes,
       currentBlock = { position.value.block },
-      heroItem = ::heroItem,
       onTimerChanged = ::restartTimerForEdit,
     )
   private var advancing = false
@@ -420,20 +419,6 @@ class WorkoutRunViewModel(
     if (counted?.completed == true && place.block == pending.block && place.item == pending.item) {
       clearShownItem()
     }
-  }
-
-  /** The hero position of [block] in [record], for the technique button (#439). */
-  private fun heroItem(record: WorkoutRecord, block: Int): Int? {
-    val plan = record.plan.blocks.getOrNull(block) ?: return null
-    val round = RunMapping.relevant(timer.status.value, workoutId, block)?.state?.round
-    val place = position.value
-    val progress = runProgress(record, block, place.rests)
-    return RunMapping.shownItemIndex(
-      plan,
-      progress,
-      round,
-      place.item.takeIf { place.block == block },
-    )
   }
 
   /**
