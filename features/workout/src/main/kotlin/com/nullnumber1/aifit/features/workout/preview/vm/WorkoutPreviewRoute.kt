@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadDialog
@@ -128,73 +130,14 @@ fun WorkoutPreviewRoute(
     PreviewSnackbarHost(snackbarHostState)
   }
 
-  when (val current = sheet) {
-    is PreviewSheet.Technique -> {
-      val item =
-        (state as? PreviewUiState.Content)
-          ?.blocks
-          ?.getOrNull(current.block)
-          ?.items
-          ?.getOrNull(current.item)
-          ?.item
-      // A technique opened from the draft or a picker row shows that source, not the plan item.
-      val draftItem = current.draft?.toItem()
-      val fromPicker = current.returnTo is PreviewSheet.ExercisePicker
-      TechniqueSheet(
-        name = current.content.name,
-        images = current.content.images,
-        instructions = current.content.instructions,
-        nameEnglish = current.content.nameEnglish,
-        source = current.content.source,
-        doseText =
-          when {
-            draftItem != null -> doseText(draftItem)
-            fromPicker -> null
-            else -> item?.let { doseText(it) }
-          },
-        note =
-          when {
-            draftItem != null -> draftItem.note ?: draftItem.newExercise?.description
-            fromPicker -> null
-            else -> item?.let { it.note ?: it.newExercise?.description }
-          },
-        onEdit =
-          if (current.returnTo == null) {
-            { viewModel.onSheetEvent(PreviewSheetEvent.OpenItem(current.block, current.item)) }
-          } else {
-            null
-          },
-        onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
-      )
-    }
-    is PreviewSheet.ItemEdit ->
-      ItemEditSheet(
-        state = current.draft,
-        onEvent = { viewModel.onSheetEvent(PreviewSheetEvent.ItemEdit(it)) },
-        onPickExercise = { viewModel.onSheetEvent(PreviewSheetEvent.OpenPickerFromItem) },
-        onSave = { viewModel.saveItem(current.block, current.item, it) },
-        onDelete = { viewModel.deleteItem(current.block, current.item) },
-        onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
-        onTechnique = { viewModel.onSheetEvent(PreviewSheetEvent.OpenTechniqueFromItem) },
-      )
-    is PreviewSheet.TimerEdit ->
-      TimerEditSheet(
-        state = current.draft,
-        onEvent = { viewModel.onSheetEvent(PreviewSheetEvent.TimerEdit(it)) },
-        onSave = { viewModel.saveTimer(current.block, it) },
-        onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
-      )
-    is PreviewSheet.ExercisePicker ->
-      ExercisePickerSheet(
-        options = filterOptions(current.options, current.query),
-        query = current.query,
-        onQueryChange = { viewModel.onSheetEvent(PreviewSheetEvent.Query(it)) },
-        onPick = { viewModel.onSheetEvent(PreviewSheetEvent.PickExercise(it)) },
-        onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
-        onTechnique = { viewModel.onSheetEvent(PreviewSheetEvent.OpenTechniqueFromOption(it)) },
-      )
-    null -> Unit
-  }
+  PreviewSheets(
+    sheet = sheet,
+    state = state,
+    onEvent = viewModel::onSheetEvent,
+    onSave = viewModel::saveItem,
+    onDelete = viewModel::deleteItem,
+    onSaveTimer = viewModel::saveTimer,
+  )
 
   if ((state as? PreviewUiState.Content)?.modelDownloadDialog == true) {
     SpeechModelDownloadDialog(
@@ -203,6 +146,93 @@ fun WorkoutPreviewRoute(
       onCancel = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.DismissDownload) },
     )
   }
+}
+
+/** All sheets of the preview; drafts stay in the ViewModel and this host only forwards events. */
+@Composable
+private fun PreviewSheets(
+  sheet: PreviewSheet?,
+  state: PreviewUiState,
+  onEvent: (PreviewSheetEvent) -> Unit,
+  onSave: (Int, Int, Item) -> Unit,
+  onDelete: (Int, Int) -> Unit,
+  onSaveTimer: (Int, TimerSpec) -> Unit,
+) {
+  when (sheet) {
+    is PreviewSheet.Technique -> TechniqueSheetForPreview(sheet, state, onEvent)
+    is PreviewSheet.ItemEdit ->
+      ItemEditSheet(
+        state = sheet.draft,
+        onEvent = { onEvent(PreviewSheetEvent.ItemEdit(it)) },
+        onPickExercise = { onEvent(PreviewSheetEvent.OpenPickerFromItem) },
+        onSave = { onSave(sheet.block, sheet.item, it) },
+        onDelete = { onDelete(sheet.block, sheet.item) },
+        onDismiss = { onEvent(PreviewSheetEvent.Dismiss) },
+        onTechnique = { onEvent(PreviewSheetEvent.OpenTechniqueFromItem) },
+      )
+    is PreviewSheet.TimerEdit ->
+      TimerEditSheet(
+        state = sheet.draft,
+        onEvent = { onEvent(PreviewSheetEvent.TimerEdit(it)) },
+        onSave = { onSaveTimer(sheet.block, it) },
+        onDismiss = { onEvent(PreviewSheetEvent.Dismiss) },
+      )
+    is PreviewSheet.ExercisePicker ->
+      ExercisePickerSheet(
+        options = filterOptions(sheet.options, sheet.query),
+        query = sheet.query,
+        onQueryChange = { onEvent(PreviewSheetEvent.Query(it)) },
+        onPick = { onEvent(PreviewSheetEvent.PickExercise(it)) },
+        onDismiss = { onEvent(PreviewSheetEvent.Dismiss) },
+        onTechnique = { onEvent(PreviewSheetEvent.OpenTechniqueFromOption(it)) },
+      )
+    null -> Unit
+  }
+}
+
+/** Technique of a plan row, a draft or a picker row; the source decides dose, note and Edit. */
+@Composable
+private fun TechniqueSheetForPreview(
+  open: PreviewSheet.Technique,
+  state: PreviewUiState,
+  onEvent: (PreviewSheetEvent) -> Unit,
+) {
+  val item =
+    (state as? PreviewUiState.Content)
+      ?.blocks
+      ?.getOrNull(open.block)
+      ?.items
+      ?.getOrNull(open.item)
+      ?.item
+  // A technique opened from the draft or a picker row shows that source, not the plan item.
+  val draftItem = open.draft?.toItem()
+  val fromPicker = open.returnTo is PreviewSheet.ExercisePicker
+  TechniqueSheet(
+    name = open.content.name,
+    images = open.content.images,
+    instructions = open.content.instructions,
+    nameEnglish = open.content.nameEnglish,
+    source = open.content.source,
+    doseText =
+      when {
+        draftItem != null -> doseText(draftItem)
+        fromPicker -> null
+        else -> item?.let { doseText(it) }
+      },
+    note =
+      when {
+        draftItem != null -> draftItem.note ?: draftItem.newExercise?.description
+        fromPicker -> null
+        else -> item?.let { it.note ?: it.newExercise?.description }
+      },
+    onEdit =
+      if (open.returnTo == null) {
+        { onEvent(PreviewSheetEvent.OpenItem(open.block, open.item)) }
+      } else {
+        null
+      },
+    onDismiss = { onEvent(PreviewSheetEvent.Dismiss) },
+  )
 }
 
 /** While a snackbar is visible the screen consumes the bottom insets its sibling host pads. */

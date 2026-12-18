@@ -227,6 +227,13 @@ class WorkoutPreviewViewModel(
       is PreviewSheetEvent.OpenTimer -> openPosition(event)
       is PreviewSheetEvent.OpenPicker -> openPicker(event.block, draft = null, item = null)
       PreviewSheetEvent.OpenPickerFromItem -> openPickerFromItem()
+      else -> onSheetContentEvent(event)
+    }
+  }
+
+  /** Draft, query and dismissal events of the sheet already open. */
+  private fun onSheetContentEvent(event: PreviewSheetEvent) {
+    when (event) {
       PreviewSheetEvent.OpenTechniqueFromItem -> openTechniqueFromItem()
       is PreviewSheetEvent.OpenTechniqueFromOption -> openTechniqueFromOption(event.option)
       is PreviewSheetEvent.Query ->
@@ -247,6 +254,7 @@ class WorkoutPreviewViewModel(
       // Closing a technique opened over a draft or the picker returns to that very sheet.
       PreviewSheetEvent.Dismiss ->
         mutableSheet.update { current -> (current as? Technique)?.returnTo }
+      else -> Unit
     }
   }
 
@@ -702,13 +710,13 @@ private fun PreviewSheet.isStale(plan: WorkoutPlan): Boolean {
       is TimerEdit -> block
       is ExercisePicker -> block
     }
-  if (block !in plan.blocks.indices) return true
-  return when (this) {
-    is ItemEdit -> item !in plan.blocks[block].items.indices
-    is Technique -> item !in plan.blocks[block].items.indices
-    is ExercisePicker -> item != null && item !in plan.blocks[block].items.indices
-    is TimerEdit -> false
-  }
+  return block !in plan.blocks.indices ||
+    when (this) {
+      is ItemEdit -> item !in plan.blocks[block].items.indices
+      is Technique -> item !in plan.blocks[block].items.indices
+      is ExercisePicker -> item != null && item !in plan.blocks[block].items.indices
+      is TimerEdit -> false
+    }
 }
 
 private fun toOption(exercise: Exercise) =
