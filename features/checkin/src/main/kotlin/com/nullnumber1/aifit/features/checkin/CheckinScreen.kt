@@ -81,12 +81,6 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERG
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
 
-/** Test hooks of the check-in screen. */
-internal object CheckinTags {
-  const val SCROLL = "checkin-scroll-content"
-  const val PINNED = "checkin-pinned-action"
-}
-
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
 @Composable
 fun CheckinScreen(modifier: Modifier = Modifier) {
