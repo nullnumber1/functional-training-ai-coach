@@ -227,6 +227,7 @@ fun CheckinScreen(
               onSelect = { place -> onPlace(place.id) },
               allowOverflow = false,
               wrapWhenCrowded = true,
+              wrappedCheckOnOwnLine = true,
               // The island is surfaceContainer; unselected segments must stay one step above it.
               unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
