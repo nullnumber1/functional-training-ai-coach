@@ -40,12 +40,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
@@ -62,8 +68,11 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -71,6 +80,12 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINU
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
+
+/** Test hooks of the check-in screen. */
+internal object CheckinTags {
+  const val SCROLL = "checkin-scroll-content"
+  const val PINNED = "checkin-pinned-action"
+}
 
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
 @Composable
@@ -104,7 +119,16 @@ fun CheckinScreen(
   onToggleCarried: (EquipmentRef) -> Unit = {},
   onTogglePartner: () -> Unit = {},
 ) {
-  TonalBackground(modifier = modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  val scrollState = rememberScrollState()
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
+  TonalBackground(
+    modifier = modifier.fillMaxSize(),
+    onGeometry = { backgroundGeometry = it },
+  ) {
     Scaffold(
       modifier = Modifier.fillMaxSize(),
       containerColor = Color.Transparent,
@@ -123,13 +147,17 @@ fun CheckinScreen(
                 ),
               )
               .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-              .heightIn(min = AppTheme.sizes.primaryAction),
+              .heightIn(min = AppTheme.sizes.primaryAction)
+              .testTag(CheckinTags.PINNED),
         ) {
           Icon(Icons.Default.PlayArrow, contentDescription = null)
           Spacer(Modifier.width(AppTheme.spacing.s))
           Text(
             text = stringResource(R.string.checkin_generate),
             style = MaterialTheme.typography.titleMedium,
+            // A wrapped label centers its lines; the default start alignment puts the second
+            // line under the first word instead of under the middle of the pill.
+            textAlign = TextAlign.Center,
           )
         }
       },
@@ -137,9 +165,19 @@ fun CheckinScreen(
       Column(
         modifier =
           Modifier.padding(contentPadding)
-            .verticalScroll(rememberScrollState())
+            // The fade wraps the scroll, not its content: its bounds must be the viewport,
+            // otherwise the gradient lands below the visible edge.
+            .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+            .fadeOverflowToBackground(
+              scrollState.canScrollForward,
+              backgroundPainter,
+              backgroundGeometry.size,
+              viewportOrigin - backgroundGeometry.origin,
+            )
+            .verticalScroll(scrollState)
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .testTag(CheckinTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
         Text(
