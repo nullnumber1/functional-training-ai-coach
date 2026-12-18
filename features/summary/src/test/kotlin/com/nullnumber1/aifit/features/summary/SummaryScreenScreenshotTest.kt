@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,6 +44,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+
+/** Larger than any screen's scroll range: a scroll by it lands at the end. */
+private const val MAX_SCROLL_PX = 100_000f
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -378,8 +384,14 @@ class SummaryScreenScreenshotTest {
       }
     }
     if (scrollTo != null) {
+      // performScrollTo only brings the text to the viewport edge, under the save button's fade;
+      // scroll the screen to its end, where the bottom padding lifts the last row above the button.
       compose.onNodeWithText(scrollTo, useUnmergedTree = true).performScrollTo()
+      compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) {
+        it(0f, MAX_SCROLL_PX)
+      }
       compose.waitForIdle()
+      compose.onNodeWithText(scrollTo, useUnmergedTree = true).assertIsDisplayed()
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
