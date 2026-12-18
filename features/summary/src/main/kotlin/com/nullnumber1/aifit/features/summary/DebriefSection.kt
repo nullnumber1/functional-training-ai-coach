@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -595,8 +594,7 @@ private fun EditableKg(
       onChange(value.replace(',', '.').toDoubleOrNull())
     },
     // The unit is an inline suffix instead of a floating label: without the label the value text
-    // is centered in the field, on the same line as the plan value beside it. Narrow horizontal
-    // padding keeps the half-width field roomy enough for three-digit weights at double font.
+    // is centered in the field, on the same line as the plan value beside it.
     suffix = {
       Text(
         text = stringResource(CoreR.string.dose_unit_kg),
@@ -605,13 +603,6 @@ private fun EditableKg(
     },
     textStyle = MaterialTheme.typography.bodyMedium,
     singleLine = true,
-    contentPadding =
-      PaddingValues(
-        start = AppTheme.spacing.s,
-        top = AppTheme.spacing.xs,
-        end = AppTheme.spacing.s,
-        bottom = AppTheme.spacing.xs,
-      ),
     modifier = modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
   )
 }
