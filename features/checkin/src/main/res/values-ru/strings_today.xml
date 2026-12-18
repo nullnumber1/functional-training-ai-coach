@@ -40,17 +40,17 @@
     <item quantity="many">%1$d секунд</item>
     <item quantity="other">%1$d секунды</item>
   </plurals>
-  <plurals name="today_generating_chars">
-    <item quantity="one">Получен %1$d символ</item>
-    <item quantity="few">Получено %1$d символа</item>
-    <item quantity="many">Получено %1$d символов</item>
-    <item quantity="other">Получено %1$d символа</item>
-  </plurals>
   <plurals name="today_generating_blocks">
     <item quantity="one">Готов %1$d блок</item>
     <item quantity="few">Готово %1$d блока</item>
     <item quantity="many">Готово %1$d блоков</item>
     <item quantity="other">Готово %1$d блока</item>
+  </plurals>
+  <plurals name="today_generating_blocks_unit">
+    <item quantity="one">блок</item>
+    <item quantity="few">блока</item>
+    <item quantity="many">блоков</item>
+    <item quantity="other">блока</item>
   </plurals>
   <string name="today_cancel">Отмена</string>
   <string name="today_error_with_workout">Не удалось составить тренировку. Сохранённая тренировка готова.</string>

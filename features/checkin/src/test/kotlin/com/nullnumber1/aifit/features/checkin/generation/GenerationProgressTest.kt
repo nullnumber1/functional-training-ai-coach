@@ -104,25 +104,45 @@ class GenerationProgressTest {
     assertCaption(R.string.today_generating_late)
   }
 
+  @Test fun `received characters are hidden and two blocks are reported`() = assertStreamSemantics()
+
   @Test
-  fun `characters detail switches to blocks and elapsed stays separate`() {
-    val chars = WorkoutStreamProgress(WorkoutStreamStage.Receiving, receivedChars = 120)
-    render(progress = chars, elapsedSeconds = 5)
-    val charsText = plural(R.plurals.today_generating_chars, 120)
-    compose.onNodeWithText(charsText).assertExists()
-    compose.onNodeWithTag(GenerationTags.DETAIL).assertExists()
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `received characters are hidden and two blocks are reported in Russian`() =
+    assertStreamSemantics()
+
+  private fun assertStreamSemantics() {
+    render(
+      progress =
+        WorkoutStreamProgress(
+          WorkoutStreamStage.Receiving,
+          receivedChars = 432,
+          completedBlocks = 0,
+        ),
+      elapsedSeconds = 5,
+    )
+    compose.onNodeWithText("432", substring = true).assertDoesNotExist()
+    compose.onNodeWithTag(GenerationTags.BLOCKS).assertDoesNotExist()
     compose.onNodeWithText(plural(R.plurals.today_generating_elapsed, 5)).assertExists()
 
-    val blocks =
-      WorkoutStreamProgress(WorkoutStreamStage.Receiving, receivedChars = 540, completedBlocks = 2)
-    render(progress = blocks, elapsedSeconds = 5)
-    val blocksText = plural(R.plurals.today_generating_blocks, 2)
-    compose.onNodeWithText(blocksText).assertExists()
-    compose.onNodeWithTag(GenerationTags.DETAIL).assertExists()
-    compose.onNodeWithText(charsText).assertDoesNotExist()
+    render(
+      progress =
+        WorkoutStreamProgress(
+          WorkoutStreamStage.Receiving,
+          receivedChars = 432,
+          completedBlocks = 2,
+        ),
+      elapsedSeconds = 5,
+    )
+    val blocks = compose.onNodeWithTag(GenerationTags.BLOCKS).fetchSemanticsNode()
+    assertEquals(
+      plural(R.plurals.today_generating_blocks, 2),
+      blocks.config.getOrNull(SemanticsProperties.StateDescription),
+    )
+    compose.onNodeWithText(plural(R.plurals.today_generating_elapsed, 5)).assertExists()
 
     render(progress = WorkoutStreamProgress(WorkoutStreamStage.Validating))
-    compose.onNodeWithTag(GenerationTags.DETAIL).assertDoesNotExist()
+    compose.onNodeWithTag(GenerationTags.BLOCKS).assertDoesNotExist()
     compose.onNodeWithTag(GenerationTags.ELAPSED).assertDoesNotExist()
   }
 
@@ -139,8 +159,8 @@ class GenerationProgressTest {
       .forEach { assertNoMarkup(context.getString(it)) }
     listOf(
         R.plurals.today_generating_elapsed,
-        R.plurals.today_generating_chars,
         R.plurals.today_generating_blocks,
+        R.plurals.today_generating_blocks_unit,
       )
       .forEach { id ->
         listOf(0, 1, 2, 5, 11, 21).forEach { count ->
@@ -183,14 +203,31 @@ class GenerationProgressTest {
     val caption = context.getString(R.string.today_generating_receiving)
     listOf(
         caption,
-        plural(R.plurals.today_generating_blocks, 2),
         plural(R.plurals.today_generating_elapsed, 12),
         context.getString(R.string.today_cancel),
       )
       .forEach { text ->
         assertTextFits(compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode())
       }
+    assertNodeFits(
+      compose.onNodeWithTag(GenerationTags.BLOCKS, useUnmergedTree = true).fetchSemanticsNode(),
+      "blocks tile",
+    )
     assertDots(caption)
+  }
+
+  private fun assertNodeFits(node: SemanticsNode, name: String) {
+    val bounds = node.boundsInRoot
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    assertTrue("$name is empty: $bounds", bounds.width > 0f && bounds.height > 0f)
+    assertTrue(
+      "$name is clipped horizontally: $bounds",
+      bounds.left >= -1f && bounds.right <= screen.width + 1f,
+    )
+    assertTrue(
+      "$name is clipped vertically: $bounds",
+      bounds.top >= -1f && bounds.bottom <= screen.height + 1f,
+    )
   }
 
   /**

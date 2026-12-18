@@ -361,70 +361,167 @@ class TodayScreenScreenshotTest {
     capture(TodayUiState.Error, ThemeMode.Light, "today_read_error_ru_font_2")
 
   @Test
-  fun generationProgressLight() {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
-    }
-    compose.assertScreenLayout()
-    compose.assertContrastGuard()
-    compose.onRoot().captureRoboImage("src/test/screenshots/generation_progress_light.png")
-  }
+  fun generationProgressConnectingEnFont1() =
+    captureProgress(
+      ProgressState.Connecting,
+      ThemeMode.Light,
+      "generation_progress_connecting_en_font_1",
+    )
 
   @Test
   @Config(fontScale = 2f)
-  fun generationProgressFontScale2Light() {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) { Surface { GenerationProgress() } }
-    }
-    compose.assertScreenLayout()
-    compose.assertContrastGuard()
-    compose
-      .onRoot()
-      .captureRoboImage("src/test/screenshots/generation_progress_font_scale_2_light.png")
+  fun generationProgressConnectingEnFont2() =
+    captureProgress(
+      ProgressState.Connecting,
+      ThemeMode.Light,
+      "generation_progress_connecting_en_font_2",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressConnectingRuFont1() =
+    captureProgress(
+      ProgressState.Connecting,
+      ThemeMode.Light,
+      "generation_progress_connecting_ru_font_1",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressConnectingRuFont2() =
+    captureProgress(
+      ProgressState.Connecting,
+      ThemeMode.Light,
+      "generation_progress_connecting_ru_font_2",
+    )
+
+  @Test
+  fun generationProgressReceivingEnFont1() =
+    captureProgress(
+      ProgressState.Receiving,
+      ThemeMode.Light,
+      "generation_progress_receiving_en_font_1",
+    )
+
+  @Test
+  @Config(fontScale = 2f)
+  fun generationProgressReceivingEnFont2() =
+    captureProgress(
+      ProgressState.Receiving,
+      ThemeMode.Light,
+      "generation_progress_receiving_en_font_2",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressReceivingRuFont1() =
+    captureProgress(
+      ProgressState.Receiving,
+      ThemeMode.Light,
+      "generation_progress_receiving_ru_font_1",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressReceivingRuFont2() =
+    captureProgress(
+      ProgressState.Receiving,
+      ThemeMode.Light,
+      "generation_progress_receiving_ru_font_2",
+    )
+
+  @Test
+  fun generationProgressBlocksReadyEnFont1() =
+    captureProgress(
+      ProgressState.BlocksReady,
+      ThemeMode.Light,
+      "generation_progress_blocks_ready_en_font_1",
+    )
+
+  @Test
+  @Config(fontScale = 2f)
+  fun generationProgressBlocksReadyEnFont2() =
+    captureProgress(
+      ProgressState.BlocksReady,
+      ThemeMode.Light,
+      "generation_progress_blocks_ready_en_font_2",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressBlocksReadyRuFont1() =
+    captureProgress(
+      ProgressState.BlocksReady,
+      ThemeMode.Light,
+      "generation_progress_blocks_ready_ru_font_1",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressBlocksReadyRuFont2() =
+    captureProgress(
+      ProgressState.BlocksReady,
+      ThemeMode.Light,
+      "generation_progress_blocks_ready_ru_font_2",
+    )
+
+  @Test
+  fun generationProgressBlocksReadyDarkEnFont1() =
+    captureProgress(
+      ProgressState.BlocksReady,
+      ThemeMode.Dark,
+      "generation_progress_blocks_ready_dark_en_font_1",
+    )
+
+  @Test
+  fun generationProgressLateEnFont1() =
+    captureProgress(ProgressState.Late, ThemeMode.Light, "generation_progress_late_en_font_1")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun generationProgressLateEnFont2() =
+    captureProgress(ProgressState.Late, ThemeMode.Light, "generation_progress_late_en_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun generationProgressLateRuFont1() =
+    captureProgress(ProgressState.Late, ThemeMode.Light, "generation_progress_late_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun generationProgressLateRuFont2() =
+    captureProgress(ProgressState.Late, ThemeMode.Light, "generation_progress_late_ru_font_2")
+
+  private enum class ProgressState {
+    Connecting,
+    Receiving,
+    BlocksReady,
+    Late,
   }
 
-  @Test
-  fun generationProgressStreamingLight() =
-    captureStreaming(ThemeMode.Light, "generation_progress_streaming_light")
-
-  @Test
-  fun generationProgressStreamingDark() =
-    captureStreaming(ThemeMode.Dark, "generation_progress_streaming_dark")
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun generationProgressStreamingRuFont1() =
-    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_font_1")
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun generationProgressStreamingRuFont2() =
-    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_font_2")
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun generationProgressStreamingRuLongFont1() =
-    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_1", long = true)
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun generationProgressStreamingRuLongFont2() =
-    captureStreaming(ThemeMode.Light, "generation_progress_streaming_ru_long_font_2", long = true)
-
-  private fun captureStreaming(mode: ThemeMode, name: String, long: Boolean = false) {
+  private fun captureProgress(state: ProgressState, mode: ThemeMode, name: String) {
+    val progress =
+      when (state) {
+        ProgressState.Connecting,
+        ProgressState.Late -> WorkoutStreamProgress(WorkoutStreamStage.Connecting)
+        ProgressState.Receiving ->
+          WorkoutStreamProgress(WorkoutStreamStage.Receiving, receivedChars = 432)
+        ProgressState.BlocksReady ->
+          WorkoutStreamProgress(
+            WorkoutStreamStage.Receiving,
+            receivedChars = 540,
+            completedBlocks = 2,
+          )
+      }
     val settings = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
       AppTheme(settings.value) {
         Surface {
           GenerationProgress(
-            progress =
-              WorkoutStreamProgress(
-                WorkoutStreamStage.Receiving,
-                receivedChars = if (long) 1250 else 420,
-                completedBlocks = if (long) 6 else 2,
-              ),
-            elapsedSeconds = if (long) 125 else 12,
+            late = state == ProgressState.Late,
             onCancel = {},
+            progress = progress,
+            elapsedSeconds = if (state == ProgressState.Connecting) 4 else 12,
           )
         }
       }
