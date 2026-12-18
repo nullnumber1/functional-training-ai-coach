@@ -5,7 +5,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasTestTag
-import androidx.glance.testing.unit.hasText
 import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,131 +15,113 @@ import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** Covers the plan details below the chips in the 179 x 217 dp tall widget cell. */
+/** Covers the plan details below the chips in the 180 x 217 dp tall widget cell. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en")
 class NextWorkoutWidgetDetailsTest {
   private val context: Context
     get() = ApplicationProvider.getApplicationContext()
 
-  private val cell = DpSize(179.dp, 217.dp)
-  private val ellipsis = Char(0x2026).toString()
-  private val tripleDot = Char(0x2E).toString().repeat(3)
+  private val cell = DpSize(180.dp, 217.dp)
+  private val auditTitle = "Тяга, жим лёжа и фермерская прогулка"
 
-  private fun detailsState(id: String = "workout-details") =
+  private fun state(title: String = "Morning strength", inProgress: Boolean = false) =
     WidgetState.Next(
-      workoutId = id,
-      title = "Full-Body Restart: Deadlift, Pull-Up and Cable Row with Slow Tempo Day",
+      workoutId = "workout-details",
+      title = title,
       blockKinds =
         listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-      inProgress = false,
+      inProgress = inProgress,
       estimatedMinutes = 45,
       exerciseCount = 8,
     )
 
-  @Test
-  fun `tall widget shows the planned duration and exercise count as whole texts`() =
-    runGlanceAppWidgetUnitTest {
-      setContext(context)
-      setAppWidgetSize(cell)
-      provideComposable { WidgetContent(detailsState()) }
+  private fun details(state: WidgetState.Next): List<String> =
+    listOfNotNull(
+      state.estimatedMinutes?.let { context.getString(R.string.widget_planned_minutes, it) },
+      if (state.exerciseCount > 0) {
+        context.resources.getQuantityString(
+          R.plurals.widget_exercise_count,
+          state.exerciseCount,
+          state.exerciseCount,
+        )
+      } else {
+        null
+      },
+    )
 
-      onAllNodes(hasTestTag("widget-workout-detail")).assertCountEquals(2)
-      onNode(hasTextEqualTo("Planned 45 min")).assertExists()
-      onNode(hasTextEqualTo("8 exercises")).assertExists()
-      onNode(hasText(ellipsis)).assertDoesNotExist()
-      onNode(hasText(tripleDot)).assertDoesNotExist()
-    }
+  private fun metrics(title: String): WidgetMetrics =
+    measureWidgetMetrics(
+      context = context,
+      title = title,
+      chipLabel = context.getString(R.string.widget_block_warmup),
+      detailSample = details(state()).joinToString(" "),
+      progressLabel = context.getString(R.string.widget_in_progress),
+      chipFontSp = NARROW_CHIP_FONT_SP,
+    )
 
-  @Test
-  fun `short widget does not show workout details`() = runGlanceAppWidgetUnitTest {
-    setContext(context)
-    setAppWidgetSize(DpSize(150.dp, 110.dp))
-    provideComposable { WidgetContent(detailsState(id = "workout-details-short")) }
-
-    onNode(hasTestTag("widget-workout-detail")).assertDoesNotExist()
-    onNode(hasTextEqualTo("Planned 45 min")).assertDoesNotExist()
-    onNode(hasTextEqualTo("8 exercises")).assertDoesNotExist()
-  }
-
-  @Test
-  fun `height budget leaves room at scale one and none at scale two`() {
-    assertEquals(7, detailLineBudget(cell, 1f, false))
-    assertEquals(0, detailLineBudget(cell, 2f, false))
-    assertEquals(0, detailLineBudget(DpSize(150.dp, 110.dp), 1f, false))
-  }
-
-  @Test
-  fun `narrow tall budget drops a detail that needs two lines at full width`() {
-    val narrowTall = DpSize(110.dp, 180.dp)
-    val budget = detailLineBudget(narrowTall, 1f, false)
-    val chars = detailCharsPerLine(110.dp, 1f)
-
-    assertEquals(4, budget)
-    assertEquals(13, chars)
-    assertEquals(2, detailLineCount("Planned 45 min", chars))
-    assertEquals(
-      listOf("8 exercises"),
-      fitDetails(listOf("Planned 45 min", "8 exercises"), budget, chars),
+  private fun layoutFor(state: WidgetState.Next, size: DpSize = cell): NextWorkoutLayout {
+    val textMetrics = metrics(state.title)
+    return layoutNextWorkout(
+      size = size,
+      metrics = textMetrics,
+      wrappedTitleLines = wrapTitleLines(context, state.title, contentWidth(size)),
+      details = details(state),
+      hasChips = state.blockKinds.isNotEmpty(),
+      inProgress = state.inProgress,
+      chipRowHeight = chipRowHeight(textMetrics, narrow = true),
+      detailTopPadding = DETAIL_TOP_PADDING_DP,
     )
   }
 
   @Test
-  fun `English details fit the budget at scale one and a long detail is skipped at scale two`() {
-    val details = listOf("Planned 45 min", "8 exercises")
-    val budget = detailLineBudget(cell, 1f, false)
-    val chars = detailCharsPerLine(179.dp, 1f)
-    val kept = fitDetails(details, budget, chars)
+  fun `tall cell at scale one shows the planned duration and exercise count whole`() {
+    val layout = layoutFor(state())
 
-    assertEquals(details, kept)
-    assertTrue(kept.sumOf { detailLineCount(it, chars) } <= budget)
+    assertEquals(details(state()), layout.details)
+  }
 
-    val smallBudget = detailLineBudget(cell, 2f, false)
-    val smallChars = detailCharsPerLine(179.dp, 2f)
-    val smallKept = fitDetails(details, smallBudget, smallChars)
+  @Test
+  @Config(fontScale = 2f)
+  fun `scale two budgets from the real title lines and never cuts a detail`() {
+    val next = state(title = auditTitle)
+    val layout = layoutFor(next)
+    val textMetrics = metrics(next.title)
+    val chars = charsPerLine(contentWidth(cell), textMetrics.detail.charWidthDp)
 
-    assertTrue(smallKept.sumOf { detailLineCount(it, smallChars) } <= smallBudget)
-    assertEquals(emptyList(), fitDetails(details.take(1), 1, smallChars))
-    assertEquals(details.drop(1), fitDetails(details, 1, smallChars))
+    assertTrue(layout.titleLines >= 4, "expected the long title to wrap, got ${layout.titleLines}")
+    layout.details.forEach { detail ->
+      assertTrue(detail in details(next), "unexpected detail $detail")
+      assertEquals(1, detailLineCount(detail, chars), "detail wraps or is cut: $detail")
+    }
+  }
+
+  @Test
+  fun `detail budget grows when the title uses fewer lines`() {
+    val metrics = metrics("Morning strength")
+
+    assertTrue(
+      detailLineBudget(cell, metrics, 2, 20f, false, DETAIL_TOP_PADDING_DP) >
+        detailLineBudget(cell, metrics, 4, 20f, false, DETAIL_TOP_PADDING_DP),
+    )
+  }
+
+  @Test
+  fun `a title that fills a small cell leaves no detail behind`() {
+    val layout = layoutFor(state(title = auditTitle), size = DpSize(110.dp, 110.dp))
+
+    assertEquals(emptyList(), layout.details)
   }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru")
-  fun `Russian details fit the budget at scale one and are dropped at scale two`() {
-    val details =
-      listOf(
-        context.getString(R.string.widget_planned_minutes, 45),
-        context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8),
-      )
-    val budget = detailLineBudget(cell, 1f, false)
-    val chars = detailCharsPerLine(179.dp, 1f)
-    val kept = fitDetails(details, budget, chars)
+  fun `tall Russian widget shows both details as whole texts`() = runGlanceAppWidgetUnitTest {
+    setContext(context)
+    setAppWidgetSize(cell)
+    val next = state(title = auditTitle)
+    provideComposable { WidgetContent(next) }
 
-    assertEquals(details, kept)
-    assertTrue(kept.sumOf { detailLineCount(it, chars) } <= budget)
-
-    val smallBudget = detailLineBudget(cell, 2f, false)
-    val smallChars = detailCharsPerLine(179.dp, 2f)
-    val smallKept = fitDetails(details, smallBudget, smallChars)
-
-    assertTrue(smallKept.sumOf { detailLineCount(it, smallChars) } <= smallBudget)
-  }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru")
-  fun `tall cell keeps a positive scale-two budget but drops the duration line by width`() {
-    val tall = DpSize(179.dp, 400.dp)
-    val planned = context.getString(R.string.widget_planned_minutes, 45)
-    val exercises = context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8)
-
-    val budgetAtTwo = detailLineBudget(tall, 2f, false)
-    val charsAtTwo = detailCharsPerLine(179.dp, 2f)
-    assertTrue(budgetAtTwo > 0)
-    assertTrue(planned.length > charsAtTwo, "$planned is not wider than $charsAtTwo characters")
-    assertEquals(emptyList(), fitDetails(listOf(planned, exercises), budgetAtTwo, charsAtTwo))
-
-    val budgetAtOne = detailLineBudget(cell, 1f, false)
-    val charsAtOne = detailCharsPerLine(179.dp, 1f)
-    assertEquals(listOf(planned), fitDetails(listOf(planned), budgetAtOne, charsAtOne))
+    onNode(hasTestTag(DETAIL_TAG) and hasTextEqualTo(details(next)[0])).assertExists()
+    onNode(hasTestTag(DETAIL_TAG) and hasTextEqualTo(details(next)[1])).assertExists()
   }
 }

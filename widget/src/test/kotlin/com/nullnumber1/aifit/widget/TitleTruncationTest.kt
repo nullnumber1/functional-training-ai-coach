@@ -4,104 +4,191 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TitleTruncationTest {
-  private val ellipsis = Char(0x2026).toString()
-  private val tripleDot = Char(0x2E).toString().repeat(3)
-  private val longTitle = "Full-Body Restart: Deadlift, Pull-Up and Carry AMRAP"
+  private val title =
+    TextMetrics(charWidthDp = 14f, lineHeightDp = 30f, fontPaddingDp = 0f, fontSizeDp = 28f)
+  private val chip =
+    TextMetrics(charWidthDp = 10f, lineHeightDp = 18f, fontPaddingDp = 0f, fontSizeDp = 16f)
+  private val detail =
+    TextMetrics(charWidthDp = 9f, lineHeightDp = 20f, fontPaddingDp = 0f, fontSizeDp = 18f)
+  private val progress =
+    TextMetrics(charWidthDp = 11f, lineHeightDp = 22f, fontPaddingDp = 0f, fontSizeDp = 20f)
+  private val metrics = WidgetMetrics(title, chip, detail, progress)
+  private val cell = DpSize(180.dp, 217.dp)
 
   @Test
-  fun `short height uses two lines and tall height uses four`() {
-    assertEquals(2, titleMaxLines(110.dp))
-    assertEquals(2, titleMaxLines(150.dp))
-    assertEquals(4, titleMaxLines(180.dp))
-    assertEquals(4, titleMaxLines(217.dp))
-    assertEquals(4, titleMaxLines(250.dp))
+  fun `characters per line floors the measured width and keeps at least one`() {
+    assertEquals(18, charsPerLine(164f, 9f))
+    assertEquals(10, charsPerLine(164f, 16.4f))
+    assertEquals(1, charsPerLine(5f, 10f))
   }
 
   @Test
-  fun `title width excludes the root padding and scales with the font scale`() {
-    assertEquals(28, titleCharsPerLine(250.dp, 1f))
-    assertEquals(14, titleCharsPerLine(250.dp, 2f))
-    assertEquals(16, titleCharsPerLine(150.dp, 1f))
-    assertEquals(8, titleCharsPerLine(150.dp, 2f))
-    assertEquals(28, titleCharsPerLine(250.dp, 0.5f))
-    assertEquals(1, titleCharsPerLine(10.dp, 2f))
+  fun `title budget subtracts the chip row the progress line and the detail padding`() {
+    // 217 - 2 * 8 content height is 201.
+    assertEquals(5, titleLineBudget(cell, title, 20f, 0f, 4f))
+    assertEquals(5, titleLineBudget(cell, title, 20f, 22f, 4f))
+    assertEquals(4, titleLineBudget(cell, title, 30f, 22f, 4f))
+    assertEquals(1, titleLineBudget(DpSize(20.dp, 20.dp), title, 20f, 22f, 4f))
   }
 
   @Test
-  fun `two by two widget keeps at most ten title characters per line`() {
-    val size = DpSize(179.dp, 217.dp)
-
-    assertEquals(9, titleCharsPerLine(size.width, 2f))
-    assertTrue(titleCharsPerLine(size.width, 2f) <= 10)
-    assertEquals(19, titleCharsPerLine(size.width, 1f))
+  fun `detail budget uses the actual title line count`() {
+    assertEquals(2, detailLineBudget(cell, metrics, 4, 20f, false, 4f))
+    assertEquals(5, detailLineBudget(cell, metrics, 2, 20f, false, 4f))
+    assertEquals(4, detailLineBudget(cell, metrics, 2, 20f, true, 4f))
+    assertEquals(0, detailLineBudget(cell, metrics, 6, 20f, false, 4f))
   }
 
   @Test
-  fun `greedy wrap keeps only the words that fit into four ten-character lines`() {
-    // "Pull-Up and" is 11 characters, so the fourth line holds "Pull-Up" alone.
-    assertEquals("Full-Body Restart: Deadlift, Pull-Up", wrapTitle(longTitle, 10, 4))
-  }
-
-  @Test
-  fun `three ten-character lines stop before the overflowing fourth line`() {
-    assertEquals("Full-Body Restart: Deadlift,", wrapTitle(longTitle, 10, 3))
-  }
-
-  @Test
-  fun `title that fits keeps every word`() {
-    assertEquals("Morning strength", wrapTitle("Morning strength", 22, 4))
-    assertEquals(longTitle, wrapTitle(longTitle, 22, 4))
-  }
-
-  @Test
-  fun `word wider than a line stays whole on its own line`() {
-    assertEquals("Deadlift1234567890", wrapTitle("Deadlift1234567890", 8, 1))
-    assertEquals("Deadlift1234567890", wrapTitle("Deadlift1234567890", 8, 2))
-  }
-
-  @Test
-  fun `wrapping stops at the first word that does not fit`() {
-    assertEquals("Run", wrapTitle("Run Strength 5k", 10, 1))
-    assertEquals(
-      "Full-Body Restart: Deadlift, Pull-Up",
-      wrapTitle("Full-Body Restart: Deadlift, Pull-Up and Carry AMRAP to 5x5", 10, 4),
-    )
-  }
-
-  @Test
-  fun `word that cannot join an overlong word on the last line is not appended`() {
-    assertEquals("Run Deadlift1234", wrapTitle("Run Deadlift1234 Go", 10, 2))
-  }
-
-  @Test
-  fun `no result contains a substitute glyph`() {
-    val titles =
-      listOf(
-        "Morning strength",
-        "Full-Body Restart: Deadlift, Pull-Up and Cable Row",
-        "Deadlift1234567890",
-        "Morning strength$ellipsis$tripleDot",
+  fun `whole title returns its spare height to chips and details`() {
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = List(4) { TitleLine("line") },
+        details = listOf("Planned 45 min", "8 exercises"),
+        hasChips = true,
+        inProgress = false,
+        chipRowHeight = 20f,
+        detailTopPadding = 4f,
       )
-    titles.forEach { title ->
-      val result = wrapTitle(title, 12, 4)
-      assertFalse(result.contains(ellipsis), "ellipsis in $result")
-      assertFalse(result.contains(tripleDot), "triple dot in $result")
-      assertFalse(result.contains('\n'), "line break in $result")
-    }
+
+    assertEquals(4, layout.titleLines)
+    assertTrue(layout.showChips)
+    assertEquals(listOf("Planned 45 min", "8 exercises"), layout.details)
+    assertTrue(layout.freeHeightDp < detail.lineHeightDp, "free ${layout.freeHeightDp}")
   }
 
   @Test
-  fun `pre-existing markup is dropped from a short title`() {
-    assertEquals("Morning strength", wrapTitle("Morning strength$ellipsis$tripleDot", 30, 2))
+  fun `a long title takes the space before chips and details`() {
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = List(10) { TitleLine("line") },
+        details = listOf("Planned 45 min", "8 exercises"),
+        hasChips = true,
+        inProgress = false,
+        chipRowHeight = 20f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(6, layout.titleLines)
+    assertTrue(layout.showChips)
+    assertEquals(emptyList(), layout.details)
+    assertTrue(layout.freeHeightDp < detail.lineHeightDp, "free ${layout.freeHeightDp}")
   }
 
   @Test
-  fun `non-positive line width or line count yields an empty title`() {
-    assertEquals("", wrapTitle("Morning strength", 0, 2))
-    assertEquals("", wrapTitle("Morning strength", 10, 0))
+  fun `when the chip row does not fit the details are dropped with it`() {
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = List(2) { TitleLine("line") },
+        details = listOf("Planned 45 min"),
+        hasChips = true,
+        inProgress = false,
+        chipRowHeight = 170f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(false, layout.showChips)
+    assertEquals(emptyList(), layout.details)
+  }
+
+  @Test
+  fun `without chips the details still use the free height`() {
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = List(2) { TitleLine("line") },
+        details = listOf("Planned 45 min"),
+        hasChips = false,
+        inProgress = false,
+        chipRowHeight = 0f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(listOf("Planned 45 min"), layout.details)
+  }
+
+  @Test
+  fun `the title always keeps one line even in a tiny cell`() {
+    val layout =
+      layoutNextWorkout(
+        size = DpSize(20.dp, 20.dp),
+        metrics = metrics,
+        wrappedTitleLines = List(3) { TitleLine("line") },
+        details = emptyList(),
+        hasChips = false,
+        inProgress = true,
+        chipRowHeight = 0f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(1, layout.titleLines)
+  }
+
+  @Test
+  fun `a word wider than the cell is kept whole and charged for every visual line`() {
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = listOf(TitleLine("Overlong", visualLines = 6), TitleLine("tail")),
+        details = emptyList(),
+        hasChips = false,
+        inProgress = false,
+        chipRowHeight = 0f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(6, layout.titleLines)
+    assertEquals("Overlong", layout.title)
+  }
+
+  @Test
+  fun `a cut title ends on a word without punctuation or a lone conjunction`() {
+    assertEquals("Press, Pull", trimDanglingTitle("Press, Pull and"))
+    assertEquals("Press", trimDanglingTitle("Press,"))
+    assertEquals("Run", trimDanglingTitle("Run и"))
+    assertEquals("Hinge", trimDanglingTitle("Hinge -"))
+    assertEquals("Strength", trimDanglingTitle("Strength"))
+    assertEquals("и", trimDanglingTitle("и"))
+  }
+
+  @Test
+  fun `a cut title is cleaned but a whole title keeps its punctuation`() {
+    val cut =
+      layoutNextWorkout(
+        size = DpSize(20.dp, 20.dp),
+        metrics = metrics,
+        wrappedTitleLines = listOf(TitleLine("Full-Body Restart:"), TitleLine("Deadlift,")),
+        details = emptyList(),
+        hasChips = false,
+        inProgress = false,
+        chipRowHeight = 0f,
+        detailTopPadding = 4f,
+      )
+    val whole =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = listOf(TitleLine("Morning strength")),
+        details = emptyList(),
+        hasChips = false,
+        inProgress = false,
+        chipRowHeight = 0f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(1, cut.titleLines)
+    assertEquals("Full-Body Restart", cut.title)
+    assertEquals("Morning strength", whole.title)
   }
 }

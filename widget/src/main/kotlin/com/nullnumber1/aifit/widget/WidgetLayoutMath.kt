@@ -1,51 +1,247 @@
 package com.nullnumber1.aifit.widget
 
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
-internal const val SHORT_TITLE_LINES = 2
-internal const val TALL_TITLE_LINES = 4
-internal const val TITLE_CHAR_DP = 8.2f
 internal const val WIDGET_PADDING_DP = 8f
-internal const val CHIP_CHAR_DP = 7f
-internal const val NARROW_CHIP_CHAR_DP = 6f
 internal const val CHIP_OVERHEAD_CHARS = 2
 internal const val TITLE_FONT_SP = 16f
 internal const val CHIP_FONT_SP = 13f
 internal const val NARROW_CHIP_FONT_SP = 11f
 internal const val DETAIL_FONT_SP = 12f
-internal const val DETAIL_CHAR_DP = 7f
+internal const val PROGRESS_FONT_SP = 14f
 internal const val DETAIL_TAG = "widget-workout-detail"
 internal const val DETAIL_TOP_PADDING_DP = 4f
 internal const val CHIP_VERTICAL_PADDING_DP = 4f
 internal const val NARROW_CHIP_VERTICAL_PADDING_DP = 2f
-internal const val LINE_HEIGHT_FACTOR = 1.2f
+internal const val MIN_TITLE_LINES = 1
 
-internal val tallWidgetHeight = 180.dp
-internal val narrowWidgetSize = DpSize(110.dp, 110.dp)
-internal val mediumWidgetSize = DpSize(150.dp, 110.dp)
-internal val wideWidgetSize = DpSize(250.dp, 110.dp)
-internal val narrowTallWidgetSize = DpSize(110.dp, tallWidgetHeight)
-internal val mediumTallWidgetSize = DpSize(150.dp, tallWidgetHeight)
-internal val wideTallWidgetSize = DpSize(250.dp, tallWidgetHeight)
-
-/** Built from code points so no markup glyph is written into production sources. */
-internal val ellipsisGlyph = Char(0x2026).toString()
-internal val tripleDot = Char(0x2E).toString().repeat(3)
-
-/** Number of title lines that fit: short cells get two, cells of 180.dp and taller get four. */
-internal fun titleMaxLines(height: Dp): Int =
-  if (height < tallWidgetHeight) SHORT_TITLE_LINES else TALL_TITLE_LINES
+/** Below this width the widget uses the compact chip style. */
+internal val wideChipWidth = 250.dp
 
 /**
- * Characters that fit on one title line. The root column takes [WIDGET_PADDING_DP] on each side,
- * and bold scaled characters take proportionally more room. Below scale 1 the default applies.
+ * Measured size of one text style in dp at the current font scale.
+ *
+ * [charWidthDp] is the paint advance over the text divided by its length, [lineHeightDp] is one
+ * line of the measured font, [fontPaddingDp] is the top and bottom padding a text view adds around
+ * the lines once, and [fontSizeDp] is the size the platform resolved for the requested sp. All four
+ * come from a real `TextView`/paint, so the Android 14+ non-linear curve is included: 16sp at
+ * fontScale 2 resolves to 28dp, not the linear 32dp. Never recompute them as `sp * fontScale`.
  */
-internal fun titleCharsPerLine(width: Dp, fontScale: Float): Int =
-  ((width.value - 2 * WIDGET_PADDING_DP) / (TITLE_CHAR_DP * fontScale.coerceAtLeast(1f)))
-    .toInt()
-    .coerceAtLeast(1)
+internal data class TextMetrics(
+  val charWidthDp: Float,
+  val lineHeightDp: Float,
+  val fontPaddingDp: Float,
+  val fontSizeDp: Float,
+) {
+  init {
+    require(charWidthDp > 0f) { "charWidthDp must be positive" }
+    require(lineHeightDp > 0f) { "lineHeightDp must be positive" }
+    require(fontPaddingDp >= 0f) { "fontPaddingDp must not be negative" }
+    require(fontSizeDp > 0f) { "fontSizeDp must be positive" }
+  }
+}
+
+/** Measured metrics of every text style the widget draws. */
+internal data class WidgetMetrics(
+  val title: TextMetrics,
+  val chip: TextMetrics,
+  val detail: TextMetrics,
+  val progress: TextMetrics,
+)
+
+/** What the widget draws after the height budget has dropped everything that does not fit. */
+internal data class NextWorkoutLayout(
+  val title: String,
+  val titleLines: Int,
+  val showChips: Boolean,
+  val details: List<String>,
+  val showProgress: Boolean,
+  val freeHeightDp: Float,
+)
+
+/**
+ * One wrapped title line. [visualLines] is how many lines the platform draws it in: one for a
+ * normal line, more when a single word is wider than the widget and has to be broken anyway.
+ */
+internal data class TitleLine(val text: String, val visualLines: Int = 1) {
+  init {
+    require(visualLines >= 1) { "visualLines must be at least one" }
+  }
+}
+
+internal fun contentWidth(size: DpSize): Float =
+  (size.width.value - 2 * WIDGET_PADDING_DP).coerceAtLeast(1f)
+
+internal fun contentHeight(size: DpSize): Float =
+  (size.height.value - 2 * WIDGET_PADDING_DP).coerceAtLeast(0f)
+
+/** Characters of a text that fit on one line at [charWidthDp] per character. */
+internal fun charsPerLine(textWidthDp: Float, charWidthDp: Float): Int =
+  (textWidthDp / charWidthDp).toInt().coerceAtLeast(1)
+
+/**
+ * Whole title lines that fit in [size] after the title font padding, [chipRowHeight], the
+ * [inProgressLineHeight] line and [detailTopPadding]. The title always keeps at least
+ * [MIN_TITLE_LINES] line.
+ */
+internal fun titleLineBudget(
+  size: DpSize,
+  titleMetrics: TextMetrics,
+  chipRowHeight: Float,
+  inProgressLineHeight: Float,
+  detailTopPadding: Float,
+): Int {
+  val available =
+    contentHeight(size) -
+      titleMetrics.fontPaddingDp -
+      chipRowHeight -
+      inProgressLineHeight -
+      detailTopPadding
+  return (available / titleMetrics.lineHeightDp).toInt().coerceAtLeast(MIN_TITLE_LINES)
+}
+
+/**
+ * Whole detail lines left below [titleLines] title lines, the chip row and the in-progress line.
+ * Callers pass the actual wrapped title line count, so a short title gives its spare height back.
+ */
+internal fun detailLineBudget(
+  size: DpSize,
+  metrics: WidgetMetrics,
+  titleLines: Int,
+  chipRowHeight: Float,
+  inProgress: Boolean,
+  detailTopPadding: Float,
+): Int {
+  val progressHeight =
+    if (inProgress) metrics.progress.lineHeightDp + metrics.progress.fontPaddingDp else 0f
+  val available =
+    contentHeight(size) -
+      titleLines * metrics.title.lineHeightDp -
+      metrics.title.fontPaddingDp -
+      chipRowHeight -
+      progressHeight -
+      detailTopPadding
+  return (available / metrics.detail.lineHeightDp).toInt().coerceAtLeast(0)
+}
+
+/**
+ * Allocates the cell height in the documented drop order: details first, then the chip row, then
+ * title lines. The title is budgeted before anything else, so it never stops at a word prefix while
+ * a free line remains. A whole title returns its spare height to the chips and details.
+ */
+internal fun layoutNextWorkout(
+  size: DpSize,
+  metrics: WidgetMetrics,
+  wrappedTitleLines: List<TitleLine>,
+  details: List<String>,
+  hasChips: Boolean,
+  inProgress: Boolean,
+  chipRowHeight: Float,
+  detailTopPadding: Float,
+): NextWorkoutLayout {
+  val progressHeight =
+    if (inProgress) metrics.progress.lineHeightDp + metrics.progress.fontPaddingDp else 0f
+  val maxTitleLines =
+    titleLineBudget(
+      size = size,
+      titleMetrics = metrics.title,
+      chipRowHeight = 0f,
+      inProgressLineHeight = progressHeight,
+      detailTopPadding = 0f,
+    )
+  var shownLogicalLines = 0
+  var titleLines = 0
+  while (shownLogicalLines < wrappedTitleLines.size) {
+    val next = wrappedTitleLines[shownLogicalLines].visualLines
+    if (titleLines + next > maxTitleLines) break
+    shownLogicalLines++
+    titleLines += next
+  }
+  if (shownLogicalLines == 0) {
+    // The title always keeps one line, even when that single word is wider than the cell.
+    shownLogicalLines = 1
+    titleLines = wrappedTitleLines.firstOrNull()?.visualLines ?: MIN_TITLE_LINES
+  }
+  val title =
+    if (shownLogicalLines >= wrappedTitleLines.size) {
+      wrappedTitleLines.joinToString(" ") { it.text }
+    } else {
+      trimDanglingTitle(wrappedTitleLines.take(shownLogicalLines).joinToString(" ") { it.text })
+    }
+  var remaining =
+    contentHeight(size) -
+      titleLines * metrics.title.lineHeightDp -
+      metrics.title.fontPaddingDp -
+      progressHeight
+
+  var showChips = false
+  if (hasChips && remaining >= chipRowHeight) {
+    showChips = true
+    remaining -= chipRowHeight
+  }
+
+  // Details are dropped before the chip row, so a dropped chip row also means no details.
+  val detailBudget =
+    if (hasChips && !showChips) {
+      0
+    } else {
+      detailLineBudget(
+        size = size,
+        metrics = metrics,
+        titleLines = titleLines,
+        chipRowHeight = if (showChips) chipRowHeight else 0f,
+        inProgress = inProgress,
+        detailTopPadding = detailTopPadding,
+      )
+    }
+  val shownDetails =
+    fitDetails(details, detailBudget, charsPerLine(contentWidth(size), metrics.detail.charWidthDp))
+  if (shownDetails.isNotEmpty()) {
+    remaining -=
+      detailTopPadding +
+        shownDetails.size * metrics.detail.lineHeightDp +
+        metrics.detail.fontPaddingDp
+  }
+
+  return NextWorkoutLayout(
+    title = title,
+    titleLines = titleLines,
+    showChips = showChips,
+    details = shownDetails,
+    showProgress = inProgress,
+    freeHeightDp = remaining.coerceAtLeast(0f),
+  )
+}
+
+/** Height of the one-line chip row: its text line, font padding and the vertical chip padding. */
+internal fun chipRowHeight(metrics: WidgetMetrics, narrow: Boolean): Float =
+  metrics.chip.lineHeightDp +
+    metrics.chip.fontPaddingDp +
+    (if (narrow) NARROW_CHIP_VERTICAL_PADDING_DP else CHIP_VERTICAL_PADDING_DP)
+
+private val danglingPunctuation = setOf(',', ':', ';', '-', Char(0x2013))
+private val danglingConjunctions = setOf("и", "and")
+
+/**
+ * Removes a trailing separator or a lone conjunction from a title cut at a word boundary, so the
+ * last visible word does not look like the sentence continues: "Press, Pull and" becomes "Press,
+ * Pull", then "Press". Never returns an empty string for non-empty input.
+ */
+internal fun trimDanglingTitle(text: String): String {
+  var result = text.trimEnd()
+  while (result.isNotEmpty()) {
+    val withoutPunctuation = result.trimEnd { it in danglingPunctuation }.trimEnd()
+    val lastWord = withoutPunctuation.substringAfterLast(' ')
+    val hasEarlierWords = withoutPunctuation.contains(' ')
+    if (lastWord.lowercase() in danglingConjunctions && hasEarlierWords) {
+      result = withoutPunctuation.substringBeforeLast(' ').trimEnd()
+    } else {
+      return withoutPunctuation.ifEmpty { result }
+    }
+  }
+  return result
+}
 
 /**
  * Picks whole chip labels that fit in [budgetChars], each charged for its own padding. When at
@@ -82,20 +278,13 @@ internal fun fitChipLabels(
   return if (used + moreCost <= budgetChars) labels.take(visible) + more else labels.take(visible)
 }
 
-/**
- * Wraps a title greedily into at most [maxLines] lines of [charsPerLine] characters, the way a text
- * view breaks words: a word joins the current line only if it fits together with the separator. A
- * word wider than a line keeps its own line whole instead of being cut. Wrapping stops at the first
- * word that cannot be placed, so the result stays a contiguous prefix of the title. The kept lines
- * are joined with spaces, so no substitute glyph or line break is introduced.
- */
-internal fun wrapTitle(title: String, charsPerLine: Int, maxLines: Int): String =
-  wrapIntoLines(title, charsPerLine, maxLines).joinToString(" ")
+/** Number of whole lines [text] needs when wrapped at [charsPerLine] characters. */
+internal fun detailLineCount(text: String, charsPerLine: Int): Int =
+  wrapIntoLines(text, charsPerLine, Int.MAX_VALUE).size
 
 private fun wrapIntoLines(text: String, charsPerLine: Int, maxLines: Int): List<String> {
   if (charsPerLine <= 0 || maxLines <= 0) return emptyList()
-  val clean = text.replace(ellipsisGlyph, "").replace(tripleDot, "")
-  val words = clean.split(' ').filter { it.isNotEmpty() }
+  val words = text.split(' ').filter { it.isNotEmpty() }
   val lines = mutableListOf<String>()
   var index = 0
   var canPlace = true
@@ -115,39 +304,6 @@ private fun wrapIntoLines(text: String, charsPerLine: Int, maxLines: Int): List<
     index++
   }
   return lines
-}
-
-/** Number of whole lines [text] needs when wrapped at [charsPerLine] characters. */
-internal fun detailLineCount(text: String, charsPerLine: Int): Int =
-  wrapIntoLines(text, charsPerLine, Int.MAX_VALUE).size
-
-/**
- * Characters that fit on one detail line. Details use [DETAIL_FONT_SP], so they take more
- * characters per line than the bold title at the same scale.
- */
-internal fun detailCharsPerLine(width: Dp, fontScale: Float): Int =
-  ((width.value - 2 * WIDGET_PADDING_DP) / (DETAIL_CHAR_DP * fontScale.coerceAtLeast(1f)))
-    .toInt()
-    .coerceAtLeast(1)
-
-/**
- * Whole lines available for plan details below the chips. A larger font scale makes the title and
- * chip row taller, so fewer lines remain; short cells get none. Every height uses the same
- * line-height factor so the budget stays deterministic and testable without measuring layout.
- */
-internal fun detailLineBudget(size: DpSize, fontScale: Float, inProgress: Boolean): Int {
-  if (size.height < tallWidgetHeight) return 0
-  val scale = fontScale.coerceAtLeast(1f)
-  val lineHeight = DETAIL_FONT_SP * scale * LINE_HEIGHT_FACTOR
-  val contentHeight = size.height.value - 2 * WIDGET_PADDING_DP
-  val titleHeight = titleMaxLines(size.height) * TITLE_FONT_SP * scale * LINE_HEIGHT_FACTOR
-  val narrow = size.width < wideWidgetSize.width
-  val chipFont = if (narrow) NARROW_CHIP_FONT_SP else CHIP_FONT_SP
-  val chipPadding = if (narrow) NARROW_CHIP_VERTICAL_PADDING_DP else CHIP_VERTICAL_PADDING_DP
-  val chipHeight = chipFont * scale * LINE_HEIGHT_FACTOR + chipPadding
-  val progressHeight = if (inProgress) TITLE_FONT_SP * scale * LINE_HEIGHT_FACTOR else 0f
-  val available = contentHeight - titleHeight - chipHeight - progressHeight - DETAIL_TOP_PADDING_DP
-  return (available / lineHeight).toInt().coerceAtLeast(0)
 }
 
 /**

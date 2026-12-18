@@ -27,6 +27,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
+import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
 import androidx.glance.text.FontWeight
@@ -44,17 +45,7 @@ private const val MAX_VISIBLE_BLOCK_KINDS_NARROW = 1
 
 class NextWorkoutWidget : GlanceAppWidget() {
 
-  override val sizeMode: SizeMode =
-    SizeMode.Responsive(
-      setOf(
-        narrowWidgetSize,
-        mediumWidgetSize,
-        wideWidgetSize,
-        narrowTallWidgetSize,
-        mediumTallWidgetSize,
-        wideTallWidgetSize,
-      ),
-    )
+  override val sizeMode: SizeMode = SizeMode.Exact
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val state = runCatching {
@@ -111,8 +102,29 @@ internal fun WidgetContent(state: WidgetState) {
 internal fun NextWorkoutContent(state: WidgetState.Next) {
   val context = LocalContext.current
   val size = LocalSize.current
-  val lines = titleMaxLines(size.height)
-  val fontScale = context.resources.configuration.fontScale
+  val narrow = size.width < wideChipWidth
+  val chipFontSp = if (narrow) NARROW_CHIP_FONT_SP else CHIP_FONT_SP
+  val details = nextWorkoutDetails(context, state)
+  val metrics =
+    measureWidgetMetrics(
+      context = context,
+      title = state.title,
+      chipLabel = context.getString(R.string.widget_block_warmup),
+      detailSample = details.joinToString(" "),
+      progressLabel = context.getString(R.string.widget_in_progress),
+      chipFontSp = chipFontSp,
+    )
+  val layout =
+    layoutNextWorkout(
+      size = size,
+      metrics = metrics,
+      wrappedTitleLines = wrapTitleLines(context, state.title, contentWidth(size)),
+      details = details,
+      hasChips = state.blockKinds.isNotEmpty(),
+      inProgress = state.inProgress,
+      chipRowHeight = chipRowHeight(metrics, narrow),
+      detailTopPadding = DETAIL_TOP_PADDING_DP,
+    )
   Column(
     modifier =
       GlanceModifier.fillMaxSize()
@@ -124,38 +136,47 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
     verticalAlignment = Alignment.Vertical.Top,
   ) {
     Text(
-      text = wrapTitle(state.title, titleCharsPerLine(size.width, fontScale), lines),
-      maxLines = lines,
-      modifier = GlanceModifier.semantics { testTag = TITLE_TAG },
-      style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold),
+      text = layout.title,
+      maxLines = layout.titleLines,
+      modifier =
+        GlanceModifier.semantics {
+          testTag = TITLE_TAG
+          contentDescription = state.title
+        },
+      style =
+        TextStyle(
+          color = GlanceTheme.colors.onSurface,
+          fontWeight = FontWeight.Bold,
+          fontSize = TITLE_FONT_SP.sp,
+        ),
     )
-    BlockKindChips(state.blockKinds)
-    val details = mutableListOf<String>()
-    state.estimatedMinutes?.let { minutes ->
-      details += context.getString(R.string.widget_planned_minutes, minutes)
+    if (layout.showChips) {
+      BlockKindChips(state.blockKinds, chipFontSp, narrow, metrics.chip.charWidthDp)
     }
-    if (state.exerciseCount > 0) {
-      details +=
-        context.resources.getQuantityString(
-          R.plurals.widget_exercise_count,
-          state.exerciseCount,
-          state.exerciseCount,
-        )
-    }
-    val shown =
-      fitDetails(
-        details,
-        detailLineBudget(size, fontScale, state.inProgress),
-        detailCharsPerLine(size.width, fontScale),
-      )
-    if (shown.isNotEmpty()) WorkoutDetails(shown)
-    if (state.inProgress) {
+    if (layout.details.isNotEmpty()) WorkoutDetails(layout.details)
+    if (layout.showProgress) {
       Text(
         text = context.getString(R.string.widget_in_progress),
-        style = TextStyle(color = GlanceTheme.colors.primary),
+        style = TextStyle(color = GlanceTheme.colors.primary, fontSize = PROGRESS_FONT_SP.sp),
       )
     }
   }
+}
+
+private fun nextWorkoutDetails(context: Context, state: WidgetState.Next): List<String> {
+  val details = mutableListOf<String>()
+  state.estimatedMinutes?.let { minutes ->
+    details += context.getString(R.string.widget_planned_minutes, minutes)
+  }
+  if (state.exerciseCount > 0) {
+    details +=
+      context.resources.getQuantityString(
+        R.plurals.widget_exercise_count,
+        state.exerciseCount,
+        state.exerciseCount,
+      )
+  }
+  return details
 }
 
 /** Fills the free lower half of a tall cell with the plan details that fit whole. */
@@ -174,16 +195,16 @@ private fun WorkoutDetails(details: List<String>) {
 }
 
 @Composable
-private fun BlockKindChips(kinds: List<BlockKind>) {
+private fun BlockKindChips(
+  kinds: List<BlockKind>,
+  chipFontSp: Float,
+  narrow: Boolean,
+  chipCharWidthDp: Float,
+) {
   val context = LocalContext.current
   val size = LocalSize.current
-  val narrow = size.width < wideWidgetSize.width
   val maxVisible = if (narrow) MAX_VISIBLE_BLOCK_KINDS_NARROW else MAX_VISIBLE_BLOCK_KINDS
-  val fontScale = context.resources.configuration.fontScale
-  val chipCharDp = if (narrow) NARROW_CHIP_CHAR_DP else CHIP_CHAR_DP
-  val budgetChars =
-    ((size.width.value - 2 * WIDGET_PADDING_DP) / (chipCharDp * fontScale.coerceAtLeast(1f)))
-      .toInt()
+  val budgetChars = charsPerLine(contentWidth(size), chipCharWidthDp)
   val (visible, _) = visibleKinds(kinds, maxVisible)
   val labels =
     fitChipLabels(
@@ -214,7 +235,7 @@ private fun BlockKindChips(kinds: List<BlockKind>) {
           style =
             TextStyle(
               color = GlanceTheme.colors.onSecondaryContainer,
-              fontSize = if (narrow) 11.sp else 13.sp,
+              fontSize = chipFontSp.sp,
             ),
           maxLines = 1,
         )

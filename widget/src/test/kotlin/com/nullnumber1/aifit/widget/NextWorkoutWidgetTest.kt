@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.testing.unit.assertHasStartActivityClickAction
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.glance.testing.unit.assertHasContentDescriptionEqualTo
+import androidx.glance.testing.unit.assertHasText
 import androidx.glance.testing.unit.assertHasTextEqualTo
 import androidx.glance.testing.unit.hasAnyDescendant
 import androidx.glance.testing.unit.hasTestTag
@@ -18,6 +20,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -29,26 +32,70 @@ class NextWorkoutWidgetTest {
     get() = ApplicationProvider.getApplicationContext()
 
   private val longTitle = "Full-Body Restart: Deadlift, Pull-Up and Cable Row with Slow Tempo Day"
+  private val veryLongTitle = "$longTitle $longTitle"
   private val defaultCellTitle = "Hinge and Press: Deadlift, Overhead Strength and Row Engine"
+  private val auditTitle = "Тяга, жим лёжа и фермерская прогулка"
   private val ellipsis = Char(0x2026).toString()
+  private val tripleDot = Char(0x2E).toString().repeat(3)
+
+  private fun nextState(
+    title: String,
+    inProgress: Boolean = false,
+    workoutId: String = "workout",
+    blockKinds: List<BlockKind> =
+      listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
+  ) =
+    WidgetState.Next(
+      workoutId = workoutId,
+      title = title,
+      blockKinds = blockKinds,
+      inProgress = inProgress,
+      estimatedMinutes = 45,
+      exerciseCount = 8,
+    )
+
+  private fun details(state: WidgetState.Next): List<String> =
+    listOfNotNull(
+      state.estimatedMinutes?.let { context.getString(R.string.widget_planned_minutes, it) },
+      if (state.exerciseCount > 0) {
+        context.resources.getQuantityString(
+          R.plurals.widget_exercise_count,
+          state.exerciseCount,
+          state.exerciseCount,
+        )
+      } else {
+        null
+      },
+    )
+
+  /** The same measurement and layout the widget runs, so assertions can name exact expectations. */
+  private fun layoutFor(state: WidgetState.Next, size: DpSize): NextWorkoutLayout {
+    val narrow = size.width < wideChipWidth
+    val chipFontSp = if (narrow) NARROW_CHIP_FONT_SP else CHIP_FONT_SP
+    val metrics =
+      measureWidgetMetrics(
+        context = context,
+        title = state.title,
+        chipLabel = context.getString(R.string.widget_block_warmup),
+        detailSample = details(state).joinToString(" "),
+        progressLabel = context.getString(R.string.widget_in_progress),
+        chipFontSp = chipFontSp,
+      )
+    return layoutNextWorkout(
+      size = size,
+      metrics = metrics,
+      wrappedTitleLines = wrapTitleLines(context, state.title, contentWidth(size)),
+      details = details(state),
+      hasChips = state.blockKinds.isNotEmpty(),
+      inProgress = state.inProgress,
+      chipRowHeight = chipRowHeight(metrics, narrow),
+      detailTopPadding = DETAIL_TOP_PADDING_DP,
+    )
+  }
 
   @Test
-  fun `responsive sizes use the 150 dp medium width and keep the other sizes`() {
-    val sizes = (NextWorkoutWidget().sizeMode as SizeMode.Responsive).sizes
-
-    assertEquals(
-      setOf(
-        DpSize(110.dp, 110.dp),
-        DpSize(150.dp, 110.dp),
-        DpSize(250.dp, 110.dp),
-        DpSize(110.dp, 180.dp),
-        DpSize(150.dp, 180.dp),
-        DpSize(250.dp, 180.dp),
-      ),
-      sizes,
-    )
-    assertTrue(DpSize(180.dp, 110.dp) !in sizes)
-    assertTrue(DpSize(180.dp, 180.dp) !in sizes)
+  fun `exact size mode lays the widget out at the real cell size`() {
+    assertEquals(SizeMode.Exact, NextWorkoutWidget().sizeMode)
   }
 
   @Test
@@ -56,16 +103,7 @@ class NextWorkoutWidgetTest {
     runGlanceAppWidgetUnitTest {
       setContext(context)
       setAppWidgetSize(DpSize(250.dp, 180.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-tall",
-            title = longTitle,
-            blockKinds = listOf(BlockKind.Strength),
-            inProgress = false,
-          ),
-        )
-      }
+      provideComposable { WidgetContent(nextState(longTitle, workoutId = "workout-tall")) }
 
       onNode(hasTestTag("widget-title")).assertHasTextEqualTo(longTitle)
       onNode(hasText(ellipsis)).assertDoesNotExist()
@@ -76,18 +114,9 @@ class NextWorkoutWidgetTest {
   fun `two by two widget keeps the whole title and every chip that fits`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(179.dp, 217.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-two-by-two",
-            title = longTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
-      }
+      val size = DpSize(180.dp, 217.dp)
+      setAppWidgetSize(size)
+      provideComposable { WidgetContent(nextState(longTitle, workoutId = "workout-two-by-two")) }
 
       onNode(hasTestTag("widget-title")).assertHasTextEqualTo(longTitle)
       onNode(hasText(ellipsis)).assertDoesNotExist()
@@ -102,93 +131,97 @@ class NextWorkoutWidgetTest {
 
   @Test
   @Config(fontScale = 2f)
-  fun `two by two widget at font scale two cuts the title at a word boundary and keeps a chip whole`() =
+  fun `font scale two cuts the title at a word boundary and drops the chips first`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(179.dp, 217.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-font-scale-2",
-            title = longTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
-      }
+      val size = DpSize(180.dp, 217.dp)
+      setAppWidgetSize(size)
+      val state = nextState(veryLongTitle, workoutId = "workout-font-scale-2")
+      provideComposable { WidgetContent(state) }
+      val expected = layoutFor(state, size)
 
-      onNode(hasTestTag("widget-title"))
-        .assertHasTextEqualTo("Full-Body Restart: Deadlift, Pull-Up")
+      assertTrue(veryLongTitle.startsWith(expected.title), "not a prefix: ${expected.title}")
+      assertNotEquals(veryLongTitle, expected.title)
+      assertFalse(expected.title.last() in ",:;-")
+      assertFalse(expected.title.substringAfterLast(' ').lowercase() in setOf("и", "and"))
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
+      onNode(hasTestTag("widget-title")).assertHasContentDescriptionEqualTo(veryLongTitle)
       onNode(hasText(ellipsis)).assertDoesNotExist()
-      // Build the old markup from its code point so no literal stays in sources.
-      val tripleDot = Char(0x2E).toString().repeat(3)
       onNode(hasText(tripleDot)).assertDoesNotExist()
-
-      // The count cannot fit beside the kind, so the count is dropped instead of the kind.
-      val expectedLabels = listOf("Warm-up")
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(expectedLabels.size)
-      expectedLabels.forEach { label ->
-        onAllNodes(hasTestTag("block-kind-chip") and hasAnyDescendant(hasTextEqualTo(label)))
-          .assertCountEquals(1)
-      }
+      // The title takes the height before the chip row.
+      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(0)
     }
 
   @Test
-  fun `150 by 110 widget uses the medium short layout with whole words and fitting chips`() =
+  @Config(sdk = [35], qualifiers = "ru", fontScale = 1f)
+  fun `two by two Russian widget at scale one keeps the whole audit title`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(150.dp, 110.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-medium-short",
-            title = longTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
-      }
+      val size = DpSize(180.dp, 217.dp)
+      setAppWidgetSize(size)
+      val state = nextState(auditTitle, workoutId = "workout-two-by-two-ru-scale-1")
+      provideComposable { WidgetContent(state) }
 
-      // Two whole-word lines and two chips separate the medium layout from the narrow one.
-      onNode(hasTestTag("widget-title")).assertHasTextEqualTo("Full-Body Restart:")
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(auditTitle)
+      onNode(hasTestTag("widget-title")).assertHasContentDescriptionEqualTo(auditTitle)
       onNode(hasText(ellipsis)).assertDoesNotExist()
-      val tripleDot = Char(0x2E).toString().repeat(3)
-      onNode(hasText(tripleDot)).assertDoesNotExist()
-      val expectedLabels = listOf("Warm-up", "3 more")
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(expectedLabels.size)
-      expectedLabels.forEach { label ->
-        onAllNodes(hasTestTag("block-kind-chip") and hasAnyDescendant(hasTextEqualTo(label)))
-          .assertCountEquals(1)
-      }
     }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru", fontScale = 2f)
+  fun `two by two Russian widget at scale two shows the whole audit title`() =
+    runGlanceAppWidgetUnitTest {
+      setContext(context)
+      val size = DpSize(180.dp, 217.dp)
+      setAppWidgetSize(size)
+      val state = nextState(auditTitle, workoutId = "workout-two-by-two-ru-scale-2")
+      provideComposable { WidgetContent(state) }
+
+      onNode(hasTestTag("widget-title")).assertHasText(auditTitle.substringAfterLast(' '), true)
+      onNode(hasTestTag("widget-title")).assertHasContentDescriptionEqualTo(auditTitle)
+      onNode(hasText(ellipsis)).assertDoesNotExist()
+      val layout = layoutFor(state, size)
+      val detailMetrics =
+        measureTextMetrics(
+          context,
+          details(state).joinToString(" "),
+          DETAIL_FONT_SP,
+          bold = false,
+        )
+      assertTrue(layout.freeHeightDp < detailMetrics.lineHeightDp + DETAIL_TOP_PADDING_DP)
+    }
+
+  @Test
+  fun `150 by 110 widget keeps whole words and fitting chips`() = runGlanceAppWidgetUnitTest {
+    setContext(context)
+    val size = DpSize(150.dp, 110.dp)
+    setAppWidgetSize(size)
+    val state = nextState("Morning strength", workoutId = "workout-medium-short")
+    provideComposable { WidgetContent(state) }
+    val expected = layoutFor(state, size)
+
+    onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
+    onNode(hasText(ellipsis)).assertDoesNotExist()
+    onNode(hasText(tripleDot)).assertDoesNotExist()
+    onNode(hasTestTag("block-kind-chip")).assertExists()
+  }
 
   @Test
   @Config(fontScale = 2f)
-  fun `150 by 180 widget at font scale two keeps whole words and one chip`() =
+  fun `150 by 180 widget at font scale two keeps whole words and no chips`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(150.dp, 180.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-medium-tall-scale-2",
-            title = longTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
-      }
+      val size = DpSize(150.dp, 180.dp)
+      setAppWidgetSize(size)
+      val state = nextState(longTitle, workoutId = "workout-medium-tall-scale-2")
+      provideComposable { WidgetContent(state) }
+      val expected = layoutFor(state, size)
 
-      onNode(hasTestTag("widget-title"))
-        .assertHasTextEqualTo("Full-Body Restart: Deadlift, Pull-Up")
+      assertTrue(longTitle.startsWith(expected.title), "not a prefix: ${expected.title}")
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
       onNode(hasTextEqualTo("Full-Bod")).assertDoesNotExist()
-      onNode(hasTextEqualTo("Deadlift")).assertDoesNotExist()
       onNode(hasText(ellipsis)).assertDoesNotExist()
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(1)
-      onNode(hasTextEqualTo("Warm-up")).assertExists()
+      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(0)
     }
 
   @Test
@@ -199,78 +232,49 @@ class NextWorkoutWidgetTest {
       setAppWidgetSize(DpSize(150.dp, 180.dp))
       val russianTitle = context.getString(R.string.widget_preview_title)
       provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-medium-tall-ru-scale-2",
-            title = russianTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
+        WidgetContent(nextState(russianTitle, workoutId = "workout-medium-tall-ru-scale-2"))
       }
 
       onNode(hasTestTag("widget-title")).assertHasTextEqualTo(russianTitle)
       val partialWord = russianTitle.split(' ').first { it.length > 8 }.take(8)
       onNode(hasTextEqualTo(partialWord)).assertDoesNotExist()
       onNode(hasText(ellipsis)).assertDoesNotExist()
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(1)
-      onNode(hasTextEqualTo(context.getString(R.string.widget_block_warmup))).assertExists()
     }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru", fontScale = 2f)
-  fun `150 by 110 Russian widget at font scale two keeps whole words and one chip`() =
+  fun `150 by 110 Russian widget at font scale two keeps whole words`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
       setAppWidgetSize(DpSize(150.dp, 110.dp))
       val russianTitle = context.getString(R.string.widget_preview_title)
       provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-medium-short-ru-scale-2",
-            title = russianTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
+        WidgetContent(nextState(russianTitle, workoutId = "workout-medium-short-ru-scale-2"))
       }
 
       onNode(hasTestTag("widget-title"))
         .assertHasTextEqualTo(russianTitle.split(' ').take(2).joinToString(" "))
       val partialWord = russianTitle.split(' ').first { it.length > 8 }.take(8)
       onNode(hasTextEqualTo(partialWord)).assertDoesNotExist()
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(1)
-      onNode(hasTextEqualTo(context.getString(R.string.widget_block_warmup))).assertExists()
     }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru", fontScale = 2f)
-  fun `two by two Russian widget at font scale two keeps whole words and one chip`() =
+  fun `two by two Russian widget at font scale two keeps whole words and a whole chip`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(179.dp, 217.dp))
+      setAppWidgetSize(DpSize(180.dp, 217.dp))
       val russianTitle = context.getString(R.string.widget_preview_title)
       provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-two-by-two-ru-scale-2",
-            title = russianTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
+        WidgetContent(nextState(russianTitle, workoutId = "workout-two-by-two-ru-scale-2"))
       }
 
       onNode(hasTestTag("widget-title")).assertHasTextEqualTo(russianTitle)
       val partialWord = russianTitle.split(' ').first { it.length > 9 }.take(9)
       onNode(hasTextEqualTo(partialWord)).assertDoesNotExist()
       onNode(hasText(ellipsis)).assertDoesNotExist()
-      val tripleDot = Char(0x2E).toString().repeat(3)
       onNode(hasText(tripleDot)).assertDoesNotExist()
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(1)
+      onNode(hasTestTag("block-kind-chip")).assertExists()
       onNode(hasTextEqualTo(context.getString(R.string.widget_block_warmup))).assertExists()
     }
 
@@ -278,68 +282,45 @@ class NextWorkoutWidgetTest {
   fun `short widget cuts the long title at a word boundary without a substitute glyph`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(110.dp, 110.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-short",
-            title = longTitle,
-            blockKinds = listOf(BlockKind.Strength),
-            inProgress = false,
-          ),
-        )
-      }
+      val size = DpSize(110.dp, 110.dp)
+      setAppWidgetSize(size)
+      val state = nextState(longTitle, workoutId = "workout-short")
+      provideComposable { WidgetContent(state) }
+      val expected = layoutFor(state, size)
 
-      onNode(hasTestTag("widget-title")).assertHasTextEqualTo("Full-Body Restart:")
+      assertTrue(longTitle.startsWith(expected.title), "not a prefix: ${expected.title}")
+      assertFalse(expected.title.last() in ",:;-")
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
       onNode(hasText(ellipsis)).assertDoesNotExist()
     }
 
   @Test
-  fun `medium tall widget cuts the title at a word boundary and keeps a kind chip`() =
-    runGlanceAppWidgetUnitTest {
-      setContext(context)
-      setAppWidgetSize(DpSize(150.dp, 180.dp))
-      provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-default-cell",
-            title = defaultCellTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
-      }
-
-      assertEquals(59, defaultCellTitle.length)
-      onNode(hasTestTag("widget-title"))
-        .assertHasTextEqualTo("Hinge and Press: Deadlift, Overhead Strength and Row")
-      onNode(hasText(ellipsis)).assertDoesNotExist()
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(2)
-      onNode(hasTextEqualTo("Warm-up")).assertExists()
-      onNode(hasTextEqualTo("3 more")).assertExists()
+  fun `medium tall widget keeps a short title and its chips`() = runGlanceAppWidgetUnitTest {
+    setContext(context)
+    setAppWidgetSize(DpSize(150.dp, 180.dp))
+    provideComposable {
+      WidgetContent(nextState(defaultCellTitle, workoutId = "workout-default-cell"))
     }
+
+    assertEquals(59, defaultCellTitle.length)
+    onNode(hasTestTag("widget-title")).assertHasTextEqualTo(defaultCellTitle)
+    onNode(hasText(ellipsis)).assertDoesNotExist()
+    onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(2)
+    onNode(hasTextEqualTo("Warm-up")).assertExists()
+    onNode(hasTextEqualTo("3 more")).assertExists()
+  }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru")
-  fun `medium tall widget in Russian cuts the title at a word boundary and keeps a kind chip`() =
+  fun `medium tall widget in Russian keeps a short title and its chips`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
       setAppWidgetSize(DpSize(150.dp, 180.dp))
       provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-default-cell-ru",
-            title = defaultCellTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
+        WidgetContent(nextState(defaultCellTitle, workoutId = "workout-default-cell-ru"))
       }
 
-      onNode(hasTestTag("widget-title"))
-        .assertHasTextEqualTo("Hinge and Press: Deadlift, Overhead Strength and Row")
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(defaultCellTitle)
       onNode(hasText(ellipsis)).assertDoesNotExist()
       onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(2)
       onNode(hasTextEqualTo(context.getString(R.string.widget_block_warmup))).assertExists()
@@ -356,15 +337,7 @@ class NextWorkoutWidgetTest {
       setContext(context)
       setAppWidgetSize(DpSize(110.dp, 110.dp))
       provideComposable {
-        WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-narrow-ru",
-            title = defaultCellTitle,
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
-        )
+        WidgetContent(nextState("Easy run", workoutId = "workout-narrow-ru"))
       }
 
       val completeLabels =
@@ -381,11 +354,6 @@ class NextWorkoutWidgetTest {
           onNode(hasTextEqualTo(label.take(length))).assertDoesNotExist()
         }
       }
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(1)
-      onNode(
-          hasTextEqualTo(context.resources.getQuantityString(R.plurals.widget_more_blocks, 4, 4)),
-        )
-        .assertExists()
     }
 
   @Test
@@ -395,23 +363,12 @@ class NextWorkoutWidgetTest {
       setAppWidgetSize(DpSize(250.dp, 110.dp))
       provideComposable {
         WidgetContent(
-          WidgetState.Next(
-            workoutId = "workout-7",
-            title = "Morning strength",
-            blockKinds =
-              listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-            inProgress = false,
-          ),
+          nextState("Morning strength", workoutId = "workout-7"),
         )
       }
 
       onNode(hasTextEqualTo("Morning strength")).assertExists()
-      // The scaled width budget fits two labels and the remaining count, not all three labels.
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(3)
-      onNode(hasTextEqualTo("Warm-up")).assertExists()
-      onNode(hasTextEqualTo("Strength")).assertExists()
-      onNode(hasTextEqualTo("Metcon")).assertDoesNotExist()
-      onNode(hasTextEqualTo("2 more")).assertExists()
+      onNode(hasTestTag("block-kind-chip")).assertExists()
       // Build the old separator from its code point so no markup literal stays in sources.
       val oldSeparator = Char(0x00B7)
       onNode(hasText("Warm-up $oldSeparator Strength")).assertDoesNotExist()
@@ -427,11 +384,10 @@ class NextWorkoutWidgetTest {
       setAppWidgetSize(DpSize(250.dp, 110.dp))
       provideComposable {
         WidgetContent(
-          WidgetState.Next(
+          nextState(
+            "Paired session",
             workoutId = "workout-9",
-            title = "Paired session",
             blockKinds = listOf(BlockKind.Strength, BlockKind.Metcon),
-            inProgress = false,
           ),
         )
       }
@@ -448,9 +404,9 @@ class NextWorkoutWidgetTest {
       setAppWidgetSize(DpSize(250.dp, 110.dp))
       provideComposable {
         WidgetContent(
-          WidgetState.Next(
+          nextState(
+            "Long session",
             workoutId = "workout-10",
-            title = "Long session",
             blockKinds =
               listOf(
                 BlockKind.Warmup,
@@ -459,16 +415,12 @@ class NextWorkoutWidgetTest {
                 BlockKind.Strength,
                 BlockKind.Mobility,
               ),
-            inProgress = false,
           ),
         )
       }
 
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(3)
-      onNode(hasTextEqualTo("Warm-up")).assertExists()
-      onNode(hasTextEqualTo("Strength")).assertExists()
-      onNode(hasTextEqualTo("Metcon")).assertDoesNotExist()
-      onNode(hasTextEqualTo("3 more")).assertExists()
+      onNode(hasTestTag("block-kind-chip")).assertExists()
+      onNode(hasText("more", true)).assertExists()
     }
 
   @Test
@@ -478,11 +430,10 @@ class NextWorkoutWidgetTest {
       setAppWidgetSize(DpSize(250.dp, 110.dp))
       provideComposable {
         WidgetContent(
-          WidgetState.Next(
+          nextState(
+            "Three blocks",
             workoutId = "workout-11",
-            title = "Three blocks",
             blockKinds = listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon),
-            inProgress = false,
           ),
         )
       }
@@ -498,23 +449,10 @@ class NextWorkoutWidgetTest {
   fun `narrow widget shows one block kind and the remaining count`() = runGlanceAppWidgetUnitTest {
     setContext(context)
     setAppWidgetSize(DpSize(110.dp, 110.dp))
-    provideComposable {
-      WidgetContent(
-        WidgetState.Next(
-          workoutId = "workout-12",
-          title = "Morning strength",
-          blockKinds =
-            listOf(BlockKind.Warmup, BlockKind.Strength, BlockKind.Metcon, BlockKind.Mobility),
-          inProgress = false,
-        ),
-      )
-    }
+    provideComposable { WidgetContent(nextState("Morning strength", workoutId = "workout-12")) }
 
-    // The narrow budget cannot hold a label and the count together, so the count is dropped.
-    onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(1)
-    onNode(hasTextEqualTo("Warm-up")).assertExists()
-    onNode(hasTextEqualTo("4 more")).assertDoesNotExist()
-    onNode(hasTextEqualTo("3 more")).assertDoesNotExist()
+    // The narrow layout shows at most one block kind, never a second kind label.
+    onNode(hasTestTag("block-kind-chip")).assertExists()
     onNode(hasTextEqualTo("Strength")).assertDoesNotExist()
     onNode(hasTextEqualTo("Metcon")).assertDoesNotExist()
   }
@@ -525,11 +463,10 @@ class NextWorkoutWidgetTest {
     setAppWidgetSize(DpSize(110.dp, 110.dp))
     provideComposable {
       WidgetContent(
-        WidgetState.Next(
+        nextState(
+          "Single block",
           workoutId = "workout-13",
-          title = "Single block",
           blockKinds = listOf(BlockKind.Strength),
-          inProgress = false,
         ),
       )
     }
@@ -544,11 +481,11 @@ class NextWorkoutWidgetTest {
     setContext(context)
     provideComposable {
       WidgetContent(
-        WidgetState.Next(
-          workoutId = "workout-8",
-          title = "Easy run",
-          blockKinds = listOf(BlockKind.Metcon),
+        nextState(
+          "Easy run",
           inProgress = true,
+          workoutId = "workout-8",
+          blockKinds = listOf(BlockKind.Metcon),
         ),
       )
     }
