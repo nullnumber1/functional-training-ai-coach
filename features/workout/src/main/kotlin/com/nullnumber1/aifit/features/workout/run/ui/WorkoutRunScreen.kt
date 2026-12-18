@@ -90,7 +90,7 @@ import com.nullnumber1.aifit.core.ui.theme.TRACK_ALPHA
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
-import com.nullnumber1.aifit.features.workout.run.vm.RunMapping
+import com.nullnumber1.aifit.features.workout.run.vm.RunHeroMapping
 import kotlin.time.Duration.Companion.seconds
 
 private const val RING_TRACK_ALPHA = 0.2f
@@ -651,7 +651,7 @@ private fun CurrentBlockHero(
   val textMeasurer = rememberTextMeasurer()
   // A block without a known current exercise draws no card, so its name must not drive the
   // compact layout either: a long first name would otherwise narrow a card that has no name.
-  val showExercise = RunMapping.heroShowsExercise(state.block)
+  val showExercise = RunHeroMapping.heroShowsExercise(state.block)
   val currentItem = currentBlockItem(state).takeIf { showExercise }
   val widestWord =
     remember(currentItem?.name, nameStyle, textMeasurer) {

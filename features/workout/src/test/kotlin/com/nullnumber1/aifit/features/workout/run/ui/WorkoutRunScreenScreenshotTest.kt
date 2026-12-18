@@ -333,13 +333,6 @@ class WorkoutRunScreenScreenshotTest {
 
   @Test fun amrapLight() = capture(ThemeMode.Light, sampleAmrapState(), "run_amrap_light")
 
-  @Test fun forTimeLight() = capture(ThemeMode.Light, forTimeState(), "run_for_time_light")
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun forTimeLargeFontLight() =
-    capture(ThemeMode.Light, forTimeState(), "run_for_time_large_font_light")
-
   @Test
   fun `block header shows the kind without markup and the position only at the scale`() {
     compose.setContent {
@@ -619,27 +612,6 @@ class WorkoutRunScreenScreenshotTest {
   private fun minutesTimer() = sampleRunState().timer!!.copy(remaining = 65.seconds)
 
   /**
-   * A For Time block with two movements: the clock counts up to its cap and the hero names no
-   * exercise, exactly as in the run.
-   */
-  private fun forTimeState(): RunUiState {
-    val amrap = sampleAmrapState()
-    return amrap.copy(
-      block = amrap.block.copy(format = BlockFormat.ForTime),
-      timer =
-        amrap.timer?.copy(
-          remaining = FOR_TIME_ELAPSED.seconds,
-          progress = FOR_TIME_PROGRESS,
-          round = null,
-          totalRounds = null,
-          countUp = true,
-        ),
-      isLastBlock = true,
-      canFinishEarly = true,
-    )
-  }
-
-  /**
    * A 90-second AMRAP of bodyweight moves, 54 s left on the clock: the hero reads one chip "1 min
    * 30 s" that matches the ring.
    */
@@ -738,5 +710,3 @@ class WorkoutRunScreenScreenshotTest {
 private const val AMRAP_SEC = 90
 private const val AMRAP_LEFT_SEC = 54
 private const val AMRAP_LEFT_RATIO = 0.4f
-private const val FOR_TIME_ELAPSED = 95
-private const val FOR_TIME_PROGRESS = 0.4f

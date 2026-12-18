@@ -17,7 +17,7 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
-import com.nullnumber1.aifit.features.workout.run.vm.RunMapping
+import com.nullnumber1.aifit.features.workout.run.vm.RunHeroMapping
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
@@ -110,7 +110,7 @@ class WorkoutRunRussianScreenshotTest {
     compose.onAllNodesWithText(state.title)[0].assertExists()
     // Without a hero card the exercise name lives only in the plan list, which this golden does
     // not render.
-    if (RunMapping.heroShowsExercise(state.block)) {
+    if (RunHeroMapping.heroShowsExercise(state.block)) {
       compose.onAllNodesWithText(EXERCISE_LONG)[0].assertExists()
     }
   }

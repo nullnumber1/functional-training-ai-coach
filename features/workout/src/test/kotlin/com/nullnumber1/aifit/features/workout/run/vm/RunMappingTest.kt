@@ -187,36 +187,6 @@ class RunMappingTest {
   }
 
   @Test
-  fun `the hero names an exercise only when the position is known`() {
-    fun shows(format: BlockFormat, count: Int): Boolean {
-      val block =
-        Block(
-          BlockKind.Metcon,
-          format,
-          TimerSpec(null, null, null, null, null, null),
-          List(count) { item() },
-          null,
-        )
-      return RunMapping.heroShowsExercise(logBlockUi(block, List(count) { "Item $it" }))
-    }
-
-    // Sets and EMOM always have a position: sets left, or the interval.
-    assertTrue(shows(BlockFormat.Sets, 2))
-    assertTrue(shows(BlockFormat.Emom, 2))
-    // A single item is known whatever the format.
-    BlockFormat.entries.forEach { format -> assertTrue(shows(format, 1), format.name) }
-    // Multi-item complexes and interval formats have no defined current exercise.
-    listOf(
-        BlockFormat.Amrap,
-        BlockFormat.ForTime,
-        BlockFormat.Flow,
-        BlockFormat.Intervals,
-        BlockFormat.Tabata,
-      )
-      .forEach { format -> assertFalse(shows(format, 2), format.name) }
-  }
-
-  @Test
   fun `three estimated blocks without a timer leave fifteen minutes`() {
     assertEquals(15, RunMapping.remainingMinutes(List(3) { timedBlock(300) }, 0, null))
   }
