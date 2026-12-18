@@ -203,7 +203,7 @@ private fun HistoryRow(
   val headline =
     if (entry.runLog != null) stringResource(R.string.history_run_session) else entry.title
   IslandRow(
-    headline = headline,
+    headline = headline.breakableAfterHyphens(),
     headlineStyle = MaterialTheme.typography.titleMedium,
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry, formatter),

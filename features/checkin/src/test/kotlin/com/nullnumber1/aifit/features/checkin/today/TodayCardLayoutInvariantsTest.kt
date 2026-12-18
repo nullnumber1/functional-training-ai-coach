@@ -60,6 +60,13 @@ class TodayCardLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
+  /** A hyphenated Russian compound in the card title breaks after its hyphens. */
+  @Test
+  fun hyphenatedTitleCard() {
+    render(ready(longWorkout().copy(title = HYPHENATED_RU_TITLE)))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
   @Test
   fun unfinishedCard() {
     render(ready(unfinishedWorkout()))
@@ -128,6 +135,8 @@ class TodayCardLayoutInvariantsTest(
 
     const val LONG_TITLE =
       "Интервальная тренировка на беговой дорожке с гантелями в длинной формулировке"
+    // The Pixel 7 report title (#525): at fontScale 1 its last part split inside the word.
+    const val HYPHENATED_RU_TITLE = "Приседания, жим стоя и связка гребля-махи-подтягивания"
     const val LONG_PLACE = "Физкультурно-оздоровительный комплекс Заречье"
     const val LONG_PLACE_ID = "long-place"
   }

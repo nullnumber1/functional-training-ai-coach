@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
@@ -121,8 +122,12 @@ class HistoryListScreenScreenshotTest {
       }
     }
     compose.waitForIdle()
+    // The row shows the title with break opportunities after its hyphens (#525).
     val name =
-      compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+      compose
+        .onNodeWithText(title.breakableAfterHyphens(), useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
     val place =
       compose.onNodeWithText(AUDIT_PLACE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     val badge =

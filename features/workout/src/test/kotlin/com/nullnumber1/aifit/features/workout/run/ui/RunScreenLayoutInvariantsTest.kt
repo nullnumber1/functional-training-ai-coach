@@ -52,6 +52,13 @@ class RunScreenLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
+  /** A hyphenated Russian compound in the hero title breaks after its hyphens. */
+  @Test
+  fun heroCardHyphenatedTitle() {
+    renderRun(longState().copy(title = HYPHENATED_RU_TITLE))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
   @Test
   fun blockList() {
     val state = longState()
@@ -192,6 +199,8 @@ class RunScreenLayoutInvariantsTest(
       "Подъём одной руки с гантелью в сторону лёжа на боку на наклонной скамье"
     const val LONG_TITLE =
       "Интервальная тренировка на беговой дорожке с гантелями и длинным названием"
+    // The Pixel 7 report title (#525): at fontScale 1 its last part split inside the word.
+    const val HYPHENATED_RU_TITLE = "Приседания, жим стоя и связка гребля-махи-подтягивания"
     const val LONG_NOTE = "Keep the shoulder blade down and control the whole range of motion."
     const val LONG_FEEDBACK = "Less pressing today, more time on the single leg movements."
     const val THREE_DIGIT_KG = 123.0
