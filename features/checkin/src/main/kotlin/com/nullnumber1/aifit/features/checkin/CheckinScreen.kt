@@ -153,7 +153,9 @@ fun CheckinScreen(
           val iconSize = AppTheme.spacing.xl
           var firstLineCenter by remember { mutableStateOf(0.dp) }
           Row(
-            modifier = Modifier.fillMaxWidth(),
+            // Half an icon-slot to the start: the row keeps its full width for the text, while the
+            // label box moves onto the pill's center line and the icon sits beside it.
+            modifier = Modifier.fillMaxWidth().offset(x = -(AppTheme.spacing.xxl / 2)),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.Top,
           ) {
@@ -180,9 +182,6 @@ fun CheckinScreen(
                   with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
               },
             )
-            // Balances the icon and its gap on the other side, so the label box, and with it every
-            // centered line, sits on the pill's center line instead of half an icon to its right.
-            Spacer(Modifier.width(AppTheme.spacing.xxl))
           }
         }
       },
