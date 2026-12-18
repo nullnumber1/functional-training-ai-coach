@@ -93,7 +93,7 @@ class WorkoutRunViewModel(
    * never performs a network call on its own (F6).
    */
   private val reworker: WorkoutReworker = WorkoutReworker { _, _ -> ReworkOutcome.NotConfigured },
-  clock: Clock = Clock.System,
+  private val clock: Clock = Clock.System,
   /** Optional dictation engine: when absent the Adjust feedback field has no microphone (F11). */
   private val dictation: Dictation? = null,
   private val speechModels: SpeechModelManager? = null,
@@ -120,7 +120,13 @@ class WorkoutRunViewModel(
     val roundsBlock: Int?,
     /** Manually selected hero page; null means the automatic position. */
     val item: Int? = null,
+    /** Finished rests per item of the current Sets block, the pager's progress signal (#439). */
+    val rests: RestCounts = RestCounts(),
   )
+
+  private val restStore = RestProgressStore(savedState)
+  /** Mirror of the saved rest counts and pending rest; always written through [setRestProgress]. */
+  private var restProgress: RestProgress = restStore.load()
 
   private val position =
     MutableStateFlow(
@@ -130,6 +136,7 @@ class WorkoutRunViewModel(
         rounds = savedState.get<Int>(KEY_ROUNDS) ?: 0,
         roundsBlock = savedState.get<Int>(KEY_ROUNDS_BLOCK),
         item = null,
+        rests = restProgress.counts,
       ),
     )
   /** Null when no block is current, including the state where every block is completed. */
@@ -156,7 +163,7 @@ class WorkoutRunViewModel(
       dictation = dictationControl,
       writes = writes,
       currentBlock = { position.value.block },
-      timerStatus = { timer.status.value },
+      heroItem = ::heroItem,
       onTimerChanged = ::restartTimerForEdit,
     )
   private var advancing = false
@@ -197,6 +204,7 @@ class WorkoutRunViewModel(
                 counted,
                 workoutId,
                 manualItemIndex = place.item,
+                restCounts = place.rests,
               ),
             )
           }
@@ -210,6 +218,7 @@ class WorkoutRunViewModel(
               counted,
               workoutId = workoutId,
               manualItemIndex = place.item,
+              restCounts = place.rests,
             )
         }
       }
@@ -271,6 +280,14 @@ class WorkoutRunViewModel(
           setRounds(block, 0)
           clearShownItem()
         }
+        // Rest counts and a pending rest belong to their block: a run reopened at another block
+        // starts that block from its first item.
+        val kept =
+          RestProgress(
+            restProgress.counts.takeIf { it.block == block } ?: RestCounts(),
+            restProgress.pending?.takeIf { it.block == block },
+          )
+        if (kept != restProgress) setRestProgress(kept)
         val restored =
           savedState.get<Int>(KEY_ITEM)?.takeIf { savedState.get<Int>(KEY_ITEM_BLOCK) == block }
         position.update { it.copy(block = block, item = restored) }
@@ -290,6 +307,11 @@ class WorkoutRunViewModel(
           previousBlocks = blocks
           if (before != null) reconcilePlan(before, blocks, current.completedBlocks)
         }
+    }
+    viewModelScope.launch {
+      // The rest timer reports a finished rest whether it ran out, was skipped on this screen or
+      // was skipped from the notification, which calls the runtime directly (#439).
+      timer.status.collect(::countFinishedRest)
     }
     viewModelScope.launch {
       // A finished timer keeps its measured result regardless of which sheet is open: the run
@@ -346,7 +368,8 @@ class WorkoutRunViewModel(
   /**
    * Starts the planned rest of the current exercise through the timer controller (F8). No fact is
    * written: the dose comes from the plan and the actual result is collected in the debrief. A
-   * second tap while a rest is running and an item without a rest are both ignored.
+   * second tap while a rest is running and an item without a rest are both ignored. The rest is
+   * remembered with the item shown now, so it counts for that item even after a swipe (#439).
    */
   private fun startRest() {
     viewModelScope.launch {
@@ -357,8 +380,60 @@ class WorkoutRunViewModel(
       if (status != null && RunMapping.isRunning(status) && status.state.phase == TimerPhase.Rest) {
         return@launch
       }
+      val item = run.itemIndex
+      if (item != null) {
+        val counts = restProgress.counts.takeIf { it.block == block } ?: RestCounts(block)
+        val started = clock.now().toEpochMilliseconds()
+        setRestProgress(RestProgress(counts, PendingRest(block, item, started)))
+      }
       timer.startRest(workoutId, block, restSec)
     }
+  }
+
+  /**
+   * Counts the pending rest once when the rest timer of its block reports Finished: it ran out, or
+   * Skip was tapped here or in the notification. A rest ended by stopping the timer never reaches
+   * Finished, and every place that stops it drops the pending rest. The rest must have been seen
+   * running first, so the Finished status of the previous rest cannot count for a new one; after
+   * process death the saved pending rest still counts once. When the count completes the shown
+   * item, a manual page on it is dropped and the pager moves to the first item with rests left.
+   */
+  private suspend fun countFinishedRest(status: TimerStatus?) {
+    val pending = restProgress.pending
+    val rest =
+      pending?.let { RunMapping.relevant(status, workoutId, it.block) }?.takeIf { it.restOnly }
+    when {
+      pending == null || rest == null -> Unit
+      rest.state.phase != TimerPhase.Finished ->
+        if (!pending.armed) setRestProgress(restProgress.copy(pending = pending.copy(armed = true)))
+      pending.armed -> consumeRest(pending, record()?.plan?.blocks?.getOrNull(pending.block))
+    }
+  }
+
+  /** Adds the finished [pending] rest to its item; see [countFinishedRest]. */
+  private fun consumeRest(pending: PendingRest, plan: Block?) {
+    // A new rest, a block change or a restart may have replaced it while the record was read.
+    if (restProgress.pending != pending) return
+    val counted = plan?.let { countRest(restProgress.counts, pending.block, it, pending.item) }
+    setRestProgress(RestProgress(counted?.counts ?: restProgress.counts, pending = null))
+    val place = position.value
+    if (counted?.completed == true && place.block == pending.block && place.item == pending.item) {
+      clearShownItem()
+    }
+  }
+
+  /** The hero position of [block] in [record], for the technique button (#439). */
+  private fun heroItem(record: WorkoutRecord, block: Int): Int? {
+    val plan = record.plan.blocks.getOrNull(block) ?: return null
+    val round = RunMapping.relevant(timer.status.value, workoutId, block)?.state?.round
+    val place = position.value
+    val progress = runProgress(record, block, place.rests)
+    return RunMapping.shownItemIndex(
+      plan,
+      progress,
+      round,
+      place.item.takeIf { place.block == block },
+    )
   }
 
   /**
@@ -405,6 +480,15 @@ class WorkoutRunViewModel(
    * none is left.
    */
   private fun reconcilePlan(before: List<Block>, after: List<Block>, completed: Set<Int>) {
+    // Rest counts describe the current block's items and planned sets: an edit of either starts
+    // the count again, even when the block count is unchanged (#439).
+    val current = position.value.block
+    if (
+      current != null &&
+        before.getOrNull(current)?.restShape() != after.getOrNull(current)?.restShape()
+    ) {
+      clearRests()
+    }
     // A dose or timer edit keeps the block count and is handled where it was made.
     if (before.size == after.size) return
     val status = timer.status.value?.takeIf { it.workoutId == workoutId }
@@ -437,8 +521,9 @@ class WorkoutRunViewModel(
     val target =
       shifted ?: after.indices.filter { it !in completed }.minByOrNull { abs(it - anchor) }
     position.update { it.copy(block = target) }
-    // Rounds and a selected page belong to the old block and must not follow it to a new index.
+    // Rounds, rests and a selected page belong to the old block and must not follow it.
     clearShownItem()
+    clearRests()
     if (target != null) setRounds(target, 0)
   }
 
@@ -486,6 +571,7 @@ class WorkoutRunViewModel(
       timer.clearSnapshot()
       mutableSheet.value = null
       clearShownItem()
+      clearRests()
       setRounds(0, 0)
       savedState.remove<Int>(KEY_TIMER_DRAFT)
     }
@@ -495,6 +581,7 @@ class WorkoutRunViewModel(
   private fun cancelWorkout() {
     viewModelScope.launch {
       if (!write { workouts.cancel(workoutId) }) return@launch
+      clearRests()
       timer.stop()
       timer.clearSnapshot()
       mutableSheet.value = null
@@ -518,6 +605,7 @@ class WorkoutRunViewModel(
             }
         val next = (block + 1).takeIf { it <= record.plan.blocks.lastIndex }
         val previous = position.value
+        val previousRests = restProgress
         // Move the anchor and reset the round counter in one update before any write. Marking the
         // block done and stopping its timer publish a new record or status; with the old anchor or
         // its count still set, a frame would show the previous block's Rest action, TalkBack label
@@ -525,6 +613,7 @@ class WorkoutRunViewModel(
         if (next != null) {
           setRounds(next, 0)
           clearShownItem()
+          clearRests()
         }
         // A run session advances without a hand-entered log (F8, F18): its distance and time come
         // from the debrief, so no result sheet blocks the way to the summary.
@@ -533,6 +622,7 @@ class WorkoutRunViewModel(
             savedState[KEY_ROUNDS_BLOCK] = previous.roundsBlock
             savedState[KEY_ROUNDS] = previous.rounds
             restoreShownItem(block, previous.item)
+            setRestProgress(previousRests)
             position.update { previous }
           }
           return@launch
@@ -616,10 +706,11 @@ class WorkoutRunViewModel(
   }
 
   /**
-   * Answers whether a reported hero page was accepted. The mapping rejects EMOM and Sets pages with
-   * no sets left; the pager animates back to the current position when this returns false. An
-   * accepted page is stored with its block, so rotation and process death restore it and a new
-   * block starts at its own first page.
+   * Answers whether a reported hero page was accepted. The mapping rejects EMOM pages, which follow
+   * the interval; a Sets page whose sets are all done is accepted and stays shown (#439). The pager
+   * animates back to the current position when this returns false. An accepted page is stored with
+   * its block, so rotation and process death restore it and a new block starts at its own first
+   * page.
    */
   fun onExerciseShown(index: Int): Boolean {
     val paging = viewData.value.paging?.takeIf { it.block == position.value.block }
@@ -651,6 +742,15 @@ class WorkoutRunViewModel(
   }
 
   private fun restoreShownItem(block: Int, index: Int?) = setShownItem(block, index)
+
+  private fun setRestProgress(progress: RestProgress) {
+    restProgress = progress
+    restStore.save(progress)
+    position.update { it.copy(rests = progress.counts) }
+  }
+
+  /** Drops the counts and the pending rest; a rest ended by this never counts. */
+  private fun clearRests() = setRestProgress(RestProgress())
 
   private fun setRounds(block: Int, value: Int) {
     savedState[KEY_ROUNDS_BLOCK] = block
@@ -708,6 +808,11 @@ private fun sameBlockAt(before: List<Block>, after: List<Block>, index: Int): Bo
   index in before.indices &&
     index in after.indices &&
     (0..index).all { before[it].identity() == after[it].identity() }
+
+/** What the rest counts of a block depend on: its exercises and their planned sets (#439). */
+private fun Block.restShape(): List<Pair<String?, Int?>> = items.map {
+  (it.exerciseId ?: it.newExercise?.name) to it.sets
+}
 
 private fun Block.identity(): BlockIdentity =
   BlockIdentity(kind, format, note, items.map { it.exerciseId ?: it.newExercise?.name })

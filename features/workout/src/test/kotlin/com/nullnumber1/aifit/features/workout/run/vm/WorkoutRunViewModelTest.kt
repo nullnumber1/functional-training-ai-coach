@@ -204,7 +204,7 @@ class WorkoutRunViewModelTest {
     }
 
   @Test
-  fun `a completed sets page is rejected and the accepted page keeps rest in sync`() =
+  fun `a completed sets page is shown when swiped to and keeps rest in sync`() =
     runTest(dispatcher) {
       val base = RunVmFixtures.record(completedBlocks = setOf(0))
       val template = base.plan.blocks[STRENGTH].items[0]
@@ -236,10 +236,11 @@ class WorkoutRunViewModelTest {
       assertEquals(1, initial.itemIndex)
       assertEquals(90, initial.restSec)
 
-      assertFalse(vm.onExerciseShown(0))
-      val rejected = content(vm).run
-      assertEquals(1, rejected.itemIndex)
-      assertEquals(90, rejected.restSec)
+      // A finished item may be looked at again (#439): the page and its rest are shown.
+      assertTrue(vm.onExerciseShown(0))
+      val finished = content(vm).run
+      assertEquals(0, finished.itemIndex)
+      assertEquals(30, finished.restSec)
 
       assertTrue(vm.onExerciseShown(1))
       assertEquals(1, content(vm).run.itemIndex)
