@@ -17,8 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
-  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"'
+  GRADLE_ARGS: >-
+    --build-cache
+    --init-script .github/ci/linux-screenshot-excludes.init.gradle
+    --init-script .github/ci/memory-budget.init.gradle
+  # Same JVM budget as the CI check job (issue #502); the recording job runs on the same runner.
+  GRADLE_OPTS: >-
+    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 jobs:
   record:

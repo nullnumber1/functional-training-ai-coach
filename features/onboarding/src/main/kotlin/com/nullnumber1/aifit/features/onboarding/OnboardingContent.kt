@@ -2,11 +2,14 @@ package com.nullnumber1.aifit.features.onboarding
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -40,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -48,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
@@ -190,6 +197,7 @@ private fun FrequencyStep(frequency: Int?, onEvent: (OnboardingEvent) -> Unit) {
     selected = frequency,
     optionLabel = { pluralStringResource(R.plurals.onboarding_frequency_option, it, it) },
     onSelect = { onEvent(OnboardingEvent.Frequency(it)) },
+    wrapWhenCrowded = true,
   )
 }
 
@@ -222,7 +230,7 @@ private fun ColumnScope.PlacesEmptyStep(
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l)) {
     Column(
-      Modifier.weight(1f).fillMaxWidth(),
+      Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m, Alignment.CenterVertically),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -444,33 +452,34 @@ private fun Footer(
   onFinish: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Row(
-    modifier
-      .fillMaxWidth()
-      .padding(
-        horizontal = AppTheme.spacing.l,
-        vertical = AppTheme.spacing.m,
-      ),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-  ) {
-    Text(
-      stringResource(
-        R.string.onboarding_step_count,
-        state.step.ordinal + 1,
-        OnboardingStep.entries.size,
-      ),
-      style = MaterialTheme.typography.labelLarge,
-      modifier = Modifier.weight(1f),
+  val stepLabel =
+    stringResource(
+      R.string.onboarding_step_count,
+      state.step.ordinal + 1,
+      OnboardingStep.entries.size,
     )
+  val backLabel = stringResource(R.string.onboarding_back)
+  val last = state.step == OnboardingStep.Coach
+  val primaryLabel =
+    stringResource(if (last) R.string.onboarding_finish else R.string.onboarding_next)
+  val labelStyle = MaterialTheme.typography.labelLarge
+  val textMeasurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val layoutDirection = LocalLayoutDirection.current
+  val buttonHorizontalPadding =
+    ButtonDefaults.ContentPadding.calculateStartPadding(layoutDirection) +
+      ButtonDefaults.ContentPadding.calculateEndPadding(layoutDirection)
+  val gap = AppTheme.spacing.s
+  val backButton: @Composable (Modifier) -> Unit = { buttonModifier ->
     OutlinedButton(
       onClick = { onEvent(OnboardingEvent.Back) },
       enabled = state.step != OnboardingStep.About,
-      modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+      modifier = buttonModifier.heightIn(min = AppTheme.sizes.touchTarget),
     ) {
-      Text(stringResource(R.string.onboarding_back))
+      Text(backLabel)
     }
-    val last = state.step == OnboardingStep.Coach
+  }
+  val primaryButton: @Composable (Modifier) -> Unit = { buttonModifier ->
     Button(
       onClick =
         if (last) onFinish
@@ -478,17 +487,70 @@ private fun Footer(
           { onEvent(OnboardingEvent.Next) }
         },
       enabled = if (last) !state.saving else state.canContinue,
-      modifier = Modifier.heightIn(min = AppTheme.sizes.primaryAction),
+      modifier = buttonModifier.heightIn(min = AppTheme.sizes.primaryAction),
     ) {
       if (last && state.saving) {
         LoadingIndicator()
       } else {
-        Text(
-          stringResource(
-            if (last) R.string.onboarding_finish else R.string.onboarding_next,
-          ),
-        )
+        Text(primaryLabel)
       }
+    }
+  }
+  val measureWidth = { text: String ->
+    with(density) { textMeasurer.measure(text, labelStyle).size.width.toDp() }
+  }
+  BoxWithConstraints(
+    modifier
+      .fillMaxWidth()
+      .padding(
+        horizontal = AppTheme.spacing.l,
+        vertical = AppTheme.spacing.m,
+      ),
+  ) {
+    val stepWidth = measureWidth(stepLabel)
+    val backWidth =
+      maxOf(ButtonDefaults.MinWidth, measureWidth(backLabel) + buttonHorizontalPadding)
+    val primaryWidth =
+      if (last && state.saving) {
+        ButtonDefaults.MinWidth + buttonHorizontalPadding
+      } else {
+        maxOf(ButtonDefaults.MinWidth, measureWidth(primaryLabel) + buttonHorizontalPadding)
+      }
+    when {
+      stepWidth + backWidth + primaryWidth + gap * 2 <= maxWidth ->
+        Row(
+          Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+          Text(stepLabel, style = labelStyle, modifier = Modifier.weight(1f))
+          backButton(Modifier)
+          primaryButton(Modifier)
+        }
+      backWidth + primaryWidth + gap <= maxWidth ->
+        Column(
+          Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+          Text(stepLabel, style = labelStyle)
+          Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.End),
+          ) {
+            backButton(Modifier)
+            primaryButton(Modifier)
+          }
+        }
+      else ->
+        Column(
+          Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+          Text(stepLabel, style = labelStyle)
+          backButton(Modifier.fillMaxWidth())
+          primaryButton(Modifier.fillMaxWidth())
+        }
     }
   }
 }

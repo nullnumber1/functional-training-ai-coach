@@ -58,9 +58,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
@@ -102,6 +106,10 @@ private const val COMPACT_HEIGHT_DP = 480
  * label wraps between words instead of breaking inside one.
  */
 private const val DEFAULT_FONT_SCALE = 1f
+
+private const val BOTH_SIDES = 2
+
+private val WORD_SEPARATOR = Regex("\\s+")
 
 /** Test hook: locates the floating toolbar when asserting bottom clearance. */
 internal const val RUN_TOOLBAR_TAG = "run_toolbar"
@@ -637,57 +645,124 @@ private fun CurrentBlockHero(
   workoutId: String,
   onExerciseShown: (Int) -> Boolean,
 ) {
-  HeroCard {
-    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-      if (!state.isFinished) {
-        StatusBadge(
-          stringResource(R.string.run_in_progress),
-          BadgeTone.Primary,
-          icon = Icons.Default.PlayArrow,
-          wrapLabel = true,
-        )
+  val density = LocalDensity.current
+  val nameStyle = MaterialTheme.typography.titleMedium
+  val textMeasurer = rememberTextMeasurer()
+  val currentItem = currentBlockItem(state)
+  val widestWord =
+    remember(currentItem?.name, nameStyle, textMeasurer) {
+      widestWordWidthPx(currentItem?.name, nameStyle, textMeasurer)
+    }
+  val techniqueWidth =
+    if (hasExerciseTechnique(currentItem, state.techniqueAvailable)) {
+      AppTheme.sizes.touchTarget + AppTheme.spacing.m
+    } else {
+      0.dp
+    }
+  val baseInsets = (AppTheme.spacing.xl + AppTheme.spacing.xl + AppTheme.spacing.l) * BOTH_SIDES
+  val widestWordDp = with(density) { widestWord.toDp() }
+  val tolerance = AppTheme.spacing.xxs
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Nested card, pager peek and row insets can leave a narrow screen too tight for a long
+    // Russian word at large font. Reclaim the peek and card side insets for the exercise pager
+    // alone so the header, ring and counter keep their exact spacing while the name stays whole.
+    val compactExercise =
+      needsCompactExercise(widestWordDp, maxWidth, baseInsets + techniqueWidth, tolerance)
+    val innerPadding = if (compactExercise) AppTheme.spacing.l else 0.dp
+    val cardPadding = if (compactExercise) AppTheme.spacing.s else AppTheme.spacing.xl
+    HeroCard(horizontalPadding = cardPadding) {
+      HeroBlockHeader(state, workoutId, onTitleLayout, Modifier.padding(horizontal = innerPadding))
+      HeroTimerRing(
+        state,
+        Modifier.align(Alignment.CenterHorizontally).padding(horizontal = innerPadding),
+      )
+      ExercisePager(
+        items = state.block.items,
+        currentIndex = state.itemIndex ?: 0,
+        techniqueAvailable = state.techniqueAvailable,
+        pagingEnabled = state.block.format != BlockFormat.Emom && !state.isFinished,
+        blockKey = state.blockIndex,
+        onPageChanged = onExerciseShown,
+        onClick = onItemClick,
+        onTechnique = onTechnique,
+        onNameLayout = onExerciseLayout,
+        compact = compactExercise,
+      )
+      if (state.canCountRounds) {
+        RoundsCounter(state.roundsCounted, Modifier.padding(horizontal = innerPadding))
       }
-      Text(
-        state.title,
-        style = MaterialTheme.typography.headlineSmallEmphasized,
-        onTextLayout = onTitleLayout,
-        modifier = Modifier.sharedTitle(workoutTitleKey(workoutId)),
-      )
-      val timerParameters = timerParts(state.block.format, state.block.timer)
-      if (timerParameters.isNotEmpty()) DoseChipRow(timerParameters)
     }
-    val timer = state.timer
-    // A block without its own clock only moves rest out of the hero; its other phases keep the
-    // ring.
-    if (timer != null && (blockHasOwnTimer(state.block.format) || timer.phase != RunPhase.Rest)) {
-      val colors = phaseColors(timer.phase)
-      TimerRing(
-        progress = timer.progress,
-        remaining = timer.remaining,
-        countUp = timer.countUp,
-        phaseLabel = phaseLabel(timer.phase),
-        round = timer.round?.let { round -> timer.totalRounds?.let { round to it } },
-        colors =
-          TimerRingColors(
-            colors.container,
-            colors.content,
-            colors.content.copy(alpha = RING_TRACK_ALPHA),
-          ),
-        modifier = Modifier.align(Alignment.CenterHorizontally).testTag(RUN_TIMER_RING_TAG),
+  }
+}
+
+private fun currentBlockItem(state: RunUiState): ItemUi? {
+  val items = state.block.items
+  return if (items.isEmpty()) null else items[(state.itemIndex ?: 0).coerceIn(items.indices)]
+}
+
+private fun widestWordWidthPx(text: String?, style: TextStyle, measurer: TextMeasurer): Int =
+  text
+    ?.split(WORD_SEPARATOR)
+    ?.filter { it.isNotEmpty() }
+    ?.maxOfOrNull { word -> measurer.measure(word, style).size.width } ?: 0
+
+private fun hasExerciseTechnique(item: ItemUi?, techniqueAvailable: Boolean): Boolean =
+  item != null && techniqueAvailable && !item.suggestion
+
+private fun needsCompactExercise(
+  widestWordDp: Dp,
+  maxWidth: Dp,
+  reservedWidth: Dp,
+  tolerance: Dp,
+): Boolean = widestWordDp > 0.dp && widestWordDp > maxWidth - reservedWidth - tolerance
+
+@Composable
+private fun HeroBlockHeader(
+  state: RunUiState,
+  workoutId: String,
+  onTitleLayout: (TextLayoutResult) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    if (!state.isFinished) {
+      StatusBadge(
+        stringResource(R.string.run_in_progress),
+        BadgeTone.Primary,
+        icon = Icons.Default.PlayArrow,
+        wrapLabel = true,
       )
     }
-    ExercisePager(
-      items = state.block.items,
-      currentIndex = state.itemIndex ?: 0,
-      techniqueAvailable = state.techniqueAvailable,
-      pagingEnabled = state.block.format != BlockFormat.Emom && !state.isFinished,
-      blockKey = state.blockIndex,
-      onPageChanged = onExerciseShown,
-      onClick = onItemClick,
-      onTechnique = onTechnique,
-      onNameLayout = onExerciseLayout,
+    Text(
+      state.title,
+      style = MaterialTheme.typography.headlineSmallEmphasized,
+      onTextLayout = onTitleLayout,
+      modifier = Modifier.sharedTitle(workoutTitleKey(workoutId)),
     )
-    if (state.canCountRounds) RoundsCounter(state.roundsCounted)
+    val timerParameters = timerParts(state.block.format, state.block.timer)
+    if (timerParameters.isNotEmpty()) DoseChipRow(timerParameters)
+  }
+}
+
+@Composable
+private fun HeroTimerRing(state: RunUiState, modifier: Modifier = Modifier) {
+  val timer = state.timer
+  // A block without its own clock only moves rest out of the hero; its other phases keep the ring.
+  if (timer != null && (blockHasOwnTimer(state.block.format) || timer.phase != RunPhase.Rest)) {
+    val colors = phaseColors(timer.phase)
+    TimerRing(
+      progress = timer.progress,
+      remaining = timer.remaining,
+      countUp = timer.countUp,
+      phaseLabel = phaseLabel(timer.phase),
+      round = timer.round?.let { round -> timer.totalRounds?.let { round to it } },
+      colors =
+        TimerRingColors(
+          colors.container,
+          colors.content,
+          colors.content.copy(alpha = RING_TRACK_ALPHA),
+        ),
+      modifier = modifier.testTag(RUN_TIMER_RING_TAG),
+    )
   }
 }
 
@@ -699,6 +774,7 @@ internal fun CurrentExercise(
   onTechnique: () -> Unit,
   onNameLayout: (TextLayoutResult) -> Unit,
   modifier: Modifier = Modifier,
+  compact: Boolean = false,
 ) {
   Surface(
     modifier = modifier,
@@ -706,33 +782,40 @@ internal fun CurrentExercise(
     contentColor = MaterialTheme.colorScheme.onPrimary,
     shape = MaterialTheme.shapes.large,
   ) {
-    Row(
-      Modifier.fillMaxWidth()
-        .heightIn(min = AppTheme.sizes.touchTarget)
-        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      // The text area keeps the row tap; the technique button is a separate, non-overlapping
-      // target.
+    val showTechnique = techniqueAvailable && !item.suggestion
+    if (compact) {
       Column(
-        Modifier.weight(1f).clickable { onClick(item.index) },
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.touchTarget)
+          .padding(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.m),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
       ) {
-        Text(item.name, style = MaterialTheme.typography.titleMedium, onTextLayout = onNameLayout)
-        if (item.nameEnglish != null) {
-          Text(
-            item.nameEnglish.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimary,
-          )
+        CurrentExerciseDetails(item, onClick, onNameLayout, Modifier.fillMaxWidth())
+        if (showTechnique) {
+          IconButton(
+            onClick = onTechnique,
+            modifier = Modifier.align(Alignment.End).size(AppTheme.sizes.touchTarget),
+          ) {
+            Icon(AppIcons.Info, stringResource(CoreUiR.string.technique_open, item.name))
+          }
         }
-        DoseChipRow(doseParts(item.item))
       }
-      if (techniqueAvailable && !item.suggestion) {
-        // IconButton has a transparent container and inherits the row's onPrimary content color.
-        IconButton(onClick = onTechnique, modifier = Modifier.size(AppTheme.sizes.touchTarget)) {
-          Icon(AppIcons.Info, stringResource(CoreUiR.string.technique_open, item.name))
+    } else {
+      Row(
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.touchTarget)
+          .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        // The text area keeps the row tap; the technique button is a separate, non-overlapping
+        // target.
+        CurrentExerciseDetails(item, onClick, onNameLayout, Modifier.weight(1f))
+        if (showTechnique) {
+          // IconButton has a transparent container and inherits the row's onPrimary content color.
+          IconButton(onClick = onTechnique, modifier = Modifier.size(AppTheme.sizes.touchTarget)) {
+            Icon(AppIcons.Info, stringResource(CoreUiR.string.technique_open, item.name))
+          }
         }
       }
     }
@@ -740,8 +823,32 @@ internal fun CurrentExercise(
 }
 
 @Composable
-private fun RoundsCounter(count: Int) {
+private fun CurrentExerciseDetails(
+  item: ItemUi,
+  onClick: (Int) -> Unit,
+  onNameLayout: (TextLayoutResult) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier.clickable { onClick(item.index) },
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    Text(item.name, style = MaterialTheme.typography.titleMedium, onTextLayout = onNameLayout)
+    if (item.nameEnglish != null) {
+      Text(
+        item.nameEnglish.orEmpty(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onPrimary,
+      )
+    }
+    DoseChipRow(doseParts(item.item))
+  }
+}
+
+@Composable
+private fun RoundsCounter(count: Int, modifier: Modifier = Modifier) {
   Row(
+    modifier = modifier,
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     verticalAlignment = Alignment.CenterVertically,
   ) {

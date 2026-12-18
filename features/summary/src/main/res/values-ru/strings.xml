@@ -7,7 +7,7 @@
   <string name="summary_effort_unset">Не указано</string>
   <string name="summary_blocks_label">Блоки</string>
   <string name="summary_rating_easy">Легко</string>
-  <string name="summary_rating_ok">Норм</string>
+  <string name="summary_rating_ok">Нормально</string>
   <string name="summary_rating_hard">Тяжело</string>
   <string name="summary_note_section">Заметка</string>
   <string name="summary_how_it_went">Как прошло?</string>

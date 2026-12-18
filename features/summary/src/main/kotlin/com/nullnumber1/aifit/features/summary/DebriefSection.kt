@@ -48,6 +48,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
@@ -136,13 +137,13 @@ private fun QuestionBody(
       // The answer keeps its supporting on-role, distinct from the question's onSurface role.
       phase.turns.forEach { turn ->
         Text(
-          text = turn.question,
+          text = turn.question.breakableAfterHyphens(),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_QUESTION),
         )
         Text(
-          text = turn.answer,
+          text = turn.answer.breakableAfterHyphens(),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.testTag(SummaryTags.DEBRIEF_TURN_ANSWER),
@@ -536,18 +537,25 @@ private fun DebriefError(
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurface,
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    EqualOrStackedActions(
+      spacing = AppTheme.spacing.s,
+      modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_ERROR_ACTIONS),
+    ) {
       Button(
         onClick = callbacks.onRetry,
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+            .testTag(SummaryTags.DEBRIEF_ERROR_RETRY),
       ) {
         Text(stringResource(R.string.summary_retry))
       }
       OutlinedButton(
         onClick = callbacks.onSaveWithoutDetails,
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.weight(1f).heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+            .testTag(SummaryTags.DEBRIEF_ERROR_SAVE_WITHOUT),
       ) {
         Text(stringResource(R.string.summary_debrief_save_without))
       }

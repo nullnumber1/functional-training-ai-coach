@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.features.catalog.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +48,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +75,7 @@ import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
@@ -116,6 +120,7 @@ internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED_TAG = "detail_title_collapsed"
 internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
 internal const val DETAIL_OVERVIEW_CARD_TAG = "detail_overview_card"
+internal const val DETAIL_SESSION_ROW_TAG = "detail_session_row"
 
 /** "62.3", not the binary tail of the float ("62.29999923706055"). */
 internal fun Float.kgLabel(locale: Locale): String = formatNumber(toString().toDouble(), locale)
@@ -136,80 +141,10 @@ fun ExerciseDetailScreen(
     if (state is ExerciseDetailUiState.Content) state.exercise.name
     else stringResource(R.string.catalog_detail_title)
   val sharedKey = (state as? ExerciseDetailUiState.Content)?.exercise?.id?.let(::exerciseTitleKey)
-  val density = LocalDensity.current
-  val expandedMaxLines = expandedTitleMaxLines(density.fontScale)
-  val (titleBottomPadding, titleRowHeight) =
-    with(density) {
-      (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
-        (TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
-            TopAppBarDefaults.LargeAppBarCollapsedHeight)
-          .roundToPx()
-    }
-  val titleEndInset = with(density) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   TonalBackground(modifier.fillMaxSize()) {
     Scaffold(
       containerColor = Color.Transparent,
-      topBar = {
-        // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
-        // would register two shared elements with the same key and never settle after the
-        // transition.
-        TwoRowsTopAppBar(
-          title = { expanded ->
-            // Measure the title in the content column so both rows keep an end inset of spacing.l
-            // from the screen edge: the bar has a navigation action but no trailing one.
-            // LargeFlexibleTopAppBar pads the expanded title from its last baseline, not from its
-            // bottom. TwoRowsTopAppBar has no such padding, so move that text up by the same amount
-            // without changing its measured height: the header and its screenshot stay put.
-            val placement =
-              Modifier.twoRowsTitleEndInset(titleEndInset)
-                .then(
-                  if (expanded) Modifier.flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
-                  else Modifier,
-                )
-            var titleOverflowing by remember { mutableStateOf(false) }
-            Text(
-              text = title,
-              style = MaterialTheme.typography.headlineLarge,
-              maxLines = if (expanded) expandedMaxLines else 1,
-              // A wrapped collapsed title drops whole words to a second line that never shows;
-              // cut sideways instead so the End fade marks the place where the name is cut.
-              softWrap = expanded,
-              overflow = TextOverflow.Clip,
-              onTextLayout = { titleOverflowing = it.hasVisualOverflow },
-              modifier =
-                placement
-                  .then(
-                    if (expanded && sharedKey != null) Modifier.sharedTitle(sharedKey)
-                    else Modifier,
-                  )
-                  .then(
-                    if (expanded) Modifier.testTag(DETAIL_TITLE_EXPANDED_TAG)
-                    else Modifier.testTag(DETAIL_TITLE_COLLAPSED_TAG),
-                  )
-                  .fadeOverflow(
-                    titleOverflowing,
-                    if (expanded) FadeOverflowOrientation.Bottom else FadeOverflowOrientation.End,
-                  ),
-            )
-          },
-          navigationIcon = {
-            IconButton(onClick = onBack) {
-              Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.catalog_detail_back),
-              )
-            }
-          },
-          collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
-          expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
-          colors =
-            TopAppBarDefaults.topAppBarColors(
-              containerColor = Color.Transparent,
-              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-          scrollBehavior = scrollBehavior,
-        )
-      },
+      topBar = { DetailTopBar(title, sharedKey, scrollBehavior, onBack) },
     ) { padding ->
       when (state) {
         ExerciseDetailUiState.Loading ->
@@ -228,6 +163,126 @@ fun ExerciseDetailScreen(
       }
     }
   }
+}
+
+@Composable
+private fun DetailTopBar(
+  title: String,
+  sharedKey: String?,
+  scrollBehavior: TopAppBarScrollBehavior,
+  onBack: () -> Unit,
+) {
+  val density = LocalDensity.current
+  val expandedMaxLines = expandedTitleMaxLines(density.fontScale)
+  val (titleBottomPadding, titleRowHeight) =
+    with(density) {
+      (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
+        (TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight -
+            TopAppBarDefaults.LargeAppBarCollapsedHeight)
+          .roundToPx()
+    }
+  val titleEndInset = with(density) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
+  // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), which
+  // would register two shared elements with the same key and never settle after the
+  // transition.
+  TwoRowsTopAppBar(
+    title = { expanded ->
+      if (expanded) {
+        ExpandedDetailTitle(
+          title = title,
+          maxLines = expandedMaxLines,
+          sharedKey = sharedKey,
+          endInset = titleEndInset,
+          bottomPadding = titleBottomPadding,
+          rowHeight = titleRowHeight,
+        )
+      } else {
+        CollapsedDetailTitle(title = title, endInset = titleEndInset)
+      }
+    },
+    navigationIcon = {
+      IconButton(onClick = onBack) {
+        Icon(
+          Icons.AutoMirrored.Filled.ArrowBack,
+          contentDescription = stringResource(R.string.catalog_detail_back),
+        )
+      }
+    },
+    collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+    expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
+    colors =
+      TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+      ),
+    scrollBehavior = scrollBehavior,
+  )
+}
+
+@Composable
+private fun ExpandedDetailTitle(
+  title: String,
+  maxLines: Int,
+  sharedKey: String?,
+  endInset: Int,
+  bottomPadding: Int,
+  rowHeight: Int,
+) {
+  // Measure the title in the content column so both rows keep an end inset of spacing.l
+  // from the screen edge: the bar has a navigation action but no trailing one.
+  // LargeFlexibleTopAppBar pads the expanded title from its last baseline, not from its
+  // bottom. TwoRowsTopAppBar has no such padding, so move that text up by the same amount
+  // without changing its measured height: the header and its screenshot stay put.
+  val placement =
+    Modifier.twoRowsTitleEndInset(endInset).flexibleTitlePlacement(bottomPadding, rowHeight)
+  val expandedStyles =
+    listOf(
+      MaterialTheme.typography.headlineLarge,
+      MaterialTheme.typography.headlineMedium,
+      MaterialTheme.typography.headlineSmall,
+      MaterialTheme.typography.titleLarge,
+    )
+  val density = LocalDensity.current
+  val windowWidth = LocalWindowInfo.current.containerSize.width
+  var styleIndex by remember(title, density, windowWidth) { mutableIntStateOf(0) }
+  var titleOverflowing by remember { mutableStateOf(false) }
+  Text(
+    text = title,
+    style = expandedStyles[styleIndex],
+    maxLines = maxLines,
+    softWrap = true,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { result ->
+      titleOverflowing = result.hasVisualOverflow
+      if (styleIndex < expandedStyles.lastIndex && result.breaksWord()) {
+        styleIndex++
+      }
+    },
+    modifier =
+      placement
+        .then(if (sharedKey != null) Modifier.sharedTitle(sharedKey) else Modifier)
+        .testTag(DETAIL_TITLE_EXPANDED_TAG)
+        .fadeOverflow(titleOverflowing, FadeOverflowOrientation.Bottom),
+  )
+}
+
+@Composable
+private fun CollapsedDetailTitle(title: String, endInset: Int) {
+  var titleOverflowing by remember { mutableStateOf(false) }
+  Text(
+    text = title,
+    style = MaterialTheme.typography.headlineLarge,
+    maxLines = 1,
+    // A wrapped collapsed title drops whole words to a second line that never shows;
+    // cut sideways instead so the End fade marks the place where the name is cut.
+    softWrap = false,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { result -> titleOverflowing = result.hasVisualOverflow },
+    modifier =
+      Modifier.twoRowsTitleEndInset(endInset)
+        .testTag(DETAIL_TITLE_COLLAPSED_TAG)
+        .fadeOverflow(titleOverflowing, FadeOverflowOrientation.End),
+  )
 }
 
 @Composable
@@ -500,7 +555,9 @@ private fun HistoryIsland(
           weights.size == 1 -> row("single") { SingleWeight(weights.single(), kgUnit) }
         }
         state.lastSessions.forEachIndexed { index, session ->
-          row("session:$index") { SessionRow(session, formatter) }
+          row("session:$index") {
+            SessionRow(session, formatter, Modifier.testTag("$DETAIL_SESSION_ROW_TAG:$index"))
+          }
         }
       }
     }
@@ -551,15 +608,33 @@ private fun SingleWeight(kg: Float, kgUnit: String) {
   )
 }
 
-/** Date above the facts; each done set gets its own chip row in setIndex order. */
+/**
+ * Date above the workout title; each done set gets its own chip row in setIndex order. A session
+ * with no facts says so instead of leaving an empty supporting area: two rows on one date would
+ * otherwise read as duplicates.
+ */
 @Composable
-private fun SessionRow(session: SessionFacts, formatter: AppDateFormatter) {
+private fun SessionRow(
+  session: SessionFacts,
+  formatter: AppDateFormatter,
+  modifier: Modifier = Modifier,
+) {
   IslandRow(
     formatter.short(session.date),
     headlineStyle = MaterialTheme.typography.titleMedium,
+    // One line: a long plan title is cut sideways with an end fade, never wrapped or elided.
+    supporting = session.workoutTitle.takeIf { it.isNotEmpty() },
+    supportingMaxLines = 1,
     supportingContent =
-      if (session.sets.isEmpty()) null
-      else {
+      if (session.sets.isEmpty()) {
+        {
+          Text(
+            stringResource(R.string.catalog_detail_not_logged),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      } else {
         {
           Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
             session.sets.forEach { fact ->
@@ -572,6 +647,7 @@ private fun SessionRow(session: SessionFacts, formatter: AppDateFormatter) {
         }
       },
     leadingContent = { ShapedIcon(Icons.Filled.DateRange) },
+    modifier = modifier,
   )
 }
 
@@ -618,8 +694,9 @@ private fun TechniqueIsland(instructions: List<String>, source: Source?) {
           )
         }
         if (source.mode == TextMode.CC_BY_SA) {
-          Row(
+          FlowRow(
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
             modifier = Modifier.padding(horizontal = AppTheme.spacing.l),
           ) {
             Text(

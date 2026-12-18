@@ -12,7 +12,10 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -92,6 +95,33 @@ class LayoutInvariantsTest {
     check(action.action!!.invoke(layouts))
     check(layouts.single().lineCount > 2) { "the text must wrap for the check to be meaningful" }
     compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `an editable node is not checked for overflow on itself`() {
+    val value = "A label far too long for its box"
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Text(
+            value,
+            maxLines = 1,
+            modifier =
+              Modifier.width(40.dp).semantics {
+                // A text field puts SetText on its own node, not on a parent like its label.
+                setText { true }
+              },
+          )
+        }
+      }
+    }
+    val node = compose.onNodeWithText(value, useUnmergedTree = true).fetchSemanticsNode()
+    assertNotNull(
+      "the editable node has no set-text action",
+      node.config.getOrNull(SemanticsActions.SetText),
+    )
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertTrue("the clipped editable node was reported: ${failure?.message}", failure == null)
   }
 
   @Test

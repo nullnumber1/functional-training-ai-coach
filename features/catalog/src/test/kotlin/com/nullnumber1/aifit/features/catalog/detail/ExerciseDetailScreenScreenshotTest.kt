@@ -167,6 +167,25 @@ class ExerciseDetailScreenScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun loggedRuFont2() = capture(logged(), ThemeMode.Light, "exercise_detail_logged_ru_fs2_light")
 
+  @Test
+  fun historyRowsEnFont1() =
+    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_en_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun historyRowsEnFont2() =
+    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_en_fs2_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun historyRowsRuFont1() =
+    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_ru_fs1_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun historyRowsRuFont2() =
+    capture(twoSessionsOneDate(), ThemeMode.Light, "exercise_detail_history_rows_ru_fs2_light")
+
   @Test fun rowCaloriesDetailsIslandEn() = captureDetailsIsland("exercise_detail_muscles_island_en")
 
   @Test
@@ -367,6 +386,27 @@ class ExerciseDetailScreenScreenshotTest {
     sampleDetailContent.copy(
       exercise = sampleDetailContent.exercise.copy(name = "Advanced Kettlebell Windmill"),
       sessionCount = 2,
+    )
+
+  /** Two sessions on one date: the first has no facts, the second has two logged sets. */
+  private fun twoSessionsOneDate() =
+    sampleDetailContent.copy(
+      exercise = sampleDetailContent.exercise.copy(name = "Inchworm"),
+      topKg = emptyList(),
+      sessionCount = 2,
+      lastSessions =
+        listOf(
+          SessionFacts(
+            LocalDate.of(2026, 12, 13),
+            emptyList(),
+            workoutTitle = "Morning strength",
+          ),
+          SessionFacts(
+            LocalDate.of(2026, 12, 13),
+            listOf(SetFact(60.0, 5), SetFact(62.5, 3)),
+            workoutTitle = "Evening session",
+          ),
+        ),
     )
 
   private fun noMuscles() =
