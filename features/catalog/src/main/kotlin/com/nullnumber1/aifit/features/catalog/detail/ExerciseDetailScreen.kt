@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.catalog.detail
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -116,6 +118,7 @@ internal fun expandedTitleMaxLines(fontScale: Float): Int =
     .toInt()
     .coerceIn(REGULAR_TITLE_MAX_LINES, LARGE_TITLE_MAX_LINES)
 
+internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
 internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED_TAG = "detail_title_collapsed"
 internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
@@ -136,7 +139,9 @@ fun ExerciseDetailScreen(
   onRetry: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  val scrollState = rememberScrollState()
+  val (scrollBehavior, topBarSettle) =
+    rememberDetailTopBar(showsContent = state is ExerciseDetailUiState.Content, scrollState)
   val title =
     if (state is ExerciseDetailUiState.Content) state.exercise.name
     else stringResource(R.string.catalog_detail_title)
@@ -144,7 +149,7 @@ fun ExerciseDetailScreen(
   TonalBackground(modifier.fillMaxSize()) {
     Scaffold(
       containerColor = Color.Transparent,
-      topBar = { DetailTopBar(title, sharedKey, scrollBehavior, onBack) },
+      topBar = { DetailTopBar(title, sharedKey, scrollBehavior, topBarSettle, onBack) },
     ) { padding ->
       when (state) {
         ExerciseDetailUiState.Loading ->
@@ -159,7 +164,8 @@ fun ExerciseDetailScreen(
           )
         ExerciseDetailUiState.Error ->
           ErrorBody(onRetry = onRetry, modifier = Modifier.padding(padding))
-        is ExerciseDetailUiState.Content -> DetailContent(state, padding, scrollBehavior)
+        is ExerciseDetailUiState.Content ->
+          DetailContent(state, padding, scrollBehavior, scrollState)
       }
     }
   }
@@ -170,6 +176,7 @@ private fun DetailTopBar(
   title: String,
   sharedKey: String?,
   scrollBehavior: TopAppBarScrollBehavior,
+  settle: DetailTopBarSettle,
   onBack: () -> Unit,
 ) {
   val density = LocalDensity.current
@@ -195,6 +202,8 @@ private fun DetailTopBar(
           endInset = titleEndInset,
           bottomPadding = titleBottomPadding,
           rowHeight = titleRowHeight,
+          // The expanded row is as tall as its title, never lower than its own height.
+          onHeight = { settle.expandedRowHeight = maxOf(titleRowHeight, it) },
         )
       } else {
         CollapsedDetailTitle(title = title, endInset = titleEndInset)
@@ -216,6 +225,7 @@ private fun DetailTopBar(
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
       ),
     scrollBehavior = scrollBehavior,
+    modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
   )
 }
 
@@ -227,6 +237,7 @@ private fun ExpandedDetailTitle(
   endInset: Int,
   bottomPadding: Int,
   rowHeight: Int,
+  onHeight: (Int) -> Unit,
 ) {
   // Measure the title in the content column so both rows keep an end inset of spacing.l
   // from the screen edge: the bar has a navigation action but no trailing one.
@@ -259,7 +270,8 @@ private fun ExpandedDetailTitle(
       }
     },
     modifier =
-      placement
+      Modifier.onSizeChanged { onHeight(it.height) }
+        .then(placement)
         .then(if (sharedKey != null) Modifier.sharedTitle(sharedKey) else Modifier)
         .testTag(DETAIL_TITLE_EXPANDED_TAG)
         .fadeOverflow(titleOverflowing, FadeOverflowOrientation.Bottom),
@@ -325,6 +337,7 @@ private fun DetailContent(
   state: ExerciseDetailUiState.Content,
   padding: PaddingValues,
   scrollBehavior: TopAppBarScrollBehavior,
+  scrollState: ScrollState,
 ) {
   val exercise = state.exercise
   val kgUnit = stringResource(CoreR.string.dose_unit_kg)
@@ -335,7 +348,7 @@ private fun DetailContent(
       Modifier.fillMaxSize()
         .padding(padding)
         .nestedScroll(scrollBehavior.nestedScrollConnection)
-        .verticalScroll(rememberScrollState())
+        .verticalScroll(scrollState)
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
   ) {
