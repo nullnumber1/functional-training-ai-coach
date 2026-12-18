@@ -101,6 +101,10 @@ internal fun titleLineBudget(
   return (available / titleMetrics.lineHeightDp).toInt().coerceAtLeast(MIN_TITLE_LINES)
 }
 
+/** Height of one detail line. Every detail is its own text view, so each pays its font padding. */
+internal fun detailLineHeight(metrics: WidgetMetrics): Float =
+  metrics.detail.lineHeightDp + metrics.detail.fontPaddingDp
+
 /**
  * Whole detail lines left below [titleLines] title lines, the chip row and the in-progress line.
  * Callers pass the actual wrapped title line count, so a short title gives its spare height back.
@@ -122,7 +126,7 @@ internal fun detailLineBudget(
       chipRowHeight -
       progressHeight -
       detailTopPadding
-  return (available / metrics.detail.lineHeightDp).toInt().coerceAtLeast(0)
+  return (available / detailLineHeight(metrics)).toInt().coerceAtLeast(0)
 }
 
 /**
@@ -139,6 +143,7 @@ internal fun layoutNextWorkout(
   inProgress: Boolean,
   chipRowHeight: Float,
   detailTopPadding: Float,
+  detailWidthDp: (String) -> Float = { it.length * metrics.detail.charWidthDp },
 ): NextWorkoutLayout {
   val progressHeight =
     if (inProgress) metrics.progress.lineHeightDp + metrics.progress.fontPaddingDp else 0f
@@ -165,27 +170,20 @@ internal fun layoutNextWorkout(
     remaining -= chipRowHeight
   }
 
-  // Details are dropped before the chip row, so a dropped chip row also means no details.
+  // The chip row has the first claim on the height below the title; details take what is left,
+  // including the height of a chip row that did not fit, since a detail line is shorter.
   val detailBudget =
-    if (hasChips && !showChips) {
-      0
-    } else {
-      detailLineBudget(
-        size = size,
-        metrics = metrics,
-        titleLines = titleLines,
-        chipRowHeight = if (showChips) chipRowHeight else 0f,
-        inProgress = inProgress,
-        detailTopPadding = detailTopPadding,
-      )
-    }
-  val shownDetails =
-    fitDetails(details, detailBudget, charsPerLine(contentWidth(size), metrics.detail.charWidthDp))
+    detailLineBudget(
+      size = size,
+      metrics = metrics,
+      titleLines = titleLines,
+      chipRowHeight = if (showChips) chipRowHeight else 0f,
+      inProgress = inProgress,
+      detailTopPadding = detailTopPadding,
+    )
+  val shownDetails = fitDetails(details, detailBudget, contentWidth(size), detailWidthDp)
   if (shownDetails.isNotEmpty()) {
-    remaining -=
-      detailTopPadding +
-        shownDetails.size * metrics.detail.lineHeightDp +
-        metrics.detail.fontPaddingDp
+    remaining -= detailTopPadding + shownDetails.size * detailLineHeight(metrics)
   }
 
   return NextWorkoutLayout(
@@ -203,7 +201,8 @@ private data class TitleBudget(val text: String, val lines: Int)
 
 /**
  * Takes whole wrapped lines while their visual line count fits [maxTitleLines]. The first line is
- * always kept, and a cut title loses a trailing separator or lone conjunction.
+ * always kept (capped at [maxTitleLines] visual lines), and a cut title loses a trailing separator
+ * or lone conjunction.
  */
 private fun budgetTitle(wrappedTitleLines: List<TitleLine>, maxTitleLines: Int): TitleBudget {
   var shownLogicalLines = 0
@@ -215,9 +214,13 @@ private fun budgetTitle(wrappedTitleLines: List<TitleLine>, maxTitleLines: Int):
     lines += next
   }
   if (shownLogicalLines == 0) {
-    // The title always keeps one line, even when that single word is wider than the cell.
+    // The title always keeps its first word, even when it is wider than the cell, but never takes
+    // more lines than the cell has: the text view clips the word instead of the parent clipping it.
     shownLogicalLines = 1
-    lines = wrappedTitleLines.firstOrNull()?.visualLines ?: MIN_TITLE_LINES
+    lines =
+      (wrappedTitleLines.firstOrNull()?.visualLines ?: MIN_TITLE_LINES)
+        .coerceAtMost(maxTitleLines)
+        .coerceAtLeast(MIN_TITLE_LINES)
   }
   val text =
     if (shownLogicalLines >= wrappedTitleLines.size) {
@@ -292,48 +295,17 @@ internal fun fitChipLabels(
   return if (used + moreCost <= budgetChars) labels.take(visible) + more else labels.take(visible)
 }
 
-/** Number of whole lines [text] needs when wrapped at [charsPerLine] characters. */
-internal fun detailLineCount(text: String, charsPerLine: Int): Int =
-  wrapIntoLines(text, charsPerLine, Int.MAX_VALUE).size
-
-private fun wrapIntoLines(text: String, charsPerLine: Int, maxLines: Int): List<String> {
-  if (charsPerLine <= 0 || maxLines <= 0) return emptyList()
-  val words = text.split(' ').filter { it.isNotEmpty() }
-  val lines = mutableListOf<String>()
-  var index = 0
-  var canPlace = true
-  while (index < words.size && canPlace) {
-    val word = words[index]
-    when {
-      word.length > charsPerLine -> {
-        canPlace = lines.size < maxLines
-        if (canPlace) lines.add(word)
-      }
-      lines.isEmpty() -> lines.add(word)
-      lines.last().length + 1 + word.length <= charsPerLine ->
-        lines[lines.lastIndex] = "${lines.last()} $word"
-      lines.size < maxLines -> lines.add(word)
-      else -> canPlace = false
-    }
-    index++
-  }
-  return lines
-}
-
 /**
- * Keeps only the details that fit on one whole line at [charsPerLine], in order, while [budget]
- * lines remain. A detail that would wrap or be cut is skipped entirely, so no line is half shown.
+ * Keeps only the details whose measured [widthOf] fits one line of [maxWidthDp], in order, while
+ * [budget] lines remain. A detail that would wrap or be ellipsized is skipped entirely, so no line
+ * is half shown.
  */
-internal fun fitDetails(details: List<String>, budget: Int, charsPerLine: Int): List<String> {
-  if (budget <= 0 || charsPerLine <= 0) return emptyList()
-  var used = 0
-  val kept = mutableListOf<String>()
-  for (detail in details) {
-    val fits = detailLineCount(detail, charsPerLine) == 1 && detail.length <= charsPerLine
-    if (fits && used < budget) {
-      kept += detail
-      used++
-    }
-  }
-  return kept
+internal fun fitDetails(
+  details: List<String>,
+  budget: Int,
+  maxWidthDp: Float,
+  widthOf: (String) -> Float,
+): List<String> {
+  if (budget <= 0) return emptyList()
+  return details.filter { widthOf(it) <= maxWidthDp }.take(budget)
 }

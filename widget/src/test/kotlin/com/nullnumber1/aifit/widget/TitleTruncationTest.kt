@@ -83,21 +83,50 @@ class TitleTruncationTest {
   }
 
   @Test
-  fun `when the chip row does not fit the details are dropped with it`() {
+  fun `a chip row that does not fit leaves its height to a detail line`() {
+    // 192 - 2 * 8 is 176: five 30dp title lines leave 26dp, too little for a 30dp chip row but
+    // enough for one 20dp detail line after its 4dp top padding.
     val layout =
       layoutNextWorkout(
-        size = cell,
+        size = DpSize(180.dp, 192.dp),
         metrics = metrics,
-        wrappedTitleLines = List(2) { TitleLine("line") },
-        details = listOf("Planned 45 min"),
+        wrappedTitleLines = List(5) { TitleLine("line") },
+        details = listOf("Planned 45 min", "8 exercises"),
         hasChips = true,
         inProgress = false,
-        chipRowHeight = 170f,
+        chipRowHeight = 30f,
         detailTopPadding = 4f,
       )
 
+    assertEquals(5, layout.titleLines)
     assertEquals(false, layout.showChips)
-    assertEquals(emptyList(), layout.details)
+    assertEquals(listOf("Planned 45 min"), layout.details)
+    assertEquals(2f, layout.freeHeightDp)
+  }
+
+  @Test
+  fun `every detail line pays its own font padding`() {
+    val padded = metrics.copy(detail = detail.copy(fontPaddingDp = 3f))
+
+    // 201 - 2 * 30 title - 20 chips - 4 padding leaves 117dp: five 23dp lines, not five 20dp ones
+    // plus one padding.
+    assertEquals(5, detailLineBudget(cell, padded, 2, 20f, false, 4f))
+    assertEquals(23f, detailLineHeight(padded))
+    // 201 - 4 * 30 title - 20 chips - 4 padding leaves 57dp: two padded lines, not two plus one.
+    assertEquals(2, detailLineBudget(cell, padded, 4, 20f, false, 4f))
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = padded,
+        wrappedTitleLines = List(4) { TitleLine("line") },
+        details = listOf("Planned 45 min", "8 exercises"),
+        hasChips = true,
+        inProgress = false,
+        chipRowHeight = 20f,
+        detailTopPadding = 4f,
+      )
+    assertEquals(listOf("Planned 45 min", "8 exercises"), layout.details)
+    assertEquals(11f, layout.freeHeightDp)
   }
 
   @Test
@@ -150,6 +179,28 @@ class TitleTruncationTest {
 
     assertEquals(6, layout.titleLines)
     assertEquals("Overlong", layout.title)
+  }
+
+  @Test
+  fun `a first word taller than the cell is capped at the lines the cell has`() {
+    // The cell holds 201 / 30 = 6 lines; the word would need 9. The 21dp left below six lines
+    // holds neither the 25dp chip row nor a detail line.
+    val layout =
+      layoutNextWorkout(
+        size = cell,
+        metrics = metrics,
+        wrappedTitleLines = listOf(TitleLine("Overlong", visualLines = 9), TitleLine("tail")),
+        details = listOf("Planned 45 min"),
+        hasChips = true,
+        inProgress = false,
+        chipRowHeight = 25f,
+        detailTopPadding = 4f,
+      )
+
+    assertEquals(6, layout.titleLines)
+    assertEquals("Overlong", layout.title)
+    assertEquals(false, layout.showChips)
+    assertEquals(emptyList(), layout.details)
   }
 
   @Test

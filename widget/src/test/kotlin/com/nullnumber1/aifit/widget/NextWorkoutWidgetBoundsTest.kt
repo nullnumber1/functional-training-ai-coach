@@ -34,7 +34,26 @@ class NextWorkoutWidgetBoundsTest {
   private val cell = DpSize(180.dp, 217.dp)
   private val longEnglishTitle =
     "Full-Body Restart: Deadlift, Pull-Up and Cable Row with Slow Tempo Day"
-  private val longRussianTitle = "Тяга и жим лёжа: сила, бег и прогулка, меткон и темп"
+  private val longRussianTitle =
+    "Силовая тренировка всего тела: становая тяга, подтягивания и жим гантелей с медленным темпом"
+
+  /**
+   * Checks that [shown] is [source] cut between words: a prefix that ends where the source has a
+   * space or a separator, and that does not itself end on a separator or a lone conjunction.
+   */
+  private fun assertCutOnWord(source: String, shown: String) {
+    assertTrue(source.startsWith(shown), "title is not a prefix of the source: $shown")
+    val rest = source.removePrefix(shown)
+    assertTrue(
+      rest.isEmpty() || rest.first() == ' ' || rest.first() in ",:;",
+      "title is cut inside a word: $shown",
+    )
+    assertTrue(shown.last() !in ",:;-", "title ends with a separator: $shown")
+    assertTrue(
+      shown.substringAfterLast(' ').lowercase() !in setOf("и", "and"),
+      "title ends with a conjunction: $shown",
+    )
+  }
 
   private fun widgetState(title: String, inProgress: Boolean) =
     WidgetState.Next(
@@ -132,13 +151,9 @@ class NextWorkoutWidgetBoundsTest {
   fun `English cell at scale two keeps every line inside the cell and cuts on a word`() {
     val texts = checkBounds(render(widgetState(longEnglishTitle, inProgress = false)))
 
-    val title = texts.first { longEnglishTitle.startsWith(it) }
-    assertEquals(title, title.trimEnd())
-    assertTrue(title.last() !in ",:;-", "title ends with a separator: $title")
-    assertTrue(
-      title.split(' ').last().lowercase() !in setOf("и", "and"),
-      "title ends with a conjunction: $title",
-    )
+    val title = texts.first()
+    assertTrue(title != longEnglishTitle, "the long title is expected to be cut: $title")
+    assertCutOnWord(longEnglishTitle, title)
   }
 
   @Test
@@ -146,13 +161,9 @@ class NextWorkoutWidgetBoundsTest {
   fun `Russian cell at scale two keeps every line inside the cell and cuts on a word`() {
     val texts = checkBounds(render(widgetState(longRussianTitle, inProgress = false)))
 
-    val title = texts.first { longRussianTitle.startsWith(it) }
-    assertEquals(title, title.trimEnd())
-    assertTrue(title.last() !in ",:;-", "title ends with a separator: $title")
-    assertTrue(
-      title.split(' ').last().lowercase() !in setOf("и", "and"),
-      "title ends with a conjunction: $title",
-    )
+    val title = texts.first()
+    assertTrue(title != longRussianTitle, "the long title is expected to be cut: $title")
+    assertCutOnWord(longRussianTitle, title)
   }
 
   @Test

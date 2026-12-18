@@ -124,6 +124,7 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
       inProgress = state.inProgress,
       chipRowHeight = chipRowHeight(metrics, narrow),
       detailTopPadding = DETAIL_TOP_PADDING_DP,
+      detailWidthDp = { detailTextWidthDp(context, it) },
     )
   Column(
     modifier =
