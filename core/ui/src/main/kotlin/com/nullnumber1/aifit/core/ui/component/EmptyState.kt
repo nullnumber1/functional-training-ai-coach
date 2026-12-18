@@ -18,6 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -25,21 +28,43 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 /**
  * Empty state used by screens that are not built yet and by real empty states: an Expressive shape
  * as the accent, a title and a short explanation.
+ *
+ * A caller that has a meaningful glyph passes [icon] and gets the DESIGN.md anchor, a [ShapedIcon]
+ * of `emptyStateIcon` size on its tonal container; without one the plain shape stays. [titleStyle]
+ * lets a screen promote the title to the content font scale of a full-screen state.
  */
 @Composable
-fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
+fun EmptyState(
+  title: String,
+  body: String,
+  modifier: Modifier = Modifier,
+  icon: ImageVector? = null,
+  titleStyle: TextStyle = MaterialTheme.typography.headlineSmall,
+) {
   Column(
     modifier =
-      modifier.fillMaxSize().padding(AppTheme.spacing.xl).verticalScroll(rememberScrollState()),
+      modifier
+        .fillMaxSize()
+        .padding(AppTheme.spacing.xl)
+        .verticalScroll(rememberScrollState())
+        .testTag(EmptyStateTags.ROOT),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Box(
-      Modifier.size(AppTheme.sizes.emptyStateIcon)
-        .clip(MaterialShapes.Cookie9Sided.toShape())
-        .background(MaterialTheme.colorScheme.primaryContainer),
-    )
-    Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    if (icon != null) {
+      ShapedIcon(
+        icon = icon,
+        size = AppTheme.sizes.emptyStateIcon,
+        modifier = Modifier.testTag(EmptyStateTags.ICON),
+      )
+    } else {
+      Box(
+        Modifier.size(AppTheme.sizes.emptyStateIcon)
+          .clip(MaterialShapes.Cookie9Sided.toShape())
+          .background(MaterialTheme.colorScheme.primaryContainer),
+      )
+    }
+    Text(title, style = titleStyle, textAlign = TextAlign.Center)
     Text(
       body,
       style = MaterialTheme.typography.bodyLarge,

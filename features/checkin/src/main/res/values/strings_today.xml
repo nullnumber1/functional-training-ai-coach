@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="today_title">Today</string>
+  <string name="today_no_workout_title">Time to train</string>
   <string name="today_greeting_morning">Good morning</string>
   <string name="today_greeting_afternoon">Good afternoon</string>
   <string name="today_greeting_evening">Good evening</string>
