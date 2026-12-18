@@ -195,11 +195,13 @@ internal class FakeWorkouts(
   }
 }
 
-internal class FakeCatalog : CatalogRepository {
-  private val all =
+/** Synthetic catalog; tests pass their own exercises to resolve names and techniques. */
+internal class FakeCatalog(
+  private val all: List<Exercise> =
     listOf(
       Exercise(ExerciseId("squat"), "Back squat", MovementPattern.Squat, listOf(Equipment.Barbell)),
-    )
+    ),
+) : CatalogRepository {
 
   override fun observeAll(): Flow<List<Exercise>> = flowOf(all)
 

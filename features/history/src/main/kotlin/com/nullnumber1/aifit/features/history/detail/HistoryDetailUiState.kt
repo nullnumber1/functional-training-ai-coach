@@ -37,7 +37,7 @@ data class DetailItemUi(
   /**
    * Resolved technique of this item; its own name is enough for an exercise outside the catalog.
    */
-  val technique: TechniqueContent = TechniqueContent(name, emptyList(), emptyList()),
+  val technique: TechniqueContent = nameOnlyTechnique(name),
 )
 
 /** One block of the stored plan together with its fact and outcome (F13). */
@@ -52,27 +52,62 @@ data class DetailBlockUi(
   val completed: Boolean,
 )
 
+/** Technique of an exercise known only by its shown name: no steps and no images (#443). */
+internal fun nameOnlyTechnique(name: String): TechniqueContent =
+  TechniqueContent(name, emptyList(), emptyList())
+
 /**
  * One structural part of an edit. Names are resolved from the catalog by the mapper; units are
  * resolved from core:ui by the screen. No value carries a pre-glued before/after string (F6).
+ *
+ * Every exercise name carries the technique its sheet opens and the note of the item version on
+ * that side of the change, resolved like a block item row (#443). The defaults keep a name-only
+ * sheet for previews that pass just a name.
  */
 sealed interface EditChangeUi {
-  data class ExerciseSwapped(val from: String, val to: String) : EditChangeUi
+  data class ExerciseSwapped(
+    val from: String,
+    val to: String,
+    val fromTechnique: TechniqueContent = nameOnlyTechnique(from),
+    val toTechnique: TechniqueContent = nameOnlyTechnique(to),
+    val fromNote: String? = null,
+    val toNote: String? = null,
+  ) : EditChangeUi
 
   data class DoseChanged(
     val exercise: String,
     val field: DoseField,
     val from: Int?,
     val to: Int?,
+    val technique: TechniqueContent = nameOnlyTechnique(exercise),
+    val note: String? = null,
   ) : EditChangeUi
 
-  data class LoadChanged(val exercise: String, val from: Load?, val to: Load?) : EditChangeUi
+  data class LoadChanged(
+    val exercise: String,
+    val from: Load?,
+    val to: Load?,
+    val technique: TechniqueContent = nameOnlyTechnique(exercise),
+    val note: String? = null,
+  ) : EditChangeUi
 
-  data class ItemAdded(val exercise: String) : EditChangeUi
+  data class ItemAdded(
+    val exercise: String,
+    val technique: TechniqueContent = nameOnlyTechnique(exercise),
+    val note: String? = null,
+  ) : EditChangeUi
 
-  data class ItemRemoved(val exercise: String) : EditChangeUi
+  data class ItemRemoved(
+    val exercise: String,
+    val technique: TechniqueContent = nameOnlyTechnique(exercise),
+    val note: String? = null,
+  ) : EditChangeUi
 
-  data class ItemChanged(val exercise: String) : EditChangeUi
+  data class ItemChanged(
+    val exercise: String,
+    val technique: TechniqueContent = nameOnlyTechnique(exercise),
+    val note: String? = null,
+  ) : EditChangeUi
 
   data class BlockAdded(val kind: BlockKind) : EditChangeUi
 
