@@ -33,8 +33,8 @@ internal fun measureTextMetrics(
     charWidthDp = paint.measureText(view.text, 0, chars) / chars / density,
     lineHeightDp = (fontMetrics.descent - fontMetrics.ascent + fontMetrics.leading) / density,
     fontPaddingDp =
-      ((fontMetrics.top - fontMetrics.ascent) + (fontMetrics.bottom - fontMetrics.descent)) /
-        density,
+      ((fontMetrics.top - fontMetrics.ascent) + (fontMetrics.bottom - fontMetrics.descent))
+        .coerceAtLeast(0f) / density,
     fontSizeDp = paint.textSize / density,
   )
 }

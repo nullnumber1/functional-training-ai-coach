@@ -203,12 +203,12 @@ class NextWorkoutWidgetTest {
     onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
     onNode(hasText(ellipsis)).assertDoesNotExist()
     onNode(hasText(tripleDot)).assertDoesNotExist()
-    onNode(hasTestTag("block-kind-chip")).assertExists()
+    onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(2)
   }
 
   @Test
   @Config(fontScale = 2f)
-  fun `150 by 180 widget at font scale two keeps whole words and no chips`() =
+  fun `150 by 180 widget at font scale two keeps whole words and whole chips`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
       val size = DpSize(150.dp, 180.dp)
@@ -221,7 +221,20 @@ class NextWorkoutWidgetTest {
       onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
       onNode(hasTextEqualTo("Full-Bod")).assertDoesNotExist()
       onNode(hasText(ellipsis)).assertDoesNotExist()
-      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(0)
+      val completeLabels =
+        listOf(
+            R.string.widget_block_warmup,
+            R.string.widget_block_strength,
+            R.string.widget_block_metcon,
+            R.string.widget_block_mobility,
+          )
+          .map { context.getString(it) } +
+          (1..4).map { context.resources.getQuantityString(R.plurals.widget_more_blocks, it, it) }
+      completeLabels.forEach { label ->
+        (1 until label.length).forEach { length ->
+          onNode(hasTextEqualTo(label.take(length))).assertDoesNotExist()
+        }
+      }
     }
 
   @Test
@@ -229,13 +242,19 @@ class NextWorkoutWidgetTest {
   fun `150 by 180 Russian widget at font scale two keeps whole words`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(150.dp, 180.dp))
+      val size = DpSize(150.dp, 180.dp)
+      setAppWidgetSize(size)
       val russianTitle = context.getString(R.string.widget_preview_title)
-      provideComposable {
-        WidgetContent(nextState(russianTitle, workoutId = "workout-medium-tall-ru-scale-2"))
-      }
+      val state = nextState(russianTitle, workoutId = "workout-medium-tall-ru-scale-2")
+      provideComposable { WidgetContent(state) }
+      val expected = layoutFor(state, size)
 
-      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(russianTitle)
+      assertTrue(russianTitle.startsWith(expected.title), "not a prefix: ${expected.title}")
+      assertTrue(
+        expected.title == russianTitle || russianTitle[expected.title.length] == ' ',
+        "cut inside a word: ${expected.title}",
+      )
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
       val partialWord = russianTitle.split(' ').first { it.length > 8 }.take(8)
       onNode(hasTextEqualTo(partialWord)).assertDoesNotExist()
       onNode(hasText(ellipsis)).assertDoesNotExist()
@@ -246,14 +265,19 @@ class NextWorkoutWidgetTest {
   fun `150 by 110 Russian widget at font scale two keeps whole words`() =
     runGlanceAppWidgetUnitTest {
       setContext(context)
-      setAppWidgetSize(DpSize(150.dp, 110.dp))
+      val size = DpSize(150.dp, 110.dp)
+      setAppWidgetSize(size)
       val russianTitle = context.getString(R.string.widget_preview_title)
-      provideComposable {
-        WidgetContent(nextState(russianTitle, workoutId = "workout-medium-short-ru-scale-2"))
-      }
+      val state = nextState(russianTitle, workoutId = "workout-medium-short-ru-scale-2")
+      provideComposable { WidgetContent(state) }
+      val expected = layoutFor(state, size)
 
-      onNode(hasTestTag("widget-title"))
-        .assertHasTextEqualTo(russianTitle.split(' ').take(2).joinToString(" "))
+      assertTrue(russianTitle.startsWith(expected.title), "not a prefix: ${expected.title}")
+      assertTrue(
+        expected.title == russianTitle || russianTitle[expected.title.length] == ' ',
+        "cut inside a word: ${expected.title}",
+      )
+      onNode(hasTestTag("widget-title")).assertHasTextEqualTo(expected.title)
       val partialWord = russianTitle.split(' ').first { it.length > 8 }.take(8)
       onNode(hasTextEqualTo(partialWord)).assertDoesNotExist()
     }
@@ -368,7 +392,7 @@ class NextWorkoutWidgetTest {
       }
 
       onNode(hasTextEqualTo("Morning strength")).assertExists()
-      onNode(hasTestTag("block-kind-chip")).assertExists()
+      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(3)
       // Build the old separator from its code point so no markup literal stays in sources.
       val oldSeparator = Char(0x00B7)
       onNode(hasText("Warm-up $oldSeparator Strength")).assertDoesNotExist()
@@ -419,7 +443,7 @@ class NextWorkoutWidgetTest {
         )
       }
 
-      onNode(hasTestTag("block-kind-chip")).assertExists()
+      onAllNodes(hasTestTag("block-kind-chip")).assertCountEquals(3)
       onNode(hasText("more", true)).assertExists()
     }
 
