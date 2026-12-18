@@ -14,7 +14,6 @@ import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetContent
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,14 +38,12 @@ class TechniqueStepsLayoutInvariantsTest(
 
   @Test
   fun stepsKeepLayoutInvariantsAtTheTop() {
-    skipKnownCompoundBreak()
     render(note = LONG_PLACE)
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
   fun stepsKeepLayoutInvariantsAtTheEndOfTheScroll() {
-    skipKnownCompoundBreak()
     render(note = LONG_PLACE)
     scrollToEndAndAssertSheetBottom()
   }
@@ -70,20 +67,6 @@ class TechniqueStepsLayoutInvariantsTest(
     val root = compose.onRoot()
     val sheetBottomPx = root.fetchSemanticsNode().boundsInRoot.bottom
     compose.assertLayoutInvariants(root, sheetBottomPx = sheetBottomPx)
-  }
-
-  /**
-   * Minikin does not break after the hyphen in 'Физкультурно-оздоровительный' (#481), so even in a
-   * full-width body that compound word breaks mid-word at 18 exact matrix points: 320 dp at font
-   * 1.3/1.5/1.75/2.0 (indices 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28) and 412 dp at font
-   * 1.75/2.0 (indices 19, 21, 23, 25, 27, 29). Every other matrix point stays guarded.
-   */
-  private fun skipKnownCompoundBreak() {
-    assumeFalse(
-      "#481: hyphenated compound place name breaks mid-word at $matrix",
-      (matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale >= NARROW_COMPOUND_FONT_SCALE) ||
-        matrix.fontScale >= WIDE_COMPOUND_FONT_SCALE,
-    )
   }
 
   private fun render(note: String?) {
@@ -123,12 +106,12 @@ class TechniqueStepsLayoutInvariantsTest(
     private const val LONG_RU_SOURCE = "Правила функционального многоборья"
     private const val LONG_STEP =
       "Встаньте прямо, ноги на ширине плеч и чуть согнуты в коленях, поясница слегка прогнута"
-    private const val NARROW_WIDTH_DP = 320
-    private const val NARROW_COMPOUND_FONT_SCALE = 1.3f
-    private const val WIDE_COMPOUND_FONT_SCALE = 1.75f
 
-    // Enough long steps to scroll even at font scale 1.0 on the widest case.
-    private val STEPS = List(16) { LONG_STEP }
+    // Enough long steps to scroll even at font scale 1.0 on the widest case. The first step carries
+    // the hyphenated compound so the narrower step column is guarded too, not only the full-width
+    // note.
+    private val STEPS =
+      List(16) { index -> if (index == 0) "$LONG_PLACE. $LONG_STEP" else LONG_STEP }
 
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")

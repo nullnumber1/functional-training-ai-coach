@@ -83,6 +83,7 @@ import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
@@ -973,7 +974,7 @@ internal fun RunPlaceSheetContent(
         selected = state.selectedId,
         optionLabel = { id ->
           val place = state.places.first { it.id == id }
-          placeDisplayName(place.name, place.type)
+          placeDisplayName(place.name, place.type).breakableAfterHyphens()
         },
         onSelect = onSelect,
         allowOverflow = false,

@@ -23,10 +23,23 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRADLE_ARGS: --build-cache --init-script .github/ci/linux-screenshot-excludes.init.gradle
-  # Cap the daemon on this shared 14 GiB runner. Gradle starts a fresh daemon because these
-  # args differ from gradle.properties; local Gradle settings are left unchanged.
-  GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"'
+  GRADLE_ARGS: >-
+    --build-cache
+    --init-script .github/ci/linux-screenshot-excludes.init.gradle
+    --init-script .github/ci/memory-budget.init.gradle
+  # Pushes to gate branches (ci/batch/gate-*) run the fast layout subset; every other run uses full.
+  LAYOUT_MATRIX: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-') && 'fast' || 'full' }}
+  # JVM budget for the shared 14 GiB runner (4 cores, ~3 GiB swap), issue #502. Configured
+  # maxima in the worst case (--max-workers=2 during tests):
+  #   Gradle daemon   2048m heap + 512m metaspace
+  #   Kotlin daemon   1024m heap + 512m metaspace (gradle.properties)
+  #   2 test workers  2 x (1536m heap + 384m metaspace) (memory-budget.init.gradle)
+  #   Gradle client     64m heap
+  #   total           ~8 GiB of heap + metaspace
+  # Gradle starts a fresh daemon because these args differ from gradle.properties; local Gradle
+  # settings are left unchanged. The Kotlin daemon is capped in gradle.properties.
+  GRADLE_OPTS: >-
+    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 jobs:
   check:
@@ -59,10 +72,12 @@ jobs:
       # one invocation runs the Robolectric suite once; the verify step below then reuses the task
       # outputs (UP-TO-DATE / FROM-CACHE) instead of executing the suite a second time.
       - name: testDebugUnitTest
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 testDebugUnitTest verifyRoborazziDebug
+        run: |
+          echo "Layout matrix mode: $LAYOUT_MATRIX"
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX testDebugUnitTest verifyRoborazziDebug
 
       - name: verifyRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 verifyRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX verifyRoborazziDebug
 
       - name: assembleDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
@@ -82,13 +97,29 @@ jobs:
           path: |
             **/build/reports/**
             **/build/test-results/**
+            **/build/outputs/roborazzi/**
           retention-days: 7
 
       # Keep the freshly built debug APK of every green run so the test device can be flashed
       # from CI instead of relying on a stale local build. Runs after the memory sampler stops
-      # and after Reports, so an upload failure cannot mark a healthy build as failed.
+      # and after Reports; an upload failure must not mark a healthy build as failed.
+      # continue-on-error: on 17.12 two green gates (takeover-407, takeover-436) failed only on a
+      # network error to the artifact storage; one retry, then the job keeps its real result.
       - name: Debug APK
+        id: debug_apk
         if: success()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Debug APK (retry)
+        if: steps.debug_apk.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-${{ github.sha }}
