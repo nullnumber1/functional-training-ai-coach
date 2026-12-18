@@ -1,11 +1,13 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -109,8 +111,9 @@ class RunHeroDoseChipTest {
         .mapNotNull { chip -> chip.clickableAncestor()?.let { chip to it } }
     assertTrue(chips.isNotEmpty(), "no '$text' chip inside a tappable exercise column")
     chips.forEach { (chip, column) ->
-      val bounds = chip.boundsInRoot
-      val outer = column.boundsInRoot
+      // Unclipped bounds: the hero may sit partly below the scrolled viewport at fontScale 2.
+      val bounds = chip.unclippedBounds()
+      val outer = column.unclippedBounds()
       assertTrue(
         bounds.left >= outer.left - TOLERANCE_PX &&
           bounds.right <= outer.right + TOLERANCE_PX &&
@@ -120,6 +123,8 @@ class RunHeroDoseChipTest {
       )
     }
   }
+
+  private fun SemanticsNode.unclippedBounds(): Rect = Rect(positionInRoot, size.toSize())
 
   private fun SemanticsNode.clickableAncestor(): SemanticsNode? {
     var current = parent

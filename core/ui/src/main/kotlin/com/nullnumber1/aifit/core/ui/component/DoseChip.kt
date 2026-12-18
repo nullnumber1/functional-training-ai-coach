@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -42,8 +43,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -470,6 +473,30 @@ fun DoseChipRow(parts: List<DosePart>, modifier: Modifier = Modifier) {
   ) {
     parts.forEach { DoseChip(it) }
   }
+}
+
+/**
+ * The narrowest width a [DoseChipRow] of [parts] can take without breaking a word inside itself:
+ * the widest word of any chip plus the chip's side padding; zero for no parts (#440).
+ */
+@Composable
+fun doseChipRowMinWidth(parts: List<DosePart>): Dp {
+  val numberStyle = AppTheme.numerals.chip.toSpanStyle()
+  val style = MaterialTheme.typography.labelLarge
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val widest =
+    remember(parts, numberStyle, style, measurer, density) {
+      parts
+        .flatMap { part ->
+          val words = part.words()
+          words.words.indices.map { index -> words.range(index, index, numberStyle) }
+        }
+        .maxOfOrNull { word ->
+          measurer.measure(word, style, softWrap = false, density = density).size.width
+        } ?: 0
+    }
+  return if (widest == 0) 0.dp else with(density) { widest.toDp() } + AppTheme.spacing.s * 2
 }
 
 @Preview
