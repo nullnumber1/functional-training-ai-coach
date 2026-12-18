@@ -172,6 +172,9 @@ class AndroidCurrentLocationSourceTest {
   @Test
   fun `a zero elapsed realtime stamp is not fresh`() =
     runTest(dispatcher) {
+      // Five minutes after boot a zero stamp would look five minutes old, inside the freshness
+      // window, so only the explicit zero-stamp guard rejects it.
+      val nowNanos = 5 * MINUTE_NANOS
       val services =
         FakeServices(
           enabledProviders = setOf(NETWORK),
@@ -181,7 +184,7 @@ class AndroidCurrentLocationSourceTest {
         )
       assertEquals(
         CurrentLocationResult.Located(GeoPoint(52.53, 13.42)),
-        source(services).current(),
+        source(services, nowNanos = { nowNanos }).current(),
       )
       assertEquals(listOf(NETWORK), services.requested)
     }
