@@ -289,6 +289,7 @@ private fun RunSheets(
         onDelete = { actions.onAdjustEvent(RunAdjustEvent.DeleteItem(open.block, open.item)) },
         onDismiss = dismissSheet,
         snackbarHostState = snackbarHostState,
+        onTechnique = { actions.onAdjustEvent(RunAdjustEvent.OpenTechniqueFromItem) },
       )
     is RunSheet.TimerEdit ->
       TimerEditSheet(
@@ -306,18 +307,37 @@ private fun RunSheets(
         onPick = { actions.onAdjustEvent(RunAdjustEvent.PickExercise(it)) },
         onDismiss = dismissSheet,
         snackbarHostState = snackbarHostState,
+        onTechnique = { actions.onAdjustEvent(RunAdjustEvent.OpenTechniqueFromOption(it)) },
       )
     is RunSheet.Technique -> {
       val item = items.getOrNull(open.item)
+      // A technique opened from the draft or a picker row shows that source, not the plan item.
+      val draftItem = open.draft?.toItem()
+      val fromPicker = open.returnTo is RunSheet.ExercisePicker
       TechniqueSheet(
         name = open.content.name,
         images = open.content.images,
         instructions = open.content.instructions,
         nameEnglish = open.content.nameEnglish,
         source = open.content.source,
-        doseText = item?.let { doseText(it.item) },
-        note = item?.item?.let { it.note ?: it.newExercise?.description },
-        onEdit = { actions.onAdjustEvent(RunAdjustEvent.Open) },
+        doseText =
+          when {
+            draftItem != null -> doseText(draftItem)
+            fromPicker -> null
+            else -> item?.let { doseText(it.item) }
+          },
+        note =
+          when {
+            draftItem != null -> draftItem.note ?: draftItem.newExercise?.description
+            fromPicker -> null
+            else -> item?.item?.let { it.note ?: it.newExercise?.description }
+          },
+        onEdit =
+          if (open.returnTo == null) {
+            { actions.onAdjustEvent(RunAdjustEvent.Open) }
+          } else {
+            null
+          },
         onDismiss = dismissSheet,
         snackbarHostState = snackbarHostState,
       )

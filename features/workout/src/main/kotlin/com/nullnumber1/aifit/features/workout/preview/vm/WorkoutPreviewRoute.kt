@@ -137,17 +137,33 @@ fun WorkoutPreviewRoute(
           ?.items
           ?.getOrNull(current.item)
           ?.item
+      // A technique opened from the draft or a picker row shows that source, not the plan item.
+      val draftItem = current.draft?.toItem()
+      val fromPicker = current.returnTo is PreviewSheet.ExercisePicker
       TechniqueSheet(
         name = current.content.name,
         images = current.content.images,
         instructions = current.content.instructions,
         nameEnglish = current.content.nameEnglish,
         source = current.content.source,
-        doseText = item?.let { doseText(it) },
-        note = item?.let { it.note ?: it.newExercise?.description },
-        onEdit = {
-          viewModel.onSheetEvent(PreviewSheetEvent.OpenItem(current.block, current.item))
-        },
+        doseText =
+          when {
+            draftItem != null -> doseText(draftItem)
+            fromPicker -> null
+            else -> item?.let { doseText(it) }
+          },
+        note =
+          when {
+            draftItem != null -> draftItem.note ?: draftItem.newExercise?.description
+            fromPicker -> null
+            else -> item?.let { it.note ?: it.newExercise?.description }
+          },
+        onEdit =
+          if (current.returnTo == null) {
+            { viewModel.onSheetEvent(PreviewSheetEvent.OpenItem(current.block, current.item)) }
+          } else {
+            null
+          },
         onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
       )
     }
@@ -159,6 +175,7 @@ fun WorkoutPreviewRoute(
         onSave = { viewModel.saveItem(current.block, current.item, it) },
         onDelete = { viewModel.deleteItem(current.block, current.item) },
         onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
+        onTechnique = { viewModel.onSheetEvent(PreviewSheetEvent.OpenTechniqueFromItem) },
       )
     is PreviewSheet.TimerEdit ->
       TimerEditSheet(
@@ -174,6 +191,7 @@ fun WorkoutPreviewRoute(
         onQueryChange = { viewModel.onSheetEvent(PreviewSheetEvent.Query(it)) },
         onPick = { viewModel.onSheetEvent(PreviewSheetEvent.PickExercise(it)) },
         onDismiss = { viewModel.onSheetEvent(PreviewSheetEvent.Dismiss) },
+        onTechnique = { viewModel.onSheetEvent(PreviewSheetEvent.OpenTechniqueFromOption(it)) },
       )
     null -> Unit
   }

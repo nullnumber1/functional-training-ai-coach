@@ -25,6 +25,7 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.techniqueContentFor
 import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
@@ -226,6 +227,8 @@ class WorkoutPreviewViewModel(
       is PreviewSheetEvent.OpenTimer -> openPosition(event)
       is PreviewSheetEvent.OpenPicker -> openPicker(event.block, draft = null, item = null)
       PreviewSheetEvent.OpenPickerFromItem -> openPickerFromItem()
+      PreviewSheetEvent.OpenTechniqueFromItem -> openTechniqueFromItem()
+      is PreviewSheetEvent.OpenTechniqueFromOption -> openTechniqueFromOption(event.option)
       is PreviewSheetEvent.Query ->
         mutableSheet.update { current ->
           (current as? ExercisePicker)?.copy(query = event.text) ?: current
@@ -241,7 +244,9 @@ class WorkoutPreviewViewModel(
           val sheet = current as? TimerEdit ?: return@update current
           sheet.copy(draft = TimerEditReducer.reduce(sheet.draft, event.event))
         }
-      PreviewSheetEvent.Dismiss -> mutableSheet.value = null
+      // Closing a technique opened over a draft or the picker returns to that very sheet.
+      PreviewSheetEvent.Dismiss ->
+        mutableSheet.update { current -> (current as? Technique)?.returnTo }
     }
   }
 
@@ -533,8 +538,9 @@ class WorkoutPreviewViewModel(
       if (!editor.canEdit(record, block)) return@launch
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
       val info = source.exerciseId?.let { exerciseInfo(it) }
-      mutableSheet.value =
-        ItemEdit(block, item, itemEditDraft(source, info?.first.orEmpty(), info?.second))
+      // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
+      val name = info?.first ?: source.newExercise?.name.orEmpty()
+      mutableSheet.value = ItemEdit(block, item, itemEditDraft(source, name, info?.second))
     }
   }
 
@@ -573,6 +579,44 @@ class WorkoutPreviewViewModel(
   private fun openPickerFromItem() {
     val source = mutableSheet.value as? ItemEdit ?: return
     openPicker(source.block, source.draft, source.item)
+  }
+
+  /** Technique of the draft's exercise; the draft stays in [Technique.returnTo] until dismissal. */
+  private fun openTechniqueFromItem() {
+    val source = mutableSheet.value as? ItemEdit ?: return
+    viewModelScope.launch {
+      val content =
+        catalog.techniqueContentFor(source.draft.exerciseId, source.draft.exerciseName)
+          ?: return@launch
+      mutableSheet.update { current ->
+        if (current == source) {
+          Technique(
+            source.block,
+            source.item,
+            content,
+            returnTo = source,
+            draft = source.draft,
+          )
+        } else {
+          current
+        }
+      }
+    }
+  }
+
+  /** Technique of one picker row; the picker and its query stay in [Technique.returnTo]. */
+  private fun openTechniqueFromOption(option: ExerciseOption) {
+    val source = mutableSheet.value as? ExercisePicker ?: return
+    viewModelScope.launch {
+      val content = catalog.techniqueContentFor(option.id, option.name) ?: return@launch
+      mutableSheet.update { current ->
+        if (current == source) {
+          Technique(source.block, source.item ?: -1, content, returnTo = source)
+        } else {
+          current
+        }
+      }
+    }
   }
 
   private suspend fun selectExercise(option: ExerciseOption) {
@@ -631,7 +675,8 @@ class WorkoutPreviewViewModel(
       workouts.observe(workoutId).first()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)
     val info = source?.exerciseId?.let { exerciseInfo(it) }
     if (source != null) {
-      openPicker(block, itemEditDraft(source, info?.first.orEmpty(), info?.second), item)
+      val name = info?.first ?: source.newExercise?.name.orEmpty()
+      openPicker(block, itemEditDraft(source, name, info?.second), item)
     }
   }
 
@@ -646,6 +691,10 @@ private fun Long.toMb(): Int = (this / BYTES_PER_MB).roundToInt()
 
 /** A sheet whose block or item no longer exists must not survive a plan replacement. */
 private fun PreviewSheet.isStale(plan: WorkoutPlan): Boolean {
+  // A technique opened over another sheet belongs to that sheet's position, including a picker
+  // that has no plan item yet.
+  val returnTarget = (this as? Technique)?.returnTo
+  if (returnTarget != null) return returnTarget.isStale(plan)
   val block =
     when (this) {
       is ItemEdit -> block

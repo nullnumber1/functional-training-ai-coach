@@ -16,8 +16,19 @@ import com.nullnumber1.aifit.features.workout.edit.TimerEditState
 sealed interface PreviewSheet {
   data class ItemEdit(val block: Int, val item: Int, val draft: ItemEditState) : PreviewSheet
 
-  /** Technique of one plan position; Edit returns to the item sheet of the same position. */
-  data class Technique(val block: Int, val item: Int, val content: TechniqueContent) : PreviewSheet
+  /**
+   * Technique of one exercise. A plan row leaves [returnTo] null and Edit returns to the item sheet
+   * of the same position; a draft or a picker row keeps that sheet in [returnTo] so dismissing the
+   * technique returns to the same draft and query. [draft] is set only when the technique was
+   * opened from the item sheet, whose exercise and dose the sheet then shows.
+   */
+  data class Technique(
+    val block: Int,
+    val item: Int,
+    val content: TechniqueContent,
+    val returnTo: PreviewSheet? = null,
+    val draft: ItemEditState? = null,
+  ) : PreviewSheet
 
   data class TimerEdit(val block: Int, val draft: TimerEditState) : PreviewSheet
 
@@ -62,6 +73,12 @@ sealed interface PreviewSheetEvent {
   data class OpenPicker(val block: Int) : PreviewSheetEvent
 
   data object OpenPickerFromItem : PreviewSheetEvent
+
+  /** Technique of the exercise in the item draft, without discarding that draft. */
+  data object OpenTechniqueFromItem : PreviewSheetEvent
+
+  /** Technique of one picker row, without discarding the picker or its query. */
+  data class OpenTechniqueFromOption(val option: ExerciseOption) : PreviewSheetEvent
 
   data class Query(val text: String) : PreviewSheetEvent
 
