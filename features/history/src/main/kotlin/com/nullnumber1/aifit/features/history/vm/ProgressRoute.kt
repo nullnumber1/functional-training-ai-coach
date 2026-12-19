@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.progress.ProgressScreen
 
 /** Connected progress screen (F13); navigation is owner-driven, so no one-shot event is needed. */
@@ -24,10 +25,15 @@ fun ProgressRoute(
   val formatLabels =
     BlockFormat.entries.associate { format -> format to stringResource(format.labelRes()) }
   ProgressScreen(
-    state = state.toUiState(formatLabels),
+    state =
+      state.toUiState(
+        formatLabels,
+        unknownExercise = stringResource(R.string.progress_unknown_exercise),
+      ),
     onBack = onBack,
     onSelectExercise = viewModel::selectExercise,
     onRetryLoad = viewModel::retryLoad,
     modifier = modifier,
+    techniqueOf = { id, name -> viewModel.techniqueContent(id, name) },
   )
 }

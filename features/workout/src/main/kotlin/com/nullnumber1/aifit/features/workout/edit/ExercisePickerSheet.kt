@@ -2,8 +2,8 @@ package com.nullnumber1.aifit.features.workout.edit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
+import com.nullnumber1.aifit.core.ui.technique.TechniqueInfoButton
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 
@@ -60,11 +62,12 @@ fun ExercisePickerSheet(
   onPick: (ExerciseOption) -> Unit,
   onDismiss: () -> Unit,
   snackbarHostState: SnackbarHostState? = null,
+  onTechnique: (ExerciseOption) -> Unit = {},
 ) {
   val sheetState = rememberExercisePickerSheetState()
   AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     SheetSnackbarHost(snackbarHostState) {
-      ExercisePickerSheetContent(options, query, onQueryChange, onPick)
+      ExercisePickerSheetContent(options, query, onQueryChange, onPick, onTechnique)
     }
   }
 }
@@ -76,6 +79,7 @@ internal fun ExercisePickerSheetContent(
   query: String,
   onQueryChange: (String) -> Unit,
   onPick: (ExerciseOption) -> Unit,
+  onTechnique: (ExerciseOption) -> Unit = {},
 ) {
   val visible = filterOptions(options, query)
   Column(
@@ -109,19 +113,23 @@ internal fun ExercisePickerSheetContent(
       ) {
         // Search results are one group of adjacent rows: an island with segmented outer corners.
         itemsIndexed(visible, key = { _, option -> option.id }) { index, option ->
-          Box(
+          Row(
             modifier =
               Modifier.fillMaxWidth()
                 .clip(segmentedShape(index, visible.size))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .islandSegment(index, visible.size),
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             IslandRow(
               headline = option.name,
               headlineStyle = MaterialTheme.typography.titleMedium,
               supporting = stringResource(option.pattern.labelRes()),
               onClick = { onPick(option) },
+              modifier = Modifier.weight(1f),
             )
+            TechniqueInfoButton(exerciseName = option.name, onClick = { onTechnique(option) })
           }
         }
       }

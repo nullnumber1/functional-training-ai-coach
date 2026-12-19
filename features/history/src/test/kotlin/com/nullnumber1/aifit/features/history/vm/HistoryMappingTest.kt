@@ -4,19 +4,26 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.DoseField
+import com.nullnumber1.aifit.core.model.history.Edit
+import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.EditChangeUi
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailUiState
 import com.nullnumber1.aifit.features.history.detail.SetFact
+import com.nullnumber1.aifit.features.history.detail.nameOnlyTechnique
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertEquals
@@ -320,6 +327,108 @@ class HistoryMappingTest {
       edit.at,
     )
   }
+
+  @Test
+  fun `a merged id opens the kept exercise in block rows and edit names`() {
+    val treadmill = TechniqueContent("Treadmill run", listOf("t.jpg"), listOf("Start slowly"))
+    val stored = plainItem("Running_Treadmill")
+    val record =
+      completedWorkout.copy(
+        plan = singleBlockPlan(stored),
+        edits = listOf(edit(singleBlockPlan(plainItem("squat")), singleBlockPlan(stored))),
+      )
+
+    val content =
+      detailState(
+        record,
+        mapOf("treadmill_run" to "Treadmill run"),
+        historyZone,
+        techniques = mapOf("treadmill_run" to treadmill),
+      )
+
+    assertEquals(treadmill, content.blocks.single().items.single().technique)
+    val swap = content.edits.single().changes.single() as EditChangeUi.ExerciseSwapped
+    assertEquals(treadmill, swap.toTechnique)
+    assertEquals(nameOnlyTechnique("squat"), swap.fromTechnique)
+  }
+
+  @Test
+  fun `edit names carry the technique and the note of their own side`() {
+    val squat = TechniqueContent("Back squat", emptyList(), listOf("Brace"))
+    val proposed =
+      Item(
+        null,
+        NewExercise("Sled push", MovementPattern.Locomotion, emptyList(), "Synthetic sled"),
+        3,
+        8,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      )
+    val before = singleBlockPlan(plainItem("squat", note = "Old cue"), plainItem("ghost"))
+    val after =
+      singleBlockPlan(plainItem("squat", note = "New cue").copy(load = Load(60.0, null, null)))
+        .let { it.copy(blocks = it.blocks + it.blocks.single().copy(items = listOf(proposed))) }
+    val swapBefore = singleBlockPlan(plainItem("squat", note = "Old cue"))
+    val swapAfter = singleBlockPlan(proposed)
+    val record =
+      completedWorkout.copy(edits = listOf(edit(before, after), edit(swapBefore, swapAfter)))
+
+    val edits =
+      detailState(
+          record,
+          mapOf("squat" to "Back squat"),
+          historyZone,
+          techniques = mapOf("squat" to squat),
+        )
+        .edits
+
+    assertEquals(
+      listOf(
+        EditChangeUi.LoadChanged("Back squat", null, Load(60.0, null, null), squat, "New cue"),
+        EditChangeUi.ItemChanged("Back squat", squat, "New cue"),
+        EditChangeUi.ItemRemoved("ghost", nameOnlyTechnique("ghost"), null),
+        EditChangeUi.BlockAdded(BlockKind.Strength),
+      ),
+      edits[0].changes,
+    )
+    assertEquals(
+      EditChangeUi.ExerciseSwapped(
+        from = "Back squat",
+        to = "Sled push",
+        fromTechnique = squat,
+        toTechnique = nameOnlyTechnique("Sled push"),
+        fromNote = "Old cue",
+        toNote = "Synthetic sled",
+      ),
+      edits[1].changes.first(),
+    )
+  }
+
+  private fun plainItem(id: String, note: String? = null) =
+    Item(id, null, 3, 8, null, null, null, null, null, note)
+
+  private fun singleBlockPlan(vararg items: Item) =
+    WorkoutPlan(
+      "Synthetic",
+      "",
+      30,
+      listOf(
+        Block(
+          BlockKind.Strength,
+          BlockFormat.Sets,
+          TimerSpec(null, null, null, null, null, null),
+          items.toList(),
+          null,
+        ),
+      ),
+    )
+
+  private fun edit(before: WorkoutPlan, after: WorkoutPlan) =
+    Edit(Instant.parse("2026-11-30T10:00:00Z"), EditSource.Manual, null, before, after)
 
   @Test
   fun `detail card keeps the duration, tonnage, feedback and loading states`() {

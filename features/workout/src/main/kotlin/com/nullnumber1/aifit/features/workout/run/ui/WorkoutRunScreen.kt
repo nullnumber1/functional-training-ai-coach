@@ -79,6 +79,7 @@ import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TimerRing
 import com.nullnumber1.aifit.core.ui.component.TimerRingColors
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -733,7 +734,7 @@ private fun HeroBlockHeader(
       )
     }
     Text(
-      state.title,
+      state.title.breakableAfterHyphens(),
       style = MaterialTheme.typography.headlineSmallEmphasized,
       onTextLayout = onTitleLayout,
       modifier = Modifier.sharedTitle(workoutTitleKey(workoutId)),

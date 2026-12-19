@@ -52,6 +52,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.list.HistoryListContent
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
@@ -88,6 +89,7 @@ fun HistorySwitcherScreen(
   modifier: Modifier = Modifier,
   listScrollState: LazyListState = rememberLazyListState(),
   progressScrollState: ScrollState = rememberScrollState(),
+  techniqueOf: (suspend (String, String) -> TechniqueContent?)? = null,
 ) {
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   var backgroundGeometry by remember {
@@ -155,6 +157,7 @@ fun HistorySwitcherScreen(
                 scrollState = progressScrollState,
                 onRetryLoad = onRetryLoad,
                 modifier = Modifier.fillMaxSize(),
+                techniqueOf = techniqueOf,
               )
             }
         }

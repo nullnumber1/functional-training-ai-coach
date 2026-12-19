@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HYPHENATED_RU_TITLE
 import com.nullnumber1.aifit.features.history.LONG_RU_ERROR
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
@@ -70,6 +71,23 @@ class HistoryDetailLayoutInvariantsTest(
   @Test
   fun collapsedHeader() {
     render()
+    compose.onNodeWithText(DETAIL_FOOTER).performScrollTo()
+    compose.waitForIdle()
+    compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).assertExists()
+    compose.assertLayoutInvariants(compose.onNodeWithTag(DETAIL_TOP_BAR_TAG))
+  }
+
+  /** A hyphenated Russian compound in the title breaks after its hyphens in the expanded bar. */
+  @Test
+  fun expandedHyphenatedTitle() {
+    render(sampleDetailContent.copy(title = HYPHENATED_RU_TITLE))
+    compose.assertLayoutInvariants(compose.onNodeWithTag(DETAIL_TOP_BAR_TAG))
+  }
+
+  /** The collapsed bar wraps the same title at large fonts; it must not split inside a word. */
+  @Test
+  fun collapsedHyphenatedTitle() {
+    render(sampleDetailContent.copy(title = HYPHENATED_RU_TITLE))
     compose.onNodeWithText(DETAIL_FOOTER).performScrollTo()
     compose.waitForIdle()
     compose.onNodeWithTag(DETAIL_TITLE_COLLAPSED).assertExists()

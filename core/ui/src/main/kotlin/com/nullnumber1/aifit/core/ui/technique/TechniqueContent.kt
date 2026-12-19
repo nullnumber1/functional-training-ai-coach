@@ -56,22 +56,36 @@ fun techniqueContent(
 }
 
 /**
- * Technique of one plan position, read through the catalog wherever a feature opens a sheet. Null
- * when the catalog cannot be read: the sheet simply does not open, and cancellation keeps its
- * meaning to the coroutine.
+ * Technique of one exercise id with the display name the caller already shows. A draft, a picker
+ * option and a chart chip all have an id and a name rather than a plan [Item], so they resolve
+ * through this one entry point instead of building a synthetic item. Null when the catalog cannot
+ * be read: the sheet simply does not open, and cancellation keeps its meaning to the coroutine.
  */
-suspend fun CatalogRepository.techniqueOf(source: Item): TechniqueContent? {
+suspend fun CatalogRepository.techniqueContentFor(
+  exerciseId: String?,
+  displayName: String,
+): TechniqueContent? {
   val exercises =
     runCatching { observeAll().first() }
       .onFailure { if (it is CancellationException) throw it }
       .getOrNull() ?: return null
-  val id = source.exerciseId?.let(::resolveExerciseId)
+  val id = exerciseId?.let(::resolveExerciseId)
   val text = id?.let { value ->
     runCatching { text(value) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
   }
   return techniqueContent(
     id?.let { value -> exercises.firstOrNull { it.id.value == value } },
-    source.newExercise?.name ?: id.orEmpty(),
+    displayName,
     text,
   )
 }
+
+/**
+ * Technique of one plan position, read through the catalog wherever a feature opens a sheet. Null
+ * when the catalog cannot be read, as in [techniqueContentFor].
+ */
+suspend fun CatalogRepository.techniqueOf(source: Item): TechniqueContent? =
+  techniqueContentFor(
+    source.exerciseId,
+    source.newExercise?.name ?: source.exerciseId?.let(::resolveExerciseId).orEmpty(),
+  )

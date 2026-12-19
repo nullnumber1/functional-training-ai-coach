@@ -612,7 +612,8 @@ private fun WorkoutHero(
     }
     Text(
       text =
-        if (next.isRunSession) stringResource(R.string.today_run_session_title) else next.title,
+        if (next.isRunSession) stringResource(R.string.today_run_session_title)
+        else next.title.breakableAfterHyphens(),
       style = MaterialTheme.typography.headlineSmallEmphasized,
       modifier = Modifier.sharedTitle(workoutTitleKey(next.id)),
     )

@@ -279,51 +279,110 @@ private fun RunSheets(
     }
   }
 
-  when (val open = sheet) {
-    is RunSheet.ItemEdit ->
-      ItemEditSheet(
-        state = open.draft,
-        onEvent = { actions.onAdjustEvent(RunAdjustEvent.ItemEdit(it)) },
-        onPickExercise = { actions.onAdjustEvent(RunAdjustEvent.OpenPickerFromItem) },
-        onSave = { actions.onAdjustEvent(RunAdjustEvent.SaveItem(open.block, open.item, it)) },
-        onDelete = { actions.onAdjustEvent(RunAdjustEvent.DeleteItem(open.block, open.item)) },
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
-    is RunSheet.TimerEdit ->
-      TimerEditSheet(
-        state = open.draft,
-        onEvent = { actions.onAdjustEvent(RunAdjustEvent.TimerEdit(it)) },
-        onSave = { actions.onAdjustEvent(RunAdjustEvent.SaveTimer(open.block, it)) },
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
-    is RunSheet.ExercisePicker ->
-      ExercisePickerSheet(
-        options = filterOptions(open.options, open.query),
-        query = open.query,
-        onQueryChange = { actions.onAdjustEvent(RunAdjustEvent.Query(it)) },
-        onPick = { actions.onAdjustEvent(RunAdjustEvent.PickExercise(it)) },
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
-    is RunSheet.Technique -> {
-      val item = items.getOrNull(open.item)
-      TechniqueSheet(
-        name = open.content.name,
-        images = open.content.images,
-        instructions = open.content.instructions,
-        nameEnglish = open.content.nameEnglish,
-        source = open.content.source,
-        doseText = item?.let { doseText(it.item) },
-        note = item?.item?.let { it.note ?: it.newExercise?.description },
-        onEdit = { actions.onAdjustEvent(RunAdjustEvent.Open) },
-        onDismiss = dismissSheet,
-        snackbarHostState = snackbarHostState,
-      )
-    }
+  when (sheet) {
     null -> Unit
+    is RunSheet.ItemEdit -> RunItemEditSheet(sheet, actions, dismissSheet, snackbarHostState)
+    is RunSheet.TimerEdit -> RunTimerEditSheet(sheet, actions, dismissSheet, snackbarHostState)
+    is RunSheet.ExercisePicker ->
+      RunExercisePickerSheet(sheet, actions, dismissSheet, snackbarHostState)
+    is RunSheet.Technique ->
+      RunTechniqueSheet(sheet, items, actions, dismissSheet, snackbarHostState)
   }
+}
+
+@Composable
+private fun RunItemEditSheet(
+  open: RunSheet.ItemEdit,
+  actions: RunSheetActions,
+  onDismiss: () -> Unit,
+  snackbarHostState: SnackbarHostState,
+) {
+  ItemEditSheet(
+    state = open.draft,
+    onEvent = { actions.onAdjustEvent(RunAdjustEvent.ItemEdit(it)) },
+    onPickExercise = { actions.onAdjustEvent(RunAdjustEvent.OpenPickerFromItem) },
+    onSave = { actions.onAdjustEvent(RunAdjustEvent.SaveItem(open.block, open.item, it)) },
+    onDelete = { actions.onAdjustEvent(RunAdjustEvent.DeleteItem(open.block, open.item)) },
+    onDismiss = onDismiss,
+    snackbarHostState = snackbarHostState,
+    onTechnique = { actions.onAdjustEvent(RunAdjustEvent.OpenTechniqueFromItem) },
+  )
+}
+
+@Composable
+private fun RunTimerEditSheet(
+  open: RunSheet.TimerEdit,
+  actions: RunSheetActions,
+  onDismiss: () -> Unit,
+  snackbarHostState: SnackbarHostState,
+) {
+  TimerEditSheet(
+    state = open.draft,
+    onEvent = { actions.onAdjustEvent(RunAdjustEvent.TimerEdit(it)) },
+    onSave = { actions.onAdjustEvent(RunAdjustEvent.SaveTimer(open.block, it)) },
+    onDismiss = onDismiss,
+    snackbarHostState = snackbarHostState,
+  )
+}
+
+@Composable
+private fun RunExercisePickerSheet(
+  open: RunSheet.ExercisePicker,
+  actions: RunSheetActions,
+  onDismiss: () -> Unit,
+  snackbarHostState: SnackbarHostState,
+) {
+  ExercisePickerSheet(
+    options = filterOptions(open.options, open.query),
+    query = open.query,
+    onQueryChange = { actions.onAdjustEvent(RunAdjustEvent.Query(it)) },
+    onPick = { actions.onAdjustEvent(RunAdjustEvent.PickExercise(it)) },
+    onDismiss = onDismiss,
+    snackbarHostState = snackbarHostState,
+    onTechnique = { actions.onAdjustEvent(RunAdjustEvent.OpenTechniqueFromOption(it)) },
+  )
+}
+
+/** Technique of a plan row, a draft or a picker row; the source decides dose, note and Edit. */
+@Composable
+private fun RunTechniqueSheet(
+  open: RunSheet.Technique,
+  items: List<ItemUi>,
+  actions: RunSheetActions,
+  onDismiss: () -> Unit,
+  snackbarHostState: SnackbarHostState,
+) {
+  val item = items.getOrNull(open.item)
+  // A technique opened from the draft or a picker row shows that source, not the plan item.
+  val draftItem = open.draft?.toItem()
+  val fromPicker = open.returnTo is RunSheet.ExercisePicker
+  TechniqueSheet(
+    name = open.content.name,
+    images = open.content.images,
+    instructions = open.content.instructions,
+    nameEnglish = open.content.nameEnglish,
+    source = open.content.source,
+    doseText =
+      when {
+        draftItem != null -> doseText(draftItem)
+        fromPicker -> null
+        else -> item?.let { doseText(it.item) }
+      },
+    note =
+      when {
+        draftItem != null -> draftItem.note ?: draftItem.newExercise?.description
+        fromPicker -> null
+        else -> item?.item?.let { it.note ?: it.newExercise?.description }
+      },
+    onEdit =
+      if (open.returnTo == null) {
+        { actions.onAdjustEvent(RunAdjustEvent.Open) }
+      } else {
+        null
+      },
+    onDismiss = onDismiss,
+    snackbarHostState = snackbarHostState,
+  )
 }
 
 /** Items of the current block, empty until the run is ready. */

@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
 import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.R
 
 /**
  * Connected History destination: both views live on one route, so switching a segment never pushes
@@ -36,10 +37,15 @@ fun HistoryRoute(
     view = view,
     onSelectView = onViewChange,
     listState = listState,
-    progressState = progressState.toUiState(formatLabels),
+    progressState =
+      progressState.toUiState(
+        formatLabels,
+        unknownExercise = stringResource(R.string.progress_unknown_exercise),
+      ),
     onOpen = onOpen,
     onSelectExercise = progressViewModel::selectExercise,
     onRetryLoad = progressViewModel::retryLoad,
     modifier = modifier,
+    techniqueOf = { id, name -> progressViewModel.techniqueContent(id, name) },
   )
 }

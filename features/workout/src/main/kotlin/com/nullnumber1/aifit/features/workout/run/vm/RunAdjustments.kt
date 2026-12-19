@@ -65,6 +65,12 @@ sealed interface RunAdjustEvent {
 
   data object OpenPickerFromItem : RunAdjustEvent
 
+  /** Technique of the exercise in the item draft, without discarding that draft. */
+  data object OpenTechniqueFromItem : RunAdjustEvent
+
+  /** Technique of one picker row, without discarding the picker or its query. */
+  data class OpenTechniqueFromOption(val option: ExerciseOption) : RunAdjustEvent
+
   data class Query(val text: String) : RunAdjustEvent
 
   data class PickExercise(val option: ExerciseOption) : RunAdjustEvent

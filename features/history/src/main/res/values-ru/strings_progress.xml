@@ -36,6 +36,7 @@
   <string name="progress_chart_summary">Для %1$s минимум %2$s, максимум %3$s, последнее %4$s</string>
   <string name="progress_select_lift">Выбрать упражнение для графика</string>
   <string name="progress_strength_hint">Запишите упражнение с весом, чтобы увидеть его здесь</string>
+  <string name="progress_unknown_exercise">Неизвестное упражнение</string>
 
   <string name="progress_running">Бег</string>
   <string name="progress_running_distance">Дистанция по неделям</string>

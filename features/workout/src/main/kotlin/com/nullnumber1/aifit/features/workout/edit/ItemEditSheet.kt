@@ -44,6 +44,7 @@ import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
+import com.nullnumber1.aifit.core.ui.technique.TechniqueInfoButton
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 
@@ -68,11 +69,12 @@ fun ItemEditSheet(
   onDelete: (() -> Unit)?,
   onDismiss: () -> Unit,
   snackbarHostState: SnackbarHostState? = null,
+  onTechnique: () -> Unit = {},
 ) {
   val sheetState = rememberItemEditSheetState()
   AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     SheetSnackbarHost(snackbarHostState) {
-      ItemEditSheetContent(state, onEvent, onPickExercise, onSave, onDelete)
+      ItemEditSheetContent(state, onEvent, onPickExercise, onSave, onDelete, onTechnique)
     }
   }
 }
@@ -85,6 +87,7 @@ internal fun ItemEditSheetContent(
   onPickExercise: () -> Unit,
   onSave: (Item) -> Unit,
   onDelete: (() -> Unit)?,
+  onTechnique: () -> Unit = {},
 ) {
   val fields = editableFields(state)
   val showKg = EditField.Kg in fields
@@ -112,29 +115,37 @@ internal fun ItemEditSheetContent(
       style = MaterialTheme.typography.headlineSmall,
     )
     Row(
-      modifier =
-        Modifier.fillMaxWidth()
-          .heightIn(min = AppTheme.sizes.touchTarget)
-          .clickable(onClick = onPickExercise),
+      modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Column(Modifier.weight(1f)) {
-        Text(
-          text = stringResource(R.string.workout_edit_exercise),
-          style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
-          text = state.exerciseName,
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.testTag("item_exercise_name"),
+      // The row keeps its tap for the picker; the technique button is a separate sibling target.
+      Row(
+        modifier =
+          Modifier.weight(1f)
+            .heightIn(min = AppTheme.sizes.touchTarget)
+            .clickable(onClick = onPickExercise),
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text(
+            text = stringResource(R.string.workout_edit_exercise),
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            text = state.exerciseName,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("item_exercise_name"),
+          )
+        }
+        Icon(
+          Icons.Filled.ArrowDropDown,
+          contentDescription = stringResource(R.string.workout_edit_pick_exercise),
+          modifier = Modifier.testTag("item_exercise_icon"),
         )
       }
-      Icon(
-        Icons.Filled.ArrowDropDown,
-        contentDescription = stringResource(R.string.workout_edit_pick_exercise),
-        modifier = Modifier.testTag("item_exercise_icon"),
-      )
+      TechniqueInfoButton(exerciseName = state.exerciseName, onClick = onTechnique)
     }
     if (EditField.Sets in fields) {
       StepperRow(

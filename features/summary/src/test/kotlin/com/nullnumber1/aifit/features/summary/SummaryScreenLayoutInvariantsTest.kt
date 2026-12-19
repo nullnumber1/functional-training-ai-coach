@@ -43,6 +43,13 @@ class SummaryScreenLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
+  /** An AI title with a hyphenated Russian compound breaks after its hyphens, not inside a word. */
+  @Test
+  fun hyphenatedRussianTitle() {
+    renderFilled(SummaryLayoutFixtures.filledSummary().copy(workoutTitle = HYPHENATED_RU_TITLE))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
   @Test
   fun defaultSummary() {
     compose.setContent {
@@ -52,13 +59,13 @@ class SummaryScreenLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
-  private fun renderFilled() {
+  private fun renderFilled(state: SummaryUiState = SummaryLayoutFixtures.filledSummary()) {
     compose.setContent {
       matrix.Content {
         AppTheme {
           Surface {
             SummaryScreen(
-              state = SummaryLayoutFixtures.filledSummary(),
+              state = state,
               onEffort = {},
               onBlockRating = { _, _ -> },
               onHowItWent = {},
@@ -80,6 +87,9 @@ class SummaryScreenLayoutInvariantsTest(
   }
 
   companion object {
+    /** The Pixel 7 report title (#525): at fontScale 1 its last part split inside the word. */
+    const val HYPHENATED_RU_TITLE = "Приседания, жим стоя и связка гребля-махи-подтягивания"
+
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
     fun configurations(): List<Array<Any>> = LayoutMatrix.cases()

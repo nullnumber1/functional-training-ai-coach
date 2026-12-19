@@ -66,6 +66,43 @@ internal class WorkoutPreviewTechniqueViewModelTest {
     }
 
   @Test
+  fun `technique from the item sheet returns to the same draft`() =
+    runTest(dispatcher) {
+      val vm = viewModel(PreviewVmFixtures.workouts)
+      vm.onSheetEvent(PreviewSheetEvent.OpenItem(1, 0))
+      advanceUntilIdle()
+      val draft = assertIs<PreviewSheet.ItemEdit>(vm.sheet.value)
+
+      vm.onSheetEvent(PreviewSheetEvent.OpenTechniqueFromItem)
+      advanceUntilIdle()
+      val technique = assertIs<PreviewSheet.Technique>(vm.sheet.value)
+      assertEquals(draft, technique.returnTo)
+      assertEquals(draft.draft, technique.draft)
+
+      vm.onSheetEvent(PreviewSheetEvent.Dismiss)
+      assertEquals(draft, vm.sheet.value)
+    }
+
+  @Test
+  fun `technique from a picker row returns to the same picker and query`() =
+    runTest(dispatcher) {
+      val vm = viewModel(PreviewVmFixtures.workouts)
+      vm.onSheetEvent(PreviewSheetEvent.OpenPicker(1))
+      advanceUntilIdle()
+      vm.onSheetEvent(PreviewSheetEvent.Query("squat"))
+      val picker = assertIs<PreviewSheet.ExercisePicker>(vm.sheet.value)
+
+      vm.onSheetEvent(
+        PreviewSheetEvent.OpenTechniqueFromOption(picker.options.first { it.id == "back-squat" }),
+      )
+      advanceUntilIdle()
+      assertIs<PreviewSheet.Technique>(vm.sheet.value)
+
+      vm.onSheetEvent(PreviewSheetEvent.Dismiss)
+      assertEquals(picker, vm.sheet.value)
+    }
+
+  @Test
   fun `a new exercise without a catalog entry still opens a sheet`() =
     runTest(dispatcher) {
       val base = PreviewVmFixtures.record

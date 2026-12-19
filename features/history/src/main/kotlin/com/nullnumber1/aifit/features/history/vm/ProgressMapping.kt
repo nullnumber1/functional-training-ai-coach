@@ -162,7 +162,9 @@ private fun keyExercises(
     .map { (stats, _) ->
       ExerciseProgressUi(
         exerciseId = stats.exerciseId,
-        name = names[stats.exerciseId] ?: stats.exerciseId,
+        // Empty means the catalog has no name: the screen fills the localized fallback, never the
+        // id.
+        name = names[stats.exerciseId].orEmpty(),
         topKg =
           stats.sessions.mapNotNull { session ->
             session.topKg?.let { ChartPoint(formatter.short(session.date), it.toFloat()) }
@@ -207,15 +209,20 @@ private fun metconVm(
   return MetconVm(
     key = history.key,
     format = history.format,
-    names = history.exerciseIds.map { names[it] ?: it },
+    names = history.exerciseIds.map { names[it].orEmpty() },
     unit = unit,
     points = points,
   )
 }
 
-/** Resolves the resource-backed format name once, at the screen boundary. */
+/**
+ * Resolves the resource-backed format name and the fallback for unnamed exercises once, at the
+ * screen boundary. The same [unknownExercise] fills a lift chip, its sheet title and its spoken
+ * label, and the metcon headline, so a raw catalog id never reaches the screen.
+ */
 internal fun ProgressVmState.toUiState(
   formatLabels: Map<BlockFormat, String>,
+  unknownExercise: String = "",
 ): ProgressUiState =
   when (this) {
     ProgressVmState.Loading -> ProgressUiState.Loading
@@ -225,7 +232,7 @@ internal fun ProgressVmState.toUiState(
       ProgressUiState.Content(
         attendance = attendance,
         attendanceByPlace = attendanceByPlace,
-        exercises = exercises,
+        exercises = exercises.map { it.copy(name = it.name.ifEmpty { unknownExercise }) },
         selectedExerciseId = selectedExerciseId,
         running = running,
         metcons =
@@ -233,7 +240,7 @@ internal fun ProgressVmState.toUiState(
             MetconProgressUi(
               key = metcon.key,
               formatLabel = formatLabels.getValue(metcon.format),
-              exercises = metcon.names.joinToString(", "),
+              exercises = metcon.names.joinToString(", ") { it.ifEmpty { unknownExercise } },
               unit = metcon.unit,
               points = metcon.points,
             )

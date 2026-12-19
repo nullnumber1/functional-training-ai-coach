@@ -514,4 +514,38 @@ class ProgressMappingTest {
       requireNotNull(ui.running).repeated.map { it.place },
     )
   }
+
+  @Test
+  fun `unnamed exercises use the localized fallback instead of the raw id`() {
+    val summary =
+      summary(
+        exercises =
+          listOf(
+            stats(
+              "unknown-lift",
+              session("2026-12-01", 80.0, 300.0),
+              session("2026-12-02", 82.5, 310.0),
+            ),
+          ),
+        metcons =
+          listOf(
+            MetconHistory(
+              "key",
+              BlockFormat.Amrap,
+              listOf("unknown-metcon"),
+              listOf(entry("2026-12-01", MetconResult(0, 3, 5, null, false))),
+            ),
+          ),
+      )
+
+    val ui =
+      progressState(summary, names, formatter = englishFormatter)
+        .toUiState(
+          mapOf(BlockFormat.Amrap to "AMRAP"),
+          unknownExercise = "Unknown exercise",
+        ) as ProgressUiState.Content
+
+    assertEquals("Unknown exercise", ui.exercises.single().name)
+    assertEquals("Unknown exercise", ui.metcons.single().exercises)
+  }
 }
