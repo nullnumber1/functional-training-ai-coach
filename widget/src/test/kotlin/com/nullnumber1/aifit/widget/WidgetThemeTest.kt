@@ -37,8 +37,6 @@ class WidgetThemeTest {
       title = "Morning strength",
       blockKinds = listOf(BlockKind.Warmup, BlockKind.Strength),
       inProgress = inProgress,
-      estimatedMinutes = 45,
-      exerciseCount = 8,
     )
 
   private fun assertThemedCell(cell: DpSize, inProgress: Boolean) {

@@ -149,10 +149,10 @@ internal fun detailLineBudget(
 }
 
 /**
- * Allocates the cell height in the documented drop order: the primary action first (it is the main
- * affordance), then the chip row, then details, then title lines. The title is budgeted before
- * anything else, so it never stops at a word prefix while a free line remains. A whole title
- * returns its spare height to the chips, details and action.
+ * Allocates the cell height in the documented drop order: details first, then the chip row, then
+ * title lines. The title is budgeted before anything else, so it never stops at a word prefix while
+ * a free line remains. A whole title returns its spare height to the chips, details and action; the
+ * action is drawn only from height that no chip or detail needs.
  */
 internal fun layoutNextWorkout(
   size: DpSize,
@@ -185,43 +185,97 @@ internal fun layoutNextWorkout(
       metrics.title.fontPaddingDp -
       progressHeight
 
-  // The action is the main affordance, so it is kept before the chip row: a cell too short for
-  // both shows the action and drops the chips, never the other way around.
-  val showAction = actionHeight > 0f && remaining >= actionHeight
-  if (showAction) remaining -= actionHeight
-
-  var showChips = false
-  if (hasChips && remaining >= chipRowHeight) {
-    showChips = true
-    remaining -= chipRowHeight
-  }
-
-  // The chip row has the first claim on the height below the title; details take what is left,
-  // including the height of a chip row that did not fit, since a detail line is shorter.
-  val detailBudget =
-    detailLineBudget(
+  // The action only takes spare height: it appears when it costs neither a chip nor a detail, so
+  // the workout summary is never pushed out to make room for it.
+  val action =
+    chooseAction(
       size = size,
       metrics = metrics,
       titleLines = titleLines,
-      chipRowHeight = if (showChips) chipRowHeight else 0f,
+      details = details,
+      hasChips = hasChips,
       inProgress = inProgress,
+      chipRowHeight = chipRowHeight,
       detailTopPadding = detailTopPadding,
-      actionHeight = if (showAction) actionHeight else 0f,
+      actionHeight = actionHeight,
+      remaining = remaining,
+      detailWidthDp = detailWidthDp,
     )
-  val shownDetails = fitDetails(details, detailBudget, contentWidth(size), detailWidthDp)
-  if (shownDetails.isNotEmpty()) {
-    remaining -= detailTopPadding + shownDetails.size * detailLineHeight(metrics)
+  if (action.show) remaining -= actionHeight
+  if (action.showChips) remaining -= chipRowHeight
+  if (action.details.isNotEmpty()) {
+    remaining -= detailTopPadding + action.details.size * detailLineHeight(metrics)
   }
 
   return NextWorkoutLayout(
     title = title,
     titleLines = titleLines,
-    showChips = showChips,
-    details = shownDetails,
+    showChips = action.showChips,
+    details = action.details,
     showProgress = inProgress,
     freeHeightDp = remaining.coerceAtLeast(0f),
-    showAction = showAction,
+    showAction = action.show,
   )
+}
+
+/** The action decision: whether it fits, and the chip row and details that then remain. */
+private data class ActionChoice(
+  val show: Boolean,
+  val showChips: Boolean,
+  val details: List<String>,
+)
+
+/**
+ * Shows the action only when it fits in the spare height without reducing the chip row or the
+ * detail lines that would be drawn without it. A full cell therefore keeps its summary, and a cell
+ * with room gains the primary action at the bottom.
+ */
+private fun chooseAction(
+  size: DpSize,
+  metrics: WidgetMetrics,
+  titleLines: Int,
+  details: List<String>,
+  hasChips: Boolean,
+  inProgress: Boolean,
+  chipRowHeight: Float,
+  detailTopPadding: Float,
+  actionHeight: Float,
+  remaining: Float,
+  detailWidthDp: (String) -> Float,
+): ActionChoice {
+  fun detailsAt(chipRow: Float, action: Float): List<String> =
+    fitDetails(
+      details,
+      detailLineBudget(
+        size = size,
+        metrics = metrics,
+        titleLines = titleLines,
+        chipRowHeight = chipRow,
+        inProgress = inProgress,
+        detailTopPadding = detailTopPadding,
+        actionHeight = action,
+      ),
+      contentWidth(size),
+      detailWidthDp,
+    )
+
+  val chipsWithoutAction = hasChips && remaining >= chipRowHeight
+  val detailsWithoutAction =
+    detailsAt(chipRow = if (chipsWithoutAction) chipRowHeight else 0f, action = 0f)
+  val remainingAfterAction = remaining - actionHeight
+  val chipsWithAction = hasChips && remainingAfterAction >= chipRowHeight
+  val detailsWithAction =
+    detailsAt(chipRow = if (chipsWithAction) chipRowHeight else 0f, action = actionHeight)
+  val show =
+    actionHeight > 0f &&
+      remaining >= actionHeight &&
+      chipsWithAction == chipsWithoutAction &&
+      detailsWithAction.size == detailsWithoutAction.size
+  return if (show) {
+    ActionChoice(show = true, showChips = chipsWithAction, details = detailsWithAction)
+  } else {
+    ActionChoice(show = false, showChips = chipsWithoutAction, details = detailsWithoutAction)
+  }
 }
 
 /** Title text and the number of lines it will occupy after the height budget. */
