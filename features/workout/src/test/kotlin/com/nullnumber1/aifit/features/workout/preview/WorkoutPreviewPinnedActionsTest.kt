@@ -102,29 +102,17 @@ class WorkoutPreviewPinnedActionsTest {
   @Config(fontScale = 2f)
   fun `scroll edges meet their neighbours at font scale two`() = checkScrollEdges()
 
-  /**
-   * Known violations of the scroll-edge fade contract, one line per screen edge with the ticket
-   * that fixes it. The fixing PR removes its line.
-   */
-  private val knownFadeViolations =
-    mapOf(
-      FadeEdge.Top to 523, // WorkoutPreviewScreen/top -> #523
-      FadeEdge.Bottom to 523, // WorkoutPreviewScreen/bottom -> #523
-    )
-
   private fun checkScrollEdges() {
     setContent(content().copy(blocks = List(8) { block(it, "Упражнение $it") }))
     compose.assertScrollEdgeFade(
       PreviewActionTags.SCROLL,
       PreviewActionTags.APP_BAR,
       FadeEdge.Top,
-      knownFadeViolations[FadeEdge.Top],
     )
     compose.assertScrollEdgeFade(
       PreviewActionTags.SCROLL,
       PreviewActionTags.PINNED,
       FadeEdge.Bottom,
-      knownFadeViolations[FadeEdge.Bottom],
     )
   }
 
