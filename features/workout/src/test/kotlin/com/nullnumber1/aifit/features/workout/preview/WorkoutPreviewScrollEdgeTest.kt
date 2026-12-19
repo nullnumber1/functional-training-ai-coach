@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.component.island.IslandSegmentKey
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.model.BlockUi
@@ -61,10 +62,10 @@ class WorkoutPreviewScrollEdgeTest {
     val viewport = tagged(PreviewActionTags.SCROLL).boundsInRoot
     val pinned = tagged(PreviewActionTags.PINNED).boundsInRoot
     assertTrue(
-      "no block island crosses the bottom edge of the viewport",
       islandRows().any {
         it.boundsInRoot.top < viewport.bottom && it.boundsInRoot.bottom > viewport.bottom
       },
+      "no block island crosses the bottom edge of the viewport",
     )
     val bitmap = capture()
     assertRowsMatch(
@@ -78,12 +79,12 @@ class WorkoutPreviewScrollEdgeTest {
     scrollToEnd()
     val endViewport = tagged(PreviewActionTags.SCROLL).boundsInRoot
     val islands = islandRows().filter { it.boundsInRoot.height > 0f }
-    assertTrue("no island row was measured", islands.isNotEmpty())
+    assertTrue(islands.isNotEmpty(), "no island row was measured")
     val lastIsland = checkNotNull(islands.maxByOrNull { it.boundsInRoot.bottom })
     val island = lastIsland.boundsInRoot
     assertTrue(
-      "the last island is not fully visible at the end of the scroll: $island in $endViewport",
       island.top >= endViewport.top && island.bottom <= endViewport.bottom + 1f,
+      "the last island is not fully visible at the end of the scroll: $island in $endViewport",
     )
     val endBitmap = capture()
     val x = fillColumn(lastIsland)
@@ -91,13 +92,13 @@ class WorkoutPreviewScrollEdgeTest {
     val bottomRow = floor(island.bottom).toInt() - 2
     val fill = endBitmap.getPixel(x, middleRow)
     assertTrue(
-      "the middle sample at x=$x reads content instead of the island fill",
       channelDelta(fill, endBitmap.getPixel(x, ceil(island.top).toInt() + 2)) <= CHANNEL_TOLERANCE,
+      "the middle sample at x=$x reads content instead of the island fill",
     )
     assertTrue(
+      channelDelta(fill, endBitmap.getPixel(x, bottomRow)) <= CHANNEL_TOLERANCE,
       "the bottom row of the last island is still faded: " +
         "${channelDelta(fill, endBitmap.getPixel(x, bottomRow))} from the middle",
-      channelDelta(fill, endBitmap.getPixel(x, bottomRow)) <= CHANNEL_TOLERANCE,
     )
   }
 
@@ -188,7 +189,7 @@ class WorkoutPreviewScrollEdgeTest {
       widestStart = cursor
       widestEnd = end
     }
-    assertTrue("no free column inside the island ${island.boundsInRoot}", widestEnd > widestStart)
+    assertTrue(widestEnd > widestStart, "no free column inside the island ${island.boundsInRoot}")
     return ((widestStart + widestEnd) / 2f).roundToInt()
   }
 
