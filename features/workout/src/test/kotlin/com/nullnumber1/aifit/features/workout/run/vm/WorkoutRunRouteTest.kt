@@ -22,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -47,6 +46,7 @@ import com.nullnumber1.aifit.features.workout.run.ui.RUN_PLAN_HEADING_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_REST_BUTTON_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_START_PAUSE_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_TOOLBAR_OVERFLOW_TAG
+import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +114,25 @@ class WorkoutRunRouteTest {
 
     compose.onNodeWithTag("$RUN_PLAN_HEADING_TAG:0").performClick()
     compose.waitForIdle()
+
+    val sheet = checkNotNull(vm.sheet.value as? RunSheet.Technique)
+    assertEquals(RunVmFixtures.AMRAP, sheet.block)
+    assertEquals(0, sheet.item)
+  }
+
+  /** The hero's info button is the other way into the same technique sheet. */
+  @Test
+  fun `hero info button opens the technique of the shown item`() {
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), catalog = techniqueCatalog)
+
+    compose
+      .onNodeWithContentDescription(
+        app.getString(CoreUiR.string.technique_open, PreviewVmFixtures.exercises.first().name),
+      )
+      .performClick()
+    compose.waitUntil("the hero technique sheet opens", 5_000) {
+      vm.sheet.value is RunSheet.Technique
+    }
 
     val sheet = checkNotNull(vm.sheet.value as? RunSheet.Technique)
     assertEquals(RunVmFixtures.AMRAP, sheet.block)
@@ -291,14 +310,13 @@ class WorkoutRunRouteTest {
   fun `a message arriving in another sheet with Adjust closed is hosted above the scrim`() {
     val timer = FakeTimer()
     val speechModels = FakeSpeechModels()
-    val vm =
-      render(timer, RecordingRegistry(answer = true), speechModels, catalog = techniqueCatalog)
+    val vm = render(timer, RecordingRegistry(answer = true), speechModels)
 
     compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
     compose.waitForIdle()
     compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.Dismiss) }
     compose.waitForIdle()
-    openTechniqueSheet()
+    openTechniqueSheet(vm)
 
     failDownload(vm, speechModels)
     val downloadsBeforeRetry = speechModels.downloads
@@ -321,12 +339,11 @@ class WorkoutRunRouteTest {
   fun `a message arriving above an open Adjust sheet is hosted by the top sheet`() {
     val timer = FakeTimer()
     val speechModels = FakeSpeechModels()
-    val vm =
-      render(timer, RecordingRegistry(answer = true), speechModels, catalog = techniqueCatalog)
+    val vm = render(timer, RecordingRegistry(answer = true), speechModels)
 
     compose.onNodeWithContentDescription(app.getString(R.string.run_adjust)).performClick()
     compose.waitForIdle()
-    openTechniqueSheet()
+    openTechniqueSheet(vm)
     failDownload(vm, speechModels)
     val downloadsBeforeRetry = speechModels.downloads
 
@@ -400,22 +417,13 @@ class WorkoutRunRouteTest {
     return root
   }
 
-  private fun openTechniqueSheet() {
-    compose
-      .onNodeWithContentDescription(
-        app.getString(CoreUiR.string.technique_open, PreviewVmFixtures.exercises.first().name),
-      )
-      .performClick()
-    compose.waitUntil(timeoutMillis = 5_000) {
-      compose
-        .onAllNodesWithText(app.getString(CoreUiR.string.technique_empty))
-        .fetchSemanticsNodes()
-        .isNotEmpty()
+  private fun openTechniqueSheet(vm: WorkoutRunViewModel) {
+    compose.runOnIdle {
+      val run = (vm.state.value as RunScreenState.Ready).run
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
     }
-    compose
-      .onNodeWithText(app.getString(CoreUiR.string.technique_empty))
-      .performScrollTo()
-      .assertIsDisplayed()
+    compose.waitForIdle()
+    compose.onNodeWithText(app.getString(CoreUiR.string.technique_empty)).assertIsDisplayed()
   }
 
   private fun failDownload(vm: WorkoutRunViewModel, speechModels: FakeSpeechModels) {
@@ -476,8 +484,7 @@ class WorkoutRunRouteTest {
 }
 
 /**
- * The shared catalog with an image on the hero exercise: its technique button shows, while the
- * sheet still has no steps and keeps the empty-technique text.
+ * The shared catalog with an image on the hero exercise, so the hero shows its technique button.
  */
 private val techniqueCatalog: CatalogRepository =
   object : CatalogRepository by PreviewVmFixtures.catalog {
