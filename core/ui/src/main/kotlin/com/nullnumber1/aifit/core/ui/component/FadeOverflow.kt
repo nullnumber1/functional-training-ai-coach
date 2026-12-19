@@ -19,6 +19,15 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 /** Marks text whose overflow is intentionally faded, so layout guards can skip it. */
 val FadedOverflow = SemanticsPropertyKey<Boolean>("FadedOverflow")
 
+/**
+ * True while [fadeOverflowToBackground] fades the top edge of its viewport. The key belongs to the
+ * scroll edge, not to truncation: [FadedOverflow] stays reserved for faded text.
+ */
+val ScrollEdgeFadeTop = SemanticsPropertyKey<Boolean>("ScrollEdgeFadeTop")
+
+/** True while [fadeOverflowToBackground] fades the bottom edge of its viewport. */
+val ScrollEdgeFadeBottom = SemanticsPropertyKey<Boolean>("ScrollEdgeFadeBottom")
+
 private fun SemanticsPropertyReceiver.markFadedOverflow() {
   this[FadedOverflow] = true
 }
@@ -89,6 +98,14 @@ fun Modifier.fadeOverflow(
  * on every platform. [backgroundSize] and [backgroundOffset] place the background in the viewport's
  * coordinates, so the fade ends on the exact pixels behind it, including any container tint. With
  * [fromTop] the fade runs from the top edge instead of the bottom one.
+ *
+ * Contract for the adjacent container (a header above a [fromTop] fade or a pinned area below the
+ * bottom one): it must be transparent over the same [TonalBackground]. Anything it paints at the
+ * boundary, such as a `scrolledContainerColor` or an opaque `Surface`, leaves a hard line where the
+ * fade ends. Only content that is opaque on purpose may touch the boundary row.
+ *
+ * The fade is drawn only while [overflowing]: at the end of the scroll the content already reaches
+ * the edge and must not be dimmed.
  */
 fun Modifier.fadeOverflowToBackground(
   overflowing: Boolean,
@@ -97,7 +114,11 @@ fun Modifier.fadeOverflowToBackground(
   backgroundOffset: Offset,
   fromTop: Boolean = false,
 ): Modifier =
-  this.semantics { if (overflowing) markFadedOverflow() }
+  this.semantics {
+      if (overflowing) {
+        if (fromTop) this[ScrollEdgeFadeTop] = true else this[ScrollEdgeFadeBottom] = true
+      }
+    }
     .drawWithContent {
       drawContent()
       if (!overflowing) return@drawWithContent
