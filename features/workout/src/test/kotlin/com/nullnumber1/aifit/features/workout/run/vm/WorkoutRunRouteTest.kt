@@ -406,7 +406,12 @@ class WorkoutRunRouteTest {
         app.getString(CoreUiR.string.technique_open, PreviewVmFixtures.exercises.first().name),
       )
       .performClick()
-    compose.waitForIdle()
+    compose.waitUntil(timeoutMillis = 5_000) {
+      compose
+        .onAllNodesWithText(app.getString(CoreUiR.string.technique_empty))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+    }
     compose
       .onNodeWithText(app.getString(CoreUiR.string.technique_empty))
       .performScrollTo()
