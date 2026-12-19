@@ -19,6 +19,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,8 @@ fun AppModalBottomSheet(
     }
   val scope = rememberCoroutineScope()
   val backProgress = remember { Animatable(0f) }
+  // Recompose only when the gesture starts or ends; the progress itself is read while drawing.
+  val backInProgress by remember { derivedStateOf { backProgress.value > 0f } }
   var dismissing by remember { mutableStateOf(false) }
 
   val dismissFromBack: () -> Unit = {
@@ -98,7 +101,9 @@ fun AppModalBottomSheet(
   CompositionLocalProvider(LocalSheetBottomInset provides bottomInset) {
     ModalBottomSheet(
       onDismissRequest = onDismissRequest,
-      modifier = modifier.sheetBackScale(sheetState, backProgress.value),
+      modifier =
+        if (backInProgress) modifier.sheetBackScale(sheetState) { backProgress.value }
+        else modifier,
       sheetState = sheetState,
       properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
       contentWindowInsets = {
@@ -122,19 +127,18 @@ fun AppModalBottomSheet(
   }
 }
 
-private fun Modifier.sheetBackScale(sheetState: SheetState, progress: Float): Modifier =
-  if (progress <= 0f) this
-  else
-    graphicsLayer {
-      val width = size.width
-      val height = size.height
-      val sheetOffset = runCatching { sheetState.requireOffset() }.getOrNull()
-      if (width > 0f && height > 0f && sheetOffset != null) {
-        scaleX = 1f - lerp(0f, minOf(PredictiveBackScaleX.toPx(), width), progress) / width
-        scaleY = 1f - lerp(0f, minOf(PredictiveBackScaleY.toPx(), height), progress) / height
-        transformOrigin = TransformOrigin(SHEET_CENTER_X, (sheetOffset + height) / height)
-      }
+private fun Modifier.sheetBackScale(sheetState: SheetState, progress: () -> Float): Modifier =
+  graphicsLayer {
+    val value = progress()
+    val width = size.width
+    val height = size.height
+    val sheetOffset = runCatching { sheetState.requireOffset() }.getOrNull()
+    if (width > 0f && height > 0f && sheetOffset != null) {
+      scaleX = 1f - lerp(0f, minOf(PredictiveBackScaleX.toPx(), width), value) / width
+      scaleY = 1f - lerp(0f, minOf(PredictiveBackScaleY.toPx(), height), value) / height
+      transformOrigin = TransformOrigin(SHEET_CENTER_X, (sheetOffset + height) / height)
     }
+  }
 
 @Preview(name = "Shared modal sheet")
 @Composable

@@ -86,8 +86,9 @@ class TechniqueSheetBackTest {
   }
 
   @Test
-  fun `a second back during the hide animation does not dismiss twice`() {
-    val sheet = startSheet()
+  fun `a second back during the hide animation does not start a second hide`() {
+    var hideRequests by mutableIntStateOf(0)
+    val sheet = startSheet(onHidden = { hideRequests++ })
     expand(sheet.state)
 
     // Freeze the clock so the second press lands while the first hide is still running.
@@ -100,17 +101,19 @@ class TechniqueSheetBackTest {
       frames++
     }
     assertEquals(SheetValue.Hidden, sheet.state.targetValue)
+    val requestsAfterFirstBack = hideRequests
 
     pressBack()
     compose.mainClock.autoAdvance = true
     compose.waitForIdle()
 
+    assertEquals(requestsAfterFirstBack, hideRequests)
     assertEquals(1, sheet.dismissals())
     compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertDoesNotExist()
   }
 
-  private fun startSheet(): SheetRun {
-    val sheetState = sheetState()
+  private fun startSheet(onHidden: () -> Unit = {}): SheetRun {
+    val sheetState = sheetState(onHidden)
     var open by mutableStateOf(true)
     var dismissals by mutableIntStateOf(0)
     compose.setContent {
@@ -130,6 +133,7 @@ class TechniqueSheetBackTest {
       }
     }
     compose.waitForIdle()
+    assertEquals(SheetValue.PartiallyExpanded, sheetState.currentValue)
     return SheetRun(sheetState, dismissals = { dismissals }, isOpen = { open })
   }
 
@@ -146,12 +150,16 @@ class TechniqueSheetBackTest {
     assertEquals(1, sheet.dismissals())
   }
 
-  private fun sheetState(): SheetState =
+  private fun sheetState(onHidden: () -> Unit = {}): SheetState =
     SheetState(
       enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
       positionalThreshold = { with(compose.density) { 56.dp.toPx() } },
       velocityThreshold = { with(compose.density) { 125.dp.toPx() } },
       initialValue = SheetValue.Hidden,
+      confirmValueChange = { value ->
+        if (value == SheetValue.Hidden) onHidden()
+        true
+      },
     )
 
   /** The sheet's own dialog window owns its back dispatcher. */
