@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -120,8 +121,12 @@ class WorkoutRunRouteTest {
     assertEquals(0, sheet.item)
   }
 
-  /** The hero's info button is the other way into the same technique sheet. */
+  /**
+   * The hero's info button is the other way into the same technique sheet. A phone-sized screen and
+   * a scroll to the button keep the tap on the button rather than on whatever covers it.
+   */
   @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
   fun `hero info button opens the technique of the shown item`() {
     val vm = render(FakeTimer(), RecordingRegistry(answer = true), catalog = techniqueCatalog)
 
@@ -129,6 +134,8 @@ class WorkoutRunRouteTest {
       .onNodeWithContentDescription(
         app.getString(CoreUiR.string.technique_open, PreviewVmFixtures.exercises.first().name),
       )
+      .performScrollTo()
+      .assertIsDisplayed()
       .performClick()
     compose.waitUntil("the hero technique sheet opens", 5_000) {
       vm.sheet.value is RunSheet.Technique
