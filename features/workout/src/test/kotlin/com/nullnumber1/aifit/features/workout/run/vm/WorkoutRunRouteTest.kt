@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -406,7 +407,10 @@ class WorkoutRunRouteTest {
       )
       .performClick()
     compose.waitForIdle()
-    compose.onNodeWithText(app.getString(CoreUiR.string.technique_empty)).assertIsDisplayed()
+    compose
+      .onNodeWithText(app.getString(CoreUiR.string.technique_empty))
+      .performScrollTo()
+      .assertIsDisplayed()
   }
 
   private fun failDownload(vm: WorkoutRunViewModel, speechModels: FakeSpeechModels) {
