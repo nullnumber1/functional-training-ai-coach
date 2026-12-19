@@ -42,6 +42,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+/** An AI title with a hyphenated Russian compound; on Pixel 7 it split inside a word (#525). */
+internal const val HYPHENATED_RU_TITLE = "Приседания, жим стоя и связка гребля-махи-подтягивания"
+
 internal const val LONG_RU_TITLE = "Утренняя силовая тренировка с приседаниями и становой тягой"
 internal const val LONG_EN_TITLE = "Morning strength workout with squats and deadlifts"
 internal const val LONG_RU_ERROR =

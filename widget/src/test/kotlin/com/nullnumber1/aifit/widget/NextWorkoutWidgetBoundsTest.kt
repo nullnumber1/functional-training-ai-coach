@@ -31,11 +31,29 @@ class NextWorkoutWidgetBoundsTest {
   private val context: Context
     get() = ApplicationProvider.getApplicationContext()
 
-  private val cell = DpSize(179.dp, 217.dp)
+  private val cell = DpSize(180.dp, 217.dp)
   private val longEnglishTitle =
     "Full-Body Restart: Deadlift, Pull-Up and Cable Row with Slow Tempo Day"
   private val longRussianTitle =
     "Силовая тренировка всего тела: становая тяга, подтягивания и жим гантелей с медленным темпом"
+
+  /**
+   * Checks that [shown] is [source] cut between words: a prefix that ends where the source has a
+   * space or a separator, and that does not itself end on a separator or a lone conjunction.
+   */
+  private fun assertCutOnWord(source: String, shown: String) {
+    assertTrue(source.startsWith(shown), "title is not a prefix of the source: $shown")
+    val rest = source.removePrefix(shown)
+    assertTrue(
+      rest.isEmpty() || rest.first() == ' ' || rest.first() in ",:;",
+      "title is cut inside a word: $shown",
+    )
+    assertTrue(shown.last() !in ",:;-", "title ends with a separator: $shown")
+    assertTrue(
+      shown.substringAfterLast(' ').lowercase() !in setOf("и", "and"),
+      "title ends with a conjunction: $shown",
+    )
+  }
 
   private fun widgetState(title: String, inProgress: Boolean) =
     WidgetState.Next(
@@ -130,26 +148,22 @@ class NextWorkoutWidgetBoundsTest {
 
   @Test
   @Config(sdk = [35], qualifiers = "en", fontScale = 2f)
-  fun `English cell at scale two keeps every line inside the cell and shows no details`() {
+  fun `English cell at scale two keeps every line inside the cell and cuts on a word`() {
     val texts = checkBounds(render(widgetState(longEnglishTitle, inProgress = false)))
 
-    assertTrue("Planned 45 min" !in texts, "Duration detail must not be shown: $texts")
-    assertTrue("8 exercises" !in texts, "Exercise count detail must not be shown: $texts")
+    val title = texts.first()
+    assertTrue(title != longEnglishTitle, "the long title is expected to be cut: $title")
+    assertCutOnWord(longEnglishTitle, title)
   }
 
   @Test
   @Config(sdk = [35], qualifiers = "ru", fontScale = 2f)
-  fun `Russian cell at scale two keeps every line inside the cell and shows no details`() {
+  fun `Russian cell at scale two keeps every line inside the cell and cuts on a word`() {
     val texts = checkBounds(render(widgetState(longRussianTitle, inProgress = false)))
 
-    assertTrue(
-      context.getString(R.string.widget_planned_minutes, 45) !in texts,
-      "Duration detail must not be shown: $texts",
-    )
-    assertTrue(
-      context.resources.getQuantityString(R.plurals.widget_exercise_count, 8, 8) !in texts,
-      "Exercise count detail must not be shown: $texts",
-    )
+    val title = texts.first()
+    assertTrue(title != longRussianTitle, "the long title is expected to be cut: $title")
+    assertCutOnWord(longRussianTitle, title)
   }
 
   @Test

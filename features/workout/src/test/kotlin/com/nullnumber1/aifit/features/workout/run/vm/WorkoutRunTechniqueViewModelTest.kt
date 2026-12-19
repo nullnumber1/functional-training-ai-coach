@@ -343,6 +343,47 @@ internal class WorkoutRunTechniqueViewModelTest {
       assertNull(vm.sheet.value)
     }
 
+  @Test
+  fun `technique from the item sheet returns to the same draft`() =
+    runTest(dispatcher) {
+      val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      val draft = assertIs<RunSheet.ItemEdit>(vm.sheet.value)
+
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueFromItem)
+      advanceUntilIdle()
+      val technique = assertIs<RunSheet.Technique>(vm.sheet.value)
+      assertEquals(draft, technique.returnTo)
+      assertEquals(draft.draft, technique.draft)
+
+      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
+      assertEquals(draft, vm.sheet.value)
+    }
+
+  @Test
+  fun `technique from a picker row returns to the same picker and query`() =
+    runTest(dispatcher) {
+      val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenPickerFromItem)
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.Query("squat"))
+      val picker = assertIs<RunSheet.ExercisePicker>(vm.sheet.value)
+
+      vm.onAdjustEvent(
+        RunAdjustEvent.OpenTechniqueFromOption(picker.options.first { it.id == "back-squat" }),
+      )
+      advanceUntilIdle()
+      assertIs<RunSheet.Technique>(vm.sheet.value)
+
+      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
+      assertEquals(picker, vm.sheet.value)
+    }
+
   /** Three catalog movements in the current block, so a row tap can target a non-hero item. */
   private fun threePositionRecord(): WorkoutRecord {
     val base = RunVmFixtures.record(completedBlocks = setOf(WARMUP))

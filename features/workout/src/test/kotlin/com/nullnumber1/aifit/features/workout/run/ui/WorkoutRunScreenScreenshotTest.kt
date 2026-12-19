@@ -331,8 +331,7 @@ class WorkoutRunScreenScreenshotTest {
     compose.onNodeWithContentDescription(label(R.string.run_loading)).assertIsDisplayed()
   }
 
-  @Test
-  fun amrapCounterLight() = capture(ThemeMode.Light, sampleAmrapState(), "run_amrap_counter_light")
+  @Test fun amrapLight() = capture(ThemeMode.Light, sampleAmrapState(), "run_amrap_light")
 
   @Test
   fun `block header shows the kind without markup and the position only at the scale`() {

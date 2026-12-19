@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -82,6 +83,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
@@ -128,6 +130,7 @@ import com.nullnumber1.aifit.core.ui.label.timerParts
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -179,6 +182,23 @@ internal const val DETAIL_BLOCK_HEADER_KIND_TAG = "detail_block_header_kind"
 internal const val DETAIL_TITLE_EXPANDED = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED = "detail_title_collapsed"
 internal const val HISTORY_EXERCISE_TAG = "history_detail_exercise"
+
+/** Prefix of an edit-log exercise name tag; see [editNameTag]. */
+internal const val HISTORY_EDIT_NAME_TAG = "history_detail_edit_name"
+
+/** Side of a change an edit-log name belongs to: the version before or after the edit. */
+internal enum class EditNameSide(val tag: String) {
+  From("from"),
+  To("to"),
+}
+
+/**
+ * Test tag of one tappable name in the edit log, built from positions, never from the name, so two
+ * edits of the same exercise stay distinct (#443). A removed item is the [EditNameSide.From] side,
+ * every other single-name change is [EditNameSide.To].
+ */
+internal fun editNameTag(edit: Int, change: Int, side: EditNameSide): String =
+  "$HISTORY_EDIT_NAME_TAG:$edit:$change:${side.tag}"
 
 // Check-in and feedback rows share one leading anchor, so their headlines start at one x.
 internal const val DETAIL_CHECKIN_TIME_ANCHOR_TAG = "detail_checkin_time_anchor"
@@ -417,7 +437,7 @@ private fun ContentBody(
       title = { expanded ->
         if (expanded) {
           Text(
-            title,
+            title.breakableAfterHyphens(),
             style = MaterialTheme.typography.headlineLarge,
             // The expanded title keeps wrapping in full; only the collapsed row is limited.
             modifier =
@@ -427,7 +447,7 @@ private fun ContentBody(
                 .testTag(DETAIL_TITLE_EXPANDED),
           )
         } else {
-          CollapsedTitle(title, collapsedMaxLines)
+          CollapsedTitle(title.breakableAfterHyphens(), collapsedMaxLines)
         }
       },
       subtitle = { expanded ->
@@ -488,7 +508,7 @@ private fun ContentBody(
       if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks, onItemClick)
-      if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter)
+      if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter, onItemClick)
       if (state.effort != null || state.howItWent != null) {
         FeedbackIsland(state.effort, state.howItWent)
       }
@@ -1207,7 +1227,11 @@ private fun LoggedCheck() {
 }
 
 @Composable
-private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
+private fun EditsIsland(
+  edits: List<EditUi>,
+  formatter: AppDateFormatter,
+  onItemClick: (TechniqueSheetTarget) -> Unit,
+) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_edits), count = edits.size)
     IslandGroup(null) {
@@ -1224,7 +1248,7 @@ private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
                 horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
               ) {
                 EditStamp(edit, formatter)
-                EditContent(edit, onTextLayout, Modifier.weight(1f))
+                EditContent(edit, index, onTextLayout, onItemClick, Modifier.weight(1f))
               }
             },
             stacked = {
@@ -1237,7 +1261,7 @@ private fun EditsIsland(edits: List<EditUi>, formatter: AppDateFormatter) {
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
               ) {
                 EditStamp(edit, formatter)
-                EditContent(edit, null, Modifier.fillMaxWidth())
+                EditContent(edit, index, null, onItemClick, Modifier.fillMaxWidth())
               }
             },
             inputs = arrayOf<Any?>(edit.feedbackText, edit.source, edit.changes),
@@ -1279,7 +1303,9 @@ private fun EditStamp(edit: EditUi, formatter: AppDateFormatter) {
 @Composable
 private fun EditContent(
   edit: EditUi,
+  editIndex: Int,
   onTextLayout: ((TextLayoutResult) -> Unit)?,
+  onItemClick: (TechniqueSheetTarget) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -1297,28 +1323,70 @@ private fun EditContent(
         onTextLayout = onTextLayout,
       )
     }
-    edit.changes.forEach { EditChangeRow(it, onTextLayout) }
+    edit.changes.forEachIndexed { changeIndex, change ->
+      EditChangeRow(change, onTextLayout) { name, technique, note, side ->
+        NameLink(
+          name = name,
+          tag = editNameTag(editIndex, changeIndex, side),
+          // A sheet opened from the log shows no dose: the row already shows what changed.
+          onClick = { onItemClick(TechniqueSheetTarget(content = technique, note = note)) },
+        )
+      }
+    }
   }
 }
+
+/** A tappable exercise name in the edit log: it opens that exercise's technique sheet (#443). */
+private class NameLink(val name: String, val tag: String, val onClick: () -> Unit)
+
+/** TalkBack action label of a [NameLink]: the same string as a block item row. */
+@Composable private fun NameLink.label(): String = stringResource(CoreR.string.technique_open, name)
+
+/**
+ * One name as a button: at least a touch target tall, announced like a block item row. The text
+ * keeps wrapping in full; the whole wrapped block is the target.
+ */
+private fun Modifier.nameLink(link: NameLink, label: String, minHeight: Dp): Modifier =
+  clickable(onClick = link.onClick, onClickLabel = label, role = Role.Button)
+    .heightIn(min = minHeight)
+    .wrapContentHeight(Alignment.CenterVertically)
+    .testTag(link.tag)
+
+/** Builds the link of one exercise name: its shown name, sheet content, note and change side. */
+private typealias NameLinkFactory = (String, TechniqueContent, String?, EditNameSide) -> NameLink
 
 /**
  * One edit part rendered with icons, names and dose chips instead of a pre-glued string. A name
  * that still breaks inside a word on its own line reports to [onNameLayout], so the edit row can
- * give its content the full width.
+ * give its content the full width. Every exercise name is a [NameLink]; block rows are not.
  */
 @Composable
-private fun EditChangeRow(change: EditChangeUi, onNameLayout: ((TextLayoutResult) -> Unit)?) {
+private fun EditChangeRow(
+  change: EditChangeUi,
+  onNameLayout: ((TextLayoutResult) -> Unit)?,
+  link: NameLinkFactory,
+) {
   when (change) {
-    is EditChangeUi.ExerciseSwapped -> ExerciseSwapRow(change)
+    is EditChangeUi.ExerciseSwapped ->
+      ExerciseSwapRow(
+        change,
+        link(change.from, change.fromTechnique, change.fromNote, EditNameSide.From),
+        link(change.to, change.toTechnique, change.toNote, EditNameSide.To),
+        onNameLayout,
+      )
     is EditChangeUi.DoseChanged ->
       ChangeColumn(
         change.exercise,
+        link(change.exercise, change.technique, change.note, EditNameSide.To),
+        onNameLayout,
         { ChangeDoseValue(dosePartFor(change.field, change.from), muted = true) },
         { ChangeDoseValue(dosePartFor(change.field, change.to), muted = false) },
       )
     is EditChangeUi.LoadChanged ->
       ChangeColumn(
         change.exercise,
+        link(change.exercise, change.technique, change.note, EditNameSide.To),
+        onNameLayout,
         { ChangeDoseValue(loadPartFor(change.from), muted = true) },
         { ChangeDoseValue(loadPartFor(change.to), muted = false) },
       )
@@ -1328,6 +1396,7 @@ private fun EditChangeRow(change: EditChangeUi, onNameLayout: ((TextLayoutResult
         Icons.Default.Add,
         stringResource(R.string.history_detail_edit_exercise_added),
         onNameLayout,
+        link(change.exercise, change.technique, change.note, EditNameSide.To),
       )
     is EditChangeUi.ItemRemoved ->
       AddRemoveRow(
@@ -1335,13 +1404,19 @@ private fun EditChangeRow(change: EditChangeUi, onNameLayout: ((TextLayoutResult
         AppIcons.Remove,
         stringResource(R.string.history_detail_edit_exercise_removed),
         onNameLayout,
+        link(change.exercise, change.technique, change.note, EditNameSide.From),
       )
-    is EditChangeUi.ItemChanged ->
+    is EditChangeUi.ItemChanged -> {
+      // The localized sentence stays whole: the entire row is the one button of this exercise.
+      val nameLink = link(change.exercise, change.technique, change.note, EditNameSide.To)
       Text(
         stringResource(R.string.history_detail_edit_exercise_changed, change.exercise),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
+        modifier =
+          Modifier.fillMaxWidth().nameLink(nameLink, nameLink.label(), AppTheme.sizes.touchTarget),
       )
+    }
     is EditChangeUi.BlockAdded ->
       AddRemoveRow(
         stringResource(change.kind.labelRes()),
@@ -1376,7 +1451,13 @@ private fun EditChangeRow(change: EditChangeUi, onNameLayout: ((TextLayoutResult
 }
 
 @Composable
-private fun ExerciseSwapRow(change: EditChangeUi.ExerciseSwapped) {
+private fun ExerciseSwapRow(
+  change: EditChangeUi.ExerciseSwapped,
+  from: NameLink,
+  to: NameLink,
+  onNameLayout: ((TextLayoutResult) -> Unit)?,
+) {
+  val target = AppTheme.sizes.touchTarget
   FlowRow(
     Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -1388,12 +1469,16 @@ private fun ExerciseSwapRow(change: EditChangeUi.ExerciseSwapped) {
       style = MaterialTheme.typography.titleMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textDecoration = TextDecoration.LineThrough,
+      modifier = Modifier.nameLink(from, from.label(), target),
+      onTextLayout = onNameLayout,
     )
     ChangeArrow(stringResource(R.string.history_detail_edit_replaced_with))
     Text(
       change.to,
       style = MaterialTheme.typography.titleMedium,
       color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.nameLink(to, to.label(), target),
+      onTextLayout = onNameLayout,
     )
   }
 }
@@ -1401,6 +1486,8 @@ private fun ExerciseSwapRow(change: EditChangeUi.ExerciseSwapped) {
 @Composable
 private fun ChangeColumn(
   title: String,
+  titleLink: NameLink,
+  onNameLayout: ((TextLayoutResult) -> Unit)?,
   before: @Composable () -> Unit,
   after: @Composable () -> Unit,
 ) {
@@ -1409,6 +1496,8 @@ private fun ChangeColumn(
       title,
       style = MaterialTheme.typography.titleSmall,
       color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.nameLink(titleLink, titleLink.label(), AppTheme.sizes.touchTarget),
+      onTextLayout = onNameLayout,
     )
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
@@ -1469,7 +1558,11 @@ private fun AddRemoveRow(
   icon: ImageVector,
   description: String,
   onNameLayout: ((TextLayoutResult) -> Unit)?,
+  link: NameLink? = null,
 ) {
+  // Only an exercise name is a button; an added or removed block stays plain text (#443).
+  val target = AppTheme.sizes.touchTarget
+  val nameModifier = if (link == null) Modifier else Modifier.nameLink(link, link.label(), target)
   WordBreakAwareLayout(
     inline = { onTextLayout ->
       Row(
@@ -1483,7 +1576,7 @@ private fun AddRemoveRow(
           name,
           style = MaterialTheme.typography.titleSmall,
           color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.weight(1f, fill = false),
+          modifier = Modifier.weight(1f, fill = false).then(nameModifier),
           onTextLayout = onTextLayout,
         )
       }
@@ -1498,6 +1591,7 @@ private fun AddRemoveRow(
           name,
           style = MaterialTheme.typography.titleSmall,
           color = MaterialTheme.colorScheme.onSurface,
+          modifier = nameModifier,
           onTextLayout = onNameLayout,
         )
       }

@@ -190,6 +190,28 @@ class TodayScreenScreenshotTest {
   @Test fun noWorkoutDark() = capture(ready(), ThemeMode.Dark, "today_no_workout_dark")
 
   @Test
+  @Config(fontScale = 2f)
+  fun noWorkoutLargeFontLight() = capture(ready(), ThemeMode.Light, "today_no_workout_en_font_2")
+
+  @Test
+  fun noWorkoutNeverTrainedEnglish() =
+    capture(ready(days = null), ThemeMode.Light, "today_no_workout_never_en_font_1")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun noWorkoutNeverTrainedEnglishLargeFont() =
+    capture(ready(days = null), ThemeMode.Light, "today_no_workout_never_en_font_2")
+
+  @Test
+  fun noWorkoutTodayEnglish() =
+    capture(ready(days = 0), ThemeMode.Light, "today_no_workout_today_en_font_1")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun noWorkoutTodayEnglishLargeFont() =
+    capture(ready(days = 0), ThemeMode.Light, "today_no_workout_today_en_font_2")
+
+  @Test
   fun workoutTodayLight() = capture(ready(days = 0), ThemeMode.Light, "today_workout_today_light")
 
   @Test
@@ -349,6 +371,26 @@ class TodayScreenScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun noWorkoutRussianLargeFont() =
     capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun noWorkoutNeverTrainedRussian() =
+    capture(ready(days = null), ThemeMode.Light, "today_no_workout_never_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun noWorkoutNeverTrainedRussianLargeFont() =
+    capture(ready(days = null), ThemeMode.Light, "today_no_workout_never_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun noWorkoutTodayRussian() =
+    capture(ready(days = 0), ThemeMode.Light, "today_no_workout_today_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun noWorkoutTodayRussianLargeFont() =
+    capture(ready(days = 0), ThemeMode.Light, "today_no_workout_today_ru_font_2")
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")

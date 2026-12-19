@@ -42,7 +42,7 @@ class RunPhaseGoldenTest {
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `russian phases at double font`() = phases("ru", "2")
 
-  /** A three-item Flow warm-up: the pager shows a position label and the neighbour card. */
+  /** A three-item Flow warm-up: no current exercise, so the hero keeps only header and ring. */
   private fun flowState(): RunUiState {
     val base = sampleRunState(withTimer = false)
     return base.copy(

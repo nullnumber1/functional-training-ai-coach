@@ -51,7 +51,7 @@ class ProgressScreenSemanticsTest {
     val events = mutableListOf<String>()
     setContent(sampleProgress, onBack = { events += "back" }, onSelectExercise = { events += it })
 
-    compose.onNodeWithText("Bench press").performClick()
+    compose.onNodeWithText("Bench press").performScrollTo().performClick()
     compose.onNodeWithText(label(R.string.history_view_workouts), substring = true).performClick()
     assertEquals(listOf("bench-press", "back"), events)
     compose.onNodeWithText("Back squat").assertIsSelected()

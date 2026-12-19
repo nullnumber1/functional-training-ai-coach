@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
+import com.nullnumber1.aifit.core.ui.technique.techniqueContentFor
 import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
@@ -118,6 +119,9 @@ internal class RunAdjustController(
       RunAdjustEvent.Open -> openAdjust()
       is RunAdjustEvent.OpenTechniqueItem ->
         scope.launch { publishTechnique(event.block, event.item) }
+      RunAdjustEvent.OpenTechniqueFromItem -> scope.launch { openTechniqueFromItem() }
+      is RunAdjustEvent.OpenTechniqueFromOption ->
+        scope.launch { openTechniqueFromOption(event.option) }
       is RunAdjustEvent.FeedbackChange ->
         adjustDraft.update { it.copy(feedback = event.text, error = null) }
       RunAdjustEvent.Rework -> rework()
@@ -133,7 +137,7 @@ internal class RunAdjustController(
         adjustOpen.value = false
         sheets.value = null
       }
-      RunAdjustEvent.DismissSheet -> sheets.value = null
+      RunAdjustEvent.DismissSheet -> dismissSheet()
       else -> onSheetEvent(event)
     }
   }
@@ -155,6 +159,48 @@ internal class RunAdjustController(
       } ?: return
     val content = catalog.techniqueOf(source) ?: return
     sheets.update { open -> open ?: RunSheet.Technique(block, item, content) }
+  }
+
+  /**
+   * Closes the current nested sheet, returning from a technique to the sheet it was opened from.
+   */
+  private fun dismissSheet() {
+    sheets.update { open -> (open as? RunSheet.Technique)?.returnTo }
+  }
+
+  /** Technique of the item draft's exercise; the draft stays in [RunSheet.Technique.returnTo]. */
+  private suspend fun openTechniqueFromItem() {
+    val source = sheets.value as? RunSheet.ItemEdit ?: return
+    val content =
+      catalog.techniqueContentFor(source.draft.exerciseId, source.draft.exerciseName) ?: return
+    sheets.update { current ->
+      if (current == source) {
+        RunSheet.Technique(
+          source.block,
+          source.item,
+          content,
+          returnTo = source,
+          draft = source.draft,
+        )
+      } else {
+        current
+      }
+    }
+  }
+
+  /**
+   * Technique of one picker row; the picker and its query stay in [RunSheet.Technique.returnTo].
+   */
+  private suspend fun openTechniqueFromOption(option: ExerciseOption) {
+    val source = sheets.value as? RunSheet.ExercisePicker ?: return
+    val content = catalog.techniqueContentFor(option.id, option.name) ?: return
+    sheets.update { current ->
+      if (current == source) {
+        RunSheet.Technique(source.block, source.item ?: -1, content, returnTo = source)
+      } else {
+        current
+      }
+    }
   }
 
   /** Opening and navigating the nested picker; drafts stay here across recomposition. */
@@ -250,8 +296,9 @@ internal class RunAdjustController(
       if (!editor.canEdit(record, block)) return@launch
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
       val info = source.exerciseId?.let { exerciseInfo(it) }
-      sheets.value =
-        RunSheet.ItemEdit(block, item, itemEditDraft(source, info?.first.orEmpty(), info?.second))
+      // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
+      val name = info?.first ?: source.newExercise?.name.orEmpty()
+      sheets.value = RunSheet.ItemEdit(block, item, itemEditDraft(source, name, info?.second))
     }
   }
 
