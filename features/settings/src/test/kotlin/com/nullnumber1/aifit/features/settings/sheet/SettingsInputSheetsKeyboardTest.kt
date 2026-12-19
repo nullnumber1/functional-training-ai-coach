@@ -35,7 +35,7 @@ class SettingsInputSheetsKeyboardTest {
 
   @Test
   fun `api key sheet opens expanded`() {
-    val sheet = openSheet(sheetStateFactory = { rememberApiKeySheetState() }) { apiKeyContent() }
+    val sheet = openSheet(sheetStateFactory = { rememberApiKeySheetState() }) { ApiKeyContent() }
 
     assertEquals(SheetValue.Expanded, sheet.state.currentValue)
     assertFalse(sheet.state.hasPartiallyExpandedState)
@@ -44,7 +44,7 @@ class SettingsInputSheetsKeyboardTest {
   @Test
   fun `text value sheet opens expanded`() {
     val sheet =
-      openSheet(sheetStateFactory = { rememberTextValueSheetState() }) { textValueContent() }
+      openSheet(sheetStateFactory = { rememberTextValueSheetState() }) { TextValueContent() }
 
     assertEquals(SheetValue.Expanded, sheet.state.currentValue)
     assertFalse(sheet.state.hasPartiallyExpandedState)
@@ -52,24 +52,24 @@ class SettingsInputSheetsKeyboardTest {
 
   @Test
   fun `api key sheet keeps field and save above the keyboard at font scale 1`() =
-    assertAboveKeyboard(sheetStateFactory = { rememberApiKeySheetState() }) { apiKeyContent() }
+    assertAboveKeyboard(sheetStateFactory = { rememberApiKeySheetState() }) { ApiKeyContent() }
 
   @Test
   @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun `api key sheet keeps field and save above the keyboard at font scale 2`() =
-    assertAboveKeyboard(sheetStateFactory = { rememberApiKeySheetState() }) { apiKeyContent() }
+    assertAboveKeyboard(sheetStateFactory = { rememberApiKeySheetState() }) { ApiKeyContent() }
 
   @Test
   fun `text value sheet keeps field and save above the keyboard at font scale 1`() =
     assertAboveKeyboard(sheetStateFactory = { rememberTextValueSheetState() }) {
-      textValueContent()
+      TextValueContent()
     }
 
   @Test
   @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun `text value sheet keeps field and save above the keyboard at font scale 2`() =
     assertAboveKeyboard(sheetStateFactory = { rememberTextValueSheetState() }) {
-      textValueContent()
+      TextValueContent()
     }
 
   private fun assertAboveKeyboard(
@@ -162,11 +162,11 @@ class SettingsInputSheetsKeyboardTest {
 }
 
 @Composable
-private fun apiKeyContent() {
+private fun ApiKeyContent() {
   ApiKeySheetContent("synthetic-key", false, {}, {}, {}, null)
 }
 
 @Composable
-private fun textValueContent() {
+private fun TextValueContent() {
   TextValueSheetContent("Model", "gpt-4o-mini", {}, {})
 }
