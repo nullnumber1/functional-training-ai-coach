@@ -15,6 +15,8 @@
         <item quantity="other">%1$d exercises</item>
     </plurals>
     <string name="widget_in_progress">In progress</string>
+    <string name="widget_action_start">Start</string>
+    <string name="widget_action_continue">Continue</string>
     <string name="widget_generate">Generate</string>
     <string name="widget_no_workouts_yet">No workouts yet</string>
     <string name="widget_last_workout_today">Last workout today</string>
