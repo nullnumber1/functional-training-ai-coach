@@ -2,7 +2,9 @@ package com.nullnumber1.aifit.features.onboarding
 
 import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.Equipment
@@ -11,6 +13,7 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
+import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
 import com.nullnumber1.aifit.core.ui.testing.assertLastElementClearsNavigationBar
 import com.nullnumber1.aifit.core.ui.testing.renderSheetWithNavigationBar
 import org.junit.Rule
@@ -76,6 +79,9 @@ class EquipmentPickerSheetBottomInsetTest {
         onDismiss = {},
       )
     }
+    // A blank query renders only the suggestion chips; typing renders the pool rows, so the
+    // sheet body is longer than the window even at normal font size.
+    compose.onNodeWithTag(PlaceEditorTags.SEARCH).performTextInput(CUSTOM_QUERY)
     compose.assertLastElementClearsNavigationBar(
       compose.onNodeWithText(
         ApplicationProvider.getApplicationContext<Context>()
@@ -102,3 +108,5 @@ private const val EN_QUALIFIERS = "en-w411dp-h480dp-xxhdpi"
 private const val RU_QUALIFIERS = "ru-w411dp-h480dp-xxhdpi"
 private const val GESTURE_NAV_DP = 24
 private const val BUTTON_NAV_DP = 48
+// Matches only the synthetic custom pool entries, whose names are not localized.
+private const val CUSTOM_QUERY = "custom item"
