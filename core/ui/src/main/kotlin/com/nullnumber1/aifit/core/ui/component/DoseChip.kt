@@ -353,6 +353,7 @@ private fun RollingDoseGroup(
   val measurer = rememberTextMeasurer()
   val words = trailing?.trim()?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
   val firstWord = words.firstOrNull().orEmpty()
+  val headText = " $firstWord"
   Layout(
     content = {
       if (leading != null) Text(leading, style = unitStyle, onTextLayout = onTextLayout)
@@ -363,7 +364,7 @@ private fun RollingDoseGroup(
         Text(trailing, style = unitStyle, onTextLayout = onTextLayout)
         if (words.size > 1) {
           Text(
-            " $firstWord",
+            headText,
             style = unitStyle,
             onTextLayout = onTextLayout,
             modifier = Modifier.clearAndSetSemantics {},
