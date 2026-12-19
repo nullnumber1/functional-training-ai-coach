@@ -57,11 +57,11 @@ class HistoryDetailEditLogSpacingTest {
 
     val nameTag = editNameTag(0, 0, EditNameSide.To)
     val layout = titleLayout(nameTag)
-    assertTrue("the title must wrap: ${layout.lineCount} lines", layout.lineCount > 1)
+    assertTrue(layout.lineCount > 1, "the title must wrap: ${layout.lineCount} lines")
     val target = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }
     assertTrue(
-      "the wrapped title must be taller than its touch target: ${layout.size.height} px",
       layout.size.height > target,
+      "the wrapped title must be taller than its touch target: ${layout.size.height} px",
     )
     assertChipGap(nameTag)
   }
@@ -92,8 +92,8 @@ class HistoryDetailEditLogSpacingTest {
     val expected = with(compose.density) { AppTheme.spacing.xs.toPx() }
     val gap = chipTop - textBottom
     assertTrue(
-      "title to chip gap is $gap px, expected the ${AppTheme.spacing.xs} token ($expected px)",
       abs(gap - expected) <= 1f,
+      "title to chip gap is $gap px, expected the ${AppTheme.spacing.xs} token ($expected px)",
     )
   }
 
@@ -102,7 +102,7 @@ class HistoryDetailEditLogSpacingTest {
       compose.onNodeWithTag(editTitleTag(nameTag), useUnmergedTree = true).fetchSemanticsNode()
     val layouts = mutableListOf<TextLayoutResult>()
     val action = node.config[SemanticsActions.GetTextLayoutResult]
-    assertTrue("the title must report its text layout", action.action?.invoke(layouts) == true)
+    assertTrue(action.action?.invoke(layouts) == true, "the title must report its text layout")
     return layouts.single()
   }
 
