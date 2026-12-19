@@ -2,14 +2,28 @@ package com.nullnumber1.aifit.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 
 internal const val WIDGET_PADDING_DP = 8f
+
+/** Space between block chips; the value of `AppTheme.spacing.s`. */
+internal const val CHIP_SPACING_DP = 8f
 internal const val CHIP_OVERHEAD_CHARS = 2
 internal const val TITLE_FONT_SP = 16f
 internal const val CHIP_FONT_SP = 13f
 internal const val NARROW_CHIP_FONT_SP = 11f
 internal const val DETAIL_FONT_SP = 12f
 internal const val PROGRESS_FONT_SP = 14f
+internal const val ACTION_FONT_SP = 14f
+
+/** Cell size below which the primary action is not drawn: it would crowd the workout text. */
+internal const val ACTION_MIN_CELL_WIDTH_DP = 180f
+internal const val ACTION_MIN_CELL_HEIGHT_DP = 200f
+internal const val ACTION_LABEL_HEIGHT_DP = 52f
+internal const val ACTION_ICON_ONLY_HEIGHT_DP = 48f
+
+/** From this resolved font size the action keeps only its icon and moves the label to TalkBack. */
+internal const val ACTION_LABEL_MAX_FONT_DP = 16f
 internal const val DETAIL_TAG = "widget-workout-detail"
 internal const val DETAIL_TOP_PADDING_DP = 4f
 internal const val CHIP_VERTICAL_PADDING_DP = 4f
@@ -48,6 +62,7 @@ internal data class WidgetMetrics(
   val chip: TextMetrics,
   val detail: TextMetrics,
   val progress: TextMetrics,
+  val action: TextMetrics = progress,
 )
 
 /** What the widget draws after the height budget has dropped everything that does not fit. */
@@ -58,6 +73,7 @@ internal data class NextWorkoutLayout(
   val details: List<String>,
   val showProgress: Boolean,
   val freeHeightDp: Float,
+  val showAction: Boolean = false,
 )
 
 /**
@@ -91,13 +107,15 @@ internal fun titleLineBudget(
   chipRowHeight: Float,
   inProgressLineHeight: Float,
   detailTopPadding: Float,
+  actionHeight: Float = 0f,
 ): Int {
   val available =
     contentHeight(size) -
       titleMetrics.fontPaddingDp -
       chipRowHeight -
       inProgressLineHeight -
-      detailTopPadding
+      detailTopPadding -
+      actionHeight
   return (available / titleMetrics.lineHeightDp).toInt().coerceAtLeast(MIN_TITLE_LINES)
 }
 
@@ -116,6 +134,7 @@ internal fun detailLineBudget(
   chipRowHeight: Float,
   inProgress: Boolean,
   detailTopPadding: Float,
+  actionHeight: Float = 0f,
 ): Int {
   val progressHeight =
     if (inProgress) metrics.progress.lineHeightDp + metrics.progress.fontPaddingDp else 0f
@@ -125,14 +144,16 @@ internal fun detailLineBudget(
       metrics.title.fontPaddingDp -
       chipRowHeight -
       progressHeight -
-      detailTopPadding
+      detailTopPadding -
+      actionHeight
   return (available / detailLineHeight(metrics)).toInt().coerceAtLeast(0)
 }
 
 /**
- * Allocates the cell height in the documented drop order: details first, then the chip row, then
- * title lines. The title is budgeted before anything else, so it never stops at a word prefix while
- * a free line remains. A whole title returns its spare height to the chips and details.
+ * Allocates the cell height in the documented drop order: the primary action first (it is the main
+ * affordance), then the chip row, then details, then title lines. The title is budgeted before
+ * anything else, so it never stops at a word prefix while a free line remains. A whole title
+ * returns its spare height to the chips, details and action.
  */
 internal fun layoutNextWorkout(
   size: DpSize,
@@ -143,6 +164,7 @@ internal fun layoutNextWorkout(
   inProgress: Boolean,
   chipRowHeight: Float,
   detailTopPadding: Float,
+  actionHeight: Float = 0f,
   detailWidthDp: (String) -> Float = { it.length * metrics.detail.charWidthDp },
 ): NextWorkoutLayout {
   val progressHeight =
@@ -164,6 +186,11 @@ internal fun layoutNextWorkout(
       metrics.title.fontPaddingDp -
       progressHeight
 
+  // The action is the main affordance, so it is kept before the chip row: a cell too short for
+  // both shows the action and drops the chips, never the other way around.
+  val showAction = actionHeight > 0f && remaining >= actionHeight
+  if (showAction) remaining -= actionHeight
+
   var showChips = false
   if (hasChips && remaining >= chipRowHeight) {
     showChips = true
@@ -180,6 +207,7 @@ internal fun layoutNextWorkout(
       chipRowHeight = if (showChips) chipRowHeight else 0f,
       inProgress = inProgress,
       detailTopPadding = detailTopPadding,
+      actionHeight = if (showAction) actionHeight else 0f,
     )
   val shownDetails = fitDetails(details, detailBudget, contentWidth(size), detailWidthDp)
   if (shownDetails.isNotEmpty()) {
@@ -193,6 +221,7 @@ internal fun layoutNextWorkout(
     details = shownDetails,
     showProgress = inProgress,
     freeHeightDp = remaining.coerceAtLeast(0f),
+    showAction = showAction,
   )
 }
 
@@ -237,6 +266,26 @@ internal fun chipRowHeight(metrics: WidgetMetrics, narrow: Boolean): Float =
     metrics.chip.fontPaddingDp +
     (if (narrow) NARROW_CHIP_VERTICAL_PADDING_DP else CHIP_VERTICAL_PADDING_DP)
 
+/**
+ * True when the action keeps its text; at large font sizes only the icon and TalkBack label stay.
+ */
+internal fun showActionLabel(metrics: WidgetMetrics): Boolean =
+  metrics.action.fontSizeDp <= ACTION_LABEL_MAX_FONT_DP
+
+/** Height the action button needs in [size], or zero when the cell is too small to carry one. */
+internal fun actionHeightFor(size: DpSize, metrics: WidgetMetrics): Float =
+  if (
+    size.width.value >= ACTION_MIN_CELL_WIDTH_DP && size.height.value >= ACTION_MIN_CELL_HEIGHT_DP
+  ) {
+    if (showActionLabel(metrics)) ACTION_LABEL_HEIGHT_DP else ACTION_ICON_ONLY_HEIGHT_DP
+  } else {
+    0f
+  }
+
+/** Whole characters taken by the gap between two chips at [charWidthDp] per character. */
+internal fun chipGapChars(spacingDp: Float, charWidthDp: Float): Int =
+  ceil(spacingDp / charWidthDp).toInt().coerceAtLeast(0)
+
 private val danglingPunctuation = setOf(',', ':', ';', '-', Char(0x2013))
 private val danglingConjunctions = setOf("и", "and")
 
@@ -261,22 +310,27 @@ internal fun trimDanglingTitle(text: String): String {
 }
 
 /**
- * Picks whole chip labels that fit in [budgetChars], each charged for its own padding. When at
- * least one label is hidden, the count label replaces the tail; trailing visible labels are dropped
- * until the count label fits. The first visible label is never dropped: if the count cannot fit
- * next to it, the count is omitted instead. No returned label is ever cut. [totalCount] is the
- * number of blocks, which may exceed [labels] when only a few kinds are shown.
+ * Picks whole chip labels that fit in [budgetChars], each charged for its own padding and, after
+ * the first, for the [gapChars] between chips. When at least one label is hidden, the count label
+ * replaces the tail; trailing visible labels are dropped until the count label fits. The first
+ * visible label is never dropped: if the count cannot fit next to it, the count is omitted instead.
+ * No returned label is ever cut. [totalCount] is the number of blocks, which may exceed [labels]
+ * when only a few kinds are shown.
  */
 internal fun fitChipLabels(
   labels: List<String>,
   moreLabel: (hidden: Int) -> String,
   budgetChars: Int,
   totalCount: Int = labels.size,
+  gapChars: Int = 0,
 ): List<String> {
+  fun costAt(index: Int, text: String): Int =
+    text.length + CHIP_OVERHEAD_CHARS + if (index > 0) gapChars else 0
+
   var used = 0
   var visible = 0
   while (visible < labels.size) {
-    val cost = labels[visible].length + CHIP_OVERHEAD_CHARS
+    val cost = costAt(visible, labels[visible])
     if (used + cost > budgetChars) break
     used += cost
     visible++
@@ -284,13 +338,13 @@ internal fun fitChipLabels(
   if (visible == totalCount) return labels.take(visible)
   var hidden = totalCount - visible
   var more = moreLabel(hidden)
-  var moreCost = more.length + CHIP_OVERHEAD_CHARS
+  var moreCost = costAt(visible, more)
   while (visible > 1 && used + moreCost > budgetChars) {
-    used -= labels[visible - 1].length + CHIP_OVERHEAD_CHARS
     visible--
+    used -= costAt(visible, labels[visible])
     hidden = totalCount - visible
     more = moreLabel(hidden)
-    moreCost = more.length + CHIP_OVERHEAD_CHARS
+    moreCost = costAt(visible, more)
   }
   return if (used + moreCost <= budgetChars) labels.take(visible) + more else labels.take(visible)
 }

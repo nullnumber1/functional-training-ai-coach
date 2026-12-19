@@ -19,6 +19,8 @@
     <item quantity="other">%1$d упражнения</item>
   </plurals>
   <string name="widget_in_progress">В процессе</string>
+  <string name="widget_action_start">Начать</string>
+  <string name="widget_action_continue">Продолжить</string>
   <string name="widget_generate">Создать</string>
   <string name="widget_no_workouts_yet">Тренировок пока нет</string>
   <string name="widget_last_workout_today">Последняя тренировка сегодня</string>

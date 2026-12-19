@@ -70,12 +70,14 @@ internal fun measureWidgetMetrics(
   detailSample: String,
   progressLabel: String,
   chipFontSp: Float,
+  actionSample: String = detailSample,
 ): WidgetMetrics =
   WidgetMetrics(
     title = measureTextMetrics(context, title, TITLE_FONT_SP, bold = true),
     chip = measureTextMetrics(context, chipLabel, chipFontSp, bold = false),
     detail = measureTextMetrics(context, detailSample, DETAIL_FONT_SP, bold = false),
     progress = measureTextMetrics(context, progressLabel, PROGRESS_FONT_SP, bold = false),
+    action = measureTextMetrics(context, actionSample, ACTION_FONT_SP, bold = false),
   )
 
 /** Width in dp that [text] takes on one line in the detail style. */

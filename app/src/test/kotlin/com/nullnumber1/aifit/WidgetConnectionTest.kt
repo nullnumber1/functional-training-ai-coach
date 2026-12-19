@@ -10,6 +10,9 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
+import com.nullnumber1.aifit.core.data.settings.PaletteSetting
+import com.nullnumber1.aifit.core.data.settings.ThemeModeSetting
 import com.nullnumber1.aifit.core.data.workout.WorkoutQueries
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -19,10 +22,12 @@ import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.theme.AppPalette
 import com.nullnumber1.aifit.widget.NextWorkoutWidgetReceiver
 import com.nullnumber1.aifit.widget.R as WidgetR
 import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import com.nullnumber1.aifit.widget.WidgetState
+import com.nullnumber1.aifit.widget.WidgetTheme
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -97,9 +102,16 @@ class WidgetConnectionTest {
     val workouts = FakeWorkoutQueries()
     var activeZone = ZoneId.of("UTC")
     val clock = FixedClock(Instant.parse("2026-12-07T00:30:00Z"))
-    val source = createWidgetDataSource(workouts, clock) { activeZone }
+    val source =
+      createWidgetDataSource(
+        workouts = workouts,
+        clock = clock,
+        zone = { activeZone },
+        appearance = { AppearanceSettings() },
+        systemDark = { false },
+      )
 
-    assertEquals(WidgetState.NoNext(null), source.load())
+    assertEquals(WidgetState.NoNext(null), source.load().state)
 
     val completed =
       sampleWorkout(
@@ -108,11 +120,11 @@ class WidgetConnectionTest {
         completedAt = "2026-12-06T23:30:00Z",
       )
     workouts.records.value = listOf(completed)
-    assertEquals(WidgetState.NoNext(1), source.load())
+    assertEquals(WidgetState.NoNext(1), source.load().state)
 
     // In UTC+3 (Europe/Moscow), 2026-12-06T23:30Z is already 2026-12-07.
     activeZone = ZoneId.of("Europe/Moscow")
-    assertEquals(WidgetState.NoNext(0), source.load())
+    assertEquals(WidgetState.NoNext(0), source.load().state)
 
     val generated =
       sampleWorkout(
@@ -131,7 +143,7 @@ class WidgetConnectionTest {
         estimatedMinutes = 35,
         exerciseCount = 0,
       ),
-      source.load(),
+      source.load().state,
     )
 
     val running = generated.copy(status = WorkoutStatus.InProgress)
@@ -145,8 +157,63 @@ class WidgetConnectionTest {
         estimatedMinutes = 35,
         exerciseCount = 0,
       ),
-      source.load(),
+      source.load().state,
     )
+  }
+
+  @Test
+  fun `widget data source carries the app palette and the resolved dark mode`() = runTest {
+    val workouts = FakeWorkoutQueries()
+    val clock = FixedClock(Instant.parse("2026-12-07T00:30:00Z"))
+    var appearance =
+      AppearanceSettings(
+        mode = ThemeModeSetting.Dark,
+        pureBlack = true,
+        palette = PaletteSetting.Ember,
+      )
+    var systemDark = false
+    val source =
+      createWidgetDataSource(
+        workouts = workouts,
+        clock = clock,
+        zone = { ZoneId.of("UTC") },
+        appearance = { appearance },
+        systemDark = { systemDark },
+      )
+
+    assertEquals(
+      WidgetTheme(AppPalette.Ember, dark = true, pureBlack = true),
+      source.load().theme,
+    )
+
+    appearance = AppearanceSettings()
+    systemDark = true
+    assertEquals(WidgetTheme(AppPalette.Classic, dark = true), source.load().theme)
+  }
+
+  @Test
+  fun `appearance changes trigger widget updates once per distinct value`() = runTest {
+    val appearance = MutableStateFlow(AppearanceSettings())
+    var updates = 0
+    val job =
+      observeAppearanceForWidget(
+        appearance = appearance,
+        scope = this,
+        updater = { updates++ },
+      )
+
+    advanceUntilIdle()
+    assertEquals(1, updates)
+
+    appearance.value = AppearanceSettings(palette = PaletteSetting.Ember)
+    advanceUntilIdle()
+    assertEquals(2, updates)
+
+    appearance.value = AppearanceSettings(palette = PaletteSetting.Ember)
+    advanceUntilIdle()
+    assertEquals(2, updates)
+
+    job.cancel()
   }
 
   @Test

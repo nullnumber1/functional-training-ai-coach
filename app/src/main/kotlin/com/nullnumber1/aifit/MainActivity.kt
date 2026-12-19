@@ -15,10 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.settings.PaletteSetting
 import com.nullnumber1.aifit.core.data.settings.ThemeModeSetting
-import com.nullnumber1.aifit.core.ui.theme.AppPalette
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import com.nullnumber1.aifit.core.ui.theme.ThemeMode
-import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -62,30 +59,6 @@ class MainActivity : ComponentActivity() {
     widgetLaunch.value = WidgetLaunchEvent(++nextLaunchId, launch)
   }
 }
-
-/** Appearance preferences from DataStore drive the theme on every launch. */
-internal fun AppearanceSettings.toThemeSettings(): ThemeSettings =
-  ThemeSettings(
-    mode =
-      when (mode) {
-        ThemeModeSetting.System -> ThemeMode.System
-        ThemeModeSetting.Light -> ThemeMode.Light
-        ThemeModeSetting.Dark -> ThemeMode.Dark
-      },
-    pureBlack = pureBlack,
-    dynamicColor = dynamicColor,
-    palette =
-      when (palette) {
-        PaletteSetting.Classic -> AppPalette.Classic
-        PaletteSetting.Ember -> AppPalette.Ember
-        PaletteSetting.Ocean -> AppPalette.Ocean
-        PaletteSetting.Teal -> AppPalette.Teal
-        PaletteSetting.Forest -> AppPalette.Forest
-        PaletteSetting.Violet -> AppPalette.Violet
-        PaletteSetting.Rose -> AppPalette.Rose
-        PaletteSetting.Neon -> AppPalette.Neon
-      },
-  )
 
 /**
  * Holds the content until DataStore reports the stored appearance. Painting defaults first would
