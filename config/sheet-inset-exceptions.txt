@@ -4,13 +4,6 @@
 features/catalog/src/main/kotlin/com/nullnumber1/aifit/features/catalog/list/FilterSheet.kt #549
 features/checkin/src/main/kotlin/com/nullnumber1/aifit/features/checkin/today/TodayScreen.kt #549
 features/onboarding/src/main/kotlin/com/nullnumber1/aifit/features/onboarding/OnboardingContent.kt #549
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/ApiKeySheet.kt #548
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/EquipmentPickerSheet.kt #548
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/PaletteSheet.kt #548
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/SeedSheet.kt #548
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/SourcesSheet.kt #548
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/TextValueSheet.kt #548
-features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/sheet/TokenBudgetSheet.kt #548
 features/summary/src/main/kotlin/com/nullnumber1/aifit/features/summary/ReviewEditors.kt #549
 features/workout/src/main/kotlin/com/nullnumber1/aifit/features/workout/edit/ExercisePickerSheet.kt #549
 features/workout/src/main/kotlin/com/nullnumber1/aifit/features/workout/edit/TimerEditSheet.kt #549
