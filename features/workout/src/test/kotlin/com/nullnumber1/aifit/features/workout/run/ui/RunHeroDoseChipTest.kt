@@ -41,6 +41,9 @@ class RunHeroDoseChipTest {
       format = BlockFormat.Flow,
       name = "Круговые вращения руками",
       item = Item("arm-circles", null, null, REPS, null, null, null, null, null, null),
+      // A multi-item Flow block names no current exercise (#526), so the hero shows the card only
+      // for a single-item block.
+      itemCount = 1,
     )
     assertWholeChip("10 повторений")
   }
@@ -68,7 +71,13 @@ class RunHeroDoseChipTest {
     assertWholeChip("1 min 30 s rest")
   }
 
-  private fun render(kind: BlockKind, format: BlockFormat, name: String, item: Item) {
+  private fun render(
+    kind: BlockKind,
+    format: BlockFormat,
+    name: String,
+    item: Item,
+    itemCount: Int = 2,
+  ) {
     val base = sampleRunState()
     val state =
       base.copy(
@@ -76,7 +85,7 @@ class RunHeroDoseChipTest {
           base.block.copy(
             kind = kind,
             format = format,
-            items = listOf(ItemUi(0, name, item, false), ItemUi(1, name, item, false)),
+            items = List(itemCount) { index -> ItemUi(index, name, item, false) },
           ),
         itemIndex = 0,
         techniqueAvailable = true,
