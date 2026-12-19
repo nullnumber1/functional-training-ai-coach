@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
@@ -186,7 +187,20 @@ class ChoiceButtonGroupTest {
   }
 
   @Test
-  fun `a checked label that fits keeps the check beside it`() {
+  fun `a checked label that fits keeps the check beside it`() =
+    assertCheckBesideShortLabel(width = 120.dp)
+
+  /**
+   * At double font scale the one-line row is 48 dp and the old check-above layout is 64 dp, so the
+   * height assertion guards on its own there; at font scale 1 both layouts are clamped to the touch
+   * target and the check position is the guard.
+   */
+  @Test
+  @Config(fontScale = 2f)
+  fun `a checked label that fits keeps the check beside it at double font scale`() =
+    assertCheckBesideShortLabel(width = 200.dp)
+
+  private fun assertCheckBesideShortLabel(width: Dp) {
     val selected = "Home"
     compose.setContent {
       AppTheme {
@@ -196,7 +210,7 @@ class ChoiceButtonGroupTest {
             selected = selected,
             optionLabel = { it },
             onSelect = {},
-            modifier = Modifier.width(120.dp),
+            modifier = Modifier.width(width),
             allowOverflow = false,
             wrapWhenCrowded = true,
             wrappedCheckOnOwnLine = true,
@@ -222,10 +236,15 @@ class ChoiceButtonGroupTest {
       compose
         .onNodeWithTag(ChoiceButtonGroupTags.CHECK, useUnmergedTree = true)
         .fetchSemanticsNode()
-    val checkCenter = check.boundsInRoot.center.y
+    val checkBounds = check.boundsInRoot
     assertTrue(
-      "the check center $checkCenter is outside the first label line $firstLineTop..$firstLineBottom",
-      checkCenter in firstLineTop..firstLineBottom,
+      "the check center ${checkBounds.center.y} is outside the first label line " +
+        "$firstLineTop..$firstLineBottom",
+      checkBounds.center.y in firstLineTop..firstLineBottom,
+    )
+    assertTrue(
+      "the check is not before the label: $checkBounds vs ${label.boundsInRoot}",
+      checkBounds.right <= label.boundsInRoot.left + 1f,
     )
   }
 
