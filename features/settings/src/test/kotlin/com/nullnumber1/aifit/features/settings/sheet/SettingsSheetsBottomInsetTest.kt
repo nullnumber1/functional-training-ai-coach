@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.features.settings.vm.SourcesUiState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.model.MultipleFailureException
 import org.robolectric.annotation.Config
 
 /**
@@ -66,15 +67,29 @@ class SettingsSheetsBottomInsetTest {
   fun `Russian sheets clear the button navigation bar at double font size`() =
     checkAllSheets(BUTTON_NAV_DP)
 
+  /**
+   * Renders every sheet in the same configuration and reports all that fail, so one run names every
+   * sheet that ends under the navigation bar instead of only the first.
+   */
   private fun checkAllSheets(navBarDp: Int) {
     val cases = sheetCases()
     val selected = mutableStateOf(0)
     compose.renderSheetWithNavigationBar(navBarDp) { cases[selected.value].content() }
-    cases.forEachIndexed { index, sheet ->
-      compose.runOnIdle { selected.value = index }
-      compose.assertLastElementClearsNavigationBar(sheet.lastElement(), navBarDp, sheet.name)
+    val failures: List<Throwable> = cases.mapIndexedNotNull { index, sheet ->
+      try {
+        compose.runOnIdle { selected.value = index }
+        compose.assertLastElementClearsNavigationBar(sheet.lastElement(), navBarDp, sheet.name)
+        null
+      } catch (failure: AssertionError) {
+        failure.named(sheet.name)
+      }
     }
+    MultipleFailureException.assertEmpty(failures)
   }
+
+  private fun AssertionError.named(sheetName: String): AssertionError =
+    if (message.orEmpty().startsWith("$sheetName:")) this
+    else AssertionError("$sheetName: ${message.orEmpty()}", this)
 
   private fun sheetCases(): List<SheetCase> =
     listOf(
