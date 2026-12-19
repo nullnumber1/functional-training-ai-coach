@@ -77,18 +77,22 @@ class HistoryDetailEditLogSpacingTest {
     }
   }
 
-  /** The text bottom comes from the text node and its layout, the chip top from the chip node. */
+  /**
+   * The text bottom comes from the text node and its layout, the chip top from the chip node. Both
+   * are read from the unclipped layout position: at double font the edit log lies below the visible
+   * part of the screen, where bounds in root are clipped to the viewport edge.
+   */
   private fun assertChipGap(nameTag: String) {
     val text = compose.onNodeWithTag(editTitleTag(nameTag), useUnmergedTree = true)
     val textNode = text.fetchSemanticsNode()
     val layout = titleLayout(nameTag)
-    val textBottom = textNode.boundsInRoot.top + layout.getLineBottom(layout.lineCount - 1)
+    val textBottom = textNode.positionInRoot.y + layout.getLineBottom(layout.lineCount - 1)
     val chipTop =
       compose
         .onNodeWithTag(editValueTag(nameTag, EditNameSide.From), useUnmergedTree = true)
         .fetchSemanticsNode()
-        .boundsInRoot
-        .top
+        .positionInRoot
+        .y
     val expected = with(compose.density) { AppTheme.spacing.xs.toPx() }
     val gap = chipTop - textBottom
     assertTrue(
