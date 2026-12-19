@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.core.model.history.actualDurationMinutes
 import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.planChanges
 import com.nullnumber1.aifit.core.model.history.runSessionLog
+import com.nullnumber1.aifit.core.model.resolveExerciseId
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.CheckinUi
@@ -26,6 +27,7 @@ import com.nullnumber1.aifit.features.history.detail.EditChangeUi
 import com.nullnumber1.aifit.features.history.detail.EditUi
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailUiState
 import com.nullnumber1.aifit.features.history.detail.SetFact
+import com.nullnumber1.aifit.features.history.detail.nameOnlyTechnique
 import com.nullnumber1.aifit.features.history.list.HistoryRowUi
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,7 +41,7 @@ data class DetailItemData(
   /** English catalog name shown under [name] only when a localized name differs from it. */
   val nameEnglish: String? = null,
   /** Resolved technique already localized by the shared catalog snapshot. */
-  val technique: TechniqueContent = TechniqueContent(name, emptyList(), emptyList()),
+  val technique: TechniqueContent = nameOnlyTechnique(name),
 )
 
 /** One block of the stored plan with its fact and feedback outcome. */
@@ -206,7 +208,7 @@ internal fun detailState(
           it.at.toJavaInstant().atZone(zone).toLocalDateTime(),
           it.source,
           it.feedbackText,
-          editChanges(it.before, it.after, names),
+          editChanges(it.before, it.after, names, techniques),
         )
       },
     effort = record.feedback?.effort,
@@ -264,13 +266,21 @@ private fun DetailBlockData.toUi(): DetailBlockUi =
     completed = completed,
   )
 
-/** Resolved technique of a row; a proposed exercise keeps its own name and no catalog content. */
+/**
+ * Resolved technique of a row, looked up through the current catalog id so an item stored under a
+ * merged id opens the kept exercise. A proposed exercise or an id outside the catalog keeps its own
+ * name and no catalog content.
+ */
 private fun itemTechnique(
   item: Item,
   name: String,
   techniques: Map<String, TechniqueContent>,
 ): TechniqueContent =
-  item.exerciseId?.let { techniques[it] } ?: TechniqueContent(name, emptyList(), emptyList())
+  item.exerciseId?.let { techniques[it] ?: techniques[resolveExerciseId(it)] }
+    ?: nameOnlyTechnique(name)
+
+/** Coach note a technique sheet shows for one version of an item, as a block item row does. */
+private fun itemNote(item: Item): String? = item.note ?: item.newExercise?.description
 
 /** Catalog name for a catalog id, or the proposed name; the raw id is the last fallback. */
 private fun itemName(item: Item, names: Map<String, String>): String =
@@ -294,20 +304,45 @@ private fun editChanges(
   before: WorkoutPlan,
   after: WorkoutPlan,
   names: Map<String, String>,
-): List<EditChangeUi> = planChanges(before, after).map { it.toChangeUi(names) }
+  techniques: Map<String, TechniqueContent>,
+): List<EditChangeUi> = planChanges(before, after).map { it.toChangeUi(names, techniques) }
 
-private fun PlanChange.toChangeUi(names: Map<String, String>): EditChangeUi =
-  when (this) {
+private fun PlanChange.toChangeUi(
+  names: Map<String, String>,
+  techniques: Map<String, TechniqueContent>,
+): EditChangeUi {
+  fun name(item: Item) = itemName(item, names)
+  fun technique(item: Item) = itemTechnique(item, name(item), techniques)
+  return when (this) {
     is PlanChange.ExerciseSwapped ->
-      EditChangeUi.ExerciseSwapped(itemName(from, names), itemName(to, names))
-    is PlanChange.ItemAdded -> EditChangeUi.ItemAdded(itemName(added, names))
-    is PlanChange.ItemRemoved -> EditChangeUi.ItemRemoved(itemName(removed, names))
-    is PlanChange.ItemChanged -> EditChangeUi.ItemChanged(itemName(exercise, names))
+      EditChangeUi.ExerciseSwapped(
+        from = name(from),
+        to = name(to),
+        fromTechnique = technique(from),
+        toTechnique = technique(to),
+        fromNote = itemNote(from),
+        toNote = itemNote(to),
+      )
+    is PlanChange.ItemAdded ->
+      EditChangeUi.ItemAdded(name(added), technique(added), itemNote(added))
+    is PlanChange.ItemRemoved ->
+      EditChangeUi.ItemRemoved(name(removed), technique(removed), itemNote(removed))
+    is PlanChange.ItemChanged ->
+      EditChangeUi.ItemChanged(name(exercise), technique(exercise), itemNote(exercise))
     is PlanChange.DoseChanged ->
-      EditChangeUi.DoseChanged(itemName(exercise, names), field, from, to)
-    is PlanChange.LoadChanged -> EditChangeUi.LoadChanged(itemName(exercise, names), from, to)
+      EditChangeUi.DoseChanged(
+        name(exercise),
+        field,
+        from,
+        to,
+        technique(exercise),
+        itemNote(exercise),
+      )
+    is PlanChange.LoadChanged ->
+      EditChangeUi.LoadChanged(name(exercise), from, to, technique(exercise), itemNote(exercise))
     is PlanChange.BlockAdded -> EditChangeUi.BlockAdded(added.kind)
     is PlanChange.BlockRemoved -> EditChangeUi.BlockRemoved(removed.kind)
     is PlanChange.BlockChanged -> EditChangeUi.BlockChanged(block + 1)
     PlanChange.PlanTextChanged -> EditChangeUi.PlanTextChanged
   }
+}

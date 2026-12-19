@@ -164,6 +164,30 @@ internal class WorkoutRunTechniqueViewModelTest {
     }
 
   @Test
+  fun `technique follows the sets item the finished rests moved the hero to`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModel(FakeRunWorkouts(threePositionRecord()), timer)
+      val collector = launch { vm.state.collect {} }
+      advanceUntilIdle()
+      repeat(2) {
+        vm.onAdjustEvent(RunAdjustEvent.Rest)
+        advanceUntilIdle()
+        vm.skipRest()
+        advanceUntilIdle()
+      }
+      assertEquals(1, assertIs<RunScreenState.Ready>(vm.state.value).run.itemIndex)
+
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      advanceUntilIdle()
+      collector.cancel()
+
+      val sheet = assertIs<RunSheet.Technique>(vm.sheet.value)
+      assertEquals(1, sheet.item)
+      assertEquals("Second movement", sheet.content.name)
+    }
+
+  @Test
   fun `a position without catalog technique still opens a sheet`() =
     runTest(dispatcher) {
       val vm =
@@ -276,6 +300,47 @@ internal class WorkoutRunTechniqueViewModelTest {
 
       vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
       assertNull(vm.sheet.value)
+    }
+
+  @Test
+  fun `technique from the item sheet returns to the same draft`() =
+    runTest(dispatcher) {
+      val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      val draft = assertIs<RunSheet.ItemEdit>(vm.sheet.value)
+
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueFromItem)
+      advanceUntilIdle()
+      val technique = assertIs<RunSheet.Technique>(vm.sheet.value)
+      assertEquals(draft, technique.returnTo)
+      assertEquals(draft.draft, technique.draft)
+
+      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
+      assertEquals(draft, vm.sheet.value)
+    }
+
+  @Test
+  fun `technique from a picker row returns to the same picker and query`() =
+    runTest(dispatcher) {
+      val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenItem(STRENGTH, 0))
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.OpenPickerFromItem)
+      advanceUntilIdle()
+      vm.onAdjustEvent(RunAdjustEvent.Query("squat"))
+      val picker = assertIs<RunSheet.ExercisePicker>(vm.sheet.value)
+
+      vm.onAdjustEvent(
+        RunAdjustEvent.OpenTechniqueFromOption(picker.options.first { it.id == "back-squat" }),
+      )
+      advanceUntilIdle()
+      assertIs<RunSheet.Technique>(vm.sheet.value)
+
+      vm.onAdjustEvent(RunAdjustEvent.DismissSheet)
+      assertEquals(picker, vm.sheet.value)
     }
 
   /** Three catalog movements in the current block, so a row tap can target a non-hero item. */

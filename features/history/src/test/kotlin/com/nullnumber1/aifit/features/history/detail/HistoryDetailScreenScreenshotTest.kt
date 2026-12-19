@@ -3,6 +3,9 @@ package com.nullnumber1.aifit.features.history.detail
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +15,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.data.catalog.localizedNames
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
@@ -219,6 +223,18 @@ class HistoryDetailScreenScreenshotTest {
   fun editsLongNamesDoubleFontLight() =
     capture(longEditsDetail(), ThemeMode.Light, "history_detail_edits_long_font_light")
 
+  /** Narrow window, Russian, double font: every tappable name wraps in full and between words. */
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w320dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun editsRussianNarrowDoubleFontLight() {
+    captureRussianLong(
+      russianEditsDetail(),
+      ThemeMode.Light,
+      "history_detail_edits_ru_narrow_font_light",
+    )
+    assertEditNamesStayWhole(expected = 6)
+  }
+
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
   fun russianLight() = captureRussian(ThemeMode.Light, "history_detail_ru_light")
@@ -334,6 +350,34 @@ class HistoryDetailScreenScreenshotTest {
     assertWordsStayWhole("Overhead press")
   }
 
+  /** Each edit-log name button wraps only between words; none is cut to a line count. */
+  private fun assertEditNamesStayWhole(expected: Int) {
+    val names =
+      compose
+        .onAllNodes(
+          SemanticsMatcher("edit name") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(HISTORY_EDIT_NAME_TAG) ==
+              true
+          },
+        )
+        .fetchSemanticsNodes()
+    assertEquals(expected, names.size)
+    names.forEach { node ->
+      val layouts = mutableListOf<TextLayoutResult>()
+      assertEquals(true, node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts))
+      val layout = layouts.single()
+      val text = layout.layoutInput.text.text
+      assertTrue(!layout.hasVisualOverflow, "$text is cut")
+      for (line in 0 until layout.lineCount) {
+        val end = layout.getLineEnd(line, visibleEnd = true)
+        assertTrue(
+          end == text.length || text[end] == ' ' || text[end - 1] == '-',
+          "$text breaks inside a word at $end",
+        )
+      }
+    }
+  }
+
   /** A wrapped name must break only between words, never inside one. */
   private fun assertWordsStayWhole(text: String) {
     val layouts = mutableListOf<TextLayoutResult>()
@@ -383,6 +427,41 @@ class HistoryDetailScreenScreenshotTest {
         ),
       effort = null,
       howItWent = null,
+    )
+
+  /** Every kind of edit-log name in Russian, with the longest names, plus a plain block row. */
+  private fun russianEditsDetail(): HistoryDetailUiState.Content =
+    sampleDetailContent.copy(
+      title = "Сила",
+      checkin = null,
+      blocks = emptyList(),
+      edits =
+        listOf(
+          EditUi(
+            LocalDateTime.of(2026, 12, 28, 9, 12),
+            EditSource.AiFeedback,
+            "Болит плечо",
+            listOf(
+              EditChangeUi.ExerciseSwapped(
+                "Румынская становая тяга",
+                "Румынская становая тяга на одной ноге с гантелями",
+              ),
+              EditChangeUi.DoseChanged(
+                "Румынская становая тяга на одной ноге с гантелями",
+                DoseField.Reps,
+                5,
+                3,
+              ),
+              EditChangeUi.ItemAdded("Отжимание от пола с узкой постановкой рук"),
+              EditChangeUi.ItemRemoved("Жим штанги стоя над головой"),
+              EditChangeUi.ItemChanged("Приседание со штангой в глубоком седе"),
+              EditChangeUi.BlockAdded(BlockKind.Mobility),
+            ),
+          ),
+        ),
+      effort = null,
+      howItWent = null,
+      place = PlaceLabel.Named("Дом"),
     )
 
   /** Two completed sets with different doses: weight, reps and a whole-minute duration. */

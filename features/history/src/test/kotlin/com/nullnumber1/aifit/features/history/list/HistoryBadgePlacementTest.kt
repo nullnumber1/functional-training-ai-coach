@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.LONG_EN_TITLE
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
@@ -124,6 +125,9 @@ class HistoryBadgePlacementTest {
 
   /** The badge must sit below the name, which then wraps exactly as it does at full width. */
   private fun checkFullWidthWithBadgeBelow(title: String) {
+    // The row shows the title with break opportunities after its hyphens (#525); the plain
+    // reference text uses the same displayed string so both wrap by the same rules.
+    val shown = title.breakableAfterHyphens()
     // One setContent per test: the same tree first shows the row, then a plain text at the width
     // the name occupies once the badge is below.
     val referenceWidth = mutableStateOf<Float?>(null)
@@ -140,7 +144,7 @@ class HistoryBadgePlacementTest {
         } else {
           Box(Modifier.width(with(compose.density) { widthPx.toDp() })) {
             Text(
-              title,
+              shown,
               style = MaterialTheme.typography.titleMedium,
               onTextLayout = { referenceLines = it.lineCount },
             )
@@ -149,7 +153,7 @@ class HistoryBadgePlacementTest {
       }
     }
     compose.waitForIdle()
-    val name = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
+    val name = compose.onNodeWithText(shown, useUnmergedTree = true).fetchSemanticsNode()
     val layout = layoutOf(name, title)
     val badge = badgeBounds()
     val nameBounds = name.boundsInRoot

@@ -215,7 +215,7 @@ class RunAdjustControllerTest {
         dictation = RunDictationController(scope, noOpAppScope, null, null),
         writes = Mutex(),
         currentBlock = { STRENGTH },
-        timerStatus = { null },
+        heroItem = { _, _ -> null },
         onTimerChanged = { _, _ -> },
       )
     return controller to sheets

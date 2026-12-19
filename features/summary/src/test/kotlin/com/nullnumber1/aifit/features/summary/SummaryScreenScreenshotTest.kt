@@ -106,9 +106,10 @@ class SummaryScreenScreenshotTest {
     assertAllTextFromResources(
       compose,
       allow = { text ->
-        // Synthetic title and resolved catalog names passed by this test.
+        // Synthetic title, resolved catalog names and the entered weight passed by this test.
         text == "Morning strength" ||
-          text in reviewNames.values.flatMap { listOf(it.nameLocal, it.nameEnglish) }
+          text in reviewNames.values.flatMap { listOf(it.nameLocal, it.nameEnglish) } ||
+          text == "62.5"
       },
     )
   }

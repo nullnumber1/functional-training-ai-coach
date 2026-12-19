@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HYPHENATED_RU_TITLE
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
@@ -48,10 +49,17 @@ class HistoryListLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
-  private fun render() {
+  /** A hyphenated Russian compound in the row headline breaks after its hyphens. */
+  @Test
+  fun hyphenatedTitleRow() {
+    render(listOf(rows().first().copy(id = "hyphenated-title", title = HYPHENATED_RU_TITLE)))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  private fun render(rows: List<HistoryRowUi> = rows()) {
     compose.setContent {
       matrix.Content {
-        AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows()), {}, {}) } }
+        AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
       }
     }
     compose.waitForIdle()

@@ -87,7 +87,7 @@ class RunExercisePagerTest {
     compose.onNodeWithText(position(1)).assertIsDisplayed()
   }
 
-  /** A Sets page with no sets left is rejected: the pager returns to the item still in progress. */
+  /** A page the owner rejects, such as an EMOM page: the pager returns to the current item. */
   @Test
   fun `a rejected swipe returns the pager and the label to the current item`() {
     var state by mutableStateOf(sampleRunState().copy(itemIndex = 1, techniqueAvailable = true))

@@ -223,23 +223,23 @@ internal object RunMapping {
     }
 
   /**
-   * The first position with an unmarked planned set; when all are done, the last one. An EMOM
+   * The automatic position. A Sets block shows the first item in block order that still has rests
+   * to count (#439); an item planned without rest cannot be counted by rests, so it is skipped and
+   * reached only by a swipe. When no item can be counted by rests at all, the first item with an
+   * unmarked set is used, as before. When nothing is left, the last item stays shown. An EMOM
    * position follows the timer's interval; other timed formats have no step-by-step position.
    */
   fun currentItemIndex(block: Block, done: Set<Pair<Int, Int>>, round: Int?): Int? =
     when (block.format) {
-      BlockFormat.Sets ->
-        block.items.indices.firstOrNull { index ->
-          (0 until (block.items[index].sets ?: 0)).any { (index to it) !in done }
-        } ?: block.items.lastIndex.takeIf { block.items.isNotEmpty() }
+      BlockFormat.Sets -> setsItemIndex(block, done)
       BlockFormat.Emom -> emomItemIndex(block.items.size, round)
       else -> null
     }
 
   /**
    * Position the hero shows. A manual page wins for every format except EMOM, whose page follows
-   * the interval. A Sets page with no sets left is rejected: the automatic position with sets left
-   * stays shown, so finishing an item advances the pager instead of viewing a completed one.
+   * the interval. A Sets page whose sets are all done is shown too (#439): the owner may look back
+   * at a finished item, and the pager moves on only when a counted rest completes the shown item.
    */
   fun shownItemIndex(block: Block, done: Set<Pair<Int, Int>>, round: Int?, manual: Int?): Int? {
     if (block.items.isEmpty()) return null
@@ -248,10 +248,18 @@ internal object RunMapping {
     return when {
       page == null -> automatic
       block.format == BlockFormat.Emom -> automatic
-      block.format == BlockFormat.Sets &&
-        (0 until (block.items[page].sets ?: 0)).all { (page to it) in done } -> automatic
       else -> page
     }
+  }
+
+  private fun setsItemIndex(block: Block, done: Set<Pair<Int, Int>>): Int? {
+    if (block.items.isEmpty()) return null
+    fun planned(index: Int) = block.items[index].sets ?: 0
+    fun open(index: Int) = (0 until planned(index)).any { (index to it) !in done }
+    val countable =
+      block.items.indices.filter { planned(it) > 0 && (block.items[it].restSec ?: 0) > 0 }
+    val candidates = countable.ifEmpty { block.items.indices.toList() }
+    return candidates.firstOrNull(::open) ?: block.items.lastIndex
   }
 
   private fun runningTimer(status: TimerStatus, format: BlockFormat): TimerUi {

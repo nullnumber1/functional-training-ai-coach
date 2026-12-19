@@ -8,6 +8,8 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.model.withMergedIds
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.techniqueContentFor
 import java.time.ZoneId
 import kotlin.time.Clock
 import kotlin.time.toJavaInstant
@@ -34,7 +36,7 @@ private fun WorkoutRepository.observePlaceLabels() =
  */
 class ProgressViewModel(
   workouts: WorkoutRepository,
-  catalog: CatalogRepository,
+  private val catalog: CatalogRepository,
   private val clock: Clock = Clock.System,
   zone: ZoneId,
 ) : ViewModel() {
@@ -90,6 +92,10 @@ class ProgressViewModel(
   fun selectExercise(id: String) {
     selectedExercise.value = id
   }
+
+  /** Technique of one lift, resolved by id and the name the chart already shows. */
+  suspend fun techniqueContent(exerciseId: String, name: String): TechniqueContent? =
+    catalog.techniqueContentFor(exerciseId, name)
 
   /** Supplied by the screen, whose configuration locale follows the app's language selection. */
   fun setDateFormatter(formatter: AppDateFormatter) {

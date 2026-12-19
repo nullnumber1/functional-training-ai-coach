@@ -51,7 +51,7 @@ class WorkoutRunTechniqueTest {
     val state =
       sampleRunState()
         .copy(
-          block = sampleBlock().copy(format = BlockFormat.Amrap),
+          block = sampleBlock().copy(format = BlockFormat.Emom),
           itemIndex = null,
           techniqueAvailable = true,
         )

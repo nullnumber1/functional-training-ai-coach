@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.features.workout.model.BlockUi
@@ -150,7 +151,7 @@ class RunMappingTest {
   }
 
   @Test
-  fun `sets advances without a manual page and rejects a completed one`() {
+  fun `sets advances without a manual page and shows a completed one when swiped to`() {
     val first = Item("first", null, 2, 8, null, null, null, null, null, null)
     val second = Item("second", null, 2, 8, null, null, null, null, null, null)
     val block =
@@ -163,11 +164,86 @@ class RunMappingTest {
       )
     val firstDone = setOf(0 to 0, 0 to 1)
 
-    // Automatic position skips the finished item; a manual page to it is rejected.
+    // Automatic position skips the finished item; a manual page to it is shown (#439).
     assertEquals(0, RunMapping.shownItemIndex(block, emptySet(), null, null))
     assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, null))
-    assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, 0))
+    assertEquals(0, RunMapping.shownItemIndex(block, firstDone, null, 0))
     assertEquals(1, RunMapping.shownItemIndex(block, firstDone, null, 1))
+  }
+
+  @Test
+  fun `sets position skips an item without rest and picks the first item with rests left`() {
+    val noRest = Item("no-rest", null, 2, 8, null, null, null, null, null, null)
+    val rested = Item("rested", null, 2, 8, null, null, null, null, 60, null)
+    val block =
+      Block(
+        BlockKind.Strength,
+        BlockFormat.Sets,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(rested, noRest, rested, rested),
+        null,
+      )
+
+    assertEquals(0, RunMapping.currentItemIndex(block, emptySet(), null))
+    // The first item is done: the item without rest is skipped.
+    assertEquals(2, RunMapping.currentItemIndex(block, setOf(0 to 0, 0 to 1), null))
+    // The last item is done while the third still has rests: block order wins.
+    val lastDone = setOf(0 to 0, 0 to 1, 3 to 0, 3 to 1)
+    assertEquals(2, RunMapping.currentItemIndex(block, lastDone, null))
+    // Nothing countable is left: the last item stays shown.
+    val allDone = lastDone + setOf(2 to 0, 2 to 1)
+    assertEquals(3, RunMapping.currentItemIndex(block, allDone, null))
+    // A swipe still shows the item without rest.
+    assertEquals(1, RunMapping.shownItemIndex(block, emptySet(), null, 1))
+  }
+
+  @Test
+  fun `a rest count is capped at the planned sets and an item without sets is complete`() {
+    val block =
+      Block(
+        BlockKind.Strength,
+        BlockFormat.Sets,
+        TimerSpec(null, null, null, null, null, null),
+        listOf(
+          Item("two", null, 2, 8, null, null, null, null, 60, null),
+          Item("none", null, null, 8, null, null, null, null, 60, null),
+        ),
+        null,
+      )
+
+    val first = countRest(RestCounts(), 1, block, 0)
+    assertEquals(listOf(1, 0), first.counts.items)
+    assertFalse(first.completed)
+    val second = countRest(first.counts, 1, block, 0)
+    assertEquals(listOf(2, 0), second.counts.items)
+    assertTrue(second.completed)
+    val third = countRest(second.counts, 1, block, 0)
+    assertEquals(listOf(2, 0), third.counts.items)
+    assertFalse(third.completed)
+    val none = countRest(third.counts, 1, block, 1)
+    assertEquals(listOf(2, 0), none.counts.items)
+    assertFalse(none.completed)
+    // Counts of another block never apply.
+    assertEquals(listOf(1, 0), countRest(third.counts, 2, block, 0).counts.items)
+  }
+
+  @Test
+  fun `progress is the union of logged sets and finished rests of the block`() {
+    val record =
+      RunVmFixtures.record(
+        setLogs =
+          listOf(
+            SetLog(1, 1, 0, null, null, null, true),
+            SetLog(1, 1, 1, null, null, null, false),
+            SetLog(2, 0, 0, null, null, null, true),
+          ),
+      )
+
+    assertEquals(
+      setOf(0 to 0, 0 to 1, 1 to 0),
+      runProgress(record, 1, RestCounts(1, listOf(2, 0))),
+    )
+    assertEquals(setOf(1 to 0), runProgress(record, 1, RestCounts(2, listOf(2, 0))))
   }
 
   @Test

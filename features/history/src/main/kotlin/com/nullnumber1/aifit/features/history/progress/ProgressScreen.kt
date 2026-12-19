@@ -28,6 +28,13 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +50,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.summary.Trend
@@ -51,6 +59,7 @@ import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ErrorState
+import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
@@ -61,6 +70,7 @@ import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChart
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
@@ -70,6 +80,10 @@ import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
 import com.nullnumber1.aifit.core.ui.label.runTimeLabel
 import com.nullnumber1.aifit.core.ui.label.runTimePart
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.TechniqueInfoButton
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -95,6 +109,7 @@ fun ProgressScreen(
   onSelectExercise: (String) -> Unit,
   modifier: Modifier = Modifier,
   onRetryLoad: () -> Unit = {},
+  techniqueOf: (suspend (String, String) -> TechniqueContent?)? = null,
 ) {
   HistorySwitcherScreen(
     view = HistoryView.Progress,
@@ -105,6 +120,7 @@ fun ProgressScreen(
     onSelectExercise = onSelectExercise,
     onRetryLoad = onRetryLoad,
     modifier = modifier,
+    techniqueOf = techniqueOf,
   )
 }
 
@@ -117,32 +133,87 @@ internal fun ProgressContent(
   scrollState: ScrollState,
   onRetryLoad: () -> Unit,
   modifier: Modifier = Modifier,
+  techniqueOf: (suspend (String, String) -> TechniqueContent?)? = null,
 ) {
-  when (state) {
-    ProgressUiState.Loading ->
-      Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-    ProgressUiState.Empty ->
-      EmptyState(
-        title = stringResource(R.string.progress_empty_title),
-        body = stringResource(R.string.progress_empty_body),
-        modifier = modifier.fillMaxSize(),
-      )
-    ProgressUiState.Error ->
-      ErrorState(
-        title = stringResource(R.string.progress_error_title),
-        body = stringResource(R.string.progress_error_body),
-        onRetry = onRetryLoad,
-        modifier = modifier,
-      )
-    is ProgressUiState.Content ->
-      ProgressCharts(state, onSelectExercise, scrollConnection, scrollState, modifier.fillMaxSize())
+  ProgressTechniqueHost(
+    exercises = (state as? ProgressUiState.Content)?.exercises.orEmpty(),
+    techniqueOf = techniqueOf,
+  ) { onTechnique ->
+    when (state) {
+      ProgressUiState.Loading ->
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+      ProgressUiState.Empty ->
+        EmptyState(
+          title = stringResource(R.string.progress_empty_title),
+          body = stringResource(R.string.progress_empty_body),
+          modifier = modifier.fillMaxSize(),
+        )
+      ProgressUiState.Error ->
+        ErrorState(
+          title = stringResource(R.string.progress_error_title),
+          body = stringResource(R.string.progress_error_body),
+          onRetry = onRetryLoad,
+          modifier = modifier,
+        )
+      is ProgressUiState.Content ->
+        ProgressCharts(
+          state,
+          onSelectExercise,
+          onTechnique,
+          scrollConnection,
+          scrollState,
+          modifier.fillMaxSize(),
+        )
+    }
   }
+}
+
+/**
+ * Holds the open technique sheet of the progress screen. Only the exercise id is saved, so after
+ * process death the sheet is resolved again from the catalog once the content is back; the name
+ * comes from the same chip the button belongs to.
+ */
+@Composable
+internal fun ProgressTechniqueHost(
+  exercises: List<ExerciseProgressUi>,
+  techniqueOf: (suspend (String, String) -> TechniqueContent?)?,
+  content: @Composable (onTechnique: (ExerciseProgressUi) -> Unit) -> Unit,
+) {
+  var openId by rememberSaveable { mutableStateOf<String?>(null) }
+  var target by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
+  val open = exercises.firstOrNull { it.exerciseId == openId }
+  val currentTechniqueOf by rememberUpdatedState(techniqueOf)
+  LaunchedEffect(openId, open?.name) {
+    val exercise = open
+    target =
+      if (exercise == null) {
+        null
+      } else {
+        currentTechniqueOf?.invoke(exercise.exerciseId, exercise.name)?.let {
+          TechniqueSheetTarget(it)
+        }
+      }
+  }
+  content { exercise ->
+    if (exercise.name.isNotBlank()) {
+      openId = exercise.exerciseId
+      target = null
+    }
+  }
+  TechniqueSheetHost(
+    target = target,
+    onDismiss = {
+      openId = null
+      target = null
+    },
+  )
 }
 
 @Composable
 private fun ProgressCharts(
   state: ProgressUiState.Content,
   onSelectExercise: (String) -> Unit,
+  onTechnique: (ExerciseProgressUi) -> Unit,
   scrollConnection: NestedScrollConnection,
   scrollState: ScrollState,
   modifier: Modifier = Modifier,
@@ -163,6 +234,7 @@ private fun ProgressCharts(
       state.exercises,
       state.selectedExerciseId,
       onSelectExercise,
+      onTechnique,
       Modifier.entrance(1),
     )
     MetconsIsland(state.metcons, Modifier.entrance(2))
@@ -471,6 +543,7 @@ private fun StrengthIsland(
   exercises: List<ExerciseProgressUi>,
   selectedId: String?,
   onSelectExercise: (String) -> Unit,
+  onTechnique: (ExerciseProgressUi) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
@@ -484,13 +557,14 @@ private fun StrengthIsland(
       Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
         exercises.forEach { exercise ->
           val selected = exercise.exerciseId == selectedId
           FilterChip(
             selected = selected,
             onClick = { onSelectExercise(exercise.exerciseId) },
-            label = { Text(exercise.name) },
+            label = { LiftChipLabel(exercise.name) },
             // Single choice: primary fill with an onPrimary check, as required by DESIGN.md.
             leadingIcon =
               if (selected) {
@@ -512,6 +586,11 @@ private fun StrengthIsland(
                 selectedBorderWidth = AppTheme.spacing.xxs,
               ),
             modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+          )
+          // A separate sibling: the chip keeps its tap for the chart filter.
+          TechniqueInfoButton(
+            exerciseName = exercise.name,
+            onClick = { onTechnique(exercise) },
           )
         }
       }
@@ -543,6 +622,25 @@ private fun StrengthIsland(
       }
     }
   }
+}
+
+/**
+ * A lift chip label stays on one line; a name longer than the chip fades at its edge instead of
+ * being clipped mid-glyph (DESIGN.md: truncation is `fadeOverflow`, not an ellipsis). The full name
+ * stays in the chip's text semantics and in the technique button's spoken label.
+ */
+@Composable
+private fun LiftChipLabel(text: String) {
+  var overflowing by remember { mutableStateOf(false) }
+  Text(
+    text = text,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Clip,
+    onTextLayout = { overflowing = it.hasVisualOverflow },
+    modifier =
+      if (overflowing) Modifier.fadeOverflow(true, FadeOverflowOrientation.End) else Modifier,
+  )
 }
 
 @Composable
