@@ -128,10 +128,10 @@ private fun Modifier.sheetBackScale(sheetState: SheetState, progress: Float): Mo
     graphicsLayer {
       val width = size.width
       val height = size.height
-      if (width > 0f && height > 0f) {
+      val sheetOffset = runCatching { sheetState.requireOffset() }.getOrNull()
+      if (width > 0f && height > 0f && sheetOffset != null) {
         scaleX = 1f - lerp(0f, minOf(PredictiveBackScaleX.toPx(), width), progress) / width
         scaleY = 1f - lerp(0f, minOf(PredictiveBackScaleY.toPx(), height), progress) / height
-        val sheetOffset = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
         transformOrigin = TransformOrigin(SHEET_CENTER_X, (sheetOffset + height) / height)
       }
     }
