@@ -56,11 +56,6 @@ internal class RunAdjustController(
   private val dictation: RunDictationController,
   private val writes: Mutex,
   private val currentBlock: () -> Int?,
-  /**
-   * Position the hero shows in a block of the given record: the same progress signal and manual
-   * page as the hero itself (#439), so the technique button opens the exercise on screen.
-   */
-  private val heroItem: (WorkoutRecord, Int) -> Int?,
   /** Applied only when the edit changes the spec of a currently running block (#543). */
   private val onTimerChanged: (Int, TimerSpec) -> Unit,
 ) {
@@ -122,7 +117,6 @@ internal class RunAdjustController(
   fun onEvent(event: RunAdjustEvent) {
     when (event) {
       RunAdjustEvent.Open -> openAdjust()
-      RunAdjustEvent.OpenTechnique -> openTechnique()
       is RunAdjustEvent.OpenTechniqueItem ->
         scope.launch { publishTechnique(event.block, event.item) }
       RunAdjustEvent.OpenTechniqueFromItem -> scope.launch { openTechniqueFromItem() }
@@ -153,21 +147,10 @@ internal class RunAdjustController(
     sheets.value = null
   }
 
-  /** Opens the F12 technique hint of the current exercise from the hero's button. */
-  private fun openTechnique() {
-    scope.launch {
-      if (sheets.value != null) return@launch
-      val current = record() ?: return@launch
-      val block = currentBlock() ?: return@launch
-      if (current.plan.blocks.getOrNull(block) == null) return@launch
-      publishTechnique(block, heroItem(current, block) ?: 0)
-    }
-  }
-
   /**
-   * Publishes the technique of one position, the hero's or any tapped row; the block position and
-   * the timer are left alone. One catalog read, then an atomic publish only if no sheet opened
-   * meanwhile, so a sheet opened by another action is never overwritten by this hint.
+   * Publishes the technique of one position; the block position and the timer are left alone. One
+   * catalog read, then an atomic publish only if no sheet opened meanwhile, so a sheet opened by
+   * another action is never overwritten by this hint.
    */
   private suspend fun publishTechnique(block: Int, item: Int) {
     val source =
