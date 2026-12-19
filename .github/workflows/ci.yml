@@ -84,6 +84,42 @@ jobs:
       - name: assembleDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
 
+      # Debug builds share the committed debug key (config/signing/debug.keystore), so the
+      # uploaded APK installs over a debug build from any machine with `adb install -r` instead
+      # of requiring an uninstall that wipes app data. The certificate digest of the APK must
+      # match the expected digest stored next to the keystore.
+      - name: Debug APK signature
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          if [ -z "$apk" ]; then
+            echo "::error::No debug APK found under app/build/outputs/apk/debug"
+            exit 1
+          fi
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk" ] || [ ! -d "$sdk/build-tools" ]; then
+            echo "::error::Android SDK build-tools not found (ANDROID_HOME=$sdk)"
+            exit 1
+          fi
+          apksigner=$(find "$sdk/build-tools" -mindepth 2 -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner not found under $sdk/build-tools"
+            exit 1
+          fi
+          certs=$("$apksigner" verify --print-certs "$apk")
+          echo "$certs"
+          actual=$(printf '%s\n' "$certs" |
+            sed -n 's/^Signer #1 certificate SHA-256 digest: //p' |
+            tr -d ':' | tr '[:upper:]' '[:lower:]')
+          expected=$(tr -d '[:space:]:' < config/signing/debug.keystore.sha256 | tr '[:upper:]' '[:lower:]')
+          echo "APK: $apk"
+          echo "APK signing certificate SHA-256: $actual"
+          echo "Expected debug certificate SHA-256: $expected"
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::Debug APK certificate $actual does not match config/signing/debug.keystore ($expected)"
+            exit 1
+          fi
+
       # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
       # stops the job before any step can report. Prints this job's sampled peak next to the
       # lifetime high-water mark.

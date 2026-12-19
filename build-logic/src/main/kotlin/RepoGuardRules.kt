@@ -22,6 +22,13 @@ object RepoGuardRules {
   private val secretFiles =
     Regex("""(^|/)(local\.properties|\.env(\..+)?|[^/]+\.(jks|keystore|p12|pem))$""")
 
+  /**
+   * Keystores committed on purpose. The debug key protects nothing: it only gives every machine the
+   * same debug signature, so a CI debug APK installs over a local debug build. Release keys stay
+   * outside the repository.
+   */
+  private val allowedKeystores = setOf("config/signing/debug.keystore")
+
   private val baselineFiles = Regex("""(^|/)[^/]*baseline[^/]*\.xml$""", RegexOption.IGNORE_CASE)
 
   private val baselineSetup = Regex("""\bbaseline\s*(?:=|\.set\s*\(|\()""")
@@ -38,7 +45,8 @@ object RepoGuardRules {
   /** Files a change adds or modifies: secret-bearing names and anything over [MAX_FILE_BYTES]. */
   fun changedFiles(sizes: Map<String, Long>): List<String> = sizes.flatMap { (path, size) ->
     listOfNotNull(
-      "$path — secret-bearing file".takeIf { secretFiles.containsMatchIn(path) },
+      "$path — secret-bearing file"
+        .takeIf { secretFiles.containsMatchIn(path) && path !in allowedKeystores },
       "$path — $size bytes, over the $MAX_FILE_BYTES-byte (1 MiB) limit"
         .takeIf { size > MAX_FILE_BYTES },
     )

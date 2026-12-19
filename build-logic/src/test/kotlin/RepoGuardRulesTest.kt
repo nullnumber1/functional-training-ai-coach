@@ -144,6 +144,23 @@ class RepoGuardRulesTest {
   }
 
   @Test
+  fun `only the shared debug keystore is allowed`() {
+    val found =
+      RepoGuardRules.changedFiles(
+        mapOf(
+          "config/signing/debug.keystore" to 10,
+          "config/signing/debug.keystore.sha256" to 64,
+          "config/signing/release.keystore" to 10,
+          "app/debug.keystore" to 10,
+        ),
+      )
+    assertEquals(
+      listOf("config/signing/release.keystore", "app/debug.keystore"),
+      found.map { it.substringBefore(" — ") },
+    )
+  }
+
+  @Test
   fun `baseline files are caught`() {
     val found =
       RepoGuardRules.baselines(
