@@ -19,14 +19,19 @@ internal data class RestCounts(val block: Int? = null, val items: List<Int> = em
  * A rest started from the Rest action. It counts for the block and item shown when Rest was tapped,
  * not for the page shown when it ends. Block, item and [startedAtMs] are its identity: it is
  * consumed when counted, so a re-emitted, rotated or restored Finished status never counts it
- * again. [armed] turns true once the timer reported this rest running, so the Finished status the
- * previous rest left behind never counts for a new one.
+ * again. [armed] turns true once the timer reported this rest running.
+ *
+ * [priorRunStartedAtNanos] is the identity of the timer run shown when Rest was tapped. That run
+ * may leave a Finished status behind, and it is not this rest: a Finished status of the same run
+ * never counts, even after process death before the first Running status. Any other run is this
+ * rest (or a later one), so its Finished status counts once.
  */
 internal data class PendingRest(
   val block: Int,
   val item: Int,
   val startedAtMs: Long,
   val armed: Boolean = false,
+  val priorRunStartedAtNanos: Long? = null,
 )
 
 /** Rest counts and the pending rest together, so a rollback restores both at once. */
@@ -52,6 +57,7 @@ internal class RestProgressStore(private val savedState: SavedStateHandle) {
             item = it[1].toInt(),
             startedAtMs = it[2],
             armed = it[PENDING_ARMED] != 0L,
+            priorRunStartedAtNanos = it[PENDING_PRIOR_RUN].takeIf { run -> run != NO_RUN },
           )
         }
     return RestProgress(RestCounts(block, if (block == null) emptyList() else counts), pending)
@@ -76,6 +82,7 @@ internal class RestProgressStore(private val savedState: SavedStateHandle) {
           pending.item.toLong(),
           pending.startedAtMs,
           if (pending.armed) 1L else 0L,
+          pending.priorRunStartedAtNanos ?: NO_RUN,
         )
     }
   }
@@ -84,8 +91,12 @@ internal class RestProgressStore(private val savedState: SavedStateHandle) {
     const val KEY_COUNTS_BLOCK = "run_rest_counts_block"
     const val KEY_COUNTS = "run_rest_counts"
     const val KEY_PENDING = "run_rest_pending"
-    const val PENDING_FIELDS = 4
+    const val PENDING_FIELDS = 5
     const val PENDING_ARMED = 3
+    const val PENDING_PRIOR_RUN = 4
+
+    /** Elapsed-clock values are never negative, so this marks a pending rest without one. */
+    const val NO_RUN = -1L
   }
 }
 

@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.timer.active.TimerSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
@@ -478,6 +479,23 @@ class TimerRuntimeTest {
       advance(1_000)
       assertEquals(8, f.sink.signals.size)
       assertEquals(TimerPhase.Finished, restored.current().state.phase)
+    }
+
+  @Test
+  fun `a run keeps its identity across process death and a new run gets a new one`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture()
+      f.runtime.startRest("workout", 0, 30)
+      val first = f.runtime.current().startedAtNanos
+      assertEquals(f.store.snapshot?.startedAtNanos, first)
+
+      advance(1_000)
+      val restored = TimerRuntime(f.store, source(), f.sink, backgroundScope)
+      assertTrue(restored.restore())
+      assertEquals(first, restored.current().startedAtNanos)
+
+      restored.startRest("workout", 0, 30)
+      assertNotEquals(first, restored.current().startedAtNanos)
     }
 
   @Test

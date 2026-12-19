@@ -14,6 +14,11 @@ import kotlin.time.Instant
  * when this status was published minus [TimerState.totalElapsed]. Pauses are excluded because they
  * are absent from the elapsed time, so a rebuild from the same status keeps the same base without
  * reading the clock again. Null only for statuses built without a wall clock.
+ *
+ * [startedAtNanos] identifies the run: the elapsed-clock value it started at, restored unchanged
+ * from the snapshot after process death. A later run starts at a later value, so two statuses with
+ * the same value describe the same run. It is only meaningful within one boot and only for
+ * equality. Null only for statuses built without a run identity.
  */
 data class TimerStatus(
   val workoutId: String,
@@ -22,4 +27,5 @@ data class TimerStatus(
   val state: TimerState,
   val paused: Boolean,
   val chronometerBase: Instant? = null,
+  val startedAtNanos: Long? = null,
 )
