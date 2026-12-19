@@ -344,7 +344,7 @@ fun CheckinScreen(
           }
         }
         CheckinSection(
-          stringResource(R.string.checkin_note_label),
+          stringResource(R.string.checkin_note_section),
           Icons.Default.Edit,
           Modifier.entrance(6),
         ) {

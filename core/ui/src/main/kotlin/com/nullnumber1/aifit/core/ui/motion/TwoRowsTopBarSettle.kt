@@ -1,4 +1,4 @@
-package com.nullnumber1.aifit.features.catalog.detail
+package com.nullnumber1.aifit.core.ui.motion
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material3.TopAppBarDefaults
@@ -18,18 +18,18 @@ import kotlinx.coroutines.flow.filter
 private const val COLLAPSED_FRACTION_THRESHOLD = 0.5f
 
 /**
- * Keeps the exercise header fully expanded or fully collapsed when its expanded row changes height.
+ * Keeps a `TwoRowsTopAppBar` header fully expanded or fully collapsed when its expanded row changes
+ * height.
  *
- * The expanded row of `TwoRowsTopAppBar` is as tall as the title, so its height follows the line
- * count of the name at the current font scale and locale. [TopAppBarState] saves the height offset
- * together with the limit of the old row and learns the new limit only after a later layout, so a
- * restored collapsed bar ends between the two rows and draws both titles (#449). Every time the
- * expanded row measures a new height the bar is set to exactly one end again: collapsed when the
- * content is scrolled or the bar was at least half collapsed against the previous row, expanded
- * otherwise.
+ * The expanded row is as tall as its title, so its height follows the line count of the title at
+ * the current font scale and locale. [TopAppBarState] saves the height offset together with the
+ * limit of the old row and learns the new limit only after a later layout, so a restored collapsed
+ * bar ends between the two rows and draws both titles (#449, #514). Every time the expanded row
+ * measures a new height the bar is set to exactly one end again: collapsed when the content is
+ * scrolled or the bar was at least half collapsed against the previous row, expanded otherwise.
  */
 @Stable
-internal class DetailTopBarSettle(
+class TwoRowsTopBarSettle(
   val appBarState: TopAppBarState,
   restoredOverContent: Boolean,
 ) {
@@ -57,17 +57,18 @@ internal class DetailTopBarSettle(
 }
 
 /**
- * The header scroll behavior of the exercise card together with its [DetailTopBarSettle].
- * [showsContent] is read once, on the first composition after a restore.
+ * The `exitUntilCollapsed` header scroll behavior of a two-rows bar together with its
+ * [TwoRowsTopBarSettle]. [showsContent] is read once, on the first composition after a restore;
+ * [scrollState] is the content scrolled under the bar.
  */
 @Composable
-internal fun rememberDetailTopBar(
+fun rememberTwoRowsTopBar(
   showsContent: Boolean,
   scrollState: ScrollState,
-): Pair<TopAppBarScrollBehavior, DetailTopBarSettle> {
+): Pair<TopAppBarScrollBehavior, TwoRowsTopBarSettle> {
   val appBarState = rememberTopAppBarState()
   val settle =
-    remember(appBarState) { DetailTopBarSettle(appBarState, restoredOverContent = showsContent) }
+    remember(appBarState) { TwoRowsTopBarSettle(appBarState, restoredOverContent = showsContent) }
   LaunchedEffect(settle, scrollState) {
     snapshotFlow { settle.expandedRowHeight }
       .filter { it > 0 }

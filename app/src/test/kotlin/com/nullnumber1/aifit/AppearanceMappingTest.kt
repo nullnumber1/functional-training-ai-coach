@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.data.settings.ThemeModeSetting
 import com.nullnumber1.aifit.core.ui.theme.AppPalette
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.widget.WidgetTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -44,6 +45,34 @@ class AppearanceMappingTest {
         )
       }
     }
+  }
+
+  @Test
+  fun `widget theme keeps the system mode and maps explicit modes`() {
+    assertEquals(WidgetTheme(), AppearanceSettings().toWidgetTheme())
+    assertEquals(
+      WidgetTheme(dark = false),
+      AppearanceSettings(mode = ThemeModeSetting.Light).toWidgetTheme(),
+    )
+    assertEquals(
+      WidgetTheme(dark = true),
+      AppearanceSettings(mode = ThemeModeSetting.Dark).toWidgetTheme(),
+    )
+    assertEquals(
+      WidgetTheme(
+        palette = AppPalette.Ember,
+        dark = true,
+        pureBlack = true,
+        dynamicColor = true,
+      ),
+      AppearanceSettings(
+          mode = ThemeModeSetting.Dark,
+          pureBlack = true,
+          dynamicColor = true,
+          palette = PaletteSetting.Ember,
+        )
+        .toWidgetTheme(),
+    )
   }
 }
 

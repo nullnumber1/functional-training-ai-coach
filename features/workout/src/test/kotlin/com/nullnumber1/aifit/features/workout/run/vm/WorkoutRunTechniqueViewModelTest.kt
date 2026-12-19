@@ -66,9 +66,10 @@ internal class WorkoutRunTechniqueViewModelTest {
       val timer = FakeTimer()
       val vm =
         viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))), timer)
-      assertTrue(content(vm).techniqueAvailable)
+      val run = content(vm)
+      assertTrue(run.techniqueAvailable)
 
-      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
       advanceUntilIdle()
 
       val sheet = assertIs<RunSheet.Technique>(vm.sheet.value)
@@ -116,7 +117,7 @@ internal class WorkoutRunTechniqueViewModelTest {
         assertEquals(0, run.itemIndex, "format $format")
         assertTrue(run.techniqueAvailable, "format $format")
 
-        vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+        vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
         advanceUntilIdle()
 
         assertEquals(
@@ -154,8 +155,10 @@ internal class WorkoutRunTechniqueViewModelTest {
       assertEquals(0, content(vm).itemIndex)
 
       timer.emit(RunVmFixtures.status(0, TimerPhase.Work, round = 2, totalRounds = 4))
-      assertTrue(content(vm).techniqueAvailable)
-      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      val run = content(vm)
+      assertEquals(1, run.itemIndex)
+      assertTrue(run.techniqueAvailable)
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
       advanceUntilIdle()
 
       val sheet = assertIs<RunSheet.Technique>(vm.sheet.value)
@@ -176,9 +179,10 @@ internal class WorkoutRunTechniqueViewModelTest {
         vm.skipRest()
         advanceUntilIdle()
       }
-      assertEquals(1, assertIs<RunScreenState.Ready>(vm.state.value).run.itemIndex)
+      val run = content(vm)
+      assertEquals(1, run.itemIndex)
 
-      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
       advanceUntilIdle()
       collector.cancel()
 
@@ -227,6 +231,27 @@ internal class WorkoutRunTechniqueViewModelTest {
     }
 
   @Test
+  fun `technique follows a manually shown item and leaves the timer alone`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val vm = viewModel(FakeRunWorkouts(threePositionRecord()), timer)
+      assertEquals(0, content(vm).itemIndex)
+
+      assertTrue(vm.onExerciseShown(1))
+      val run = content(vm)
+      assertEquals(1, run.itemIndex)
+
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
+      advanceUntilIdle()
+
+      val sheet = assertIs<RunSheet.Technique>(vm.sheet.value)
+      assertEquals(STRENGTH, sheet.block)
+      assertEquals(1, sheet.item)
+      assertEquals("Second movement", sheet.content.name)
+      assertEquals(emptyList(), timer.calls)
+    }
+
+  @Test
   fun `edit from the technique sheet returns to Adjust`() =
     runTest(dispatcher) {
       val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
@@ -244,16 +269,32 @@ internal class WorkoutRunTechniqueViewModelTest {
   @Test
   fun `technique never stacks on another open sheet`() =
     runTest(dispatcher) {
-      val vm = viewModel(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+      var catalogReads = 0
+      val countingCatalog =
+        object : CatalogRepository by techniqueCatalog {
+          override fun observeAll(): Flow<List<Exercise>> {
+            catalogReads++
+            return techniqueCatalog.observeAll()
+          }
+        }
+      val vm =
+        viewModel(
+          FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))),
+          catalog = countingCatalog,
+        )
       advanceUntilIdle()
+      val run = content(vm)
       vm.onAdjustEvent(RunAdjustEvent.OpenItem(STRENGTH, 0))
       advanceUntilIdle()
       val opened = assertIs<RunSheet.ItemEdit>(vm.sheet.value)
+      val readsBefore = catalogReads
 
-      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
       advanceUntilIdle()
 
       assertEquals(opened, vm.sheet.value)
+      // The open sheet must short-circuit the hint before it reads the catalog.
+      assertEquals(readsBefore, catalogReads)
     }
 
   @Test
@@ -286,7 +327,7 @@ internal class WorkoutRunTechniqueViewModelTest {
         )
       advanceUntilIdle()
 
-      vm.onAdjustEvent(RunAdjustEvent.OpenTechnique)
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(AMRAP, 0))
       runCurrent()
       assertNull(vm.sheet.value)
 
@@ -405,10 +446,16 @@ internal class WorkoutRunTechniqueViewModelTest {
     stateCollector.cancel()
     rowsCollector.cancel()
     val ready = assertIs<RunScreenState.Ready>(vm.state.value).run
-    return TechniqueContent(ready.itemIndex, ready.techniqueAvailable, vm.rows.value)
+    return TechniqueContent(
+      ready.blockIndex,
+      ready.itemIndex,
+      ready.techniqueAvailable,
+      vm.rows.value,
+    )
   }
 
   private data class TechniqueContent(
+    val blockIndex: Int,
     val itemIndex: Int?,
     val techniqueAvailable: Boolean,
     val rows: List<SetRowUi>,

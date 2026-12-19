@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history.detail
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +69,7 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -83,6 +86,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -127,7 +131,9 @@ import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
+import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
@@ -226,6 +232,9 @@ fun HistoryDetailScreen(
   onProcessNow: () -> Unit = {},
   onItemClick: (TechniqueSheetTarget) -> Unit = {},
 ) {
+  val scrollState = rememberScrollState()
+  val (scrollBehavior, topBarSettle) =
+    rememberTwoRowsTopBar(showsContent = state is HistoryDetailUiState.Content, scrollState)
   TonalBackground(modifier.fillMaxSize()) {
     when (state) {
       HistoryDetailUiState.Loading ->
@@ -239,7 +248,14 @@ fun HistoryDetailScreen(
         }
       is HistoryDetailUiState.Error -> ErrorBody(state.message, onBack)
       is HistoryDetailUiState.Content ->
-        ContentBody(state, onBack, onDeleteClick, onProcessNow, onItemClick)
+        ContentBody(
+          state,
+          TopBarHandles(scrollBehavior, topBarSettle, scrollState),
+          onBack,
+          onDeleteClick,
+          onProcessNow,
+          onItemClick,
+        )
     }
   }
   if (state is HistoryDetailUiState.Content && state.deleteConfirmation) {
@@ -414,16 +430,53 @@ private fun CollapsedTitle(title: String, maxLines: Int) {
   )
 }
 
+/** The collapsing header state of the card, hoisted above its loading state (#514). */
+private class TopBarHandles(
+  val scrollBehavior: TopAppBarScrollBehavior,
+  val settle: TwoRowsTopBarSettle,
+  val contentScroll: ScrollState,
+)
+
+/**
+ * Reports the height of the expanded header row to its settle: the title and the date together,
+ * never lower than the row itself (#514).
+ */
+private class ExpandedRowReport(private val settle: TwoRowsTopBarSettle, density: Density) {
+  private val minHeight =
+    with(density) {
+      (TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight -
+          TopAppBarDefaults.LargeAppBarCollapsedHeight)
+        .roundToPx()
+    }
+  private var titleHeight = 0
+  private var dateHeight = 0
+  val title: Modifier = Modifier.onSizeChanged {
+    titleHeight = it.height
+    report()
+  }
+  val date: Modifier = Modifier.onSizeChanged {
+    dateHeight = it.height
+    report()
+  }
+
+  private fun report() {
+    settle.expandedRowHeight = maxOf(minHeight, titleHeight + dateHeight)
+  }
+}
+
 @Composable
 private fun ContentBody(
   state: HistoryDetailUiState.Content,
+  topBar: TopBarHandles,
   onBack: () -> Unit,
   onDeleteClick: () -> Unit,
   onProcessNow: () -> Unit,
   onItemClick: (TechniqueSheetTarget) -> Unit,
 ) {
-  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  val scroll = topBar.scrollBehavior
   val headerMetrics = remember { HeaderMetrics() }
+  val density = LocalDensity.current
+  val expandedRow = remember(topBar.settle, density) { ExpandedRowReport(topBar.settle, density) }
   val formatter = rememberAppDateFormatter()
   val collapsedMaxLines = collapsedTitleMaxLines(LocalDensity.current.fontScale)
   val titleEndInset =
@@ -441,7 +494,8 @@ private fun ContentBody(
             style = MaterialTheme.typography.headlineLarge,
             // The expanded title keeps wrapping in full; only the collapsed row is limited.
             modifier =
-              Modifier.twoRowsTitleEndInset(titleEndInset)
+              expandedRow.title
+                .twoRowsTitleEndInset(titleEndInset)
                 .headerTitle(headerMetrics)
                 .sharedTitle(historyTitleKey(state.id))
                 .testTag(DETAIL_TITLE_EXPANDED),
@@ -460,7 +514,7 @@ private fun ContentBody(
           // M3 centres the title column in the collapsed row. The padding keeps the date clear of
           // the bar's bottom edge both when the row is 64 dp and when text grows past it.
           modifier =
-            if (expanded) Modifier.headerDate(headerMetrics)
+            if (expanded) expandedRow.date.headerDate(headerMetrics)
             else Modifier.padding(bottom = AppTheme.spacing.s),
         )
       },
@@ -499,7 +553,7 @@ private fun ContentBody(
       Modifier.weight(1f)
         .fillMaxWidth()
         .nestedScroll(scroll.nestedScrollConnection)
-        .verticalScroll(rememberScrollState())
+        .verticalScroll(topBar.contentScroll)
         .padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {

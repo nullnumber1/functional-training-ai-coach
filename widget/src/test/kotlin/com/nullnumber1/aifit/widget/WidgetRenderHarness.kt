@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.util.SizeF
 import android.util.TypedValue
@@ -35,15 +36,21 @@ internal data class RenderedText(
 internal class RenderedWidget(
   val texts: List<RenderedText>,
   private val rootHeight: Int,
+  private val contentBottom: Int,
   private val density: Float,
+  /** ARGB of every painted background; the widget surface is one of them. */
+  val backgroundColors: Set<Int>,
 ) {
   /** The title view: the first text the widget draws, above the chips and details. */
   val title: RenderedText
     get() = texts.first()
 
-  /** Empty height between the lowest visible text and the cell's bottom content padding. */
+  /**
+   * Empty height between the lowest visible leaf (text, chip or action view) and the cell's bottom
+   * content padding.
+   */
   val emptyBelowLastDp: Float
-    get() = rootHeight / density - WIDGET_PADDING_DP - texts.maxOf { it.bottom } / density
+    get() = rootHeight / density - WIDGET_PADDING_DP - contentBottom / density
 
   /** Every text whose bottom lies below the cell. */
   val overflowing: List<RenderedText>
@@ -51,10 +58,13 @@ internal class RenderedWidget(
 }
 
 /** Hosts [state] with the size mode of the production [NextWorkoutWidget]. */
-private class HostedWidget(private val state: WidgetState.Next, override val sizeMode: SizeMode) :
-  GlanceAppWidget() {
+private class HostedWidget(
+  private val state: WidgetState.Next,
+  private val theme: WidgetTheme,
+  override val sizeMode: SizeMode,
+) : GlanceAppWidget() {
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    provideContent { WidgetContent(state) }
+    provideContent { WidgetContent(state, theme) }
   }
 }
 
@@ -69,6 +79,7 @@ internal fun renderInCell(
   context: Context,
   state: WidgetState.Next,
   cell: DpSize,
+  theme: WidgetTheme = WidgetTheme(),
   sizeMode: SizeMode = NextWorkoutWidget().sizeMode,
 ): RenderedWidget {
   val width = cell.width.value
@@ -85,7 +96,7 @@ internal fun renderInCell(
       )
     }
   val remoteViews = runBlocking {
-    HostedWidget(state, sizeMode).runComposition(context, options = options).first()
+    HostedWidget(state, theme, sizeMode).runComposition(context, options = options).first()
   }
   // The host applies the RemoteViews that the platform picks for the current cell size; this is
   // the same selection `AppWidgetHostView` makes, reached through the size-aware apply overload.
@@ -110,9 +121,15 @@ internal fun renderInCell(
   root.layout(0, 0, root.measuredWidth, root.measuredHeight)
 
   val texts = mutableListOf<RenderedText>()
+  var contentBottom = 0
+  val backgroundColors = mutableSetOf<Int>()
   fun walk(view: View, offsetY: Int) {
     if (view.visibility != View.VISIBLE) return
     val top = offsetY + view.top
+    if (view !is ViewGroup || view.childCount == 0) {
+      contentBottom = maxOf(contentBottom, top + view.height)
+    }
+    (view.background as? ColorDrawable)?.let { backgroundColors += it.color }
     if (view is TextView) {
       val layout = checkNotNull(view.layout) { "TextView has no layout: ${view.text}" }
       texts +=
@@ -131,7 +148,13 @@ internal fun renderInCell(
     }
   }
   walk(root, 0)
-  return RenderedWidget(texts = texts, rootHeight = root.height, density = density)
+  return RenderedWidget(
+    texts = texts,
+    rootHeight = root.height,
+    contentBottom = contentBottom,
+    density = density,
+    backgroundColors = backgroundColors,
+  )
 }
 
 /**

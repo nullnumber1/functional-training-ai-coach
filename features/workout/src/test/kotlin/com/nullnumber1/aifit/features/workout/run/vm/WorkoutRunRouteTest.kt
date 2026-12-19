@@ -22,10 +22,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.SpeechModelFailure
@@ -44,10 +47,13 @@ import com.nullnumber1.aifit.features.workout.run.ui.RUN_PLAN_HEADING_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_REST_BUTTON_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_START_PAUSE_TAG
 import com.nullnumber1.aifit.features.workout.run.ui.RUN_TOOLBAR_OVERFLOW_TAG
+import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -109,6 +115,31 @@ class WorkoutRunRouteTest {
 
     compose.onNodeWithTag("$RUN_PLAN_HEADING_TAG:0").performClick()
     compose.waitForIdle()
+
+    val sheet = checkNotNull(vm.sheet.value as? RunSheet.Technique)
+    assertEquals(RunVmFixtures.AMRAP, sheet.block)
+    assertEquals(0, sheet.item)
+  }
+
+  /**
+   * The hero's info button is the other way into the same technique sheet. A phone-sized screen and
+   * a scroll to the button keep the tap on the button rather than on whatever covers it.
+   */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun `hero info button opens the technique of the shown item`() {
+    val vm = render(FakeTimer(), RecordingRegistry(answer = true), catalog = techniqueCatalog)
+
+    compose
+      .onNodeWithContentDescription(
+        app.getString(CoreUiR.string.technique_open, PreviewVmFixtures.exercises.first().name),
+      )
+      .performScrollTo()
+      .assertIsDisplayed()
+      .performClick()
+    compose.waitUntil("the hero technique sheet opens", 5_000) {
+      vm.sheet.value is RunSheet.Technique
+    }
 
     val sheet = checkNotNull(vm.sheet.value as? RunSheet.Technique)
     assertEquals(RunVmFixtures.AMRAP, sheet.block)
@@ -394,7 +425,10 @@ class WorkoutRunRouteTest {
   }
 
   private fun openTechniqueSheet(vm: WorkoutRunViewModel) {
-    compose.runOnIdle { vm.onAdjustEvent(RunAdjustEvent.OpenTechnique) }
+    compose.runOnIdle {
+      val run = (vm.state.value as RunScreenState.Ready).run
+      vm.onAdjustEvent(RunAdjustEvent.OpenTechniqueItem(run.blockIndex, run.itemIndex ?: 0))
+    }
     compose.waitForIdle()
     compose.onNodeWithText(app.getString(CoreUiR.string.technique_empty)).assertIsDisplayed()
   }
@@ -427,13 +461,14 @@ class WorkoutRunRouteTest {
     dictation: FakeDictation? = null,
     completedBlocks: Set<Int> = setOf(0, 1),
     onOpenSummary: (String) -> Unit = {},
+    catalog: CatalogRepository = PreviewVmFixtures.catalog,
   ): WorkoutRunViewModel {
     val workouts = FakeRunWorkouts(RunVmFixtures.record(completedBlocks = completedBlocks))
     val vm =
       WorkoutRunViewModel(
         RunVmFixtures.ID,
         workouts,
-        PreviewVmFixtures.catalog,
+        catalog,
         timer,
         SavedStateHandle(),
         app::getString,
@@ -454,6 +489,21 @@ class WorkoutRunRouteTest {
     return vm
   }
 }
+
+/**
+ * The shared catalog with an image on the hero exercise, so the hero shows its technique button.
+ */
+private val techniqueCatalog: CatalogRepository =
+  object : CatalogRepository by PreviewVmFixtures.catalog {
+    private val hero = PreviewVmFixtures.exercises.first().id
+
+    override fun observeAll(): Flow<List<Exercise>> =
+      flowOf(
+        PreviewVmFixtures.exercises.map { exercise ->
+          if (exercise.id == hero) exercise.copy(images = listOf("missing.png")) else exercise
+        },
+      )
+  }
 
 /** Answers every permission request at once and remembers what was asked. */
 private class RecordingRegistry(private val answer: Boolean) : ActivityResultRegistry() {

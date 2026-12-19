@@ -114,6 +114,7 @@ internal object RunVmFixtures {
     round: Int = 1,
     totalRounds: Int = 1,
     finishReason: FinishReason? = null,
+    startedAtNanos: Long? = null,
   ) =
     TimerStatus(
       workoutId = ID,
@@ -131,6 +132,7 @@ internal object RunVmFixtures {
           finishReason = finishReason,
         ),
       paused = paused,
+      startedAtNanos = startedAtNanos,
     )
 }
 

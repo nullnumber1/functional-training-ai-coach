@@ -163,7 +163,6 @@ class WorkoutRunViewModel(
       dictation = dictationControl,
       writes = writes,
       currentBlock = { position.value.block },
-      heroItem = ::heroItem,
       onTimerChanged = ::restartTimerForEdit,
     )
   private var advancing = false
@@ -384,7 +383,17 @@ class WorkoutRunViewModel(
       if (item != null) {
         val counts = restProgress.counts.takeIf { it.block == block } ?: RestCounts(block)
         val started = clock.now().toEpochMilliseconds()
-        setRestProgress(RestProgress(counts, PendingRest(block, item, started)))
+        // The run shown now may leave a Finished status behind; that one is not this rest, while
+        // the run this tap starts is.
+        val priorRun = timer.status.value?.startedAtNanos
+        val pending =
+          PendingRest(
+            block = block,
+            item = item,
+            startedAtMs = started,
+            priorRunStartedAtNanos = priorRun,
+          )
+        setRestProgress(RestProgress(counts, pending))
       }
       timer.startRest(workoutId, block, restSec)
     }
@@ -393,20 +402,23 @@ class WorkoutRunViewModel(
   /**
    * Counts the pending rest once when the rest timer of its block reports Finished: it ran out, or
    * Skip was tapped here or in the notification. A rest ended by stopping the timer never reaches
-   * Finished, and every place that stops it drops the pending rest. The rest must have been seen
-   * running first, so the Finished status of the previous rest cannot count for a new one; after
-   * process death the saved pending rest still counts once. When the count completes the shown
-   * item, a manual page on it is dropped and the pager moves to the first item with rests left.
+   * Finished, and every place that stops it drops the pending rest. A Finished status of the run
+   * that was shown when Rest was tapped never counts, whether the process died before or after the
+   * first Running status; a Finished status of any other run is this rest and counts once, also
+   * after process death. When the count completes the shown item, a manual page on it is dropped
+   * and the pager moves to the first item with rests left.
    */
   private suspend fun countFinishedRest(status: TimerStatus?) {
     val pending = restProgress.pending
     val rest =
       pending?.let { RunMapping.relevant(status, workoutId, it.block) }?.takeIf { it.restOnly }
+    val staleRun = rest?.startedAtNanos == pending?.priorRunStartedAtNanos
     when {
       pending == null || rest == null -> Unit
       rest.state.phase != TimerPhase.Finished ->
         if (!pending.armed) setRestProgress(restProgress.copy(pending = pending.copy(armed = true)))
-      pending.armed -> consumeRest(pending, record()?.plan?.blocks?.getOrNull(pending.block))
+      pending.armed || !staleRun ->
+        consumeRest(pending, record()?.plan?.blocks?.getOrNull(pending.block))
     }
   }
 
@@ -420,20 +432,6 @@ class WorkoutRunViewModel(
     if (counted?.completed == true && place.block == pending.block && place.item == pending.item) {
       clearShownItem()
     }
-  }
-
-  /** The hero position of [block] in [record], for the technique button (#439). */
-  private fun heroItem(record: WorkoutRecord, block: Int): Int? {
-    val plan = record.plan.blocks.getOrNull(block) ?: return null
-    val round = RunMapping.relevant(timer.status.value, workoutId, block)?.state?.round
-    val place = position.value
-    val progress = runProgress(record, block, place.rests)
-    return RunMapping.shownItemIndex(
-      plan,
-      progress,
-      round,
-      place.item.takeIf { place.block == block },
-    )
   }
 
   /**

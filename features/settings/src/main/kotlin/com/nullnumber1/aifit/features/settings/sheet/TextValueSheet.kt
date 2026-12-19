@@ -13,7 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -36,10 +39,19 @@ fun TextValueSheet(
   keyboardType: KeyboardType = KeyboardType.Text,
   error: String? = null,
 ) {
-  AppModalBottomSheet(onDismissRequest = onDismiss) {
+  val sheetState = rememberTextValueSheetState()
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     TextValueSheetContent(title, value, onValueChange, onSave, keyboardType, error)
   }
 }
+
+/** The field and Save stay above the keyboard: no partially expanded sheet. */
+@Composable
+internal fun rememberTextValueSheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
 
 /** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
 @Composable

@@ -11,12 +11,15 @@ import androidx.glance.ButtonDefaults
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.components.FilledButton
+import androidx.glance.appwidget.components.SquareIconButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -25,14 +28,19 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.nullnumber1.aifit.core.model.BlockKind
 import kotlinx.coroutines.CancellationException
 
@@ -40,6 +48,7 @@ private const val TAG = "NextWorkoutWidget"
 private const val ROOT_TAG = "widget-root"
 private const val TITLE_TAG = "widget-title"
 private const val BLOCK_KIND_TAG = "block-kind-chip"
+internal const val ACTION_TAG = "widget-action"
 private const val MAX_VISIBLE_BLOCK_KINDS = 3
 private const val MAX_VISIBLE_BLOCK_KINDS_NARROW = 1
 
@@ -48,15 +57,15 @@ class NextWorkoutWidget : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Exact
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val state = runCatching {
+    val snapshot = runCatching {
       (context.applicationContext as WidgetDataSourceOwner).widgetDataSource.load()
     }
       .onFailure { error ->
         if (error is CancellationException) throw error
         Log.w(TAG, "Unable to load widget state", error)
       }
-      .getOrDefault(WidgetState.NoNext(null))
-    provideContent { WidgetContent(state) }
+      .getOrDefault(WidgetSnapshot(WidgetState.NoNext(null)))
+    provideContent { WidgetContent(snapshot.state, snapshot.theme) }
   }
 }
 
@@ -89,17 +98,19 @@ internal fun generateWorkoutIntent(context: Context): Intent =
   launchIntent(context).putExtra(WidgetIntents.EXTRA_GENERATE, true)
 
 @Composable
-internal fun WidgetContent(state: WidgetState) {
-  GlanceTheme {
+internal fun WidgetContent(state: WidgetState, theme: WidgetTheme = WidgetTheme()) {
+  val schemes = theme.colorSchemes(LocalContext.current)
+  GlanceTheme(colors = schemes.glanceColors()) {
+    val background = schemes.background()
     when (state) {
-      is WidgetState.Next -> NextWorkoutContent(state)
-      is WidgetState.NoNext -> NoNextWorkoutContent(state)
+      is WidgetState.Next -> NextWorkoutContent(state, background)
+      is WidgetState.NoNext -> NoNextWorkoutContent(state, background)
     }
   }
 }
 
 @Composable
-internal fun NextWorkoutContent(state: WidgetState.Next) {
+internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvider) {
   val context = LocalContext.current
   val size = LocalSize.current
   val narrow = size.width < wideChipWidth
@@ -113,7 +124,12 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
       detailSample = details.joinToString(" "),
       progressLabel = context.getString(R.string.widget_in_progress),
       chipFontSp = chipFontSp,
+      actionSample =
+        context.getString(
+          if (state.inProgress) R.string.widget_action_continue else R.string.widget_action_start,
+        ),
     )
+  val actionHeight = actionHeightFor(size, metrics)
   val layout =
     layoutNextWorkout(
       size = size,
@@ -124,12 +140,13 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
       inProgress = state.inProgress,
       chipRowHeight = chipRowHeight(metrics, narrow),
       detailTopPadding = DETAIL_TOP_PADDING_DP,
+      actionHeight = actionHeight,
       detailWidthDp = { detailTextWidthDp(context, it) },
     )
   Column(
     modifier =
       GlanceModifier.fillMaxSize()
-        .background(GlanceTheme.colors.widgetBackground)
+        .background(background)
         .padding(WIDGET_PADDING_DP.dp)
         .semantics { testTag = ROOT_TAG }
         .clickable(actionStartActivity(openWorkoutIntent(context, state.workoutId))),
@@ -154,13 +171,57 @@ internal fun NextWorkoutContent(state: WidgetState.Next) {
     if (layout.showChips) {
       BlockKindChips(state.blockKinds, chipFontSp, narrow, metrics.chip.charWidthDp)
     }
-    if (layout.details.isNotEmpty()) WorkoutDetails(layout.details)
     if (layout.showProgress) {
       Text(
         text = context.getString(R.string.widget_in_progress),
         style = TextStyle(color = GlanceTheme.colors.primary, fontSize = PROGRESS_FONT_SP.sp),
       )
     }
+    if (layout.showAction) {
+      Spacer(GlanceModifier.defaultWeight())
+      if (layout.details.isNotEmpty()) WorkoutDetails(layout.details)
+      WidgetAction(state, showLabel = showActionLabel(metrics))
+    } else if (layout.details.isNotEmpty()) {
+      WorkoutDetails(layout.details)
+    }
+  }
+}
+
+@Composable
+private fun WidgetAction(state: WidgetState.Next, showLabel: Boolean) {
+  val context = LocalContext.current
+  val label =
+    context.getString(
+      if (state.inProgress) R.string.widget_action_continue else R.string.widget_action_start,
+    )
+  val action = actionStartActivity(openWorkoutIntent(context, state.workoutId))
+  val icon = ImageProvider(R.drawable.widget_action_icon)
+  if (showLabel) {
+    FilledButton(
+      text = label,
+      onClick = action,
+      modifier =
+        GlanceModifier.fillMaxWidth().height(ACTION_LABEL_HEIGHT_DP.dp).semantics {
+          testTag = ACTION_TAG
+        },
+      icon = icon,
+      colors =
+        ButtonDefaults.buttonColors(
+          backgroundColor = GlanceTheme.colors.primary,
+          contentColor = GlanceTheme.colors.onPrimary,
+        ),
+      maxLines = 1,
+    )
+  } else {
+    SquareIconButton(
+      imageProvider = icon,
+      contentDescription = label,
+      onClick = action,
+      modifier =
+        GlanceModifier.size(ACTION_ICON_ONLY_HEIGHT_DP.dp).semantics { testTag = ACTION_TAG },
+      backgroundColor = GlanceTheme.colors.primary,
+      contentColor = GlanceTheme.colors.onPrimary,
+    )
   }
 }
 
@@ -215,12 +276,13 @@ private fun BlockKindChips(
       },
       budgetChars = budgetChars,
       totalCount = kinds.size,
+      gapChars = chipGapChars(CHIP_SPACING_DP, chipCharWidthDp),
     )
   Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-    labels.forEach { label ->
+    labels.forEachIndexed { index, label ->
       Box(
         modifier =
-          GlanceModifier.padding(end = 2.dp)
+          GlanceModifier.padding(start = if (index == 0) 0.dp else CHIP_SPACING_DP.dp)
             .background(GlanceTheme.colors.secondaryContainer)
             .cornerRadius(if (narrow) 4.dp else 8.dp)
             .semantics { testTag = BLOCK_KIND_TAG },
@@ -252,14 +314,13 @@ internal fun visibleKinds(kinds: List<BlockKind>, maxChips: Int): Pair<List<Bloc
 }
 
 @Composable
-internal fun NoNextWorkoutContent(state: WidgetState.NoNext) {
+internal fun NoNextWorkoutContent(state: WidgetState.NoNext, background: ColorProvider) {
   val context = LocalContext.current
   Column(
     modifier =
-      GlanceModifier.fillMaxSize()
-        .background(GlanceTheme.colors.widgetBackground)
-        .padding(8.dp)
-        .semantics { testTag = ROOT_TAG },
+      GlanceModifier.fillMaxSize().background(background).padding(8.dp).semantics {
+        testTag = ROOT_TAG
+      },
     horizontalAlignment = Alignment.Horizontal.Start,
     verticalAlignment = Alignment.Vertical.CenterVertically,
   ) {

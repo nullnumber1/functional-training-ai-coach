@@ -47,10 +47,10 @@ sealed interface RunAdjustEvent {
 
   data object Open : RunAdjustEvent
 
-  /** F12 hint of the current exercise; routed here like the other run sheets. */
-  data object OpenTechnique : RunAdjustEvent
-
-  /** Any position row opens the technique of that item, not only the current one. */
+  /**
+   * Opens the technique of one position: the hero's info button and a plan row both send the
+   * position they show.
+   */
   data class OpenTechniqueItem(val block: Int, val item: Int) : RunAdjustEvent
 
   data class FeedbackChange(val text: String) : RunAdjustEvent
