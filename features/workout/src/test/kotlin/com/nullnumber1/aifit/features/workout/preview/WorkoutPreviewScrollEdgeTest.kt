@@ -13,7 +13,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -89,25 +88,20 @@ class WorkoutPreviewScrollEdgeTest {
     val endEdge = tagged(PreviewActionTags.PINNED).boundsInRoot.top
     val islands = islandRows().filter { it.boundsInRoot.height > 0f }
     assertTrue(islands.isNotEmpty(), "no island row was measured")
-    val lastIsland = checkNotNull(islands.maxByOrNull { it.boundsInRoot.bottom })
-    val island = lastIsland.boundsInRoot
+    val island = checkNotNull(islands.maxByOrNull { it.boundsInRoot.bottom }).boundsInRoot
     assertTrue(
       island.bottom <= endEdge + 1f,
       "the last island is not fully visible at the end of the scroll: $island above $endEdge",
     )
     val endBitmap = capture()
-    val x = fillColumn(lastIsland)
-    val middleRow = ((island.top + island.bottom) / 2f).roundToInt()
-    val bottomRow = floor(island.bottom).toInt() - 2
-    val fill = endBitmap.getPixel(x, middleRow)
+    // The centre column of the last row: its top and bottom rows lie in the row's vertical padding,
+    // so both read the island fill; a fade still applied at the end changes only the bottom one.
+    val x = ((island.left + island.right) / 2f).roundToInt()
+    val fill = endBitmap.getPixel(x, ceil(island.top).toInt() + 2)
+    val bottom = endBitmap.getPixel(x, floor(island.bottom).toInt() - 2)
     assertTrue(
-      channelDelta(fill, endBitmap.getPixel(x, ceil(island.top).toInt() + 2)) <= CHANNEL_TOLERANCE,
-      "the middle sample at x=$x reads content instead of the island fill",
-    )
-    assertTrue(
-      channelDelta(fill, endBitmap.getPixel(x, bottomRow)) <= CHANNEL_TOLERANCE,
-      "the bottom row of the last island is still faded: " +
-        "${channelDelta(fill, endBitmap.getPixel(x, bottomRow))} from the middle",
+      channelDelta(fill, bottom) <= CHANNEL_TOLERANCE,
+      "the bottom row of the last island is still faded: ${channelDelta(fill, bottom)} from its top",
     )
   }
 
@@ -166,47 +160,6 @@ class WorkoutPreviewScrollEdgeTest {
   private fun viewportColumns(viewport: Rect, bitmap: Bitmap): IntRange =
     max(1, ceil(viewport.left).toInt()) until min(bitmap.width - 1, floor(viewport.right).toInt())
 
-  /**
-   * A column inside [island] that no content draws over: the widest gap between its text and
-   * described icons, kept away from the rounded outer corners. The centered text of a row is not a
-   * reliable fill sample, the pixel between two ink bounds is.
-   */
-  private fun fillColumn(island: SemanticsNode): Int {
-    val bounds = island.boundsInRoot
-    val margin = dp(16f)
-    val start = bounds.left + margin
-    val end = bounds.right - margin
-    val taken =
-      island
-        .descendants()
-        .filter {
-          it.config.getOrNull(SemanticsProperties.Text)?.isNotEmpty() == true ||
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.isNotEmpty() == true
-        }
-        .map { it.boundsInRoot }
-        .filter { it.width > 0f }
-    var widestStart = start
-    var widestEnd = start
-    var cursor = start
-    for (ink in taken.sortedBy { it.left }) {
-      if (ink.left > cursor && ink.left - cursor > widestEnd - widestStart) {
-        widestStart = cursor
-        widestEnd = ink.left
-      }
-      cursor = maxOf(cursor, ink.right)
-    }
-    if (end > cursor && end - cursor > widestEnd - widestStart) {
-      widestStart = cursor
-      widestEnd = end
-    }
-    assertTrue(widestEnd > widestStart, "no free column inside the island ${island.boundsInRoot}")
-    return ((widestStart + widestEnd) / 2f).roundToInt()
-  }
-
-  private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap {
-    listOf(it) + it.descendants()
-  }
-
   private fun assertRowsMatch(
     bitmap: Bitmap,
     first: Int,
@@ -244,11 +197,10 @@ class WorkoutPreviewScrollEdgeTest {
       abs((first and 0xFF) - (second and 0xFF)),
     )
 
-  private fun dp(value: Float): Float = with(compose.density) { value.dp.toPx() }
-
   private fun content(): PreviewUiState.Content =
     PreviewUiState.Content(
-      title = "Силовая тренировка всего тела",
+      // A one-line title keeps the expanded bar short, so the first block reaches the bottom edge.
+      title = "Сила",
       // A short note keeps the first block within the viewport even at double font size.
       rationale = "Сбалансированное занятие.",
       estimatedMinutes = 45,
