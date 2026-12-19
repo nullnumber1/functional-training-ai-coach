@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 private val PredictiveBackEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 private val PredictiveBackScaleX = 48.dp
 private val PredictiveBackScaleY = 24.dp
+private const val SHEET_CENTER_X = 0.5f
 
 /**
  * Modal sheet used by every secondary choice. Material3 pads its content with the bottom
@@ -131,7 +132,7 @@ private fun Modifier.sheetBackScale(sheetState: SheetState, progress: Float): Mo
         scaleX = 1f - lerp(0f, minOf(PredictiveBackScaleX.toPx(), width), progress) / width
         scaleY = 1f - lerp(0f, minOf(PredictiveBackScaleY.toPx(), height), progress) / height
         val sheetOffset = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
-        transformOrigin = TransformOrigin(0.5f, (sheetOffset + height) / height)
+        transformOrigin = TransformOrigin(SHEET_CENTER_X, (sheetOffset + height) / height)
       }
     }
 
