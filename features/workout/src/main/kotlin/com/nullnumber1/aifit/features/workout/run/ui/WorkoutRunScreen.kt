@@ -81,6 +81,7 @@ import com.nullnumber1.aifit.core.ui.component.TimerRingColors
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
+import com.nullnumber1.aifit.core.ui.component.doseChipRowMinWidth
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -665,7 +666,9 @@ private fun CurrentBlockHero(
       0.dp
     }
   val baseInsets = (AppTheme.spacing.xl + AppTheme.spacing.xl + AppTheme.spacing.l) * BOTH_SIDES
-  val widestWordDp = with(density) { widestWord.toDp() }
+  // A dose chip below the name must keep its widest word whole too (#440).
+  val widestDoseWord = doseChipRowMinWidth(currentItem?.let { doseParts(it.item) }.orEmpty())
+  val widestWordDp = maxOf(with(density) { widestWord.toDp() }, widestDoseWord)
   val tolerance = AppTheme.spacing.xxs
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     // Nested card, pager peek and row insets can leave a narrow screen too tight for a long
