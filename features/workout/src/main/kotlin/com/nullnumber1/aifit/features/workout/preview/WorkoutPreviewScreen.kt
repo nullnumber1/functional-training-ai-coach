@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.preview
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -81,7 +84,9 @@ import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
+import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
@@ -96,6 +101,7 @@ import kotlin.time.TimeSource
 internal const val PREVIEW_TITLE_EXPANDED = "preview_title_expanded"
 internal const val PREVIEW_TITLE_COLLAPSED = "preview_title_collapsed"
 internal const val PREVIEW_CONTENT_COLUMN_TAG = "preview_content_column"
+internal const val PREVIEW_TOP_BAR_TAG = "preview_top_bar"
 
 /** Test hooks for the split action layout at large font scales. */
 internal object PreviewActionTags {
@@ -145,6 +151,9 @@ fun WorkoutPreviewScreen(
   var backgroundGeometry by remember {
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
   }
+  val scrollState = rememberScrollState()
+  val (scrollBehavior, topBarSettle) =
+    rememberTwoRowsTopBar(showsContent = state is PreviewUiState.Content, scrollState)
   TonalBackground(modifier = modifier.fillMaxSize(), onGeometry = { backgroundGeometry = it }) {
     when (state) {
       PreviewUiState.Loading -> LoadingBody()
@@ -153,6 +162,9 @@ fun WorkoutPreviewScreen(
         ContentBody(
           state,
           backgroundGeometry,
+          scrollState,
+          scrollBehavior,
+          topBarSettle,
           onBack,
           onStart,
           onItemClick,
@@ -189,6 +201,9 @@ private fun NotFoundBody() {
 private fun ContentBody(
   state: PreviewUiState.Content,
   backgroundGeometry: TonalBackgroundGeometry,
+  scrollState: ScrollState,
+  scrollBehavior: TopAppBarScrollBehavior,
+  topBarSettle: TwoRowsTopBarSettle,
   onBack: () -> Unit,
   onStart: () -> Unit,
   onItemClick: (block: Int, item: Int) -> Unit,
@@ -203,9 +218,7 @@ private fun ContentBody(
   timeSource: TimeSource.WithComparableMarks,
   onCancelRework: (() -> Unit)?,
 ) {
-  val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
-  val scrollState = rememberScrollState()
   val backgroundPainter = rememberTonalBackgroundPainter()
   var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   val (titleBottomPadding, titleRowHeight) =
@@ -227,7 +240,11 @@ private fun ContentBody(
             text = state.title,
             style = MaterialTheme.typography.displaySmall,
             modifier =
-              Modifier.twoRowsTitleEndInset(titleEndInset)
+              // The expanded row is as tall as its title, never lower than its own height.
+              Modifier.onSizeChanged {
+                  topBarSettle.expandedRowHeight = maxOf(titleRowHeight, it.height)
+                }
+                .twoRowsTitleEndInset(titleEndInset)
                 .flexibleTitlePlacement(titleBottomPadding, titleRowHeight)
                 .testTag(PREVIEW_TITLE_EXPANDED)
                 .then(
@@ -260,6 +277,7 @@ private fun ContentBody(
           scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
       scrollBehavior = scrollBehavior,
+      modifier = Modifier.testTag(PREVIEW_TOP_BAR_TAG),
     )
     SubcomposeLayout(Modifier.weight(1f).fillMaxWidth()) { constraints ->
       // Measured, never placed: the pinned height follows the real actions rather than a guessed
