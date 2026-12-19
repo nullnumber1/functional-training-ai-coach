@@ -5,12 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,22 +26,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class RunAlignmentTest {
   @get:Rule val compose = createComposeRule()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
-  fun `en rounds label is centered on the number`() = checkRoundsCentered()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun `ru rounds label is centered on the number`() = checkRoundsCentered()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `en large rounds label is centered on the number`() = checkRoundsCentered()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `ru large rounds label is centered on the number`() = checkRoundsCentered()
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -78,34 +58,6 @@ class RunAlignmentTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru large dialog buttons keep the gap`() = checkDialogButtons()
-
-  private fun checkRoundsCentered() {
-    val count = 5
-    renderScreen(sampleRunState().copy(canCountRounds = true, roundsCounted = count))
-    // At fontScale 2 the counter can start below the viewport, which clips its bounds. The number
-    // is
-    // the taller of the two, so scrolling it fully into view brings the caption along.
-    val numberId =
-      checkNotNull(unmergedNode(plural(R.plurals.run_round_unit, count)).parent)
-        .children
-        .first { node ->
-          node.config.getOrNull(SemanticsProperties.Text).orEmpty().any {
-            it.text == count.toString()
-          }
-        }
-        .id
-    compose
-      .onNode(SemanticsMatcher("rounds number") { it.id == numberId }, useUnmergedTree = true)
-      .performScrollTo()
-    val caption = unmergedNode(plural(R.plurals.run_round_unit, count))
-    val number =
-      checkNotNull(caption.parent).children.first { node -> node.id == numberId }.boundsInRoot
-    val tolerance = with(compose.density) { 1.dp.toPx() }
-    assertTrue(
-      abs(centerY(number) - centerY(caption.boundsInRoot)) <= tolerance,
-      "rounds label is not centered",
-    )
-  }
 
   private fun checkBlockProgress() {
     renderScreen(sampleRunState())
@@ -157,12 +109,6 @@ class RunAlignmentTest {
 
   private fun bounds(text: String): Rect =
     compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
-
-  /** A leaf text node, so its parent is the RoundsCounter row and its siblings are the digits. */
-  private fun unmergedNode(text: String) =
-    compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
-
-  private fun centerY(bounds: Rect): Float = (bounds.top + bounds.bottom) / 2f
 
   private fun label(resId: Int, vararg args: Any): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)

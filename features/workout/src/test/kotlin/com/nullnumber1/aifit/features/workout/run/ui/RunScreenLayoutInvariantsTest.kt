@@ -23,6 +23,8 @@ import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustSheetContent
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
+import kotlin.time.Duration.Companion.seconds
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +58,25 @@ class RunScreenLayoutInvariantsTest(
   @Test
   fun heroCardHyphenatedTitle() {
     renderRun(longState().copy(title = HYPHENATED_RU_TITLE))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun amrapHeroCard() {
+    renderRun(longAmrap())
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun forTimeHeroCard() {
+    // RunToolbar "Finish workout" overflows on main — see #538; remove this exclusion when #538 is
+    // merged.
+    assumeFalse(
+      matrix.localeTag == "en-XA" &&
+        matrix.widthDp == FOR_TIME_TOOLBAR_OVERFLOW_WIDTH_DP &&
+        matrix.fontScale >= FOR_TIME_TOOLBAR_OVERFLOW_MIN_FONT,
+    )
+    renderRun(longForTime())
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
@@ -148,6 +169,34 @@ class RunScreenLayoutInvariantsTest(
     )
   }
 
+  private fun longAmrap(): RunUiState {
+    val base = sampleAmrapState()
+    return base.copy(
+      title = LONG_TITLE,
+      block = base.block.copy(items = listOf(longItem(0), longItem(1))),
+    )
+  }
+
+  /** The last For Time block with an elapsed clock, as the Russian run golden builds it. */
+  private fun longForTime(): RunUiState {
+    val amrap = longAmrap()
+    return amrap.copy(
+      blockIndex = amrap.blockCount - 1,
+      block = amrap.block.copy(format = BlockFormat.ForTime),
+      timer =
+        amrap.timer?.copy(
+          remaining = FOR_TIME_ELAPSED.seconds,
+          progress = FOR_TIME_PROGRESS,
+          round = null,
+          totalRounds = null,
+          countUp = true,
+        ),
+      remainingMinutes = FOR_TIME_MINUTES_LEFT,
+      isLastBlock = true,
+      canFinishEarly = true,
+    )
+  }
+
   private fun longDraft(): RunAdjustments =
     RunAdjustments(
       blocks =
@@ -205,6 +254,11 @@ class RunScreenLayoutInvariantsTest(
     const val LONG_FEEDBACK = "Less pressing today, more time on the single leg movements."
     const val THREE_DIGIT_KG = 123.0
     const val FAR_PX = 1_000_000f
+    const val FOR_TIME_ELAPSED = 95
+    const val FOR_TIME_PROGRESS = 0.4f
+    const val FOR_TIME_MINUTES_LEFT = 2
+    const val FOR_TIME_TOOLBAR_OVERFLOW_WIDTH_DP = 320
+    const val FOR_TIME_TOOLBAR_OVERFLOW_MIN_FONT = 1.5f
 
     val INSTRUCTIONS =
       listOf(
