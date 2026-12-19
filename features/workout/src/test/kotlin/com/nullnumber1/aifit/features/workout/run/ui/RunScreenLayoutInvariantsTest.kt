@@ -24,7 +24,6 @@ import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustSheetContent
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
 import kotlin.time.Duration.Companion.seconds
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,13 +68,6 @@ class RunScreenLayoutInvariantsTest(
 
   @Test
   fun forTimeHeroCard() {
-    // RunToolbar "Finish workout" overflows on main — see #538; remove this exclusion when #538 is
-    // merged.
-    assumeFalse(
-      matrix.localeTag == "en-XA" &&
-        matrix.widthDp == FOR_TIME_TOOLBAR_OVERFLOW_WIDTH_DP &&
-        matrix.fontScale >= FOR_TIME_TOOLBAR_OVERFLOW_MIN_FONT,
-    )
     renderRun(longForTime())
     compose.assertLayoutInvariants(compose.onRoot())
   }
@@ -257,8 +249,6 @@ class RunScreenLayoutInvariantsTest(
     const val FOR_TIME_ELAPSED = 95
     const val FOR_TIME_PROGRESS = 0.4f
     const val FOR_TIME_MINUTES_LEFT = 2
-    const val FOR_TIME_TOOLBAR_OVERFLOW_WIDTH_DP = 320
-    const val FOR_TIME_TOOLBAR_OVERFLOW_MIN_FONT = 1.5f
 
     val INSTRUCTIONS =
       listOf(

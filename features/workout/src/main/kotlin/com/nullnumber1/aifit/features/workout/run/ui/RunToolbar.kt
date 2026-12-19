@@ -382,7 +382,9 @@ private fun ToolbarAction(action: RunAction, modifier: Modifier = Modifier) {
     Text(
       text = action.label,
       style = MaterialTheme.typography.labelLarge,
-      maxLines = if (action.allowWrap) 2 else 1,
+      // The mandatory last-block action must stay readable in full: it wraps to as many lines as
+      // its width needs and the toolbar grows in height instead of clipping the label.
+      maxLines = if (action.allowWrap) Int.MAX_VALUE else 1,
     )
   }
 }
