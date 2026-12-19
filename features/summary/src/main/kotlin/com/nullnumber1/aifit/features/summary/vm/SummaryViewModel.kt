@@ -61,6 +61,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal const val KEY_EFFORT = "effort"
 internal const val KEY_HOW_IT_WENT = "howItWent"
@@ -147,6 +149,9 @@ class SummaryViewModel(
   private var techniqueTexts = ReviewTechniqueTexts()
   private var reviewNames: Map<String, ExerciseText> = emptyMap()
   private var appLanguage: TextLanguage = catalog?.language() ?: TextLanguage.EN
+
+  /** Serializes the catalog reads of [load] and [followLanguage] so neither applies stale text. */
+  private val languageReads = Mutex()
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
@@ -269,18 +274,23 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
-      val resolved =
-        catalog?.debriefCatalogTexts(language())
-          ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
-      techniqueTexts = resolved.technique
-      reviewNames = resolved.reviewNames
-      runner =
-        factory.create(
-          plan = record.plan,
-          metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
-          language = language(),
-          exerciseNames = techniqueTexts.names,
-        )
+      // A switch that arrives during the read waits here and is applied after this snapshot,
+      // instead of being overwritten by it.
+      languageReads.withLock {
+        val language = language()
+        val resolved =
+          catalog?.debriefCatalogTexts(language)
+            ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
+        techniqueTexts = resolved.technique
+        reviewNames = resolved.reviewNames
+        runner =
+          factory.create(
+            plan = record.plan,
+            metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
+            language = language,
+            exerciseNames = techniqueTexts.names,
+          )
+      }
     }
     mutableState.value =
       SummaryVmUiState.Ready(
@@ -316,12 +326,16 @@ class SummaryViewModel(
    * Keeps the technique text of the review in the app language after a switch in settings. Only the
    * technique is replaced: entered weights, editor results and model notes stay as the user left
    * them. The running debrief keeps its language and exercise names, so it is not restarted.
+   *
+   * [appLanguage] records the language that was actually applied, not the one asked for: a failed
+   * read leaves it unchanged, so a later emission of the same language still retries.
    */
   private suspend fun followLanguage(language: TextLanguage) {
-    if (language == appLanguage) return
-    appLanguage = language
-    catalog?.reviewTechniqueTexts(language)?.let { texts ->
+    languageReads.withLock {
+      if (language == appLanguage) return
+      val texts = catalog?.reviewTechniqueTexts(language) ?: return
       techniqueTexts = texts
+      appLanguage = language
       updateReady { ready ->
         ready.copy(summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)))
       }

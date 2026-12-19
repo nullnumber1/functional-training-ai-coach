@@ -5,10 +5,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ai.usecase.DebriefExtraction
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.Exercise
+import com.nullnumber1.aifit.core.model.ExerciseId
+import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
@@ -23,16 +28,23 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
+import java.io.IOException
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -110,7 +122,7 @@ class SummaryDebriefLanguageTest {
   }
 
   private fun viewModel(
-    catalog: LanguageCatalog,
+    catalog: CatalogRepository,
     factory: DebriefRunnerFactory,
     workout: WorkoutRecord = record,
   ): SummaryViewModel =
@@ -214,4 +226,144 @@ class SummaryDebriefLanguageTest {
       assertEquals("Burpee", suggested().technique?.name)
       assertEquals("Coach note", suggested().note)
     }
+
+  @Test
+  fun `a failed switch retries when the same language is emitted again`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      fun technique() =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+
+      assertEquals("Squat", technique()?.name)
+
+      catalog.failReads = true
+      catalog.emit(TextLanguage.RU)
+      advanceUntilIdle()
+      // A failed read keeps the text it could not replace.
+      assertEquals("Squat", technique()?.name)
+
+      catalog.failReads = false
+      // The same value again: a StateFlow would not repeat it, the retry must still work.
+      catalog.emit(TextLanguage.RU)
+      advanceUntilIdle()
+
+      assertEquals("Присед", technique()?.name)
+      assertEquals("Шаг", technique()?.instructions?.first())
+    }
+
+  @Test
+  fun `a switch during the first catalog read wins over the load snapshot`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      catalog.firstReadGate = CompletableDeferred()
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+
+      // The load is suspended in its catalog read when the switch arrives.
+      runCurrent()
+      catalog.emit(TextLanguage.RU)
+      runCurrent()
+      catalog.firstReadGate?.complete(Unit)
+      advanceUntilIdle()
+
+      // The debrief starts after the load; it must already use the switched language.
+      start(viewModel)
+      advanceUntilIdle()
+
+      val technique =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+      assertEquals("Присед", technique?.name)
+      assertEquals("Шаг", technique?.instructions?.first())
+    }
+
+  @Test
+  fun `a switched language without a local name falls back to the English name`() =
+    runTest(dispatcher) {
+      // No exercise snapshot: the row's technique comes from the names map alone.
+      val catalog = ScriptedCatalog(TextLanguage.EN).apply { exercises = emptyList() }
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      fun technique() =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+
+      assertEquals("Squat", technique()?.name)
+
+      catalog.appTexts[TextLanguage.RU] =
+        ExerciseText("", "Squat English", listOf("Шаг"), TextLanguage.RU)
+      catalog.emit(TextLanguage.RU)
+      advanceUntilIdle()
+
+      assertEquals("Squat English", technique()?.name)
+    }
+}
+
+/**
+ * Catalog with scripted language emissions and reads: [emit] can repeat a value, which a StateFlow
+ * cannot, and reads can fail or wait for [firstReadGate].
+ */
+private class ScriptedCatalog(
+  initial: TextLanguage,
+  var exercises: List<Exercise> =
+    listOf(
+      Exercise(
+        ExerciseId("synthetic_rpe"),
+        "Squat",
+        MovementPattern.Squat,
+        listOf(Equipment.Bodyweight),
+        instructions = listOf("Step"),
+      ),
+    ),
+) : CatalogRepository {
+  private val emissions = Channel<TextLanguage>(Channel.UNLIMITED)
+  private var reads = 0
+
+  var current: TextLanguage = initial
+  var failReads = false
+
+  /** When set, the first catalog read waits for it; later reads pass. */
+  var firstReadGate: CompletableDeferred<Unit>? = null
+
+  val appTexts =
+    mutableMapOf(
+      TextLanguage.EN to ExerciseText("", "Squat", listOf("Step"), TextLanguage.EN),
+      TextLanguage.RU to
+        ExerciseText("Присед", "Squat", listOf("Шаг"), TextLanguage.RU, SYNTHETIC_SOURCE),
+    )
+
+  fun emit(language: TextLanguage) {
+    current = language
+    emissions.trySend(language)
+  }
+
+  override fun language(): TextLanguage = current
+
+  override fun observeLanguage(): Flow<TextLanguage> = emissions.receiveAsFlow()
+
+  override fun observeAll(): Flow<List<Exercise>> = flowOf(exercises)
+
+  override suspend fun all(): List<Exercise> = read { exercises }
+
+  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> = read {
+    mapOf("synthetic_rpe" to appTexts.getValue(language))
+  }
+
+  private suspend fun <T> read(value: () -> T): T {
+    if (reads++ == 0) firstReadGate?.await()
+    if (failReads) throw IOException("synthetic catalog failure")
+    return value()
+  }
+
+  override suspend fun custom(): List<Exercise> = emptyList()
+
+  override suspend fun addCustom(newExercise: NewExercise): ExerciseId =
+    ExerciseId("custom_synthetic")
+
+  override suspend fun replaceCustom(exercises: List<Exercise>) = Unit
 }
