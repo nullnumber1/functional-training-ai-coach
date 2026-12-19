@@ -145,15 +145,12 @@ class WorkoutPreviewScrollEdgeTest {
     error("the preview did not reach the end of its scroll")
   }
 
-  private fun scrollable(node: SemanticsNode): SemanticsNode? {
-    if (node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null) return node
-    for (child in node.children) {
-      scrollable(child)?.let {
-        return it
-      }
+  private fun scrollable(node: SemanticsNode): SemanticsNode? =
+    if (node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null) {
+      node
+    } else {
+      node.children.firstNotNullOfOrNull { scrollable(it) }
     }
-    return null
-  }
 
   private fun viewportColumns(viewport: Rect, bitmap: Bitmap): IntRange =
     max(1, ceil(viewport.left).toInt()) until min(bitmap.width - 1, floor(viewport.right).toInt())

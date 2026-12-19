@@ -102,6 +102,17 @@ class WorkoutPreviewPinnedActionsTest {
   @Config(fontScale = 2f)
   fun `scroll edges meet their neighbours at font scale two`() = checkScrollEdges()
 
+  @Test
+  @Config(fontScale = 1f)
+  fun `scrolled header keeps the tonal background`() {
+    setContent(content().copy(blocks = List(8) { block(it, "Упражнение $it") }))
+    compose.onNodeWithText("Упражнение 4").performScrollTo()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.assertContrastGuardAcrossThemes(theme)
+    compose.onRoot().captureRoboImage("src/test/screenshots/workout_preview_ru_scrolled_light.png")
+  }
+
   private fun checkScrollEdges() {
     setContent(content().copy(blocks = List(8) { block(it, "Упражнение $it") }))
     compose.assertScrollEdgeFade(

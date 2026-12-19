@@ -71,17 +71,6 @@ class WorkoutPreviewScreenScreenshotTest {
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun ruScrolledLight() {
-    setContent(content(completed = setOf(2), locked = setOf(1)))
-    compose.onAllNodesWithText("Burpee")[0].performScrollTo()
-    compose.assertScreenLayout()
-    compose.assertContrastGuard()
-    compose.assertContrastGuardAcrossThemes(theme)
-    compose.onRoot().captureRoboImage("src/test/screenshots/workout_preview_ru_scrolled_light.png")
-  }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun ruSuggestionLight() =
     capture(ThemeMode.Light, contentWithSuggestion(), "workout_preview_ru_suggestion_light")
 
