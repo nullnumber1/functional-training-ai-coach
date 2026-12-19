@@ -1,31 +1,17 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import android.content.Context
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.WindowInsets
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.unit.dp
-import androidx.core.graphics.Insets
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
-import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.testing.assertLastElementClearsNavigationBar
+import com.nullnumber1.aifit.core.ui.testing.renderSheetWithNavigationBar
 import com.nullnumber1.aifit.features.settings.vm.PlaceDraft
-import kotlin.math.roundToInt
-import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,7 +43,7 @@ class PlaceSheetBottomInsetTest {
     checkSaveClearsNavigationBar(24)
 
   private fun checkSaveClearsNavigationBar(navBarDp: Int) {
-    render(navBarDp) {
+    compose.renderSheetWithNavigationBar(navBarDp) {
       PlaceSheet(
         draft = draft(),
         canDelete = true,
@@ -70,34 +56,11 @@ class PlaceSheetBottomInsetTest {
     val saveLabel =
       ApplicationProvider.getApplicationContext<Context>()
         .getString(com.nullnumber1.aifit.core.ui.R.string.place_editor_save)
-    val save = compose.onNodeWithText(saveLabel)
-    save.performScrollTo()
-    compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
-    compose.waitForIdle()
-    save.assertIsDisplayed()
-    val bottomPx = save.fetchSemanticsNode().boundsInRoot.bottom
-    val rootBottomPx =
-      compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-    val limitPx = rootBottomPx - with(compose.density) { navBarDp.dp.toPx() }
-    val tolerancePx = with(compose.density) { 1.dp.toPx() }
-    assertTrue(
-      bottomPx <= limitPx + tolerancePx,
-      "the save control ends under the navigation bar: bottom $bottomPx, limit $limitPx",
+    compose.assertLastElementClearsNavigationBar(
+      compose.onNodeWithText(saveLabel),
+      navBarDp,
+      "PlaceSheet",
     )
-  }
-
-  private fun render(navBarDp: Int, content: @Composable () -> Unit) {
-    val bottomPx = with(compose.density) { navBarDp.dp.toPx().roundToInt() }
-    val insets =
-      WindowInsetsCompat.Builder()
-        .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottomPx))
-        .build()
-    compose.setContent {
-      DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
-        AppTheme { Surface { content() } }
-      }
-    }
-    compose.waitForIdle()
   }
 
   private fun draft() =

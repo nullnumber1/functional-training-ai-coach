@@ -93,6 +93,14 @@ val checkPlurals =
     commandLine("python3", "tools/check_plurals.py")
   }
 
+val sheetInsetCoverageCheck =
+  tasks.register<Exec>("sheetInsetCoverageCheck") {
+    group = "verification"
+    description = "Every AppModalBottomSheet call site has a navigation-bar test or an exception."
+    workingDir = layout.projectDirectory.asFile
+    commandLine("python3", "tools/check_sheet_inset_coverage.py")
+  }
+
 tasks.register("detekt") {
   group = "verification"
   dependsOn(
@@ -103,6 +111,7 @@ tasks.register("detekt") {
     uiLiteralCheck,
     fadeEdgeCoverageCheck,
     checkPlurals,
+    sheetInsetCoverageCheck,
   )
 }
 
@@ -135,7 +144,17 @@ val testPlurals =
     workingDir(layout.projectDirectory)
   }
 
+val testSheetInsetCoverage =
+  tasks.register<Exec>("testSheetInsetCoverage") {
+    group = "verification"
+    description = "Runs the Python unit tests for the sheet inset coverage checker."
+    commandLine("python3", "-m", "unittest", "tools.test_check_sheet_inset_coverage")
+    workingDir(layout.projectDirectory)
+  }
+
 // CI and the pre-merge gate both run `detekt`, not `check`.
-tasks.named("detekt") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }
+tasks.named("detekt") {
+  dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals, testSheetInsetCoverage)
+}
 
 tasks.named("check") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }
