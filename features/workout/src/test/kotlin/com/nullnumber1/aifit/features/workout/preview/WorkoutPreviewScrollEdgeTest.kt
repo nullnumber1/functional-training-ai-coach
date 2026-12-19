@@ -249,8 +249,8 @@ class WorkoutPreviewScrollEdgeTest {
   private fun content(): PreviewUiState.Content =
     PreviewUiState.Content(
       title = "Силовая тренировка всего тела",
-      rationale =
-        "Сбалансируйте движения в одном занятии и закончите коротким интервальным финишером.",
+      // A short note keeps the first block within the viewport even at double font size.
+      rationale = "Сбалансированное занятие.",
       estimatedMinutes = 45,
       blocks = List(BLOCK_COUNT) { block(it, "Упражнение $it") },
       feedback = "",
@@ -264,15 +264,16 @@ class WorkoutPreviewScrollEdgeTest {
       kind = BlockKind.Strength,
       format = BlockFormat.Sets,
       timer = TimerSpec(null, null, null, null, null, null),
+      // Tall islands: the bottom edge of the viewport cuts through one, not through a gap.
       items =
-        listOf(
+        List(ITEMS_PER_BLOCK) { item ->
           ItemUi(
-            0,
-            name,
+            item,
+            "$name.$item",
             Item("synthetic", null, 3, 8, null, null, null, null, null, null),
             false,
-          ),
-        ),
+          )
+        },
       note = null,
       completed = false,
       locked = false,
@@ -283,5 +284,6 @@ class WorkoutPreviewScrollEdgeTest {
     const val CHANNEL_TOLERANCE = 2
     const val MAX_SCROLL_STEPS = 100
     const val BLOCK_COUNT = 12
+    const val ITEMS_PER_BLOCK = 6
   }
 }
