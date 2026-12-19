@@ -94,20 +94,18 @@ class TechniqueSheetBackTest {
     // Freeze the clock so the second press lands while the first hide is still running.
     compose.mainClock.autoAdvance = false
     pressBack()
-    // Let the collector run and start the hide, but not finish it.
-    var frames = 0
-    while (sheet.state.targetValue != SheetValue.Hidden && frames < MAX_HIDE_FRAMES) {
-      compose.mainClock.advanceTimeByFrame()
-      frames++
-    }
+    // Runs the collector and starts the hide; the frozen clock keeps it from finishing.
+    compose.waitForIdle()
     assertEquals(SheetValue.Hidden, sheet.state.targetValue)
     val requestsAfterFirstBack = hideRequests
 
     pressBack()
+    compose.waitForIdle()
+    assertEquals(requestsAfterFirstBack, hideRequests)
+
     compose.mainClock.autoAdvance = true
     compose.waitForIdle()
 
-    assertEquals(requestsAfterFirstBack, hideRequests)
     assertEquals(1, sheet.dismissals())
     compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertDoesNotExist()
   }
@@ -191,9 +189,7 @@ class TechniqueSheetBackTest {
   )
 
   private companion object {
-    const val MAX_HIDE_FRAMES = 30
-
     // Taller than half the screen, so the partial stop is a real anchor above Expanded.
-    val STEPS = List(10) { index -> "Step ${index + 1}: brace your core and control the descent." }
+    val STEPS = List(24) { index -> "Step ${index + 1}: brace your core and control the descent." }
   }
 }
