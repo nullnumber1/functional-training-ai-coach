@@ -602,7 +602,12 @@ private fun WorkoutHero(
         }
       }
       if (next.inProgress) {
-        StatusBadge(label = stringResource(R.string.today_in_progress), tone = BadgeTone.Neutral)
+        // A long label wraps inside the pill instead of clipping at a large font scale.
+        StatusBadge(
+          label = stringResource(R.string.today_in_progress),
+          tone = BadgeTone.Neutral,
+          wrapLabel = true,
+        )
       }
     }
     Text(
