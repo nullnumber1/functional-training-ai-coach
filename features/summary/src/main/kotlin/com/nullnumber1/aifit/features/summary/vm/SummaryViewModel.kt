@@ -23,6 +23,7 @@ import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -274,23 +275,7 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
-      // A switch that arrives during the read waits here and is applied after this snapshot,
-      // instead of being overwritten by it.
-      languageReads.withLock {
-        val language = language()
-        val resolved =
-          catalog?.debriefCatalogTexts(language)
-            ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
-        techniqueTexts = resolved.technique
-        reviewNames = resolved.reviewNames
-        runner =
-          factory.create(
-            plan = record.plan,
-            metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
-            language = language,
-            exerciseNames = techniqueTexts.names,
-          )
-      }
+      runner = prepareDebrief(record, factory)
     }
     mutableState.value =
       SummaryVmUiState.Ready(
@@ -321,6 +306,29 @@ class SummaryViewModel(
    * change in settings reaches the next opened summary without a restart.
    */
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
+
+  /**
+   * Reads the review text for the current language and builds the debrief runner. The read shares
+   * [languageReads] with [followLanguage]: a switch that arrives meanwhile waits here and is
+   * applied after this snapshot, instead of being overwritten by it.
+   */
+  private suspend fun prepareDebrief(
+    record: WorkoutRecord,
+    factory: DebriefRunnerFactory,
+  ): DebriefRunner = languageReads.withLock {
+    val language = language()
+    val resolved =
+      catalog?.debriefCatalogTexts(language)
+        ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
+    techniqueTexts = resolved.technique
+    reviewNames = resolved.reviewNames
+    factory.create(
+      plan = record.plan,
+      metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
+      language = language,
+      exerciseNames = techniqueTexts.names,
+    )
+  }
 
   /**
    * Keeps the technique text of the review in the app language after a switch in settings. Only the
