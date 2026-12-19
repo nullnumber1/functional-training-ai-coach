@@ -65,6 +65,9 @@ import kotlin.math.roundToInt
 /** Marks the scroll viewport whose top edge is faded under the pinned switch. */
 internal const val HISTORY_SCROLL_VIEWPORT_TAG = "history_scroll_viewport"
 
+/** Marks the pinned switch: the container the top fade must end in. */
+internal const val HISTORY_SWITCH_TAG = "history_switch"
+
 /**
  * Both views of workout history share one destination, one top bar and one switch. Selecting a
  * segment only replaces the content below the switch: the title stays "History", no navigation icon
@@ -106,7 +109,8 @@ fun HistorySwitcherScreen(
           workoutCount = (listState as? HistoryListUiState.Content)?.rows?.size,
           onSelect = onSelectView,
           modifier =
-            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+            Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s)
+              .testTag(HISTORY_SWITCH_TAG),
         )
         // The fade wraps the viewport, not the scrolling content: its bounds must be the visible
         // edge, otherwise the gradient lands below the clipped row. Content scrolls under the

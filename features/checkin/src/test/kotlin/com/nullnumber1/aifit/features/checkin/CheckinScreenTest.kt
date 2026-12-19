@@ -13,10 +13,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -43,6 +45,7 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERG
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -119,6 +122,39 @@ class CheckinScreenTest {
         .resources
         .getQuantityString(R.plurals.checkin_note_length, note.length, note.length, 2_000)
     compose.onNodeWithText(counter).assertExists()
+  }
+
+  @Test fun `note island heading and field label are different in English`() = assertNoteIsland()
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `note island heading and field label are different in Russian`() = assertNoteIsland()
+
+  private fun assertNoteIsland() {
+    val heading = label(R.string.checkin_note_section)
+    val prompt = label(R.string.checkin_note_label)
+    assertNotEquals("the note island heading repeats the field label", heading, prompt)
+    assertTrue("the note island heading is empty", heading.isNotBlank())
+    assertTrue("the note field label is empty", prompt.isNotBlank())
+
+    compose.setContent {
+      AppTheme {
+        Surface {
+          CheckinScreen(
+            state = CheckinUiState(),
+            onMinutes = {},
+            onEnergy = {},
+            onToggleArea = {},
+            onNote = {},
+            onGenerate = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText(heading, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    // The prompt is the field's own label, so TalkBack reads the field with it.
+    compose.onNode(hasSetTextAction()).performScrollTo().assert(hasText(prompt))
   }
 
   @Test

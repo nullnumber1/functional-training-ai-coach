@@ -74,6 +74,7 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
@@ -215,26 +216,21 @@ fun CheckinScreen(
             Icons.Default.Place,
             Modifier.entrance(0),
           ) {
-            FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-              verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-            ) {
-              state.places.forEach { place ->
-                val selected = place.id == state.selectedPlaceId
-                FilterChip(
-                  selected = selected,
-                  onClick = { onPlace(place.id) },
-                  label = { ChipLabel(placeDisplayName(place.name, place.type)) },
-                  leadingIcon =
-                    if (selected) {
-                      { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null,
-                  colors = filterChipColors(),
-                  border = filterChipBorder(selected),
-                  modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-                )
-              }
-            }
+            // One place per workout: the same single-choice group as the time and energy
+            // islands. Long place names wrap inside content-sized buttons on several rows.
+            ChoiceButtonGroup(
+              options = state.places,
+              selected = state.selectedPlace,
+              optionLabel = { place ->
+                placeDisplayName(place.name, place.type).breakableAfterHyphens()
+              },
+              onSelect = { place -> onPlace(place.id) },
+              allowOverflow = false,
+              wrapWhenCrowded = true,
+              wrappedCheckOnOwnLine = true,
+              // The island is surfaceContainer; unselected segments must stay one step above it.
+              unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
           }
         }
         if (state.carriedVisible) {
@@ -348,7 +344,7 @@ fun CheckinScreen(
           }
         }
         CheckinSection(
-          stringResource(R.string.checkin_note_label),
+          stringResource(R.string.checkin_note_section),
           Icons.Default.Edit,
           Modifier.entrance(6),
         ) {

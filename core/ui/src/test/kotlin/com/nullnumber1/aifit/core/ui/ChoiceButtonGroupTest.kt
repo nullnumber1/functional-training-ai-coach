@@ -1,8 +1,10 @@
 package com.nullnumber1.aifit.core.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -11,12 +13,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroupTags
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -134,6 +139,45 @@ class ChoiceButtonGroupTest {
 
     compose.onNodeWithText("Home").performClick()
     assertEquals("Home", selection.value)
+  }
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `wrapped check on its own line leaves the label the full button width`() {
+    val first = "Физкультурно-оздоровительный комплекс Заречье"
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf(first, "Cardiovascular Center", "Home"),
+            selected = first,
+            optionLabel = { it },
+            onSelect = {},
+            modifier = Modifier.width(250.dp),
+            allowOverflow = false,
+            wrapWhenCrowded = true,
+            wrappedCheckOnOwnLine = true,
+          )
+        }
+      }
+    }
+
+    val button = compose.onNodeWithText(first).fetchSemanticsNode()
+    val text = compose.onNodeWithText(first, useUnmergedTree = true).fetchSemanticsNode()
+    val check =
+      compose
+        .onNodeWithTag(ChoiceButtonGroupTags.CHECK, useUnmergedTree = true)
+        .fetchSemanticsNode()
+    val contentWidth =
+      button.boundsInRoot.width - with(compose.density) { 2 * AppTheme.spacing.s.toPx() }
+    assertTrue(
+      "the label does not get the full content width: ${text.boundsInRoot.width} vs $contentWidth",
+      text.boundsInRoot.width >= contentWidth - 1f,
+    )
+    assertTrue(
+      "the check is not above the label: ${check.boundsInRoot} vs ${text.boundsInRoot}",
+      check.boundsInRoot.bottom <= text.boundsInRoot.top + 1f,
+    )
   }
 
   private companion object {

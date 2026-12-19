@@ -10,7 +10,8 @@
   <string name="checkin_partner_section">Training format</string>
   <string name="checkin_partner_label">With a partner</string>
   <string name="checkin_sore_label">Anything sore?</string>
-  <string name="checkin_note_label">Anything else?</string>
+  <string name="checkin_note_section">Note</string>
+  <string name="checkin_note_label">Anything the coach should know?</string>
   <plurals name="checkin_note_length">
     <item quantity="one">%1$d character of %2$d</item>
     <item quantity="other">%1$d characters of %2$d</item>
