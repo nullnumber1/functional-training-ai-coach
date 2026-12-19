@@ -316,18 +316,31 @@ class SummaryViewModel(
     record: WorkoutRecord,
     factory: DebriefRunnerFactory,
   ): DebriefRunner = languageReads.withLock {
-    val language = language()
-    val resolved =
-      catalog?.debriefCatalogTexts(language)
-        ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
+    val (language, resolved) = readDebriefCatalog()
     techniqueTexts = resolved.technique
     reviewNames = resolved.reviewNames
+    appLanguage = language
     factory.create(
       plan = record.plan,
       metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
       language = language,
       exerciseNames = techniqueTexts.names,
     )
+  }
+
+  /**
+   * Reads the catalog text for the current language. A switch during the read is newer than the
+   * snapshot, so the read repeats once for the latest language: the runner and the review text then
+   * agree on the language the user has now.
+   */
+  private suspend fun readDebriefCatalog(): Pair<TextLanguage, DebriefCatalogTexts> {
+    val requested = language()
+    val resolved = catalog?.debriefCatalogTexts(requested) ?: DebriefCatalogTexts(emptyMap())
+    val latest = language()
+    if (latest == requested) return requested to resolved
+    val reread = catalog?.debriefCatalogTexts(latest) ?: DebriefCatalogTexts(emptyMap())
+    // A failed repeat keeps the last complete snapshot; the pending switch can retry it.
+    return if (reread.techniqueComplete) latest to reread else requested to resolved
   }
 
   /**

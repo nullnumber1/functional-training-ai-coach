@@ -101,9 +101,14 @@ class SummaryDebriefLanguageTest {
         ),
     )
 
-  private class LanguageWorkouts(private val record: WorkoutRecord) :
-    WorkoutRepository by SummaryPreviewFixtures.workouts {
-    override suspend fun get(id: String): WorkoutRecord? = record.takeIf { it.id == id }
+  private class LanguageWorkouts(
+    private val record: WorkoutRecord,
+    private val gate: CompletableDeferred<Unit>? = null,
+  ) : WorkoutRepository by SummaryPreviewFixtures.workouts {
+    override suspend fun get(id: String): WorkoutRecord? {
+      gate?.await()
+      return record.takeIf { it.id == id }
+    }
   }
 
   private class LanguageFactory(private val facts: DebriefFacts) : DebriefRunnerFactory {
@@ -125,10 +130,11 @@ class SummaryDebriefLanguageTest {
     catalog: CatalogRepository,
     factory: DebriefRunnerFactory,
     workout: WorkoutRecord = record,
+    workoutGate: CompletableDeferred<Unit>? = null,
   ): SummaryViewModel =
     SummaryViewModel(
       workout.id,
-      LanguageWorkouts(workout),
+      LanguageWorkouts(workout, workoutGate),
       SummaryPreviewFixtures.journal,
       Clock.System,
       ZoneId.of("UTC"),
@@ -261,7 +267,8 @@ class SummaryDebriefLanguageTest {
     runTest(dispatcher) {
       val catalog = ScriptedCatalog(TextLanguage.EN)
       catalog.firstReadGate = CompletableDeferred()
-      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      val factory = LanguageFactory(facts())
+      val viewModel = viewModel(catalog, factory)
 
       // The load is suspended in its catalog read when the switch arrives.
       runCurrent()
@@ -278,6 +285,38 @@ class SummaryDebriefLanguageTest {
         (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
       assertEquals("Присед", technique?.name)
       assertEquals("Шаг", technique?.instructions?.first())
+      // The runner was not started yet, so it takes the language the load settled on.
+      assertEquals(listOf(TextLanguage.RU), factory.languages)
+    }
+
+  @Test
+  fun `a language applied by the load is not mistaken for a handled switch`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val workoutGate = CompletableDeferred<Unit>()
+      val viewModel = viewModel(catalog, LanguageFactory(facts()), workoutGate = workoutGate)
+
+      // The load waits on the workout; the switch to RU fails its catalog read meanwhile.
+      runCurrent()
+      catalog.failReads = true
+      catalog.emit(TextLanguage.RU)
+      runCurrent()
+
+      // The load then reads RU successfully and applies it.
+      catalog.failReads = false
+      workoutGate.complete(Unit)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      fun technique() =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+      assertEquals("Присед", technique()?.name)
+
+      // Back to EN: the RU text applied by the load must not hide the switch to EN.
+      catalog.emit(TextLanguage.EN)
+      advanceUntilIdle()
+      assertEquals("Squat", technique()?.name)
     }
 
   @Test
@@ -305,8 +344,9 @@ class SummaryDebriefLanguageTest {
 }
 
 /**
- * Catalog with scripted language emissions and reads: [emit] can repeat a value, which a StateFlow
- * cannot, and reads can fail or wait for [firstReadGate].
+ * Catalog with scripted language emissions and reads. Emissions go through a [Channel] rather than
+ * a StateFlow, so the test can repeat one value; this models a retry source, which the production
+ * flow's distinct values would suppress. Reads can fail or wait for [firstReadGate].
  */
 private class ScriptedCatalog(
   initial: TextLanguage,
