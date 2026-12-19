@@ -91,8 +91,10 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
+import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
+import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -141,7 +143,7 @@ fun ExerciseDetailScreen(
 ) {
   val scrollState = rememberScrollState()
   val (scrollBehavior, topBarSettle) =
-    rememberDetailTopBar(showsContent = state is ExerciseDetailUiState.Content, scrollState)
+    rememberTwoRowsTopBar(showsContent = state is ExerciseDetailUiState.Content, scrollState)
   val title =
     if (state is ExerciseDetailUiState.Content) state.exercise.name
     else stringResource(R.string.catalog_detail_title)
@@ -176,7 +178,7 @@ private fun DetailTopBar(
   title: String,
   sharedKey: String?,
   scrollBehavior: TopAppBarScrollBehavior,
-  settle: DetailTopBarSettle,
+  settle: TwoRowsTopBarSettle,
   onBack: () -> Unit,
 ) {
   val density = LocalDensity.current
