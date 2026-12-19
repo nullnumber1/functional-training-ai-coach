@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui.technique
 
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.getValue
@@ -144,7 +145,11 @@ class TechniqueSheetBackTest {
   /** Sends Back to the sheet's own dialog window, which owns its back dispatcher. */
   private fun pressBack() {
     val dialog = checkNotNull(ShadowDialog.getLatestDialog()) { "the sheet dialog is not shown" }
-    dialog.onBackPressed()
+    val owner =
+      checkNotNull(dialog.window?.decorView?.findViewTreeOnBackPressedDispatcherOwner()) {
+        "the sheet dialog has no back dispatcher"
+      }
+    owner.onBackPressedDispatcher.onBackPressed()
   }
 
   private companion object {

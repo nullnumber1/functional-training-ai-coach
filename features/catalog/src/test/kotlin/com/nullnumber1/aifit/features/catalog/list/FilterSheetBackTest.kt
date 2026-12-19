@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.catalog.list
 
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.getValue
@@ -8,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -65,7 +65,11 @@ class FilterSheetBackTest {
     assertEquals(SheetValue.Expanded, sheetState.currentValue)
 
     val dialog = checkNotNull(ShadowDialog.getLatestDialog()) { "the sheet dialog is not shown" }
-    dialog.onBackPressed()
+    val owner =
+      checkNotNull(dialog.window?.decorView?.findViewTreeOnBackPressedDispatcherOwner()) {
+        "the sheet dialog has no back dispatcher"
+      }
+    owner.onBackPressedDispatcher.onBackPressed()
     compose.waitForIdle()
 
     compose.onNode(hasScrollAction()).assertDoesNotExist()
