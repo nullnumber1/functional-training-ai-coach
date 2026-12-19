@@ -140,7 +140,8 @@ class WorkoutPreviewScrollEdgeTest {
       val node = checkNotNull(scrollable(tagged(PreviewActionTags.SCROLL)))
       val range = checkNotNull(node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange))
       if (range.value() >= range.maxValue()) return
-      node.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 100_000f)
+      val moved = node.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 100_000f)
+      check(moved == true) { "the preview viewport refused to scroll" }
       compose.waitForIdle()
     }
     error("the preview did not reach the end of its scroll")
