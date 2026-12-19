@@ -59,35 +59,41 @@ class WorkoutPreviewScrollEdgeTest {
 
   private fun checkBottomEdge() {
     setContent()
+    // The SCROLL tag sits on the scrolled content, not on the viewport, so its bounds do not mark
+    // the visible edge. The viewport is weighted directly above the pinned area: its bottom edge
+    // is the top of PINNED.
     val viewport = tagged(PreviewActionTags.SCROLL).boundsInRoot
     val pinned = tagged(PreviewActionTags.PINNED).boundsInRoot
-    // boundsInRoot is clipped to the viewport, so a row cut by its bottom edge ends exactly there:
-    // the crossing is read from the unclipped layout position and size.
-    assertTrue(
+    val edge = pinned.top
+    // Island bounds in root are clipped to the viewport; the crossing is read unclipped.
+    val crossing =
       islandRows().any {
         val top = it.positionInRoot.y
-        top < viewport.bottom && top + it.size.height > viewport.bottom
-      },
-      "no block island crosses the bottom edge of the viewport",
+        top < edge && top + it.size.height > edge
+      }
+    assertTrue(
+      crossing,
+      "no block island crosses the bottom edge of the viewport at $edge: " +
+        islandRows().joinToString { "${it.positionInRoot.y}+${it.size.height}" },
     )
     val bitmap = capture()
     assertRowsMatch(
       bitmap,
-      first = floor(viewport.bottom).toInt() - 1,
-      second = ceil(pinned.top).toInt(),
+      first = ceil(edge).toInt() - 1,
+      second = ceil(edge).toInt(),
       columns = viewportColumns(viewport, bitmap),
       message = "the bottom fade end and the pinned area",
     )
 
     scrollToEnd()
-    val endViewport = tagged(PreviewActionTags.SCROLL).boundsInRoot
+    val endEdge = tagged(PreviewActionTags.PINNED).boundsInRoot.top
     val islands = islandRows().filter { it.boundsInRoot.height > 0f }
     assertTrue(islands.isNotEmpty(), "no island row was measured")
     val lastIsland = checkNotNull(islands.maxByOrNull { it.boundsInRoot.bottom })
     val island = lastIsland.boundsInRoot
     assertTrue(
-      island.top >= endViewport.top && island.bottom <= endViewport.bottom + 1f,
-      "the last island is not fully visible at the end of the scroll: $island in $endViewport",
+      island.bottom <= endEdge + 1f,
+      "the last island is not fully visible at the end of the scroll: $island above $endEdge",
     )
     val endBitmap = capture()
     val x = fillColumn(lastIsland)
