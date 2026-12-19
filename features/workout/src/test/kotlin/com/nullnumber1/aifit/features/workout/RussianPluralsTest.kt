@@ -134,23 +134,6 @@ class RussianPluralsTest {
       ),
     )
 
-  /**
-   * The rounds counter shows the number in its own Text (WorkoutRunScreen), so the label carries no
-   * number: a form with %1$d would render "3 3 раунда выполнено".
-   */
-  @Test
-  fun `completed rounds label has no number of its own`() =
-    assertForms(
-      R.plurals.run_round_unit,
-      listOf(
-        1 to "раунд выполнен",
-        2 to "раунда выполнено",
-        5 to "раундов выполнено",
-        11 to "раундов выполнено",
-        21 to "раунд выполнен",
-      ),
-    )
-
   private fun assertForms(
     id: Int,
     expected: List<Pair<Int, String>>,
@@ -169,7 +152,6 @@ private val expectedPlurals =
     "preview_model_download_progress",
     "log_unit_reps",
     "run_minutes_left",
-    "run_round_unit",
     "run_rest_duration",
     "workout_edit_seconds",
     "workout_edit_calories_value",

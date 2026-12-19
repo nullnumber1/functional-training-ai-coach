@@ -36,10 +36,6 @@
   <string name="run_phase_finished">Done</string>
   <string name="run_phase_container_label" translatable="false">run phase container</string>
   <string name="run_phase_content_label" translatable="false">run phase content</string>
-  <plurals name="run_round_unit">
-    <item quantity="one">round done</item>
-    <item quantity="other">rounds done</item>
-  </plurals>
   <string name="run_start">Start</string>
   <string name="run_pause">Pause</string>
   <string name="run_resume">Resume</string>
