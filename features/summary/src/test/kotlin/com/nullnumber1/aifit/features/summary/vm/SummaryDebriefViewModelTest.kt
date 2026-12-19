@@ -50,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -721,6 +722,85 @@ class SummaryDebriefViewModelTest {
         review.rows.single().technique,
       )
     }
+
+  @Test
+  fun `a technique in review follows the app language while entered kg stays`() =
+    runTest(dispatcher) {
+      val catalog = LanguageCatalog(TextLanguage.EN)
+      val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
+      val viewModel =
+        viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      fun row() = (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single()
+
+      assertEquals(TechniqueContent("Squat", emptyList(), listOf("Step")), row().technique)
+
+      // A value entered in the review belongs to the row, not to its technique text.
+      viewModel.onEvent(Event.ReviewKgChanged("s:0:0:0", 62.5))
+      catalog.current = TextLanguage.RU
+      advanceUntilIdle()
+
+      assertEquals(62.5, row().actual?.kg)
+      assertEquals("Присед", row().technique?.name)
+      assertEquals("Шаг", row().technique?.instructions?.first())
+      assertEquals(SYNTHETIC_SOURCE, row().technique?.source)
+
+      catalog.current = TextLanguage.EN
+      advanceUntilIdle()
+
+      assertEquals(62.5, row().actual?.kg)
+      assertEquals("Squat", row().technique?.name)
+      assertEquals("Step", row().technique?.instructions?.first())
+      assertEquals(null, row().technique?.source)
+
+      // The debrief was created with one language and is not restarted by the switch.
+      assertEquals(1, factory.languages.size)
+    }
+
+  @Test
+  fun `a suggested exercise note is not translated by a language switch`() =
+    runTest(dispatcher) {
+      val proposed =
+        Item(
+          null,
+          NewExercise("Burpee", MovementPattern.Cardio, emptyList(), "Coach note"),
+          1,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        )
+      val block = record.plan.blocks.single()
+      val mixed =
+        record.copy(
+          plan = record.plan.copy(blocks = listOf(block.copy(items = block.items + proposed))),
+        )
+      val catalog = LanguageCatalog(TextLanguage.EN)
+      val factory = ScriptedFactory {
+        DebriefExtraction.Extracted(DebriefFacts(), null, emptyList())
+      }
+      val viewModel = viewModel(DebriefWorkouts(mixed, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      fun suggested() = (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.last()
+
+      assertEquals("Burpee", suggested().technique?.name)
+      assertEquals("Coach note", suggested().note)
+
+      catalog.current = TextLanguage.RU
+      advanceUntilIdle()
+
+      assertEquals("Burpee", suggested().technique?.name)
+      assertEquals("Coach note", suggested().note)
+    }
 }
 
 private object NamesOnlyCatalog : CatalogRepository {
@@ -745,7 +825,16 @@ private object NamesOnlyCatalog : CatalogRepository {
 private val SYNTHETIC_SOURCE = Source("Synthetic source", "", "")
 
 /** Two distinct text snapshots: identical text in both languages could hide a locale regression. */
-private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {
+private class LanguageCatalog(initial: TextLanguage) : CatalogRepository {
+  /** The language selected in settings; the ViewModel follows it through observeLanguage. */
+  private val selected = MutableStateFlow(initial)
+
+  var current: TextLanguage
+    get() = selected.value
+    set(value) {
+      selected.value = value
+    }
+
   private val exercise =
     Exercise(
       ExerciseId("synthetic_rpe"),
@@ -756,6 +845,8 @@ private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {
     )
 
   override fun language(): TextLanguage = current
+
+  override fun observeLanguage(): Flow<TextLanguage> = selected
 
   override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> =
     mapOf(

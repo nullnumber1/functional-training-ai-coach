@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.DebriefUiState
+import com.nullnumber1.aifit.features.summary.ReviewTitle
 import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
@@ -145,12 +146,14 @@ class SummaryViewModel(
   private var exerciseNames: Map<String, String> = emptyMap()
   private var exerciseTechniques: Map<String, TechniqueContent> = emptyMap()
   private var reviewNames: Map<String, ExerciseText> = emptyMap()
+  private var appLanguage: TextLanguage = catalog?.language() ?: TextLanguage.EN
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
 
   init {
     viewModelScope.launch { load() }
+    viewModelScope.launch { catalog?.observeLanguage()?.collect { followLanguage(it) } }
     viewModelScope.launch { dictationOwner.state.collect(::onDictationState) }
     viewModelScope.launch { speechModels.state.collect(::onModelState) }
   }
@@ -348,6 +351,57 @@ class SummaryViewModel(
       throw cancellation
     } catch (_: Exception) {
       null
+    }
+
+  /**
+   * Keeps the technique text of the review in the app language after a switch in settings. Only the
+   * technique is replaced: entered weights, editor results and model notes stay as the user left
+   * them. The running debrief keeps its language and exercise names, so it is not restarted.
+   */
+  private suspend fun followLanguage(language: TextLanguage) {
+    if (language == appLanguage) return
+    appLanguage = language
+    val source = catalog ?: return
+    // A failed read keeps the previous text instead of replacing it with an empty snapshot.
+    val appTexts = readCatalog { source.texts(language) } ?: return
+    val exercises = readCatalog { source.all() } ?: return
+    exerciseNames = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } }
+    exerciseTechniques = exercises.associate {
+      it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
+    }
+    updateReady { ready ->
+      ready.copy(
+        summary =
+          ready.summary.copy(
+            debrief =
+              ready.summary.debrief?.withCurrentTechniques(exerciseNames, exerciseTechniques),
+          ),
+      )
+    }
+  }
+
+  /**
+   * Replaces the technique of each catalog row by its exercise id. A proposed exercise keeps its
+   * model-given name, and a row without a catalog technique falls back to the current name.
+   */
+  private fun DebriefUiState.withCurrentTechniques(
+    names: Map<String, String>,
+    techniques: Map<String, TechniqueContent>,
+  ): DebriefUiState =
+    when (this) {
+      is DebriefUiState.Review ->
+        copy(
+          rows =
+            rows.map { row ->
+              val exerciseId = (row.title as? ReviewTitle.Catalog)?.exerciseId ?: return@map row
+              row.copy(
+                technique =
+                  techniques[exerciseId]
+                    ?: names[exerciseId]?.let { TechniqueContent(it, emptyList(), emptyList()) },
+              )
+            },
+        )
+      else -> this
     }
 
   private suspend fun save() {
