@@ -21,10 +21,12 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.ui.testing.FadeEdge
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
+import com.nullnumber1.aifit.core.ui.testing.assertScrollEdgeFade
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -92,6 +94,40 @@ class WorkoutPreviewPinnedActionsTest {
       .captureRoboImage("src/test/screenshots/workout_preview_collapsed_title_ru_font_2.png")
   }
 
+  @Test
+  @Config(fontScale = 1f)
+  fun `scroll edges meet their neighbours at font scale one`() = checkScrollEdges()
+
+  @Test
+  @Config(fontScale = 2f)
+  fun `scroll edges meet their neighbours at font scale two`() = checkScrollEdges()
+
+  /**
+   * Known violations of the scroll-edge fade contract, one line per screen edge with the ticket
+   * that fixes it. The fixing PR removes its line.
+   */
+  private val knownFadeViolations =
+    mapOf(
+      FadeEdge.Top to 523, // WorkoutPreviewScreen/top -> #523
+      FadeEdge.Bottom to 523, // WorkoutPreviewScreen/bottom -> #523
+    )
+
+  private fun checkScrollEdges() {
+    setContent(content().copy(blocks = List(8) { block(it, "Упражнение $it") }))
+    compose.assertScrollEdgeFade(
+      PreviewActionTags.SCROLL,
+      PreviewActionTags.APP_BAR,
+      FadeEdge.Top,
+      knownFadeViolations[FadeEdge.Top],
+    )
+    compose.assertScrollEdgeFade(
+      PreviewActionTags.SCROLL,
+      PreviewActionTags.PINNED,
+      FadeEdge.Bottom,
+      knownFadeViolations[FadeEdge.Bottom],
+    )
+  }
+
   private fun checkPlacement(split: Boolean) {
     setContent()
     val scroll = tagged(PreviewActionTags.SCROLL)
@@ -133,13 +169,13 @@ class WorkoutPreviewPinnedActionsTest {
     }
   }
 
-  private fun setContent() {
+  private fun setContent(state: PreviewUiState.Content = content()) {
     theme.value = ThemeSettings(mode = ThemeMode.Light)
     compose.setContent {
       AppTheme(theme.value) {
         Surface {
           WorkoutPreviewScreen(
-            content(),
+            state,
             {},
             {},
             { _, _ -> },

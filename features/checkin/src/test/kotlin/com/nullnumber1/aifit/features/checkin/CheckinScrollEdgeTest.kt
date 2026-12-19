@@ -15,9 +15,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
-import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeBottom
+import com.nullnumber1.aifit.core.ui.testing.FadeEdge
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
+import com.nullnumber1.aifit.core.ui.testing.assertScrollEdgeFade
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
 import org.junit.Assert.assertFalse
@@ -44,7 +48,7 @@ class CheckinScrollEdgeTest {
 
     assertTrue(
       "the fade is missing while more sections are below",
-      scrollNode().config.getOrNull(FadedOverflow) == true,
+      scrollNode().config.getOrNull(ScrollEdgeFadeBottom) == true,
     )
 
     val range = scrollNode().config[SemanticsProperties.VerticalScrollAxisRange]
@@ -59,7 +63,7 @@ class CheckinScrollEdgeTest {
 
     assertFalse(
       "the fade stays after scrolling to the end",
-      scrollNode().config.getOrNull(FadedOverflow) == true,
+      scrollNode().config.getOrNull(ScrollEdgeFadeBottom) == true,
     )
   }
 
@@ -119,8 +123,30 @@ class CheckinScrollEdgeTest {
 
     assertFalse(
       "the fade is applied although nothing scrolls",
-      scrollNode().config.getOrNull(FadedOverflow) == true,
+      scrollNode().config.getOrNull(ScrollEdgeFadeBottom) == true,
     )
+  }
+
+  @Test
+  @Config(fontScale = 1f)
+  fun `bottom fade meets the pinned action at font scale one`() = checkBottomFade()
+
+  @Test fun `bottom fade meets the pinned action at font scale two`() = checkBottomFade()
+
+  /** The viewport ends at the pinned bar, whose button floats on the tonal background. */
+  private fun checkBottomFade() {
+    render(
+      CheckinUiState(
+        minutes = CheckinUiState.LONG_MINUTES,
+        energy = 4,
+        soreAreas = BodyArea.entries.toSet(),
+        note = LONG_NOTE,
+        places = listOf(Place("park", "Заречье", PlaceType.OutdoorPark)),
+        selectedPlaceId = "park",
+        withPartner = true,
+      ),
+    )
+    compose.assertScrollEdgeFade(CheckinTags.SCROLL, CheckinTags.PINNED, FadeEdge.Bottom)
   }
 
   private fun scrollNode(): SemanticsNode =
@@ -143,19 +169,21 @@ class CheckinScrollEdgeTest {
     return layouts.single()
   }
 
-  private fun render() {
+  private fun render(
+    state: CheckinUiState =
+      CheckinUiState(
+        minutes = CheckinUiState.LONG_MINUTES,
+        energy = 4,
+        soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
+        note = "Rack is busy",
+        withPartner = true,
+      ),
+  ) {
     compose.setContent {
       AppTheme {
         Surface {
           CheckinScreen(
-            state =
-              CheckinUiState(
-                minutes = CheckinUiState.LONG_MINUTES,
-                energy = 4,
-                soreAreas = setOf(BodyArea.LowerBack, BodyArea.Neck),
-                note = "Rack is busy",
-                withPartner = true,
-              ),
+            state = state,
             onMinutes = {},
             onEnergy = {},
             onToggleArea = {},
@@ -167,5 +195,13 @@ class CheckinScrollEdgeTest {
       }
     }
     compose.waitForIdle()
+  }
+
+  private companion object {
+    /** Longer than the viewport at font scale one: several wrapped lines in the note field. */
+    const val LONG_NOTE =
+      "Today the rack was busy, so I warmed up on the bike and then worked through every set " +
+        "with a short rest. The last round felt heavy, the form stayed clean, and the shoulder " +
+        "that was sore last week did not complain at all."
   }
 }

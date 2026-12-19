@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
@@ -88,6 +89,10 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * than a shared row (e.g. place names): when the widest words cannot fit side by side, the options
  * stack into a vertical segmented column so every button keeps the full width instead of splitting
  * short labels inside a word.
+ *
+ * With [wrappedCheckOnOwnLine] and `wrapWhenCrowded`, the checkmark of the selected option sits on
+ * its own line above the label in the wrapped layout. A checked label then keeps the full button
+ * width on every line instead of being split next to the checkmark.
  */
 @Composable
 fun <T> ChoiceButtonGroup(
@@ -103,6 +108,7 @@ fun <T> ChoiceButtonGroup(
   unselectedContentColor: Color = MaterialTheme.colorScheme.onSurface,
   wrapWhenCrowded: Boolean = false,
   stackWhenCrowded: Boolean = false,
+  wrappedCheckOnOwnLine: Boolean = false,
 ) {
   val labels = options.map { optionLabel(it) }
   val descriptions = options.map { optionDescription(it) }
@@ -168,6 +174,7 @@ fun <T> ChoiceButtonGroup(
           unselectedContentColor = unselectedContentColor,
           onSelect = onSelect,
           onDeselect = onDeselect,
+          checkOnOwnLine = wrappedCheckOnOwnLine,
         )
       ChoiceLayoutMode.Inline ->
         InlineChoiceButtons(
@@ -303,6 +310,7 @@ private fun <T> WrappedChoiceFlow(
   unselectedContentColor: Color,
   onSelect: (T) -> Unit,
   onDeselect: (() -> Unit)?,
+  checkOnOwnLine: Boolean,
   modifier: Modifier = Modifier,
 ) {
   FlowRow(
@@ -325,19 +333,30 @@ private fun <T> WrappedChoiceFlow(
             this@semantics.selected = isSelected
           },
       ) {
-        if (isSelected) {
-          Icon(
-            imageVector = Icons.Default.Check,
-            contentDescription = null,
-            modifier =
-              Modifier.size(AppTheme.sizes.choiceCheck).testTag(ChoiceButtonGroupTags.CHECK),
-          )
-          Spacer(Modifier.width(AppTheme.spacing.xxs))
+        if (isSelected && checkOnOwnLine) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ChoiceCheck()
+            Text(text = labels[index], style = textStyle, textAlign = TextAlign.Center)
+          }
+        } else {
+          if (isSelected) {
+            ChoiceCheck()
+            Spacer(Modifier.width(AppTheme.spacing.xxs))
+          }
+          Text(text = labels[index], style = textStyle)
         }
-        Text(text = labels[index], style = textStyle)
       }
     }
   }
+}
+
+@Composable
+private fun ChoiceCheck() {
+  Icon(
+    imageVector = Icons.Default.Check,
+    contentDescription = null,
+    modifier = Modifier.size(AppTheme.sizes.choiceCheck).testTag(ChoiceButtonGroupTags.CHECK),
+  )
 }
 
 /** Vertical segmented fallback when inline buttons cannot fit their widest words side by side. */

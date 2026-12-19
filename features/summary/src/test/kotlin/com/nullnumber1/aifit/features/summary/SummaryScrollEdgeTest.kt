@@ -11,7 +11,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
-import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeBottom
+import com.nullnumber1.aifit.core.ui.testing.FadeEdge
+import com.nullnumber1.aifit.core.ui.testing.assertScrollEdgeFade
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,7 +34,7 @@ class SummaryScrollEdgeTest {
 
     assertTrue(
       "the fade is missing while more blocks are below",
-      scrollNode().config.getOrNull(FadedOverflow) == true,
+      scrollNode().config.getOrNull(ScrollEdgeFadeBottom) == true,
     )
 
     compose.onNodeWithTag(SummaryTags.SCROLL, useUnmergedTree = true).performSemanticsAction(
@@ -44,7 +46,7 @@ class SummaryScrollEdgeTest {
 
     assertFalse(
       "the fade stays after scrolling to the end",
-      scrollNode().config.getOrNull(FadedOverflow) == true,
+      scrollNode().config.getOrNull(ScrollEdgeFadeBottom) == true,
     )
   }
 
@@ -69,8 +71,20 @@ class SummaryScrollEdgeTest {
 
     assertFalse(
       "the fade is applied although nothing scrolls",
-      scrollNode().config.getOrNull(FadedOverflow) == true,
+      scrollNode().config.getOrNull(ScrollEdgeFadeBottom) == true,
     )
+  }
+
+  @Test
+  @Config(fontScale = 1f)
+  fun `bottom fade meets the pinned action at font scale one`() = checkBottomFade()
+
+  @Test fun `bottom fade meets the pinned action at font scale two`() = checkBottomFade()
+
+  /** The scroll viewport ends over the pinned button, which floats on the tonal background. */
+  private fun checkBottomFade() {
+    render(fourBlocks().copy(blocks = List(8) { BlockSummary("Block ${it + 1}") }))
+    compose.assertScrollEdgeFade(SummaryTags.SCROLL, SummaryTags.PINNED, FadeEdge.Bottom)
   }
 
   private fun scrollNode(): SemanticsNode =

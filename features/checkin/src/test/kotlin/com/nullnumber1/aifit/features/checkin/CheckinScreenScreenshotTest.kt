@@ -163,6 +163,68 @@ class CheckinScreenScreenshotTest {
   fun placesAndCarriedRussian() =
     capturePlaces(ThemeSettings(mode = ThemeMode.Light), "checkin_places_ru_font_1")
 
+  @Test
+  fun singlePlaceEnglish() =
+    capturePlaceChoice(
+      places = listOf(ONE_PLACE),
+      name = "checkin_place_one_en_font_1",
+    )
+
+  @Test
+  @Config(fontScale = 2f)
+  fun singlePlaceEnglishDoubleFont() =
+    capturePlaceChoice(
+      places = listOf(ONE_PLACE),
+      name = "checkin_place_one_en_font_2",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun singlePlaceRussian() =
+    capturePlaceChoice(
+      places = listOf(ONE_PLACE),
+      name = "checkin_place_one_ru_font_1",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun singlePlaceRussianDoubleFont() =
+    capturePlaceChoice(
+      places = listOf(ONE_PLACE),
+      name = "checkin_place_one_ru_font_2",
+    )
+
+  @Test
+  fun fiveLongPlacesEnglish() =
+    capturePlaceChoice(
+      places = LONG_PLACES_EN,
+      name = "checkin_place_five_long_en_font_1",
+    )
+
+  @Test
+  @Config(fontScale = 2f)
+  fun fiveLongPlacesEnglishDoubleFont() =
+    capturePlaceChoice(
+      places = LONG_PLACES_EN,
+      name = "checkin_place_five_long_en_font_2",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun fiveLongPlacesRussian() =
+    capturePlaceChoice(
+      places = LONG_PLACES_RU,
+      name = "checkin_place_five_long_ru_font_1",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun fiveLongPlacesRussianDoubleFont() =
+    capturePlaceChoice(
+      places = LONG_PLACES_RU,
+      name = "checkin_place_five_long_ru_font_2",
+    )
+
   private fun label(id: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id)
 
@@ -198,6 +260,26 @@ class CheckinScreenScreenshotTest {
               carriedPool = setOf(kettlebell, EquipmentRef.BuiltIn(Equipment.Band)),
               carried = setOf(kettlebell),
             ),
+          onMinutes = {},
+          onEnergy = {},
+          onToggleArea = {},
+          onNote = {},
+          onGenerate = {},
+        )
+      }
+    }
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
+  }
+
+  private fun capturePlaceChoice(places: List<Place>, name: String) {
+    val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      AppTheme(theme.value) {
+        CheckinScreen(
+          state = CheckinUiState(places = places, selectedPlaceId = places.first().id),
           onMinutes = {},
           onEnergy = {},
           onToggleArea = {},
@@ -253,5 +335,38 @@ class CheckinScreenScreenshotTest {
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     compose.assertContrastGuardAcrossThemes(theme)
+  }
+
+  private companion object {
+    val ONE_PLACE = Place(DefaultInventory.GYM_ID, DefaultInventory.GYM_NAME, PlaceType.Gym)
+
+    val LONG_PLACES_EN =
+      longPlaces(
+        "long-en",
+        listOf(
+          "Riverside Community Sports Center",
+          "Downtown Strength and Conditioning Club",
+          "Neighborhood Park Outdoor Training Area",
+          "Home Garage Weightlifting Corner",
+          "Hilltop Athletic Performance Studio",
+        ),
+      )
+
+    val LONG_PLACES_RU =
+      longPlaces(
+        "long-ru",
+        listOf(
+          "Физкультурно-оздоровительный комплекс Заречье",
+          "Спортивный клуб Северный ветер",
+          "Тренажёрный зал на Набережной",
+          "Домашняя площадка в гостиной",
+          "Парк культуры и отдыха Сосновка",
+        ),
+      )
+
+    private fun longPlaces(prefix: String, names: List<String>): List<Place> =
+      names.mapIndexed { index, name ->
+        Place("$prefix-$index", name, PlaceType.Gym)
+      }
   }
 }
