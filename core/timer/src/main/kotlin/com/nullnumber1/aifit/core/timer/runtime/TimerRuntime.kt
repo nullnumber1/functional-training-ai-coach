@@ -164,6 +164,7 @@ class TimerRuntime(
         // One wall-clock read at publish: the elapsed time already excludes pauses, so this base
         // survives a rebuild of the same status without reading the clock at notification build.
         chronometerBase = clock.now() - state.totalElapsed,
+        startedAtNanos = running.timer.startedAtNanos,
       )
   }
 

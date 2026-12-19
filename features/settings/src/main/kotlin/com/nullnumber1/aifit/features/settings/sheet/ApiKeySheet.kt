@@ -10,7 +10,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,10 +41,19 @@ fun ApiKeySheet(
   onClear: (() -> Unit)?,
   onDismiss: () -> Unit,
 ) {
-  AppModalBottomSheet(onDismissRequest = onDismiss) {
+  val sheetState = rememberApiKeySheetState()
+  AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
     ApiKeySheetContent(key, visible, onKeyChange, onToggleVisible, onSave, onClear)
   }
 }
+
+/** The key field and Save stay above the keyboard: no partially expanded sheet. */
+@Composable
+internal fun rememberApiKeySheetState(): SheetState =
+  rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+  )
 
 /** Sheet body without the modal window, so it can be previewed and captured in screenshots. */
 @Composable

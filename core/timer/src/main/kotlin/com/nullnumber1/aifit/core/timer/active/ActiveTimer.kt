@@ -79,6 +79,13 @@ private constructor(
   /** Events not yet reported up to [now], each exactly once; none while paused. */
   fun signals(now: ComparableTimeMark = source.markNow()): List<TimerSignal> = engine.signals(now)
 
+  /**
+   * Clock value this run started at. It is persisted in [TimerSnapshot] and restored unchanged, so
+   * equal values identify the same run across process death.
+   */
+  val startedAtNanos: Long
+    get() = source.nanosOf(engine.startedAt)
+
   /** Persistable state of this run, including the signal cursor. */
   fun snapshot(): TimerSnapshot =
     TimerSnapshot(
@@ -87,7 +94,7 @@ private constructor(
       format = format,
       spec = spec,
       restOnly = restOnly,
-      startedAtNanos = startedAtNanos(),
+      startedAtNanos = startedAtNanos,
       pausedTotalNanos = pausedNanos.inWholeNanoseconds,
       pausedAtNanos = pausedAtNanos(),
       skippedNanos = (engine.progress.shift + pausedNanos).inWholeNanoseconds,
@@ -95,15 +102,13 @@ private constructor(
       signalledUntilNanos = engine.progress.signalledUntil.inWholeNanoseconds,
     )
 
-  private fun startedAtNanos(): Long = source.nanosOf(engine.startedAt)
-
   private fun pausedAtNanos(): Long? = engine.progress.pausedAt?.let(::clockAt)
 
   private fun finishedAtNanos(): Long? = engine.progress.finishedAt?.let(::clockAt)
 
   /** Clock value at which the timeline reaches [position] under the current shift. */
   private fun clockAt(position: Duration): Long =
-    startedAtNanos() + (position - engine.progress.shift).inWholeNanoseconds
+    startedAtNanos + (position - engine.progress.shift).inWholeNanoseconds
 
   companion object {
     /** Starts a timed block. Untimed formats are rejected by [TimerEngine]. */

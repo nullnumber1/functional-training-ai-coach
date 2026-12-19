@@ -3,11 +3,13 @@ package com.nullnumber1.aifit
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.workout.WorkoutQueries
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.navigation.Destination
 import com.nullnumber1.aifit.widget.WidgetDataSource
 import com.nullnumber1.aifit.widget.WidgetIntents
+import com.nullnumber1.aifit.widget.WidgetSnapshot
 import com.nullnumber1.aifit.widget.WidgetStateMapper
 import com.nullnumber1.aifit.widget.updateAllNextWorkoutWidgets
 import java.time.ZoneId
@@ -16,6 +18,7 @@ import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -33,20 +36,26 @@ internal fun glanceWidgetUpdater(context: Context): WidgetUpdater = WidgetUpdate
 
 /**
  * Builds the [WidgetDataSource] owned by [AifitApp]. Resolves the current time zone on each load so
- * device time zone changes take effect immediately.
+ * device time zone changes take effect immediately, and reads the stored appearance so the widget
+ * follows the app's palette, dark mode and pure black option.
  */
 internal fun createWidgetDataSource(
   workouts: WorkoutQueries,
   clock: Clock,
   zone: () -> ZoneId,
+  appearance: suspend () -> AppearanceSettings,
 ): WidgetDataSource = WidgetDataSource {
   val currentZone = zone()
   val today = clock.now().toJavaInstant().atZone(currentZone).toLocalDate()
-  WidgetStateMapper.map(
-    next = workouts.observeNext().first(),
-    lastCompleted = workouts.recent(1).firstOrNull(),
-    today = today,
-    zone = currentZone,
+  WidgetSnapshot(
+    state =
+      WidgetStateMapper.map(
+        next = workouts.observeNext().first(),
+        lastCompleted = workouts.recent(1).firstOrNull(),
+        today = today,
+        zone = currentZone,
+      ),
+    theme = appearance().toWidgetTheme(),
   )
 }
 
@@ -67,14 +76,29 @@ internal fun observeWorkoutsForWidget(
   scope: CoroutineScope,
   updater: WidgetUpdater,
 ): Job = scope.launch {
-  workouts.observeAll().distinctUntilChanged().collect {
-    runCatching { updater.updateAll() }
-      .onFailure { error ->
-        if (error is CancellationException) throw error
-        // Timber's lint check arrives transitively with the map SDK; this module has no Timber API.
-        @Suppress("LogNotTimber") Log.w(TAG, "Widget update failed", error)
-      }
-  }
+  workouts.observeAll().distinctUntilChanged().collect { updater.updateIsolated() }
+}
+
+/**
+ * Re-renders pinned widgets when the appearance changes, so a palette, dark mode or pure black
+ * switch reaches the home screen without waiting for the next workout change.
+ */
+internal fun observeAppearanceForWidget(
+  appearance: Flow<AppearanceSettings>,
+  scope: CoroutineScope,
+  updater: WidgetUpdater,
+): Job = scope.launch {
+  appearance.distinctUntilChanged().collect { updater.updateIsolated() }
+}
+
+/** One failed update must not cancel observation of later changes. */
+private suspend fun WidgetUpdater.updateIsolated() {
+  runCatching { updateAll() }
+    .onFailure { error ->
+      if (error is CancellationException) throw error
+      // Timber's lint check arrives transitively with the map SDK; this module has no Timber API.
+      @Suppress("LogNotTimber") Log.w(TAG, "Widget update failed", error)
+    }
 }
 
 /** Navigation target requested by a tap on the next-workout widget. */

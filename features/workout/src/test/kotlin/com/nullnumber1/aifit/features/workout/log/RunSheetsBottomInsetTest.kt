@@ -2,25 +2,13 @@ package com.nullnumber1.aifit.features.workout.log
 
 import android.content.Context
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.WindowInsets
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.unit.dp
-import androidx.core.graphics.Insets
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -28,14 +16,13 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.testing.assertLastElementClearsNavigationBar
+import com.nullnumber1.aifit.core.ui.testing.renderSheetWithNavigationBar
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustSheet
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustments
-import kotlin.math.roundToInt
-import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,44 +102,11 @@ class RunSheetsBottomInsetTest {
         ),
       )
     val selected = mutableStateOf(0)
-    render(navBarDp) { cases[selected.value].content() }
+    compose.renderSheetWithNavigationBar(navBarDp) { cases[selected.value].content() }
     cases.forEachIndexed { index, sheet ->
       compose.runOnIdle { selected.value = index }
-      checkLastElement(navBarDp, sheet)
+      compose.assertLastElementClearsNavigationBar(sheet.lastElement(), navBarDp, sheet.name)
     }
-  }
-
-  private fun checkLastElement(navBarDp: Int, sheet: SheetCase) {
-    compose.waitForIdle()
-    // The form is taller than the short window; bring the last control into the viewport first.
-    val target = sheet.lastElement()
-    target.performScrollTo()
-    compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
-    compose.waitForIdle()
-    target.assertIsDisplayed()
-    val bottomPx = target.fetchSemanticsNode().boundsInRoot.bottom
-    val rootBottomPx =
-      compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-    val limitPx = rootBottomPx - with(compose.density) { navBarDp.dp.toPx() }
-    val tolerancePx = with(compose.density) { 1.dp.toPx() }
-    assertTrue(
-      bottomPx <= limitPx + tolerancePx,
-      "${sheet.name}: last element ends under the navigation bar: bottom $bottomPx, limit $limitPx",
-    )
-  }
-
-  private fun render(navBarDp: Int, content: @Composable () -> Unit) {
-    val bottomPx = with(compose.density) { navBarDp.dp.toPx().roundToInt() }
-    val insets =
-      WindowInsetsCompat.Builder()
-        .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottomPx))
-        .build()
-    compose.setContent {
-      DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
-        AppTheme { Surface { content() } }
-      }
-    }
-    compose.waitForIdle()
   }
 
   /** Three blocks of three items make the Adjust sheet taller than the short window. */
