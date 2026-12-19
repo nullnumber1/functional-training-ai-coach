@@ -101,7 +101,6 @@ import kotlin.time.TimeSource
 internal const val PREVIEW_TITLE_EXPANDED = "preview_title_expanded"
 internal const val PREVIEW_TITLE_COLLAPSED = "preview_title_collapsed"
 internal const val PREVIEW_CONTENT_COLUMN_TAG = "preview_content_column"
-internal const val PREVIEW_TOP_BAR_TAG = "preview_top_bar"
 
 /** Test hooks for the split action layout at large font scales. */
 internal object PreviewActionTags {
@@ -279,7 +278,6 @@ private fun ContentBody(
           scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
       scrollBehavior = scrollBehavior,
-      modifier = Modifier.testTag(PREVIEW_TOP_BAR_TAG),
     )
     SubcomposeLayout(Modifier.weight(1f).fillMaxWidth()) { constraints ->
       // Measured, never placed: the pinned height follows the real actions rather than a guessed

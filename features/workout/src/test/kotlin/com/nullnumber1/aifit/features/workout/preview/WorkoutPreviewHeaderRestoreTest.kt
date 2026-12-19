@@ -29,7 +29,7 @@ class WorkoutPreviewHeaderRestoreTest {
   @get:Rule val compose = createComposeRule()
 
   private val harness =
-    HeaderRestoreHarness(compose, PREVIEW_TOP_BAR_TAG, FOOTER) { _, loaded ->
+    HeaderRestoreHarness(compose, PreviewActionTags.APP_BAR, FOOTER) { _, loaded ->
       WorkoutPreviewScreen(
         if (loaded) content else PreviewUiState.Loading,
         {},
