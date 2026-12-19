@@ -61,9 +61,12 @@ class WorkoutPreviewScrollEdgeTest {
     setContent()
     val viewport = tagged(PreviewActionTags.SCROLL).boundsInRoot
     val pinned = tagged(PreviewActionTags.PINNED).boundsInRoot
+    // boundsInRoot is clipped to the viewport, so a row cut by its bottom edge ends exactly there:
+    // the crossing is read from the unclipped layout position and size.
     assertTrue(
       islandRows().any {
-        it.boundsInRoot.top < viewport.bottom && it.boundsInRoot.bottom > viewport.bottom
+        val top = it.positionInRoot.y
+        top < viewport.bottom && top + it.size.height > viewport.bottom
       },
       "no block island crosses the bottom edge of the viewport",
     )
