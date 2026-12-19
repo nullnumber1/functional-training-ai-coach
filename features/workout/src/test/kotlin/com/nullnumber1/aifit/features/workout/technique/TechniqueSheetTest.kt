@@ -2,14 +2,10 @@ package com.nullnumber1.aifit.features.workout.technique
 
 import android.content.Context
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,11 +15,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.unit.dp
-import androidx.core.graphics.Insets
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -35,15 +26,15 @@ import com.nullnumber1.aifit.core.ui.technique.TechniqueSheet
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetContent
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
+import com.nullnumber1.aifit.core.ui.testing.assertLastElementClearsNavigationBar
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
+import com.nullnumber1.aifit.core.ui.testing.renderSheetWithNavigationBar
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.workout.run.ui.CurrentExercise
 import com.nullnumber1.aifit.features.workout.run.ui.sampleBlock
-import kotlin.math.roundToInt
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -333,7 +324,7 @@ class TechniqueSheetTest {
       )
     val editLabel =
       ApplicationProvider.getApplicationContext<Context>().getString(CoreUiR.string.technique_edit)
-    renderWithNavigationBar(navBarDp) {
+    compose.renderSheetWithNavigationBar(navBarDp) {
       TechniqueSheet(
         "Разведение рук перед грудью с резиновым жгутом",
         listOf("missing.png"),
@@ -343,37 +334,10 @@ class TechniqueSheetTest {
         onDismiss = {},
       )
     }
-    compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).performScrollToNode(hasText(editLabel))
-    // Bring the trailing inset fully into the viewport, not just the button itself.
-    compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).performTouchInput { swipeUp() }
-    compose.waitForIdle()
-    val edit = compose.onNodeWithText(editLabel)
-    edit.assertIsDisplayed()
-    assertAboveNavigationBar(edit.fetchSemanticsNode().boundsInRoot.bottom, navBarDp)
-  }
-
-  private fun renderWithNavigationBar(navBarDp: Int, content: @Composable () -> Unit) {
-    val bottomPx = with(compose.density) { navBarDp.dp.toPx().roundToInt() }
-    val insets =
-      WindowInsetsCompat.Builder()
-        .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottomPx))
-        .build()
-    compose.setContent {
-      DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
-        AppTheme { Surface { content() } }
-      }
-    }
-    compose.waitForIdle()
-  }
-
-  private fun assertAboveNavigationBar(bottomPx: Float, navBarDp: Int) {
-    val rootBottomPx =
-      compose.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-    val limitPx = rootBottomPx - with(compose.density) { navBarDp.dp.toPx() }
-    val tolerancePx = with(compose.density) { 1.dp.toPx() }
-    assertTrue(
-      bottomPx <= limitPx + tolerancePx,
-      "the last element ends under the navigation bar: bottom $bottomPx, limit $limitPx",
+    compose.assertLastElementClearsNavigationBar(
+      compose.onNodeWithText(editLabel),
+      navBarDp,
+      "TechniqueSheet",
     )
   }
 
