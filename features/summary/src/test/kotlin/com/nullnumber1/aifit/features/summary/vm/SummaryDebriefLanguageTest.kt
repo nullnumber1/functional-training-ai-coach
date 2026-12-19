@@ -321,7 +321,8 @@ private class ScriptedCatalog(
       ),
     ),
 ) : CatalogRepository {
-  private val emissions = Channel<TextLanguage>(Channel.UNLIMITED)
+  // The test emits a handful of values while the collector is busy; a bounded buffer holds them.
+  private val emissions = Channel<TextLanguage>(capacity = 8)
   private var reads = 0
 
   var current: TextLanguage = initial
