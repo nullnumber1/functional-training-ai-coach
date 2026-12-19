@@ -88,11 +88,16 @@ class RunToolbarLayoutInvariantsTest(
 
     val overflow = compose.onAllNodesWithTag(RUN_TOOLBAR_OVERFLOW_TAG, useUnmergedTree = true)
     val overflowNodes = overflow.fetchSemanticsNodes()
-    if (matrix.widthDp == NARROW_WIDTH_DP && matrix.fontScale == MAX_FONT_SCALE) {
+    if (actions.size < LAST_BLOCK_ACTIONS) {
       assertEquals(
         1,
         overflowNodes.size,
-        "the narrow last-block toolbar at the largest font must keep the round action in the menu",
+        "an action that does not fit must stay reachable in the overflow menu",
+      )
+    } else {
+      assertTrue(
+        overflowNodes.isEmpty(),
+        "the overflow menu must not take space when every action fits",
       )
     }
     overflowNodes.forEach { node ->
@@ -161,10 +166,14 @@ class RunToolbarLayoutInvariantsTest(
   companion object {
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
-    fun configurations(): List<Array<Any>> = LayoutMatrix.cases()
+    fun configurations(): List<Array<Any>> =
+      // The reported point runs in the fast matrix too, so a cheap gate still checks it.
+      (LayoutMatrix.cases() + listOf(arrayOf<Any>(MAX_FONT_SCALE, "en-XA", NARROW_WIDTH_DP)))
+        .distinctBy { it.toList() }
 
     private const val NARROW_WIDTH_DP = 320
     private const val MAX_FONT_SCALE = 2.0f
+    private const val LAST_BLOCK_ACTIONS = 2
     private const val TOLERANCE_DP = 1
   }
 }

@@ -310,7 +310,7 @@ private fun RunToolbarControls(
       }
     }
     // A wrapping action is measured after the fixed-size controls, so it cannot squeeze the menu
-    // button below its touch target; it wraps to a second line instead.
+    // button below its touch target; it wraps to as many lines as its label needs instead.
     visibleActions.forEach { action ->
       ToolbarAction(action, if (action.allowWrap) Modifier.weight(1f, fill = false) else Modifier)
     }
