@@ -1,0 +1,9 @@
+# Modal sheet files that have no navigation-bar inset test yet.
+# Format: <path relative to the repository root> #<follow-up issue>
+# Remove a line as soon as its issue adds the test; a stale line fails the gate.
+features/catalog/src/main/kotlin/com/nullnumber1/aifit/features/catalog/list/FilterSheet.kt #549
+features/checkin/src/main/kotlin/com/nullnumber1/aifit/features/checkin/today/TodayScreen.kt #549
+features/onboarding/src/main/kotlin/com/nullnumber1/aifit/features/onboarding/OnboardingContent.kt #549
+features/summary/src/main/kotlin/com/nullnumber1/aifit/features/summary/ReviewEditors.kt #549
+features/workout/src/main/kotlin/com/nullnumber1/aifit/features/workout/edit/ExercisePickerSheet.kt #549
+features/workout/src/main/kotlin/com/nullnumber1/aifit/features/workout/edit/TimerEditSheet.kt #549

@@ -53,7 +53,7 @@ fun paletteColorScheme(
       style = palette.style,
       specVersion = ColorSpec.SpecVersion.SPEC_2025,
     )
-  return if (dark && pureBlack) scheme.pureBlack() else scheme
+  return if (dark && pureBlack) scheme.withPureBlack() else scheme
 }
 
 enum class ThemeMode {
@@ -86,7 +86,7 @@ fun AppTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () 
       if (settings.dynamicColor) {
         val wallpaper =
           if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        if (dark && settings.pureBlack) wallpaper.pureBlack() else wallpaper
+        if (dark && settings.pureBlack) wallpaper.withPureBlack() else wallpaper
       } else {
         paletteColorScheme(settings.palette, dark, settings.pureBlack)
       }
@@ -101,7 +101,8 @@ fun AppTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () 
   )
 }
 
-private fun ColorScheme.pureBlack(): ColorScheme =
+/** Turns the background surfaces black for the "pure black" mode; containers keep their tones. */
+fun ColorScheme.withPureBlack(): ColorScheme =
   copy(
     background = Color.Black,
     surface = Color.Black,

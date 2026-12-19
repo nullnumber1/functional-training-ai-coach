@@ -38,6 +38,10 @@ private const val FIRST_REST = 30
 private const val SECOND_REST = 90
 private const val THIRD_REST = 60
 
+/** Identities of two different timer runs, as the elapsed clock reports them. */
+private const val FIRST_RUN = 1_000L
+private const val SECOND_RUN = 2_000L
+
 /**
  * The Sets pager advances on finished rests during the run (#439): a rest that ran out or was
  * skipped counts as one set of the item it was started for. Every cycle goes through the real Rest
@@ -263,6 +267,53 @@ internal class WorkoutRunRestProgressTest {
     }
 
   @Test
+  fun `a rest started before process death counts when it ends while the process is dead`() =
+    runTest(dispatcher) {
+      val saved = SavedStateHandle()
+      val base = FakeTimer(restStatus(TimerPhase.Finished, startedAtNanos = FIRST_RUN))
+      val vm = viewModel(FakeRunWorkouts(twoItemRecord()), AsyncRestTimer(base), saved)
+      screen(vm) {
+        vm.onAdjustEvent(RunAdjustEvent.Rest)
+        advanceUntilIdle()
+        // The process dies before the timer reports this rest running.
+      }
+
+      // The rest ran out while the process was dead: the restored run is not the finished one.
+      val restoredTimer = FakeTimer(restStatus(TimerPhase.Finished, startedAtNanos = SECOND_RUN))
+      val restored = viewModel(FakeRunWorkouts(twoItemRecord()), restoredTimer, copyOf(saved))
+      screen(restored) {
+        assertEquals(0, hero(restored).itemIndex)
+        // The restored rest counted: the next one finishes the first item.
+        restCycle(restored, restoredTimer, RestEnd.RunsOut)
+        assertEquals(1, hero(restored).itemIndex)
+      }
+    }
+
+  @Test
+  fun `the finished rest of the run before the request never counts`() =
+    runTest(dispatcher) {
+      val saved = SavedStateHandle()
+      val base = FakeTimer(restStatus(TimerPhase.Finished, startedAtNanos = FIRST_RUN))
+      val vm = viewModel(FakeRunWorkouts(twoItemRecord()), AsyncRestTimer(base), saved)
+      screen(vm) {
+        vm.onAdjustEvent(RunAdjustEvent.Rest)
+        advanceUntilIdle()
+      }
+
+      // The same finished run is still shown after the restart: it is not the new rest.
+      val restoredTimer = FakeTimer(restStatus(TimerPhase.Finished, startedAtNanos = FIRST_RUN))
+      val restored = viewModel(FakeRunWorkouts(twoItemRecord()), restoredTimer, copyOf(saved))
+      screen(restored) {
+        assertEquals(0, hero(restored).itemIndex)
+        restCycle(restored, restoredTimer, RestEnd.RunsOut)
+        // Only the new rest counted: one of two sets.
+        assertEquals(0, hero(restored).itemIndex)
+        restCycle(restored, restoredTimer, RestEnd.RunsOut)
+        assertEquals(1, hero(restored).itemIndex)
+      }
+    }
+
+  @Test
   fun `a recreated run with a finished rest adds no count`() =
     runTest(dispatcher) {
       val saved = SavedStateHandle()
@@ -393,12 +444,13 @@ internal class WorkoutRunRestProgressTest {
   private fun hero(vm: WorkoutRunViewModel): RunUiState =
     assertIs<RunScreenState.Ready>(vm.state.value).run
 
-  private fun restStatus(phase: TimerPhase, block: Int = 0) =
+  private fun restStatus(phase: TimerPhase, block: Int = 0, startedAtNanos: Long? = null) =
     RunVmFixtures.status(
       block,
       phase,
       remaining = if (phase == TimerPhase.Finished) 0.seconds else FIRST_REST.seconds,
       restOnly = true,
+      startedAtNanos = startedAtNanos,
     )
 
   private fun copyOf(saved: SavedStateHandle) =
