@@ -31,8 +31,8 @@ import org.robolectric.annotation.Config
 /**
  * The last-block toolbar keeps its finish label readable and its fixed controls on screen across
  * the font scale, locale and width matrix. Everything asserted here comes from the rendered tree:
- * the text layout, the button bounds and the toolbar bounds, never from the modifiers that
- * produce them.
+ * the text layout, the button bounds and the toolbar bounds, never from the modifiers that produce
+ * them.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -46,9 +46,9 @@ class RunToolbarLayoutInvariantsTest(
   @get:Rule val compose = createComposeRule()
 
   /**
-   * The last block shows "Finish workout" beside the clock and the overflow menu. At narrow
-   * widths the round action moves into the menu, so both the wrapping action and the menu button
-   * share the bar.
+   * The last block shows "Finish workout" beside the clock and the overflow menu. At narrow widths
+   * the round action moves into the menu, so both the wrapping action and the menu button share the
+   * bar.
    */
   @Test
   fun lastBlockKeepsFinishWorkoutReadable() {
