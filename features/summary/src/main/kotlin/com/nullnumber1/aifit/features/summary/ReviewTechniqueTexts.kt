@@ -1,0 +1,97 @@
+package com.nullnumber1.aifit.features.summary
+
+import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.model.ExerciseText
+import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.techniqueContent
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Catalog text of the review in one app language: techniques by exercise id and the display names
+ * of the same snapshot for an exercise without a technique entry.
+ */
+internal data class ReviewTechniqueTexts(
+  val names: Map<String, String> = emptyMap(),
+  val techniques: Map<String, TechniqueContent> = emptyMap(),
+) {
+  /**
+   * Replaces the technique of each catalog row by its exercise id. A proposed exercise keeps its
+   * model-given name, and a row without a catalog technique falls back to the current name.
+   */
+  fun applyTo(debrief: DebriefUiState?): DebriefUiState? =
+    when (debrief) {
+      is DebriefUiState.Review ->
+        debrief.copy(
+          rows =
+            debrief.rows.map { row ->
+              val exerciseId = (row.title as? ReviewTitle.Catalog)?.exerciseId ?: return@map row
+              row.copy(technique = techniqueFor(exerciseId))
+            },
+        )
+      else -> debrief
+    }
+
+  private fun techniqueFor(exerciseId: String): TechniqueContent? =
+    techniques[exerciseId]
+      ?: names[exerciseId]?.let { TechniqueContent(it, emptyList(), emptyList()) }
+}
+
+/** Catalog text the debrief needs: both languages for titles, one language for techniques. */
+internal data class DebriefCatalogTexts(
+  val reviewNames: Map<String, ExerciseText>,
+  val technique: ReviewTechniqueTexts,
+)
+
+/**
+ * Reads the catalog once for the debrief. One failed read must not discard the others: titles,
+ * technique names and exercises resolve separately.
+ */
+internal suspend fun CatalogRepository.debriefCatalogTexts(
+  language: TextLanguage,
+): DebriefCatalogTexts {
+  val appTexts = readCatalogText { texts(language) }.orEmpty()
+  val exercises = readCatalogText { all() }.orEmpty()
+  return DebriefCatalogTexts(
+    reviewNames = readCatalogText { texts(TextLanguage.RU) }.orEmpty(),
+    technique =
+      ReviewTechniqueTexts(
+        names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+        techniques =
+          exercises.associate {
+            it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
+          },
+      ),
+  )
+}
+
+/**
+ * Reads [language] for the review. Null when either catalog read fails, so the caller keeps the
+ * previous text instead of replacing it with an empty snapshot.
+ */
+internal suspend fun CatalogRepository.reviewTechniqueTexts(
+  language: TextLanguage,
+): ReviewTechniqueTexts? {
+  val appTexts = readCatalogText { texts(language) }
+  val exercises = readCatalogText { all() }
+  return if (appTexts == null || exercises == null) {
+    null
+  } else {
+    ReviewTechniqueTexts(
+      names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+      techniques =
+        exercises.associate {
+          it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
+        },
+    )
+  }
+}
+
+private suspend fun <T> readCatalogText(read: suspend () -> T): T? =
+  try {
+    read()
+  } catch (cancellation: CancellationException) {
+    throw cancellation
+  } catch (_: Exception) {
+    null
+  }

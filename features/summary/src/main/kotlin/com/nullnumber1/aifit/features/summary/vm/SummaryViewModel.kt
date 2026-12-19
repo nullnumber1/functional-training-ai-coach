@@ -34,10 +34,10 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
-import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import com.nullnumber1.aifit.features.summary.BlockSummary
+import com.nullnumber1.aifit.features.summary.DebriefCatalogTexts
 import com.nullnumber1.aifit.features.summary.DebriefUiState
+import com.nullnumber1.aifit.features.summary.ReviewTechniqueTexts
 import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
@@ -46,6 +46,8 @@ import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFOR
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MIN_EFFORT
 import com.nullnumber1.aifit.features.summary.blockRowIndex
 import com.nullnumber1.aifit.features.summary.buildReviewRows
+import com.nullnumber1.aifit.features.summary.debriefCatalogTexts
+import com.nullnumber1.aifit.features.summary.reviewTechniqueTexts
 import com.nullnumber1.aifit.features.summary.setRowIndices
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -142,15 +144,16 @@ class SummaryViewModel(
   private var exchange: DebriefExchange? = null
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
-  private var exerciseNames: Map<String, String> = emptyMap()
-  private var exerciseTechniques: Map<String, TechniqueContent> = emptyMap()
+  private var techniqueTexts = ReviewTechniqueTexts()
   private var reviewNames: Map<String, ExerciseText> = emptyMap()
+  private var appLanguage: TextLanguage = catalog?.language() ?: TextLanguage.EN
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
 
   init {
     viewModelScope.launch { load() }
+    viewModelScope.launch { catalog?.observeLanguage()?.collect { followLanguage(it) } }
     viewModelScope.launch { dictationOwner.state.collect(::onDictationState) }
     viewModelScope.launch { speechModels.state.collect(::onModelState) }
   }
@@ -266,16 +269,17 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
-      val resolved = resolveExerciseTexts()
-      exerciseNames = resolved.names
-      exerciseTechniques = resolved.techniques
+      val resolved =
+        catalog?.debriefCatalogTexts(language())
+          ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
+      techniqueTexts = resolved.technique
       reviewNames = resolved.reviewNames
       runner =
         factory.create(
           plan = record.plan,
           metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
           language = language(),
-          exerciseNames = exerciseNames,
+          exerciseNames = techniqueTexts.names,
         )
     }
     mutableState.value =
@@ -309,46 +313,20 @@ class SummaryViewModel(
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
 
   /**
-   * Names of the current language for the AI, both languages for review titles, plus techniques.
+   * Keeps the technique text of the review in the app language after a switch in settings. Only the
+   * technique is replaced: entered weights, editor results and model notes stay as the user left
+   * them. The running debrief keeps its language and exercise names, so it is not restarted.
    */
-  private data class ExerciseTexts(
-    val names: Map<String, String>,
-    val reviewNames: Map<String, ExerciseText>,
-    val techniques: Map<String, TechniqueContent>,
-  )
-
-  /**
-   * Titles need one snapshot with both catalog languages: the Russian text carries the local and
-   * the English name, so the composition can pick the current locale after a configuration change.
-   * Techniques use a separate snapshot in the app language: their name, steps and attribution must
-   * not change to a language the user did not select. A failed read must not block the summary, so
-   * rows fall back to their generic label.
-   */
-  private suspend fun resolveExerciseTexts(): ExerciseTexts {
-    val source = catalog ?: return ExerciseTexts(emptyMap(), emptyMap(), emptyMap())
-    // One failed read must not discard the others: titles, techniques and exercises resolve
-    // separately.
-    val titleTexts = readCatalog { source.texts(TextLanguage.RU) }.orEmpty()
-    val appTexts = readCatalog { source.texts(language()) }.orEmpty()
-    val exercises = readCatalog { source.all() }.orEmpty()
-    return ExerciseTexts(
-      names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
-      reviewNames = titleTexts,
-      techniques =
-        exercises.associate {
-          it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
-        },
-    )
-  }
-
-  private suspend fun <T> readCatalog(read: suspend () -> T): T? =
-    try {
-      read()
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      null
+  private suspend fun followLanguage(language: TextLanguage) {
+    if (language == appLanguage) return
+    appLanguage = language
+    catalog?.reviewTechniqueTexts(language)?.let { texts ->
+      techniqueTexts = texts
+      updateReady { ready ->
+        ready.copy(summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)))
+      }
     }
+  }
 
   private suspend fun save() {
     val current = mutableState.value
@@ -400,7 +378,12 @@ class SummaryViewModel(
           if (currentPlan != null) {
             updateDebrief(
               DebriefUiState.Review(
-                buildReviewRows(currentPlan, extraction.facts, exerciseNames, exerciseTechniques),
+                buildReviewRows(
+                  currentPlan,
+                  extraction.facts,
+                  techniqueTexts.names,
+                  techniqueTexts.techniques,
+                ),
               ),
             )
           }
@@ -429,7 +412,9 @@ class SummaryViewModel(
     val facts = debriefFacts
     if (busy || currentPlan == null || facts == null) return
     updateDebrief(
-      DebriefUiState.Review(buildReviewRows(currentPlan, facts, exerciseNames, exerciseTechniques)),
+      DebriefUiState.Review(
+        buildReviewRows(currentPlan, facts, techniqueTexts.names, techniqueTexts.techniques),
+      ),
     )
   }
 

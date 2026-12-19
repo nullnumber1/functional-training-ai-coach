@@ -50,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -742,10 +743,19 @@ private object NamesOnlyCatalog : CatalogRepository {
     )
 }
 
-private val SYNTHETIC_SOURCE = Source("Synthetic source", "", "")
+internal val SYNTHETIC_SOURCE = Source("Synthetic source", "", "")
 
 /** Two distinct text snapshots: identical text in both languages could hide a locale regression. */
-private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {
+internal class LanguageCatalog(initial: TextLanguage) : CatalogRepository {
+  /** The language selected in settings; the ViewModel follows it through observeLanguage. */
+  private val selected = MutableStateFlow(initial)
+
+  var current: TextLanguage
+    get() = selected.value
+    set(value) {
+      selected.value = value
+    }
+
   private val exercise =
     Exercise(
       ExerciseId("synthetic_rpe"),
@@ -756,6 +766,8 @@ private class LanguageCatalog(var current: TextLanguage) : CatalogRepository {
     )
 
   override fun language(): TextLanguage = current
+
+  override fun observeLanguage(): Flow<TextLanguage> = selected
 
   override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> =
     mapOf(
