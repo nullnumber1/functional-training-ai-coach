@@ -48,12 +48,15 @@ class AppearanceMappingTest {
   }
 
   @Test
-  fun `widget theme resolves the system mode and keeps explicit modes`() {
-    assertEquals(WidgetTheme(), AppearanceSettings().toWidgetTheme(systemDark = false))
-    assertEquals(WidgetTheme(dark = true), AppearanceSettings().toWidgetTheme(systemDark = true))
+  fun `widget theme keeps the system mode and maps explicit modes`() {
+    assertEquals(WidgetTheme(), AppearanceSettings().toWidgetTheme())
     assertEquals(
       WidgetTheme(dark = false),
-      AppearanceSettings(mode = ThemeModeSetting.Light).toWidgetTheme(systemDark = true),
+      AppearanceSettings(mode = ThemeModeSetting.Light).toWidgetTheme(),
+    )
+    assertEquals(
+      WidgetTheme(dark = true),
+      AppearanceSettings(mode = ThemeModeSetting.Dark).toWidgetTheme(),
     )
     assertEquals(
       WidgetTheme(
@@ -68,7 +71,7 @@ class AppearanceMappingTest {
           dynamicColor = true,
           palette = PaletteSetting.Ember,
         )
-        .toWidgetTheme(systemDark = false),
+        .toWidgetTheme(),
     )
   }
 }

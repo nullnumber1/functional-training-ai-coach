@@ -108,7 +108,6 @@ class WidgetConnectionTest {
         clock = clock,
         zone = { activeZone },
         appearance = { AppearanceSettings() },
-        systemDark = { false },
       )
 
     assertEquals(WidgetState.NoNext(null), source.load().state)
@@ -162,7 +161,7 @@ class WidgetConnectionTest {
   }
 
   @Test
-  fun `widget data source carries the app palette and the resolved dark mode`() = runTest {
+  fun `widget data source carries the app palette and the system mode`() = runTest {
     val workouts = FakeWorkoutQueries()
     val clock = FixedClock(Instant.parse("2026-12-07T00:30:00Z"))
     var appearance =
@@ -171,14 +170,12 @@ class WidgetConnectionTest {
         pureBlack = true,
         palette = PaletteSetting.Ember,
       )
-    var systemDark = false
     val source =
       createWidgetDataSource(
         workouts = workouts,
         clock = clock,
         zone = { ZoneId.of("UTC") },
         appearance = { appearance },
-        systemDark = { systemDark },
       )
 
     assertEquals(
@@ -187,8 +184,7 @@ class WidgetConnectionTest {
     )
 
     appearance = AppearanceSettings()
-    systemDark = true
-    assertEquals(WidgetTheme(AppPalette.Classic, dark = true), source.load().theme)
+    assertEquals(WidgetTheme(AppPalette.Classic), source.load().theme)
   }
 
   @Test

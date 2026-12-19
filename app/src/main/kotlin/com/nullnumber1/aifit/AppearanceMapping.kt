@@ -36,15 +36,15 @@ internal fun AppearanceSettings.toThemeSettings(): ThemeSettings =
   )
 
 /**
- * Appearance of the home screen widget. [systemDark] is the device's night mode, used only while
- * the user keeps the system mode; an explicit light or dark mode wins over it.
+ * Appearance of the home screen widget. System mode stays unresolved (`dark = null`) so the widget
+ * can carry both a day and a night scheme; an explicit light or dark mode fixes one scheme.
  */
-internal fun AppearanceSettings.toWidgetTheme(systemDark: Boolean): WidgetTheme =
+internal fun AppearanceSettings.toWidgetTheme(): WidgetTheme =
   WidgetTheme(
     palette = palette.toAppPalette(),
     dark =
       when (mode) {
-        ThemeModeSetting.System -> systemDark
+        ThemeModeSetting.System -> null
         ThemeModeSetting.Light -> false
         ThemeModeSetting.Dark -> true
       },

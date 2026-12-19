@@ -2,11 +2,8 @@ package com.nullnumber1.aifit.widget
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
 import android.util.Log
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
@@ -37,7 +34,6 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.material3.ColorProviders
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
@@ -103,17 +99,18 @@ internal fun generateWorkoutIntent(context: Context): Intent =
 
 @Composable
 internal fun WidgetContent(state: WidgetState, theme: WidgetTheme = WidgetTheme()) {
-  val scheme = theme.colorScheme(LocalContext.current)
-  GlanceTheme(colors = ColorProviders(scheme)) {
+  val schemes = theme.colorSchemes(LocalContext.current)
+  GlanceTheme(colors = schemes.glanceColors()) {
+    val background = schemes.background()
     when (state) {
-      is WidgetState.Next -> NextWorkoutContent(state, scheme)
-      is WidgetState.NoNext -> NoNextWorkoutContent(state, scheme)
+      is WidgetState.Next -> NextWorkoutContent(state, background)
+      is WidgetState.NoNext -> NoNextWorkoutContent(state, background)
     }
   }
 }
 
 @Composable
-internal fun NextWorkoutContent(state: WidgetState.Next, scheme: ColorScheme) {
+internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvider) {
   val context = LocalContext.current
   val size = LocalSize.current
   val narrow = size.width < wideChipWidth
@@ -149,7 +146,7 @@ internal fun NextWorkoutContent(state: WidgetState.Next, scheme: ColorScheme) {
   Column(
     modifier =
       GlanceModifier.fillMaxSize()
-        .background(ColorProvider(scheme.surfaceContainerLowest))
+        .background(background)
         .padding(WIDGET_PADDING_DP.dp)
         .semantics { testTag = ROOT_TAG }
         .clickable(actionStartActivity(openWorkoutIntent(context, state.workoutId))),
@@ -183,7 +180,7 @@ internal fun NextWorkoutContent(state: WidgetState.Next, scheme: ColorScheme) {
     if (layout.showAction) {
       Spacer(GlanceModifier.defaultWeight())
       if (layout.details.isNotEmpty()) WorkoutDetails(layout.details)
-      WidgetAction(state, showLabel = showActionLabel(metrics), scheme = scheme)
+      WidgetAction(state, showLabel = showActionLabel(metrics))
     } else if (layout.details.isNotEmpty()) {
       WorkoutDetails(layout.details)
     }
@@ -191,18 +188,14 @@ internal fun NextWorkoutContent(state: WidgetState.Next, scheme: ColorScheme) {
 }
 
 @Composable
-private fun WidgetAction(state: WidgetState.Next, showLabel: Boolean, scheme: ColorScheme) {
+private fun WidgetAction(state: WidgetState.Next, showLabel: Boolean) {
   val context = LocalContext.current
   val label =
     context.getString(
       if (state.inProgress) R.string.widget_action_continue else R.string.widget_action_start,
     )
   val action = actionStartActivity(openWorkoutIntent(context, state.workoutId))
-  val icon =
-    ImageProvider(
-      Icon.createWithResource(context, R.drawable.widget_action_icon)
-        .setTint(scheme.onPrimary.toArgb()),
-    )
+  val icon = ImageProvider(R.drawable.widget_action_icon)
   if (showLabel) {
     FilledButton(
       text = label,
@@ -321,14 +314,13 @@ internal fun visibleKinds(kinds: List<BlockKind>, maxChips: Int): Pair<List<Bloc
 }
 
 @Composable
-internal fun NoNextWorkoutContent(state: WidgetState.NoNext, scheme: ColorScheme) {
+internal fun NoNextWorkoutContent(state: WidgetState.NoNext, background: ColorProvider) {
   val context = LocalContext.current
   Column(
     modifier =
-      GlanceModifier.fillMaxSize()
-        .background(ColorProvider(scheme.surfaceContainerLowest))
-        .padding(8.dp)
-        .semantics { testTag = ROOT_TAG },
+      GlanceModifier.fillMaxSize().background(background).padding(8.dp).semantics {
+        testTag = ROOT_TAG
+      },
     horizontalAlignment = Alignment.Horizontal.Start,
     verticalAlignment = Alignment.Vertical.CenterVertically,
   ) {

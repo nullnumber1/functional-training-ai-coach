@@ -44,7 +44,6 @@ internal fun createWidgetDataSource(
   clock: Clock,
   zone: () -> ZoneId,
   appearance: suspend () -> AppearanceSettings,
-  systemDark: () -> Boolean,
 ): WidgetDataSource = WidgetDataSource {
   val currentZone = zone()
   val today = clock.now().toJavaInstant().atZone(currentZone).toLocalDate()
@@ -56,7 +55,7 @@ internal fun createWidgetDataSource(
         today = today,
         zone = currentZone,
       ),
-    theme = appearance().toWidgetTheme(systemDark()),
+    theme = appearance().toWidgetTheme(),
   )
 }
 

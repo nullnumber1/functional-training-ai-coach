@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.widget
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -13,6 +14,8 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.theme.AppPalette
 import com.nullnumber1.aifit.core.ui.theme.paletteColorScheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -60,6 +63,41 @@ class WidgetThemeTest {
         )
       }
     }
+  }
+
+  private fun Context.withNightMode(night: Boolean): Context {
+    val configuration = Configuration(resources.configuration)
+    configuration.uiMode =
+      (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+        if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+    return createConfigurationContext(configuration)
+  }
+
+  @Test
+  fun `system mode resolves a different background for day and night`() {
+    val background = WidgetTheme().colorSchemes(context).background()
+    val day = background.getColor(context.withNightMode(false)).toArgb()
+    val night = background.getColor(context.withNightMode(true)).toArgb()
+
+    assertEquals(
+      paletteColorScheme(AppPalette.Classic, dark = false).surfaceContainerLowest.toArgb(),
+      day,
+    )
+    assertEquals(
+      paletteColorScheme(AppPalette.Classic, dark = true).surfaceContainerLowest.toArgb(),
+      night,
+    )
+    assertNotEquals(day, night)
+  }
+
+  @Test
+  fun `an explicit mode keeps one background in day and night`() {
+    val background = WidgetTheme(dark = false).colorSchemes(context).background()
+    val expected =
+      paletteColorScheme(AppPalette.Classic, dark = false).surfaceContainerLowest.toArgb()
+
+    assertEquals(expected, background.getColor(context.withNightMode(false)).toArgb())
+    assertEquals(expected, background.getColor(context.withNightMode(true)).toArgb())
   }
 
   @Test

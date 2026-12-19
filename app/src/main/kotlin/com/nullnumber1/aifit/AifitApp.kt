@@ -1,7 +1,6 @@
 package com.nullnumber1.aifit
 
 import android.app.Application
-import android.content.res.Configuration
 import com.nullnumber1.aifit.core.ai.debrief.ProcessPendingDebriefs
 import com.nullnumber1.aifit.core.ai.debrief.observePendingDebriefs
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
@@ -37,13 +36,8 @@ class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOw
       clock = graph.clock(),
       zone = { graph.zone() },
       appearance = { graph.settings.appearance.first() },
-      systemDark = { isSystemDark() },
     )
   }
-
-  private fun isSystemDark(): Boolean =
-    (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
 
   override fun onCreate() {
     super.onCreate()
