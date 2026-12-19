@@ -192,7 +192,13 @@ internal const val HISTORY_EXERCISE_TAG = "history_detail_exercise"
 /** Prefix of an edit-log exercise name tag; see [editNameTag]. */
 internal const val HISTORY_EDIT_NAME_TAG = "history_detail_edit_name"
 
-/** Side of a change an edit-log name belongs to: the version before or after the edit. */
+/** Prefix of the text tag inside an edit-log change column title; see [editTitleTag]. */
+internal const val HISTORY_EDIT_TITLE_TAG = "history_detail_edit_title"
+
+/** Prefix of a before/after value chip tag in an edit-log change column; see [editValueTag]. */
+internal const val HISTORY_EDIT_VALUE_TAG = "history_detail_edit_value"
+
+/** Side of a change an edit-log part belongs to: the version before or after the edit. */
 internal enum class EditNameSide(val tag: String) {
   From("from"),
   To("to"),
@@ -205,6 +211,16 @@ internal enum class EditNameSide(val tag: String) {
  */
 internal fun editNameTag(edit: Int, change: Int, side: EditNameSide): String =
   "$HISTORY_EDIT_NAME_TAG:$edit:$change:${side.tag}"
+
+/**
+ * Test tag of the text itself inside a change column title button, so a layout test can read the
+ * text bounds apart from the taller touch target (#534). [nameTag] is the button's tag.
+ */
+internal fun editTitleTag(nameTag: String): String = "$HISTORY_EDIT_TITLE_TAG:$nameTag"
+
+/** Test tag of one before/after value chip of a change column; [nameTag] is the title's tag. */
+internal fun editValueTag(nameTag: String, side: EditNameSide): String =
+  "$HISTORY_EDIT_VALUE_TAG:$nameTag:${side.tag}"
 
 // Check-in and feedback rows share one leading anchor, so their headlines start at one x.
 internal const val DETAIL_CHECKIN_TIME_ANCHOR_TAG = "detail_checkin_time_anchor"
@@ -1398,12 +1414,18 @@ private class NameLink(val name: String, val tag: String, val onClick: () -> Uni
 
 /**
  * One name as a button: at least a touch target tall, announced like a block item row. The text
- * keeps wrapping in full; the whole wrapped block is the target.
+ * keeps wrapping in full; the whole wrapped block is the target. [contentAlignment] places the text
+ * inside the target without shrinking it.
  */
-private fun Modifier.nameLink(link: NameLink, label: String, minHeight: Dp): Modifier =
+private fun Modifier.nameLink(
+  link: NameLink,
+  label: String,
+  minHeight: Dp,
+  contentAlignment: Alignment.Vertical = Alignment.CenterVertically,
+): Modifier =
   clickable(onClick = link.onClick, onClickLabel = label, role = Role.Button)
     .heightIn(min = minHeight)
-    .wrapContentHeight(Alignment.CenterVertically)
+    .wrapContentHeight(contentAlignment)
     .testTag(link.tag)
 
 /** Builds the link of one exercise name: its shown name, sheet content, note and change side. */
@@ -1433,16 +1455,22 @@ private fun EditChangeRow(
         change.exercise,
         link(change.exercise, change.technique, change.note, EditNameSide.To),
         onNameLayout,
-        { ChangeDoseValue(dosePartFor(change.field, change.from), muted = true) },
-        { ChangeDoseValue(dosePartFor(change.field, change.to), muted = false) },
+        { modifier ->
+          ChangeDoseValue(dosePartFor(change.field, change.from), muted = true, modifier = modifier)
+        },
+        { modifier ->
+          ChangeDoseValue(dosePartFor(change.field, change.to), muted = false, modifier = modifier)
+        },
       )
     is EditChangeUi.LoadChanged ->
       ChangeColumn(
         change.exercise,
         link(change.exercise, change.technique, change.note, EditNameSide.To),
         onNameLayout,
-        { ChangeDoseValue(loadPartFor(change.from), muted = true) },
-        { ChangeDoseValue(loadPartFor(change.to), muted = false) },
+        { modifier ->
+          ChangeDoseValue(loadPartFor(change.from), muted = true, modifier = modifier)
+        },
+        { modifier -> ChangeDoseValue(loadPartFor(change.to), muted = false, modifier = modifier) },
       )
     is EditChangeUi.ItemAdded ->
       AddRemoveRow(
@@ -1542,25 +1570,37 @@ private fun ChangeColumn(
   title: String,
   titleLink: NameLink,
   onNameLayout: ((TextLayoutResult) -> Unit)?,
-  before: @Composable () -> Unit,
-  after: @Composable () -> Unit,
+  before: @Composable (Modifier) -> Unit,
+  after: @Composable (Modifier) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-    Text(
-      title,
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.nameLink(titleLink, titleLink.label(), AppTheme.sizes.touchTarget),
-      onTextLayout = onNameLayout,
-    )
+    // The title stays a touch-target button, but its text sits on the bottom edge of the target:
+    // the visible gap to the chips stays one spacing token instead of growing by the centring
+    // slack (#534). The text is its own node, so a layout test can read its bounds (#534).
+    Box(
+      Modifier.nameLink(
+        titleLink,
+        titleLink.label(),
+        AppTheme.sizes.touchTarget,
+        Alignment.Bottom,
+      ),
+    ) {
+      Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag(editTitleTag(titleLink.tag)),
+        onTextLayout = onNameLayout,
+      )
+    }
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
       itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-      before()
+      before(Modifier.testTag(editValueTag(titleLink.tag, EditNameSide.From)))
       ChangeArrow(stringResource(R.string.history_detail_edit_changed_to))
-      after()
+      after(Modifier.testTag(editValueTag(titleLink.tag, EditNameSide.To)))
     }
   }
 }
@@ -1590,10 +1630,15 @@ internal fun ColorScheme.doseValueColors(muted: Boolean): DoseValueColors =
   }
 
 @Composable
-private fun ChangeDoseValue(part: DosePart?, muted: Boolean) {
+private fun ChangeDoseValue(part: DosePart?, muted: Boolean, modifier: Modifier = Modifier) {
   val (container, content) = MaterialTheme.colorScheme.doseValueColors(muted)
   if (part == null) {
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
+    Surface(
+      color = container,
+      contentColor = content,
+      shape = MaterialTheme.shapes.small,
+      modifier = modifier,
+    ) {
       Text(
         stringResource(R.string.history_detail_none),
         style = MaterialTheme.typography.labelLarge,
@@ -1602,7 +1647,7 @@ private fun ChangeDoseValue(part: DosePart?, muted: Boolean) {
       )
     }
   } else {
-    DoseChip(part, containerColor = container, contentColor = content)
+    DoseChip(part, modifier = modifier, containerColor = container, contentColor = content)
   }
 }
 
