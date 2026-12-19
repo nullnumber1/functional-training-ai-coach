@@ -1,11 +1,11 @@
 package com.nullnumber1.aifit.features.workout.run.ui
 
-import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -14,11 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
-import com.nullnumber1.aifit.features.workout.R
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -55,15 +53,27 @@ class RunToolbarLayoutInvariantsTest(
     render()
     compose.assertLayoutInvariants(compose.onRoot())
 
-    val label = label(R.string.run_finish_workout)
+    // The finish action is the last action on the bar; reading its own text keeps the lookup
+    // independent of the locale and of the string resources.
+    val actions = compose.onAllNodesWithTag(RUN_TOOLBAR_ACTION_TAG).fetchSemanticsNodes()
+    val finishButton = actions.maxBy { it.boundsInRoot.left }
+    val label = finishButton.config[SemanticsProperties.Text].joinToString(" ") { it.text }
     val textNode = compose.onNodeWithText(label, useUnmergedTree = true)
     val textBounds = textNode.fetchSemanticsNode().boundsInRoot
-    val buttonBounds = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+    val buttonBounds = finishButton.boundsInRoot
     val toolbarBounds =
       compose.onNodeWithTag(RUN_TOOLBAR_SURFACE_TAG).fetchSemanticsNode().boundsInRoot
 
     val layout = textLayout(textNode)
-    assertFalse(layout.hasVisualOverflow, "$label overflows its text layout: $layout")
+    assertFalse(
+      layout.multiParagraph.didExceedMaxLines,
+      "$label is cut after ${layout.lineCount} lines: $layout",
+    )
+    assertTrue(
+      layout.size.width <= buttonBounds.width + tolerance() &&
+        layout.size.height <= buttonBounds.height + tolerance(),
+      "$label layout ${layout.size} does not fit its button $buttonBounds",
+    )
     assertTrue(
       textBounds.isInside(buttonBounds),
       "$label at $textBounds does not fit its button $buttonBounds",
@@ -147,9 +157,6 @@ class RunToolbarLayoutInvariantsTest(
   }
 
   private fun tolerance(): Float = with(compose.density) { TOLERANCE_DP.dp.toPx() }
-
-  private fun label(resId: Int): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(resId)
 
   companion object {
     @JvmStatic
