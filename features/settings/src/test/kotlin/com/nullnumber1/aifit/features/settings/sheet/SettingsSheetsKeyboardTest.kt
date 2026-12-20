@@ -7,6 +7,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
@@ -80,7 +81,7 @@ class SettingsSheetsKeyboardTest {
     name.assertIsFocused()
     compose
       .onNodeWithText(label(R.string.settings_sheet_save))
-      .performScrollTo()
+      .performScrollToWithFrames()
       .assertIsDisplayed()
     name.assertIsFocused()
   }
@@ -180,6 +181,19 @@ class SettingsSheetsKeyboardTest {
     compose.mainClock.advanceTimeBy(OPEN_ANIMATION_MS)
     compose.mainClock.advanceTimeByFrame()
     compose.waitForIdle()
+  }
+
+  /**
+   * Scroll actions run frame-driven animations. The test keeps the clock manual to hold the sheet
+   * still, so frames are enabled only for the scroll and turned off again afterwards.
+   */
+  private fun SemanticsNodeInteraction.performScrollToWithFrames(): SemanticsNodeInteraction {
+    compose.mainClock.autoAdvance = true
+    try {
+      return performScrollTo()
+    } finally {
+      compose.mainClock.autoAdvance = false
+    }
   }
 
   private fun label(id: Int): String =
