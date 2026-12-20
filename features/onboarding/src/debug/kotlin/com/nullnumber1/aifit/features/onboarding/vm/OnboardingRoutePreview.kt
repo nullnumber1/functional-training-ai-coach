@@ -13,6 +13,8 @@ import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import java.time.ZoneId
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,12 +76,24 @@ internal class FakeSpeechModels : SpeechModelManager {
   var downloads = 0
     private set
 
+  var cancellations = 0
+    private set
+
+  /** Tests hold the download open to prove that leaving a step does not cancel it. */
+  var gate: CompletableDeferred<Unit>? = null
+
   fun publish(value: SpeechModelState) {
     mutable.value = value
   }
 
   override suspend fun download() {
     downloads++
+    try {
+      gate?.await()
+    } catch (cancelled: CancellationException) {
+      cancellations++
+      throw cancelled
+    }
   }
 
   override suspend fun delete() =

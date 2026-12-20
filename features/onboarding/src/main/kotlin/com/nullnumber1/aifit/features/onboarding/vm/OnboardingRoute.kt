@@ -156,6 +156,8 @@ fun OnboardingRoute(
           onFinish = viewModel::finish,
           onDictate = requestDictation,
           dictationButton = state.dictationButton,
+          speechDownload = state.speechDownload,
+          onRetrySpeechDownload = viewModel::downloadModel,
           pool = state.pool,
           onAddCustom = viewModel::addCustomEquipment,
           modifier =
