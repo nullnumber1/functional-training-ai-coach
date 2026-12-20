@@ -92,6 +92,21 @@ class FadeEdgeCoverageRulesTest {
   }
 
   @Test
+  fun `a renamed covered test class is reported under its old name`() {
+    val (file, test) = FadeEdgeCoverageRules.covered.entries.first()
+    val problems =
+      FadeEdgeCoverageRules.check(
+        coveredSources(),
+        coveredTests().map { (path, text) ->
+          if (path.endsWith("/$test.kt")) path to "class Renamed$test {" else path to text
+        },
+      )
+    assertEquals(1, problems.size)
+    assertTrue(test in problems.single(), problems.single())
+    assertTrue(file.substringAfterLast('/') in problems.single(), problems.single())
+  }
+
+  @Test
   fun `a covered test class in another module does not count`() {
     val (file, test) = FadeEdgeCoverageRules.covered.entries.first()
     val module = file.substringBefore("/src/main/")
