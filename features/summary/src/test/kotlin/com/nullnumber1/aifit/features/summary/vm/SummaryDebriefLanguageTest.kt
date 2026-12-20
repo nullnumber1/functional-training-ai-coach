@@ -344,7 +344,7 @@ class SummaryDebriefLanguageTest {
 
       val technique =
         (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
-      assertEquals("Присед", technique()?.name)
+      assertEquals("Присед", technique?.name)
     }
 
   @Test
