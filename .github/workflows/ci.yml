@@ -31,15 +31,15 @@ env:
   LAYOUT_MATRIX: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-') && 'fast' || 'full' }}
   # JVM budget for the shared 14 GiB runner (4 cores, ~3 GiB swap), issue #502. Configured
   # maxima in the worst case (--max-workers=2 during tests):
-  #   Gradle daemon   2048m heap + 512m metaspace
+  #   Gradle daemon   2048m heap + 1024m metaspace (512m ran out in lintDebug once build logic grew, #556/#559)
   #   Kotlin daemon   1024m heap + 512m metaspace (gradle.properties)
   #   2 test workers  2 x (1536m heap + 384m metaspace) (memory-budget.init.gradle)
   #   Gradle client     64m heap
-  #   total           ~8 GiB of heap + metaspace
+  #   total           ~8.5 GiB of heap + metaspace
   # Gradle starts a fresh daemon because these args differ from gradle.properties; local Gradle
   # settings are left unchanged. The Kotlin daemon is capped in gradle.properties.
   GRADLE_OPTS: >-
-    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
+    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 jobs:
   check:
@@ -83,6 +83,12 @@ jobs:
 
       - name: assembleDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
+
+      # The debug APK is signed with the debug keystore committed in the repository, so it
+      # installs over a debug build from any machine. Fails before the upload when the APK
+      # signer differs from config/signing/debug-cert.sha256.
+      - name: Debug signing certificate
+        run: bash .github/ci/verify-debug-signing.sh
 
       # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
       # stops the job before any step can report. Prints this job's sampled peak next to the

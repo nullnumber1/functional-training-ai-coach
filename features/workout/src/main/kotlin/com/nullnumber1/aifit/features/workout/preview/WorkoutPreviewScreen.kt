@@ -76,6 +76,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
+import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
@@ -238,7 +239,7 @@ private fun ContentBody(
       title = { expanded ->
         if (expanded) {
           Text(
-            text = state.title,
+            text = state.title.breakableAfterHyphens(),
             style = MaterialTheme.typography.displaySmall,
             modifier =
               // The expanded row is as tall as its title, never lower than its own height.
@@ -254,7 +255,7 @@ private fun ContentBody(
           )
         } else {
           Text(
-            text = state.title,
+            text = state.title.breakableAfterHyphens(),
             style = MaterialTheme.typography.titleLarge,
             // The collapsed title wraps between words and keeps every word; the fade below the
             // bar softens the cut instead of clipping the text.
@@ -275,7 +276,9 @@ private fun ContentBody(
       colors =
         TopAppBarDefaults.topAppBarColors(
           containerColor = Color.Transparent,
-          scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+          // The scrolled bar stays on the TonalBackground like the pinned area below the
+          // viewport: the content fade must end in the pixels behind both (#396, #523).
+          scrolledContainerColor = Color.Transparent,
         ),
       scrollBehavior = scrollBehavior,
     )
@@ -310,14 +313,14 @@ private fun ContentBody(
                     .fillMaxWidth()
                     .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
                     .fadeOverflowToBackground(
-                      largeFont && scrollState.canScrollBackward,
+                      scrollState.canScrollBackward,
                       backgroundPainter,
                       backgroundGeometry.size,
                       viewportOrigin - backgroundGeometry.origin,
                       fromTop = true,
                     )
                     .fadeOverflowToBackground(
-                      largeFont && scrollState.canScrollForward,
+                      scrollState.canScrollForward,
                       backgroundPainter,
                       backgroundGeometry.size,
                       viewportOrigin - backgroundGeometry.origin,
@@ -434,7 +437,13 @@ private fun PreviewBottomArea(
   modifier: Modifier = Modifier,
   includeRework: Boolean = true,
 ) {
-  Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
+  // Transparent over the screen's TonalBackground so the scroll-edge fade above this area ends
+  // in the same pixels this area starts with; the content colour is kept for its children.
+  Surface(
+    color = Color.Transparent,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    modifier = modifier,
+  ) {
     Column(
       Modifier.fillMaxWidth()
         .windowInsetsPadding(

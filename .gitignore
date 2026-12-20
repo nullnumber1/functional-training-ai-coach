@@ -11,6 +11,9 @@ dist/
 *.keystore
 *.jks
 keystore.properties
+# The shared debug keystore is committed on purpose: it protects nothing and keeps debug
+# signatures identical on every machine.
+!config/signing/debug.keystore
 
 # Local working notes, kept out of the public repository
 AGENTS.md

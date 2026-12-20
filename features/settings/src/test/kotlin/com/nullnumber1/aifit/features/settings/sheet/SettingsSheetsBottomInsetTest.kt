@@ -19,9 +19,11 @@ import com.nullnumber1.aifit.features.settings.PaletteUi
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.vm.PickerTarget
 import com.nullnumber1.aifit.features.settings.vm.SourcesUiState
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.model.MultipleFailureException
 import org.robolectric.annotation.Config
 
 /**
@@ -66,15 +68,58 @@ class SettingsSheetsBottomInsetTest {
   fun `Russian sheets clear the button navigation bar at double font size`() =
     checkAllSheets(BUTTON_NAV_DP)
 
+  /**
+   * Guards the reporting itself: rendered without its bottom inset, every sheet ends under the
+   * gesture bar, and the run must name all of them instead of stopping at the first one.
+   */
+  @Test
+  fun `every sheet under the navigation bar is reported`() {
+    val cases = sheetCases()
+    val failures = sheetFailures(renderedNavBarDp = 0, checkedNavBarDp = GESTURE_NAV_DP)
+    assertEquals(cases.map { it.name }, failures.map { it.message?.substringBefore(":") })
+  }
+
+  /**
+   * Renders every sheet in the same configuration and reports all that fail, so one run names every
+   * sheet that ends under the navigation bar instead of only the first.
+   */
   private fun checkAllSheets(navBarDp: Int) {
+    val failures = sheetFailures(renderedNavBarDp = navBarDp, checkedNavBarDp = navBarDp)
+    MultipleFailureException.assertEmpty(failures)
+  }
+
+  private fun sheetFailures(renderedNavBarDp: Int, checkedNavBarDp: Int): List<Throwable> {
     val cases = sheetCases()
     val selected = mutableStateOf(0)
-    compose.renderSheetWithNavigationBar(navBarDp) { cases[selected.value].content() }
-    cases.forEachIndexed { index, sheet ->
-      compose.runOnIdle { selected.value = index }
-      compose.assertLastElementClearsNavigationBar(sheet.lastElement(), navBarDp, sheet.name)
+    compose.renderSheetWithNavigationBar(renderedNavBarDp) { cases[selected.value].content() }
+    return cases.mapIndexedNotNull { index, sheet ->
+      runSheetCheck(sheet.name) {
+        compose.runOnIdle { selected.value = index }
+        compose.assertLastElementClearsNavigationBar(
+          sheet.lastElement(),
+          checkedNavBarDp,
+          sheet.name,
+        )
+      }
     }
   }
+
+  private fun runSheetCheck(sheetName: String, check: () -> Unit): Throwable? =
+    // A sheet can fail outside an assertion too (missing scroll container, timeout); every
+    // failure is reported per sheet so the remaining sheets are still checked.
+    @Suppress("TooGenericExceptionCaught")
+    try {
+      check()
+      null
+    } catch (failure: AssertionError) {
+      failure.named(sheetName)
+    } catch (failure: Exception) {
+      failure.named(sheetName)
+    }
+
+  private fun Throwable.named(sheetName: String): AssertionError =
+    if (this is AssertionError && message.orEmpty().startsWith("$sheetName:")) this
+    else AssertionError("$sheetName: ${message.orEmpty()}", this)
 
   private fun sheetCases(): List<SheetCase> =
     listOf(

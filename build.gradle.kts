@@ -82,6 +82,12 @@ val fadeEdgeCoverageCheck =
         exclude("build-logic/**", "**/build/**", "**/.gradle/**")
       },
     )
+    tests.from(
+      fileTree(".") {
+        include("**/src/test/**/*.kt")
+        exclude("build-logic/**", "**/build/**", "**/.gradle/**")
+      },
+    )
     report.set(layout.buildDirectory.file("reports/fadeEdgeCoverage.txt"))
   }
 
