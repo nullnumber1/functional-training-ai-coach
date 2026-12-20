@@ -23,6 +23,7 @@ import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -55,12 +56,18 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal const val KEY_EFFORT = "effort"
 internal const val KEY_HOW_IT_WENT = "howItWent"
@@ -146,14 +153,23 @@ class SummaryViewModel(
   private var debriefFacts: DebriefFacts? = null
   private var techniqueTexts = ReviewTechniqueTexts()
   private var reviewNames: Map<String, ExerciseText> = emptyMap()
-  private var appLanguage: TextLanguage = catalog?.language() ?: TextLanguage.EN
+
+  /**
+   * Language of the last complete [techniqueTexts] snapshot, or null when no complete read has been
+   * applied yet. A failed or partial read leaves an existing complete snapshot and [appLanguage]
+   * unchanged, so [followLanguage] retries until a complete snapshot lands.
+   */
+  private var appLanguage: TextLanguage? = null
+
+  /** Serializes the catalog reads of [load] and [followLanguage] so neither applies stale text. */
+  private val languageReads = Mutex()
   private val editedKg = mutableMapOf<String, Double?>()
   private val editedRows = mutableMapOf<String, ReviewValues>()
   private var busy = false
 
   init {
     viewModelScope.launch { load() }
-    viewModelScope.launch { catalog?.observeLanguage()?.collect { followLanguage(it) } }
+    viewModelScope.launch { catalog?.observeLanguage()?.collectLatest { followLanguage(it) } }
     viewModelScope.launch { dictationOwner.state.collect(::onDictationState) }
     viewModelScope.launch { speechModels.state.collect(::onModelState) }
   }
@@ -210,6 +226,9 @@ class SummaryViewModel(
         Event.Retry,
         Event.SaveWithoutDetails,
       )
+
+    /** Backoff delays between bounded retries after a failed language-switch catalog read. */
+    private val LANGUAGE_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L)
   }
 
   fun onDictate() {
@@ -269,18 +288,7 @@ class SummaryViewModel(
     val factory = debriefRunnerFactory
     if (factory != null) {
       plan = record.plan
-      val resolved =
-        catalog?.debriefCatalogTexts(language())
-          ?: DebriefCatalogTexts(emptyMap(), ReviewTechniqueTexts())
-      techniqueTexts = resolved.technique
-      reviewNames = resolved.reviewNames
-      runner =
-        factory.create(
-          plan = record.plan,
-          metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
-          language = language(),
-          exerciseNames = techniqueTexts.names,
-        )
+      runner = prepareDebrief(record, factory)
     }
     mutableState.value =
       SummaryVmUiState.Ready(
@@ -313,19 +321,73 @@ class SummaryViewModel(
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
 
   /**
+   * Reads the review text for the current language and builds the debrief runner. The read shares
+   * [languageReads] with [followLanguage]: a switch that arrives meanwhile waits here and is
+   * applied after this snapshot, instead of being overwritten by it.
+   */
+  private suspend fun prepareDebrief(
+    record: WorkoutRecord,
+    factory: DebriefRunnerFactory,
+  ): DebriefRunner = languageReads.withLock {
+    val (language, resolved) = readDebriefCatalog()
+    reviewNames = resolved.reviewNames
+    if (resolved.techniqueComplete) {
+      techniqueTexts = resolved.technique
+      appLanguage = language
+    } else if (appLanguage == null) {
+      // No complete snapshot exists yet: keep partial names while leaving appLanguage unset.
+      techniqueTexts = resolved.technique
+    }
+    factory.create(
+      plan = record.plan,
+      metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
+      language = language,
+      exerciseNames = techniqueTexts.names,
+    )
+  }
+
+  /**
+   * Reads the catalog text for the current language. A switch during the read is newer than the
+   * snapshot, so the read repeats once for the latest language: the runner and the review text then
+   * agree on the language the user has now.
+   */
+  private suspend fun readDebriefCatalog(): Pair<TextLanguage, DebriefCatalogTexts> {
+    val requested = language()
+    val resolved = catalog?.debriefCatalogTexts(requested) ?: DebriefCatalogTexts(emptyMap())
+    val latest = language()
+    if (latest == requested) return requested to resolved
+    val reread = catalog?.debriefCatalogTexts(latest) ?: DebriefCatalogTexts(emptyMap())
+    // A failed repeat keeps the last complete snapshot; the pending switch can retry it.
+    return if (reread.techniqueComplete) latest to reread else requested to resolved
+  }
+
+  /**
    * Keeps the technique text of the review in the app language after a switch in settings. Only the
    * technique is replaced: entered weights, editor results and model notes stay as the user left
    * them. The running debrief keeps its language and exercise names, so it is not restarted.
+   *
+   * A failed catalog read retries a bounded number of times with backoff while this language stays
+   * current; a newer emission cancels the pending backoff through `collectLatest`.
    */
   private suspend fun followLanguage(language: TextLanguage) {
-    if (language == appLanguage) return
-    appLanguage = language
-    catalog?.reviewTechniqueTexts(language)?.let { texts ->
-      techniqueTexts = texts
-      updateReady { ready ->
-        ready.copy(summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)))
-      }
+    if (applyLanguage(language)) return
+    for (backoffMs in LANGUAGE_RETRY_DELAYS_MS) {
+      delay(backoffMs)
+      if (applyLanguage(language)) return
     }
+  }
+
+  /** Applies one complete technique snapshot for [language]; returns false when the read fails. */
+  private suspend fun applyLanguage(language: TextLanguage): Boolean = languageReads.withLock {
+    if (language == appLanguage) return@withLock true
+    val texts = catalog?.reviewTechniqueTexts(language) ?: return@withLock false
+    currentCoroutineContext().ensureActive()
+    techniqueTexts = texts
+    appLanguage = language
+    updateReady { ready ->
+      ready.copy(summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)))
+    }
+    true
   }
 
   private suspend fun save() {

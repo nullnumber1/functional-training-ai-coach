@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.summary
 
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
@@ -40,28 +41,25 @@ internal data class ReviewTechniqueTexts(
 /** Catalog text the debrief needs: both languages for titles, one language for techniques. */
 internal data class DebriefCatalogTexts(
   val reviewNames: Map<String, ExerciseText>,
-  val technique: ReviewTechniqueTexts,
+  val technique: ReviewTechniqueTexts = ReviewTechniqueTexts(),
+  /** True when both reads behind [technique] succeeded, so its language can be marked applied. */
+  val techniqueComplete: Boolean = false,
 )
 
 /**
  * Reads the catalog once for the debrief. One failed read must not discard the others: titles,
- * technique names and exercises resolve separately.
+ * technique names and exercises resolve separately. [DebriefCatalogTexts.techniqueComplete] says
+ * whether the technique snapshot is complete, so a partial one is not recorded as applied.
  */
 internal suspend fun CatalogRepository.debriefCatalogTexts(
   language: TextLanguage,
 ): DebriefCatalogTexts {
-  val appTexts = readCatalogText { texts(language) }.orEmpty()
-  val exercises = readCatalogText { all() }.orEmpty()
+  val appTexts = readCatalogText { texts(language) }
+  val exercises = readCatalogText { all() }
   return DebriefCatalogTexts(
     reviewNames = readCatalogText { texts(TextLanguage.RU) }.orEmpty(),
-    technique =
-      ReviewTechniqueTexts(
-        names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
-        techniques =
-          exercises.associate {
-            it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
-          },
-      ),
+    technique = reviewTexts(appTexts.orEmpty(), exercises.orEmpty()),
+    techniqueComplete = appTexts != null && exercises != null,
   )
 }
 
@@ -74,18 +72,21 @@ internal suspend fun CatalogRepository.reviewTechniqueTexts(
 ): ReviewTechniqueTexts? {
   val appTexts = readCatalogText { texts(language) }
   val exercises = readCatalogText { all() }
-  return if (appTexts == null || exercises == null) {
-    null
-  } else {
-    ReviewTechniqueTexts(
-      names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
-      techniques =
-        exercises.associate {
-          it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
-        },
-    )
-  }
+  return if (appTexts == null || exercises == null) null else reviewTexts(appTexts, exercises)
 }
+
+/** The one mapping of catalog text to review text, shared by both readers. */
+private fun reviewTexts(
+  appTexts: Map<String, ExerciseText>,
+  exercises: List<Exercise>,
+): ReviewTechniqueTexts =
+  ReviewTechniqueTexts(
+    names = appTexts.mapValues { (_, text) -> text.nameLocal.ifBlank { text.nameEnglish } },
+    techniques =
+      exercises.associate {
+        it.id.value to techniqueContent(it, it.name, appTexts[it.id.value])
+      },
+  )
 
 private suspend fun <T> readCatalogText(read: suspend () -> T): T? =
   try {
