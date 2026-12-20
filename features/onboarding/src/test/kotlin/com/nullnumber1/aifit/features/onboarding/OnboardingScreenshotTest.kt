@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -30,6 +31,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
 import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
+import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatusTags
 import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -432,7 +434,8 @@ class OnboardingScreenshotTest {
     val retry = label(CoreUiR.string.speech_model_retry)
     assertWithinScreen(failure)
     assertWithinScreen(retry)
-    val retryBounds = compose.onNodeWithText(retry).fetchSemanticsNode().boundsInRoot
+    val retryBounds =
+      compose.onNodeWithTag(SpeechModelDownloadStatusTags.RETRY).fetchSemanticsNode().boundsInRoot
     val footerBounds =
       compose.onNodeWithText(label(R.string.onboarding_next)).fetchSemanticsNode().boundsInRoot
     assertTrue(
