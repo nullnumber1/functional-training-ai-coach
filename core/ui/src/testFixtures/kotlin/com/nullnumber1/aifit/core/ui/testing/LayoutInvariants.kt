@@ -10,9 +10,12 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import kotlin.math.roundToInt
 
 private const val tolerancePx = 1f
+private val minimumTouchTarget = 48.dp
 
 /**
  * Fails on layout defects that a golden records only as a change: visually clipped text, a wrap
@@ -30,14 +33,18 @@ private const val tolerancePx = 1f
  * its end, which is when the last element must be fully visible. The tree walked is the one
  * selected by [root]'s finder; pass an unmerged interaction when text is merged into its parent.
  *
+ * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
+ * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
+ * interactive size and the extended touch bounds of Material components count. A node that is
+ * disabled, or that sits inside a scroll container and is clipped by its viewport, is skipped.
+ *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
  * Test Framework fails the case.
  *
- * Under Robolectric the framework does not evaluate Compose content: it reports NOT_RUN for
- * `AndroidComposeView` ("Composable content is not evaluated in this environment"), so the touch
- * target size, speakable text and contrast of composables are not checked there. Only platform
- * views, such as those hosted by `AndroidView`, are evaluated in JVM tests.
+ * Under Robolectric the framework reports NOT_RUN for `AndroidComposeView` ("Composable content is
+ * not evaluated in this environment"), so it checks only platform views, such as those hosted by
+ * `AndroidView` (#472).
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,
@@ -53,6 +60,9 @@ fun ComposeTestRule.assertLayoutInvariants(
     findings += midWordViolations(node)
     outsideRootViolation(node, rootBounds)?.let(findings::add)
     belowSheetViolation(node, sheetBottomPx, rootBounds)?.let(findings::add)
+  }
+  rootNode.clickableNodes().forEach { node ->
+    touchTargetViolation(node)?.let(findings::add)
   }
   val violations = findings.distinct()
   check(violations.isEmpty()) {
@@ -70,6 +80,44 @@ private fun SemanticsNode.textNodes(): List<SemanticsNode> = buildList {
 
 private fun SemanticsNode.isTextNode(): Boolean =
   config.getOrNull(SemanticsProperties.Text)?.isNotEmpty() == true && !isInsideTextField()
+
+private fun SemanticsNode.clickableNodes(): List<SemanticsNode> = buildList {
+  if (config.getOrNull(SemanticsActions.OnClick) != null) add(this@clickableNodes)
+  children.forEach { addAll(it.clickableNodes()) }
+}
+
+private fun touchTargetViolation(node: SemanticsNode): String? {
+  if (node.config.getOrNull(SemanticsProperties.Disabled) != null) return null
+  if (node.isClippedByScrollContainer()) return null
+  val bounds = node.touchBoundsInRoot
+  // An empty rect means the node is fully clipped or not placed; there is no touch area to judge.
+  if (!bounds.isValid() || bounds.isEmpty) return null
+  val density = node.layoutInfo.density
+  val minimumPx = with(density) { minimumTouchTarget.toPx() }
+  val wideEnough = bounds.width + tolerancePx >= minimumPx
+  val tallEnough = bounds.height + tolerancePx >= minimumPx
+  if (wideEnough && tallEnough) return null
+  val width = with(density) { bounds.width.toDp() }.value.roundToInt()
+  val height = with(density) { bounds.height.toDp() }.value.roundToInt()
+  return "${node.describeNode()} has a ${width}x$height dp touch target, smaller than " +
+    "${minimumTouchTarget.value.roundToInt()}x${minimumTouchTarget.value.roundToInt()} dp"
+}
+
+/** A scroll child may be partially scrolled out of its viewport, so its touch area is clipped. */
+private fun SemanticsNode.isClippedByScrollContainer(): Boolean {
+  val viewport = nearestScrollContainer()?.boundsInRoot ?: return false
+  val visual = boundsInRoot
+  val touch = touchBoundsInRoot
+  if (!viewport.isValid() || !visual.isValid() || !touch.isValid()) return true
+  val visualClipped =
+    visual.width < size.width - tolerancePx || visual.height < size.height - tolerancePx
+  val touchOutsideViewport =
+    touch.left < viewport.left - tolerancePx ||
+      touch.right > viewport.right + tolerancePx ||
+      touch.top < viewport.top - tolerancePx ||
+      touch.bottom > viewport.bottom + tolerancePx
+  return visualClipped || touchOutsideViewport
+}
 
 private fun SemanticsNode.allowsTruncation(root: SemanticsNode): Boolean {
   var current: SemanticsNode? = this
@@ -164,3 +212,14 @@ private fun SemanticsNode.describeText(): String =
       it.isNotBlank()
     }
     ?: "<text>"
+
+private fun SemanticsNode.describeNode(): String =
+  config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.isNotBlank() }
+    ?: config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")?.takeIf {
+      it.isNotBlank()
+    }
+    ?: config
+      .getOrNull(SemanticsProperties.Text)
+      ?.joinToString(" ") { it.text }
+      ?.takeIf { it.isNotBlank() }
+    ?: "<clickable node>"

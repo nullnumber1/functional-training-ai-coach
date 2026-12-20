@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.ui.testing
 
 import android.view.View
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,13 +9,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setText
@@ -23,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -111,8 +121,6 @@ class LayoutInvariantsTest {
             maxLines = 1,
             modifier =
               Modifier.width(40.dp).semantics {
-                // An editable node needs a label of its own for the accessibility checks.
-                contentDescription = "Value"
                 // A text field puts SetText on its own node, not on a parent like its label.
                 setText { true }
               },
@@ -260,5 +268,87 @@ class LayoutInvariantsTest {
       .exceptionOrNull()
     assertNotNull("content fully below the sheet bottom was accepted", failure)
     assertTrue(failure!!.message!!.contains("below the sheet bottom"))
+  }
+
+  @Test
+  fun `a clickable box below the touch target is reported`() {
+    compose.setContent {
+      // Without a platform minimum the clickable is not expanded, so the 24 dp box is measured.
+      WithZeroMinimumTouchTarget {
+        AppTheme { Surface { Box(Modifier.size(24.dp).testTag("small").clickable {}) } }
+      }
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("a 24 dp clickable was accepted", failure)
+    assertTrue(failure!!.message!!.contains("small"))
+    assertTrue(failure.message!!.contains("24x24 dp"))
+  }
+
+  @Test
+  fun `a small icon inside an icon button passes`() {
+    compose.setContent {
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            IconButton(onClick = {}) {
+              Icon(
+                Icons.Default.Settings,
+                contentDescription = "Settings",
+                modifier = Modifier.size(16.dp),
+              )
+            }
+          }
+        }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `a small clickable with minimum interactive size passes`() {
+    compose.setContent {
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            Box(Modifier.minimumInteractiveComponentSize().size(24.dp).clickable {})
+          }
+        }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `a disabled clickable below the touch target passes`() {
+    compose.setContent {
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            Box(Modifier.size(24.dp).testTag("disabled").clickable(enabled = false) {})
+          }
+        }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+}
+
+/**
+ * Compose expands every clickable to the platform minimum touch target, which hides a small
+ * clickable from the invariant. A zero minimum makes the measured touch area the layout size.
+ */
+@Composable
+private fun WithZeroMinimumTouchTarget(content: @Composable () -> Unit) {
+  CompositionLocalProvider(
+    LocalViewConfiguration provides
+      object : ViewConfiguration {
+        override val longPressTimeoutMillis = 500L
+        override val doubleTapTimeoutMillis = 300L
+        override val doubleTapMinTimeMillis = 40L
+        override val touchSlop = 18f
+        override val minimumTouchTargetSize = DpSize.Zero
+      },
+  ) {
+    content()
   }
 }
