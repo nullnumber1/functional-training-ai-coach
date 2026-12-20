@@ -39,9 +39,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -234,7 +236,7 @@ class SummaryDebriefLanguageTest {
     }
 
   @Test
-  fun `a failed switch retries when the same language is emitted again`() =
+  fun `a failed switch retries with backoff without a second language emission`() =
     runTest(dispatcher) {
       val catalog = ScriptedCatalog(TextLanguage.EN)
       val viewModel = viewModel(catalog, LanguageFactory(facts()))
@@ -249,17 +251,74 @@ class SummaryDebriefLanguageTest {
 
       catalog.failReads = true
       catalog.emit(TextLanguage.RU)
-      advanceUntilIdle()
-      // A failed read keeps the text it could not replace.
+      // A failed read keeps the text it could not replace while waiting for backoff.
+      runCurrent()
       assertEquals("Squat", technique()?.name)
 
+      // Reads recover without emitting RU again from the StateFlow language source.
       catalog.failReads = false
-      // The same value again: a StateFlow would not repeat it, the retry must still work.
-      catalog.emit(TextLanguage.RU)
-      advanceUntilIdle()
+      advanceTimeBy(1_000L)
+      runCurrent()
 
       assertEquals("Присед", technique()?.name)
       assertEquals("Шаг", technique()?.instructions?.first())
+      assertEquals(SYNTHETIC_SOURCE, technique()?.source)
+    }
+
+  @Test
+  fun `a newer language during retry backoff cancels the old retry and wins`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      fun technique() =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+
+      assertEquals("Squat", technique()?.name)
+
+      val ruReadsBeforeFail = catalog.textReads.count { it == TextLanguage.RU }
+      catalog.failReads = true
+      catalog.emit(TextLanguage.RU)
+      // Initial RU read fails and enters retry backoff.
+      advanceTimeBy(500L)
+      runCurrent()
+      val ruReadsAfterFail = catalog.textReads.count { it == TextLanguage.RU }
+      assertEquals(ruReadsBeforeFail + 1, ruReadsAfterFail)
+
+      // Switching back to EN during backoff cancels the RU retry even after reads recover.
+      catalog.failReads = false
+      catalog.emit(TextLanguage.EN)
+      advanceUntilIdle()
+
+      assertEquals("Squat", technique()?.name)
+      assertEquals("Step", technique()?.instructions?.first())
+      assertEquals(ruReadsAfterFail, catalog.textReads.count { it == TextLanguage.RU })
+    }
+
+  @Test
+  fun `a partial load read keeps an already applied complete snapshot`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val workoutGate = CompletableDeferred<Unit>()
+      val viewModel = viewModel(catalog, LanguageFactory(facts()), workoutGate = workoutGate)
+
+      // While the workout loads, observeLanguage applies the complete EN snapshot.
+      runCurrent()
+      // The catalog read during prepareDebrief then fails; the complete snapshot stays.
+      catalog.failReads = true
+      workoutGate.complete(Unit)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+
+      val technique =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+      assertEquals("Squat", technique?.name)
+      assertEquals(listOf("Step"), technique?.instructions)
     }
 
   @Test
@@ -322,7 +381,7 @@ class SummaryDebriefLanguageTest {
   @Test
   fun `a failed load read stays retryable for the same language`() =
     runTest(dispatcher) {
-      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val catalog = ScriptedCatalog(TextLanguage.EN, replayRepeats = true)
       val workoutGate = CompletableDeferred<Unit>()
       val viewModel = viewModel(catalog, LanguageFactory(facts()), workoutGate = workoutGate)
 
@@ -398,9 +457,10 @@ class SummaryDebriefLanguageTest {
 }
 
 /**
- * Catalog with scripted language emissions and reads. Emissions go through a [Channel] rather than
- * a StateFlow, so the test can repeat one value; this models a retry source, which the production
- * flow's distinct values would suppress. Reads can fail or wait for [firstReadGate].
+ * Catalog with scripted language emissions and reads. Emissions go through a [MutableStateFlow] by
+ * default, matching production distinct language updates; [replayRepeats] switches to a [Channel]
+ * for tests that re-emit the same language after retries stop. Reads can fail or wait for
+ * [firstReadGate].
  */
 private class ScriptedCatalog(
   initial: TextLanguage,
@@ -414,13 +474,16 @@ private class ScriptedCatalog(
         instructions = listOf("Step"),
       ),
     ),
+  private val replayRepeats: Boolean = false,
 ) : CatalogRepository {
-  // The test emits a handful of values while the collector is busy; a bounded buffer holds them.
+  private val selected = MutableStateFlow(initial)
+  // Used only when replayRepeats is true; a bounded buffer holds pending emissions.
   private val emissions = Channel<TextLanguage>(capacity = 8)
   private var reads = 0
 
   var current: TextLanguage = initial
   var failReads = false
+  val textReads = mutableListOf<TextLanguage>()
 
   /** When set, the first catalog read waits for it; later reads pass. */
   var firstReadGate: CompletableDeferred<Unit>? = null
@@ -434,19 +497,25 @@ private class ScriptedCatalog(
 
   fun emit(language: TextLanguage) {
     current = language
-    emissions.trySend(language)
+    if (replayRepeats) {
+      emissions.trySend(language)
+    } else {
+      selected.value = language
+    }
   }
 
   override fun language(): TextLanguage = current
 
-  override fun observeLanguage(): Flow<TextLanguage> = emissions.receiveAsFlow()
+  override fun observeLanguage(): Flow<TextLanguage> =
+    if (replayRepeats) emissions.receiveAsFlow() else selected
 
   override fun observeAll(): Flow<List<Exercise>> = flowOf(exercises)
 
   override suspend fun all(): List<Exercise> = read { exercises }
 
-  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> = read {
-    mapOf("synthetic_rpe" to appTexts.getValue(language))
+  override suspend fun texts(language: TextLanguage): Map<String, ExerciseText> {
+    textReads += language
+    return read { mapOf("synthetic_rpe" to appTexts.getValue(language)) }
   }
 
   private suspend fun <T> read(value: () -> T): T {
