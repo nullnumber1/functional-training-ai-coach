@@ -79,8 +79,8 @@ class EquipmentPickerSheetBottomInsetTest {
         onDismiss = {},
       )
     }
-    // A blank query renders only the suggestion chips; typing renders the pool rows, so the
-    // sheet body is longer than the window even at normal font size.
+    // Typing renders the pool rows instead of only the suggestion chips, so the body scrolls at
+    // double font size and the helper's swipe-to-end path is exercised.
     compose.onNodeWithTag(PlaceEditorTags.SEARCH).performTextInput(CUSTOM_QUERY)
     compose.assertLastElementClearsNavigationBar(
       compose.onNodeWithText(
