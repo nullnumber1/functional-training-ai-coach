@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -56,17 +57,26 @@ class RunToolbarLayoutInvariantsTest(
     val state = lastBlockState()
     render(state)
 
-    // The finish action is the last action on the bar; reading its own text keeps the lookup
-    // independent of the locale and of the string resources.
     val actions = compose.onAllNodesWithTag(RUN_TOOLBAR_ACTION_TAG).fetchSemanticsNodes()
     val finishButton =
       assertNotNull(actions.maxByOrNull { it.boundsInRoot.left }, "no toolbar action is rendered")
+    val toolbarBounds =
+      compose.onNodeWithTag(RUN_TOOLBAR_SURFACE_TAG).fetchSemanticsNode().boundsInRoot
+
+    assertFinishLabelFits(finishButton, toolbarBounds)
+    compose.assertLayoutInvariants(compose.onRoot())
+
+    val touchTarget = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }
+    assertTouchTarget(RUN_START_PAUSE_TAG, touchTarget, toolbarBounds)
+    assertOverflow(state, actions.size, touchTarget, toolbarBounds)
+  }
+
+  /** The finish label is the last action; its own text keeps the lookup locale-independent. */
+  private fun assertFinishLabelFits(finishButton: SemanticsNode, toolbarBounds: Rect) {
     val label = finishButton.config[SemanticsProperties.Text].joinToString(" ") { it.text }
     val textNode = compose.onNodeWithText(label, useUnmergedTree = true)
     val textBounds = textNode.fetchSemanticsNode().boundsInRoot
     val buttonBounds = finishButton.boundsInRoot
-    val toolbarBounds =
-      compose.onNodeWithTag(RUN_TOOLBAR_SURFACE_TAG).fetchSemanticsNode().boundsInRoot
 
     val layout = textLayout(textNode)
     assertFalse(
@@ -87,16 +97,21 @@ class RunToolbarLayoutInvariantsTest(
       "the $label button at $buttonBounds does not fit the toolbar $toolbarBounds",
     )
     if (matrix.isReportedPoint()) assertNeedsMoreThanTwoLines(layout, label)
-    compose.assertLayoutInvariants(compose.onRoot())
+  }
 
-    val touchTarget = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }
-    assertTouchTarget(RUN_START_PAUSE_TAG, touchTarget, toolbarBounds)
-
-    val overflow = compose.onAllNodesWithTag(RUN_TOOLBAR_OVERFLOW_TAG, useUnmergedTree = true)
-    val overflowNodes = overflow.fetchSemanticsNodes()
+  private fun assertOverflow(
+    state: RunUiState,
+    visibleActions: Int,
+    touchTarget: Float,
+    toolbarBounds: Rect,
+  ) {
+    val overflowNodes =
+      compose
+        .onAllNodesWithTag(RUN_TOOLBAR_OVERFLOW_TAG, useUnmergedTree = true)
+        .fetchSemanticsNodes()
     // The last block has the finish action plus the round action when rounds can be counted.
     val expectedActions = 1 + if (state.canCountRounds) 1 else 0
-    if (actions.size < expectedActions) {
+    if (visibleActions < expectedActions) {
       assertEquals(
         1,
         overflowNodes.size,
