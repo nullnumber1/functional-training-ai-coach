@@ -54,7 +54,7 @@ class FrequencyPickerTest {
     compose.onNodeWithText("Other").performClick()
 
     compose.onNodeWithText("Enter a number from 1 to 7").assertExists()
-    assertEquals(listOf(null), values)
+    assertEquals(listOf<Int?>(null), values)
   }
 
   @Test
@@ -70,7 +70,7 @@ class FrequencyPickerTest {
     compose.onNodeWithTag(FrequencyPickerTags.FIELD).performTextInput("9")
 
     compose.onNodeWithText("Enter a number from 1 to 7").assertExists()
-    assertEquals(listOf(null, null), values)
+    assertEquals(listOf<Int?>(null, null), values)
   }
 
   @Test
@@ -86,7 +86,7 @@ class FrequencyPickerTest {
     compose.onNodeWithTag(FrequencyPickerTags.FIELD).performTextInput("5")
 
     compose.onNodeWithText("Enter a number from 1 to 7").assertDoesNotExist()
-    assertEquals(listOf(null, 5), values)
+    assertEquals(listOf<Int?>(null, 5), values)
   }
 
   @Test fun otherLight() = capture(ThemeMode.Light, "frequency_picker_other_light")
