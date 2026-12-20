@@ -104,18 +104,21 @@ class SettingsSheetsBottomInsetTest {
     }
   }
 
-  // A sheet can fail outside an assertion too (missing scroll container, timeout); every failure
-  // is reported per sheet so the remaining sheets are still checked.
-  @Suppress("TooGenericExceptionCaught")
-  private fun runSheetCheck(sheetName: String, check: () -> Unit): Throwable? =
-    try {
-      check()
-      null
-    } catch (failure: AssertionError) {
-      failure.named(sheetName)
-    } catch (failure: Exception) {
-      failure.named(sheetName)
-    }
+  private fun runSheetCheck(sheetName: String, check: () -> Unit): Throwable? {
+    val failure =
+      // A sheet can fail outside an assertion too (missing scroll container, timeout); every
+      // failure is reported per sheet so the remaining sheets are still checked.
+      @Suppress("TooGenericExceptionCaught")
+      try {
+        check()
+        null
+      } catch (failure: AssertionError) {
+        failure.named(sheetName)
+      } catch (failure: Exception) {
+        failure.named(sheetName)
+      }
+    return failure
+  }
 
   private fun Throwable.named(sheetName: String): AssertionError =
     if (this is AssertionError && message.orEmpty().startsWith("$sheetName:")) this
