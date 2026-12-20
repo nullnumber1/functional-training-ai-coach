@@ -31,15 +31,18 @@ env:
   LAYOUT_MATRIX: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-') && 'fast' || 'full' }}
   # JVM budget for the shared 14 GiB runner (4 cores, ~3 GiB swap), issue #502. Configured
   # maxima in the worst case (--max-workers=2 during tests):
-  #   Gradle daemon   2048m heap + 512m metaspace
+  #   Gradle daemon   2048m heap + 1024m metaspace
   #   Kotlin daemon   1024m heap + 512m metaspace (gradle.properties)
   #   2 test workers  2 x (1536m heap + 384m metaspace) (memory-budget.init.gradle)
   #   Gradle client     64m heap
-  #   total           ~8 GiB of heap + metaspace
+  #   total           ~8.5 GiB of heap + metaspace
+  # The Gradle daemon needs 1 GiB of metaspace: lintAnalyzeDebug for every module overflows
+  # 512 MiB after the daemon has already served ktfmtCheck and detekt, and the daemon dies
+  # (issue #559 gate run). Metaspace is committed as classes load, not reserved up front.
   # Gradle starts a fresh daemon because these args differ from gradle.properties; local Gradle
   # settings are left unchanged. The Kotlin daemon is capped in gradle.properties.
   GRADLE_OPTS: >-
-    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
+    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 jobs:
   check:
