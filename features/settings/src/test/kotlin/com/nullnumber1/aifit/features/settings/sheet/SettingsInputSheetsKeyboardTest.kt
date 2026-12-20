@@ -22,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.max
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -141,7 +142,7 @@ class SettingsInputSheetsKeyboardTest {
     assertAtExpandedAnchor()
 
     val action = compose.onNodeWithTag(SettingsSheetTags.SAVE).fetchSemanticsNode()
-    val keyboardTop = action.windowBottom() - imePx()
+    val keyboardTop = action.windowBottom().toFloat() - imePx()
     assertTrue(
       "the test needs the action under the future keyboard: ${action.boundsInRoot}",
       action.boundsInRoot.bottom > keyboardTop,
@@ -199,7 +200,12 @@ class SettingsInputSheetsKeyboardTest {
 
   /** Bottom of the window that hosts this node, in that window's root coordinates. */
   private fun SemanticsNode.windowBottom(): Int =
-    root.semanticsOwner.rootSemanticsNode.boundsInRoot.bottom
+    requireNotNull(root) { "no window root for ${boundsInRoot}" }
+      .semanticsOwner
+      .rootSemanticsNode
+      .boundsInRoot
+      .bottom
+      .roundToInt()
 
   /**
    * Opens the real modal sheet and drives the show animation to its end. `SheetState.show()`
