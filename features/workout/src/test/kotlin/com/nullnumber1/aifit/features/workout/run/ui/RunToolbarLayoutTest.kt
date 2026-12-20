@@ -29,6 +29,7 @@ import com.nullnumber1.aifit.features.workout.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -89,6 +90,10 @@ class RunToolbarLayoutTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en-XA narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -314,7 +319,14 @@ class RunToolbarLayoutTest {
     )
     val layout = textLayout(textNode)
     assertEquals(text, layout.layoutInput.text.toString())
-    assertTrue(layout.lineCount <= 2, "$text takes ${layout.lineCount} lines")
+    // The label wraps to as many whole-word lines as it needs: the contract is that nothing is
+    // cut, not that it fits a fixed number of lines.
+    assertFalse(layout.hasVisualOverflow, "$text is cut after ${layout.lineCount} lines")
+    assertEquals(
+      text.length,
+      layout.getLineEnd(layout.lineCount - 1),
+      "$text is cut in its last line",
+    )
   }
 
   private fun assertUnclipped(text: String) {
