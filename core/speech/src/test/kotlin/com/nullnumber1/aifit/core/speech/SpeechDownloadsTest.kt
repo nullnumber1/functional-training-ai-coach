@@ -1,5 +1,7 @@
 package com.nullnumber1.aifit.core.speech
 
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,6 +18,10 @@ import kotlinx.coroutines.test.runTest
 /** Two different screens must share one app-wide job for the single speech model manager. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpeechDownloadsTest {
+  @BeforeTest fun setUp() = SpeechDownloads.resetForTests()
+
+  @AfterTest fun tearDown() = SpeechDownloads.resetForTests()
+
   @Test
   fun `a download started from one screen can be cancelled from another`() = runTest {
     val models = SuspendingModels()

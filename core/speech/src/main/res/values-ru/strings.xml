@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="speech_download_channel">Загрузка модели речи</string>
+  <string name="speech_download_title">Загрузка модели речи</string>
+  <string name="speech_download_downloading">Загрузка</string>
+  <string name="speech_download_installing">Установка</string>
+  <string name="speech_download_failed">Не удалось загрузить</string>
+  <string name="speech_download_cancel">Отмена</string>
+</resources>
