@@ -321,7 +321,15 @@ class RunToolbarLayoutTest {
     assertEquals(text, layout.layoutInput.text.toString())
     // The label wraps to as many whole-word lines as it needs: the contract is that nothing is
     // cut, not that it fits a fixed number of lines.
-    assertFalse(layout.hasVisualOverflow, "$text is cut after ${layout.lineCount} lines: $layout")
+    assertFalse(
+      layout.hasVisualOverflow,
+      "$text is cut after ${layout.lineCount} lines: " +
+        "widthOverflow=${layout.didOverflowWidth} " +
+        "(paragraph ${layout.multiParagraph.width} > size ${layout.size.width}), " +
+        "heightOverflow=${layout.didOverflowHeight} " +
+        "(exceededMaxLines=${layout.multiParagraph.didExceedMaxLines}, " +
+        "paragraph ${layout.multiParagraph.height} > size ${layout.size.height}): $layout",
+    )
     assertEquals(
       text.length,
       layout.getLineEnd(layout.lineCount - 1),
