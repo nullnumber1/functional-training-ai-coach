@@ -10,6 +10,8 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -34,6 +36,10 @@ class SpeechDownloadJobServiceTest {
   private val context: Context = ApplicationProvider.getApplicationContext()
   private val service: SpeechDownloadJobService =
     Robolectric.buildService(SpeechDownloadJobService::class.java).create().get()
+
+  @BeforeTest fun setUp() = SpeechDownloads.resetForTests()
+
+  @AfterTest fun tearDown() = SpeechDownloads.resetForTests()
 
   @Test
   fun `downloading updates the notification progress`() = runTest {
@@ -85,14 +91,34 @@ class SpeechDownloadJobServiceTest {
   @Test
   fun `ready finishes the job without reschedule`() = runTest {
     val models = FakeModels(SpeechModelState.Downloading(50L, 100L))
+    val policies = mutableListOf<Int>()
     var finished: Boolean? = null
 
-    service.runDownload(models, this, notify = { _, _ -> }, finish = { finished = it })
+    service.runDownload(
+      models,
+      this,
+      notify = { _, policy -> policies += policy },
+      finish = { finished = it },
+    )
     advanceUntilIdle()
     models.outcome.complete(SpeechModelState.Ready(100L))
     advanceUntilIdle()
 
     assertEquals(false, finished)
+    assertEquals(JobService.JOB_END_NOTIFICATION_POLICY_REMOVE, policies.last())
+  }
+
+  @Test
+  fun `a user cancel does not reschedule a stopped job`() {
+    val models = FakeModels(SpeechModelState.NotInstalled(100L))
+
+    SpeechDownloads.beginJob()
+    assertTrue(service.shouldReschedule())
+    SpeechDownloads.cancel(models)
+
+    assertFalse(service.shouldReschedule())
+    SpeechDownloads.beginJob()
+    assertTrue(service.shouldReschedule())
   }
 
   @Test
@@ -116,6 +142,16 @@ class SpeechDownloadJobServiceTest {
     val channel = assertNotNull(manager.getNotificationChannel(SpeechDownloadJobService.CHANNEL_ID))
 
     assertEquals(context.getString(R.string.speech_download_channel), channel.name)
+  }
+
+  @Test
+  @Config(qualifiers = "ru")
+  fun `the channel name is localized in Russian`() {
+    val localized = Robolectric.buildService(SpeechDownloadJobService::class.java).create().get()
+    val manager = checkNotNull(localized.getSystemService(NotificationManager::class.java))
+    val channel = assertNotNull(manager.getNotificationChannel(SpeechDownloadJobService.CHANNEL_ID))
+
+    assertEquals("Загрузка модели речи", channel.name)
   }
 
   @Test

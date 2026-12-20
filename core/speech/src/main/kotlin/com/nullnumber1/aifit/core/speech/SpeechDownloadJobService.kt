@@ -59,8 +59,14 @@ class SpeechDownloadJobService : JobService() {
   override fun onStopJob(params: JobParameters): Boolean {
     running?.cancel()
     running = null
-    return !SpeechDownloads.wasCancelledByUser()
+    return shouldReschedule()
   }
+
+  /**
+   * A user cancel ends the job for good; a system stop (network loss, thermal pressure) is retried
+   * and the manager resumes from its partial files.
+   */
+  internal fun shouldReschedule(): Boolean = !SpeechDownloads.wasCancelledByUser()
 
   override fun onDestroy() {
     scope.cancel()

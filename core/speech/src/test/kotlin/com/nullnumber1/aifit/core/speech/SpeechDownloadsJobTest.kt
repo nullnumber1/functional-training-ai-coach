@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.speech
 
 import android.app.job.JobScheduler
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.NetworkCapabilities
@@ -47,6 +48,7 @@ class SpeechDownloadsJobTest {
 
     val job = assertNotNull(scheduler.getPendingJob(SpeechDownloads.JOB_ID))
     assertEquals(1, scheduler.allPendingJobs.size)
+    assertEquals(ComponentName(context, SpeechDownloadJobService::class.java), job.service)
     assertTrue(job.isUserInitiated)
     val network = assertNotNull(job.requiredNetwork)
     assertTrue(network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
