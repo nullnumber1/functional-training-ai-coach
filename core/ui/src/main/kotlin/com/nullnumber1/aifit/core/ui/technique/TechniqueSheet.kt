@@ -20,11 +20,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.FirstBaseline
@@ -72,8 +75,13 @@ fun TechniqueSheet(
   nameEnglish: String? = null,
   source: Source? = null,
   snackbarHostState: SnackbarHostState? = null,
+  sheetState: SheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
 ) {
-  AppModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+  AppModalBottomSheet(
+    onDismissRequest = onDismiss,
+    modifier = modifier,
+    sheetState = sheetState,
+  ) {
     SheetSnackbarHost(snackbarHostState) {
       TechniqueSheetContent(
         name,
