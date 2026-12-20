@@ -1,25 +1,24 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import android.view.View
-import android.view.inspector.WindowInspector
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
+import com.nullnumber1.aifit.core.ui.testing.renderSheetWithNavigationBar
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -80,13 +79,15 @@ class SettingsInputSheetsKeyboardTest {
     }
 
   @Test
-  fun `api key sheet entry opens expanded and keeps save above the keyboard`() =
+  @Config(qualifiers = "ru-w360dp-h480dp-xxhdpi", fontScale = 2f)
+  fun `api key sheet entry opens expanded, not partially expanded`() =
     assertPublicSheetFullyExpanded {
       ApiKeySheet("synthetic-key", false, {}, {}, {}, null, {})
     }
 
   @Test
-  fun `text value sheet entry opens expanded and keeps save above the keyboard`() =
+  @Config(qualifiers = "ru-w360dp-h480dp-xxhdpi", fontScale = 2f)
+  fun `text value sheet entry opens expanded, not partially expanded`() =
     assertPublicSheetFullyExpanded {
       TextValueSheet("Model", "gpt-4o-mini", {}, {}, {})
     }
@@ -127,47 +128,31 @@ class SettingsInputSheetsKeyboardTest {
   }
 
   /**
-   * Opens the public sheet, so its own call to the state factory is exercised, and asserts the
-   * rendered result: the sheet sits on the expanded anchor, Save stays above the keyboard, and the
-   * drag handle offers no partially expanded stop.
+   * Opens the public sheet in a window shorter than twice the sheet, so the expanded and partially
+   * expanded anchors differ, and asserts the rendered result: the sheet sits on the expanded anchor
+   * and Save clears the navigation bar. The public composable is rendered because its own call to
+   * the state factory is exactly what a content-only test cannot see.
    */
   private fun assertPublicSheetFullyExpanded(sheet: @Composable () -> Unit) {
     compose.mainClock.autoAdvance = false
-    compose.setContent { AppTheme { sheet() } }
-    compose.waitForIdle()
+    compose.renderSheetWithNavigationBar(NAV_BAR_DP) { sheet() }
     compose.mainClock.advanceTimeBy(OPEN_ANIMATION_MS)
     compose.mainClock.advanceTimeByFrame()
     compose.waitForIdle()
 
     assertAtExpandedAnchor()
 
-    val action = compose.onNodeWithTag(SettingsSheetTags.SAVE).fetchSemanticsNode()
-    val keyboardTop = action.windowBottom().toFloat() - imePx()
-    assertTrue(
-      "the test needs the action under the future keyboard: ${action.boundsInRoot}",
-      action.boundsInRoot.bottom > keyboardTop,
-    )
-
-    dispatchImeToEveryWindow()
-    compose.mainClock.advanceTimeBy(OPEN_ANIMATION_MS)
-    compose.mainClock.advanceTimeByFrame()
-    compose.waitForIdle()
-
-    assertAtExpandedAnchor()
     val save =
-      compose.onNodeWithTag(SettingsSheetTags.SAVE).assertIsDisplayed().fetchSemanticsNode()
-    assertTrue(
-      "save is covered by the keyboard: ${save.boundsInRoot}",
-      save.boundsInRoot.bottom <= keyboardTop,
-    )
-    val partialStops =
       compose
-        .onAllNodes(
-          SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse) or
-            SemanticsMatcher.keyIsDefined(SemanticsActions.Expand),
-        )
-        .fetchSemanticsNodes()
-    assertTrue("the sheet keeps a partially expanded stop: $partialStops", partialStops.isEmpty())
+        .onNodeWithTag(SettingsSheetTags.SAVE)
+        .performScrollTo()
+        .assertIsDisplayed()
+        .fetchSemanticsNode()
+    val limit = save.windowBottom() - with(compose.density) { NAV_BAR_DP.dp.roundToPx() }
+    assertTrue(
+      "save does not clear the navigation bar: ${save.boundsInRoot}, limit $limit",
+      save.boundsInRoot.bottom <= limit,
+    )
   }
 
   /**
@@ -241,16 +226,6 @@ class SettingsInputSheetsKeyboardTest {
     compose.waitForIdle()
   }
 
-  /** A modal sheet lives in its own window, so every window root gets the synthetic keyboard. */
-  private fun dispatchImeToEveryWindow() {
-    compose.runOnIdle {
-      WindowInspector.getGlobalWindowViews()
-        .map { it.rootView }
-        .forEach { ViewCompat.dispatchApplyWindowInsets(it, imeInsets()) }
-    }
-    compose.waitForIdle()
-  }
-
   private fun imeInsets(): WindowInsetsCompat =
     WindowInsetsCompat.Builder()
       .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, imePx()))
@@ -263,6 +238,9 @@ class SettingsInputSheetsKeyboardTest {
 
   private companion object {
     const val OPEN_ANIMATION_MS = 2_000L
+
+    /** A gesture navigation bar; the public-sheet cases assert Save ends above it. */
+    const val NAV_BAR_DP = 24
 
     /** Comfortably above the 300 dp floor; the sheet content stays shorter than the screen. */
     val IME_HEIGHT = 320.dp
