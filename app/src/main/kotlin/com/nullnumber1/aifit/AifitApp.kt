@@ -4,13 +4,21 @@ import android.app.Application
 import com.nullnumber1.aifit.core.ai.debrief.ProcessPendingDebriefs
 import com.nullnumber1.aifit.core.ai.debrief.observePendingDebriefs
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
+import com.nullnumber1.aifit.core.speech.SpeechDownloads
+import com.nullnumber1.aifit.core.speech.SpeechModelManager
+import com.nullnumber1.aifit.core.speech.SpeechModelOwner
 import com.nullnumber1.aifit.widget.WidgetDataSource
 import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import dev.zacsweers.metro.createGraphFactory
 import kotlinx.coroutines.flow.first
 
-class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOwner {
+class AifitApp :
+  Application(), WidgetDataSourceOwner, PendingDebriefProcessorOwner, SpeechModelOwner {
   val graph: AppGraph by lazy { createGraphFactory<AppGraph.Factory>().create(this) }
+
+  /** The job service runs after a process restart, so it reads the manager through this. */
+  override val speechModels: SpeechModelManager
+    get() = graph.speechModels
 
   private val defaultWidgetUpdater: WidgetUpdater by lazy { glanceWidgetUpdater(this) }
 
@@ -41,6 +49,7 @@ class AifitApp : Application(), WidgetDataSourceOwner, PendingDebriefProcessorOw
 
   override fun onCreate() {
     super.onCreate()
+    SpeechDownloads.install(this)
     observeWorkoutsForWidget(
       workouts = graph.workouts,
       scope = graph.applicationScope,
