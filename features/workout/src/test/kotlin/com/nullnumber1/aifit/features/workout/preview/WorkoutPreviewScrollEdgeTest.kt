@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import androidx.compose.material3.Surface
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -86,24 +89,42 @@ class WorkoutPreviewScrollEdgeTest {
 
     scrollToEnd()
     val endEdge = tagged(PreviewActionTags.PINNED).boundsInRoot.top
-    val islands = islandRows().filter { it.boundsInRoot.height > 0f }
-    assertTrue(islands.isNotEmpty(), "no island row was measured")
-    val island = checkNotNull(islands.maxByOrNull { it.boundsInRoot.bottom }).boundsInRoot
+    // The lowest opaque block above the pinned area: an island row, or at large font the Rework
+    // button that moves into the plan once the actions split.
+    val blocks =
+      (islandRows() + scrolledReworkButtons()).filter {
+        it.boundsInRoot.height > 0f && it.boundsInRoot.bottom <= endEdge + 1f
+      }
+    assertTrue(blocks.isNotEmpty(), "no opaque block was measured above $endEdge")
+    val block = checkNotNull(blocks.maxByOrNull { it.boundsInRoot.bottom }).boundsInRoot
+    val fade = FADE_HEIGHT_DP * compose.density.density
     assertTrue(
-      island.bottom <= endEdge + 1f,
-      "the last island is not fully visible at the end of the scroll: $island above $endEdge",
+      endEdge - (floor(block.bottom) - 2f) < fade,
+      "the last block ends outside the bottom fade band at the end of the scroll: $block, " +
+        "edge $endEdge, fade $fade",
     )
     val endBitmap = capture()
-    // The centre column of the last row: its top and bottom rows lie in the row's vertical padding,
-    // so both read the island fill; a fade still applied at the end changes only the bottom one.
-    val x = ((island.left + island.right) / 2f).roundToInt()
-    val fill = endBitmap.getPixel(x, ceil(island.top).toInt() + 2)
-    val bottom = endBitmap.getPixel(x, floor(island.bottom).toInt() - 2)
+    // The centre column of the last block: its top and bottom rows lie in its vertical padding, so
+    // both read the block fill; a fade still applied at the end changes only the bottom one.
+    val x = ((block.left + block.right) / 2f).roundToInt()
+    val fill = endBitmap.getPixel(x, ceil(block.top).toInt() + 2)
+    val bottom = endBitmap.getPixel(x, floor(block.bottom).toInt() - 2)
     assertTrue(
       channelDelta(fill, bottom) <= CHANNEL_TOLERANCE,
-      "the bottom row of the last island is still faded: ${channelDelta(fill, bottom)} from its top",
+      "the bottom row of the last block is still faded: ${channelDelta(fill, bottom)} from its top",
     )
   }
+
+  /** Buttons of the rework actions placed inside the scrolled plan, not in the pinned area. */
+  private fun scrolledReworkButtons(): List<SemanticsNode> =
+    compose
+      .onAllNodes(
+        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
+          hasAnyAncestor(hasTestTag(PreviewActionTags.REWORK)) and
+          hasAnyAncestor(hasTestTag(PreviewActionTags.SCROLL)),
+        useUnmergedTree = true,
+      )
+      .fetchSemanticsNodes()
 
   private fun setContent() {
     compose.setContent {
@@ -205,7 +226,9 @@ class WorkoutPreviewScrollEdgeTest {
       rationale = "Сбалансированное занятие.",
       estimatedMinutes = 45,
       blocks = List(BLOCK_COUNT) { block(it, "Упражнение $it") },
-      feedback = "",
+      // A non-blank request enables Rework: its filled container is opaque, unlike the disabled
+      // one.
+      feedback = "Легче",
       reworking = false,
       reworkError = null,
     )
@@ -237,5 +260,8 @@ class WorkoutPreviewScrollEdgeTest {
     const val MAX_SCROLL_STEPS = 100
     const val BLOCK_COUNT = 12
     const val ITEMS_PER_BLOCK = 6
+
+    /** Height of the scroll-edge fade, AppTheme.spacing.xl in FadeOverflow. */
+    const val FADE_HEIGHT_DP = 24f
   }
 }
