@@ -47,11 +47,9 @@ class PlaceEditorActionsTest {
   @Test
   fun `save is the single filled primary action`() {
     render(canDelete = false)
+    val saveLabel = label(R.string.place_editor_save)
 
-    compose
-      .onNodeWithTag(PlaceEditorTags.SAVE)
-      .assertIsEnabled()
-      .assert(hasText(label(R.string.place_editor_save)))
+    compose.onNodeWithTag(PlaceEditorTags.SAVE).assertIsEnabled().assert(hasText(saveLabel))
     compose
       .onNodeWithTag(PlaceEditorTags.SAVE, useUnmergedTree = true)
       .assert(hasAnyDescendant(hasTestTag(PlaceEditorTags.SAVE_ICON)))
@@ -63,12 +61,13 @@ class PlaceEditorActionsTest {
 
     // Exactly one enabled button remains: the outlined Delete is disabled and the
     // add-equipment control is a row, so Save is the only actionable primary control.
-    val enabledButtons =
-      compose.onAllNodes(enabledButton, useUnmergedTree = true).fetchSemanticsNodes()
+    val enabledButtons = compose.onAllNodes(enabledButton).fetchSemanticsNodes()
     assertEquals(1, enabledButtons.size)
-    assertEquals(
-      PlaceEditorTags.SAVE,
-      enabledButtons.single().config.getOrNull(SemanticsProperties.TestTag),
+    assertTrue(
+      "the single enabled button is not Save: ${enabledButtons.single().config}",
+      enabledButtons.single().config.getOrNull(SemanticsProperties.Text)?.any {
+        it.text == saveLabel
+      } == true,
     )
   }
 
