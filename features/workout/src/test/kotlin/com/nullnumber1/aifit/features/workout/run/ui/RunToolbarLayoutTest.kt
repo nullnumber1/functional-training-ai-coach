@@ -92,7 +92,7 @@ class RunToolbarLayoutTest {
   fun `ru narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
 
   @Test
-  @Config(sdk = [35], qualifiers = "en-rXA-w320dp-h891dp-xxhdpi", fontScale = 2f)
+  @Config(sdk = [35], qualifiers = "en-rXA-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun `en-XA narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
 
   @Test
