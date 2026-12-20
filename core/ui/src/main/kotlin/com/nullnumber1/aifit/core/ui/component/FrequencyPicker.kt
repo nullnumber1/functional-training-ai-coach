@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -125,7 +124,7 @@ fun FrequencyPicker(
   }
 }
 
-/** The numeric part of the control: digits only, a plural suffix and the range error. */
+/** The numeric part of the control: digits only and the range error. */
 @Composable
 private fun CustomFrequencyField(text: String, error: Boolean, onTextChange: (String) -> Unit) {
   val focusManager = LocalFocusManager.current
@@ -135,10 +134,6 @@ private fun CustomFrequencyField(text: String, error: Boolean, onTextChange: (St
       if (raw.all { it in '0'..'9' }) onTextChange(raw)
     },
     label = { Text(stringResource(R.string.frequency_field_label)) },
-    suffix = {
-      val count = text.toIntOrNull() ?: 0
-      Text(pluralStringResource(R.plurals.frequency_field_suffix, count))
-    },
     isError = error,
     supportingText =
       if (error) {

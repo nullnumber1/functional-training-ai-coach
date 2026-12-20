@@ -27,12 +27,8 @@
   <string name="value_with_unit">%1$s %2$s</string>
   <!-- Weekly frequency control shared by onboarding and Settings. -->
   <string name="frequency_other">Other</string>
-  <string name="frequency_field_label">Workouts</string>
+  <string name="frequency_field_label">Workouts per week</string>
   <string name="frequency_error_range">Enter a number from 1 to 7</string>
-  <plurals name="frequency_field_suffix">
-    <item quantity="one">time per week</item>
-    <item quantity="other">times per week</item>
-  </plurals>
   <!-- Sample content of the shared modal sheet screenshot test. -->
   <string name="modal_sheet_sample_title">Sheet title</string>
   <string name="modal_sheet_sample_text">Sheet body</string>
