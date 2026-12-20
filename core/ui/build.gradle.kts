@@ -20,5 +20,6 @@ dependencies {
   testFixturesImplementation(platform(libs.compose.bom))
   testFixturesImplementation(libs.bundles.compose)
   testFixturesImplementation(libs.compose.ui.test.junit4)
+  testFixturesImplementation(libs.compose.ui.test.junit4.accessibility)
   testFixturesImplementation(libs.junit)
 }
