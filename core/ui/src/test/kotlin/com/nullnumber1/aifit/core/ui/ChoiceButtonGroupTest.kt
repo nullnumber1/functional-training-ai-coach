@@ -219,6 +219,12 @@ class ChoiceButtonGroupTest {
       }
     }
 
+    val optionTops =
+      listOf(selected, "Riverside Community Sports Center", "Gym")
+        .map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        .distinct()
+    assertTrue("the options did not wrap onto several lines: $optionTops", optionTops.size > 1)
+
     val checked = compose.onNodeWithText(selected).fetchSemanticsNode().boundsInRoot
     val neighbour = compose.onNodeWithText("Gym").fetchSemanticsNode().boundsInRoot
     assertEquals(
