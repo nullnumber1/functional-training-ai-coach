@@ -9,10 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -152,6 +154,7 @@ class SettingsContentScreenshotTest {
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     assertErrorFullyVisible()
+    assertFieldLabelOnOneLine()
     compose
       .onRoot()
       .captureRoboImage(
@@ -178,12 +181,43 @@ class SettingsContentScreenshotTest {
           bounds.bottom <= area.bottom + BOUNDS_TOLERANCE,
       )
     }
+    val layout = textLayout(node, text)
+    // didOverflowWidth reports false positives for text measured inside an island row (the same
+    // issue as #473): compare the laid-out text with its visible bounds instead.
+    assertTrue(
+      "$text is clipped horizontally: layout ${layout.size}, visible $bounds",
+      layout.size.width <= bounds.width + BOUNDS_TOLERANCE * 2,
+    )
+    assertTrue(
+      "$text is clipped vertically: layout ${layout.size}, visible $bounds",
+      layout.size.height <= bounds.height + BOUNDS_TOLERANCE * 2,
+    )
+    assertFalse("$text overflows its height", layout.didOverflowHeight)
+  }
+
+  /**
+   * The outlined field's floating label sits in the notch of the border: a label that wraps to a
+   * second line breaks out of the notch over the content above. It must stay on one line.
+   */
+  private fun assertFieldLabelOnOneLine() {
+    val text =
+      ApplicationProvider.getApplicationContext<Context>()
+        .getString(com.nullnumber1.aifit.core.ui.R.string.frequency_field_label)
+    val node =
+      compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().single { node
+        ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } &&
+          node.config.getOrNull(SemanticsProperties.EditableText) == null
+      }
+    val layout = textLayout(node, text)
+    assertEquals("$text wraps to ${layout.lineCount} lines", 1, layout.lineCount)
+  }
+
+  private fun textLayout(node: SemanticsNode, text: String): TextLayoutResult {
     val action = checkNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)
     val layouts = mutableListOf<TextLayoutResult>()
     assertTrue("$text did not lay out", action(layouts))
-    val layout = layouts.single()
-    assertFalse("$text overflows its width", layout.didOverflowWidth)
-    assertFalse("$text overflows its height", layout.didOverflowHeight)
+    return layouts.single()
   }
 
   private fun captureLongValues(locale: String, fontScale: Float) {
