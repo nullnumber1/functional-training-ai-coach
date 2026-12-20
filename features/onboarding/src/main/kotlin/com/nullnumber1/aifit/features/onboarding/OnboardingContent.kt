@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.onboarding
 
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -287,8 +288,9 @@ private fun ColumnScope.PlaceCard(
 }
 
 /** Suggestions and pool search use the same shared picker body as the settings sheet. */
+@VisibleForTesting
 @Composable
-private fun EquipmentPickerSheet(
+internal fun EquipmentPickerSheet(
   place: PlaceDraft,
   pool: List<EquipmentItemUi>,
   onEvent: (OnboardingEvent) -> Unit,
