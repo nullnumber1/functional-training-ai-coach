@@ -2,7 +2,9 @@
  * Every production file that applies a scroll-edge fade needs a layout test that checks the faded
  * edge against its neighbour. This pure checker scans the sources for the modifier and compares the
  * call sites with [covered]: a new screen fails the gate with its file name instead of silently
- * skipping the check. Kept free of Gradle types so it is unit-tested directly.
+ * skipping the check. Every covered entry must also name a test class declared in the same module,
+ * so a renamed or deleted test cannot leave a stale entry behind. Kept free of Gradle types so it
+ * is unit-tested directly.
  */
 object FadeEdgeCoverageRules {
 
@@ -10,6 +12,13 @@ object FadeEdgeCoverageRules {
 
   /** The declaration itself contains [CALL]; only uses of the modifier are call sites. */
   private val declaration = Regex("""\bfun\s+Modifier\s*\.\s*fadeOverflowToBackground\s*\(""")
+
+  /** A class declaration in a test source; modifiers before `class` do not matter. */
+  private val classDeclaration = Regex("""\bclass\s+([A-Za-z_][A-Za-z0-9_]*)""")
+
+  private const val MAIN = "/src/main/"
+
+  private const val TEST = "/src/test/"
 
   /**
    * Production source to the layout test that asserts its faded edge. Entries are path suffixes;
@@ -37,11 +46,17 @@ object FadeEdgeCoverageRules {
 
   /**
    * @param sources production Kotlin files as their path and text.
-   * @return one problem per call site without a covered test and per stale covered entry.
+   * @param tests test Kotlin files as their path and text.
+   * @return one problem per call site without a covered test, per stale covered entry and per
+   *   covered entry whose test class is not declared in the module's test source set.
    */
-  fun check(sources: List<Pair<String, String>>): List<String> {
+  fun check(sources: List<Pair<String, String>>, tests: List<Pair<String, String>>): List<String> {
+    val sourcePaths = sources.map { (path, _) -> path.replace('\\', '/') }
     val callSites =
       sources.filter { (_, text) -> appliesFade(text) }.map { it.first.replace('\\', '/') }
+    val declaredTests = tests.mapNotNull { (path, text) ->
+      moduleOfTest(path)?.let { module -> module to declaredClasses(text) }
+    }
     return buildList {
       callSites
         .filter { path -> covered.keys.none { path.endsWith(it) } }
@@ -54,6 +69,33 @@ object FadeEdgeCoverageRules {
           add("${suffix.substringAfterLast('/')} is covered by $test but no longer applies $CALL")
         }
       }
+      covered.forEach { (suffix, test) ->
+        val productionModule =
+          sourcePaths.firstOrNull { it.endsWith(suffix) }?.substringBefore(MAIN) ?: return@forEach
+        val declared = declaredTests.any { (testModule, classes) ->
+          test in classes && testModule == productionModule
+        }
+        if (!declared) {
+          val module = suffix.substringBefore(MAIN)
+          add(
+            "${suffix.substringAfterLast('/')} is covered by $test but no class $test is declared " +
+              "in $module/src/test",
+          )
+        }
+      }
     }
   }
+
+  /** The module of a test file, or null when the path is not under a `src/test` source set. */
+  private fun moduleOfTest(path: String): String? {
+    val normal = path.replace('\\', '/')
+    val index = normal.indexOf(TEST)
+    return if (index < 0) null else normal.substring(0, index)
+  }
+
+  private fun declaredClasses(source: String): Set<String> =
+    classDeclaration
+      .findAll(DesignTokenRules.stripCommentsAndStrings(source))
+      .map { it.groupValues[1] }
+      .toSet()
 }
