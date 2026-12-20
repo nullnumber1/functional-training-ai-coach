@@ -108,9 +108,6 @@
   <string name="settings_speech">Speech recognition</string>
   <string name="settings_speech_model">Recognition model</string>
   <string name="settings_speech_not_installed">Not downloaded</string>
-  <string name="settings_speech_downloading">Downloading</string>
-  <string name="settings_speech_download_progress">%1$d of %2$d MB</string>
-  <string name="settings_speech_installing">Installing</string>
   <string name="settings_speech_ready">Installed</string>
   <plurals name="settings_speech_size">
     <item quantity="one">%1$d MB</item>
@@ -120,9 +117,6 @@
   <string name="settings_speech_delete">Delete</string>
   <string name="settings_speech_delete_title">Delete the speech model?</string>
   <string name="settings_speech_delete_body">Dictation will not work until the model is downloaded again.</string>
-  <string name="settings_speech_failure_network">No connection. Try downloading again</string>
-  <string name="settings_speech_failure_checksum">The file is damaged. Try downloading again</string>
-  <string name="settings_speech_failure_storage">Not enough space on the phone</string>
   <string name="settings_speech_failure_storage_free">Not enough space on the phone. Free %1$s and try again.</string>
   <string name="settings_data">Data</string>
   <string name="settings_export">Export to file</string>

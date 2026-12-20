@@ -16,9 +16,12 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.speech.SpeechModelFailure
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
 import com.nullnumber1.aifit.features.onboarding.ConnectionFailure
@@ -595,6 +598,76 @@ class OnboardingViewModelTest {
       assertEquals(DictationButtonState.Busy, viewModel.state.value.dictationButton)
       viewModel.onDictate()
       assertEquals(emptyList<String>(), dictation.commands)
+    }
+
+  @Test
+  fun `model states publish the download status and ready clears it`() =
+    runTest(dispatcher) {
+      val models = FakeSpeechModels()
+      val viewModel = viewModel(speechModels = models)
+      advanceUntilIdle()
+
+      models.publish(SpeechModelState.Downloading(40_000_000L, 247_000_000L))
+      advanceUntilIdle()
+      assertEquals(
+        SpeechDownloadStatus.Downloading(40_000_000L, 247_000_000L),
+        viewModel.state.value.speechDownload,
+      )
+
+      models.publish(SpeechModelState.Installing)
+      advanceUntilIdle()
+      assertEquals(SpeechDownloadStatus.Installing, viewModel.state.value.speechDownload)
+
+      models.publish(SpeechModelState.Ready(248_000_000L))
+      advanceUntilIdle()
+      assertNull(viewModel.state.value.speechDownload)
+    }
+
+  @Test
+  fun `a failure is shown only after this screen starts a download`() =
+    runTest(dispatcher) {
+      val models = FakeSpeechModels()
+      val viewModel = viewModel(speechModels = models)
+      advanceUntilIdle()
+
+      models.publish(SpeechModelState.Failed(SpeechModelFailure.Network, 247_000_000L))
+      advanceUntilIdle()
+      assertNull(viewModel.state.value.speechDownload)
+
+      viewModel.downloadModel()
+      advanceUntilIdle()
+      models.publish(SpeechModelState.Failed(SpeechModelFailure.Network, 247_000_000L))
+      advanceUntilIdle()
+      assertEquals(
+        SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network),
+        viewModel.state.value.speechDownload,
+      )
+    }
+
+  @Test
+  fun `leaving about keeps a running download`() =
+    runTest(dispatcher) {
+      val models = FakeSpeechModels().apply { gate = CompletableDeferred() }
+      val viewModel = viewModel(speechModels = models)
+      advanceUntilIdle()
+      viewModel.downloadModel()
+      advanceUntilIdle()
+      models.publish(SpeechModelState.Downloading(10L, 100L))
+      advanceUntilIdle()
+
+      viewModel.onEvent(OnboardingEvent.Next)
+      viewModel.onEvent(OnboardingEvent.Back)
+      advanceUntilIdle()
+
+      assertEquals(0, models.cancellations)
+      assertEquals(1, models.downloads)
+      assertEquals(
+        SpeechDownloadStatus.Downloading(10L, 100L),
+        viewModel.state.value.speechDownload,
+      )
+
+      models.gate!!.complete(Unit)
+      advanceUntilIdle()
     }
 
   private fun fill(

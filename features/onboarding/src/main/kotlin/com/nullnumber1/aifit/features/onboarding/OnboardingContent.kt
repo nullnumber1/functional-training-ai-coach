@@ -67,6 +67,8 @@ import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.FrequencyPicker
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
+import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
@@ -89,6 +91,9 @@ fun OnboardingContent(
   modifier: Modifier = Modifier,
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState? = null,
+  /** Download progress of the recognition model; null hides the status under the seed field. */
+  speechDownload: SpeechDownloadStatus? = null,
+  onRetrySpeechDownload: () -> Unit = {},
   /** Resolved pool from storage; built-ins use UI labels and custom items carry their names. */
   pool: List<EquipmentItemUi> = emptyList(),
   onAddCustom: (String, String) -> Unit = { _, _ -> },
@@ -104,11 +109,14 @@ fun OnboardingContent(
       when {
         state.step == OnboardingStep.About ->
           AboutStep(
-            state.seed,
-            onEvent,
-            onDictate,
-            dictationButton,
-            Modifier.weight(1f).fillMaxWidth().then(topInsets).padding(AppTheme.spacing.l),
+            seed = state.seed,
+            onEvent = onEvent,
+            onDictate = onDictate,
+            dictationButton = dictationButton,
+            speechDownload = speechDownload,
+            onRetrySpeechDownload = onRetrySpeechDownload,
+            modifier =
+              Modifier.weight(1f).fillMaxWidth().then(topInsets).padding(AppTheme.spacing.l),
           )
         // DESIGN.md: the empty step is not inside the step's verticalScroll, so its own content
         // can center and the button stays at the bottom of the available area.
@@ -165,28 +173,42 @@ private fun ColumnScope.AboutStep(
   onEvent: (OnboardingEvent) -> Unit,
   onDictate: () -> Unit,
   dictationButton: DictationButtonState?,
+  speechDownload: SpeechDownloadStatus?,
+  onRetrySpeechDownload: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  OutlinedTextField(
-    value = seed,
-    onValueChange = { onEvent(OnboardingEvent.Seed(it)) },
-    // The field sits on a TonalBackground patch; a Vibrant secondaryContainer is too light for
-    // onSurfaceVariant, so the small label uses onSurface (DESIGN.md, "Color and contrast").
-    label = { Text(stringResource(R.string.onboarding_seed_hint)) },
-    colors =
-      OutlinedTextFieldDefaults.colors(
-        focusedLabelColor = MaterialTheme.colorScheme.onSurface,
-        unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
-      ),
-    trailingIcon =
-      if (dictationButton == null) {
-        null
-      } else {
-        { DictationButton(state = dictationButton, onClick = onDictate) }
-      },
-    modifier = modifier.fillMaxWidth(),
-    minLines = 6,
-  )
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  ) {
+    OutlinedTextField(
+      value = seed,
+      onValueChange = { onEvent(OnboardingEvent.Seed(it)) },
+      // The field sits on a TonalBackground patch; a Vibrant secondaryContainer is too light for
+      // onSurfaceVariant, so the small label uses onSurface (DESIGN.md, "Color and contrast").
+      label = { Text(stringResource(R.string.onboarding_seed_hint)) },
+      colors =
+        OutlinedTextFieldDefaults.colors(
+          focusedLabelColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
+        ),
+      trailingIcon =
+        if (dictationButton == null) {
+          null
+        } else {
+          { DictationButton(state = dictationButton, onClick = onDictate) }
+        },
+      modifier = Modifier.fillMaxWidth().weight(1f),
+      minLines = 6,
+    )
+    if (speechDownload != null) {
+      SpeechModelDownloadStatus(
+        status = speechDownload,
+        modifier = Modifier.fillMaxWidth(),
+        onRetry = onRetrySpeechDownload,
+      )
+    }
+  }
 }
 
 @Composable

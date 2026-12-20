@@ -31,8 +31,12 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.FrequencyPickerTags
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
+import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatusTags
 import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -78,6 +82,48 @@ class OnboardingScreenshotTest {
   fun aboutDictationIdleDark() =
     capture("onboarding_about_dictation_idle_dark", ThemeMode.Dark) { AboutWithDictation() }
 
+  @Test
+  fun aboutSpeechDownloadingLight() =
+    capture("onboarding_about_speech_downloading_light", ThemeMode.Light) {
+      AboutWithSpeech(SpeechDownloadStatus.Downloading(40_000_000L, 247_400_177L))
+    }
+
+  @Test
+  fun aboutSpeechDownloadingDark() =
+    capture("onboarding_about_speech_downloading_dark", ThemeMode.Dark) {
+      AboutWithSpeech(SpeechDownloadStatus.Downloading(40_000_000L, 247_400_177L))
+    }
+
+  @Test
+  fun aboutSpeechInstallingLight() =
+    capture("onboarding_about_speech_installing_light", ThemeMode.Light) {
+      AboutWithSpeech(SpeechDownloadStatus.Installing)
+    }
+
+  @Test
+  fun aboutSpeechFailedLight() =
+    capture("onboarding_about_speech_failed_light", ThemeMode.Light) {
+      AboutWithSpeech(SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network))
+    }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun aboutSpeechFailedRussianLargeFont() {
+    capture("onboarding_about_speech_failed_ru_font_2", ThemeMode.Light) {
+      AboutWithSpeech(SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network))
+    }
+    assertWithinScreen(label(CoreUiR.string.speech_model_failure_network))
+    assertWithinScreen(label(CoreUiR.string.speech_model_retry))
+  }
+
+  @Test
+  @Config(qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun speechFailureFitsNarrowScreenEn() = assertSpeechFailureClearance()
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun speechFailureFitsNarrowScreenRu() = assertSpeechFailureClearance()
+
   @Test fun frequencyLight() = captureStep(OnboardingStep.Frequency, ThemeMode.Light)
 
   @Test fun frequencyDark() = captureStep(OnboardingStep.Frequency, ThemeMode.Dark)
@@ -85,6 +131,20 @@ class OnboardingScreenshotTest {
   @Test fun placesLight() = captureStep(OnboardingStep.Places, ThemeMode.Light)
 
   @Test fun placesDark() = captureStep(OnboardingStep.Places, ThemeMode.Dark)
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placesLargeFontLight() =
+    capture("onboarding_places_font_2_light", ThemeMode.Light) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
+    }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placesLargeFontDark() =
+    capture("onboarding_places_font_2_dark", ThemeMode.Dark) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
+    }
 
   @Test fun emptyPlacesLight() = captureEmpty("onboarding_places_empty_light", ThemeMode.Light)
 
@@ -405,6 +465,49 @@ class OnboardingScreenshotTest {
       onDictate = {},
       dictationButton = DictationButtonState.Idle,
     )
+
+  @Composable
+  private fun AboutWithSpeech(status: SpeechDownloadStatus) =
+    OnboardingContent(
+      state = state(OnboardingStep.About),
+      onEvent = {},
+      onCheckConnection = {},
+      onFinish = {},
+      speechDownload = status,
+      onRetrySpeechDownload = {},
+    )
+
+  /** The tallest status (a failure with its action) stays on screen and above the footer. */
+  private fun assertSpeechFailureClearance() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          OnboardingContent(
+            state = state(OnboardingStep.About),
+            onEvent = {},
+            onCheckConnection = {},
+            onFinish = {},
+            speechDownload = SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network),
+            onRetrySpeechDownload = {},
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+
+    val failure = label(CoreUiR.string.speech_model_failure_network)
+    val retry = label(CoreUiR.string.speech_model_retry)
+    assertWithinScreen(failure)
+    assertWithinScreen(retry)
+    val retryBounds =
+      compose.onNodeWithTag(SpeechModelDownloadStatusTags.RETRY).fetchSemanticsNode().boundsInRoot
+    val footerBounds =
+      compose.onNodeWithText(label(R.string.onboarding_next)).fetchSemanticsNode().boundsInRoot
+    assertTrue(
+      "the speech status overlaps the footer: $retryBounds and $footerBounds",
+      retryBounds.bottom <= footerBounds.top,
+    )
+  }
 
   private fun captureStep(step: OnboardingStep, mode: ThemeMode) =
     capture(

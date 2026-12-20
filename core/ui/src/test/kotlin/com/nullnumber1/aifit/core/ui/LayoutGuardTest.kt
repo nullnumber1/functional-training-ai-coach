@@ -40,6 +40,7 @@ import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.testing.assertAnchoredRows
 import com.nullnumber1.aifit.core.ui.testing.assertIslandContentInset
 import com.nullnumber1.aifit.core.ui.testing.assertIslandRowAnchors
 import com.nullnumber1.aifit.core.ui.testing.assertNoClippedSingleLineText
@@ -632,5 +633,45 @@ class LayoutGuardTest {
     }
     compose.waitForIdle()
     compose.assertIslandRowAnchors()
+  }
+
+  @Test
+  fun `anchored rows with different text starts are reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          IslandGroup(title = null) {
+            row("wide") {
+              IslandRow(
+                headline = "Duration",
+                leadingContent = {
+                  ShapedIcon(Icons.Default.Settings, modifier = Modifier.islandRowAnchor())
+                },
+                modifier = Modifier.testTag("wide-row"),
+              )
+            }
+            row("narrow") {
+              IslandRow(
+                headline = "Note",
+                leadingContent = {
+                  Box(Modifier.size(AppTheme.spacing.xl).islandRowAnchor())
+                },
+                modifier = Modifier.testTag("narrow-row"),
+              )
+            }
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val failure = runCatching {
+      compose.assertAnchoredRows("wide-row", "narrow-row")
+    }
+      .exceptionOrNull()
+    assertNotNull("rows with different text starts were accepted", failure)
+    assertTrue(
+      "unexpected failure: ${failure?.message}",
+      failure!!.message!!.contains("headlines start at different x values"),
+    )
   }
 }

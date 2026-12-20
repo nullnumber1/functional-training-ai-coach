@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -66,6 +65,9 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.FrequencyPicker
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
+import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.entrance
@@ -76,6 +78,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.messageRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -500,29 +503,17 @@ internal fun SpeechSection(
             },
             avoidCrowdedTrailing = true,
           )
-        is SpeechModelUi.Downloading -> {
-          val progress =
-            (speech.downloadedBytes.toFloat() / speech.totalBytes.coerceAtLeast(1L)).coerceIn(
-              0f,
-              1f,
-            )
+        is SpeechModelUi.Downloading ->
           IslandRow(
             headline = headline,
             leadingContent = {
               SettingsRowAnchor(AppIcons.Mic)
             },
             supportingContent = {
-              SpeechStatus(
-                stringResource(R.string.settings_speech_downloading),
-                stringResource(
-                  R.string.settings_speech_download_progress,
-                  speech.downloadedBytes.toMegabytes(),
-                  speech.totalBytes.toMegabytes(),
-                ),
-              )
-              LinearWavyProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().testTag(SettingsTags.SPEECH_PROGRESS),
+              SpeechModelDownloadStatus(
+                status =
+                  SpeechDownloadStatus.Downloading(speech.downloadedBytes, speech.totalBytes),
+                progressTag = SettingsTags.SPEECH_PROGRESS,
               )
             },
             trailing = {
@@ -533,7 +524,6 @@ internal fun SpeechSection(
             },
             avoidCrowdedTrailing = true,
           )
-        }
         SpeechModelUi.Installing ->
           IslandRow(
             headline = headline,
@@ -541,13 +531,10 @@ internal fun SpeechSection(
               SettingsRowAnchor(AppIcons.Mic)
             },
             supportingContent = {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-              ) {
-                LoadingIndicator(Modifier.testTag(SettingsTags.SPEECH_PROGRESS))
-                SpeechStateText(stringResource(R.string.settings_speech_installing))
-              }
+              SpeechModelDownloadStatus(
+                status = SpeechDownloadStatus.Installing,
+                progressTag = SettingsTags.SPEECH_PROGRESS,
+              )
             },
           )
         is SpeechModelUi.Ready ->
@@ -659,18 +646,13 @@ private fun SpeechStatus(state: String, size: String) {
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     itemVerticalAlignment = Alignment.CenterVertically,
   ) {
-    SpeechStateText(state)
+    Text(
+      state,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     StatusBadge(label = size, tone = BadgeTone.Neutral)
   }
-}
-
-@Composable
-private fun SpeechStateText(text: String) {
-  Text(
-    text,
-    style = MaterialTheme.typography.bodyMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-  )
 }
 
 /**
@@ -678,7 +660,7 @@ private fun SpeechStateText(text: String) {
  */
 @Composable
 private fun failureSupporting(reason: SpeechFailureUi, bytesToFree: Long?): String {
-  val base = stringResource(reason.labelRes())
+  val base = stringResource(reason.toDownloadFailure().messageRes())
   if (reason != SpeechFailureUi.Storage || bytesToFree == null) return base
   val megabytes = bytesToFree.toMegabytesCeiling()
   return stringResource(
@@ -686,6 +668,13 @@ private fun failureSupporting(reason: SpeechFailureUi, bytesToFree: Long?): Stri
     pluralStringResource(R.plurals.settings_speech_size, megabytes, megabytes),
   )
 }
+
+private fun SpeechFailureUi.toDownloadFailure(): SpeechDownloadFailure =
+  when (this) {
+    SpeechFailureUi.Network -> SpeechDownloadFailure.Network
+    SpeechFailureUi.Checksum -> SpeechDownloadFailure.Checksum
+    SpeechFailureUi.Storage -> SpeechDownloadFailure.Storage
+  }
 
 /** Places, their available-item counts and the carried set (F2, F17). */
 @Composable
@@ -841,13 +830,6 @@ private fun ConnectionFailureUi.labelRes(): Int =
     ConnectionFailureUi.Rejected -> R.string.settings_error_rejected
     ConnectionFailureUi.Server -> R.string.settings_error_server
     ConnectionFailureUi.InvalidAnswer -> R.string.settings_error_invalid_answer
-  }
-
-private fun SpeechFailureUi.labelRes(): Int =
-  when (this) {
-    SpeechFailureUi.Network -> R.string.settings_speech_failure_network
-    SpeechFailureUi.Checksum -> R.string.settings_speech_failure_checksum
-    SpeechFailureUi.Storage -> R.string.settings_speech_failure_storage
   }
 
 private fun ThemeModeUi.labelRes(): Int =
