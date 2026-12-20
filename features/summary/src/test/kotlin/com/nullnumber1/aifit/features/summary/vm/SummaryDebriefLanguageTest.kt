@@ -320,6 +320,60 @@ class SummaryDebriefLanguageTest {
     }
 
   @Test
+  fun `a failed load read stays retryable for the same language`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val workoutGate = CompletableDeferred<Unit>()
+      val viewModel = viewModel(catalog, LanguageFactory(facts()), workoutGate = workoutGate)
+
+      // The load waits on the workout; the switch to RU fails its catalog read meanwhile.
+      runCurrent()
+      catalog.failReads = true
+      catalog.emit(TextLanguage.RU)
+      runCurrent()
+
+      // The load reads RU too and fails: RU must not count as applied.
+      workoutGate.complete(Unit)
+      advanceUntilIdle()
+
+      catalog.failReads = false
+      catalog.emit(TextLanguage.RU)
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      val technique =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+      assertEquals("Присед", technique()?.name)
+    }
+
+  @Test
+  fun `a switch away and back applies the language after a failed read`() =
+    runTest(dispatcher) {
+      val catalog = ScriptedCatalog(TextLanguage.EN)
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      advanceUntilIdle()
+      start(viewModel)
+      advanceUntilIdle()
+
+      fun technique() =
+        (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
+
+      catalog.failReads = true
+      catalog.emit(TextLanguage.RU)
+      advanceUntilIdle()
+      assertEquals("Squat", technique()?.name)
+
+      catalog.failReads = false
+      catalog.emit(TextLanguage.EN)
+      advanceUntilIdle()
+      catalog.emit(TextLanguage.RU)
+      advanceUntilIdle()
+
+      assertEquals("Присед", technique()?.name)
+    }
+
+  @Test
   fun `a switched language without a local name falls back to the English name`() =
     runTest(dispatcher) {
       // No exercise snapshot: the row's technique comes from the names map alone.

@@ -149,7 +149,12 @@ class SummaryViewModel(
   private var debriefFacts: DebriefFacts? = null
   private var techniqueTexts = ReviewTechniqueTexts()
   private var reviewNames: Map<String, ExerciseText> = emptyMap()
-  private var appLanguage: TextLanguage = catalog?.language() ?: TextLanguage.EN
+
+  /**
+   * Language of the last complete [techniqueTexts] snapshot, or null when no complete read has been
+   * applied yet. A failed read leaves it unchanged, so a repeat of the same language retries.
+   */
+  private var appLanguage: TextLanguage? = null
 
   /** Serializes the catalog reads of [load] and [followLanguage] so neither applies stale text. */
   private val languageReads = Mutex()
@@ -319,7 +324,8 @@ class SummaryViewModel(
     val (language, resolved) = readDebriefCatalog()
     techniqueTexts = resolved.technique
     reviewNames = resolved.reviewNames
-    appLanguage = language
+    // Partial text is not a complete snapshot: leave the language unapplied so it can retry.
+    appLanguage = language.takeIf { resolved.techniqueComplete }
     factory.create(
       plan = record.plan,
       metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
@@ -348,8 +354,8 @@ class SummaryViewModel(
    * technique is replaced: entered weights, editor results and model notes stay as the user left
    * them. The running debrief keeps its language and exercise names, so it is not restarted.
    *
-   * [appLanguage] records the language that was actually applied, not the one asked for: a failed
-   * read leaves it unchanged, so a later emission of the same language still retries.
+   * [appLanguage] records the language of the last complete snapshot applied, not the one asked
+   * for: a failed read leaves it unchanged, so a later emission of the same language still retries.
    */
   private suspend fun followLanguage(language: TextLanguage) {
     languageReads.withLock {
