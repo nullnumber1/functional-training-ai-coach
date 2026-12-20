@@ -30,9 +30,14 @@ private const val tolerancePx = 1f
  * its end, which is when the last element must be fully visible. The tree walked is the one
  * selected by [root]'s finder; pass an unmerged interaction when text is merged into its parent.
  *
- * Accessibility checks run for every case as well: the helper enables the Compose checks on the
- * rule and checks the current screen, so a matrix case also fails on an undersized touch target,
- * missing speakable text or a contrast defect.
+ * Accessibility checks run for every case as well: the helper enables the Compose accessibility
+ * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
+ * Test Framework fails the case.
+ *
+ * Under Robolectric the framework does not evaluate Compose content: it reports NOT_RUN for
+ * `AndroidComposeView` ("Composable content is not evaluated in this environment"), so the touch
+ * target size, speakable text and contrast of composables are not checked there. Only platform
+ * views, such as those hosted by `AndroidView`, are evaluated in JVM tests.
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,

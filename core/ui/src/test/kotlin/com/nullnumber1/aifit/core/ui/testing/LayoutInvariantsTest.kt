@@ -130,29 +130,24 @@ class LayoutInvariantsTest {
   }
 
   @Test
-  fun `an undersized clickable element is reported`() {
+  fun `accessibility checks of the rule run on the current screen`() {
     compose.setContent {
       AppTheme {
         Surface {
-          // A plain View keeps the real 40 dp bounds: Compose extends the accessibility
-          // touch target of a clickable node to the 48 dp minimum, which hides the defect.
+          // The accessibility framework evaluates platform views only under Robolectric, so a
+          // clickable View without a label is the defect that proves the checks run.
           AndroidView(
-            factory = { context ->
-              View(context).apply {
-                isClickable = true
-                contentDescription = "Small button"
-              }
-            },
-            modifier = Modifier.size(40.dp),
+            factory = { context -> View(context).apply { isClickable = true } },
+            modifier = Modifier.size(48.dp),
           )
         }
       }
     }
     val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
-    assertNotNull("an undersized touch target was accepted", failure)
+    assertNotNull("an unlabeled clickable view was accepted", failure)
     assertTrue(
-      "expected a touch target result, got: ${failure!!.message}",
-      failure.message.orEmpty().contains("TouchTargetSizeCheck"),
+      "expected an accessibility check failure, got: $failure",
+      failure!!.javaClass.simpleName == "AccessibilityViewCheckException",
     )
   }
 
