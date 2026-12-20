@@ -183,7 +183,7 @@ class SettingsInputSheetsKeyboardTest {
     assertEquals(
       "the sheet is not on the expanded anchor: $bounds in a ${bottom}px window",
       expandedTop,
-      bounds.top.toFloat(),
+      bounds.top,
       with(compose.density) { 1.dp.toPx() },
     )
   }
