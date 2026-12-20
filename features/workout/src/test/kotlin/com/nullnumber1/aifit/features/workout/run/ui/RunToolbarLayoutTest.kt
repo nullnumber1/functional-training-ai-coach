@@ -320,20 +320,28 @@ class RunToolbarLayoutTest {
     val layout = textLayout(textNode)
     assertEquals(text, layout.layoutInput.text.toString())
     // The label wraps to as many whole-word lines as it needs: the contract is that nothing is
-    // cut, not that it fits a fixed number of lines.
+    // cut, not that it fits a fixed number of lines. hasVisualOverflow is not used: the paragraph
+    // is laid out at the full constraint width while the node shrinks to its widest line, so
+    // didOverflowWidth is true for a single line that fits (paragraph 609 px, node 520 px at
+    // 411 dp and font scale 2). The checks below compare the real lines with the node instead.
     assertFalse(
-      layout.hasVisualOverflow,
-      "$text is cut after ${layout.lineCount} lines: " +
-        "widthOverflow=${layout.didOverflowWidth} " +
-        "(paragraph ${layout.multiParagraph.width} > size ${layout.size.width}), " +
-        "heightOverflow=${layout.didOverflowHeight} " +
-        "(exceededMaxLines=${layout.multiParagraph.didExceedMaxLines}, " +
-        "paragraph ${layout.multiParagraph.height} > size ${layout.size.height}): $layout",
+      layout.multiParagraph.didExceedMaxLines,
+      "$text is cut after ${layout.lineCount} lines",
     )
-    assertEquals(
-      text.length,
-      layout.getLineEnd(layout.lineCount - 1),
-      "$text is cut in its last line",
+    val last = layout.lineCount - 1
+    assertEquals(text.length, layout.getLineEnd(last), "$text is cut in its last line")
+    // 1 px covers rounding: the node size is the line extent rounded up to whole pixels.
+    for (line in 0..last) {
+      assertTrue(
+        layout.getLineLeft(line) >= -1f && layout.getLineRight(line) <= layout.size.width + 1f,
+        "$text line $line is cut horizontally: ${layout.getLineLeft(line)}..." +
+          "${layout.getLineRight(line)} px in ${layout.size.width} px",
+      )
+    }
+    assertTrue(
+      layout.getLineTop(0) >= -1f && layout.getLineBottom(last) <= layout.size.height + 1f,
+      "$text is cut vertically: lines ${layout.getLineTop(0)}..${layout.getLineBottom(last)} px " +
+        "in ${layout.size.height} px",
     )
   }
 
