@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui.testing
 
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setText
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
@@ -108,6 +111,8 @@ class LayoutInvariantsTest {
             maxLines = 1,
             modifier =
               Modifier.width(40.dp).semantics {
+                // An editable node needs a label of its own for the accessibility checks.
+                contentDescription = "Value"
                 // A text field puts SetText on its own node, not on a parent like its label.
                 setText { true }
               },
@@ -122,6 +127,33 @@ class LayoutInvariantsTest {
     )
     val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
     assertTrue("the clipped editable node was reported: ${failure?.message}", failure == null)
+  }
+
+  @Test
+  fun `an undersized clickable element is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          // A plain View keeps the real 40 dp bounds: Compose extends the accessibility
+          // touch target of a clickable node to the 48 dp minimum, which hides the defect.
+          AndroidView(
+            factory = { context ->
+              View(context).apply {
+                isClickable = true
+                contentDescription = "Small button"
+              }
+            },
+            modifier = Modifier.size(40.dp),
+          )
+        }
+      }
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("an undersized touch target was accepted", failure)
+    assertTrue(
+      "expected a touch target result, got: ${failure!!.message}",
+      failure.message.orEmpty().contains("TouchTargetSizeCheck"),
+    )
   }
 
   @Test
