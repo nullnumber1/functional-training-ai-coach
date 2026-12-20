@@ -1,15 +1,16 @@
 package com.nullnumber1.aifit.core.speech
 
-import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
+import android.net.NetworkCapabilities
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -47,7 +48,9 @@ class SpeechDownloadsJobTest {
     val job = assertNotNull(scheduler.getPendingJob(SpeechDownloads.JOB_ID))
     assertEquals(1, scheduler.allPendingJobs.size)
     assertTrue(job.isUserInitiated)
-    assertEquals(JobInfo.NETWORK_TYPE_ANY, job.networkType)
+    val network = assertNotNull(job.requiredNetwork)
+    assertTrue(network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+    assertFalse(network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
     assertEquals(1234L, job.estimatedNetworkDownloadBytes)
     assertEquals(0L, job.estimatedNetworkUploadBytes)
     assertEquals(0, models.downloads)
