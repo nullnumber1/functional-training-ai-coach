@@ -19,17 +19,20 @@ abstract class FadeEdgeCoverageCheckTask : DefaultTask() {
   @get:PathSensitive(PathSensitivity.RELATIVE)
   abstract val sources: ConfigurableFileCollection
 
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val tests: ConfigurableFileCollection
+
   @get:OutputFile abstract val report: RegularFileProperty
 
   @TaskAction
   fun check() {
-    val problems =
-      FadeEdgeCoverageRules.check(
-        sources.files
-          .filter { it.extension == "kt" }
-          .sortedBy { it.path }
-          .map { it.path to it.readText() },
-      )
+    fun kotlinFiles(files: ConfigurableFileCollection): List<Pair<String, String>> =
+      files.files
+        .filter { it.extension == "kt" }
+        .sortedBy { it.path }
+        .map { it.path to it.readText() }
+    val problems = FadeEdgeCoverageRules.check(kotlinFiles(sources), kotlinFiles(tests))
     report.get().asFile.writeText(problems.joinToString("\n"))
     if (problems.isNotEmpty()) {
       throw GradleException(

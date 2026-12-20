@@ -23,6 +23,16 @@ android {
     ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   }
   signingConfigs {
+    // Debug builds use the debug keystore committed in the repository: every machine and CI
+    // then produce the same signature, so a CI debug APK installs over a local debug build
+    // (adb install -r) without uninstalling, which would wipe the app data and the AI key.
+    // This key protects nothing and must never sign a release.
+    getByName("debug") {
+      storeFile = rootProject.file("config/signing/debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
     releaseSigning?.let { signing ->
       create(ReleaseSigning.CONFIG_NAME) {
         // Relative keystore paths are resolved from the repository root, like the release script.

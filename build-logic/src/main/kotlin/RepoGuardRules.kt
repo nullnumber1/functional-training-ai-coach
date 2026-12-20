@@ -19,8 +19,16 @@ object RepoGuardRules {
       Regex("""\bxox[abprs]-[A-Za-z0-9-]{10,}""") to "Slack token",
     )
 
+  /**
+   * Committed on purpose: the shared debug keystore keeps debug signatures identical on every
+   * machine. It protects nothing and never signs a release (issue #559).
+   */
+  const val DEBUG_KEYSTORE = "config/signing/debug.keystore"
+
   private val secretFiles =
     Regex("""(^|/)(local\.properties|\.env(\..+)?|[^/]+\.(jks|keystore|p12|pem))$""")
+
+  private val allowedSecretFiles = setOf(DEBUG_KEYSTORE)
 
   private val baselineFiles = Regex("""(^|/)[^/]*baseline[^/]*\.xml$""", RegexOption.IGNORE_CASE)
 
@@ -37,8 +45,9 @@ object RepoGuardRules {
 
   /** Files a change adds or modifies: secret-bearing names and anything over [MAX_FILE_BYTES]. */
   fun changedFiles(sizes: Map<String, Long>): List<String> = sizes.flatMap { (path, size) ->
+    val secretFile = secretFiles.containsMatchIn(path) && path !in allowedSecretFiles
     listOfNotNull(
-      "$path — secret-bearing file".takeIf { secretFiles.containsMatchIn(path) },
+      "$path — secret-bearing file".takeIf { secretFile },
       "$path — $size bytes, over the $MAX_FILE_BYTES-byte (1 MiB) limit"
         .takeIf { size > MAX_FILE_BYTES },
     )

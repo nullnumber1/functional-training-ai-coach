@@ -2,7 +2,9 @@
  * Every production file that applies a scroll-edge fade needs a layout test that checks the faded
  * edge against its neighbour. This pure checker scans the sources for the modifier and compares the
  * call sites with [covered]: a new screen fails the gate with its file name instead of silently
- * skipping the check. Kept free of Gradle types so it is unit-tested directly.
+ * skipping the check. It also fails when a covered test class is not declared in the test sources
+ * of the module that owns the production file. Kept free of Gradle types so it is unit-tested
+ * directly.
  */
 object FadeEdgeCoverageRules {
 
@@ -35,13 +37,28 @@ object FadeEdgeCoverageRules {
     return CALL in declaration.replace(code, "")
   }
 
+  private val classDeclaration = Regex("""\bclass\s+([A-Za-z_][A-Za-z0-9_]*)""")
+
+  /** Simple names of the classes declared in [source], ignoring comments and strings. */
+  private fun declaredClasses(source: String): Set<String> =
+    classDeclaration
+      .findAll(DesignTokenRules.stripCommentsAndStrings(source))
+      .map { it.groupValues[1] }
+      .toSet()
+
   /**
    * @param sources production Kotlin files as their path and text.
-   * @return one problem per call site without a covered test and per stale covered entry.
+   * @param tests test Kotlin files as their path and text.
+   * @return one problem per call site without a covered test, per stale covered entry and per
+   *   covered test class that is not declared in the module's test sources.
    */
-  fun check(sources: List<Pair<String, String>>): List<String> {
+  fun check(
+    sources: List<Pair<String, String>>,
+    tests: List<Pair<String, String>>,
+  ): List<String> {
     val callSites =
       sources.filter { (_, text) -> appliesFade(text) }.map { it.first.replace('\\', '/') }
+    val testClasses = tests.map { (path, text) -> path.replace('\\', '/') to declaredClasses(text) }
     return buildList {
       callSites
         .filter { path -> covered.keys.none { path.endsWith(it) } }
@@ -52,6 +69,15 @@ object FadeEdgeCoverageRules {
       covered.forEach { (suffix, test) ->
         if (callSites.none { it.endsWith(suffix) }) {
           add("${suffix.substringAfterLast('/')} is covered by $test but no longer applies $CALL")
+        }
+        val module = suffix.substringBefore("/src/main/")
+        if (
+          testClasses.none { (path, classes) -> "$module/src/test/" in path && test in classes }
+        ) {
+          add(
+            "$test is listed as the layout test for ${suffix.substringAfterLast('/')} " +
+              "but is not declared in $module/src/test",
+          )
         }
       }
     }

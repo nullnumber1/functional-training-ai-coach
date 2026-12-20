@@ -29,6 +29,7 @@ import com.nullnumber1.aifit.features.workout.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -89,6 +90,10 @@ class RunToolbarLayoutTest {
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun `ru narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-rXA-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `en-XA narrow large last block keeps finish workout on the bar`() = checkFinishWorkoutOnBar()
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -314,7 +319,30 @@ class RunToolbarLayoutTest {
     )
     val layout = textLayout(textNode)
     assertEquals(text, layout.layoutInput.text.toString())
-    assertTrue(layout.lineCount <= 2, "$text takes ${layout.lineCount} lines")
+    // The label wraps to as many whole-word lines as it needs: the contract is that nothing is
+    // cut, not that it fits a fixed number of lines. hasVisualOverflow is not used: the paragraph
+    // is laid out at the full constraint width while the node shrinks to its widest line, so
+    // didOverflowWidth is true for a single line that fits (paragraph 609 px, node 520 px at
+    // 411 dp and font scale 2). The checks below compare the real lines with the node instead.
+    assertFalse(
+      layout.multiParagraph.didExceedMaxLines,
+      "$text is cut after ${layout.lineCount} lines",
+    )
+    val last = layout.lineCount - 1
+    assertEquals(text.length, layout.getLineEnd(last), "$text is cut in its last line")
+    // 1 px covers rounding: the node size is the line extent rounded up to whole pixels.
+    for (line in 0..last) {
+      assertTrue(
+        layout.getLineLeft(line) >= -1f && layout.getLineRight(line) <= layout.size.width + 1f,
+        "$text line $line is cut horizontally: ${layout.getLineLeft(line)}..." +
+          "${layout.getLineRight(line)} px in ${layout.size.width} px",
+      )
+    }
+    assertTrue(
+      layout.getLineTop(0) >= -1f && layout.getLineBottom(last) <= layout.size.height + 1f,
+      "$text is cut vertically: lines ${layout.getLineTop(0)}..${layout.getLineBottom(last)} px " +
+        "in ${layout.size.height} px",
+    )
   }
 
   private fun assertUnclipped(text: String) {

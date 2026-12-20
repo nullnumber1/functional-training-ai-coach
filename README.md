@@ -57,6 +57,24 @@ Builders can produce the same APK locally with `tools/release.sh <version>`; see
 
 Then install the APK and enter your endpoint and key in Settings.
 
+Debug builds are signed with the debug keystore committed at `config/signing/debug.keystore`
+(alias `androiddebugkey`, password `android`). Every machine, including CI, therefore signs
+debug APKs with the same certificate, and `adb install -r` works across them without
+uninstalling the app and losing its data. The keystore was generated once with:
+
+```bash
+keytool -genkeypair -keystore config/signing/debug.keystore -storetype JKS \
+  -storepass android -keypass android -alias androiddebugkey \
+  -keyalg RSA -keysize 2048 -validity 10950 \
+  -dname "CN=Android Debug,O=Android,C=US"
+```
+
+`config/signing/debug-cert.sha256` holds the certificate SHA-256 digest that
+`apksigner verify --print-certs` prints for the debug APK; it is not the digest of the
+keystore file. CI fails when the APK signer does not match it. This key protects nothing:
+release APKs are signed only with the `WODCOACH_*` values and stay unsigned when those are
+not set.
+
 ## Tech
 
 Kotlin, Jetpack Compose with Material 3 Expressive, Navigation 3, Room, DataStore, Ktor, kotlinx.serialization, Glance, sherpa-onnx for on-device speech.
