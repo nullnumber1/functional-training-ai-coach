@@ -84,6 +84,12 @@ jobs:
       - name: assembleDebug
         run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
 
+      # The debug APK is signed with the debug keystore committed in the repository, so it
+      # installs over a debug build from any machine. Fails before the upload when the APK
+      # signer differs from config/signing/debug.keystore.sha256.
+      - name: Debug signing certificate
+        run: bash .github/ci/verify-debug-signing.sh
+
       # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
       # stops the job before any step can report. Prints this job's sampled peak next to the
       # lifetime high-water mark.
