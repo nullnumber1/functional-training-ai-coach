@@ -12,13 +12,16 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,13 +53,14 @@ class RunToolbarLayoutInvariantsTest(
    */
   @Test
   fun lastBlockKeepsFinishWorkoutReadable() {
-    render()
-    compose.assertLayoutInvariants(compose.onRoot())
+    val state = lastBlockState()
+    render(state)
 
     // The finish action is the last action on the bar; reading its own text keeps the lookup
     // independent of the locale and of the string resources.
     val actions = compose.onAllNodesWithTag(RUN_TOOLBAR_ACTION_TAG).fetchSemanticsNodes()
-    val finishButton = actions.maxBy { it.boundsInRoot.left }
+    val finishButton =
+      assertNotNull(actions.maxByOrNull { it.boundsInRoot.left }, "no toolbar action is rendered")
     val label = finishButton.config[SemanticsProperties.Text].joinToString(" ") { it.text }
     val textNode = compose.onNodeWithText(label, useUnmergedTree = true)
     val textBounds = textNode.fetchSemanticsNode().boundsInRoot
@@ -82,13 +86,17 @@ class RunToolbarLayoutInvariantsTest(
       buttonBounds.isInside(toolbarBounds),
       "the $label button at $buttonBounds does not fit the toolbar $toolbarBounds",
     )
+    if (matrix.isReportedPoint()) assertNeedsMoreThanTwoLines(layout, label)
+    compose.assertLayoutInvariants(compose.onRoot())
 
     val touchTarget = with(compose.density) { AppTheme.sizes.touchTarget.toPx() }
     assertTouchTarget(RUN_START_PAUSE_TAG, touchTarget, toolbarBounds)
 
     val overflow = compose.onAllNodesWithTag(RUN_TOOLBAR_OVERFLOW_TAG, useUnmergedTree = true)
     val overflowNodes = overflow.fetchSemanticsNodes()
-    if (actions.size < LAST_BLOCK_ACTIONS) {
+    // The last block has the finish action plus the round action when rounds can be counted.
+    val expectedActions = 1 + if (state.canCountRounds) 1 else 0
+    if (actions.size < expectedActions) {
       assertEquals(
         1,
         overflowNodes.size,
@@ -123,8 +131,10 @@ class RunToolbarLayoutInvariantsTest(
     assertTrue(bounds.isInside(toolbarBounds), "$tag at $bounds does not fit $toolbarBounds")
   }
 
-  private fun render() {
-    val state = sampleAmrapState().copy(isLastBlock = true, canFinishEarly = true)
+  private fun lastBlockState(): RunUiState =
+    sampleAmrapState().copy(isLastBlock = true, canFinishEarly = true)
+
+  private fun render(state: RunUiState) {
     compose.setContent {
       matrix.Content {
         AppTheme {
@@ -149,9 +159,40 @@ class RunToolbarLayoutInvariantsTest(
     val results = mutableListOf<TextLayoutResult>()
     val laidOut =
       node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-    assertEquals(true, laidOut)
+    assertTrue(laidOut == true, "the label node has no text layout result")
     return results.single()
   }
+
+  /**
+   * The ticket's cause: at the reported point the label needs more than the two lines the old cap
+   * allowed. The text is measured again without a line cap, so the check does not depend on the
+   * rendered maxLines.
+   */
+  private fun assertNeedsMoreThanTwoLines(layout: TextLayoutResult, label: String) {
+    val input = layout.layoutInput
+    val measurer =
+      TextMeasurer(
+        input.fontFamilyResolver,
+        input.defaultLocaleList,
+        input.density,
+        input.layoutDirection,
+        Int.MAX_VALUE,
+      )
+    val natural =
+      measurer.measure(
+        text = AnnotatedString(label),
+        style = input.style,
+        maxLines = Int.MAX_VALUE,
+        constraints = input.constraints,
+      )
+    assertTrue(
+      natural.lineCount > TWO_LINE_CAP,
+      "$label needs ${natural.lineCount} lines at $matrix; the two-line cap is not the cause",
+    )
+  }
+
+  private fun LayoutMatrix.isReportedPoint(): Boolean =
+    fontScale == MAX_FONT_SCALE && localeTag == REPORTED_LOCALE && widthDp == NARROW_WIDTH_DP
 
   private fun Rect.isInside(other: Rect): Boolean {
     val slack = tolerance()
@@ -168,12 +209,14 @@ class RunToolbarLayoutInvariantsTest(
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
     fun configurations(): List<Array<Any>> =
       // The reported point runs in the fast matrix too, so a cheap gate still checks it.
-      (LayoutMatrix.cases() + listOf(arrayOf<Any>(MAX_FONT_SCALE, "en-XA", NARROW_WIDTH_DP)))
+      (LayoutMatrix.cases() +
+          listOf(arrayOf<Any>(MAX_FONT_SCALE, REPORTED_LOCALE, NARROW_WIDTH_DP)))
         .distinctBy { it.toList() }
 
     private const val NARROW_WIDTH_DP = 320
     private const val MAX_FONT_SCALE = 2.0f
-    private const val LAST_BLOCK_ACTIONS = 2
+    private const val REPORTED_LOCALE = "en-XA"
+    private const val TWO_LINE_CAP = 2
     private const val TOLERANCE_DP = 1
   }
 }

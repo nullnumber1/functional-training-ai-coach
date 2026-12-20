@@ -229,9 +229,21 @@ class RunScreenLayoutInvariantsTest(
     )
 
   companion object {
+    /**
+     * The points the #538 exception used to skip. They stay in the list in every matrix mode, so a
+     * fast gate still exercises the removal of the exception.
+     */
+    private val RETIRED_EXCEPTION_POINTS: List<Array<Any>> =
+      listOf(
+        arrayOf<Any>(1.5f, "en-XA", 320),
+        arrayOf<Any>(1.75f, "en-XA", 320),
+        arrayOf<Any>(2.0f, "en-XA", 320),
+      )
+
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
-    fun configurations(): List<Array<Any>> = LayoutMatrix.cases()
+    fun configurations(): List<Array<Any>> =
+      (LayoutMatrix.cases() + RETIRED_EXCEPTION_POINTS).distinctBy { it.toList() }
 
     // Longest name in catalog/i18n/ru.json (Iron_Crosses_stretch), 73 characters.
     const val LONGEST_RU_NAME =
