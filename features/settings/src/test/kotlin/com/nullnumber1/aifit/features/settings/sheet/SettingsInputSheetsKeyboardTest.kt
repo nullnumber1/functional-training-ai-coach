@@ -1,10 +1,15 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
 import android.view.View
+import android.view.inspector.WindowInspector
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,6 +21,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.max
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,6 +78,18 @@ class SettingsInputSheetsKeyboardTest {
       TextValueContent()
     }
 
+  @Test
+  fun `api key sheet entry opens expanded and keeps save above the keyboard`() =
+    assertPublicSheetFullyExpanded {
+      ApiKeySheet("synthetic-key", false, {}, {}, {}, null, {})
+    }
+
+  @Test
+  fun `text value sheet entry opens expanded and keeps save above the keyboard`() =
+    assertPublicSheetFullyExpanded {
+      TextValueSheet("Model", "gpt-4o-mini", {}, {}, {})
+    }
+
   private fun assertAboveKeyboard(
     sheetStateFactory: @Composable () -> SheetState,
     content: @Composable () -> Unit,
@@ -108,8 +126,85 @@ class SettingsInputSheetsKeyboardTest {
   }
 
   /**
-   * Opens the real modal sheet and drives the show animation to its end: the default enabled values
-   * would stop at PartiallyExpanded for tall content.
+   * Opens the public sheet, so its own call to the state factory is exercised, and asserts the
+   * rendered result: the sheet sits on the expanded anchor, Save stays above the keyboard, and the
+   * drag handle offers no partially expanded stop.
+   */
+  private fun assertPublicSheetFullyExpanded(sheet: @Composable () -> Unit) {
+    compose.mainClock.autoAdvance = false
+    compose.setContent { AppTheme { sheet() } }
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(OPEN_ANIMATION_MS)
+    compose.mainClock.advanceTimeByFrame()
+    compose.waitForIdle()
+
+    assertAtExpandedAnchor()
+
+    val action = compose.onNodeWithTag(SettingsSheetTags.SAVE).fetchSemanticsNode()
+    val keyboardTop = action.windowBottom() - imePx()
+    assertTrue(
+      "the test needs the action under the future keyboard: ${action.boundsInRoot}",
+      action.boundsInRoot.bottom > keyboardTop,
+    )
+
+    dispatchImeToEveryWindow()
+    compose.mainClock.advanceTimeBy(OPEN_ANIMATION_MS)
+    compose.mainClock.advanceTimeByFrame()
+    compose.waitForIdle()
+
+    assertAtExpandedAnchor()
+    val save =
+      compose.onNodeWithTag(SettingsSheetTags.SAVE).assertIsDisplayed().fetchSemanticsNode()
+    assertTrue(
+      "save is covered by the keyboard: ${save.boundsInRoot}",
+      save.boundsInRoot.bottom <= keyboardTop,
+    )
+    val partialStops =
+      compose
+        .onAllNodes(
+          SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse) or
+            SemanticsMatcher.keyIsDefined(SemanticsActions.Expand),
+        )
+        .fetchSemanticsNodes()
+    assertTrue("the sheet keeps a partially expanded stop: $partialStops", partialStops.isEmpty())
+  }
+
+  /**
+   * A fully expanded sheet has its bottom on the window bottom and its top on the expanded anchor;
+   * a partially expanded one stops at another anchor.
+   */
+  private fun assertAtExpandedAnchor() {
+    val save = compose.onNodeWithTag(SettingsSheetTags.SAVE).fetchSemanticsNode()
+    val sheet = sheetSurfaceOf(save)
+    val bounds = sheet.boundsInRoot
+    val bottom = sheet.windowBottom()
+    val expandedTop = max(0f, bottom.toFloat() - bounds.height)
+    assertEquals(
+      "the sheet is not on the expanded anchor: $bounds in a ${bottom}px window",
+      expandedTop,
+      bounds.top.toFloat(),
+      with(compose.density) { 1.dp.toPx() },
+    )
+  }
+
+  /** The modal surface is the nearest ancestor of [node] that carries a pane title. */
+  private fun sheetSurfaceOf(node: SemanticsNode): SemanticsNode {
+    var current = node.parent
+    while (current != null) {
+      if (current.config.contains(SemanticsProperties.PaneTitle)) return current
+      current = current.parent
+    }
+    error("no sheet surface around ${node.boundsInRoot}")
+  }
+
+  /** Bottom of the window that hosts this node, in that window's root coordinates. */
+  private fun SemanticsNode.windowBottom(): Int =
+    root.semanticsOwner.rootSemanticsNode.boundsInRoot.bottom
+
+  /**
+   * Opens the real modal sheet and drives the show animation to its end. `SheetState.show()`
+   * targets `PartiallyExpanded` whenever it is enabled, whatever the content height, so the default
+   * enabled values would stop there.
    */
   private fun openSheet(
     sheetStateFactory: @Composable () -> SheetState,
@@ -136,18 +231,25 @@ class SettingsInputSheetsKeyboardTest {
 
   /** Robolectric has no IME of its own, so the keyboard is a synthetic window inset. */
   private fun dispatchIme(view: View) {
-    val ime = imePx()
+    compose.runOnIdle { ViewCompat.dispatchApplyWindowInsets(view.rootView, imeInsets()) }
+    compose.waitForIdle()
+  }
+
+  /** A modal sheet lives in its own window, so every window root gets the synthetic keyboard. */
+  private fun dispatchImeToEveryWindow() {
     compose.runOnIdle {
-      ViewCompat.dispatchApplyWindowInsets(
-        view.rootView,
-        WindowInsetsCompat.Builder()
-          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, ime))
-          .setVisible(WindowInsetsCompat.Type.ime(), true)
-          .build(),
-      )
+      WindowInspector.getGlobalWindowViews()
+        .map { it.rootView }
+        .forEach { ViewCompat.dispatchApplyWindowInsets(it, imeInsets()) }
     }
     compose.waitForIdle()
   }
+
+  private fun imeInsets(): WindowInsetsCompat =
+    WindowInsetsCompat.Builder()
+      .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, imePx()))
+      .setVisible(WindowInsetsCompat.Type.ime(), true)
+      .build()
 
   private fun imePx(): Int = with(compose.density) { IME_HEIGHT.roundToPx() }
 
