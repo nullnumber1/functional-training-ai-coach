@@ -86,7 +86,7 @@ jobs:
 
       # The debug APK is signed with the debug keystore committed in the repository, so it
       # installs over a debug build from any machine. Fails before the upload when the APK
-      # signer differs from config/signing/debug.keystore.sha256.
+      # signer differs from config/signing/debug-cert.sha256.
       - name: Debug signing certificate
         run: bash .github/ci/verify-debug-signing.sh
 
