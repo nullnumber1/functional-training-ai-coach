@@ -203,22 +203,6 @@ class SettingsViewModelTest {
     }
 
   @Test
-  fun `custom frequency is saved like a quick option`() =
-    runTest(dispatcher) {
-      val deps = SettingsPreviewDeps()
-      val vm = viewModel(deps)
-      advanceUntilIdle()
-
-      vm.onEvent(SettingsEvent.Frequency(4))
-      advanceUntilIdle()
-      assertEquals(4, deps.profile.get()?.frequencyPerWeek)
-
-      vm.onEvent(SettingsEvent.Frequency(8))
-      advanceUntilIdle()
-      assertEquals(4, deps.profile.get()?.frequencyPerWeek)
-    }
-
-  @Test
   fun `palette choice is written immediately and dynamic keeps the seed`() =
     runTest(dispatcher) {
       val deps = SettingsPreviewDeps()

@@ -748,9 +748,8 @@ class SettingsViewModel(
   }
 
   private fun setFrequency(value: Int) {
-    if (value !in MIN_FREQUENCY..MAX_FREQUENCY) return
-    val seed = (state.value as? SettingsVmUiState.Ready)?.content?.seedPreview?.trim() ?: return
-    if (seed.isEmpty()) return
+    val seed = (state.value as? SettingsVmUiState.Ready)?.content?.seedPreview?.trim().orEmpty()
+    if (value !in MIN_FREQUENCY..MAX_FREQUENCY || seed.isEmpty()) return
     write { saveProfile(seed, value) }
   }
 
