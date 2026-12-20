@@ -180,8 +180,12 @@ fun ComposeTestRule.assertAnchoredRows(vararg rowTags: String) {
   }
   rows
     .groupBy { row ->
+      // Every row of an IslandGroup sits in its own Box carrying the inset marker, so the owning
+      // island is that Box's parent, not the Box itself: grouping by the marker would put every
+      // row in a group of one and the text-start comparison would never run.
       generateSequence(row.parent) { it.parent }
         .firstOrNull { it.config.getOrNull(IslandContentInset) != null }
+        ?.parent
         ?.id
     }
     .forEach { (island, islandRows) ->

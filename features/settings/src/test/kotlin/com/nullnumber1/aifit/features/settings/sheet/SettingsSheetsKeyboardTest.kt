@@ -66,15 +66,17 @@ class SettingsSheetsKeyboardTest {
   @Test
   fun `place sheet keeps name field and save action above the keyboard`() {
     compose.mainClock.autoAdvance = false
+    lateinit var sheetState: SheetState
     compose.setContent {
       AppTheme {
-        val sheetState = rememberPlaceSheetState()
+        sheetState = rememberPlaceSheetState()
         ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
           PlaceSheetContent(draft, canDelete = true, onEvent = {})
         }
       }
     }
     settleSheet()
+    assertEquals(SheetValue.Expanded, sheetState.currentValue)
 
     val name = compose.onNodeWithTag(PlaceSheetTags.NAME)
     name.performScrollTo().assertIsDisplayed().performClick()
@@ -83,6 +85,7 @@ class SettingsSheetsKeyboardTest {
       .onNodeWithText(label(R.string.settings_sheet_save))
       .performScrollToWithFrames()
       .assertIsDisplayed()
+    assertEquals(SheetValue.Expanded, sheetState.currentValue)
     name.assertIsFocused()
   }
 
