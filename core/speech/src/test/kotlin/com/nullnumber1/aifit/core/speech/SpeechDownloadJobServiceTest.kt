@@ -127,7 +127,7 @@ class SpeechDownloadJobServiceTest {
       )
 
     assertFalse(info.exported)
-    assertEquals(Manifest.permission.BIND_JOB_SERVICE, info.permission)
+    assertEquals(JobService.PERMISSION_BIND, info.permission)
   }
 
   @Test
