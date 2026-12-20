@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -66,30 +67,38 @@ fun SpeechModelDownloadStatus(
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
     when (status) {
-      is SpeechDownloadStatus.Downloading -> {
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      is SpeechDownloadStatus.Downloading ->
+        // One merged node: the label, the size and the progress read as one announcement, and the
+        // indicator's widened touch bounds do not count as a separate control next to the label.
+        Column(
+          modifier = Modifier.testTag(progressTag).semantics(mergeDescendants = true) {},
           verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
-          itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-          SpeechStatusText(stringResource(R.string.speech_model_downloading))
-          StatusBadge(
-            label =
-              stringResource(
-                R.string.speech_model_download_progress,
-                status.downloadedBytes.toMegabytes(),
-                status.totalBytes.toMegabytes(),
-              ),
-            tone = BadgeTone.Neutral,
-          )
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+          ) {
+            SpeechStatusText(stringResource(R.string.speech_model_downloading))
+            StatusBadge(
+              label =
+                stringResource(
+                  R.string.speech_model_download_progress,
+                  status.downloadedBytes.toMegabytes(),
+                  status.totalBytes.toMegabytes(),
+                ),
+              tone = BadgeTone.Neutral,
+              // Large fonts on a narrow screen: the size wraps instead of running past the badge.
+              wrapLabel = true,
+            )
+          }
+          val progress =
+            (status.downloadedBytes.toFloat() / status.totalBytes.coerceAtLeast(1L)).coerceIn(
+              0f,
+              1f,
+            )
+          LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
-        val progress =
-          (status.downloadedBytes.toFloat() / status.totalBytes.coerceAtLeast(1L)).coerceIn(0f, 1f)
-        LinearWavyProgressIndicator(
-          progress = { progress },
-          modifier = Modifier.fillMaxWidth().testTag(progressTag),
-        )
-      }
       SpeechDownloadStatus.Installing ->
         Row(
           verticalAlignment = Alignment.CenterVertically,
