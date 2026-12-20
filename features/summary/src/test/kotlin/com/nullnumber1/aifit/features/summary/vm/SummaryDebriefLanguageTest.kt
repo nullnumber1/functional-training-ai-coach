@@ -37,11 +37,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -381,7 +379,7 @@ class SummaryDebriefLanguageTest {
   @Test
   fun `a failed load read stays retryable for the same language`() =
     runTest(dispatcher) {
-      val catalog = ScriptedCatalog(TextLanguage.EN, replayRepeats = true)
+      val catalog = ScriptedCatalog(TextLanguage.EN)
       val workoutGate = CompletableDeferred<Unit>()
       val viewModel = viewModel(catalog, LanguageFactory(facts()), workoutGate = workoutGate)
 
@@ -393,10 +391,10 @@ class SummaryDebriefLanguageTest {
 
       // The load reads RU too and fails: RU must not count as applied.
       workoutGate.complete(Unit)
-      advanceUntilIdle()
+      runCurrent()
 
+      // Reads recover; the pending switch retry applies RU without a second emission.
       catalog.failReads = false
-      catalog.emit(TextLanguage.RU)
       advanceUntilIdle()
       start(viewModel)
       advanceUntilIdle()
@@ -457,9 +455,8 @@ class SummaryDebriefLanguageTest {
 }
 
 /**
- * Catalog with scripted language emissions and reads. Emissions go through a [MutableStateFlow] by
- * default, matching production distinct language updates; [replayRepeats] switches to a [Channel]
- * for tests that re-emit the same language after retries stop. Reads can fail or wait for
+ * Catalog with scripted language emissions and reads. Emissions go through a [MutableStateFlow],
+ * matching the distinct language updates of the production source. Reads can fail or wait for
  * [firstReadGate].
  */
 private class ScriptedCatalog(
@@ -474,11 +471,8 @@ private class ScriptedCatalog(
         instructions = listOf("Step"),
       ),
     ),
-  private val replayRepeats: Boolean = false,
 ) : CatalogRepository {
   private val selected = MutableStateFlow(initial)
-  // Used only when replayRepeats is true; a bounded buffer holds pending emissions.
-  private val emissions = Channel<TextLanguage>(capacity = 8)
   private var reads = 0
 
   var current: TextLanguage = initial
@@ -497,17 +491,12 @@ private class ScriptedCatalog(
 
   fun emit(language: TextLanguage) {
     current = language
-    if (replayRepeats) {
-      emissions.trySend(language)
-    } else {
-      selected.value = language
-    }
+    selected.value = language
   }
 
   override fun language(): TextLanguage = current
 
-  override fun observeLanguage(): Flow<TextLanguage> =
-    if (replayRepeats) emissions.receiveAsFlow() else selected
+  override fun observeLanguage(): Flow<TextLanguage> = selected
 
   override fun observeAll(): Flow<List<Exercise>> = flowOf(exercises)
 
