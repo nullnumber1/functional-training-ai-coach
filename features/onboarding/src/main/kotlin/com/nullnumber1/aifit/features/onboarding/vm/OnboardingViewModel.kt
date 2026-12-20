@@ -483,7 +483,12 @@ class OnboardingViewModel(
   fun downloadModel() {
     val models = speechModels ?: return
     downloadRequested = true
-    mutableState.update { it.copy(modelDownloadDialog = false) }
+    // The model state is a StateFlow: a retry that fails with the same reason before any progress
+    // emits nothing new, so the status is refreshed here rather than only on the next emission.
+    lastModelState = models.state.value
+    mutableState.update {
+      it.copy(modelDownloadDialog = false, speechDownload = currentSpeechDownload())
+    }
     SpeechDownloads.start(models, appScope)
   }
 
