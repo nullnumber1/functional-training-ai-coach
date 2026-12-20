@@ -1,0 +1,100 @@
+name: Nightly mutation
+
+# Mutation testing with PIT for the pure JVM modules (:core:model, :core:timer).
+# Report only: no mutation threshold is configured, so a low score never fails the build.
+# The pull_request trigger is limited to this workflow and its convention plugin, so a change
+# to the setup proves itself on its own pull request.
+on:
+  schedule:
+    - cron: '17 23 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/nightly-mutation.yml'
+      - 'build-logic/src/main/kotlin/MutationPlugin.kt'
+
+permissions:
+  contents: read
+
+# Own group: a mutation run is long and must not cancel, or be cancelled by, the PR gate.
+concurrency:
+  group: nightly-mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  GRADLE_ARGS: >-
+    --build-cache
+    --init-script .github/ci/linux-screenshot-excludes.init.gradle
+    --init-script .github/ci/memory-budget.init.gradle
+  # Same JVM budget as the CI check job (issue #502).
+  GRADLE_OPTS: >-
+    -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
+
+jobs:
+  mutation:
+    runs-on: [self-hosted, fitness-ci]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # --no-parallel: one module at a time, each with two PIT threads (memory budget).
+      # --continue: a failure in one module must not hide the other module's report.
+      - name: pitest
+        run: >-
+          ./gradlew $GRADLE_ARGS --max-workers=2 --no-parallel --continue
+          :core:model:pitest :core:timer:pitest
+
+      - name: Mutation summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          modules = ("core/model", "core/timer")
+          print("## Mutation testing")
+          print()
+          print("| Module | Mutations | Killed | Survived | No coverage | Timed out | Mutation score |")
+          print("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+          for module in modules:
+              report = Path(module) / "build/reports/pitest/mutations.xml"
+              try:
+                  root = ET.parse(report).getroot()
+              except (OSError, ET.ParseError):
+                  print(f"| {module} | no report | | | | | |")
+                  continue
+              counts = {}
+              for mutation in root.iter("mutation"):
+                  status = mutation.get("status")
+                  if status is None:
+                      status = "KILLED" if mutation.get("detected") == "true" else "SURVIVED"
+                  counts[status] = counts.get(status, 0) + 1
+              killed = counts.get("KILLED", 0)
+              timed_out = counts.get("TIMED_OUT", 0)
+              survived = counts.get("SURVIVED", 0)
+              no_coverage = counts.get("NO_COVERAGE", 0)
+              detected = killed + timed_out
+              scoreable = detected + survived + no_coverage
+              score = f"{100 * detected / scoreable:.1f} %" if scoreable else "n/a"
+              total = sum(counts.values())
+              print(
+                  f"| {module} | {total} | {killed} | {survived} | {no_coverage} "
+                  f"| {timed_out} | {score} |"
+              )
+          print()
+          print("Mutation score = (killed + timed out) / (killed + timed out + survived + no coverage).")
+          print("Report only: no mutation threshold fails this job.")
+          PY
+
+      - name: PIT reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitest-reports
+          path: |
+            core/model/build/reports/pitest
+            core/timer/build/reports/pitest
+          retention-days: 14

@@ -25,6 +25,7 @@ spotless = "8.12.0"
 detekt = "2.0.0-alpha.7"
 roborazzi = "1.81.0"
 robolectric = "4.18.1"
+pitest = "1.19.0"
 baselineprofile = "1.5.0"
 profileinstaller = "1.4.1"
 uiautomator = "2.3.0"
@@ -43,6 +44,7 @@ detekt-test = { module = "dev.detekt:detekt-test", version.ref = "detekt" }
 roborazzi-gradlePlugin = { module = "io.github.takahirom.roborazzi:roborazzi-gradle-plugin", version.ref = "roborazzi" }
 room-gradlePlugin = { module = "androidx.room:room-gradle-plugin", version.ref = "room" }
 ksp-gradlePlugin = { module = "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
+pitest-gradlePlugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest" }
 
 # runtime
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
