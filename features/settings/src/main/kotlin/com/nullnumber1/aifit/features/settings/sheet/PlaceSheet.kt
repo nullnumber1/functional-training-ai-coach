@@ -38,9 +38,11 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.label.displayText
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
@@ -199,26 +201,34 @@ internal fun LocationSection(
     row("use-current") {
       IslandRow(
         headline = stringResource(R.string.settings_location_use_current),
-        leading = Icons.Default.LocationOn,
+        leadingContent = {
+          ShapedIcon(Icons.Default.LocationOn, modifier = Modifier.islandRowAnchor())
+        },
         trailing = currentLocationTrailing(search),
         modifier = Modifier.testTag(PlaceSheetTags.USE_CURRENT),
         onClick = currentLocationClick(search, onEvent),
+        avoidCrowdedTrailing = true,
       )
     }
     currentLocationFeedback(search, onEvent)
     row("pick-map") {
       IslandRow(
         headline = stringResource(R.string.settings_location_pick_map),
-        leading = Icons.Default.Place,
+        leadingContent = { ShapedIcon(Icons.Default.Place, modifier = Modifier.islandRowAnchor()) },
         modifier = Modifier.testTag(PlaceSheetTags.PICK_ON_MAP),
         onClick = { onEvent(SettingsEvent.OpenMap()) },
+        avoidCrowdedTrailing = true,
       )
     }
     row("value") {
       IslandRow(
         headline = location?.displayText() ?: stringResource(R.string.settings_not_set),
         supporting = if (location != null) stringResource(R.string.settings_location_set) else null,
+        leadingContent = {
+          ShapedIcon(Icons.Default.LocationOn, modifier = Modifier.islandRowAnchor())
+        },
         modifier = Modifier.testTag(PlaceSheetTags.LOCATION_VALUE),
+        avoidCrowdedTrailing = true,
         trailing =
           if (location != null) {
             {
@@ -264,6 +274,9 @@ internal fun LocationSection(
             val country = match.country
             IslandRow(
               headline = match.name,
+              leadingContent = {
+                ShapedIcon(Icons.Default.Place, modifier = Modifier.islandRowAnchor())
+              },
               supportingContent = {
                 Column {
                   if (region != null) Text(region)
@@ -272,6 +285,7 @@ internal fun LocationSection(
               },
               modifier = Modifier.testTag(PlaceSheetTags.locationResult(match.name)),
               onClick = { onEvent(SettingsEvent.PickLocation(match)) },
+              avoidCrowdedTrailing = true,
             )
           }
         }

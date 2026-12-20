@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.get
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandContentInset
@@ -150,6 +151,63 @@ fun ComposeTestRule.assertIslandRowAnchors() {
     }
   check(violations.isEmpty()) {
     "Settings rows need an anchor and one text start:\n" + violations.joinToString("\n")
+  }
+}
+
+/**
+ * Checks only the rows named by [rowTags] (their test tags): every named row carries a `ShapedIcon`
+ * anchor and a marked headline, and the headlines of named rows that share an island start at one x
+ * within 1 dp. Rows of the same island that are not named (a search field, a status line) are
+ * ignored, so an island that mixes list rows with plain content can still be checked.
+ */
+fun ComposeTestRule.assertAnchoredRows(vararg rowTags: String) {
+  val nodes = allRoots(useUnmergedTree = true).flatMap { (_, nodes) -> nodes }
+  val rows = rowTags.map { tag ->
+    val matches = nodes.filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+    check(matches.size == 1) { "Row '$tag' should be on screen once, found ${matches.size}" }
+    matches.single()
+  }
+  val tolerance = with(density) { 1.dp.toPx() }
+  val problems = mutableListOf<String>()
+  rows.forEach { row ->
+    val descendants = row.allNodes()
+    if (descendants.none { it.config.getOrNull(IslandRowAnchorKey) != null }) {
+      problems += "${row.describe()} has no anchor"
+    }
+    if (descendants.none { it.config.getOrNull(IslandRowHeadlineKey) != null }) {
+      problems += "${row.describe()} has no marked headline"
+    }
+  }
+  rows
+    .groupBy { row ->
+      generateSequence(row.parent) { it.parent }
+        .firstOrNull { it.config.getOrNull(IslandContentInset) != null }
+        ?.id
+    }
+    .forEach { (island, islandRows) ->
+      val descendants = islandRows.flatMap { it.allNodes() }.distinctBy { it.id }
+      val anchors = descendants.filter {
+        it.config.getOrNull(IslandRowAnchorKey) != null && it.boundsInRoot.isValid()
+      }
+      val headlines = descendants.filter {
+        it.config.getOrNull(IslandRowHeadlineKey) != null && it.boundsInRoot.isValid()
+      }
+      headlines.forEach { headline ->
+        val h = headline.boundsInRoot
+        val hasLeadingAnchor = anchors.any { anchor ->
+          val a = anchor.boundsInRoot
+          a.top < h.bottom && a.bottom > h.top && a.right <= h.left + tolerance
+        }
+        if (!hasLeadingAnchor) problems += "${headline.describe()} has no anchor to its left"
+      }
+      val lefts = headlines.map { it.boundsInRoot.left }
+      val span = (lefts.maxOrNull() ?: 0f) - (lefts.minOrNull() ?: 0f)
+      if (lefts.size > 1 && span > tolerance) {
+        problems += "island $island headlines start at different x values: $lefts"
+      }
+    }
+  check(problems.isEmpty()) {
+    "Rows need an anchor and one text start:\n" + problems.joinToString("\n")
   }
 }
 

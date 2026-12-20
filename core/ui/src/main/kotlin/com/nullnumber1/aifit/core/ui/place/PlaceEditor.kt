@@ -39,12 +39,15 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.inPoolOrder
 import com.nullnumber1.aifit.core.model.suggestionsFor
 import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
+import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
@@ -119,6 +122,9 @@ fun ColumnScope.PlaceEditorBody(
         val label = ref.labelFor(pool)
         IslandRow(
           headline = label,
+          leadingContent = {
+            ShapedIcon(AppIcons.Dumbbell, modifier = Modifier.islandRowAnchor())
+          },
           supportingContent = {
             StatusBadge(label = stringResource(status.labelRes()), tone = status.badgeTone())
           },
@@ -138,6 +144,7 @@ fun ColumnScope.PlaceEditorBody(
               else EquipmentStatus.Available,
             )
           },
+          avoidCrowdedTrailing = true,
         )
       }
     }
