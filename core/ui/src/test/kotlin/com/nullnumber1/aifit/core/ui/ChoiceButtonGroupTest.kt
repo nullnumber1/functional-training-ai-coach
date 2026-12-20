@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -17,7 +19,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
@@ -164,6 +168,8 @@ class ChoiceButtonGroupTest {
 
     val button = compose.onNodeWithText(first).fetchSemanticsNode()
     val text = compose.onNodeWithText(first, useUnmergedTree = true).fetchSemanticsNode()
+    val layout = textLayout(first)
+    assertTrue("the label must wrap in the wrapped case: ${layout.lineCount}", layout.lineCount > 1)
     val check =
       compose
         .onNodeWithTag(ChoiceButtonGroupTags.CHECK, useUnmergedTree = true)
@@ -178,6 +184,83 @@ class ChoiceButtonGroupTest {
       "the check is not above the label: ${check.boundsInRoot} vs ${text.boundsInRoot}",
       check.boundsInRoot.bottom <= text.boundsInRoot.top + 1f,
     )
+  }
+
+  @Test
+  fun `a checked label that fits keeps the check beside it`() =
+    assertCheckBesideShortLabel(width = 120.dp)
+
+  /**
+   * At double font scale the one-line row is 48 dp and the old check-above layout is 64 dp, so the
+   * height assertion guards on its own there; at font scale 1 both layouts are clamped to the touch
+   * target and the check position is the guard.
+   */
+  @Test
+  @Config(fontScale = 2f)
+  fun `a checked label that fits keeps the check beside it at double font scale`() =
+    assertCheckBesideShortLabel(width = 200.dp)
+
+  private fun assertCheckBesideShortLabel(width: Dp) {
+    val selected = "Home"
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf(selected, "Riverside Community Sports Center", "Gym"),
+            selected = selected,
+            optionLabel = { it },
+            onSelect = {},
+            modifier = Modifier.width(width),
+            allowOverflow = false,
+            wrapWhenCrowded = true,
+            wrappedCheckOnOwnLine = true,
+          )
+        }
+      }
+    }
+
+    val optionTops =
+      listOf(selected, "Riverside Community Sports Center", "Gym")
+        .map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        .distinct()
+    assertTrue("the options did not wrap onto several lines: $optionTops", optionTops.size > 1)
+
+    val checked = compose.onNodeWithText(selected).fetchSemanticsNode().boundsInRoot
+    val neighbour = compose.onNodeWithText("Gym").fetchSemanticsNode().boundsInRoot
+    assertEquals(
+      "the checked button is taller than an unchecked one: $checked vs $neighbour",
+      neighbour.height,
+      checked.height,
+      1f,
+    )
+
+    val label = compose.onNodeWithText(selected, useUnmergedTree = true).fetchSemanticsNode()
+    val layout = textLayout(selected)
+    val firstLineTop = label.boundsInRoot.top + layout.getLineTop(0)
+    val firstLineBottom = label.boundsInRoot.top + layout.getLineBottom(0)
+    val check =
+      compose
+        .onNodeWithTag(ChoiceButtonGroupTags.CHECK, useUnmergedTree = true)
+        .fetchSemanticsNode()
+    val checkBounds = check.boundsInRoot
+    assertTrue(
+      "the check center ${checkBounds.center.y} is outside the first label line " +
+        "$firstLineTop..$firstLineBottom",
+      checkBounds.center.y in firstLineTop..firstLineBottom,
+    )
+    assertTrue(
+      "the check is not before the label: $checkBounds vs ${label.boundsInRoot}",
+      checkBounds.right <= label.boundsInRoot.left + 1f,
+    )
+  }
+
+  private fun textLayout(label: String): TextLayoutResult {
+    val node = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+    val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
+    checkNotNull(action) { "$label has no GetTextLayoutResult action" }
+    val layouts = mutableListOf<TextLayoutResult>()
+    assertTrue("$label did not lay out", action(layouts))
+    return layouts.single()
   }
 
   private companion object {
