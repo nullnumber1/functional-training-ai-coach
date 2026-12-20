@@ -80,6 +80,20 @@ class OnboardingScreenshotTest {
 
   @Test fun placesDark() = captureStep(OnboardingStep.Places, ThemeMode.Dark)
 
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placesLargeFontLight() =
+    capture("onboarding_places_font_2_light", ThemeMode.Light) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
+    }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun placesLargeFontDark() =
+    capture("onboarding_places_font_2_dark", ThemeMode.Dark) {
+      OnboardingContent(state(OnboardingStep.Places), {}, {}, {})
+    }
+
   @Test fun emptyPlacesLight() = captureEmpty("onboarding_places_empty_light", ThemeMode.Light)
 
   @Test fun emptyPlacesDark() = captureEmpty("onboarding_places_empty_dark", ThemeMode.Dark)
