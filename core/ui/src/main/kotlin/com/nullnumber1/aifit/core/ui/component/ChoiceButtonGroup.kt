@@ -90,9 +90,11 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * stack into a vertical segmented column so every button keeps the full width instead of splitting
  * short labels inside a word.
  *
- * With [wrappedCheckOnOwnLine] and `wrapWhenCrowded`, the checkmark of the selected option sits on
- * its own line above the label in the wrapped layout. A checked label then keeps the full button
- * width on every line instead of being split next to the checkmark.
+ * With [wrappedCheckOnOwnLine] and `wrapWhenCrowded`, the checkmark of the selected option moves to
+ * its own line above the label in the wrapped layout only when the label does not fit next to it. A
+ * checked label that wraps then keeps the full button width on every line instead of being split
+ * next to the checkmark; one that fits keeps the checkmark in its row, with the same alignment as
+ * the unchecked labels.
  */
 @Composable
 fun <T> ChoiceButtonGroup(
@@ -137,6 +139,14 @@ fun <T> ChoiceButtonGroup(
         available = if (allowOverflow) Dp.Infinity else maxWidth - gaps,
       )
     val naturalTotal = naturalWidths.fold(0.dp) { sum, width -> sum + width } + gaps
+    // The check moves above the label only when the label cannot share its line. A checked label
+    // that fits keeps the default row layout and the alignment of the unchecked options.
+    val selectedIndex = options.indexOfFirst { it == selected }
+    val checkOnOwnLine =
+      wrappedCheckOnOwnLine &&
+        selectedIndex >= 0 &&
+        textMeasurer.naturalLabelWidth(labels[selectedIndex], textStyle, density, wrap = false) +
+          checkWidth > maxWidth - horizontalPadding * BOTH_SIDES
     when (
       choiceLayoutMode(
         stackWhenCrowded = stackWhenCrowded,
@@ -174,7 +184,7 @@ fun <T> ChoiceButtonGroup(
           unselectedContentColor = unselectedContentColor,
           onSelect = onSelect,
           onDeselect = onDeselect,
-          checkOnOwnLine = wrappedCheckOnOwnLine,
+          checkOnOwnLine = checkOnOwnLine,
         )
       ChoiceLayoutMode.Inline ->
         InlineChoiceButtons(
