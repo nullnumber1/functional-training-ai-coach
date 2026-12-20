@@ -28,9 +28,12 @@ import com.nullnumber1.aifit.core.speech.DictationOwner
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.speech.DictationView
 import com.nullnumber1.aifit.core.speech.SpeechDownloads
+import com.nullnumber1.aifit.core.speech.SpeechModelFailure
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.features.onboarding.ConnectionCheckUi
@@ -97,6 +100,8 @@ data class OnboardingVmUiState(
   val dictationButton: DictationButtonState? = null,
   /** A missing model opens the shared download dialog instead of a snackbar (F11). */
   val modelDownloadDialog: Boolean = false,
+  /** Progress, install or failure of a speech-model download, shown under the seed field. */
+  val speechDownload: SpeechDownloadStatus? = null,
 )
 
 /**
@@ -142,6 +147,10 @@ class OnboardingViewModel(
   private val dictationOwner = dictation?.let(::DictationOwner)
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
+  /** The last model state, replayed after the form load replaces the initial UI state. */
+  private var lastModelState: SpeechModelState? = null
+  /** A failure is shown only for a download this screen started, not a stale one from storage. */
+  private var downloadRequested = false
   /** One in-flight custom add: a double tap must not create two pool items. */
   private var customAddJob: Job? = null
 
@@ -187,7 +196,13 @@ class OnboardingViewModel(
         model = ai.model,
       )
     val form = restoredForm(defaults)
-    mutableState.value = OnboardingVmUiState(loading = false, pool = poolItems, form = form)
+    mutableState.value =
+      OnboardingVmUiState(
+        loading = false,
+        pool = poolItems,
+        form = form,
+        speechDownload = currentSpeechDownload(),
+      )
     // Write the clamped inherited draft back so a second process death cannot put an oversized
     // seed into the bundle again.
     persist(form)
@@ -467,6 +482,7 @@ class OnboardingViewModel(
   /** Confirms the shared missing-model dialog. The manager ignores a repeated download. */
   fun downloadModel() {
     val models = speechModels ?: return
+    downloadRequested = true
     mutableState.update { it.copy(modelDownloadDialog = false) }
     SpeechDownloads.start(models, appScope)
   }
@@ -529,9 +545,40 @@ class OnboardingViewModel(
   }
 
   private fun onModelState(value: SpeechModelState) {
+    lastModelState = value
     modelBusy = value is SpeechModelState.Downloading || value is SpeechModelState.Installing
+    // Ready ends the attempt: a later failure belongs to a new download, not to this one.
+    if (value is SpeechModelState.Ready) downloadRequested = false
+    val status = currentSpeechDownload()
+    mutableState.update { it.copy(speechDownload = status) }
     updateDictationButton()
   }
+
+  /**
+   * Progress and install states are current work and stay visible across steps. A failure is shown
+   * only when this screen started the attempt, so a stale failure from an earlier session does not
+   * greet the user before they try.
+   */
+  private fun currentSpeechDownload(): SpeechDownloadStatus? =
+    when (val value = lastModelState) {
+      is SpeechModelState.Downloading ->
+        SpeechDownloadStatus.Downloading(value.downloadedBytes, value.totalBytes)
+      SpeechModelState.Installing -> SpeechDownloadStatus.Installing
+      is SpeechModelState.Failed ->
+        if (downloadRequested) {
+          SpeechDownloadStatus.Failed(value.reason.toDownloadFailure())
+        } else {
+          null
+        }
+      else -> null
+    }
+
+  private fun SpeechModelFailure.toDownloadFailure(): SpeechDownloadFailure =
+    when (this) {
+      SpeechModelFailure.Network -> SpeechDownloadFailure.Network
+      SpeechModelFailure.Checksum -> SpeechDownloadFailure.Checksum
+      SpeechModelFailure.Storage -> SpeechDownloadFailure.Storage
+    }
 
   private fun updateDictationButton() {
     if (dictationOwner == null) return

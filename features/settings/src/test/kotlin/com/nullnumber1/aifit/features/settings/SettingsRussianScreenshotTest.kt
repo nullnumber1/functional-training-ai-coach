@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.speech.SpeechModel
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
@@ -100,7 +101,7 @@ class SettingsRussianScreenshotTest {
       "settings_ru_speech",
       { SpeechRu() },
       label(R.string.settings_speech),
-      label(R.string.settings_speech_downloading),
+      label(CoreUiR.string.speech_model_downloading),
       label(R.string.settings_speech_cancel),
     )
 
