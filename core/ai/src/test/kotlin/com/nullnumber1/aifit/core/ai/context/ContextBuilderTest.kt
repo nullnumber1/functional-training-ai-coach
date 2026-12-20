@@ -69,6 +69,13 @@ class ContextBuilderTest {
   }
 
   @Test
+  fun `athlete section carries a custom weekly frequency`() {
+    val context = ContextBuilder.build(input(frequency = 5))
+
+    assertEquals("synthetic seed\nTarget frequency: 5 sessions per week", context.sections[0].body)
+  }
+
+  @Test
   fun `journal text replaces the placeholder`() {
     val context = ContextBuilder.build(input(journal = "Coach note line."))
 

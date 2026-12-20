@@ -191,6 +191,36 @@ class OnboardingViewModelTest {
     }
 
   @Test
+  fun `finish saves a custom frequency`() =
+    runTest(dispatcher) {
+      val deps = PreviewDeps()
+      val viewModel = viewModel(deps)
+      advanceUntilIdle()
+      fill(viewModel, frequency = 5)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertEquals(Profile("stored seed", 5), deps.saves.single())
+      assertTrue(deps.completed)
+    }
+
+  @Test
+  fun `finish rejects a frequency above seven`() =
+    runTest(dispatcher) {
+      val deps = PreviewDeps()
+      val viewModel = viewModel(deps)
+      advanceUntilIdle()
+      fill(viewModel, frequency = 8)
+
+      viewModel.finish()
+      advanceUntilIdle()
+
+      assertTrue(deps.saves.isEmpty())
+      assertFalse(deps.completed)
+    }
+
+  @Test
   fun `optional ai fields are written only when filled`() =
     runTest(dispatcher) {
       val withoutKeyDeps = PreviewDeps()

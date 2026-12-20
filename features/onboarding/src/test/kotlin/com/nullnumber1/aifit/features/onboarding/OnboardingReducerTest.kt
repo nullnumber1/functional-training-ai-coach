@@ -38,6 +38,8 @@ class OnboardingReducerTest {
     assertFalse(reduce(seeded, OnboardingEvent.Seed("  ")).canContinue)
     assertEquals(3, frequency.frequency)
     assertTrue(frequency.canContinue)
+    assertTrue(reduce(onStep(OnboardingStep.Frequency), OnboardingEvent.Frequency(7)).canContinue)
+    assertFalse(reduce(onStep(OnboardingStep.Frequency), OnboardingEvent.Frequency(8)).canContinue)
     assertFalse(OnboardingUiState(step = OnboardingStep.Frequency).canContinue)
   }
 

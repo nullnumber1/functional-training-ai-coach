@@ -9,16 +9,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -27,6 +32,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FrequencyPickerTags
 import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -218,6 +224,52 @@ class OnboardingScreenshotTest {
     listOf(1, 2, 3).forEach { count ->
       assertWithinScreen(quantity(R.plurals.onboarding_frequency_option, count))
     }
+  }
+
+  /** Other selected with an out-of-range entry: the error must stay visible at both scales. */
+  @Test
+  @Config(qualifiers = "en-w360dp-h891dp-xxhdpi")
+  fun frequencyOtherEnglish() = captureFrequencyOther("en", 1f)
+
+  @Test
+  @Config(qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun frequencyOtherEnglishLargeFont() = captureFrequencyOther("en", 2f)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi")
+  fun frequencyOtherRussian() = captureFrequencyOther("ru", 1f)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun frequencyOtherRussianLargeFont() = captureFrequencyOther("ru", 2f)
+
+  private fun captureFrequencyOther(locale: String, fontScale: Float) {
+    val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+        AppTheme(theme.value) {
+          Surface {
+            OnboardingContent(state(OnboardingStep.Frequency).copy(frequency = 5), {}, {}, {})
+          }
+        }
+      }
+    }
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performTextReplacement("9")
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    assertWithinContainerAndScreen(
+      label(com.nullnumber1.aifit.core.ui.R.string.frequency_error_range),
+      scrollIntoView = true,
+    )
+    assertWithinScreen(label(R.string.onboarding_next))
+    compose
+      .onRoot()
+      .captureRoboImage(
+        "src/test/screenshots/onboarding_frequency_other_${locale}_font_${fontScale.toInt()}.png",
+      )
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   @Test

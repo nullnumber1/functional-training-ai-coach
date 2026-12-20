@@ -65,9 +65,9 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FrequencyPicker
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
-import com.nullnumber1.aifit.core.ui.component.island.ChoiceRow
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
@@ -191,15 +191,22 @@ private fun ColumnScope.AboutStep(
 
 @Composable
 private fun FrequencyStep(frequency: Int?, onEvent: (OnboardingEvent) -> Unit) {
-  val options = listOf(1, 2, 3)
-  ChoiceRow(
-    headline = stringResource(R.string.onboarding_frequency_question),
-    options = options,
-    selected = frequency,
-    optionLabel = { pluralStringResource(R.plurals.onboarding_frequency_option, it, it) },
-    onSelect = { onEvent(OnboardingEvent.Frequency(it)) },
-    wrapWhenCrowded = true,
-  )
+  Column(
+    modifier =
+      Modifier.fillMaxWidth()
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+  ) {
+    Text(
+      text = stringResource(R.string.onboarding_frequency_question),
+      style = MaterialTheme.typography.bodyLarge,
+    )
+    FrequencyPicker(
+      value = frequency,
+      onValueChange = { onEvent(OnboardingEvent.Frequency(it)) },
+      optionLabel = { pluralStringResource(R.plurals.onboarding_frequency_option, it, it) },
+    )
+  }
 }
 
 /** F1/F17: one or more places with a type and an inventory are required to continue. */
