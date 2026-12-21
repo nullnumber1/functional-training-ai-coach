@@ -678,7 +678,7 @@ class TimerRuntimeTest {
 
       // The replaced ticker would fire at 3 s; the restored one fires at 3.5 s.
       advance(500)
-      f.sink.assertSignals()
+      assertEquals(2, f.sink.signals.size)
       advance(500)
       f.sink.assertSignals(
         beeps(TimerPhase.Rest, 1, 1) + listOf(restWarn()) + beeps(TimerPhase.Rest, 1, 3),
