@@ -1,5 +1,8 @@
 package com.nullnumber1.aifit.core.model.history.summary
 
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
@@ -402,6 +405,166 @@ class ExerciseStatsCalculatorTest {
       assertEquals(80.0, stats.last.topKg)
       assertEquals(Trend.Down, stats.trend)
     }
+  }
+
+  @Test
+  fun `exercises are ordered by the last session date descending`() {
+    // Input order follows neither the date nor the id order of the expected result.
+    val records =
+      listOf(
+        completedRecord("a-old", "2026-12-01T10:00:00Z", planOf(exerciseItem("a"))),
+        completedRecord("z-new", "2026-12-03T10:00:00Z", planOf(exerciseItem("z"))),
+        completedRecord("m-mid", "2026-12-02T10:00:00Z", planOf(exerciseItem("m"))),
+      )
+
+    assertEquals(
+      listOf("z", "m", "a"),
+      ExerciseStatsCalculator.exercises(records, utc).map { it.exerciseId },
+    )
+  }
+
+  @Test
+  fun `exercises on the same date are ordered by id`() {
+    val a = completedRecord("a", "2026-12-02T10:00:00Z", planOf(exerciseItem("a")))
+    val b = completedRecord("b", "2026-12-02T10:00:00Z", planOf(exerciseItem("b")))
+
+    // Both input orders: a dropped tie breaker keeps the input order in the first case and a
+    // reversed tie breaker fails in the second.
+    listOf(listOf(b, a), listOf(a, b)).forEach { records ->
+      assertEquals(
+        listOf("a", "b"),
+        ExerciseStatsCalculator.exercises(records, utc).map { it.exerciseId },
+      )
+    }
+  }
+
+  @Test
+  fun `sessions with the same completion time are ordered by workout id`() {
+    val a = completedRecord("a", "2026-12-02T10:00:00Z", logs = listOf(setLog(kg = 50.0)))
+    val b = completedRecord("b", "2026-12-02T10:00:00Z", logs = listOf(setLog(kg = 60.0)))
+
+    listOf(listOf(b, a), listOf(a, b)).forEach { records ->
+      assertEquals(
+        listOf("a", "b"),
+        ExerciseStatsCalculator.exercises(records, utc).single().sessions.map { it.workoutId },
+      )
+    }
+  }
+
+  @Test
+  fun `a position in a later block matches its set log`() {
+    // The squat sits at block 2, item 1: a position index replaced with 0 would not match the log.
+    val plan =
+      planOfBlocks(
+        Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(exerciseItem("row")), null),
+        Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(exerciseItem("bench")), null),
+        Block(
+          BlockKind.Strength,
+          BlockFormat.Sets,
+          timer(),
+          listOf(exerciseItem("row"), exerciseItem("squat")),
+          null,
+        ),
+      )
+    val record =
+      completedRecord(
+        "w1",
+        "2026-12-01T10:00:00Z",
+        plan,
+        logs = listOf(setLog(blockIndex = 2, itemIndex = 1, kg = 80.0, reps = 4)),
+      )
+
+    val squat =
+      ExerciseStatsCalculator.exercises(listOf(record), utc).single { it.exerciseId == "squat" }
+
+    assertEquals(80.0, squat.last.topKg)
+    assertEquals(4, squat.last.totalReps)
+  }
+
+  @Test
+  fun `zero reps hold and run time do not count`() {
+    val record =
+      completedRecord(
+        "w1",
+        "2026-12-01T10:00:00Z",
+        logs =
+          listOf(
+            setLog(kg = null, reps = 0),
+            setLog(kg = null, reps = null, timeSec = 0),
+            setLog(kg = null, reps = null, timeSec = 0, distanceM = 1_000.0),
+          ),
+      )
+
+    val session = ExerciseStatsCalculator.exercises(listOf(record), utc).single().last
+
+    assertNull(session.maxBodyweightReps)
+    assertNull(session.maxHoldSec)
+    assertNull(session.runTimeSec)
+  }
+
+  @Test
+  fun `one rep one second and one run second count`() {
+    val record =
+      completedRecord(
+        "w1",
+        "2026-12-01T10:00:00Z",
+        logs =
+          listOf(
+            setLog(kg = null, reps = 1),
+            setLog(kg = null, reps = null, timeSec = 1),
+            setLog(kg = null, reps = null, timeSec = 1, distanceM = 500.0),
+          ),
+      )
+
+    val session = ExerciseStatsCalculator.exercises(listOf(record), utc).single().last
+
+    assertEquals(1, session.maxBodyweightReps)
+    assertEquals(1, session.maxHoldSec)
+    assertEquals(1, session.runTimeSec)
+  }
+
+  @Test
+  fun `a pattern trained twice on one date keeps that date`() {
+    val morning = completedRecord("morning", "2026-12-02T08:00:00Z")
+    val evening = completedRecord("evening", "2026-12-02T20:00:00Z")
+
+    val squat =
+      ExerciseStatsCalculator.patterns(
+          listOf(evening, morning),
+          mapOf("squat" to MovementPattern.Squat),
+          utc,
+          today,
+        )
+        .first { it.pattern == MovementPattern.Squat }
+
+    assertEquals(LocalDate.parse("2026-12-02"), squat.lastDate)
+    assertEquals(2, squat.daysSince)
+  }
+
+  @Test
+  fun `trend is computed from exactly two sessions`() {
+    val records = recordsWithTops("w1" to 100.0, "w2" to 110.0)
+
+    assertEquals(Trend.Up, ExerciseStatsCalculator.exercises(records, utc).single().trend)
+  }
+
+  @Test
+  fun `trend uses exactly the last four results as its window`() {
+    // Baselines: all four [1, 100, 100, 100] average 67 over the first three -> Up; a three-value
+    // window [100, 100, 100] averages 100 -> Flat.
+    val records = recordsWithTops("w1" to 1.0, "w2" to 100.0, "w3" to 100.0, "w4" to 100.0)
+
+    assertEquals(Trend.Up, ExerciseStatsCalculator.exercises(records, utc).single().trend)
+  }
+
+  @Test
+  fun `best top kg keeps the earliest date on a tie`() {
+    val records = recordsWithTops("w1" to 100.0, "w2" to 100.0)
+
+    val stats = ExerciseStatsCalculator.exercises(records, utc).single()
+
+    assertEquals(100.0, stats.bestTopKg)
+    assertEquals(LocalDate.parse("2026-12-01"), stats.bestTopKgDate)
   }
 
   private fun recordsWithTops(vararg tops: Pair<String, Double?>): List<WorkoutRecord> =
