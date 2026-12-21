@@ -44,11 +44,11 @@ private fun ownerInput(): DebriefInput =
   )
 
 /** Mirrors the repository, which stamps the debrief source on every written fact (F19). */
-private fun List<SetLog>.asSavedByRepository(): List<SetLog> = map {
+private fun List<SetLog>.asSavedSetLogs(): List<SetLog> = map {
   it.copy(source = FactSource.Debrief)
 }
 
-private fun List<MetconResult>.asSavedByRepository(): List<MetconResult> = map {
+private fun List<MetconResult>.asSavedMetconResults(): List<MetconResult> = map {
   it.copy(source = FactSource.Debrief)
 }
 
@@ -62,8 +62,8 @@ class OwnerDebriefSampleTest {
 
     val saved = OwnerDebriefSample.saved
     val facts = outcome.result.toFacts()
-    assertEquals(saved.setLogs, facts.setLogs.asSavedByRepository())
-    assertEquals(saved.metconResults, facts.metconResults.asSavedByRepository())
+    assertEquals(saved.setLogs, facts.setLogs.asSavedSetLogs())
+    assertEquals(saved.metconResults, facts.metconResults.asSavedMetconResults())
     assertEquals(14, saved.metconResults.single().rounds)
     assertEquals(FactSource.Debrief, saved.metconResults.single().source)
   }
