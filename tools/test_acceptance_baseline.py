@@ -201,6 +201,13 @@ class AcceptanceBaselineTest(unittest.TestCase):
         listed = subprocess.run(["git", "-C", str(self.root), "worktree", "list"], capture_output=True, text=True)
         self.assertEqual(len(listed.stdout.splitlines()), 1)
 
+    def test_hash_format_is_stable(self):
+        """Readers of the artifact compute the same value from `git diff --raw`."""
+        files = {"m/src/test/acceptance/B.kt": "bb", "m/src/test/acceptance/A.kt": "aa"}
+        self.assertEqual(
+            ab.content_hash(files), "61191eff8d9d722049079bcd34261d112bc72d513260b7602d5c18dc2e47bb89"
+        )
+
     def test_summary(self):
         text = ab.summary({"status": "finished", "seconds": 5, "compile_errors": [{}], "classes": [
             {"class": "x.FooTest", "tests": [{"outcome": "failed"}, {"outcome": "passed"}]}]})
