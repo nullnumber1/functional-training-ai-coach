@@ -69,14 +69,14 @@ fun FrequencyPicker(
   var touched by rememberSaveable { mutableStateOf(false) }
   // A value set from outside (the stored profile or a quick tap) drives the visible selection.
   LaunchedEffect(value) {
-    if (value == null) return@LaunchedEffect
-    if (value in QUICK_FREQUENCIES) {
-      otherSelected = false
-      touched = false
-    } else if (!otherSelected || text.toFrequency() != value) {
-      otherSelected = true
-      text = value.toString()
-    }
+    syncFrequencyValue(
+      value = value,
+      text = text,
+      otherSelected = otherSelected,
+      onOtherSelected = { otherSelected = it },
+      onTouched = { touched = it },
+      onText = { text = it },
+    )
   }
   val parsed = text.toFrequency()
   val error = otherSelected && touched && parsed == null
@@ -86,12 +86,7 @@ fun FrequencyPicker(
   ) {
     ChoiceButtonGroup(
       options = QUICK_FREQUENCIES.map(FrequencyOption::Quick) + FrequencyOption.Other,
-      selected =
-        if (otherSelected) {
-          FrequencyOption.Other
-        } else {
-          value?.takeIf { it in QUICK_FREQUENCIES }?.let(FrequencyOption::Quick)
-        },
+      selected = selectedFrequencyOption(otherSelected, value),
       optionLabel = { option ->
         when (option) {
           is FrequencyOption.Quick -> optionLabel(option.value)
@@ -99,21 +94,14 @@ fun FrequencyPicker(
         }
       },
       onSelect = { option ->
-        when (option) {
-          is FrequencyOption.Quick -> {
-            otherSelected = false
-            touched = false
-            onValueChange(option.value)
-          }
-          FrequencyOption.Other -> {
-            otherSelected = true
-            touched = false
-            val custom = value?.takeIf { it !in QUICK_FREQUENCIES }
-            text = custom?.toString().orEmpty()
-            // A quick value no longer applies once the custom field is open; a custom one stays.
-            if (custom == null) onValueChange(null)
-          }
-        }
+        selectFrequencyOption(
+          option = option,
+          value = value,
+          onOtherSelected = { otherSelected = it },
+          onTouched = { touched = it },
+          onText = { text = it },
+          onValueChange = onValueChange,
+        )
       },
       allowOverflow = false,
       unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -132,6 +120,68 @@ fun FrequencyPicker(
         },
         onFocusLost = { touched = true },
       )
+    }
+  }
+}
+
+/**
+ * Pushes a value set from outside into the visible state: a quick value closes the custom field, a
+ * custom one opens it and fills the text when the field does not already show that number.
+ */
+private fun syncFrequencyValue(
+  value: Int?,
+  text: String,
+  otherSelected: Boolean,
+  onOtherSelected: (Boolean) -> Unit,
+  onTouched: (Boolean) -> Unit,
+  onText: (String) -> Unit,
+) {
+  when {
+    value == null -> Unit
+    value in QUICK_FREQUENCIES -> {
+      onOtherSelected(false)
+      onTouched(false)
+    }
+    !otherSelected || text.toFrequency() != value -> {
+      onOtherSelected(true)
+      onText(value.toString())
+    }
+  }
+}
+
+/** The option the group shows as selected: Other while it is open, otherwise a quick value. */
+private fun selectedFrequencyOption(otherSelected: Boolean, value: Int?): FrequencyOption? =
+  when {
+    otherSelected -> FrequencyOption.Other
+    value != null && value in QUICK_FREQUENCIES -> FrequencyOption.Quick(value)
+    else -> null
+  }
+
+/**
+ * Applies a choice of the group. A quick option resets the interaction state; Other fills the field
+ * with the stored custom value, or clears it and reports null when the stored value is a quick one.
+ */
+private fun selectFrequencyOption(
+  option: FrequencyOption,
+  value: Int?,
+  onOtherSelected: (Boolean) -> Unit,
+  onTouched: (Boolean) -> Unit,
+  onText: (String) -> Unit,
+  onValueChange: (Int?) -> Unit,
+) {
+  when (option) {
+    is FrequencyOption.Quick -> {
+      onOtherSelected(false)
+      onTouched(false)
+      onValueChange(option.value)
+    }
+    FrequencyOption.Other -> {
+      onOtherSelected(true)
+      onTouched(false)
+      val custom = value?.takeIf { it !in QUICK_FREQUENCIES }
+      onText(custom?.toString().orEmpty())
+      // A quick value no longer applies once the custom field is open; a custom one stays.
+      if (custom == null) onValueChange(null)
     }
   }
 }
