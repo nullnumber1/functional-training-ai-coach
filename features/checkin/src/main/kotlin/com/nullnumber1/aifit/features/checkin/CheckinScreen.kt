@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -54,6 +55,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -86,6 +88,8 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINU
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
 @Composable
@@ -150,40 +154,7 @@ fun CheckinScreen(
               .heightIn(min = AppTheme.sizes.primaryAction)
               .testTag(CheckinTags.PINNED),
         ) {
-          val density = LocalDensity.current
-          val iconSize = AppTheme.spacing.xl
-          var firstLineCenter by remember { mutableStateOf(0.dp) }
-          Row(
-            // Half an icon-slot to the start: the row keeps its full width for the text, while the
-            // label box moves onto the pill's center line and the icon sits beside it.
-            modifier = Modifier.fillMaxWidth().offset(x = -(AppTheme.spacing.xxl / 2)),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.Top,
-          ) {
-            Icon(
-              Icons.Default.PlayArrow,
-              contentDescription = null,
-              modifier =
-                Modifier.size(iconSize)
-                  .offset {
-                    val offset = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp)
-                    IntOffset(0, offset.roundToPx())
-                  }
-                  .testTag(CheckinTags.GENERATE_ICON),
-            )
-            Spacer(Modifier.width(AppTheme.spacing.s))
-            Text(
-              text = stringResource(R.string.checkin_generate),
-              style = MaterialTheme.typography.titleMedium,
-              // A wrapped label centers its lines; the default start alignment puts the second
-              // line under the first word instead of under the middle of the pill.
-              textAlign = TextAlign.Center,
-              onTextLayout = { layout ->
-                firstLineCenter =
-                  with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
-              },
-            )
-          }
+          GenerateLabel()
         }
       },
     ) { contentPadding ->
@@ -392,6 +363,64 @@ fun CheckinScreen(
       }
     }
   }
+}
+
+/**
+ * The icon and the label of the primary action as one centered group. A wrapped text is measured at
+ * the full width it was offered, which would leave the icon at the far edge of the pill, so the
+ * label takes the width of its longest line instead.
+ */
+@Composable
+private fun GenerateLabel() {
+  val density = LocalDensity.current
+  val iconSize = AppTheme.spacing.xl
+  var firstLineCenter by remember { mutableStateOf(0.dp) }
+  Row(verticalAlignment = Alignment.Top) {
+    Icon(
+      Icons.Default.PlayArrow,
+      contentDescription = null,
+      modifier =
+        Modifier.size(iconSize)
+          .offset {
+            val offset = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp)
+            IntOffset(0, offset.roundToPx())
+          }
+          .testTag(CheckinTags.GENERATE_ICON),
+    )
+    Spacer(Modifier.width(AppTheme.spacing.s))
+    // Written by the text while it is measured and read right after, in the same measure pass.
+    val lines = remember { LabelLines() }
+    Text(
+      text = stringResource(R.string.checkin_generate),
+      style = MaterialTheme.typography.titleMedium,
+      textAlign = TextAlign.Center,
+      onTextLayout = { layout ->
+        lines.layout = layout
+        firstLineCenter =
+          with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
+      },
+      modifier =
+        Modifier.layout { measurable, constraints ->
+          val placeable = measurable.measure(constraints)
+          val start = lines.start()
+          layout(lines.end(placeable.width) - start, placeable.height) {
+            placeable.place(-start, 0)
+          }
+        },
+    )
+  }
+}
+
+/** Horizontal extent of the widest line of a centered label, in whole pixels. */
+private class LabelLines {
+  var layout: TextLayoutResult? = null
+
+  fun start(): Int =
+    layout?.let { text -> floor((0 until text.lineCount).minOf(text::getLineLeft)).toInt() } ?: 0
+
+  fun end(width: Int): Int =
+    layout?.let { text -> ceil((0 until text.lineCount).maxOf(text::getLineRight)).toInt() }
+      ?: width
 }
 
 /** One check-in input: an island with an anchor icon and a section header above its control. */
