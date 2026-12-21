@@ -58,10 +58,16 @@ class PlaceEditorActionsTest {
       .onNodeWithTag(PlaceEditorTags.ADD_EQUIPMENT)
       .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
 
-    // Exactly one enabled button remains: the outlined Delete is disabled and the
-    // add-equipment control is a row, so Save is the only actionable primary control.
-    val enabledButtons = compose.onAllNodes(enabledButton).fetchSemanticsNodes()
-    assertEquals(1, enabledButtons.size)
+    // Exactly one enabled labelled button remains: the outlined Delete is disabled and the
+    // add-equipment control is a row, so Save is the only actionable primary control. Icon-only
+    // buttons (the overflow indicator of the place type group at a large font scale) are not
+    // primary actions and carry no text.
+    val enabledButtons = compose.onAllNodes(enabledLabelledButton).fetchSemanticsNodes()
+    assertEquals(
+      "enabled labelled buttons: ${enabledButtons.map { it.config }}",
+      1,
+      enabledButtons.size,
+    )
     assertTrue(
       "the single enabled button is not Save: ${enabledButtons.single().config}",
       enabledButtons.single().config.getOrNull(SemanticsProperties.Text)?.any {
@@ -156,6 +162,10 @@ class PlaceEditorActionsTest {
 
   private fun label(id: Int): String = context.getString(id)
 
-  private val enabledButton =
-    SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and isEnabled()
+  private val enabledLabelledButton =
+    SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
+      isEnabled() and
+      SemanticsMatcher("has text") { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.isNotBlank() }
+      }
 }
