@@ -1,0 +1,303 @@
+{
+ "title": "Лёгкая тяга, румынская тяга и аэробный AMRAP",
+ "rationale": "Два дня назад были присед, жим, подтягивания и махи, а плечи, локти, верх спины и бёдра ещё побаливают. Поэтому сегодня силовая в умеренном режиме с акцентом на горизонтальную тягу и тазобедренный шарнир, без жимов над головой и подтягиваний. Меткон на воздушной беговой дорожке с гирей до 20 кг, без фермерской ходьбы, развивает выносливость и не нагружает плечи.",
+ "estimatedMinutes": 60,
+ "blocks": [
+  {
+   "kind": "warmup",
+   "format": "flow",
+   "timer": {
+    "durationSec": null,
+    "timeCapSec": null,
+    "intervalSec": null,
+    "workSec": null,
+    "restSec": null,
+    "rounds": null
+   },
+   "items": [
+    {
+     "exerciseId": "air_runner_run",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 240,
+     "distanceM": null,
+     "calories": null,
+     "load": {
+      "kg": null,
+      "rpe": 3.0,
+      "percent1rm": null
+     },
+     "restSec": null,
+     "note": "Лёгкий темп, постепенно разгоняйтесь"
+    },
+    {
+     "exerciseId": "Cat_Stretch",
+     "newExercise": null,
+     "sets": null,
+     "reps": 10,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Плавно, раскройте верх спины"
+    },
+    {
+     "exerciseId": "Inchworm",
+     "newExercise": null,
+     "sets": null,
+     "reps": 6,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": null
+    },
+    {
+     "exerciseId": "Bodyweight_Squat",
+     "newExercise": null,
+     "sets": null,
+     "reps": 12,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Медленно, раскройте бёдра"
+    },
+    {
+     "exerciseId": "Butt_Lift_Bridge",
+     "newExercise": null,
+     "sets": null,
+     "reps": 12,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Включите ягодицы перед тягой"
+    },
+    {
+     "exerciseId": "Band_Pull_Apart",
+     "newExercise": null,
+     "sets": null,
+     "reps": 15,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Лёгкая лента, без боли в плечах и локтях"
+    },
+    {
+     "exerciseId": "Dead_Bug",
+     "newExercise": null,
+     "sets": null,
+     "reps": 10,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Медленно, поясница прижата"
+    }
+   ],
+   "note": "Около 10 минут. Перед рабочими подходами сделайте 1–2 лёгких разминочных."
+  },
+  {
+   "kind": "strength",
+   "format": "sets",
+   "timer": {
+    "durationSec": null,
+    "timeCapSec": null,
+    "intervalSec": null,
+    "workSec": null,
+    "restSec": null,
+    "rounds": null
+   },
+   "items": [
+    {
+     "exerciseId": "Dumbbell_Incline_Row",
+     "newExercise": null,
+     "sets": 3,
+     "reps": 10,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": {
+      "kg": null,
+      "rpe": 6.0,
+      "percent1rm": null
+     },
+     "restSec": 90,
+     "note": "Грудь на скамье, тянем плавно. Вес умеренный, верх спины и локти ещё восстанавливаются. Прекращайте, если появится боль в локте."
+    },
+    {
+     "exerciseId": "Romanian_Deadlift",
+     "newExercise": null,
+     "sets": 4,
+     "reps": 8,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": {
+      "kg": null,
+      "rpe": 6.0,
+      "percent1rm": null
+     },
+     "restSec": 120,
+     "note": "Нейтральная спина, бёдра назад, 3–4 повтора в запасе. Если бёдра ещё забиты, снизьте вес."
+    }
+   ],
+   "note": "Около 20 минут. Горизонтальная тяга не тренировалась неделю. Вертикальные жимы и подтягивания сегодня пропускаем из-за плеч и локтей."
+  },
+  {
+   "kind": "metcon",
+   "format": "amrap",
+   "timer": {
+    "durationSec": 840,
+    "timeCapSec": null,
+    "intervalSec": null,
+    "workSec": null,
+    "restSec": null,
+    "rounds": null
+   },
+   "items": [
+    {
+     "exerciseId": "air_runner_run",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": null,
+     "distanceM": 200,
+     "calories": null,
+     "load": {
+      "kg": null,
+      "rpe": 7.0,
+      "percent1rm": null
+     },
+     "restSec": null,
+     "note": "Ровный, сильный темп"
+    },
+    {
+     "exerciseId": "kettlebell_goblet_squat",
+     "newExercise": null,
+     "sets": null,
+     "reps": 10,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": {
+      "kg": 20.0,
+      "rpe": null,
+      "percent1rm": null
+     },
+     "restSec": null,
+     "note": "Гиря у груди, полная глубина, без спешки"
+    },
+    {
+     "exerciseId": "Jackknife_Sit-Up",
+     "newExercise": null,
+     "sets": null,
+     "reps": 10,
+     "timeSec": null,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Контролируемо, без рывков"
+    }
+   ],
+   "note": "14 минут. Первый раунд тяжёлый, но без остановок. Держите темп так, чтобы последние раунды были не хуже первых. Без тяги, жимов и фермерской ходьбы."
+  },
+  {
+   "kind": "mobility",
+   "format": "flow",
+   "timer": {
+    "durationSec": null,
+    "timeCapSec": null,
+    "intervalSec": null,
+    "workSec": null,
+    "restSec": null,
+    "rounds": null
+   },
+   "items": [
+    {
+     "exerciseId": "Kneeling_Hip_Flexor",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 60,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Каждая сторона"
+    },
+    {
+     "exerciseId": "IT_Band_and_Glute_Stretch",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 60,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Каждая сторона"
+    },
+    {
+     "exerciseId": "Hamstring_Stretch",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 60,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Каждая сторона"
+    },
+    {
+     "exerciseId": "Intermediate_Groin_Stretch",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 60,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": null
+    },
+    {
+     "exerciseId": "Chest_And_Front_Of_Shoulder_Stretch",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 45,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Мягко, без боли"
+    },
+    {
+     "exerciseId": "Childs_Pose",
+     "newExercise": null,
+     "sets": null,
+     "reps": null,
+     "timeSec": 75,
+     "distanceM": null,
+     "calories": null,
+     "load": null,
+     "restSec": null,
+     "note": "Дышите глубоко, вытягивайте верх спины"
+    }
+   ],
+   "note": "Гибкость — одна из ваших целей, поэтому не пропускайте этот блок."
+  }
+ ]
+}
