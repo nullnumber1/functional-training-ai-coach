@@ -82,6 +82,7 @@ import com.nullnumber1.aifit.core.ui.label.runTimeLabel
 import com.nullnumber1.aifit.core.ui.label.runTimePart
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.TechniqueInfoButton
+import com.nullnumber1.aifit.core.ui.technique.TechniqueNameLink
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -136,7 +137,7 @@ internal fun ProgressContent(
   techniqueOf: (suspend (String, String) -> TechniqueContent?)? = null,
 ) {
   ProgressTechniqueHost(
-    exercises = (state as? ProgressUiState.Content)?.exercises.orEmpty(),
+    exerciseNames = (state as? ProgressUiState.Content)?.exerciseNames().orEmpty(),
     techniqueOf = techniqueOf,
   ) { onTechnique ->
     when (state) {
@@ -171,32 +172,30 @@ internal fun ProgressContent(
 /**
  * Holds the open technique sheet of the progress screen. Only the exercise id is saved, so after
  * process death the sheet is resolved again from the catalog once the content is back; the name
- * comes from the same chip the button belongs to.
+ * comes from the same chip or metcon the tap belongs to.
  */
 @Composable
 internal fun ProgressTechniqueHost(
-  exercises: List<ExerciseProgressUi>,
+  exerciseNames: Map<String, String>,
   techniqueOf: (suspend (String, String) -> TechniqueContent?)?,
-  content: @Composable (onTechnique: (ExerciseProgressUi) -> Unit) -> Unit,
+  content: @Composable (onTechnique: (String) -> Unit) -> Unit,
 ) {
   var openId by rememberSaveable { mutableStateOf<String?>(null) }
   var target by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
-  val open = exercises.firstOrNull { it.exerciseId == openId }
+  val openName = openId?.let(exerciseNames::get)
   val currentTechniqueOf by rememberUpdatedState(techniqueOf)
-  LaunchedEffect(openId, open?.name) {
-    val exercise = open
+  LaunchedEffect(openId, openName) {
+    val id = openId
     target =
-      if (exercise == null) {
+      if (id == null || openName == null) {
         null
       } else {
-        currentTechniqueOf?.invoke(exercise.exerciseId, exercise.name)?.let {
-          TechniqueSheetTarget(it)
-        }
+        currentTechniqueOf?.invoke(id, openName)?.let { TechniqueSheetTarget(it) }
       }
   }
-  content { exercise ->
-    if (exercise.name.isNotBlank()) {
-      openId = exercise.exerciseId
+  content { exerciseId ->
+    if (!exerciseNames[exerciseId].isNullOrBlank()) {
+      openId = exerciseId
       target = null
     }
   }
@@ -209,11 +208,16 @@ internal fun ProgressTechniqueHost(
   )
 }
 
+/** Shown names by exercise id of everything on the screen that opens a technique. */
+private fun ProgressUiState.Content.exerciseNames(): Map<String, String> =
+  metcons.flatMap { it.exercises }.associate { it.exerciseId to it.name } +
+    exercises.associate { it.exerciseId to it.name }
+
 @Composable
 private fun ProgressCharts(
   state: ProgressUiState.Content,
   onSelectExercise: (String) -> Unit,
-  onTechnique: (ExerciseProgressUi) -> Unit,
+  onTechnique: (String) -> Unit,
   scrollConnection: NestedScrollConnection,
   scrollState: ScrollState,
   modifier: Modifier = Modifier,
@@ -237,7 +241,7 @@ private fun ProgressCharts(
       onTechnique,
       Modifier.entrance(1),
     )
-    MetconsIsland(state.metcons, Modifier.entrance(2))
+    MetconsIsland(state.metcons, onTechnique, Modifier.entrance(2))
   }
 }
 
@@ -543,7 +547,7 @@ private fun StrengthIsland(
   exercises: List<ExerciseProgressUi>,
   selectedId: String?,
   onSelectExercise: (String) -> Unit,
-  onTechnique: (ExerciseProgressUi) -> Unit,
+  onTechnique: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
@@ -590,7 +594,7 @@ private fun StrengthIsland(
           // A separate sibling: the chip keeps its tap for the chart filter.
           TechniqueInfoButton(
             exerciseName = exercise.name,
-            onClick = { onTechnique(exercise) },
+            onClick = { onTechnique(exercise.exerciseId) },
           )
         }
       }
@@ -707,7 +711,11 @@ private fun TrendBadge(trend: Trend) {
 }
 
 @Composable
-private fun MetconsIsland(metcons: List<MetconProgressUi>, modifier: Modifier = Modifier) {
+private fun MetconsIsland(
+  metcons: List<MetconProgressUi>,
+  onTechnique: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(
       title = stringResource(R.string.progress_metcons),
@@ -717,24 +725,30 @@ private fun MetconsIsland(metcons: List<MetconProgressUi>, modifier: Modifier = 
       ProgressEmptyHint(stringResource(R.string.progress_metcons_hint), BlockKind.Metcon)
     } else {
       IslandGroup(title = null) {
-        metcons.forEach { metcon -> row(metcon.key) { MetconChart(metcon) } }
+        metcons.forEach { metcon -> row(metcon.key) { MetconChart(metcon, onTechnique) } }
       }
     }
   }
 }
 
 @Composable
-private fun MetconChart(metcon: MetconProgressUi) {
+private fun MetconChart(metcon: MetconProgressUi, onTechnique: (String) -> Unit) {
   Column(
     modifier = Modifier.padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
     StatusBadge(label = metcon.formatLabel, tone = BadgeTone.Neutral)
-    Text(
-      text = metcon.exercises,
-      style = MaterialTheme.typography.titleMedium,
-      modifier = Modifier.semantics { heading() },
-    )
+    // Every name is its own full-width target, so a metcon opens each of its exercises.
+    Column {
+      metcon.exercises.forEach { exercise ->
+        TechniqueNameLink(
+          exerciseName = exercise.name,
+          onClick = { onTechnique(exercise.exerciseId) },
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+      }
+    }
     val minutesUnit = stringResource(CoreR.string.dose_unit_minutes)
     val secondsUnit = stringResource(CoreR.string.dose_unit_seconds)
     val roundsWords =
@@ -755,7 +769,10 @@ private fun MetconChart(metcon: MetconProgressUi) {
       points = metcon.points,
       contentDescription =
         spokenSummary(
-          stringResource(R.string.progress_metcon_description, metcon.exercises),
+          stringResource(
+            R.string.progress_metcon_description,
+            metcon.exercises.joinToString(", ") { it.name },
+          ),
           metcon.points,
           valueLabel,
         ),
@@ -850,14 +867,14 @@ internal val sampleProgress =
         MetconProgressUi(
           "cindy",
           "AMRAP",
-          "Burpee, Row",
+          listOf(MetconExerciseUi("burpee", "Burpee"), MetconExerciseUi("row", "Row")),
           MetconUnit.RoundsAndReps,
           series("Sep" to 4.08f, "Oct" to 5.12f, "Dec" to 5.15f),
         ),
         MetconProgressUi(
           "grace",
           "For time",
-          "Thruster",
+          listOf(MetconExerciseUi("thruster", "Thruster")),
           MetconUnit.Seconds,
           series("Sep" to 255f, "Nov" to 225f, "Dec" to 198f),
         ),

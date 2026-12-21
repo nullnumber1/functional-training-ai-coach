@@ -394,7 +394,7 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
-  fun `locked blocks show a lock and ignore clicks`() {
+  fun `locked blocks show a lock, refuse edits and still open an exercise`() {
     val events = mutableListOf<String>()
     setContent(
       content(completed = setOf(2), locked = setOf(1)),
@@ -420,7 +420,7 @@ class WorkoutPreviewScreenScreenshotTest {
         .size,
     )
 
-    assertEquals(emptyList<String>(), events)
+    assertEquals(listOf("item:1:0"), events)
   }
 
   @Test

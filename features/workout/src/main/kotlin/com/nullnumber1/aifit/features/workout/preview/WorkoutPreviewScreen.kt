@@ -643,11 +643,8 @@ private fun ItemLine(
           }
         }
       },
-    onClick =
-      if (block.locked) null
-      else {
-        { onItemClick(block.index, item.index) }
-      },
+    // A locked block is read-only, but its exercises still open their technique (#608).
+    onClick = { onItemClick(block.index, item.index) },
   )
 }
 

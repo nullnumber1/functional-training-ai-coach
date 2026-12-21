@@ -147,7 +147,7 @@ class HistoryDetailLayoutInvariantsTest(
   @Test
   fun fullContentKeepsLayoutInvariants() {
     render(longContent())
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(LONG_EXERCISE))
   }
 
   @Test
@@ -155,7 +155,7 @@ class HistoryDetailLayoutInvariantsTest(
     render(longContent())
     compose.onNodeWithText(RU_DETAIL_FOOTER).performScrollTo()
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(LONG_EXERCISE))
   }
 
   /** The full card with the longest name, three-digit weights and a long place name. */
