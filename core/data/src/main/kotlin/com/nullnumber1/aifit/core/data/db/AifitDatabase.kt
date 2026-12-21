@@ -62,7 +62,7 @@ abstract class AifitDatabase : RoomDatabase() {
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 5
+    const val VERSION = 6
     const val NAME = "aifit.db"
 
     /**
@@ -167,9 +167,22 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
+    /**
+     * F19: feedback keeps the debrief follow-up turns as JSON. Rows written before the turns were
+     * stored separately start with none; their text stays in `how_it_went`.
+     */
+    val MIGRATION_5_6 =
+      object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "ALTER TABLE `feedback` ADD COLUMN `follow_up_json` TEXT NOT NULL DEFAULT '[]'",
+          )
+        }
+      }
+
     /** Every migration, oldest first; the builder must add all of them. */
     val MIGRATIONS: List<Migration> =
-      listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+      listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
     /** The one place of a fresh install, with the starting inventory of F2. */
     private fun seedGym(db: SupportSQLiteDatabase) {

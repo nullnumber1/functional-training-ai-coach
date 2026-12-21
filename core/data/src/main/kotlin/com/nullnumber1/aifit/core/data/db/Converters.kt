@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.BlockRatingsSerializer
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.time.Instant
 import kotlinx.serialization.builtins.ListSerializer
@@ -106,8 +107,15 @@ internal class JsonConverters {
   fun jsonToRatings(value: String): Map<Int, BlockRating> =
     DbJson.decodeFromString(BlockRatingsSerializer, value)
 
+  @TypeConverter
+  fun followUpToJson(value: List<FollowUpTurn>): String = DbJson.encodeToString(followUp, value)
+
+  @TypeConverter
+  fun jsonToFollowUp(value: String): List<FollowUpTurn> = DbJson.decodeFromString(followUp, value)
+
   private companion object {
     val equipmentList = ListSerializer(Equipment.serializer())
     val indices = SetSerializer(Int.serializer())
+    val followUp = ListSerializer(FollowUpTurn.serializer())
   }
 }

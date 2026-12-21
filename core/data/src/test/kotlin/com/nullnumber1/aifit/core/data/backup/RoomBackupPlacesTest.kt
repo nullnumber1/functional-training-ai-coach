@@ -234,7 +234,7 @@ class RoomBackupPlacesTest {
         ),
         root.keys,
       )
-      assertEquals("2", root.getValue("schema_version").toString())
+      assertEquals("3", root.getValue("schema_version").toString())
       val places = root.getValue("places").jsonArray.map { it.jsonObject }
       assertEquals(
         setOf(oldGymId, parkId),

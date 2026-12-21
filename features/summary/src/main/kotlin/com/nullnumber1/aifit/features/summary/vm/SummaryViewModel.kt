@@ -21,6 +21,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -490,6 +491,7 @@ class SummaryViewModel(
         effort = effort,
         howItWent = current.summary.howItWent.ifBlank { null },
         blockRatings = ratings(current.summary),
+        followUp = followUpTurns(),
       )
     val facts = factsWithEdits()
     val written =
@@ -511,19 +513,11 @@ class SummaryViewModel(
   }
 
   /**
-   * The original note followed by every asked question and given answer, one per paragraph. The
-   * later extraction reads the same exchange the user saw, so a pending debrief loses no answer.
+   * Every answered follow-up of the running exchange in storage form. The later extraction reads
+   * the same turns the user saw, so a pending debrief loses no answer.
    */
-  private fun pendingDebriefText(summary: SummaryUiState): String? {
-    val paragraphs = buildList {
-      summary.howItWent.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
-      exchange?.turns.orEmpty().forEach { turn ->
-        turn.question.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
-        turn.answer.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
-      }
-    }
-    return paragraphs.joinToString("\n\n").takeIf { it.isNotBlank() }
-  }
+  private fun followUpTurns(): List<FollowUpTurn> =
+    exchange?.turns.orEmpty().map { FollowUpTurn(it.question, it.answer) }
 
   /** No key or an explicit choice to stop: the workout completes with its debrief pending (F19). */
   private suspend fun saveAsPending() {
@@ -534,8 +528,9 @@ class SummaryViewModel(
     val feedback =
       Feedback(
         effort = effort,
-        howItWent = pendingDebriefText(current.summary),
+        howItWent = current.summary.howItWent.ifBlank { null },
         blockRatings = ratings(current.summary),
+        followUp = followUpTurns(),
       )
     val written =
       try {
