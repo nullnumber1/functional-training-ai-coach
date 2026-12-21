@@ -1,0 +1,110 @@
+{
+ "set_logs": [
+  {
+   "block_index": 1,
+   "item_index": 0,
+   "set_index": 0,
+   "kg": 20.0,
+   "reps": null,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  },
+  {
+   "block_index": 1,
+   "item_index": 0,
+   "set_index": 1,
+   "kg": 20.0,
+   "reps": null,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  },
+  {
+   "block_index": 1,
+   "item_index": 0,
+   "set_index": 2,
+   "kg": 20.0,
+   "reps": null,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  },
+  {
+   "block_index": 1,
+   "item_index": 1,
+   "set_index": 0,
+   "kg": 60.0,
+   "reps": 8,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  },
+  {
+   "block_index": 1,
+   "item_index": 1,
+   "set_index": 1,
+   "kg": 60.0,
+   "reps": 8,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  },
+  {
+   "block_index": 1,
+   "item_index": 1,
+   "set_index": 2,
+   "kg": 60.0,
+   "reps": 8,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  },
+  {
+   "block_index": 1,
+   "item_index": 1,
+   "set_index": 3,
+   "kg": 60.0,
+   "reps": 8,
+   "time_sec": null,
+   "done": true,
+   "distance_m": null,
+   "source": "debrief"
+  }
+ ],
+ "metcon_results": [
+  {
+   "block_index": 2,
+   "rounds": 14,
+   "extra_reps": null,
+   "time_sec": null,
+   "capped_out": false,
+   "source": "debrief"
+  }
+ ],
+ "effort": 8,
+ "block_ratings": [
+  {
+   "index": 0,
+   "rating": "easy"
+  },
+  {
+   "index": 1,
+   "rating": "ok"
+  },
+  {
+   "index": 2,
+   "rating": "hard"
+  },
+  {
+   "index": 3,
+   "rating": "easy"
+  }
+ ]
+}
