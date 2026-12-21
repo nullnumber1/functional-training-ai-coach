@@ -91,6 +91,7 @@ internal fun input(
   journal: String? = null,
   catalog: List<Exercise> = listOf(exercise()),
   seed: String = "synthetic seed",
+  frequency: Int = 3,
   place: Place = testPlace,
   places: List<Place> = listOf(place),
   customNames: Map<String, String> = emptyMap(),
@@ -100,7 +101,7 @@ internal fun input(
 ): CoachContextInput =
   CoachContextInput(
     seed = seed,
-    frequencyPerWeek = 3,
+    frequencyPerWeek = frequency,
     place = place,
     places = places,
     customNames = customNames,

@@ -19,12 +19,12 @@ class ProfileTest {
   }
 
   @Test
-  fun `frequency must be between one and three`() {
-    listOf(0, -1, 4).forEach { frequency ->
+  fun `frequency must be between one and seven`() {
+    listOf(0, -1, 8).forEach { frequency ->
       assertFailsWith<IllegalArgumentException> { Profile("Synthetic seed.", frequency) }
     }
     assertEquals(1, Profile("Synthetic seed.", 1).frequencyPerWeek)
-    assertEquals(3, Profile("Synthetic seed.", 3).frequencyPerWeek)
+    assertEquals(7, Profile("Synthetic seed.", 7).frequencyPerWeek)
   }
 
   @Test

@@ -1,5 +1,7 @@
 package com.nullnumber1.aifit.features.onboarding
 
+import com.nullnumber1.aifit.core.data.profile.MAX_FREQUENCY
+import com.nullnumber1.aifit.core.data.profile.MIN_FREQUENCY
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.defaultsFor
@@ -56,7 +58,7 @@ data class OnboardingUiState(
     get() =
       when (step) {
         OnboardingStep.About -> seed.isNotBlank()
-        OnboardingStep.Frequency -> frequency != null
+        OnboardingStep.Frequency -> frequency != null && frequency in MIN_FREQUENCY..MAX_FREQUENCY
         OnboardingStep.Places -> places.isNotEmpty() && places.all { it.name.isNotBlank() }
         OnboardingStep.Coach -> true
       }
