@@ -255,8 +255,12 @@ private fun <T> InlineChoiceButtons(
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     overflowIndicator = { menuState ->
       // An unshown indicator has no layout area; the key lets layout checks skip its empty node.
+      // The explicit size keeps a shown indicator at the 48 dp touch target when space is tight.
       Box(Modifier.semantics { this[ButtonGroupOverflowIndicator] = Unit }) {
-        ButtonGroupDefaults.OverflowIndicator(menuState)
+        ButtonGroupDefaults.OverflowIndicator(
+          menuState,
+          modifier = Modifier.size(AppTheme.sizes.touchTarget),
+        )
       }
     },
   ) {
