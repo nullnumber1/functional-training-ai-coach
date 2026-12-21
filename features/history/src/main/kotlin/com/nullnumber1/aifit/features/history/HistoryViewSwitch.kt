@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowIndicator
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -62,7 +62,7 @@ internal fun HistoryViewSwitch(
     overflowIndicator = { menuState ->
       // An unshown indicator has no layout area; the key lets layout checks skip its empty node.
       // The explicit size keeps a shown indicator at the 48 dp touch target when space is tight.
-      Box(Modifier.semantics { this[ButtonGroupOverflowIndicator] = Unit }) {
+      Box(Modifier.semantics { this[ButtonGroupOverflowSlot] = Unit }) {
         ButtonGroupDefaults.OverflowIndicator(
           menuState,
           modifier = Modifier.size(AppTheme.sizes.touchTarget),
@@ -86,6 +86,8 @@ internal fun HistoryViewSwitch(
               ),
             modifier =
               Modifier.heightIn(min = AppTheme.sizes.touchTarget).semantics {
+                // A view moved into the overflow menu stays composed with no layout area.
+                this[ButtonGroupOverflowSlot] = Unit
                 // M3 ToggleButton exposes ToggleableState, not the Selected property.
                 set(SemanticsProperties.Selected, checked)
               },

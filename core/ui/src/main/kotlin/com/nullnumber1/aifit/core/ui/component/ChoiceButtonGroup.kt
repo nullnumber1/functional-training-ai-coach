@@ -256,7 +256,7 @@ private fun <T> InlineChoiceButtons(
     overflowIndicator = { menuState ->
       // An unshown indicator has no layout area; the key lets layout checks skip its empty node.
       // The explicit size keeps a shown indicator at the 48 dp touch target when space is tight.
-      Box(Modifier.semantics { this[ButtonGroupOverflowIndicator] = Unit }) {
+      Box(Modifier.semantics { this[ButtonGroupOverflowSlot] = Unit }) {
         ButtonGroupDefaults.OverflowIndicator(
           menuState,
           modifier = Modifier.size(AppTheme.sizes.touchTarget),
@@ -282,6 +282,8 @@ private fun <T> InlineChoiceButtons(
               Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
                 .heightIn(min = AppTheme.sizes.touchTarget)
                 .semantics {
+                  // An option moved into the overflow menu stays composed with no layout area.
+                  this[ButtonGroupOverflowSlot] = Unit
                   if (description != null) contentDescription = description
                   role = Role.RadioButton
                   this@semantics.selected = isSelected

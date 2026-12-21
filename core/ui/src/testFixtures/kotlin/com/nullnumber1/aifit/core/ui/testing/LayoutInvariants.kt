@@ -11,7 +11,7 @@ import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowIndicator
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import java.util.Locale
 import kotlin.math.abs
@@ -39,7 +39,7 @@ private val minimumTouchTarget = 48.dp
  * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
  * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
  * interactive size and the extended touch bounds of Material components count. A node that is
- * disabled, carries the [ButtonGroupOverflowIndicator] key while it has no layout area, or sits
+ * disabled, carries the [ButtonGroupOverflowSlot] key while it has no layout area, or sits
  * inside a scroll container and is clipped by its viewport is skipped.
  *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
@@ -90,7 +90,7 @@ private fun SemanticsNode.clickableNodes(): List<SemanticsNode> = buildList {
 
 private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): String? {
   if (node.config.getOrNull(SemanticsProperties.Disabled) != null) return null
-  if (node.allowsUnshownOverflowIndicator(root)) return null
+  if (node.isUnshownOverflowSlot(root)) return null
   if (node.isClippedByScrollContainer()) return null
   val bounds = node.touchBoundsInRoot
   // An empty rect means the node is fully clipped or not placed; there is no touch area to judge.
@@ -110,15 +110,16 @@ private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): Stri
 }
 
 /**
- * The ButtonGroup overflow indicator is composed even when it is not needed. It then has no layout
- * area, but still carries a platform-minimum touch rect; the explicit semantics key on the
- * indicator tells this check to ignore exactly that node.
+ * A ButtonGroup keeps every slot composed: the overflow indicator when it is not needed, and each
+ * item it moved into the overflow menu. Such a slot has no layout area but still carries a
+ * clipped touch rect; the explicit semantics key on the slot tells this check to skip exactly
+ * those nodes, and only while they are empty.
  */
-private fun SemanticsNode.allowsUnshownOverflowIndicator(root: SemanticsNode): Boolean {
+private fun SemanticsNode.isUnshownOverflowSlot(root: SemanticsNode): Boolean {
   if (size.width != 0 && size.height != 0) return false
   var current: SemanticsNode? = this
   while (current != null) {
-    if (current.config.getOrNull(ButtonGroupOverflowIndicator) != null) return true
+    if (current.config.getOrNull(ButtonGroupOverflowSlot) != null) return true
     if (current.id == root.id) return false
     current = current.parent
   }
