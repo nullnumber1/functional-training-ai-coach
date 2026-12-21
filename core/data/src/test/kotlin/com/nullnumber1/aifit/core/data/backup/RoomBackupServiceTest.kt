@@ -705,4 +705,25 @@ class RoomBackupServiceTest {
     )
     assertEquals(first, rootOf(capturingService.export()))
   }
+
+  @Test
+  fun `a delete after an import lowers the restored journal count`() = runTest {
+    val ids =
+      List(3) { index ->
+        workouts.createGenerated(plan("session $index"), null, 3, at(index)).also {
+          workouts.complete(it, Feedback(7, null, emptyMap()), at(index))
+        }
+      }
+    journal.save(CoachJournalEntry("Synthetic summary.", at(10), 2))
+    val exported = service.export()
+    clearData()
+    assertTrue(service.import(exported) is ImportResult.Imported)
+
+    workouts.delete(ids[2])
+    assertEquals(2, journal.latest()?.coveredCompletedCount)
+    workouts.delete(ids[0])
+    assertEquals(1, journal.latest()?.coveredCompletedCount)
+    workouts.delete(ids[1])
+    assertEquals(0, journal.latest()?.coveredCompletedCount)
+  }
 }
