@@ -18,8 +18,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -198,7 +198,8 @@ class SettingsContentScreenshotTest {
     compose
       .onNodeWithText(coreString(com.nullnumber1.aifit.core.ui.R.string.frequency_other))
       .performScrollTo()
-      .performClick()
+      // A semantics click leaves no press ripple in the capture, so the golden is stable.
+      .performSemanticsAction(SemanticsActions.OnClick)
     compose.onNodeWithTag(FrequencyPickerTags.FIELD).performScrollTo()
     compose.waitForIdle()
     compose.assertScreenLayout()
