@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
@@ -26,6 +27,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
+import com.nullnumber1.aifit.core.data.profile.MAX_FREQUENCY
+import com.nullnumber1.aifit.core.data.profile.MIN_FREQUENCY
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
@@ -139,6 +142,23 @@ class SettingsContentScreenshotTest {
   @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi", fontScale = 2f)
   fun frequencyOtherRussianLargeFont() = captureFrequencyOther("ru", 2f)
 
+  /** Other selected with an empty field: the neutral range hint must stay visible. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi")
+  fun frequencyOtherNeutralEnglish() = captureFrequencyNeutral("en", 1f)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w360dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun frequencyOtherNeutralEnglishLargeFont() = captureFrequencyNeutral("en", 2f)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi")
+  fun frequencyOtherNeutralRussian() = captureFrequencyNeutral("ru", 1f)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w360dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun frequencyOtherNeutralRussianLargeFont() = captureFrequencyNeutral("ru", 2f)
+
   private fun captureFrequencyOther(locale: String, fontScale: Float) {
     val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
@@ -153,7 +173,9 @@ class SettingsContentScreenshotTest {
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
-    assertErrorFullyVisible()
+    assertSupportingTextFullyVisible(
+      coreString(com.nullnumber1.aifit.core.ui.R.string.frequency_error_range),
+    )
     assertFieldLabelOnOneLine()
     compose
       .onRoot()
@@ -163,11 +185,48 @@ class SettingsContentScreenshotTest {
     compose.assertContrastGuardAcrossThemes(theme)
   }
 
-  /** The range error is a separate node: check both its own layout and every clipping ancestor. */
-  private fun assertErrorFullyVisible() {
-    val text =
-      ApplicationProvider.getApplicationContext<Context>()
-        .getString(com.nullnumber1.aifit.core.ui.R.string.frequency_error_range)
+  private fun captureFrequencyNeutral(locale: String, fontScale: Float) {
+    val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+        AppTheme(theme.value) {
+          ScreenshotContent(state = previewSettingsUiState.copy(frequency = 2))
+        }
+      }
+    }
+    compose
+      .onNodeWithText(coreString(com.nullnumber1.aifit.core.ui.R.string.frequency_other))
+      .performScrollTo()
+      .performClick()
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performScrollTo()
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose
+      .onNodeWithText(coreString(com.nullnumber1.aifit.core.ui.R.string.frequency_error_range))
+      .assertDoesNotExist()
+    assertSupportingTextFullyVisible(
+      coreString(
+        com.nullnumber1.aifit.core.ui.R.string.frequency_range_hint,
+        MIN_FREQUENCY,
+        MAX_FREQUENCY,
+      ),
+    )
+    assertFieldLabelOnOneLine()
+    compose
+      .onRoot()
+      .captureRoboImage(
+        "src/test/screenshots/settings_content_frequency_neutral_${locale}_font_${fontScale.toInt()}.png",
+      )
+    compose.assertContrastGuardAcrossThemes(theme)
+  }
+
+  private fun coreString(id: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+
+  /** The supporting text is a separate node: check its layout and every clipping ancestor. */
+  private fun assertSupportingTextFullyVisible(text: String) {
     val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
     val bounds = node.boundsInRoot
     val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot

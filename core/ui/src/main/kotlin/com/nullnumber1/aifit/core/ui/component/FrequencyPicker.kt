@@ -13,9 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,7 +49,8 @@ object FrequencyPickerTags {
  * 3 plus an "Other" option that opens a numeric field for any value in
  * [MIN_FREQUENCY]..[MAX_FREQUENCY]. A stored value outside the quick options opens the field with
  * that value. The field accepts only whole numbers and reports null while it is empty or out of
- * range, so the caller can keep its action disabled; the range error stays next to the field.
+ * range, so the caller can keep its action disabled. Until the user types or leaves the field it
+ * shows the allowed range as a hint; after that an empty or out-of-range value shows the error.
  */
 @Composable
 fun FrequencyPicker(
@@ -62,17 +65,21 @@ fun FrequencyPicker(
   var text by rememberSaveable {
     mutableStateOf(value?.takeIf { it !in QUICK_FREQUENCIES }?.toString().orEmpty())
   }
+  // The range error waits for a real interaction: typing in the field or leaving it.
+  var touched by rememberSaveable { mutableStateOf(false) }
   // A value set from outside (the stored profile or a quick tap) drives the visible selection.
   LaunchedEffect(value) {
     if (value == null) return@LaunchedEffect
     if (value in QUICK_FREQUENCIES) {
       otherSelected = false
+      touched = false
     } else if (!otherSelected || text.toFrequency() != value) {
       otherSelected = true
       text = value.toString()
     }
   }
-  val error = otherSelected && text.toFrequency() == null
+  val parsed = text.toFrequency()
+  val error = otherSelected && touched && parsed == null
   Column(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -95,10 +102,12 @@ fun FrequencyPicker(
         when (option) {
           is FrequencyOption.Quick -> {
             otherSelected = false
+            touched = false
             onValueChange(option.value)
           }
           FrequencyOption.Other -> {
             otherSelected = true
+            touched = false
             val custom = value?.takeIf { it !in QUICK_FREQUENCIES }
             text = custom?.toString().orEmpty()
             // A quick value no longer applies once the custom field is open; a custom one stays.
@@ -115,19 +124,29 @@ fun FrequencyPicker(
       CustomFrequencyField(
         text = text,
         error = error,
+        showRangeHint = !touched && parsed == null,
         onTextChange = {
+          touched = true
           text = it
           onValueChange(it.toFrequency())
         },
+        onFocusLost = { touched = true },
       )
     }
   }
 }
 
-/** The numeric part of the control: digits only and the range error. */
+/** The numeric part of the control: digits only, the range hint and the range error. */
 @Composable
-private fun CustomFrequencyField(text: String, error: Boolean, onTextChange: (String) -> Unit) {
+private fun CustomFrequencyField(
+  text: String,
+  error: Boolean,
+  showRangeHint: Boolean,
+  onTextChange: (String) -> Unit,
+  onFocusLost: () -> Unit,
+) {
   val focusManager = LocalFocusManager.current
+  var hadFocus by remember { mutableStateOf(false) }
   OutlinedTextField(
     value = text,
     onValueChange = { raw ->
@@ -136,16 +155,24 @@ private fun CustomFrequencyField(text: String, error: Boolean, onTextChange: (St
     label = { Text(stringResource(R.string.frequency_field_label)) },
     isError = error,
     supportingText =
-      if (error) {
-        { Text(stringResource(R.string.frequency_error_range)) }
-      } else {
-        null
+      when {
+        error -> {
+          { Text(stringResource(R.string.frequency_error_range)) }
+        }
+        showRangeHint -> {
+          { Text(stringResource(R.string.frequency_range_hint, MIN_FREQUENCY, MAX_FREQUENCY)) }
+        }
+        else -> null
       },
     keyboardOptions =
       KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
     singleLine = true,
-    modifier = Modifier.fillMaxWidth().testTag(FrequencyPickerTags.FIELD),
+    modifier =
+      Modifier.fillMaxWidth().testTag(FrequencyPickerTags.FIELD).onFocusChanged { focusState ->
+        if (hadFocus && !focusState.isFocused) onFocusLost()
+        hadFocus = focusState.isFocused
+      },
   )
 }
 
@@ -163,9 +190,9 @@ private fun FrequencyPickerOtherPreview() {
   }
 }
 
-@Preview(name = "Frequency picker, range error")
+@Preview(name = "Frequency picker, range hint")
 @Composable
-private fun FrequencyPickerErrorPreview() {
+private fun FrequencyPickerRangeHintPreview() {
   AppTheme {
     Surface {
       FrequencyPicker(value = 9, onValueChange = {}, optionLabel = { "$it per week" })

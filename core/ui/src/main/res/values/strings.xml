@@ -28,6 +28,7 @@
   <!-- Weekly frequency control shared by onboarding and Settings. -->
   <string name="frequency_other">Other</string>
   <string name="frequency_field_label">Per week</string>
+  <string name="frequency_range_hint">From %1$d to %2$d</string>
   <string name="frequency_error_range">Enter a number from 1 to 7</string>
   <!-- Sample content of the shared modal sheet screenshot test. -->
   <string name="modal_sheet_sample_title">Sheet title</string>

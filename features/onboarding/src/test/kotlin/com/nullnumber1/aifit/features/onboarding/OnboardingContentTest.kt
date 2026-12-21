@@ -118,6 +118,33 @@ class OnboardingContentTest {
   }
 
   @Test
+  fun `picking other with an empty field keeps next disabled without an error`() {
+    var state by
+      mutableStateOf(
+        OnboardingUiState(step = OnboardingStep.Frequency, seed = "Synthetic seed.", frequency = 2),
+      )
+    compose.setContent {
+      AppTheme {
+        Surface {
+          OnboardingContent(
+            state = state,
+            onEvent = { event -> state = OnboardingReducer.reduce(state, event) },
+            onCheckConnection = {},
+            onFinish = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Next").assertIsEnabled()
+    compose.onNodeWithText("Other").performClick()
+
+    compose.onNodeWithText("Next").assertIsNotEnabled()
+    compose.onNodeWithText("Enter a number from 1 to 7").assertDoesNotExist()
+    compose.onNodeWithText("From 1 to 7").assertExists()
+  }
+
+  @Test
   fun `empty places step shows the designed empty state instead of a line of text`() {
     compose.setContent {
       AppTheme {
