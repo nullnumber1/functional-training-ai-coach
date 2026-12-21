@@ -46,6 +46,7 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
@@ -443,8 +444,8 @@ class WorkoutPreviewScreenScreenshotTest {
         .boundsInRoot
 
     assertTrue(
-      "Block starts at ${block.top} while the scroll area starts at ${viewport.top}",
       abs(block.top - viewport.top) <= 1f,
+      "Block starts at ${block.top} while the scroll area starts at ${viewport.top}",
     )
   }
 
