@@ -118,9 +118,6 @@
   <string name="settings_speech">Распознавание речи</string>
   <string name="settings_speech_model">Модель</string>
   <string name="settings_speech_not_installed">Не загружена</string>
-  <string name="settings_speech_downloading">Загрузка</string>
-  <string name="settings_speech_download_progress">%1$d из %2$d МБ</string>
-  <string name="settings_speech_installing">Установка</string>
   <string name="settings_speech_ready">Установлена</string>
   <plurals name="settings_speech_size">
     <item quantity="one">%1$s МБ</item>
@@ -132,9 +129,6 @@
   <string name="settings_speech_delete">Удалить</string>
   <string name="settings_speech_delete_title">Удалить модель распознавания?</string>
   <string name="settings_speech_delete_body">Диктовка не будет работать, пока модель не загружена снова.</string>
-  <string name="settings_speech_failure_network">Нет подключения. Повторите загрузку</string>
-  <string name="settings_speech_failure_checksum">Файл повреждён. Повторите загрузку</string>
-  <string name="settings_speech_failure_storage">Недостаточно места на телефоне</string>
   <string name="settings_speech_failure_storage_free">Недостаточно места на телефоне. Освободите %1$s и повторите попытку.</string>
   <string name="settings_data">Данные</string>
   <string name="settings_export">Экспорт в файл</string>

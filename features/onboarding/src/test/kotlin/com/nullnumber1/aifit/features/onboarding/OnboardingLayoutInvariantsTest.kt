@@ -7,6 +7,8 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
+import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
@@ -50,6 +52,24 @@ class OnboardingLayoutInvariantsTest(
   @Test
   fun aboutStepKeepsLayoutInvariants() {
     render(state(OnboardingStep.About).copy(seed = LONG_EXERCISE))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun aboutStepWithDownloadKeepsLayoutInvariants() {
+    render(
+      state(OnboardingStep.About).copy(seed = LONG_EXERCISE),
+      speechDownload = SpeechDownloadStatus.Downloading(40_000_000L, 247_400_177L),
+    )
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun aboutStepWithFailedDownloadKeepsLayoutInvariants() {
+    render(
+      state(OnboardingStep.About).copy(seed = LONG_EXERCISE),
+      speechDownload = SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network),
+    )
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
@@ -106,9 +126,25 @@ class OnboardingLayoutInvariantsTest(
       inventory = mapOf(EquipmentRef.BuiltIn(Equipment.Kettlebell) to EquipmentStatus.Unverified),
     )
 
-  private fun render(state: OnboardingUiState) {
+  private fun render(
+    state: OnboardingUiState,
+    speechDownload: SpeechDownloadStatus? = null,
+  ) {
     compose.setContent {
-      matrix.Content { AppTheme { Surface { OnboardingContent(state, {}, {}, {}) } } }
+      matrix.Content {
+        AppTheme {
+          Surface {
+            OnboardingContent(
+              state,
+              {},
+              {},
+              {},
+              speechDownload = speechDownload,
+              onRetrySpeechDownload = {},
+            )
+          }
+        }
+      }
     }
     compose.waitForIdle()
   }

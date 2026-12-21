@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
+import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 
@@ -28,15 +30,20 @@ private const val tolerancePx = 1f
  * its end, which is when the last element must be fully visible. The tree walked is the one
  * selected by [root]'s finder; pass an unmerged interaction when text is merged into its parent.
  *
- * Compose UI Test 1.13.1 does not expose `enableAccessibilityChecks()` on the test classpath: the
- * API moved to the separate `ui-test-junit4-accessibility` artifact. Enabling the Compose
- * accessibility checks is tracked in #472; do it there once that artifact may be added to the test
- * dependencies.
+ * Accessibility checks run for every case as well: the helper enables the Compose accessibility
+ * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
+ * Test Framework fails the case.
+ *
+ * Under Robolectric the framework does not evaluate Compose content: it reports NOT_RUN for
+ * `AndroidComposeView` ("Composable content is not evaluated in this environment"), so the touch
+ * target size, speakable text and contrast of composables are not checked there. Only platform
+ * views, such as those hosted by `AndroidView`, are evaluated in JVM tests.
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,
   sheetBottomPx: Float? = null,
 ) {
+  enableAccessibilityChecks()
   waitForIdle()
   val rootNode = root.fetchSemanticsNode()
   val rootBounds = rootNode.boundsInRoot
@@ -51,6 +58,9 @@ fun ComposeTestRule.assertLayoutInvariants(
   check(violations.isEmpty()) {
     "Layout invariants are violated:\n" + violations.joinToString("\n")
   }
+  // No action follows the assertion in most matrix cases, so trigger the accessibility check
+  // explicitly instead of waiting for the next interaction.
+  root.tryPerformAccessibilityChecks()
 }
 
 private fun SemanticsNode.textNodes(): List<SemanticsNode> = buildList {

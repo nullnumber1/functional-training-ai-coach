@@ -5,4 +5,12 @@
   <string name="speech_model_download_body">It is %1$d MB and is needed only once.</string>
   <string name="speech_model_download">Download</string>
   <string name="speech_model_cancel">Cancel</string>
+  <!-- F11/F14: the shared download status under the model row and in onboarding. -->
+  <string name="speech_model_downloading">Downloading</string>
+  <string name="speech_model_download_progress">%1$d of %2$d MB</string>
+  <string name="speech_model_installing">Installing</string>
+  <string name="speech_model_failure_network">No connection. Try downloading again</string>
+  <string name="speech_model_failure_checksum">The file is damaged. Try downloading again</string>
+  <string name="speech_model_failure_storage">Not enough space on the phone</string>
+  <string name="speech_model_retry">Retry</string>
 </resources>
