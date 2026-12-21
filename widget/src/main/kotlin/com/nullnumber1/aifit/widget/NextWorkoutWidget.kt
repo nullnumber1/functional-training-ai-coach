@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
@@ -24,6 +26,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -37,6 +40,7 @@ import androidx.glance.layout.size
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
+import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -56,18 +60,33 @@ class NextWorkoutWidget : GlanceAppWidget() {
 
   override val sizeMode: SizeMode = SizeMode.Exact
 
+  override val stateDefinition: GlanceStateDefinition<*> = WidgetRefreshDefinition
+
+  /**
+   * Glance does not call this again while a session runs, so the content follows [WidgetRefresh]
+   * and loads the state itself. A newer request cancels the load of the previous one.
+   */
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val snapshot = runCatching {
-      (context.applicationContext as WidgetDataSourceOwner).widgetDataSource.load()
+    val frames = WidgetFrames(loadFrame(context))
+    provideContent {
+      val refresh = currentState<WidgetRefresh>()
+      LaunchedEffect(refresh) { frames.follow(refresh) { loadFrame(context) } }
+      val frame = frames.current
+      key(frame) { WidgetContent(frame.snapshot.state, frame.snapshot.theme) }
     }
+  }
+}
+
+/** A failed load shows the empty state; the next update loads again. */
+private suspend fun loadFrame(context: Context): WidgetFrame =
+  WidgetFrame(
+    runCatching { (context.applicationContext as WidgetDataSourceOwner).widgetDataSource.load() }
       .onFailure { error ->
         if (error is CancellationException) throw error
         Log.w(TAG, "Unable to load widget state", error)
       }
-      .getOrDefault(WidgetSnapshot(WidgetState.NoNext(null)))
-    provideContent { WidgetContent(snapshot.state, snapshot.theme) }
-  }
-}
+      .getOrDefault(WidgetSnapshot(WidgetState.NoNext(null))),
+  )
 
 /** Refreshes every pinned [NextWorkoutWidget] instance without leaking Glance onto `:app`. */
 suspend fun updateAllNextWorkoutWidgets(context: Context) {
