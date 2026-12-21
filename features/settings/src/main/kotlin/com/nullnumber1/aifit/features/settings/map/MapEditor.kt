@@ -7,18 +7,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +45,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -150,37 +153,60 @@ internal fun MapEditor(
             ),
       )
     }
-    // The two actions share a row only while both fit side by side. At a large font scale the
-    // confirm label needs the whole width to keep its longest word whole, so FlowRow stacks them
-    // instead of squeezing a mid-word break into the button.
-    FlowRow(
+    MapActions(
+      canSet = loadState == MapLoadState.Content,
+      onSet = { onSet(currentCamera.target) },
+      onCancel = onCancel,
+      modifier = Modifier.align(Alignment.BottomCenter),
+    )
+  }
+}
+
+/** The primary action takes the full width; Cancel is secondary, on its own line below it. */
+@Composable
+private fun MapActions(
+  canSet: Boolean,
+  onSet: () -> Unit,
+  onCancel: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  ) {
+    Button(
+      onClick = onSet,
+      enabled = canSet,
       modifier =
-        Modifier.align(Alignment.BottomCenter)
-          .windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(AppTheme.spacing.l),
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      itemVerticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction)
+          .testTag(MapEditorTags.SET),
     ) {
-      Button(
-        onClick = onCancel,
-        colors =
-          ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-          ),
-        modifier =
-          Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(MapEditorTags.CANCEL),
-      ) {
-        Text(stringResource(R.string.settings_map_cancel))
-      }
-      Button(
-        onClick = { onSet(currentCamera.target) },
-        enabled = loadState == MapLoadState.Content,
-        modifier = Modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(MapEditorTags.SET),
-      ) {
-        Text(stringResource(R.string.settings_map_set))
-      }
+      Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        modifier = Modifier.testTag(MapEditorTags.SET_ICON),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(stringResource(R.string.settings_map_set), textAlign = TextAlign.Center)
+    }
+    Button(
+      onClick = onCancel,
+      colors =
+        ButtonDefaults.filledTonalButtonColors(
+          containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.touchTarget)
+          .testTag(MapEditorTags.CANCEL),
+    ) {
+      Text(stringResource(R.string.settings_map_cancel))
     }
   }
 }
@@ -245,6 +271,7 @@ internal object MapEditorTags {
   const val RETRY = "map-editor-retry"
   const val CANCEL = "map-editor-cancel"
   const val SET = "map-editor-set"
+  const val SET_ICON = "map-editor-set-icon"
 }
 
 /** Studio previews must not construct a native MapView. */
