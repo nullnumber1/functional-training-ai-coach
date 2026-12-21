@@ -10,9 +10,15 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val tolerancePx = 1f
+private val minimumTouchTarget = 48.dp
 
 /**
  * Fails on layout defects that a golden records only as a change: visually clipped text, a wrap
@@ -30,14 +36,17 @@ private const val tolerancePx = 1f
  * its end, which is when the last element must be fully visible. The tree walked is the one
  * selected by [root]'s finder; pass an unmerged interaction when text is merged into its parent.
  *
+ * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
+ * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
+ * interactive size and the extended touch bounds of Material components count. A node that is
+ * disabled, carries the [ButtonGroupOverflowSlot] key while it has no layout area, or sits inside a
+ * scroll container and is clipped by its viewport is skipped.
+ *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
  * Test Framework fails the case.
  *
- * Under Robolectric the framework does not evaluate Compose content: it reports NOT_RUN for
- * `AndroidComposeView` ("Composable content is not evaluated in this environment"), so the touch
- * target size, speakable text and contrast of composables are not checked there. Only platform
- * views, such as those hosted by `AndroidView`, are evaluated in JVM tests.
+ * Under Robolectric the framework does not evaluate Compose content, only platform views (#472).
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,
@@ -53,6 +62,9 @@ fun ComposeTestRule.assertLayoutInvariants(
     findings += midWordViolations(node)
     outsideRootViolation(node, rootBounds)?.let(findings::add)
     belowSheetViolation(node, sheetBottomPx, rootBounds)?.let(findings::add)
+  }
+  rootNode.clickableNodes().forEach { node ->
+    touchTargetViolation(node, rootNode)?.let(findings::add)
   }
   val violations = findings.distinct()
   check(violations.isEmpty()) {
@@ -70,6 +82,62 @@ private fun SemanticsNode.textNodes(): List<SemanticsNode> = buildList {
 
 private fun SemanticsNode.isTextNode(): Boolean =
   config.getOrNull(SemanticsProperties.Text)?.isNotEmpty() == true && !isInsideTextField()
+
+private fun SemanticsNode.clickableNodes(): List<SemanticsNode> = buildList {
+  if (config.getOrNull(SemanticsActions.OnClick) != null) add(this@clickableNodes)
+  children.forEach { addAll(it.clickableNodes()) }
+}
+
+private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): String? {
+  if (node.config.getOrNull(SemanticsProperties.Disabled) != null) return null
+  if (node.isUnshownOverflowSlot(root)) return null
+  if (node.isClippedByScrollContainer()) return null
+  val bounds = node.touchBoundsInRoot
+  // An empty rect means the node is fully clipped or not placed; there is no touch area to judge.
+  if (!bounds.isValid() || bounds.isEmpty) return null
+  val density = node.layoutInfo.density
+  val minimumPx = with(density) { minimumTouchTarget.toPx() }
+  val wideEnough = bounds.width + tolerancePx >= minimumPx
+  val tallEnough = bounds.height + tolerancePx >= minimumPx
+  if (wideEnough && tallEnough) return null
+  val width = with(density) { bounds.width.toDp() }.value.dpLabel()
+  val height = with(density) { bounds.height.toDp() }.value.dpLabel()
+  val layoutWidth = with(density) { node.size.width.toDp() }.value.dpLabel()
+  val layoutHeight = with(density) { node.size.height.toDp() }.value.dpLabel()
+  val target = minimumTouchTarget.value.dpLabel()
+  return "${node.describeNode()} has a ${width}x$height dp touch target, smaller than " +
+    "${target}x$target dp (layout ${layoutWidth}x$layoutHeight dp)"
+}
+
+/**
+ * A ButtonGroup keeps every slot composed: the overflow indicator when it is not needed, and each
+ * item it moved into the overflow menu. Such a slot has no layout area but still carries a clipped
+ * touch rect; the explicit semantics key on the slot tells this check to skip exactly those nodes,
+ * and only while they are empty.
+ */
+private fun SemanticsNode.isUnshownOverflowSlot(root: SemanticsNode): Boolean {
+  if (size.width != 0 && size.height != 0) return false
+  var current: SemanticsNode? = this
+  while (current != null) {
+    if (current.config.getOrNull(ButtonGroupOverflowSlot) != null) return true
+    if (current.id == root.id) return false
+    current = current.parent
+  }
+  return false
+}
+
+/** A scroll child may be partially scrolled out of its viewport, so its touch area is clipped. */
+private fun SemanticsNode.isClippedByScrollContainer(): Boolean {
+  if (nearestScrollContainer() == null) return false
+  val visual = boundsInRoot
+  return visual.width < size.width - tolerancePx || visual.height < size.height - tolerancePx
+}
+
+private fun Float.dpLabel(): String {
+  val rounded = roundToInt()
+  return if (abs(this - rounded) < 0.05f) rounded.toString()
+  else String.format(Locale.ROOT, "%.1f", this)
+}
 
 private fun SemanticsNode.allowsTruncation(root: SemanticsNode): Boolean {
   var current: SemanticsNode? = this
@@ -134,19 +202,18 @@ private fun SemanticsNode.isInScrollContainerThatHasNotReachedEnd(): Boolean {
 private fun SemanticsNode.nearestScrollContainer(): SemanticsNode? {
   var current = parent
   while (current != null) {
-    if (
-      current.config.getOrNull(SemanticsActions.ScrollBy) != null ||
-        current.config.getOrNull(SemanticsActions.ScrollByOffset) != null ||
-        current.config.getOrNull(SemanticsActions.ScrollToIndex) != null ||
-        current.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
-        current.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
-    ) {
-      return current
-    }
+    if (current.isScrollContainer()) return current
     current = current.parent
   }
   return null
 }
+
+private fun SemanticsNode.isScrollContainer(): Boolean =
+  config.getOrNull(SemanticsActions.ScrollBy) != null ||
+    config.getOrNull(SemanticsActions.ScrollByOffset) != null ||
+    config.getOrNull(SemanticsActions.ScrollToIndex) != null ||
+    config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
+    config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
 
 private fun SemanticsNode.textLayouts(): List<TextLayoutResult> {
   val action = config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
@@ -164,3 +231,14 @@ private fun SemanticsNode.describeText(): String =
       it.isNotBlank()
     }
     ?: "<text>"
+
+private fun SemanticsNode.describeNode(): String =
+  config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.isNotBlank() }
+    ?: config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")?.takeIf {
+      it.isNotBlank()
+    }
+    ?: config
+      .getOrNull(SemanticsProperties.Text)
+      ?.joinToString(" ") { it.text }
+      ?.takeIf { it.isNotBlank() }
+    ?: "<clickable node>"

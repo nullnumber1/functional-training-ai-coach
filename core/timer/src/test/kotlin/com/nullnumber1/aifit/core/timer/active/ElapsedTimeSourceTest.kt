@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.timer.active
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -55,5 +56,22 @@ class ElapsedTimeSourceTest {
     val mark = source.markAt(0L)
     assertFailsWith<IllegalArgumentException> { mark + Duration.INFINITE }
     assertFailsWith<IllegalArgumentException> { mark - Duration.INFINITE }
+  }
+
+  @Test
+  fun `a mark has passed once the clock reaches it`() {
+    val mark = source.markAt(10_000_000_000L)
+
+    now = 9_999_999_999L
+    assertFalse(mark.hasPassedNow())
+    assertTrue(mark.hasNotPassedNow())
+
+    now = 10_000_000_000L
+    assertTrue(mark.hasPassedNow())
+    assertFalse(mark.hasNotPassedNow())
+
+    now = 10_000_000_001L
+    assertTrue(mark.hasPassedNow())
+    assertFalse(mark.hasNotPassedNow())
   }
 }
