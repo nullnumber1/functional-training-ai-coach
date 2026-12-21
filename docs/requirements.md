@@ -50,7 +50,7 @@ A personal AI coach for functional training in the gym, at home and outdoors. Op
 
 ### F1. First launch
 - Seed entry — free text about yourself, goals and experience. Pre-filled with an example, editable.
-- Target frequency (1–3 times a week) — one structured field.
+- Target frequency (1–7 times a week; 1, 2 and 3 are offered as quick choices, any other value is entered) — one structured field.
 - Places (F17): the user adds the places they train at and fills each inventory from the pool with suggestions and search (F2). At least one place is required.
 - AI settings: base URL, model, key (F14). Without them generation is unavailable; the screen explains why.
 
