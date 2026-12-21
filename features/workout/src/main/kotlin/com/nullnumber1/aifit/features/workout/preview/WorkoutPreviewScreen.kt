@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -419,7 +420,8 @@ private fun ContentBody(
 /**
  * Scrolls the requested block to the top of the viewport once. The target waits for both the block
  * position and the viewport origin, and the flag keeps a later layout pass or the owner's own
- * scrolling from moving the plan again.
+ * scrolling from moving the plan again. It is saved with the scroll position: rotation, process
+ * death or coming back from the run must not jump to the block a second time.
  */
 @Composable
 private fun ScrollToBlockOnce(
@@ -428,7 +430,7 @@ private fun ScrollToBlockOnce(
   viewportOrigin: Offset,
   scrollState: ScrollState,
 ) {
-  var scrolled by remember(blockIndex) { mutableStateOf(false) }
+  var scrolled by rememberSaveable(blockIndex) { mutableStateOf(false) }
   LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolled) {
     if (scrolled) return@LaunchedEffect
     val index = blockIndex ?: return@LaunchedEffect

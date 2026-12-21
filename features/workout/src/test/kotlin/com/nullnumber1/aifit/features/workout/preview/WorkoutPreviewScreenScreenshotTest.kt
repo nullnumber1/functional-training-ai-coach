@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -448,6 +449,43 @@ class WorkoutPreviewScreenScreenshotTest {
       "Block starts at ${block.top} while the scroll area starts at ${viewport.top}",
     )
   }
+
+  @Test
+  fun `a restored preview keeps the owner's scroll position instead of the block`() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      AppTheme {
+        WorkoutPreviewScreen(
+          content(),
+          onBack = {},
+          onStart = {},
+          onItemClick = { _, _ -> },
+          onTimerClick = {},
+          onAddItem = {},
+          onConfirmSuggestion = { _, _ -> },
+          onFeedbackChange = {},
+          onRework = {},
+          onDismissConfirmError = {},
+          timeSource = ElapsedTimeSource { 0L },
+          blockIndex = 2,
+        )
+      }
+    }
+    compose.onNodeWithTag(PreviewActionTags.block(0), useUnmergedTree = true).performScrollTo()
+    val before = blockTop(0)
+
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+
+    assertEquals(before, blockTop(0), 1f)
+  }
+
+  private fun blockTop(index: Int): Float =
+    compose
+      .onNodeWithTag(PreviewActionTags.block(index), useUnmergedTree = true)
+      .fetchSemanticsNode()
+      .positionInRoot
+      .y
 
   @Test
   fun `an in progress preview continues the run and offers no plan changes`() {
