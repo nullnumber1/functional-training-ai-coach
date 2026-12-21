@@ -48,17 +48,25 @@ class TimerEngineBoundaryTest {
   }
 
   @Test
-  fun `finish one tick before the end reports pending events and the manual finish`() {
+  fun `finish one nanosecond before the end reports pending events and the manual finish`() {
     val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
-    advance(69)
+    clock += 70.seconds - 1.nanoseconds
 
     val signals = engine.finish()
 
     assertEquals(Finished(FinishReason.Manual), signals.last())
-    // The events pending at 69 s are reported by the same call, not lost.
+    // The events pending just before the end are reported by the same call, not lost.
     assertTrue(ThreeSecondWarning(TimerPhase.Work, 1) in signals)
     assertEquals(emptyList(), engine.signals())
     assertEquals(emptyList(), engine.finish())
+  }
+
+  @Test
+  fun `signals returns the scheduled event of its window`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+    advance(5)
+
+    assertEquals(listOf(CountdownBeep(TimerPhase.Countdown, 0)), engine.signals())
   }
 
   @Test
@@ -113,6 +121,19 @@ class TimerEngineBoundaryTest {
       engine.signalsBetween(14.seconds, 15.seconds),
     )
     assertEquals(emptyList(), engine.signalsBetween(15.seconds, 16.seconds))
+  }
+
+  @Test
+  fun `a manual finish hides the scheduled event at the same position`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+    advance(10)
+    engine.finish()
+
+    // PhaseChanged(Work, 1) is scheduled exactly where the manual finish happened.
+    assertEquals(
+      listOf(Finished(FinishReason.Manual)),
+      engine.signalsBetween(9500.milliseconds, 10.seconds),
+    )
   }
 
   @Test

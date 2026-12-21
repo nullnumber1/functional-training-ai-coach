@@ -678,10 +678,21 @@ class TimerRuntimeTest {
 
       // The replaced ticker would fire at 3 s; the restored one fires at 3.5 s.
       advance(500)
-      assertEquals(2, f.sink.signals.size)
+      f.sink.assertSignals(beeps(TimerPhase.Rest, 1, 1) + listOf(restWarn()))
       advance(500)
       f.sink.assertSignals(
         beeps(TimerPhase.Rest, 1, 1) + listOf(restWarn()) + beeps(TimerPhase.Rest, 1, 3),
       )
+    }
+
+  @Test
+  fun `a tick without a run has no work left`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture()
+      val tickOnce = TimerRuntime::class.java.getDeclaredMethod("tickOnce")
+      tickOnce.isAccessible = true
+
+      // The loop only ticks with a run, so its defensive check is pinned directly.
+      assertEquals(false, tickOnce.invoke(f.runtime))
     }
 }
