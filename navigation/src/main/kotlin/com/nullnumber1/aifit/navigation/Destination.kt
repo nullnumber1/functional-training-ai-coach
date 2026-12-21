@@ -15,7 +15,12 @@ sealed interface Destination : NavKey {
 
   @Serializable data object Checkin : Destination
 
-  @Serializable data class WorkoutPreview(val workoutId: String) : Destination
+  /**
+   * [blockIndex] scrolls the preview to that block once it opens; null keeps the top of the plan.
+   * The default keeps back stacks saved by older builds readable.
+   */
+  @Serializable
+  data class WorkoutPreview(val workoutId: String, val blockIndex: Int? = null) : Destination
 
   @Serializable data class WorkoutRun(val workoutId: String) : Destination
 
