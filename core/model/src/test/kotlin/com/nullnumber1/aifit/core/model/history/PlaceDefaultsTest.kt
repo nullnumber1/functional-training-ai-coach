@@ -116,6 +116,32 @@ class PlaceDefaultsTest {
     assertEquals("park", defaultPlaceId(options, monday, zone))
   }
 
+  @Test
+  fun `the newer first same weekday workout wins over an older second one`() {
+    val options =
+      CheckinOptions(
+        places = places,
+        workouts =
+          listOf(
+            record(
+              "first-newer",
+              "2026-12-01T09:00:00Z",
+              "gym",
+              completed = true,
+              completedAt = "2026-12-14T09:00:00Z",
+            ),
+            record(
+              "second-older",
+              "2026-12-13T09:00:00Z",
+              "park",
+              completed = true,
+              completedAt = "2026-12-14T08:00:00Z",
+            ),
+          ),
+      )
+    assertEquals("gym", defaultPlaceId(options, monday, zone))
+  }
+
   // Exact boundary of the maxByOrNull comparison: on equal times it keeps the first element.
   @Test
   fun `an equal completion time keeps the first same weekday workout`() {
@@ -206,6 +232,20 @@ class PlaceDefaultsTest {
     assertEquals("park", defaultPlaceId(options, monday, zone))
   }
 
+  @Test
+  fun `the newer first fallback workout wins over an older second one`() {
+    val options =
+      CheckinOptions(
+        places = places,
+        workouts =
+          listOf(
+            record("first-newer", "2026-12-14T09:00:00Z", "gym"),
+            record("second-older", "2026-12-07T09:00:00Z", "park"),
+          ),
+      )
+    assertEquals("gym", defaultPlaceId(options, monday, zone))
+  }
+
   // Exact boundary of the fallback maxByOrNull comparison: on equal times it keeps the first.
   @Test
   fun `an equal creation time keeps the first fallback workout`() {
@@ -294,6 +334,18 @@ class PlaceDefaultsTest {
           setOf(kettlebell),
           status = WorkoutStatus.Cancelled,
         ),
+      )
+    assertEquals(setOf(bands), lastCarriedAt(workouts, "park"))
+  }
+
+  @Test
+  fun `the newer first carried set wins over an older second one`() {
+    val bands = EquipmentRef.BuiltIn(Equipment.Band)
+    val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
+    val workouts =
+      listOf(
+        record("first-newer", "2026-12-14T10:00:00Z", "park", setOf(bands)),
+        record("second-older", "2026-12-01T10:00:00Z", "park", setOf(kettlebell)),
       )
     assertEquals(setOf(bands), lastCarriedAt(workouts, "park"))
   }
