@@ -376,7 +376,7 @@ class WorkoutPreviewViewModelTest {
   @Test
   fun `sheet closes when its indices fall outside the replaced plan`() =
     runTest(dispatcher) {
-      val workouts = FakeWorkouts(recordWithFiveItemsInLastBlock())
+      val workouts = FakeWorkouts(recordWithFiveItemsInLastBlock(record()))
       val vm = viewModel(workouts)
       advanceUntilIdle()
 
@@ -603,7 +603,7 @@ class WorkoutPreviewViewModelTest {
   @Test
   fun `two simultaneous deletes remove only one item`() =
     runTest(dispatcher) {
-      val original = recordWithFiveItemsInLastBlock()
+      val original = recordWithFiveItemsInLastBlock(record())
       val workouts = GatedWorkouts(original)
       val vm = viewModel(workouts)
       advanceUntilIdle()
@@ -691,12 +691,59 @@ class WorkoutPreviewViewModelTest {
       collector.cancel()
     }
 
+  private fun viewModel(
+    workouts: WorkoutRepository = FakeWorkouts(record()),
+    reworker: WorkoutReworker = FakeReworker(),
+    confirmer: NewExerciseConfirmer = FakeConfirmer(),
+  ) =
+    WorkoutPreviewViewModel(
+      workoutId = id,
+      workouts = workouts,
+      catalog = PreviewVmFixtures.catalog,
+      reworker = reworker,
+      confirmer = confirmer,
+      clock = clock,
+      zone = ZoneId.of("UTC"),
+      appScope = appScope,
+      dictation = FakeDictation(),
+      speechModels = FakeSpeechModels(),
+    )
+
+  private fun record(
+    completedBlocks: Set<Int> = emptySet(),
+    setLogs: List<SetLog> = emptyList(),
+  ): WorkoutRecord =
+    PreviewVmFixtures.record.copy(completedBlocks = completedBlocks, setLogs = setLogs)
+}
+
+/** The preview of a workout whose run has already started: read-only plan, continue the run. */
+class WorkoutPreviewInProgressTest {
+  private val dispatcher = StandardTestDispatcher()
+  private val appScope = CoroutineScope(StandardTestDispatcher())
+  private val clock = FixedClock(Instant.parse("2026-12-07T09:00:00Z"))
+  private val id = PreviewVmFixtures.record.id
+
+  @BeforeTest
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+  }
+
+  @AfterTest
+  fun tearDown() {
+    Dispatchers.resetMain()
+    appScope.cancel()
+  }
+
   @Test
   fun `an in progress preview keeps the record and continues the run`() =
     runTest(dispatcher) {
       val running =
-        record(completedBlocks = setOf(0), setLogs = listOf(SetLog(1, 0, 0, 40.0, 5, null, true)))
-          .copy(status = WorkoutStatus.InProgress, startedAt = clock.now())
+        PreviewVmFixtures.record.copy(
+          completedBlocks = setOf(0),
+          setLogs = listOf(SetLog(1, 0, 0, 40.0, 5, null, true)),
+          status = WorkoutStatus.InProgress,
+          startedAt = clock.now(),
+        )
       val workouts = FakeWorkouts(running)
       val vm = viewModel(workouts)
       advanceUntilIdle()
@@ -725,7 +772,7 @@ class WorkoutPreviewViewModelTest {
   @Test
   fun `an in progress preview ignores rework and plan edits`() =
     runTest(dispatcher) {
-      val workouts = FakeWorkouts(record().copy(status = WorkoutStatus.InProgress))
+      val workouts = FakeWorkouts(PreviewVmFixtures.record.copy(status = WorkoutStatus.InProgress))
       val reworker = FakeReworker()
       val vm = viewModel(workouts, reworker = reworker)
       advanceUntilIdle()
@@ -743,38 +790,21 @@ class WorkoutPreviewViewModelTest {
     }
 
   private fun viewModel(
-    workouts: WorkoutRepository = FakeWorkouts(record()),
+    workouts: WorkoutRepository,
     reworker: WorkoutReworker = FakeReworker(),
-    confirmer: NewExerciseConfirmer = FakeConfirmer(),
   ) =
     WorkoutPreviewViewModel(
       workoutId = id,
       workouts = workouts,
       catalog = PreviewVmFixtures.catalog,
       reworker = reworker,
-      confirmer = confirmer,
+      confirmer = FakeConfirmer(),
       clock = clock,
       zone = ZoneId.of("UTC"),
       appScope = appScope,
       dictation = FakeDictation(),
       speechModels = FakeSpeechModels(),
     )
-
-  private fun record(
-    completedBlocks: Set<Int> = emptySet(),
-    setLogs: List<SetLog> = emptyList(),
-  ): WorkoutRecord =
-    PreviewVmFixtures.record.copy(completedBlocks = completedBlocks, setLogs = setLogs)
-
-  private fun recordWithFiveItemsInLastBlock(): WorkoutRecord {
-    val base = record()
-    val blocks = base.plan.blocks.toMutableList()
-    blocks[2] = blocks[2].copy(items = List(5) { newItem("cat_cow") })
-    return base.copy(plan = base.plan.copy(blocks = blocks))
-  }
-
-  private fun newItem(exerciseId: String) =
-    Item(exerciseId, null, 3, 10, null, null, null, null, null, null)
 }
 
 private class FixedClock(private val instant: Instant) : Clock {
@@ -892,3 +922,12 @@ private fun WorkoutPlan.addItem(block: Int, item: Item): WorkoutPlan =
         if (index == block) value.copy(items = value.items + item) else value
       },
   )
+
+private fun recordWithFiveItemsInLastBlock(base: WorkoutRecord): WorkoutRecord {
+  val blocks = base.plan.blocks.toMutableList()
+  blocks[2] = blocks[2].copy(items = List(5) { newItem("cat_cow") })
+  return base.copy(plan = base.plan.copy(blocks = blocks))
+}
+
+private fun newItem(exerciseId: String) =
+  Item(exerciseId, null, 3, 10, null, null, null, null, null, null)

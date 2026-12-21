@@ -693,82 +693,82 @@ class WorkoutPreviewScreenScreenshotTest {
     )
   }
 
-  private val names =
-    mapOf(
-      "cat_cow" to "Cat cow",
-      "squat" to "Back squat",
-      "burpee" to "Burpee",
-      "stretch" to "Hip stretch",
-    )
-
-  private val plan =
-    WorkoutPlan(
-      title = "Full body strength",
-      rationale = "Push and pull in balance, with a short interval finisher.",
-      estimatedMinutes = 45,
-      blocks =
-        listOf(
-          Block(
-            BlockKind.Warmup,
-            BlockFormat.Flow,
-            timer(durationSec = 600),
-            listOf(item("cat_cow"), item(proposed = "Bird dog")),
-            null,
-          ),
-          Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(item("squat", 5, 5)), null),
-          Block(
-            BlockKind.Metcon,
-            BlockFormat.Intervals,
-            timer(workSec = 90, restSec = 75, rounds = 4),
-            listOf(item("burpee")),
-            null,
-          ),
-          Block(BlockKind.Mobility, BlockFormat.Flow, timer(), listOf(item("stretch")), null),
-          Block(
-            BlockKind.Metcon,
-            BlockFormat.Emom,
-            timer(intervalSec = 60, rounds = 12),
-            listOf(item("burpee")),
-            null,
-          ),
-          Block(
-            BlockKind.Metcon,
-            BlockFormat.Amrap,
-            timer(durationSec = 480),
-            listOf(item("stretch")),
-            null,
-          ),
-        ),
-    )
-
-  private fun item(
-    exerciseId: String? = null,
-    sets: Int? = 3,
-    reps: Int? = 8,
-    proposed: String? = null,
-  ) =
-    Item(
-      exerciseId = exerciseId,
-      newExercise =
-        proposed?.let { NewExercise(it, MovementPattern.Core, emptyList(), "Description") },
-      sets = sets,
-      reps = reps,
-      timeSec = null,
-      distanceM = null,
-      calories = null,
-      load = null,
-      restSec = null,
-      note = null,
-    )
-
-  private fun timer(
-    durationSec: Int? = null,
-    intervalSec: Int? = null,
-    workSec: Int? = null,
-    restSec: Int? = null,
-    rounds: Int? = null,
-  ) = TimerSpec(durationSec, null, intervalSec, workSec, restSec, rounds)
-
   private fun label(resId: Int, vararg args: Any): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
 }
+
+private val names =
+  mapOf(
+    "cat_cow" to "Cat cow",
+    "squat" to "Back squat",
+    "burpee" to "Burpee",
+    "stretch" to "Hip stretch",
+  )
+
+private val plan =
+  WorkoutPlan(
+    title = "Full body strength",
+    rationale = "Push and pull in balance, with a short interval finisher.",
+    estimatedMinutes = 45,
+    blocks =
+      listOf(
+        Block(
+          BlockKind.Warmup,
+          BlockFormat.Flow,
+          timer(durationSec = 600),
+          listOf(item("cat_cow"), item(proposed = "Bird dog")),
+          null,
+        ),
+        Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(item("squat", 5, 5)), null),
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.Intervals,
+          timer(workSec = 90, restSec = 75, rounds = 4),
+          listOf(item("burpee")),
+          null,
+        ),
+        Block(BlockKind.Mobility, BlockFormat.Flow, timer(), listOf(item("stretch")), null),
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.Emom,
+          timer(intervalSec = 60, rounds = 12),
+          listOf(item("burpee")),
+          null,
+        ),
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.Amrap,
+          timer(durationSec = 480),
+          listOf(item("stretch")),
+          null,
+        ),
+      ),
+  )
+
+private fun item(
+  exerciseId: String? = null,
+  sets: Int? = 3,
+  reps: Int? = 8,
+  proposed: String? = null,
+) =
+  Item(
+    exerciseId = exerciseId,
+    newExercise =
+      proposed?.let { NewExercise(it, MovementPattern.Core, emptyList(), "Description") },
+    sets = sets,
+    reps = reps,
+    timeSec = null,
+    distanceM = null,
+    calories = null,
+    load = null,
+    restSec = null,
+    note = null,
+  )
+
+private fun timer(
+  durationSec: Int? = null,
+  intervalSec: Int? = null,
+  workSec: Int? = null,
+  restSec: Int? = null,
+  rounds: Int? = null,
+) = TimerSpec(durationSec, null, intervalSec, workSec, restSec, rounds)

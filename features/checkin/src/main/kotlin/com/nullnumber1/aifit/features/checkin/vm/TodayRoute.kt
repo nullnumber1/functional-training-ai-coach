@@ -28,8 +28,8 @@ fun TodayRoute(
   // The ViewModel lives on after a tab switch, but the screen does not: keep generation running and
   // let it decide at completion time whether an automatic navigation is still wanted.
   DisposableEffect(viewModel) {
-    viewModel.setActive(true)
-    onDispose { viewModel.setActive(false) }
+    viewModel.isActive = true
+    onDispose { viewModel.isActive = false }
   }
 
   LaunchedEffect(viewModel) {
@@ -44,8 +44,8 @@ fun TodayRoute(
   TodayScreen(
     state = state,
     onOpenNext = viewModel::openNext,
-    onOpenWorkout = viewModel::openPreview,
-    onOpenBlock = viewModel::openBlock,
+    onOpenWorkout = { viewModel.openPreview() },
+    onOpenBlock = { blockIndex -> viewModel.openPreview(blockIndex) },
     onCheckin = onCheckin,
     onGenerateWithoutCheckin = viewModel::generateWithoutCheckin,
     onOpenSettings = onOpenSettings,

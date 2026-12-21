@@ -234,16 +234,8 @@ private fun ContentBody(
   // Window-space tops of the blocks, read once the block is placed; the scroll target needs the
   // viewport origin, which may be reported after the first block.
   val blockTops = remember { mutableStateMapOf<Int, Float>() }
-  var scrolledToBlock by remember(blockIndex) { mutableStateOf(false) }
   val planEditable = !state.inProgress
-  LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolledToBlock) {
-    val index = blockIndex ?: return@LaunchedEffect
-    if (scrolledToBlock) return@LaunchedEffect
-    val top = blockTops[index] ?: return@LaunchedEffect
-    val target = (scrollState.value + top - viewportOrigin.y).roundToInt()
-    scrollState.scrollTo(target.coerceAtLeast(0))
-    scrolledToBlock = true
-  }
+  ScrollToBlockOnce(blockIndex, blockTops, viewportOrigin, scrollState)
   val (titleBottomPadding, titleRowHeight) =
     with(LocalDensity.current) {
       (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
@@ -421,6 +413,29 @@ private fun ContentBody(
       val height = body.maxOfOrNull { it.height } ?: constraints.minHeight
       layout(width, height) { body.forEach { it.place(0, 0) } }
     }
+  }
+}
+
+/**
+ * Scrolls the requested block to the top of the viewport once. The target waits for both the block
+ * position and the viewport origin, and the flag keeps a later layout pass or the owner's own
+ * scrolling from moving the plan again.
+ */
+@Composable
+private fun ScrollToBlockOnce(
+  blockIndex: Int?,
+  blockTops: Map<Int, Float>,
+  viewportOrigin: Offset,
+  scrollState: ScrollState,
+) {
+  var scrolled by remember(blockIndex) { mutableStateOf(false) }
+  LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolled) {
+    if (scrolled) return@LaunchedEffect
+    val index = blockIndex ?: return@LaunchedEffect
+    val top = blockTops[index] ?: return@LaunchedEffect
+    val target = (scrollState.value + top - viewportOrigin.y).roundToInt()
+    scrollState.scrollTo(target.coerceAtLeast(0))
+    scrolled = true
   }
 }
 
