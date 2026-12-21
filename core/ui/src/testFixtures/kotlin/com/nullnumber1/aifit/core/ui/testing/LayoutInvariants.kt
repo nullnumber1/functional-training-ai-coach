@@ -102,9 +102,11 @@ private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): Stri
   if (wideEnough && tallEnough) return null
   val width = with(density) { bounds.width.toDp() }.value.dpLabel()
   val height = with(density) { bounds.height.toDp() }.value.dpLabel()
+  val layoutWidth = with(density) { node.size.width.toDp() }.value.dpLabel()
+  val layoutHeight = with(density) { node.size.height.toDp() }.value.dpLabel()
   val target = minimumTouchTarget.value.dpLabel()
   return "${node.describeNode()} has a ${width}x$height dp touch target, smaller than " +
-    "${target}x$target dp"
+    "${target}x$target dp (layout ${layoutWidth}x$layoutHeight dp)"
 }
 
 /**
