@@ -58,6 +58,15 @@ class RunPhaseGoldenTest {
     )
   }
 
+  private fun phaseStates(): List<Pair<String, RunUiState>> =
+    listOf(
+      "ready" to sampleRunState(withTimer = false),
+      "flow" to flowState(),
+      "work" to sampleRunState(RunPhase.Work),
+      "rest" to sampleRestState(),
+      "finished" to sampleRunState(RunPhase.Finished).copy(isFinished = true),
+    )
+
   private fun phases(language: String, scale: String) {
     var current by mutableStateOf(sampleRunState(withTimer = false))
     val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
@@ -81,14 +90,7 @@ class RunPhaseGoldenTest {
         )
       }
     }
-    val states =
-      listOf(
-        "ready" to sampleRunState(withTimer = false),
-        "flow" to flowState(),
-        "work" to sampleRunState(RunPhase.Work),
-        "rest" to sampleRestState(),
-        "finished" to sampleRunState(RunPhase.Finished).copy(isFinished = true),
-      )
+    val states = phaseStates()
     listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
       settings.value = ThemeSettings(mode = mode)
       states.forEach { (phase, state) ->
