@@ -49,7 +49,8 @@ import kotlinx.coroutines.launch
 
 /** One-off navigation requests emitted by the Today screen. */
 sealed interface TodayEvent {
-  data class OpenPreview(val id: String) : TodayEvent
+  /** [blockIndex] is the block the preview scrolls to; null opens the top of the plan. */
+  data class OpenPreview(val id: String, val blockIndex: Int? = null) : TodayEvent
 
   data class OpenRun(val id: String) : TodayEvent
 }
@@ -311,6 +312,22 @@ class TodayViewModel(
         if (next.status == WorkoutStatus.InProgress) TodayEvent.OpenRun(next.id)
         else TodayEvent.OpenPreview(next.id)
       navigation.send(event)
+    }
+  }
+
+  /**
+   * Open the workout hero in the preview, even while the workout is InProgress: the plan is shown,
+   * the run is entered from the preview's own action.
+   */
+  fun openPreview() = openPreviewAt(blockIndex = null)
+
+  /** Open one block of the plan in the preview, scrolled to that block. */
+  fun openBlock(blockIndex: Int) = openPreviewAt(blockIndex)
+
+  private fun openPreviewAt(blockIndex: Int?) {
+    viewModelScope.launch {
+      val next = workouts.observeNext().first() ?: return@launch
+      navigation.send(TodayEvent.OpenPreview(next.id, blockIndex))
     }
   }
 

@@ -478,6 +478,20 @@ class TodayViewModelTest {
     }
 
   @Test
+  fun `hero and block open the preview for generated and in progress workouts`() =
+    runTest(dispatcher) {
+      listOf(WorkoutStatus.Generated, WorkoutStatus.InProgress).forEach { status ->
+        val viewModel = todayViewModel(FakeWorkouts(initialNext = workout("w1", status)))
+        viewModel.openPreview()
+        viewModel.openBlock(2)
+        viewModel.events.test {
+          assertEquals(TodayEvent.OpenPreview("w1", null), awaitItem())
+          assertEquals(TodayEvent.OpenPreview("w1", 2), awaitItem())
+        }
+      }
+    }
+
+  @Test
   fun `not configured outcome becomes ui error`() =
     runTest(dispatcher) {
       val viewModel = todayViewModel(generator = FakeGenerator(GenerationOutcome.NotConfigured))

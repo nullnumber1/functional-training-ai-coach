@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.removeItem
 import com.nullnumber1.aifit.core.model.withItem
 import com.nullnumber1.aifit.core.model.withTimer
@@ -688,6 +689,57 @@ class WorkoutPreviewViewModelTest {
       assertEquals(emptyList<Edit>(), workouts.edits.filter { it.source == EditSource.Manual })
       assertEquals(listOf(PreviewMessage.EditRejected), messages)
       collector.cancel()
+    }
+
+  @Test
+  fun `an in progress preview keeps the record and continues the run`() =
+    runTest(dispatcher) {
+      val running =
+        record(completedBlocks = setOf(0), setLogs = listOf(SetLog(1, 0, 0, 40.0, 5, null, true)))
+          .copy(status = WorkoutStatus.InProgress, startedAt = clock.now())
+      val workouts = FakeWorkouts(running)
+      val vm = viewModel(workouts)
+      advanceUntilIdle()
+
+      vm.state.test {
+        assertEquals(PreviewUiState.Loading, awaitItem())
+        assertTrue((awaitItem() as PreviewUiState.Content).inProgress)
+        cancelAndIgnoreRemainingEvents()
+      }
+      vm.start()
+      vm.events.test { assertEquals(PreviewEvent.OpenRun(id), awaitItem()) }
+
+      val after = workouts.get(id)
+      assertNotNull(after)
+      // Field by field: opening the preview is a read and the primary action resumes the run.
+      assertEquals(running.status, after.status)
+      assertEquals(running.plan, after.plan)
+      assertEquals(running.setLogs, after.setLogs)
+      assertEquals(running.metconResults, after.metconResults)
+      assertEquals(running.completedBlocks, after.completedBlocks)
+      assertEquals(running.startedAt, after.startedAt)
+      assertEquals(running, after)
+      assertEquals(emptyList<Edit>(), workouts.edits)
+    }
+
+  @Test
+  fun `an in progress preview ignores rework and plan edits`() =
+    runTest(dispatcher) {
+      val workouts = FakeWorkouts(record().copy(status = WorkoutStatus.InProgress))
+      val reworker = FakeReworker()
+      val vm = viewModel(workouts, reworker = reworker)
+      advanceUntilIdle()
+
+      vm.onFeedbackChange("less pressing")
+      vm.rework()
+      vm.onSheetEvent(PreviewSheetEvent.OpenItem(0, 0))
+      vm.onSheetEvent(PreviewSheetEvent.OpenTimer(0))
+      vm.onSheetEvent(PreviewSheetEvent.OpenPicker(0))
+      advanceUntilIdle()
+
+      assertNull(vm.sheet.value)
+      assertEquals(emptyList<Pair<String, String>>(), reworker.calls)
+      assertEquals(emptyList<Edit>(), workouts.edits)
     }
 
   private fun viewModel(

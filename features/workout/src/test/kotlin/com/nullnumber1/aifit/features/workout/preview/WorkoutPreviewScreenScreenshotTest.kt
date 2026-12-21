@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -424,6 +425,51 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
+  fun `opening at a block puts its header at the top of the scroll area`() = assertBlockAtTop()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `opening at a block puts its header at the top at double font`() = assertBlockAtTop()
+
+  private fun assertBlockAtTop() {
+    setContent(content(), blockIndex = 2)
+    compose.waitForIdle()
+
+    val viewport = compose.onNodeWithTag(PreviewActionTags.SCROLL).fetchSemanticsNode().boundsInRoot
+    val block =
+      compose
+        .onNodeWithTag(PreviewActionTags.block(2), useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+
+    assertTrue(
+      "Block starts at ${block.top} while the scroll area starts at ${viewport.top}",
+      abs(block.top - viewport.top) <= 1f,
+    )
+  }
+
+  @Test
+  fun `an in progress preview continues the run and offers no plan changes`() {
+    var started = 0
+    setContent(content().copy(inProgress = true), onStart = { started++ })
+
+    compose.onNodeWithText(label(R.string.preview_continue_workout)).performClick()
+
+    assertEquals(1, started)
+    compose.onNodeWithText(label(R.string.preview_start_workout)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.preview_rework)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.preview_feedback_label)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.preview_add_exercise)).assertDoesNotExist()
+    assertEquals(
+      0,
+      compose
+        .onAllNodes(hasText(label(R.string.preview_timer)) and hasClickAction())
+        .fetchSemanticsNodes()
+        .size,
+    )
+  }
+
+  @Test
   fun `rework requires feedback`() {
     setContent(content())
 
@@ -560,6 +606,7 @@ class WorkoutPreviewScreenScreenshotTest {
     onRework: () -> Unit = {},
     onDismissConfirmError: () -> Unit = {},
     timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
+    blockIndex: Int? = null,
   ) {
     theme.value = ThemeSettings(mode = mode)
     compose.setContent {
@@ -576,6 +623,7 @@ class WorkoutPreviewScreenScreenshotTest {
           onRework,
           onDismissConfirmError,
           timeSource = timeSource,
+          blockIndex = blockIndex,
         )
       }
     }

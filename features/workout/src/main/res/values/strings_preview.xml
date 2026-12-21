@@ -20,6 +20,7 @@
     <item quantity="other">%1$d s</item>
   </plurals>
   <string name="preview_start_workout">Start workout</string>
+  <string name="preview_continue_workout">Continue workout</string>
   <string name="preview_error_not_configured">Set up the AI provider in Settings</string>
   <string name="preview_error_offline">No connection to the AI provider</string>
   <string name="preview_error_timeout">The AI provider is taking too long</string>
