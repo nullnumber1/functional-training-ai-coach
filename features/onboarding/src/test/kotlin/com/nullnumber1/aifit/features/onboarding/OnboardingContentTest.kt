@@ -1,7 +1,12 @@
 package com.nullnumber1.aifit.features.onboarding
 
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +20,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FrequencyPickerTags
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
@@ -55,6 +61,60 @@ class OnboardingContentTest {
     compose.onNodeWithContentDescription("Dictate").assertHasClickAction().performClick()
 
     assertEquals(1, dictations)
+  }
+
+  @Test
+  fun `other frequency saves the typed value on next`() {
+    var state by
+      mutableStateOf(
+        OnboardingUiState(step = OnboardingStep.Frequency, seed = "Synthetic seed."),
+      )
+    compose.setContent {
+      AppTheme {
+        Surface {
+          OnboardingContent(
+            state = state,
+            onEvent = { event -> state = OnboardingReducer.reduce(state, event) },
+            onCheckConnection = {},
+            onFinish = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Other").performClick()
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performTextInput("5")
+    compose.onNodeWithText("Next").assertIsEnabled().performClick()
+
+    assertEquals(5, state.frequency)
+    assertEquals(OnboardingStep.Places, state.step)
+  }
+
+  @Test
+  fun `out of range frequency shows the error and blocks next`() {
+    var state by
+      mutableStateOf(
+        OnboardingUiState(step = OnboardingStep.Frequency, seed = "Synthetic seed."),
+      )
+    compose.setContent {
+      AppTheme {
+        Surface {
+          OnboardingContent(
+            state = state,
+            onEvent = { event -> state = OnboardingReducer.reduce(state, event) },
+            onCheckConnection = {},
+            onFinish = {},
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Other").performClick()
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performTextInput("9")
+
+    compose.onNodeWithText("Enter a number from 1 to 7").assertExists()
+    compose.onNodeWithText("Next").assertIsNotEnabled()
+    assertEquals(null, state.frequency)
   }
 
   @Test

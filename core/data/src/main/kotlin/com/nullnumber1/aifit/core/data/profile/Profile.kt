@@ -17,5 +17,8 @@ data class Profile(
   }
 }
 
-private const val MIN_FREQUENCY = 1
-private const val MAX_FREQUENCY = 3
+/** The lowest target frequency, in workouts per week. */
+const val MIN_FREQUENCY = 1
+
+/** The highest target frequency, in workouts per week. */
+const val MAX_FREQUENCY = 7

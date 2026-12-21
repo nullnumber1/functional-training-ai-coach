@@ -12,7 +12,7 @@ import java.util.UUID
 sealed interface OnboardingEvent {
   data class Seed(val value: String) : OnboardingEvent
 
-  data class Frequency(val value: Int) : OnboardingEvent
+  data class Frequency(val value: Int?) : OnboardingEvent
 
   data object AddPlace : OnboardingEvent
 
