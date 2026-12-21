@@ -252,14 +252,7 @@ private fun <T> InlineChoiceButtons(
     // gives every button the height of the tallest label, even when only one label wraps.
     modifier = Modifier.choiceGroup(filled = weights != null, allowOverflow = allowOverflow),
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    // The group reserves the indicator's intrinsic width; without an explicit size the
-    // More options button is squeezed below the 48 dp touch target at large fonts.
-    overflowIndicator = { menuState ->
-      ButtonGroupDefaults.OverflowIndicator(
-        menuState,
-        modifier = Modifier.size(AppTheme.sizes.touchTarget),
-      )
-    },
+    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
   ) {
     options.forEachIndexed { index, option ->
       val isSelected = selected == option

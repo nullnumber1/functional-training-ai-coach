@@ -36,7 +36,8 @@ private val minimumTouchTarget = 48.dp
  * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
  * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
  * interactive size and the extended touch bounds of Material components count. A node that is
- * disabled, or that sits inside a scroll container and is clipped by its viewport, is skipped.
+ * disabled, has no visible bounds, or sits inside a scroll container and is clipped by its viewport
+ * is skipped.
  *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
@@ -89,6 +90,9 @@ private fun SemanticsNode.clickableNodes(): List<SemanticsNode> = buildList {
 private fun touchTargetViolation(node: SemanticsNode): String? {
   if (node.config.getOrNull(SemanticsProperties.Disabled) != null) return null
   if (node.isClippedByScrollContainer()) return null
+  // An unplaced or fully clipped node has no touch area to judge; the framework may still
+  // report a platform-minimum touch rect for it, which would name a size it does not have.
+  if (node.boundsInRoot.isEmpty) return null
   val bounds = node.touchBoundsInRoot
   // An empty rect means the node is fully clipped or not placed; there is no touch area to judge.
   if (!bounds.isValid() || bounds.isEmpty) return null
