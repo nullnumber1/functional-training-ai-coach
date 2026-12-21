@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.checkin.today
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -218,6 +219,35 @@ class TodayScreenCallbacksTest {
       assertEquals(Role.Button, row.config[SemanticsProperties.Role])
       assertEquals(openBlockLabel, row.config[SemanticsActions.OnClick].label)
     }
+  }
+
+  @Test
+  fun `an error without a workout offers its action and dismiss`() {
+    val kind = mutableStateOf(GenerationErrorKind.Offline)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          TodayScreen(
+            state = ready(error = kind.value),
+            onOpenNext = {},
+            onCheckin = {},
+            onGenerateWithoutCheckin = {},
+            onOpenSettings = { events += "settings" },
+            onRetry = { events += "retry" },
+            onDismissError = { events += "dismiss" },
+          )
+        }
+      }
+    }
+    val dismiss = context.getString(R.string.today_dismiss_error)
+
+    compose.onNodeWithText(context.getString(R.string.today_retry)).performClick()
+    compose.onNodeWithText(dismiss).performClick()
+    compose.runOnIdle { kind.value = GenerationErrorKind.Unauthorized }
+    compose.onNodeWithText(context.getString(R.string.today_settings)).performClick()
+    compose.onNodeWithText(dismiss).performClick()
+
+    assertEquals(listOf("retry", "dismiss", "settings", "dismiss"), events)
   }
 
   @Test

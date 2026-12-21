@@ -103,6 +103,21 @@ class GenerationErrorScreenshotTest {
     captureSecondary(ThemeMode.Light, "generation_error_secondary_ru_font_2")
 
   @Test
+  @Config(fontScale = 2f)
+  fun secondaryLargeFontDark() =
+    captureSecondary(ThemeMode.Dark, "generation_error_secondary_font_2_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun secondaryRussianDark() =
+    captureSecondary(ThemeMode.Dark, "generation_error_secondary_ru_font_1_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun secondaryRussianLargeFontDark() =
+    captureSecondary(ThemeMode.Dark, "generation_error_secondary_ru_font_2_dark")
+
+  @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun `secondary action fits both axes at double russian font`() {
     renderSecondary(ThemeMode.Light)

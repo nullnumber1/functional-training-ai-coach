@@ -241,6 +241,52 @@ class TodayScreenScreenshotTest {
     capture(ready(error = GenerationErrorKind.Offline), ThemeMode.Dark, "today_error_dark")
 
   @Test
+  @Config(fontScale = 2f)
+  fun errorLargeFontLight() =
+    capture(ready(error = GenerationErrorKind.Offline), ThemeMode.Light, "today_error_font_2_light")
+
+  @Test
+  @Config(fontScale = 2f)
+  fun errorLargeFontDark() =
+    capture(ready(error = GenerationErrorKind.Offline), ThemeMode.Dark, "today_error_font_2_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun errorRussianLight() =
+    capture(
+      ready(error = GenerationErrorKind.Offline),
+      ThemeMode.Light,
+      "today_error_ru_font_1_light",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun errorRussianDark() =
+    capture(
+      ready(error = GenerationErrorKind.Offline),
+      ThemeMode.Dark,
+      "today_error_ru_font_1_dark",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun errorRussianLargeFontLight() =
+    capture(
+      ready(error = GenerationErrorKind.Offline),
+      ThemeMode.Light,
+      "today_error_ru_font_2_light",
+    )
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun errorRussianLargeFontDark() =
+    capture(
+      ready(error = GenerationErrorKind.Offline),
+      ThemeMode.Dark,
+      "today_error_ru_font_2_dark",
+    )
+
+  @Test
   fun errorWithWorkoutLight() =
     capture(
       ready(next = nextWorkout, error = GenerationErrorKind.Offline),
