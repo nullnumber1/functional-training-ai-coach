@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.model.history
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -69,7 +70,92 @@ class RunSessionTest {
     assertNull(record(plan = runPlan(), logs = listOf(log(null, 0))).runSessionCaption())
   }
 
-  private fun log(distanceM: Double?, timeSec: Int) =
+  @Test
+  fun `parseRunClock reads minutes and seconds below an hour`() {
+    assertEquals(0, parseRunClock("0:00"))
+    assertEquals(307, parseRunClock("5:07"))
+    assertEquals(3_599, parseRunClock("59:59"))
+  }
+
+  @Test
+  fun `parseRunClock reads hours from one hour on`() {
+    assertEquals(3_600, parseRunClock("1:00:00"))
+    assertEquals(45_296, parseRunClock("12:34:56"))
+  }
+
+  @Test
+  fun `parseRunClock trims surrounding spaces`() {
+    assertEquals(1_660, parseRunClock(" 27:40 "))
+  }
+
+  @Test
+  fun `parseRunClock rejects text that is not a clock`() {
+    for (text in listOf("", "27", "27:60", "1:60:00", "1:00:60", "abc", "1:2:3")) {
+      assertNull(parseRunClock(text), "expected null for \"$text\"")
+    }
+  }
+
+  @Test
+  fun `parseRunClock and formatRunClock round trip`() {
+    for (seconds in listOf(0, 59, 60, 307, 3_599, 3_600, 3_725, 45_296)) {
+      assertEquals(seconds, parseRunClock(formatRunClock(seconds)), "round trip of $seconds")
+    }
+  }
+
+  @Test
+  fun `runSessionLog skips a log with zero distance and time`() {
+    val record = record(plan = runPlan(), logs = listOf(log(0.0, 0), log(120.0, 30)))
+
+    assertEquals(120.0, record.runSessionLog()?.distanceM)
+    assertEquals(30, record.runSessionLog()?.timeSec)
+  }
+
+  @Test
+  fun `runSessionLog keeps a log with only a positive distance`() {
+    val record = record(plan = runPlan(), logs = listOf(log(250.0, null)))
+
+    assertEquals(250.0, record.runSessionLog()?.distanceM)
+    assertNull(record.runSessionLog()?.timeSec)
+  }
+
+  @Test
+  fun `runSessionLog keeps a log with only a positive time`() {
+    val record = record(plan = runPlan(), logs = listOf(log(null, 75)))
+
+    assertEquals(75, record.runSessionLog()?.timeSec)
+    assertNull(record.runSessionLog()?.distanceM)
+  }
+
+  @Test
+  fun `a caption ignores a zero distance but keeps a one second time`() {
+    val record = record(plan = runPlan(), logs = listOf(log(0.0, 1)))
+
+    assertEquals("Run 0:01", record.runSessionCaption())
+  }
+
+  @Test
+  fun `a caption keeps a one meter distance without time`() {
+    val record = record(plan = runPlan(), logs = listOf(log(1.0, 0)))
+
+    assertEquals("Run 0.001 km", record.runSessionCaption())
+  }
+
+  @Test
+  fun `a caption with distance and time reads kilometers and the clock`() {
+    val record = record(plan = runPlan(), logs = listOf(log(5_200.0, 1_660)))
+
+    assertEquals("Run 5.2 km, 27:40", record.runSessionCaption())
+  }
+
+  @Test
+  fun `run equipment maps each run id and nothing else`() {
+    assertEquals(Equipment.RunningRoute, runSessionEquipment("outdoor_run"))
+    assertEquals(Equipment.Treadmill, runSessionEquipment("treadmill_run"))
+    assertEquals(Equipment.Treadmill, runSessionEquipment("Running_Treadmill"))
+    assertNull(runSessionEquipment("barbell_back_squat"))
+  }
+
+  private fun log(distanceM: Double?, timeSec: Int?) =
     SetLog(0, 0, 0, null, null, timeSec, true, distanceM)
 
   private fun runPlan() =
