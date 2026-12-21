@@ -24,6 +24,10 @@ interface CoachJournalDao {
   /** `save`, `replaceAll`. */
   @Insert suspend fun insert(entries: List<CoachJournalEntity>)
 
+  /** `WorkoutRepository.delete`: corrects the coverage of one entry, its text stays. */
+  @Query("UPDATE coach_journal SET covered_completed_count = :count WHERE id = :id")
+  suspend fun setCoveredCount(id: Long, count: Int)
+
   /** `replaceAll` (import, F15): history is swapped in one transaction. */
   @Transaction
   suspend fun replaceAll(entries: List<CoachJournalEntity>) {
