@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowIndicator
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -57,7 +59,12 @@ internal fun HistoryViewSwitch(
   ButtonGroup(
     modifier = modifier.semantics { selectableGroup() },
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+    overflowIndicator = { menuState ->
+      // An unshown indicator has no layout area; the key lets layout checks skip its empty node.
+      Box(Modifier.semantics { this[ButtonGroupOverflowIndicator] = Unit }) {
+        ButtonGroupDefaults.OverflowIndicator(menuState)
+      }
+    },
   ) {
     views.forEachIndexed { index, view ->
       customItem(

@@ -137,6 +137,26 @@ class ChoiceButtonGroupTest {
   }
 
   @Test
+  fun `a shown overflow indicator keeps the touch target`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf("Warm-up", "Strength", "Metcon", "Mobility", "Recovery"),
+            selected = null,
+            optionLabel = { it },
+            onSelect = {},
+            modifier = Modifier.width(160.dp),
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithContentDescription(MORE_OPTIONS).assertIsDisplayed()
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w320dp-h891dp-xxhdpi", fontScale = 2f)
   fun `crowded inline options stack vertically instead of breaking short words`() {
     val firstPlace = "Cardiovascular Hall"

@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -301,6 +302,14 @@ class LayoutInvariantsTest {
           }
         }
       }
+    }
+    // IconButton puts its minimum around a 40 dp container, so the platform minimum is what
+    // makes the clickable's touch area 48 dp; this runs at the default configuration.
+    val touch =
+      compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().touchBoundsInRoot
+    with(compose.density) {
+      assertTrue("touch width ${touch.width.toDp()}", touch.width.toDp() >= 48.dp)
+      assertTrue("touch height ${touch.height.toDp()}", touch.height.toDp() >= 48.dp)
     }
     compose.assertLayoutInvariants(compose.onRoot())
   }

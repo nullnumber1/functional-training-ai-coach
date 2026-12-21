@@ -11,7 +11,10 @@ import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowIndicator
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val tolerancePx = 1f
@@ -36,8 +39,8 @@ private val minimumTouchTarget = 48.dp
  * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
  * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
  * interactive size and the extended touch bounds of Material components count. A node that is
- * disabled, has no layout area, or sits inside a scroll container and is clipped by its viewport is
- * skipped.
+ * disabled, carries the [ButtonGroupOverflowIndicator] key while it has no layout area, or sits
+ * inside a scroll container and is clipped by its viewport is skipped.
  *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
@@ -61,7 +64,7 @@ fun ComposeTestRule.assertLayoutInvariants(
     belowSheetViolation(node, sheetBottomPx, rootBounds)?.let(findings::add)
   }
   rootNode.clickableNodes().forEach { node ->
-    touchTargetViolation(node)?.let(findings::add)
+    touchTargetViolation(node, rootNode)?.let(findings::add)
   }
   val violations = findings.distinct()
   check(violations.isEmpty()) {
@@ -85,11 +88,9 @@ private fun SemanticsNode.clickableNodes(): List<SemanticsNode> = buildList {
   children.forEach { addAll(it.clickableNodes()) }
 }
 
-private fun touchTargetViolation(node: SemanticsNode): String? {
+private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): String? {
   if (node.config.getOrNull(SemanticsProperties.Disabled) != null) return null
-  // A node without layout area has no touch target; an unshown ButtonGroup overflow indicator
-  // still carries a platform-minimum touch rect that would name a size it does not have.
-  if (node.size.width == 0 || node.size.height == 0) return null
+  if (node.allowsUnshownOverflowIndicator(root)) return null
   if (node.isClippedByScrollContainer()) return null
   val bounds = node.touchBoundsInRoot
   // An empty rect means the node is fully clipped or not placed; there is no touch area to judge.
@@ -99,32 +100,41 @@ private fun touchTargetViolation(node: SemanticsNode): String? {
   val wideEnough = bounds.width + tolerancePx >= minimumPx
   val tallEnough = bounds.height + tolerancePx >= minimumPx
   if (wideEnough && tallEnough) return null
-  val width = with(density) { bounds.width.toDp() }.value.roundToInt()
-  val height = with(density) { bounds.height.toDp() }.value.roundToInt()
+  val width = with(density) { bounds.width.toDp() }.value.dpLabel()
+  val height = with(density) { bounds.height.toDp() }.value.dpLabel()
+  val target = minimumTouchTarget.value.dpLabel()
   return "${node.describeNode()} has a ${width}x$height dp touch target, smaller than " +
-    "${minimumTouchTarget.value.roundToInt()}x${minimumTouchTarget.value.roundToInt()} dp"
+    "$targetx$target dp"
+}
+
+/**
+ * The ButtonGroup overflow indicator is composed even when it is not needed. It then has no layout
+ * area, but still carries a platform-minimum touch rect; the explicit semantics key on the
+ * indicator tells this check to ignore exactly that node.
+ */
+private fun SemanticsNode.allowsUnshownOverflowIndicator(root: SemanticsNode): Boolean {
+  if (size.width != 0 && size.height != 0) return false
+  var current: SemanticsNode? = this
+  while (current != null) {
+    if (current.config.getOrNull(ButtonGroupOverflowIndicator) != null) return true
+    if (current.id == root.id) return false
+    current = current.parent
+  }
+  return false
 }
 
 /** A scroll child may be partially scrolled out of its viewport, so its touch area is clipped. */
 private fun SemanticsNode.isClippedByScrollContainer(): Boolean {
-  val viewport = nearestScrollContainerOrSelf()?.boundsInRoot ?: return false
+  if (nearestScrollContainer() == null) return false
   val visual = boundsInRoot
-  val touch = touchBoundsInRoot
-  val visualClipped =
-    visual.width < size.width - tolerancePx || visual.height < size.height - tolerancePx
-  // An expanded touch target can legitimately cross the viewport edge, so it is skipped too.
-  val touchOutsideViewport =
-    viewport.isValid() &&
-      touch.isValid() &&
-      (touch.left < viewport.left - tolerancePx ||
-        touch.right > viewport.right + tolerancePx ||
-        touch.top < viewport.top - tolerancePx ||
-        touch.bottom > viewport.bottom + tolerancePx)
-  return visualClipped || touchOutsideViewport
+  return visual.width < size.width - tolerancePx || visual.height < size.height - tolerancePx
 }
 
-private fun SemanticsNode.nearestScrollContainerOrSelf(): SemanticsNode? =
-  if (isScrollContainer()) this else nearestScrollContainer()
+private fun Float.dpLabel(): String {
+  val rounded = roundToInt()
+  return if (abs(this - rounded) < 0.05f) rounded.toString()
+  else String.format(Locale.ROOT, "%.1f", this)
+}
 
 private fun SemanticsNode.allowsTruncation(root: SemanticsNode): Boolean {
   var current: SemanticsNode? = this

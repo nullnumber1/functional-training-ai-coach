@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -252,7 +253,12 @@ private fun <T> InlineChoiceButtons(
     // gives every button the height of the tallest label, even when only one label wraps.
     modifier = Modifier.choiceGroup(filled = weights != null, allowOverflow = allowOverflow),
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+    overflowIndicator = { menuState ->
+      // An unshown indicator has no layout area; the key lets layout checks skip its empty node.
+      Box(Modifier.semantics { this[ButtonGroupOverflowIndicator] = Unit }) {
+        ButtonGroupDefaults.OverflowIndicator(menuState)
+      }
+    },
   ) {
     options.forEachIndexed { index, option ->
       val isSelected = selected == option
