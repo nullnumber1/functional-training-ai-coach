@@ -15,6 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -659,5 +660,114 @@ class TimerEngineTest {
     assertTrue(TimerEngine.supports(BlockFormat.Tabata))
     assertFailsWith<IllegalArgumentException> { engine(BlockFormat.Flow, spec()) }
     assertFailsWith<IllegalArgumentException> { engine(BlockFormat.Emom, spec(intervalSec = 60)) }
+  }
+
+  @Test
+  fun `finish exactly at the end reports the scheduled end without a manual finish`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+    advance(70)
+
+    val signals = engine.finish()
+
+    assertTrue(signals.isNotEmpty())
+    assertEquals(Finished(FinishReason.Completed), signals.last())
+    assertFalse(Finished(FinishReason.Manual) in signals)
+    assertEquals(emptyList(), engine.finish())
+  }
+
+  @Test
+  fun `finish one tick before the end reports pending events and the manual finish`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+    advance(69)
+
+    val signals = engine.finish()
+
+    assertEquals(Finished(FinishReason.Manual), signals.last())
+    // The events pending at 69 s are reported by the same call, not lost.
+    assertTrue(ThreeSecondWarning(TimerPhase.Work, 1) in signals)
+    assertEquals(emptyList(), engine.signals())
+    assertEquals(emptyList(), engine.finish())
+  }
+
+  @Test
+  fun `signals at one instant reports events once and then nothing`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+    advance(5)
+    val mark = clock.markNow()
+
+    assertEquals(listOf(CountdownBeep(TimerPhase.Countdown, 0)), engine.signals(mark))
+    assertEquals(emptyList(), engine.signals(mark))
+  }
+
+  @Test
+  fun `signals with a mark behind the cursor neither reports nor rewinds`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+    advance(5)
+    val atFive = clock.markNow()
+    assertEquals(listOf(CountdownBeep(TimerPhase.Countdown, 0)), engine.signals(atFive))
+    advance(1)
+    assertEquals(listOf(CountdownBeep(TimerPhase.Countdown, 0)), engine.signals())
+
+    // The old mark is behind the cursor: nothing is reported and the cursor stays at 6 s.
+    assertEquals(emptyList(), engine.signals(atFive))
+    advance(1)
+    assertEquals(listOf(ThreeSecondWarning(TimerPhase.Countdown, 0)), engine.signals())
+  }
+
+  @Test
+  fun `signals between keeps the start out and the end in`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+
+    // A beep at 6 s is the start of the window, a warning at 7 s is its end.
+    assertEquals(
+      listOf(ThreeSecondWarning(TimerPhase.Countdown, 0)),
+      engine.signalsBetween(6.seconds, 7.seconds),
+    )
+    // A beep at 7.5 s is the end of the next window; the warning at 7 s is its start.
+    assertEquals(
+      listOf(CountdownBeep(TimerPhase.Countdown, 0)),
+      engine.signalsBetween(7.seconds, 7500.milliseconds),
+    )
+  }
+
+  @Test
+  fun `a manual finish is reported only inside its window`() {
+    val engine = engine(BlockFormat.ForTime, spec(timeCapSec = 60))
+    advance(15)
+    engine.finish()
+
+    assertEquals(
+      listOf(Finished(FinishReason.Manual)),
+      engine.signalsBetween(14.seconds, 15.seconds),
+    )
+    assertEquals(emptyList(), engine.signalsBetween(15.seconds, 16.seconds))
+  }
+
+  @Test
+  fun `total rounds is the highest round of the schedule`() {
+    val emom = engine(BlockFormat.Emom, spec(intervalSec = 30, rounds = 3))
+    assertEquals(3, emom.state().totalRounds)
+
+    advance(100)
+    assertState(
+      emom.state(),
+      TimerPhase.Finished,
+      totalElapsed = 100,
+      round = 3,
+      totalRounds = 3,
+    )
+
+    assertEquals(1, TimerEngine.forRest(45, clock).state().totalRounds)
+  }
+
+  @Test
+  fun `nothing is scheduled before the run and the first phase change is reported once`() {
+    val engine = engine(BlockFormat.Amrap, spec(durationSec = 60))
+
+    assertEquals(emptyList(), engine.signalsBetween((-1).nanoseconds, Duration.ZERO))
+    assertEquals(
+      listOf(PhaseChanged(TimerPhase.Work, 1)),
+      engine.signalsBetween(9500.milliseconds, 10.seconds),
+    )
   }
 }

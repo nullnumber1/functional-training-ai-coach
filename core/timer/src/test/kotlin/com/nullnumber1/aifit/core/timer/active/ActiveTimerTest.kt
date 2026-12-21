@@ -14,6 +14,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class ActiveTimerTest {
+  private companion object {
+    const val NANOS_PER_SECOND = 1_000_000_000L
+  }
+
   private var now = 0L
   private val source = ElapsedTimeSource { now }
 
@@ -440,5 +444,61 @@ class ActiveTimerTest {
     cases.forEach { bad -> assertFailsWith<IllegalArgumentException> { restore(bad) } }
     // The boundary is allowed: everything up to now may already have been reported.
     restore(snapshot.copy(signalledUntilNanos = 20 * second))
+  }
+
+  @Test
+  fun `restore accepts each limit exactly and rejects one nanosecond past it`() {
+    now = 0L
+    val snapshot = amrap().snapshot()
+    now = 100 * NANOS_PER_SECOND
+    val start = snapshot.startedAtNanos
+    val atNow = now
+
+    // startedAtNanos <= nowNanos
+    restore(snapshot.copy(startedAtNanos = atNow))
+    assertRejected(
+      snapshot.copy(startedAtNanos = atNow + 1),
+      "startedAtNanos is later than the clock: the snapshot comes from another boot",
+    )
+
+    // pausedAtNanos >= startedAtNanos
+    restore(snapshot.copy(pausedAtNanos = start))
+    assertRejected(
+      snapshot.copy(pausedAtNanos = start - 1),
+      "pausedAtNanos is before startedAtNanos",
+    )
+
+    // finishedAtNanos >= startedAtNanos
+    restore(snapshot.copy(finishedAtNanos = start))
+    assertRejected(
+      snapshot.copy(finishedAtNanos = start - 1),
+      "finishedAtNanos is before startedAtNanos",
+    )
+
+    // finishedAtNanos <= nowNanos
+    restore(snapshot.copy(finishedAtNanos = atNow))
+    assertRejected(
+      snapshot.copy(finishedAtNanos = atNow + 1),
+      "finishedAtNanos is later than the clock",
+    )
+
+    // A frozen position exactly at zero, then one nanosecond before it.
+    restore(snapshot.copy(pausedAtNanos = start, pausedTotalNanos = 0))
+    assertRejected(
+      snapshot.copy(pausedAtNanos = start, pausedTotalNanos = 1),
+      "pausedTotalNanos exceeds the run",
+    )
+
+    // The same limit for the finish position.
+    restore(snapshot.copy(finishedAtNanos = start, pausedTotalNanos = 0))
+    assertRejected(
+      snapshot.copy(finishedAtNanos = start, pausedTotalNanos = 1),
+      "pausedTotalNanos exceeds the run",
+    )
+  }
+
+  private fun assertRejected(snapshot: TimerSnapshot, message: String) {
+    val error = assertFailsWith<IllegalArgumentException> { restore(snapshot) }
+    assertEquals(message, error.message)
   }
 }

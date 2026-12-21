@@ -13,8 +13,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -44,6 +46,10 @@ class TimerRuntimeTest {
       snapshot = null
       clears++
     }
+
+    fun preload(value: TimerSnapshot?) {
+      snapshot = value
+    }
   }
 
   private class RecordingSink : SignalSink {
@@ -72,6 +78,10 @@ class TimerRuntimeTest {
     testScheduler.advanceTimeBy(millis)
     testScheduler.runCurrent()
   }
+
+  /** Ticker coroutines launched in the runtime's scope that are still running. */
+  private fun TestScope.activeTickers(): Int =
+    backgroundScope.coroutineContext[Job]!!.children.count { it.isActive }
 
   private fun TimerRuntime.current() = checkNotNull(status.value)
 
@@ -567,5 +577,111 @@ class TimerRuntimeTest {
       advance(500)
       assertEquals(8, f.sink.signals.size)
       assertEquals(TimerPhase.Finished, f.runtime.current().state.phase)
+    }
+
+  @Test
+  fun `starting a new timer cancels the ticker of the old one`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture(tickMillis = 1_000)
+      f.runtime.startRest("a", 0, 5)
+      advance(500)
+
+      f.runtime.startRest("b", 0, 5)
+      assertEquals(1, activeTickers())
+
+      // The old ticker would fire at 1 s and deliver b's first beep early.
+      advance(500)
+      f.sink.assertSignals()
+      advance(500)
+      f.sink.assertSignals(beeps(TimerPhase.Rest, 1, 1))
+    }
+
+  @Test
+  fun `stop cancels the ticker of the removed run`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture(tickMillis = 1_000)
+      f.runtime.startRest("a", 0, 5)
+      advance(500)
+
+      f.runtime.stop()
+      assertEquals(0, activeTickers())
+
+      f.runtime.startRest("b", 0, 5)
+      advance(500)
+      f.sink.assertSignals()
+      advance(500)
+      f.sink.assertSignals(beeps(TimerPhase.Rest, 1, 1))
+    }
+
+  @Test
+  fun `pause cancels the ticker and resume starts a new one`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture(tickMillis = 1_000)
+      f.runtime.startRest("a", 0, 5)
+      advance(500)
+
+      f.runtime.pause()
+      assertEquals(0, activeTickers())
+      f.runtime.resume()
+      assertEquals(1, activeTickers())
+
+      // The ticker started with the run would fire at 1 s; the resumed one fires at 1.5 s.
+      advance(500)
+      f.sink.assertSignals()
+      advance(500)
+      f.sink.assertSignals(beeps(TimerPhase.Rest, 1, 1))
+    }
+
+  @Test
+  fun `a command does not start a second ticker`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture()
+      f.runtime.startRest("a", 0, 5)
+      assertEquals(1, activeTickers())
+
+      f.runtime.resume() // no-op on a running timer
+      assertEquals(1, activeTickers())
+      f.runtime.resume()
+      assertEquals(1, activeTickers())
+    }
+
+  @Test
+  fun `the ticker stops after the run finishes`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture(tickMillis = 1_000)
+      f.runtime.startRest("a", 0, 2)
+
+      advance(1_000)
+      assertEquals(1, activeTickers())
+      advance(1_000)
+      assertEquals(TimerPhase.Finished, f.runtime.current().state.phase)
+      assertEquals(0, activeTickers())
+    }
+
+  @Test
+  fun `restore replaces a running ticker and resumes from the stored position`() =
+    runTest(StandardTestDispatcher()) {
+      val f = fixture(tickMillis = 1_000)
+      f.runtime.startRest("stored", 0, 5)
+      advance(2_000)
+      val stored = checkNotNull(f.store.snapshot)
+      assertEquals(2_000_000_000L, stored.signalledUntilNanos)
+
+      f.runtime.startRest("other", 0, 30)
+      advance(500)
+      f.store.preload(stored)
+
+      assertTrue(f.runtime.restore())
+      assertEquals("stored", f.runtime.current().workoutId)
+      assertEquals(2.5.seconds, f.runtime.current().state.totalElapsed)
+      assertEquals(1, activeTickers())
+
+      // The replaced ticker would fire at 3 s; the restored one fires at 3.5 s.
+      advance(500)
+      f.sink.assertSignals()
+      advance(500)
+      f.sink.assertSignals(
+        beeps(TimerPhase.Rest, 1, 1) + listOf(restWarn()) + beeps(TimerPhase.Rest, 1, 3),
+      )
     }
 }
