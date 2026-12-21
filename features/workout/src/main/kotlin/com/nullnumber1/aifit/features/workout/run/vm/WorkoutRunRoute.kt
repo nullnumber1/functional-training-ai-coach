@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -115,6 +116,9 @@ fun WorkoutRunRoute(
   val onAdjustEvent: (RunAdjustEvent) -> Unit = { event ->
     if (event == RunAdjustEvent.Dictation.Toggle) requestDictation()
     else viewModel.onAdjustEvent(event)
+  }
+  val requestDownloadModel = rememberNotificationPermissionThen {
+    onAdjustEvent(RunAdjustEvent.Dictation.Download)
   }
 
   LaunchedEffect(viewModel) {
@@ -213,7 +217,7 @@ fun WorkoutRunRoute(
   if (adjust?.modelDownloadDialog == true) {
     SpeechModelDownloadDialog(
       totalBytes = SpeechModel.GigaAmV4.totalBytes,
-      onDownload = { onAdjustEvent(RunAdjustEvent.Dictation.Download) },
+      onDownload = requestDownloadModel,
       onCancel = { onAdjustEvent(RunAdjustEvent.Dictation.DismissDownload) },
     )
   }
