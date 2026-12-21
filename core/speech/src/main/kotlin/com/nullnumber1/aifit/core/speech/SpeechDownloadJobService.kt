@@ -38,7 +38,7 @@ class SpeechDownloadJobService : JobService() {
     if (models == null || models.state.value is SpeechModelState.Ready) return false
     updateEstimatedNetworkBytes(params, SpeechDownloads.remainingBytes(models.state.value), 0L)
     // The platform runs a user-initiated job even when POST_NOTIFICATIONS is denied, so the
-    // download does not request the permission; at worst the notification is not shown.
+    // service never blocks the download on the permission; at worst the notification is hidden.
     setNotification(
       params,
       NOTIFICATION_ID,

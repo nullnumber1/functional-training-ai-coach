@@ -55,6 +55,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
@@ -147,6 +148,9 @@ fun SettingsRoute(
       { viewModel.onDictationPermissionDenied() },
       { viewModel.onDictationPermissionDenied(permanent = true) },
     )
+  val requestDownloadModel = rememberNotificationPermissionThen {
+    viewModel.onEvent(SettingsEvent.SpeechDownload)
+  }
   val export =
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->
       if (uri != null) viewModel.export(uri.toString())
@@ -194,7 +198,7 @@ fun SettingsRoute(
     onOpenPlace = { viewModel.onEvent(SettingsEvent.OpenPlace(it)) },
     onOpenCarried = { viewModel.onEvent(SettingsEvent.OpenPicker(PickerTarget.Carried)) },
     onMessageShown = viewModel::onMessageShown,
-    onSpeechDownload = { viewModel.onEvent(SettingsEvent.SpeechDownload) },
+    onSpeechDownload = requestDownloadModel,
     onSpeechCancel = { viewModel.onEvent(SettingsEvent.SpeechCancel) },
     onSpeechDelete = { viewModel.onEvent(SettingsEvent.SpeechDelete) },
     onSpeechDeleteConfirm = { viewModel.onEvent(SettingsEvent.SpeechDeleteConfirm) },
@@ -212,7 +216,7 @@ fun SettingsRoute(
     dictate = dictate,
     dictationMessages = viewModel.dictationMessageEvents,
     canDownloadModel = viewModel.canDownloadModel,
-    onDownloadModel = viewModel::downloadModel,
+    onDownloadModel = requestDownloadModel,
     mapHostFactory = mapHostFactory,
   )
 }

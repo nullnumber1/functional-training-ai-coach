@@ -32,6 +32,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -85,6 +86,9 @@ fun WorkoutPreviewRoute(
         viewModel.onSheetEvent(PreviewSheetEvent.Dictation.PermissionDeniedPermanently)
       },
     )
+  }
+  val requestDownloadModel = rememberNotificationPermissionThen {
+    viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Download)
   }
 
   LaunchedEffect(viewModel) {
@@ -142,7 +146,7 @@ fun WorkoutPreviewRoute(
   if ((state as? PreviewUiState.Content)?.modelDownloadDialog == true) {
     SpeechModelDownloadDialog(
       totalBytes = SpeechModel.GigaAmV4.totalBytes,
-      onDownload = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Download) },
+      onDownload = requestDownloadModel,
       onCancel = { viewModel.onSheetEvent(PreviewSheetEvent.Dictation.DismissDownload) },
     )
   }
