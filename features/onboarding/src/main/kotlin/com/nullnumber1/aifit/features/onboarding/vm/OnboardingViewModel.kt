@@ -12,6 +12,8 @@ import com.nullnumber1.aifit.core.ai.usecase.ConnectionResult
 import com.nullnumber1.aifit.core.ai.usecase.failureKind
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
+import com.nullnumber1.aifit.core.data.profile.MAX_FREQUENCY
+import com.nullnumber1.aifit.core.data.profile.MIN_FREQUENCY
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiSettings
@@ -421,8 +423,10 @@ class OnboardingViewModel(
     viewModelScope.launch { persistOnFinish(form) }
   }
 
-  private fun hasRequiredForm(form: OnboardingUiState): Boolean =
-    form.seed.isNotBlank() && form.frequency != null
+  private fun hasRequiredForm(form: OnboardingUiState): Boolean {
+    val frequency = form.frequency
+    return form.seed.isNotBlank() && frequency != null && frequency in MIN_FREQUENCY..MAX_FREQUENCY
+  }
 
   private fun hasRequiredPlaces(form: OnboardingUiState): Boolean =
     form.places.isNotEmpty() && form.places.all { it.name.isNotBlank() }

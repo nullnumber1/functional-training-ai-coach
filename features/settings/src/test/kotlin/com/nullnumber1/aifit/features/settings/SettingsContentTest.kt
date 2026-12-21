@@ -7,12 +7,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.FrequencyPickerTags
 import com.nullnumber1.aifit.core.ui.testing.ExcludeFromScreenLayoutGuard
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -112,6 +118,27 @@ class SettingsContentTest {
     compose.onNodeWithText("0 available").assertExists()
     compose.onNodeWithText("None selected").assertExists()
     compose.onNodeWithText("Gym").assertDoesNotExist()
+  }
+
+  @Test
+  fun `stored custom frequency opens other and a new value is reported`() {
+    val saved = mutableListOf<Int>()
+    compose.setContent {
+      AppTheme {
+        Surface {
+          NoOpSettingsContent(
+            state = previewSettingsUiState.copy(frequency = 6),
+            onFrequency = { saved += it },
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Other").performScrollTo().assertIsSelected()
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performScrollTo().assertTextContains("6")
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performTextReplacement("4")
+
+    assertEquals(listOf(4), saved)
   }
 
   @Test

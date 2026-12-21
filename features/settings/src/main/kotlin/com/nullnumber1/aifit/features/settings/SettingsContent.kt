@@ -62,6 +62,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.FrequencyPicker
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.SpeechDownloadFailure
@@ -263,13 +264,22 @@ fun SettingsContent(
             )
           }
           row("frequency") {
-            IslandChoiceRow(
-              leading = Icons.Default.DateRange,
+            IslandRow(
               headline = stringResource(R.string.settings_frequency),
-              options = listOf(1, 2, 3),
-              selected = state.frequency,
-              optionLabel = { pluralStringResource(R.plurals.settings_frequency_option, it, it) },
-              onSelect = onFrequency,
+              leadingContent = {
+                SettingsRowAnchor(Icons.Default.DateRange)
+              },
+              supportingContent = {
+                FrequencyPicker(
+                  value = state.frequency,
+                  // The control reports null while its custom field is empty or out of range;
+                  // nothing is stored in that state.
+                  onValueChange = { value -> if (value != null) onFrequency(value) },
+                  optionLabel = {
+                    pluralStringResource(R.plurals.settings_frequency_option, it, it)
+                  },
+                )
+              },
             )
           }
         }

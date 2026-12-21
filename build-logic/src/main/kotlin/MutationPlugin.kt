@@ -19,6 +19,7 @@ class MutationPlugin : Plugin<Project> {
     val packageName = MutationTargets.packageName(target.path)
     target.extensions.configure<PitestPluginExtension> {
       targetClasses.set(setOf("$packageName.*"))
+      excludedClasses.set(MutationTargets.excludedClasses())
       // Kotlin inserts null checks as Intrinsics calls: mutating them tests the compiler, not us.
       avoidCallsTo.set(setOf("kotlin.jvm.internal"))
       // The shared CI runner has a memory budget: at most two PIT minions.
@@ -33,5 +34,14 @@ class MutationPlugin : Plugin<Project> {
 internal object MutationTargets {
   const val ROOT_PACKAGE = "com.nullnumber1.aifit"
 
+  /**
+   * kotlinx-serialization generates a nested serializer class for every serializable type, named
+   * `<Type>$$serializer`. A Kotlin identifier cannot contain '$', so this pattern cannot match a
+   * hand-written class.
+   */
+  const val GENERATED_SERIALIZER_CLASS = "*\$\$serializer"
+
   fun packageName(projectPath: String): String = ROOT_PACKAGE + projectPath.replace(':', '.')
+
+  fun excludedClasses(): Set<String> = setOf(GENERATED_SERIALIZER_CLASS)
 }
