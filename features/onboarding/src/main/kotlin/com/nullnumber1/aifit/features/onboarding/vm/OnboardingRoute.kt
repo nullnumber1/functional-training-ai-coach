@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.onboarding.OnboardingContent
 import com.nullnumber1.aifit.features.onboarding.R
@@ -74,6 +75,7 @@ fun OnboardingRoute(
       onDeniedPermanently = { viewModel.onDictationPermissionDenied(permanent = true) },
     )
   }
+  val requestDownloadModel = rememberNotificationPermissionThen(viewModel::downloadModel)
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
@@ -157,7 +159,7 @@ fun OnboardingRoute(
           onDictate = requestDictation,
           dictationButton = state.dictationButton,
           speechDownload = state.speechDownload,
-          onRetrySpeechDownload = viewModel::downloadModel,
+          onRetrySpeechDownload = requestDownloadModel,
           pool = state.pool,
           onAddCustom = viewModel::addCustomEquipment,
           modifier =
@@ -189,7 +191,7 @@ fun OnboardingRoute(
   if (state.modelDownloadDialog) {
     SpeechModelDownloadDialog(
       totalBytes = SpeechModel.GigaAmV4.totalBytes,
-      onDownload = viewModel::downloadModel,
+      onDownload = requestDownloadModel,
       onCancel = viewModel::dismissModelDownload,
     )
   }
