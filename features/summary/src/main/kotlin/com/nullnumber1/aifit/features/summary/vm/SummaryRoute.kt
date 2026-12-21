@@ -38,6 +38,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -81,6 +82,7 @@ fun SummaryRoute(
       onDeniedPermanently = { viewModel.onDictationPermissionDenied(permanent = true) },
     )
   }
+  val requestDownloadModel = rememberNotificationPermissionThen(viewModel::downloadModel)
   val debriefCallbacks =
     DebriefCallbacks(
       onContinue = { viewModel.onEvent(Event.Continue) },
@@ -185,7 +187,7 @@ fun SummaryRoute(
       if (ready.modelDownloadDialog) {
         SpeechModelDownloadDialog(
           totalBytes = SpeechModel.GigaAmV4.totalBytes,
-          onDownload = viewModel::downloadModel,
+          onDownload = requestDownloadModel,
           onCancel = viewModel::dismissModelDownload,
         )
       }
