@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
@@ -328,6 +329,28 @@ class LayoutInvariantsTest {
       }
     }
     compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `a keyed overflow slot with layout area is still checked`() {
+    compose.setContent {
+      // The overflow key exempts only an empty slot; a shown slot keeps the 48 dp rule.
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            Box(
+              Modifier.size(24.dp)
+                .testTag("slot")
+                .semantics { this[ButtonGroupOverflowSlot] = Unit }
+                .clickable {},
+            )
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("a shown 24 dp overflow slot was accepted", failure)
+    assertTrue(failure!!.message!!.contains("slot"))
   }
 
   @Test

@@ -157,6 +157,29 @@ class ChoiceButtonGroupTest {
   }
 
   @Test
+  fun `an option moved into the overflow menu is reachable from the menu`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf("Warm-up", "Strength", "Metcon", "Mobility", "Recovery"),
+            selected = null,
+            optionLabel = { it },
+            onSelect = {},
+            modifier = Modifier.width(160.dp),
+          )
+        }
+      }
+    }
+
+    // The layout check skips the keyed empty slot of this option, so the option must stay
+    // reachable through the menu instead of only vanishing from the row.
+    compose.onNodeWithText("Recovery").assertIsNotDisplayed()
+    compose.onNodeWithContentDescription(MORE_OPTIONS).performClick()
+    compose.onNode(hasText("Recovery") and hasAnyAncestor(isPopup())).assertIsDisplayed()
+  }
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w320dp-h891dp-xxhdpi", fontScale = 2f)
   fun `crowded inline options stack vertically instead of breaking short words`() {
     val firstPlace = "Cardiovascular Hall"

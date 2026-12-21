@@ -39,8 +39,8 @@ private val minimumTouchTarget = 48.dp
  * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
  * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
  * interactive size and the extended touch bounds of Material components count. A node that is
- * disabled, carries the [ButtonGroupOverflowSlot] key while it has no layout area, or sits
- * inside a scroll container and is clipped by its viewport is skipped.
+ * disabled, carries the [ButtonGroupOverflowSlot] key while it has no layout area, or sits inside a
+ * scroll container and is clipped by its viewport is skipped.
  *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
@@ -111,9 +111,9 @@ private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): Stri
 
 /**
  * A ButtonGroup keeps every slot composed: the overflow indicator when it is not needed, and each
- * item it moved into the overflow menu. Such a slot has no layout area but still carries a
- * clipped touch rect; the explicit semantics key on the slot tells this check to skip exactly
- * those nodes, and only while they are empty.
+ * item it moved into the overflow menu. Such a slot has no layout area but still carries a clipped
+ * touch rect; the explicit semantics key on the slot tells this check to skip exactly those nodes,
+ * and only while they are empty.
  */
 private fun SemanticsNode.isUnshownOverflowSlot(root: SemanticsNode): Boolean {
   if (size.width != 0 && size.height != 0) return false
