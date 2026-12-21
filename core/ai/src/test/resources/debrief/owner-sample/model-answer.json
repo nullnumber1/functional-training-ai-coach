@@ -1,0 +1,17 @@
+{
+ "sets": [
+  {"blockIndex": 1, "itemIndex": 0, "setIndex": 0, "done": true, "reps": null, "kg": 20.0, "timeSec": null, "distanceM": null},
+  {"blockIndex": 1, "itemIndex": 0, "setIndex": 1, "done": true, "reps": null, "kg": 20.0, "timeSec": null, "distanceM": null},
+  {"blockIndex": 1, "itemIndex": 0, "setIndex": 2, "done": true, "reps": null, "kg": 20.0, "timeSec": null, "distanceM": null},
+  {"blockIndex": 1, "itemIndex": 1, "setIndex": 0, "done": true, "reps": 8, "kg": 60.0, "timeSec": null, "distanceM": null},
+  {"blockIndex": 1, "itemIndex": 1, "setIndex": 1, "done": true, "reps": 8, "kg": 60.0, "timeSec": null, "distanceM": null},
+  {"blockIndex": 1, "itemIndex": 1, "setIndex": 2, "done": true, "reps": 8, "kg": 60.0, "timeSec": null, "distanceM": null},
+  {"blockIndex": 1, "itemIndex": 1, "setIndex": 3, "done": true, "reps": 8, "kg": 60.0, "timeSec": null, "distanceM": null}
+ ],
+ "blocks": [
+  {"blockIndex": 2, "rounds": 14, "extraReps": null, "timeSec": null, "cappedOut": false}
+ ],
+ "runs": [],
+ "missing": [],
+ "question": null
+}

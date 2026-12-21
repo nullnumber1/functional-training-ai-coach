@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -252,7 +253,16 @@ private fun <T> InlineChoiceButtons(
     // gives every button the height of the tallest label, even when only one label wraps.
     modifier = Modifier.choiceGroup(filled = weights != null, allowOverflow = allowOverflow),
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+    overflowIndicator = { menuState ->
+      // An unshown indicator has no layout area; the key lets layout checks skip its empty node.
+      // The explicit size keeps a shown indicator at the 48 dp touch target when space is tight.
+      Box(Modifier.semantics { this[ButtonGroupOverflowSlot] = Unit }) {
+        ButtonGroupDefaults.OverflowIndicator(
+          menuState,
+          modifier = Modifier.size(AppTheme.sizes.touchTarget),
+        )
+      }
+    },
   ) {
     options.forEachIndexed { index, option ->
       val isSelected = selected == option
@@ -272,6 +282,8 @@ private fun <T> InlineChoiceButtons(
               Modifier.then(if (weights != null) Modifier.weight(weights[index]) else Modifier)
                 .heightIn(min = AppTheme.sizes.touchTarget)
                 .semantics {
+                  // An option moved into the overflow menu stays composed with no layout area.
+                  this[ButtonGroupOverflowSlot] = Unit
                   if (description != null) contentDescription = description
                   role = Role.RadioButton
                   this@semantics.selected = isSelected
