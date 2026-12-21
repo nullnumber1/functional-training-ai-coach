@@ -1,6 +1,9 @@
 import org.gradle.api.tasks.testing.Test
 
-plugins { id("aifit.jvm.library") }
+plugins {
+  id("aifit.jvm.library")
+  id("aifit.mutation")
+}
 
 // Deliberate contract changes only: the normal `test` task still compares against the snapshots.
 tasks.register<Test>("updateSchemaSnapshot") {

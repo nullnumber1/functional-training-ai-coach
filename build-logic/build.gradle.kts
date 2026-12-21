@@ -15,6 +15,7 @@ dependencies {
   implementation(libs.roborazzi.gradlePlugin)
   implementation(libs.ksp.gradlePlugin)
   implementation(libs.room.gradlePlugin)
+  implementation(libs.pitest.gradlePlugin)
   testImplementation(libs.kotlin.test)
 }
 
@@ -59,6 +60,10 @@ gradlePlugin {
     register("room") {
       id = "aifit.room"
       implementationClass = "RoomPlugin"
+    }
+    register("mutation") {
+      id = "aifit.mutation"
+      implementationClass = "MutationPlugin"
     }
   }
 }

@@ -97,7 +97,7 @@ class WorkoutPreviewScrollEdgeTest {
       }
     assertTrue(blocks.isNotEmpty(), "no opaque block was measured above $endEdge")
     val block = checkNotNull(blocks.maxByOrNull { it.boundsInRoot.bottom }).boundsInRoot
-    val fade = FADE_HEIGHT_DP * compose.density.density
+    val fade = with(compose.density) { AppTheme.spacing.xl.toPx() }
     assertTrue(
       endEdge - (floor(block.bottom) - 2f) < fade,
       "the last block ends outside the bottom fade band at the end of the scroll: $block, " +
@@ -260,8 +260,5 @@ class WorkoutPreviewScrollEdgeTest {
     const val MAX_SCROLL_STEPS = 100
     const val BLOCK_COUNT = 12
     const val ITEMS_PER_BLOCK = 6
-
-    /** Height of the scroll-edge fade, AppTheme.spacing.xl in FadeOverflow. */
-    const val FADE_HEIGHT_DP = 24f
   }
 }
