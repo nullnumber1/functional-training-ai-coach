@@ -174,6 +174,12 @@ class WorkoutRunViewModel(
       onTimerChanged = ::restartTimerForEdit,
     )
   private var advancing = false
+  /**
+   * Timer run given up by the last Start or Restart. The controller applies commands later than it
+   * accepts them, so this run may still be reported as Finished; that finish must not be stored as
+   * the result of the run that replaces it (#621).
+   */
+  private var replacedRun: Long? = null
   /** Previous block list, kept to tell a plan edit from a simple fact or timer update. */
   private var previousBlocks: List<Block>? = null
 
@@ -567,6 +573,8 @@ class WorkoutRunViewModel(
           // The repository leaves a reopened workout generated; stamp a fresh start so facts can be
           // logged again without recreating the screen.
           workouts.start(workoutId)
+          // Before the lock is released: a finish that waits for it belongs to the dropped attempt.
+          beginRun(0)
         }
       ) {
         return@launch
@@ -576,7 +584,6 @@ class WorkoutRunViewModel(
       mutableSheet.value = null
       clearShownItem()
       clearRests()
-      beginRun(0)
     }
   }
 
@@ -684,7 +691,7 @@ class WorkoutRunViewModel(
             ?.blocks
             ?.getOrNull(block)
             ?.takeIf { TimerEngine.supports(it.format) }
-            ?.takeIf { ownProgress()?.draft != SavedTimerDraft(block, finished.startedAtNanos) }
+            ?.takeIf { !isSettled(block, finished) }
             ?.let { planBlock -> finished to planBlock }
         }
     if (candidate == null) return
@@ -704,7 +711,13 @@ class WorkoutRunViewModel(
         cappedOut = finished.state.finishReason == FinishReason.TimeCap,
         source = FactSource.Timer,
       )
-    if (write { workouts.saveTimerDraft(workoutId, result) }) {
+    val saved = writeEdit {
+      // Start or Restart may have replaced the run while the record was read or the lock was held.
+      val current = !isSettled(block, finished)
+      if (current) workouts.saveTimerDraft(workoutId, result)
+      current
+    }
+    if (saved) {
       val progress = ownProgress() ?: RunProgress(workoutId, block, position.value.rounds)
       runProgress.save(progress.copy(draft = SavedTimerDraft(block, finished.startedAtNanos)))
     }
@@ -763,9 +776,23 @@ class WorkoutRunViewModel(
       it.workoutId == workoutId
     }
 
-  /** Starts a new timer run of [block]: no rounds, and its draft is not stored yet. */
+  /** True when the finished run was already stored or replaced, so it must not be written. */
+  private fun isSettled(block: Int, finished: TimerStatus): Boolean {
+    val run = finished.startedAtNanos
+    return (run != null && run == replacedRun) ||
+      ownProgress()?.draft == SavedTimerDraft(block, run)
+  }
+
+  /**
+   * Prepares [block] for a new timer run: no rounds, and its draft is not stored yet. The run
+   * reported now is replaced, so it counts as settled, also for a screen reopened before the timer
+   * reports the new one.
+   */
   private fun beginRun(block: Int) {
-    runProgress.save(RunProgress(workoutId, block, rounds = 0))
+    val replaced = timer.status.value?.startedAtNanos
+    if (replaced != null) replacedRun = replaced
+    val settled = replaced?.let { SavedTimerDraft(block, it) }
+    runProgress.save(RunProgress(workoutId, block, rounds = 0, draft = settled))
     showRounds(block, 0)
   }
 
