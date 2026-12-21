@@ -287,16 +287,14 @@ class LayoutInvariantsTest {
   @Test
   fun `a small icon inside an icon button passes`() {
     compose.setContent {
-      WithZeroMinimumTouchTarget {
-        AppTheme {
-          Surface {
-            IconButton(onClick = {}) {
-              Icon(
-                Icons.Default.Settings,
-                contentDescription = "Settings",
-                modifier = Modifier.size(16.dp),
-              )
-            }
+      AppTheme {
+        Surface {
+          IconButton(onClick = {}) {
+            Icon(
+              Icons.Default.Settings,
+              contentDescription = "Settings",
+              modifier = Modifier.size(16.dp),
+            )
           }
         }
       }
@@ -307,11 +305,9 @@ class LayoutInvariantsTest {
   @Test
   fun `a small clickable with minimum interactive size passes`() {
     compose.setContent {
-      WithZeroMinimumTouchTarget {
-        AppTheme {
-          Surface {
-            Box(Modifier.minimumInteractiveComponentSize().size(24.dp).clickable {})
-          }
+      AppTheme {
+        Surface {
+          Box(Modifier.minimumInteractiveComponentSize().size(24.dp).clickable {})
         }
       }
     }

@@ -57,7 +57,14 @@ internal fun HistoryViewSwitch(
   ButtonGroup(
     modifier = modifier.semantics { selectableGroup() },
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+    // The group reserves the indicator's intrinsic width; without an explicit size the
+    // More options button is squeezed below the 48 dp touch target at large fonts.
+    overflowIndicator = { menuState ->
+      ButtonGroupDefaults.OverflowIndicator(
+        menuState,
+        modifier = Modifier.size(AppTheme.sizes.touchTarget),
+      )
+    },
   ) {
     views.forEachIndexed { index, view ->
       customItem(
