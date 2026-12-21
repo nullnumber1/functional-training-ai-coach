@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.model.history.isRun
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
@@ -210,7 +211,9 @@ private fun setRow(
         )
       },
     editableKg = fact?.done == true,
-    editor = if (item.distanceM != null) ReviewEditorKind.Run else ReviewEditorKind.Set,
+    // A run started from Today has no planned distance, so the exercise decides as well (#622).
+    editor =
+      if (item.distanceM != null || item.isRun()) ReviewEditorKind.Run else ReviewEditorKind.Set,
     loadPrescribed = item.load != null,
     technique = technique,
     note = item.note ?: item.newExercise?.description,
