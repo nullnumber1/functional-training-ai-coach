@@ -110,6 +110,16 @@ class OnboardingViewModelSavedStateTest {
     }
 
   @Test
+  fun `a custom frequency survives process death`() =
+    runTest(dispatcher) {
+      val handle = SavedStateHandle().apply { set(KEY_FREQUENCY, 5) }
+      val restored = viewModel(PreviewDeps(Profile("stored seed", 3)), savedState = handle)
+      advanceUntilIdle()
+
+      assertEquals(5, restored.state.value.form.frequency)
+    }
+
+  @Test
   fun `a cleared frequency stays cleared after process death`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle().apply { set(KEY_FREQUENCY, null) }

@@ -41,7 +41,6 @@ object SpeechDownloads {
     get() = contextRef?.get()
 
   private var boundModels: SpeechModelManager? = null
-  private var cancelledByUser = false
 
   /** Gives the controller the application context needed to talk to the platform scheduler. */
   fun install(context: Context) {
@@ -61,7 +60,6 @@ object SpeechDownloads {
   /** Cancels the running download, if any; safe to call when nothing is downloading. */
   fun cancel(models: SpeechModelManager) {
     synchronized(lock) {
-      cancelledByUser = true
       jobs.remove(models)?.cancel()
       val owner = boundModels
       if (owner == null || owner === models) {
@@ -73,7 +71,6 @@ object SpeechDownloads {
 
   /** The Cancel action of the job notification, where no manager instance is at hand. */
   internal fun cancelJob(appContext: Context) {
-    synchronized(lock) { cancelledByUser = true }
     appContext.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
   }
 
@@ -81,13 +78,6 @@ object SpeechDownloads {
   internal fun models(appContext: Context): SpeechModelManager? =
     synchronized(lock) { boundModels }
       ?: (appContext.applicationContext as? SpeechModelOwner)?.speechModels
-
-  /** A new platform job starts: a cancel from an earlier one no longer applies. */
-  internal fun beginJob() {
-    synchronized(lock) { cancelledByUser = false }
-  }
-
-  internal fun wasCancelledByUser(): Boolean = synchronized(lock) { cancelledByUser }
 
   /** Bytes still to fetch, used for the job's network estimate. */
   internal fun remainingBytes(state: SpeechModelState): Long =
@@ -148,7 +138,6 @@ object SpeechDownloads {
       pending.forEach { it.cancel() }
       contextRef = null
       boundModels = null
-      cancelledByUser = false
     }
   }
 }

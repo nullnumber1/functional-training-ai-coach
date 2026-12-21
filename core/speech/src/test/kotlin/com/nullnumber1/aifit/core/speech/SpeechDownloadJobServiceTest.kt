@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.speech
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
@@ -27,6 +28,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /** The job reports the manager state to the platform notification and decides the retry. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,16 +111,8 @@ class SpeechDownloadJobServiceTest {
   }
 
   @Test
-  fun `a user cancel does not reschedule a stopped job`() {
-    val models = FakeModels(SpeechModelState.NotInstalled(100L))
-
-    SpeechDownloads.beginJob()
-    assertTrue(service.shouldReschedule())
-    SpeechDownloads.cancel(models)
-
-    assertFalse(service.shouldReschedule())
-    SpeechDownloads.beginJob()
-    assertTrue(service.shouldReschedule())
+  fun `a system stop reschedules the job`() {
+    assertTrue(service.onStopJob(jobParameters()))
   }
 
   @Test
@@ -203,6 +197,16 @@ class SpeechDownloadJobServiceTest {
       notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
     )
     assertEquals(JobService.JOB_END_NOTIFICATION_POLICY_DETACH, policy)
+  }
+
+  private fun jobParameters(): JobParameters {
+    val constructor = JobParameters::class.java.declaredConstructors.first()
+    constructor.isAccessible = true
+    val arguments =
+      constructor.parameterTypes
+        .map { ReflectionHelpers.defaultValueForType(it.name) }
+        .toTypedArray()
+    return constructor.newInstance(*arguments) as JobParameters
   }
 
   private class FakeModels(

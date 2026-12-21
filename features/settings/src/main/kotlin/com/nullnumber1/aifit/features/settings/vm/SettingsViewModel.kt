@@ -16,6 +16,8 @@ import com.nullnumber1.aifit.core.data.inventory.CarriedEquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentPoolRepository
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
+import com.nullnumber1.aifit.core.data.profile.MAX_FREQUENCY
+import com.nullnumber1.aifit.core.data.profile.MIN_FREQUENCY
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.ProfileRepository
 import com.nullnumber1.aifit.core.data.settings.AiDefaults
@@ -746,8 +748,8 @@ class SettingsViewModel(
   }
 
   private fun setFrequency(value: Int) {
-    val seed = (state.value as? SettingsVmUiState.Ready)?.content?.seedPreview?.trim() ?: return
-    if (seed.isEmpty()) return
+    val seed = (state.value as? SettingsVmUiState.Ready)?.content?.seedPreview?.trim().orEmpty()
+    if (value !in MIN_FREQUENCY..MAX_FREQUENCY || seed.isEmpty()) return
     write { saveProfile(seed, value) }
   }
 
