@@ -396,7 +396,7 @@ private fun NextWorkoutBody(
                         block = block,
                         onClick = { onOpenBlock(index) },
                         onClickLabel = openBlockLabel,
-                        actionModifier = Modifier.testTag(BlockRowTags.action(index)),
+                        actionIndex = index,
                       )
                     }
                   }
@@ -696,7 +696,7 @@ internal fun BlockRow(
   block: BlockLine,
   onClick: (() -> Unit)? = null,
   onClickLabel: String? = null,
-  actionModifier: Modifier = Modifier,
+  actionIndex: Int? = null,
 ) {
   val name = stringResource(block.kind.labelRes())
   val nameStyle = MaterialTheme.typography.titleMedium
@@ -762,7 +762,7 @@ internal fun BlockRow(
             topAlign = topAlign,
             onClick = onClick,
             onClickLabel = onClickLabel,
-            modifier = actionModifier,
+            modifier = actionIndex?.let { Modifier.testTag(BlockRowTags.action(it)) } ?: Modifier,
           )
         }
         .map { it.measure(constraints) }
