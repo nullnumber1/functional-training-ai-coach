@@ -184,14 +184,13 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
     }
   }
 
-  private fun cutText(view: TextView): Float {
-    val layout = view.layout ?: return 0f
-    val lines = minOf(layout.lineCount, view.maxLines)
-    if (lines == 0) return 0f
-    val needed =
-      layout.getLineBottom(lines - 1) + view.compoundPaddingTop + view.compoundPaddingBottom
-    return dp(needed - view.height)
-  }
+  private fun cutText(view: TextView): Float =
+    view.layout
+      ?.takeIf { minOf(it.lineCount, view.maxLines) > 0 }
+      ?.let { layout ->
+        val bottom = layout.getLineBottom(minOf(layout.lineCount, view.maxLines) - 1)
+        dp(bottom + view.compoundPaddingTop + view.compoundPaddingBottom - view.height)
+      } ?: 0f
 
   private fun px(dp: Float): Int = (dp * app.resources.displayMetrics.density).toInt()
 
