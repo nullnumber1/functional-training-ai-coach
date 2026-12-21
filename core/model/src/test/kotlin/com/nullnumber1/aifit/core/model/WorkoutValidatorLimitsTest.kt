@@ -330,4 +330,19 @@ class WorkoutValidatorLimitsTest {
         ),
     )
   }
+
+  @Test
+  fun `catalog names the first option when two options miss the same number of items`() {
+    val row =
+      catalog +
+        ("row" to
+          listOf(listOf(Equipment.Rower), listOf(Equipment.Dumbbell), listOf(Equipment.Bench)))
+    val rowBlock =
+      block(BlockFormat.Amrap, noTimer.copy(durationSec = 600), listOf(item(id = "row")))
+    // Every option misses one item; the tie keeps the first option in catalog order.
+    assertEquals(
+      listOf("blocks[0].items[0]: 'row' needs unavailable equipment Rower"),
+      WorkoutValidator(row, emptySet()).validate(plan(rowBlock), null),
+    )
+  }
 }
