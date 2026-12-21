@@ -50,6 +50,10 @@ class PlaceDefaultsTest {
     assertEquals("gym", defaultPlaceId(options, monday, zone))
   }
 
+  // WorkoutRecord forbids completedAt on a non-completed record, so removing the
+  // `status == Completed` guard cannot change the result on valid data: that mutant is
+  // equivalent. These records still kill the negated and the always-false variants, both of
+  // which fall back to the cancelled workout's place instead of the completed one.
   @Test
   fun `generated and cancelled workouts on the same weekday are ignored`() {
     val options =
@@ -112,6 +116,7 @@ class PlaceDefaultsTest {
     assertEquals("park", defaultPlaceId(options, monday, zone))
   }
 
+  // Exact boundary of the maxByOrNull comparison: on equal times it keeps the first element.
   @Test
   fun `an equal completion time keeps the first same weekday workout`() {
     val options =
@@ -201,6 +206,7 @@ class PlaceDefaultsTest {
     assertEquals("park", defaultPlaceId(options, monday, zone))
   }
 
+  // Exact boundary of the fallback maxByOrNull comparison: on equal times it keeps the first.
   @Test
   fun `an equal creation time keeps the first fallback workout`() {
     val options =
@@ -292,6 +298,7 @@ class PlaceDefaultsTest {
     assertEquals(setOf(bands), lastCarriedAt(workouts, "park"))
   }
 
+  // Exact boundary of the maxByOrNull comparison: on equal times it keeps the first element.
   @Test
   fun `an equal creation time keeps the first carried set`() {
     val bands = EquipmentRef.BuiltIn(Equipment.Band)
