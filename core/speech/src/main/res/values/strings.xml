@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="speech_download_channel">Speech model download</string>
+  <string name="speech_download_title">Speech model download</string>
+  <string name="speech_download_downloading">Downloading</string>
+  <string name="speech_download_installing">Installing</string>
+  <string name="speech_download_failed">Download failed</string>
+  <string name="speech_download_cancel">Cancel</string>
+</resources>
