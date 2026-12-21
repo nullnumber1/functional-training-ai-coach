@@ -580,12 +580,16 @@ private fun ContentBody(
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks, onItemClick)
       if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter, onItemClick)
-      if (state.effort != null || state.howItWent != null || state.followUp.isNotEmpty()) {
+      if (state.hasFeedback()) {
         FeedbackIsland(state.effort, state.howItWent, state.followUp)
       }
     }
   }
 }
+
+/** Effort, the note or stored follow-up turns: any of them fills the feedback island. */
+private fun HistoryDetailUiState.Content.hasFeedback(): Boolean =
+  effort != null || howItWent != null || followUp.isNotEmpty()
 
 @Composable
 private fun StatsHeader(state: HistoryDetailUiState.Content) {

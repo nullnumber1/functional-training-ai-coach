@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.model.history.FactSource
   EnumConverters::class,
   FactConverters::class,
   JsonConverters::class,
+  FollowUpConverters::class,
   PlaceTypeConverters::class,
   EquipmentRefConverters::class,
 )

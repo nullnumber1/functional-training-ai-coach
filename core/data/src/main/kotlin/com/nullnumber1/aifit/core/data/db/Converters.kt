@@ -107,6 +107,17 @@ internal class JsonConverters {
   fun jsonToRatings(value: String): Map<Int, BlockRating> =
     DbJson.decodeFromString(BlockRatingsSerializer, value)
 
+  private companion object {
+    val equipmentList = ListSerializer(Equipment.serializer())
+    val indices = SetSerializer(Int.serializer())
+  }
+}
+
+/**
+ * Follow-up turns of the debrief as JSON (v6). A separate converter keeps [JsonConverters] within
+ * the detekt function-count limit.
+ */
+internal class FollowUpConverters {
   @TypeConverter
   fun followUpToJson(value: List<FollowUpTurn>): String = DbJson.encodeToString(followUp, value)
 
@@ -114,8 +125,6 @@ internal class JsonConverters {
   fun jsonToFollowUp(value: String): List<FollowUpTurn> = DbJson.decodeFromString(followUp, value)
 
   private companion object {
-    val equipmentList = ListSerializer(Equipment.serializer())
-    val indices = SetSerializer(Int.serializer())
     val followUp = ListSerializer(FollowUpTurn.serializer())
   }
 }
