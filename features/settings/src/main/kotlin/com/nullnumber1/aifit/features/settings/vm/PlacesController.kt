@@ -379,9 +379,11 @@ internal class PlacesController(
   /** A blank note and a missing note are the same value, so the two never rewrite each other. */
   private fun commitInventoryNote() {
     val current = draft.value ?: return
-    if (isNew(current.id)) return
-    val stored = content().places.firstOrNull { it.id == current.id } ?: return
-    if (current.inventoryNote.inventoryNoteOrNull() != stored.inventoryNote) persist(current)
+    // A new draft is not stored yet, and a place absent from storage has nothing to compare with.
+    val stored = content().places.firstOrNull { it.id == current.id }
+    if (stored != null && current.inventoryNote.inventoryNoteOrNull() != stored.inventoryNote) {
+      persist(current)
+    }
   }
 
   private fun savePlace() {
