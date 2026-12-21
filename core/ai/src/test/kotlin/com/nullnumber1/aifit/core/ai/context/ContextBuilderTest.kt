@@ -237,6 +237,35 @@ class ContextBuilderTest {
   }
 
   @Test
+  fun `equipment notes follow the available items of the chosen place only`() {
+    val gym = testPlace.copy(inventoryNote = "One 28 kg kettlebell")
+    val park = Place("park", "Riverside", PlaceType.OutdoorPark, inventoryNote = "Low ceiling")
+    val context = ContextBuilder.build(input(place = gym, places = listOf(gym, park)))
+
+    assertEquals(
+      listOf(
+          "Name: Test gym",
+          "Type: gym (indoors)",
+          "Available: Barbell",
+          "Equipment notes: One 28 kg kettlebell",
+          "Carried: none",
+          "Other places: Riverside (outdoor park)",
+        )
+        .joinToString("\n"),
+      context.sections.first { it.title == "Place" }.body,
+    )
+    assertFalse("Low ceiling" in context.render(), "Another place's note reached the context")
+  }
+
+  @Test
+  fun `a blank equipment note adds no line`() {
+    val gym = testPlace.copy(inventoryNote = "   ")
+    val context = ContextBuilder.build(input(place = gym))
+
+    assertFalse("Equipment notes" in context.sections.first { it.title == "Place" }.body)
+  }
+
+  @Test
   fun `place section writes none for empty lists and a single place`() {
     val home = Place("home", "Home", PlaceType.Home)
     val context = ContextBuilder.build(input(place = home, places = listOf(home)))

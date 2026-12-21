@@ -62,7 +62,7 @@ abstract class AifitDatabase : RoomDatabase() {
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 5
+    const val VERSION = 6
     const val NAME = "aifit.db"
 
     /**
@@ -167,9 +167,17 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
+    /** F2: a place gains one optional note about its equipment; existing places keep none. */
+    val MIGRATION_5_6 =
+      object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `place` ADD COLUMN `inventory_note` TEXT")
+        }
+      }
+
     /** Every migration, oldest first; the builder must add all of them. */
     val MIGRATIONS: List<Migration> =
-      listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+      listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
     /** The one place of a fresh install, with the starting inventory of F2. */
     private fun seedGym(db: SupportSQLiteDatabase) {

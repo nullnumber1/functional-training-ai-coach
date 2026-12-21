@@ -353,6 +353,31 @@ class AifitDatabaseMigrationTest {
   }
 
   @Test
+  fun `a version 5 place gains a nullable inventory note`() = runTest {
+    val name = "v5-note.db"
+    helper.createDatabase(name, 5).use { db ->
+      db.execSQL(
+        "INSERT INTO `place` (`id`, `name`, `type`, `lat`, `lon`, `weather_matters`, " +
+          "`created_order`) VALUES ('gym', 'Gym', 'gym', NULL, NULL, 0, 1)",
+      )
+    }
+    helper.runMigrationsAndValidate(name, 6, true, AifitDatabase.MIGRATION_5_6).close()
+
+    val db =
+      Room.databaseBuilder(context, AifitDatabase::class.java, name)
+        .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
+        .build()
+    try {
+      val place = db.placeDao().get("gym")!!
+      assertNull(place.inventoryNote)
+      db.placeDao().upsert(place.copy(inventoryNote = "One 28 kg kettlebell"))
+      assertEquals("One 28 kg kettlebell", db.placeDao().get("gym")!!.inventoryNote)
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
   fun `a database created at version 1 opens at the current version`() {
     helper.createDatabase(AifitDatabase.NAME, 1).close()
 

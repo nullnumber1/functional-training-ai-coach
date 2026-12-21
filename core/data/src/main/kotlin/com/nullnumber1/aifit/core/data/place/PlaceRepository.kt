@@ -8,6 +8,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
+import com.nullnumber1.aifit.core.model.inventoryNoteOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -78,6 +79,7 @@ private fun PlaceEntity.toPlace(items: List<PlaceEquipmentEntity>) =
     inventory = items.associate { it.ref to it.status },
     location = if (lat != null && lon != null) GeoPoint(lat, lon) else null,
     weatherMatters = weatherMatters,
+    inventoryNote = inventoryNote,
   )
 
 private fun Place.toEntity(createdOrder: Long) =
@@ -89,6 +91,7 @@ private fun Place.toEntity(createdOrder: Long) =
     lon = location?.lon,
     weatherMatters = weatherMatters,
     createdOrder = createdOrder,
+    inventoryNote = inventoryNote.inventoryNoteOrNull(),
   )
 
 private fun Place.toItems() = inventory.map { (ref, status) ->
