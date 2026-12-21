@@ -17,6 +17,8 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,11 +60,12 @@ class RunPhaseGoldenTest {
 
   private fun phases(language: String, scale: String) {
     var current by mutableStateOf(sampleRunState(withTimer = false))
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     var scroll: ScrollState? = null
     compose.setContent {
       val state = rememberScrollState()
       scroll = state
-      AppTheme {
+      AppTheme(settings.value) {
         WorkoutRunScreenContent(
           current,
           {},
@@ -78,23 +81,32 @@ class RunPhaseGoldenTest {
         )
       }
     }
-    listOf(
+    val states =
+      listOf(
         "ready" to sampleRunState(withTimer = false),
         "flow" to flowState(),
         "work" to sampleRunState(RunPhase.Work),
         "rest" to sampleRestState(),
+        "finished" to sampleRunState(RunPhase.Finished).copy(isFinished = true),
       )
-      .forEach { (phase, state) ->
+    listOf(ThemeMode.Light, ThemeMode.Dark).forEach { mode ->
+      settings.value = ThemeSettings(mode = mode)
+      states.forEach { (phase, state) ->
         current = state
         compose.waitForIdle()
         compose.assertScreenLayout()
         compose.assertContrastGuard()
+        val themeSuffix = if (mode == ThemeMode.Light) "" else "_dark"
         compose
           .onRoot()
-          .captureRoboImage("src/test/screenshots/run_plan_${phase}_${language}_${scale}.png")
+          .captureRoboImage(
+            "src/test/screenshots/run_plan_${phase}_${language}_${scale}${themeSuffix}.png",
+          )
       }
+    }
 
     // The last row must stay clear of the bottom controls once the list is scrolled to the end.
+    settings.value = ThemeSettings(mode = ThemeMode.Light)
     current = sampleRunState(withTimer = false)
     compose.waitForIdle()
     val scrollState = checkNotNull(scroll)
