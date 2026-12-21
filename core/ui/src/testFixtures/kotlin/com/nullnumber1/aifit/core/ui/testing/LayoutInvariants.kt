@@ -104,7 +104,7 @@ private fun touchTargetViolation(node: SemanticsNode, root: SemanticsNode): Stri
   val height = with(density) { bounds.height.toDp() }.value.dpLabel()
   val target = minimumTouchTarget.value.dpLabel()
   return "${node.describeNode()} has a ${width}x$height dp touch target, smaller than " +
-    "$targetx$target dp"
+    "${target}x$target dp"
 }
 
 /**
