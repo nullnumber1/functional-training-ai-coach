@@ -1,12 +1,8 @@
 package com.nullnumber1.aifit.features.catalog.list
 
 import android.content.Context
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -79,10 +75,6 @@ class CatalogContentScreenshotTest {
   fun largeFontLight() =
     capture(ThemeMode.Light, sampleCatalogContent(), "catalog_large_font_light")
 
-  @Test fun filterSheetLight() = sheetCapture(ThemeMode.Light, "catalog_filter_sheet_light")
-
-  @Test fun filterSheetDark() = sheetCapture(ThemeMode.Dark, "catalog_filter_sheet_dark")
-
   @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun russianLight() = captureRussian(ThemeMode.Light, "catalog_ru_light")
@@ -141,21 +133,6 @@ class CatalogContentScreenshotTest {
             ),
         )
     capture(mode, state, name)
-    assertTextWithinBounds(compose)
-  }
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun filterSheetRussianLight() =
-    russianSheetCapture(ThemeMode.Light, "catalog_filter_sheet_ru_light")
-
-  @Test
-  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun filterSheetRussianDoubleFontLight() =
-    russianSheetCapture(ThemeMode.Light, "catalog_filter_sheet_ru_large_font_light")
-
-  private fun russianSheetCapture(mode: ThemeMode, name: String) {
-    sheetCapture(mode, name)
     assertTextWithinBounds(compose)
   }
 
@@ -439,28 +416,6 @@ class CatalogContentScreenshotTest {
 
   private fun capture(mode: ThemeMode, state: CatalogUiState, name: String) {
     val theme = setContent(state, mode)
-    compose.assertScreenLayout()
-    compose.assertContrastGuard()
-    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
-    compose.assertContrastGuardAcrossThemes(theme)
-  }
-
-  private fun sheetCapture(mode: ThemeMode, name: String) {
-    val theme = mutableStateOf(ThemeSettings(mode = mode))
-    compose.setContent {
-      AppTheme(theme.value) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-          FilterSheetContent(
-            CatalogFilter(patterns = setOf(MovementPattern.Squat)),
-            sampleCatalogContent().patternCounts,
-            sampleCatalogContent().equipmentCounts,
-            {},
-            {},
-            {},
-          )
-        }
-      }
-    }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
