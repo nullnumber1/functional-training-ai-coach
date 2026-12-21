@@ -368,7 +368,7 @@ class TodayViewModelTest {
         viewModel.generateWithoutCheckin()
         runCurrent()
         assertTrue((awaitItem() as TodayUiState.Ready).generating)
-        viewModel.setActive(false)
+        viewModel.isActive = false
         gate.complete(Unit)
         advanceUntilIdle()
         assertFalse((expectMostRecentItem() as TodayUiState.Ready).generating)
@@ -475,6 +475,20 @@ class TodayViewModelTest {
           viewModel.openNext()
           viewModel.events.test { assertEquals(expected, awaitItem()) }
         }
+    }
+
+  @Test
+  fun `hero and block open the preview for generated and in progress workouts`() =
+    runTest(dispatcher) {
+      listOf(WorkoutStatus.Generated, WorkoutStatus.InProgress).forEach { status ->
+        val viewModel = todayViewModel(FakeWorkouts(initialNext = workout("w1", status)))
+        viewModel.openPreview()
+        viewModel.openPreview(2)
+        viewModel.events.test {
+          assertEquals(TodayEvent.OpenPreview("w1", null), awaitItem())
+          assertEquals(TodayEvent.OpenPreview("w1", 2), awaitItem())
+        }
+      }
     }
 
   @Test

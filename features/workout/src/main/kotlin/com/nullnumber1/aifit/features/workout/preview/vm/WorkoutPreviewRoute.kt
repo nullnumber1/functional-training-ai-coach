@@ -52,6 +52,7 @@ fun WorkoutPreviewRoute(
   onOpenRun: (String) -> Unit,
   modifier: Modifier = Modifier,
   workoutId: String = "",
+  blockIndex: Int? = null,
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   val sheet by viewModel.sheet.collectAsStateWithLifecycle()
@@ -128,6 +129,7 @@ fun WorkoutPreviewRoute(
       onDismissConfirmError = viewModel::dismissConfirmError,
       onCancelRework = { viewModel.onSheetEvent(PreviewSheetEvent.CancelRework) },
       workoutId = workoutId,
+      blockIndex = blockIndex,
       onDictate = requestDictation,
       modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
     )
@@ -225,8 +227,12 @@ private fun TechniqueSheetForPreview(
         else -> item?.let { it.note ?: it.newExercise?.description }
       },
     onEdit =
-      // A locked block opens technique only: its editor would refuse the item.
-      if (open.returnTo == null && block?.locked != true) {
+      // A locked block or a started workout opens technique only: the editor would refuse the item.
+      if (
+        open.returnTo == null &&
+          block?.locked != true &&
+          (state as? PreviewUiState.Content)?.inProgress != true
+      ) {
         { onEvent(PreviewSheetEvent.OpenItem(open.block, open.item)) }
       } else {
         null
