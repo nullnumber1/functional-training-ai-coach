@@ -36,16 +36,14 @@ private val minimumTouchTarget = 48.dp
  * Clickable nodes must also offer a 48x48 dp touch target: every node carrying
  * [SemanticsActions.OnClick] is measured by [SemanticsNode.touchBoundsInRoot], so the minimum
  * interactive size and the extended touch bounds of Material components count. A node that is
- * disabled, has no visible bounds, or sits inside a scroll container and is clipped by its viewport
- * is skipped.
+ * disabled, has no layout area, or sits inside a scroll container and is clipped by its viewport is
+ * skipped.
  *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
  * Test Framework fails the case.
  *
- * Under Robolectric the framework reports NOT_RUN for `AndroidComposeView` ("Composable content is
- * not evaluated in this environment"), so it checks only platform views, such as those hosted by
- * `AndroidView` (#472).
+ * Under Robolectric the framework does not evaluate Compose content, only platform views (#472).
  */
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,
@@ -89,10 +87,10 @@ private fun SemanticsNode.clickableNodes(): List<SemanticsNode> = buildList {
 
 private fun touchTargetViolation(node: SemanticsNode): String? {
   if (node.config.getOrNull(SemanticsProperties.Disabled) != null) return null
+  // A node without layout area has no touch target; an unshown ButtonGroup overflow indicator
+  // still carries a platform-minimum touch rect that would name a size it does not have.
+  if (node.size.width == 0 || node.size.height == 0) return null
   if (node.isClippedByScrollContainer()) return null
-  // An unplaced or fully clipped node has no touch area to judge; the framework may still
-  // report a platform-minimum touch rect for it, which would name a size it does not have.
-  if (node.boundsInRoot.isEmpty) return null
   val bounds = node.touchBoundsInRoot
   // An empty rect means the node is fully clipped or not placed; there is no touch area to judge.
   if (!bounds.isValid() || bounds.isEmpty) return null
@@ -109,19 +107,24 @@ private fun touchTargetViolation(node: SemanticsNode): String? {
 
 /** A scroll child may be partially scrolled out of its viewport, so its touch area is clipped. */
 private fun SemanticsNode.isClippedByScrollContainer(): Boolean {
-  val viewport = nearestScrollContainer()?.boundsInRoot ?: return false
+  val viewport = nearestScrollContainerOrSelf()?.boundsInRoot ?: return false
   val visual = boundsInRoot
   val touch = touchBoundsInRoot
-  if (!viewport.isValid() || !visual.isValid() || !touch.isValid()) return true
   val visualClipped =
     visual.width < size.width - tolerancePx || visual.height < size.height - tolerancePx
+  // An expanded touch target can legitimately cross the viewport edge, so it is skipped too.
   val touchOutsideViewport =
-    touch.left < viewport.left - tolerancePx ||
-      touch.right > viewport.right + tolerancePx ||
-      touch.top < viewport.top - tolerancePx ||
-      touch.bottom > viewport.bottom + tolerancePx
+    viewport.isValid() &&
+      touch.isValid() &&
+      (touch.left < viewport.left - tolerancePx ||
+        touch.right > viewport.right + tolerancePx ||
+        touch.top < viewport.top - tolerancePx ||
+        touch.bottom > viewport.bottom + tolerancePx)
   return visualClipped || touchOutsideViewport
 }
+
+private fun SemanticsNode.nearestScrollContainerOrSelf(): SemanticsNode? =
+  if (isScrollContainer()) this else nearestScrollContainer()
 
 private fun SemanticsNode.allowsTruncation(root: SemanticsNode): Boolean {
   var current: SemanticsNode? = this
@@ -186,19 +189,18 @@ private fun SemanticsNode.isInScrollContainerThatHasNotReachedEnd(): Boolean {
 private fun SemanticsNode.nearestScrollContainer(): SemanticsNode? {
   var current = parent
   while (current != null) {
-    if (
-      current.config.getOrNull(SemanticsActions.ScrollBy) != null ||
-        current.config.getOrNull(SemanticsActions.ScrollByOffset) != null ||
-        current.config.getOrNull(SemanticsActions.ScrollToIndex) != null ||
-        current.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
-        current.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
-    ) {
-      return current
-    }
+    if (current.isScrollContainer()) return current
     current = current.parent
   }
   return null
 }
+
+private fun SemanticsNode.isScrollContainer(): Boolean =
+  config.getOrNull(SemanticsActions.ScrollBy) != null ||
+    config.getOrNull(SemanticsActions.ScrollByOffset) != null ||
+    config.getOrNull(SemanticsActions.ScrollToIndex) != null ||
+    config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
+    config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
 
 private fun SemanticsNode.textLayouts(): List<TextLayoutResult> {
   val action = config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()

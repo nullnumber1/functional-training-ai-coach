@@ -3,12 +3,15 @@ package com.nullnumber1.aifit.core.ui.testing
 import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -305,9 +308,13 @@ class LayoutInvariantsTest {
   @Test
   fun `a small clickable with minimum interactive size passes`() {
     compose.setContent {
-      AppTheme {
-        Surface {
-          Box(Modifier.minimumInteractiveComponentSize().size(24.dp).clickable {})
+      // The clickable is the outermost node, so only the Material modifier can give it 48 dp;
+      // the platform minimum is zero here.
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            Box(Modifier.clickable {}.minimumInteractiveComponentSize().size(24.dp))
+          }
         }
       }
     }
@@ -327,21 +334,60 @@ class LayoutInvariantsTest {
     }
     compose.assertLayoutInvariants(compose.onRoot())
   }
+
+  @Test
+  fun `a clickable clipped by a scroll viewport is not reported`() {
+    compose.setContent {
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            Column(Modifier.height(60.dp).verticalScroll(rememberScrollState(initial = 12))) {
+              Box(Modifier.size(24.dp).testTag("scrolled").clickable {})
+              Box(Modifier.height(300.dp))
+            }
+          }
+        }
+      }
+    }
+    val node = compose.onNodeWithTag("scrolled").fetchSemanticsNode()
+    assertTrue(
+      "the clickable must be clipped: ${node.boundsInRoot}",
+      node.boundsInRoot.height < with(compose.density) { 24.dp.toPx() },
+    )
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
+  fun `a clickable fully visible in a scroll viewport is still checked`() {
+    compose.setContent {
+      WithZeroMinimumTouchTarget {
+        AppTheme {
+          Surface {
+            Column(Modifier.height(60.dp).verticalScroll(rememberScrollState())) {
+              Box(Modifier.size(24.dp).testTag("visible").clickable {})
+              Box(Modifier.height(300.dp))
+            }
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("a 24 dp clickable inside a scroll viewport was accepted", failure)
+    assertTrue(failure!!.message!!.contains("visible"))
+  }
 }
 
 /**
  * Compose expands every clickable to the platform minimum touch target, which hides a small
- * clickable from the invariant. A zero minimum makes the measured touch area the layout size.
+ * clickable from the invariant. A zero minimum makes the measured touch area the layout size; every
+ * other platform value is kept as it is.
  */
 @Composable
 private fun WithZeroMinimumTouchTarget(content: @Composable () -> Unit) {
+  val platform = LocalViewConfiguration.current
   CompositionLocalProvider(
     LocalViewConfiguration provides
-      object : ViewConfiguration {
-        override val longPressTimeoutMillis = 500L
-        override val doubleTapTimeoutMillis = 300L
-        override val doubleTapMinTimeMillis = 40L
-        override val touchSlop = 18f
+      object : ViewConfiguration by platform {
         override val minimumTouchTargetSize = DpSize.Zero
       },
   ) {
