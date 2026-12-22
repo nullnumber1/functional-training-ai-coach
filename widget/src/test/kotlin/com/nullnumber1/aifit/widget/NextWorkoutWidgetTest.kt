@@ -35,6 +35,7 @@ class NextWorkoutWidgetTest {
   private val auditTitle = "Тяга, жим лёжа и фермерская прогулка"
   private val ellipsis = Char(0x2026).toString()
   private val tripleDot = Char(0x2E).toString().repeat(3)
+  private val noBreakSpace = Char(0xA0)
 
   private fun nextState(
     title: String,
@@ -494,8 +495,9 @@ class NextWorkoutWidgetTest {
     setContext(context)
     provideComposable { WidgetContent(WidgetState.NoNext(3)) }
 
-    onNode(hasTextEqualTo("Last workout 3 days ago")).assertExists()
-    onNode(hasTextEqualTo("Generate"))
+    onNode(hasTextEqualTo("Last workout 3${noBreakSpace}days ago")).assertExists()
+    onNode(hasTextEqualTo("Generate")).assertExists()
+    onNode(hasTestTag(GENERATE_TAG))
       .assertHasStartActivityClickAction(generateWorkoutIntent(context))
   }
 
@@ -506,7 +508,7 @@ class NextWorkoutWidgetTest {
       provideComposable { WidgetContent(WidgetState.NoNext(0)) }
 
       onNode(hasTextEqualTo("Last workout today")).assertExists()
-      onNode(hasText("0 days ago")).assertDoesNotExist()
+      onNode(hasText("days ago")).assertDoesNotExist()
     }
 
   @Test
@@ -514,7 +516,7 @@ class NextWorkoutWidgetTest {
     setContext(context)
     provideComposable { WidgetContent(WidgetState.NoNext(1)) }
 
-    onNode(hasTextEqualTo("Last workout 1 day ago")).assertExists()
+    onNode(hasTextEqualTo("Last workout 1${noBreakSpace}day ago")).assertExists()
     onNode(hasTextEqualTo("Last workout today")).assertDoesNotExist()
   }
 
