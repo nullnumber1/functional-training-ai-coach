@@ -3,6 +3,12 @@ package com.nullnumber1.aifit.core.ai.client
 import java.io.Closeable
 import kotlinx.serialization.json.JsonObject
 
+/**
+ * Output token limit shared by every completion. The provider counts the model's reasoning and the
+ * final answer against the same limit, so the budget must leave room for both.
+ */
+internal const val MAX_OUTPUT_TOKENS = 8192
+
 /** Result-like type of the AI layer: a call either succeeds or fails with a typed [AiError]. */
 sealed interface AiResult<out T> {
   data class Success<out T>(val value: T) : AiResult<T>

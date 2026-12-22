@@ -345,7 +345,7 @@ class StructuredWorkoutRequestTest {
     assertEquals(messages, call.messages)
     assertEquals(workoutPlanSchema(SchemaDialect.Anthropic), call.schema)
     assertEquals("workout_plan", call.schemaName)
-    assertEquals(4096, call.maxTokens)
+    assertEquals(8192, call.maxTokens)
   }
 
   @Test
@@ -692,7 +692,7 @@ class StructuredWorkoutRequestTest {
     assertTrue(client.calls[0].withResponseFormat)
     assertTrue(!client.calls[1].withResponseFormat)
     assertEquals(messages, client.calls[0].messages)
-    assertEquals(4096, client.calls[1].maxTokens)
+    assertEquals(8192, client.calls[1].maxTokens)
     assertEquals(messages.size, client.calls[1].messages.size)
     val lastUser = client.calls[1].messages.last()
     assertEquals(ChatRole.USER, lastUser.role)
