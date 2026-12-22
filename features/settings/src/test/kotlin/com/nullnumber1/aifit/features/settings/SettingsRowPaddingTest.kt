@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.component.island.IslandSegmentKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -52,23 +55,42 @@ class SettingsRowPaddingTest {
     render()
 
     val minimum = with(compose.density) { AppTheme.sizes.touchTarget.roundToPx() }
-    listOf(R.string.settings_theme, R.string.settings_language, R.string.settings_frequency)
-      .forEach { id ->
-        val name = label(id)
-        val choices =
-          rowContaining(name)
-            .descendants()
-            .filter { it.config.contains(SemanticsActions.OnClick) }
-            .toList()
-        assertTrue("$name row has no choice control", choices.isNotEmpty())
-        choices.forEach { choice ->
+    val optionCounts =
+      mapOf(
+        R.string.settings_theme to 3,
+        R.string.settings_language to 3,
+        R.string.settings_frequency to 4,
+      )
+    optionCounts.forEach { (id, optionCount) ->
+      val name = label(id)
+      val controls =
+        rowContaining(name)
+          .descendants()
+          .filter { it.config.contains(SemanticsActions.OnClick) }
+          .toList()
+      assertEquals("$name options", optionCount, controls.count { it.isOption() })
+      controls
+        .filterNot { it.isCollapsedOverflowIndicator() }
+        .forEach { control ->
           assertTrue(
-            "$name choice is ${choice.size.height}px tall, required $minimum",
-            choice.size.height >= minimum,
+            "$name choice is ${control.size.height}px tall, required $minimum",
+            control.size.height >= minimum,
           )
         }
-      }
+    }
   }
+
+  private fun SemanticsNode.isOption(): Boolean =
+    config.getOrNull(SemanticsProperties.Role) == Role.RadioButton
+
+  /**
+   * The button group keeps its overflow indicator composed with no area while every option fits.
+   * Only that empty indicator is exempt: an option with no area is still a failure.
+   */
+  private fun SemanticsNode.isCollapsedOverflowIndicator(): Boolean =
+    !isOption() &&
+      (size.width == 0 || size.height == 0) &&
+      generateSequence(this) { it.parent }.any { ButtonGroupOverflowSlot in it.config }
 
   private fun render() {
     compose.setContent {
