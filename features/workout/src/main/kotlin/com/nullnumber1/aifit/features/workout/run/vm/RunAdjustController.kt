@@ -71,6 +71,8 @@ internal class RunAdjustController(
   /** Tells the user that a sheet was closed without a write, because the plan changed under it. */
   val messageEvents: Flow<PreviewMessage> = messages.receiveAsFlow()
   private var reworkJob: Job? = null
+  /** The plan as last read, so a dismissal can check its draft without waiting for a read. */
+  private var currentPlan: WorkoutPlan? = null
   /** Counts the sheets opened from Adjust, so a reopened sheet differs from the closed one. */
   private var openings = 0
 
@@ -110,6 +112,7 @@ internal class RunAdjustController(
       .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = null)
 
   init {
+    scope.launch { records.collect { record -> currentPlan = record?.plan } }
     // Dictated text follows the same append rule as a typed edit (F6, F11).
     scope.launch {
       dictation.recognizedText.collect { recognized ->
@@ -179,10 +182,25 @@ internal class RunAdjustController(
   }
 
   /**
-   * Closes the current nested sheet, returning from a technique to the sheet it was opened from.
+   * Closes the current nested sheet, returning from a technique or from a picker to the sheet it
+   * was opened from.
    */
   private fun dismissSheet() {
-    sheets.update { open -> (open as? RunSheet.Technique)?.returnTo }
+    sheets.update { open ->
+      when (open) {
+        is RunSheet.Technique -> open.returnTo
+        is RunSheet.ExercisePicker -> open.editorBelow()
+        else -> null
+      }
+    }
+  }
+
+  /** The editor with the draft of this picker, unless its exercise left the plan (#685). */
+  private fun RunSheet.ExercisePicker.editorBelow(): RunSheet.ItemEdit? {
+    val stored = currentPlan
+    val gone = stored != null && identity(openings)?.locateIn(stored) == null
+    return if (item == null || draft == null || gone) null
+    else RunSheet.ItemEdit(block, item, draft, plan)
   }
 
   /** Technique of the item draft's exercise; the draft stays in [RunSheet.Technique.returnTo]. */
