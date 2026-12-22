@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -74,18 +76,31 @@ internal fun DebriefSection(
   modifier: Modifier = Modifier,
   /** Catalog text of both languages, so a title follows the locale after a configuration change. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  /** Position of what the user has to see first in the current phase. */
+  onStartPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
   when (phase) {
     DebriefUiState.Idle -> Unit
     DebriefUiState.Working ->
       Box(
-        modifier = modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          modifier
+            .onPlaced(onStartPlaced)
+            .fillMaxWidth()
+            .heightIn(min = AppTheme.sizes.touchTarget),
         contentAlignment = Alignment.Center,
       ) {
         LoadingIndicator()
       }
     is DebriefUiState.Question ->
-      QuestionBody(phase, callbacks, dictationButton, modelDownloadMb, modifier)
+      QuestionBody(
+        phase,
+        callbacks,
+        dictationButton,
+        modelDownloadMb,
+        modifier,
+        onStartPlaced,
+      )
     is DebriefUiState.Review -> {
       var editingKey by remember { mutableStateOf<String?>(null) }
       ReviewTable(
@@ -94,7 +109,7 @@ internal fun DebriefSection(
         onKgChanged = callbacks.onKgChanged,
         onRowClick = { editingKey = it },
         onTechniqueClick = callbacks.onExerciseClick,
-        modifier = modifier,
+        modifier = modifier.onPlaced(onStartPlaced),
       )
       val editingRow = editingKey?.let { key -> phase.rows.firstOrNull { it.key == key } }
       if (editingRow != null) {
@@ -110,7 +125,7 @@ internal fun DebriefSection(
         )
       }
     }
-    is DebriefUiState.Failed -> DebriefError(phase, callbacks, modifier)
+    is DebriefUiState.Failed -> DebriefError(phase, callbacks, modifier.onPlaced(onStartPlaced))
   }
 }
 
@@ -122,12 +137,21 @@ private fun QuestionBody(
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
+  onStartPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
+  // Long earlier turns could push the current question out of the window, so the question itself is
+  // the start as soon as there are any.
+  val islandIsStart = phase.turns.isEmpty()
+  val start = Modifier.onPlaced(onStartPlaced)
   Surface(
     color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor = MaterialTheme.colorScheme.onSurface,
     shape = MaterialTheme.shapes.large,
-    modifier = modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ISLAND),
+    modifier =
+      modifier
+        .then(if (islandIsStart) start else Modifier)
+        .fillMaxWidth()
+        .testTag(SummaryTags.DEBRIEF_QUESTION_ISLAND),
   ) {
     Column(
       modifier = Modifier.padding(AppTheme.spacing.l),
@@ -153,6 +177,7 @@ private fun QuestionBody(
       Row(
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
         verticalAlignment = Alignment.CenterVertically,
+        modifier = if (islandIsStart) Modifier else start,
       ) {
         ShapedIcon(
           Icons.Default.Person,
