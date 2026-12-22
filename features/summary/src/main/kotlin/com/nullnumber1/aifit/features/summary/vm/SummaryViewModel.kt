@@ -26,6 +26,7 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
@@ -296,6 +297,7 @@ class SummaryViewModel(
         summary =
           SummaryUiState(
             workoutTitle = record.plan.title,
+            isRunSession = record.isRunSession(),
             blocks =
               blockKinds.mapIndexed { index, _ ->
                 BlockSummary(title = "", rating = ratings[index])

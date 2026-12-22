@@ -34,6 +34,8 @@ sealed interface PreviewUiState {
     val reworking: Boolean,
     val reworkError: ReworkErrorKind?,
     val confirmError: Boolean = false,
+    /** With the stored title it decides whether the headline is the localized free run. */
+    val isRunSession: Boolean = false,
     val dictationButton: DictationButtonState = DictationButtonState.Idle,
     val modelDownloadMb: Pair<Int, Int>? = null,
     val modelDownloadDialog: Boolean = false,
