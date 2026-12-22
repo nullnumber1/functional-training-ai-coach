@@ -27,6 +27,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val MIN_QUERY_LENGTH = 2
 private const val SEARCH_DEBOUNCE_MS = 400L
@@ -75,8 +77,13 @@ internal class PlacesController(
   private val language: () -> String,
   /** Locale whose country resolves the no-fix map camera, built from the app and device lists. */
   private val cameraLocale: () -> Locale,
+  private val newPlace: NewPlaceDraft,
 ) {
-  val draft = MutableStateFlow<PlaceDraft?>(null)
+  val draft = MutableStateFlow(newPlace.restored)
+  /** Set only by [addPlace]: a place deleted under its sheet is not stored, but it is not new. */
+  private var newPlaceId: String? = newPlace.restored?.id
+  /** The last value written from the open sheet; storage may not show it yet. */
+  private var written: Place? = null
   val target = MutableStateFlow<PickerTarget?>(null)
   val query = MutableStateFlow("")
   val locationQuery = MutableStateFlow("")
@@ -94,6 +101,10 @@ internal class PlacesController(
   /** A destructive delete only reaches storage after [SettingsEvent.DeletePlaceConfirm]. */
   val deleteConfirmation = MutableStateFlow(false)
   private val equipmentLabels = MutableStateFlow(emptyMap<EquipmentRef, String>())
+
+  init {
+    scope.launch { draft.collect { value -> newPlace.save(value?.takeIf { it.id == newPlaceId }) } }
+  }
 
   /** The host resolves built-in labels with its resources; search must use those exact strings. */
   fun setEquipmentLabels(value: Map<EquipmentRef, String>) {
@@ -126,11 +137,12 @@ internal class PlacesController(
       is SettingsEvent.AddPlace -> addPlace()
       is SettingsEvent.OpenPlace -> openPlace(event.id)
       is SettingsEvent.PlaceName -> rename(event.value)
-      SettingsEvent.PlaceNameDone -> commitName()
       is SettingsEvent.PlaceTypeChanged -> changeType(event.value)
       is SettingsEvent.WeatherMatters -> changeWeather(event.value)
       is SettingsEvent.PlaceInventoryNote -> changeInventoryNote(event.value)
-      SettingsEvent.PlaceInventoryNoteDone -> commitInventoryNote()
+      SettingsEvent.PlaceNameDone,
+      SettingsEvent.PlaceInventoryNoteDone,
+      SettingsEvent.AppStopped -> commitText()
       SettingsEvent.SavePlace -> savePlace()
       SettingsEvent.DeletePlace,
       SettingsEvent.DeletePlaceConfirm,
@@ -250,8 +262,9 @@ internal class PlacesController(
 
   /** Closing the sheet commits a pending name or note, as losing focus would. */
   fun reset() {
-    commitName()
-    commitInventoryNote()
+    commitText()
+    written = null
+    newPlaceId = null
     draft.value = null
     target.value = null
     query.value = ""
@@ -301,6 +314,8 @@ internal class PlacesController(
 
   private fun addPlace() {
     val id = UUID.randomUUID().toString()
+    written = null
+    newPlaceId = id
     draft.value =
       PlaceDraft(
         id,
@@ -317,6 +332,8 @@ internal class PlacesController(
 
   private fun openPlace(id: String) {
     val place = content().places.firstOrNull { it.id == id } ?: return
+    written = null
+    newPlaceId = null
     draft.value =
       PlaceDraft(
         place.id,
@@ -342,11 +359,19 @@ internal class PlacesController(
     draft.value = current.copy(name = name, nameError = name.isBlank())
   }
 
-  private fun commitName() {
-    val current = draft.value ?: return
-    val stored = content().places.firstOrNull { it.id == current.id }?.name
+  /**
+   * Stores a pending name and note of a stored place with one write. A blank name is never stored,
+   * and a blank note and a missing note are the same value. A new draft waits for Save, and a place
+   * deleted under its open sheet is not written back.
+   */
+  private fun commitText() {
+    val current = draft.value?.takeUnless { isNew(it.id) } ?: return
+    val known = lastKnown(current.id) ?: return
     val name = current.name.trim()
-    if (stored != null && name.isNotEmpty() && name != stored) persist(current)
+    val renamed = name.isNotEmpty() && name != known.name
+    if (renamed || current.inventoryNote.inventoryNoteOrNull() != known.inventoryNote) {
+      persist(current)
+    }
   }
 
   private fun changeType(type: PlaceType) {
@@ -370,20 +395,10 @@ internal class PlacesController(
     if (!isNew(current.id)) persist(updated)
   }
 
-  /** Typing edits the draft only; the field's focus loss or the sheet close stores it. */
+  /** Typing edits the draft only; [commitText] stores it. */
   private fun changeInventoryNote(value: String) {
     val current = draft.value ?: return
     draft.value = current.copy(inventoryNote = value.limitInventoryNote())
-  }
-
-  /** A blank note and a missing note are the same value, so the two never rewrite each other. */
-  private fun commitInventoryNote() {
-    val current = draft.value ?: return
-    // A new draft is not stored yet, and a place absent from storage has nothing to compare with.
-    val stored = content().places.firstOrNull { it.id == current.id }
-    if (stored != null && current.inventoryNote.inventoryNoteOrNull() != stored.inventoryNote) {
-      persist(current)
-    }
   }
 
   private fun savePlace() {
@@ -616,8 +631,23 @@ internal class PlacesController(
 
   private fun isNew(id: String): Boolean = content().places.none { it.id == id }
 
-  private fun persist(value: PlaceDraft) = write {
-    val existing = content().places.firstOrNull { it.id == value.id }
-    places.upsert(value.asPlace(existing, location = value.location))
+  /** A write that still runs counts as stored, so the same text is not written twice. */
+  private fun lastKnown(id: String): Place? =
+    written?.takeIf { it.id == id } ?: content().places.firstOrNull { it.id == id }
+
+  private fun persist(value: PlaceDraft) {
+    val place = value.asPlace(lastKnown(value.id), location = value.location)
+    written = place
+    write {
+      var stored = false
+      try {
+        // The screen may be destroyed right after the stop that has started this write.
+        withContext(NonCancellable) { places.upsert(place) }
+        stored = true
+      } finally {
+        // A failed write is tried again by the next commit.
+        if (!stored && written === place) written = null
+      }
+    }
   }
 }
