@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -272,6 +273,7 @@ fun HistoryDetailScreen(
           EmptyState(
             title = stringResource(R.string.history_detail_not_found_title),
             body = stringResource(R.string.history_detail_not_found_body),
+            icon = Icons.Default.Search,
           )
         }
       is HistoryDetailUiState.Error -> ErrorBody(state.message, onBack)

@@ -43,6 +43,8 @@ fun GenerationError(
       body = stringResource(kind.bodyRes()),
       modifier = Modifier.weight(1f),
       icon = Icons.Default.Warning,
+      // The reason has to stay visible above two actions in a low window.
+      titleStyle = MaterialTheme.typography.headlineSmall,
     )
     if (kind.needsSettings) {
       ErrorAction(

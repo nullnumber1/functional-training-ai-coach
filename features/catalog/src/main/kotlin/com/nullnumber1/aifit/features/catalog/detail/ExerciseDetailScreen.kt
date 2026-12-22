@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -168,6 +169,7 @@ fun ExerciseDetailScreen(
           EmptyState(
             title = stringResource(R.string.catalog_detail_not_found_title),
             body = stringResource(R.string.catalog_detail_not_found_body),
+            icon = Icons.Default.Search,
             modifier = Modifier.padding(padding),
           )
         ExerciseDetailUiState.Error ->
