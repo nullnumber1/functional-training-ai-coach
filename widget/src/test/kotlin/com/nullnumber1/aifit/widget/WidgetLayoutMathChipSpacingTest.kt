@@ -76,6 +76,15 @@ class WidgetLayoutMathChipSpacingTest {
   fun `a small cell has no action`() {
     assertEquals(0f, actionHeightFor(DpSize(150.dp, 180.dp), metrics))
     assertEquals(0f, actionHeightFor(DpSize(110.dp, 217.dp), metrics))
+    assertEquals(0f, actionHeightFor(DpSize(169.5.dp, 217.dp), metrics))
+  }
+
+  @Test
+  fun `a 2x2 cell that is not a whole number of dp has the action`() {
+    val expected = actionHeightFor(twoByTwo, metrics)
+
+    assertEquals(expected, actionHeightFor(DpSize(170.dp, 217.dp), metrics))
+    assertEquals(expected, actionHeightFor(DpSize(179.5.dp, 216.8.dp), metrics))
   }
 
   @Test

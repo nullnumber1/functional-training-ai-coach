@@ -16,8 +16,11 @@ internal const val PROGRESS_FONT_SP = 14f
 internal const val ACTION_FONT_SP = 14f
 internal const val STATUS_FONT_SP = 14f
 
-/** Cell size below which the primary action is not drawn: it would crowd the workout text. */
-internal const val ACTION_MIN_CELL_WIDTH_DP = 180f
+/**
+ * Cell size below which a workout has no button. A 2x2 cell of a phone is a little narrower than
+ * 180 dp; from this width the longest label fits next to the icon at the default font size.
+ */
+internal const val ACTION_MIN_CELL_WIDTH_DP = 170f
 internal const val ACTION_MIN_CELL_HEIGHT_DP = 200f
 internal const val ACTION_LABEL_HEIGHT_DP = 52f
 internal const val ACTION_ICON_ONLY_HEIGHT_DP = 48f
