@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -220,6 +221,7 @@ private fun NotFoundBody() {
   EmptyState(
     title = stringResource(R.string.preview_not_found_title),
     body = stringResource(R.string.preview_not_found_body),
+    icon = Icons.Default.Search,
     modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
   )
 }

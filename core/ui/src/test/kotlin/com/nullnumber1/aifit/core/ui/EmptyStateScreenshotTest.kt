@@ -28,7 +28,7 @@ class EmptyStateScreenshotTest {
   @Test fun dark() = capture(ThemeMode.Dark, "empty_state_dark")
 
   @Test
-  fun `icon variant renders the shaped anchor`() {
+  fun `the icon is drawn in the shaped anchor`() {
     compose.setContent {
       AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
         androidx.compose.material3.Surface {
@@ -44,24 +44,15 @@ class EmptyStateScreenshotTest {
     compose.onNodeWithTag(EmptyStateTags.ICON, useUnmergedTree = true).assertIsDisplayed()
   }
 
-  @Test
-  fun `shape variant keeps the plain accent`() {
-    compose.setContent {
-      AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
-        androidx.compose.material3.Surface {
-          EmptyState(title = "No workouts yet", body = "Generate your first session.")
-        }
-      }
-    }
-    compose.onNodeWithTag(EmptyStateTags.ROOT).assertIsDisplayed()
-    compose.onNodeWithTag(EmptyStateTags.ICON, useUnmergedTree = true).assertDoesNotExist()
-  }
-
   private fun capture(mode: ThemeMode, name: String) {
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
         androidx.compose.material3.Surface {
-          EmptyState(title = "No workouts yet", body = "Generate your first session.")
+          EmptyState(
+            title = "No workouts yet",
+            body = "Generate your first session.",
+            icon = AppIcons.Dumbbell,
+          )
         }
       }
     }
