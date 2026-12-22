@@ -25,28 +25,32 @@ fun metconResultParts(result: MetconResult, format: BlockFormat): MetconResultPa
 
 /** Dose parts of a For Time result; a cap replaces the time and hides zero rounds. */
 @Composable
-private fun forTimeParts(result: MetconResult): List<DosePart> =
-  when {
+private fun forTimeParts(result: MetconResult): List<DosePart> {
+  val timeSec = result.timeSec
+  return when {
     result.cappedOut -> listOfNotNull(roundsPart(result.rounds?.takeIf { it > 0 }))
-    result.timeSec != null -> timeParts(result.timeSec)
+    timeSec != null -> timeParts(timeSec)
     else ->
       listOfNotNull(
         roundsPart(result.rounds?.takeIf { it > 0 }),
         extraRepsPart(result.extraReps),
       )
   }
+}
 
 /**
  * Dose parts of the other metcon formats: rounds with extra reps, or time when rounds are absent.
  */
 @Composable
-private fun roundedParts(result: MetconResult): List<DosePart> =
-  when {
+private fun roundedParts(result: MetconResult): List<DosePart> {
+  val timeSec = result.timeSec
+  return when {
     result.rounds != null ->
       listOfNotNull(roundsPart(result.rounds), extraRepsPart(result.extraReps))
-    result.timeSec != null -> timeParts(result.timeSec)
+    timeSec != null -> timeParts(timeSec)
     else -> emptyList()
   }
+}
 
 @Composable
 private fun roundsPart(rounds: Int?): DosePart? = rounds?.let {
