@@ -20,6 +20,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,7 +88,14 @@ fun FeedbackBar(
   ) { trailingIcon, supportingText ->
     OutlinedTextField(
       state = feedbackField,
+      // In a low window the field scrolls over the tertiary patch of the TonalBackground, too dark
+      // for onSurfaceVariant in Vibrant palettes (DESIGN.md, "Color and contrast").
       label = { Text(stringResource(R.string.preview_feedback_label)) },
+      colors =
+        OutlinedTextFieldDefaults.colors(
+          focusedLabelColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
+        ),
       trailingIcon = trailingIcon,
       supportingText = supportingText,
       inputTransformation = FreeTextLimit,
