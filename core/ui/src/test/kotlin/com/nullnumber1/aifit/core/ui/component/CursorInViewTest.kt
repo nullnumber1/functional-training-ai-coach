@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -122,9 +123,43 @@ class CursorInViewTest {
     compose.waitForIdle()
 
     val start = offsetOf(MIDDLE)
-    val selection = field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
-    assertEquals(TextRange(start, start + "Line".length), selection)
+    assertEquals(TextRange(start, start + "Line".length), selection())
     assertClear()
+  }
+
+  @Test
+  fun `a scroll right after a tap does not go back to the cursor`() {
+    show()
+    field().performClick()
+    moveTo(MIDDLE)
+    scrollTo(0)
+    val tapped = Offset(1f, lineHeight() * 2.5f)
+    val far = px(250.dp).toFloat()
+
+    viewport().performTouchInput {
+      click(tapped)
+      advanceEventTime(100)
+      swipe(bottomCenter - Offset(0f, 1f), bottomCenter - Offset(0f, far), durationMillis = 100)
+    }
+    compose.waitForIdle()
+
+    assertEquals(TextRange(offsetOf(2)), selection(), "setup: the tap has moved the cursor")
+    val lineEnd = field().fetchSemanticsNode().positionInRoot.y + lineHeight() * 3
+    assertTrue(lineEnd < viewport().fetchSemanticsNode().boundsInRoot.top, "back at $lineEnd")
+  }
+
+  @Test
+  fun `a move of the cursor is not a change of the text for accessibility`() {
+    show()
+    field().performClick()
+    moveTo(1)
+    val before = field().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+
+    moveTo(2)
+
+    val after = field().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+    assertEquals(before, after)
+    assertEquals(NOTE, after.text)
   }
 
   @Test
@@ -195,7 +230,7 @@ class CursorInViewTest {
               value = input.value,
               onValueChange = input.onValueChange,
               visualTransformation = input.followCursor,
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.fillMaxWidth().then(input.plainSemantics),
             )
             Spacer(
               Modifier.fillMaxWidth().height(100.dp).bringIntoViewRequester(whole).testTag(CONTROL),
@@ -218,6 +253,9 @@ class CursorInViewTest {
     field().performTextInputSelection(TextRange(offsetOf(line)))
     compose.waitForIdle()
   }
+
+  private fun selection(): TextRange =
+    field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
 
   private fun offsetOf(line: Int): Int = NOTE.lines().take(line).sumOf { it.length + 1 }
 

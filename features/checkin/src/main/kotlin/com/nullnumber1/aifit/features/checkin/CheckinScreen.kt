@@ -386,6 +386,7 @@ fun CheckinScreen(
             },
             modifier =
               Modifier.fillMaxWidth()
+                .then(input.plainSemantics)
                 .onSizeChanged { noteView.fieldSize = it }
                 .bringIntoViewRequester(noteView.requester)
                 .bringIntoViewAs(noteView::areaToShow)

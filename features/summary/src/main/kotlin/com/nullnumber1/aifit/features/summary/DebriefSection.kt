@@ -230,7 +230,10 @@ private fun QuestionBody(
             }
           },
         minLines = 2,
-        modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
+        modifier =
+          Modifier.fillMaxWidth()
+            .then(input.plainSemantics)
+            .testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
       )
       EqualOrStackedActions(
         spacing = AppTheme.spacing.s,

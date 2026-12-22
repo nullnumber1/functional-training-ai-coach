@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -41,7 +43,8 @@ import kotlinx.coroutines.launch
  * fade. A request for a whole control stays as it is.
  *
  * After a touch the screen waits until no second tap can follow. Otherwise the second tap would
- * land on another line, or only stop the scroll, and select no word.
+ * land on another line, or only stop the scroll, and select no word. A scroll by the user in that
+ * time wins: the screen does not go back to the cursor.
  *
  * When the viewport shrinks, usually under the keyboard, a line that was visible stays visible.
  * [followResize] turns this off for a screen that shows more than the line then.
@@ -83,32 +86,52 @@ private class CursorInViewNode(
   CompositionLocalConsumerModifierNode {
   /** The cursor of the focused field in the coordinates of the content; null when it is gone. */
   private var cursor: (() -> Rect?)? = null
+  /** The cursor that waits for a possible second tap; null when it need not be shown any more. */
+  private var pending: (() -> Rect?)? = null
+  private var dragging: Job? = null
   private var resizing: Job? = null
   private var following: Job? = null
   private var pressed by mutableStateOf(false)
   /** The time of the last touch, until it cannot become a double tap any more. */
   private var touchedAt: Long? = null
 
-  override fun onAttach() {
-    resizing = coroutineScope.launch { followShrinkingViewport(scrollState) }
-  }
+  override fun onAttach() = observe(scrollState)
 
   fun update(scrollState: ScrollState, followResize: () -> Boolean) {
     this.followResize = followResize
     if (this.scrollState == scrollState) return
     this.scrollState = scrollState
+    observe(scrollState)
+  }
+
+  private fun observe(scroll: ScrollState) {
     resizing?.cancel()
-    resizing = coroutineScope.launch { followShrinkingViewport(scrollState) }
+    resizing = coroutineScope.launch { followShrinkingViewport(scroll) }
+    dragging?.cancel()
+    dragging = coroutineScope.launch {
+      scroll.interactionSource.interactions.collect {
+        if (it is DragInteraction.Start) pending = null
+      }
+    }
   }
 
   override fun onFocusEvent(focusState: FocusState) {
-    if (!focusState.hasFocus) cursor = null
+    if (focusState.hasFocus) return
+    cursor = null
+    pending = null
   }
 
   override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
     if (pass != PointerEventPass.Initial) return
-    pressed = pointerEvent.changes.any { it.pressed }
-    touchedAt = pointerEvent.changes.maxOfOrNull { it.uptimeMillis }
+    when (pointerEvent.type) {
+      PointerEventType.Press,
+      PointerEventType.Release -> {
+        pressed = pointerEvent.changes.any { it.pressed }
+        touchedAt = pointerEvent.changes.maxOfOrNull { it.uptimeMillis }
+      }
+      // The wheel of a mouse scrolls without a drag.
+      PointerEventType.Scroll -> pending = null
+    }
   }
 
   override fun onCancelPointerInput() {
@@ -122,9 +145,11 @@ private class CursorInViewNode(
     val area = { boundsInContent(childCoordinates, boundsProvider) }
     if (area()?.isCursor() == true) {
       cursor = area
+      pending = area
       awaitNoSecondTap()
-      // The second tap or a key has moved the cursor again, and that move asks for itself.
-      if (cursor !== area) return
+      // The user has scrolled away, or has moved the cursor again, and that move asks for itself.
+      if (pending !== area) return
+      pending = null
     }
     bringIntoView { area()?.clearOfFades() }
   }
@@ -160,8 +185,8 @@ private class CursorInViewNode(
   }
 
   /**
-   * A field asks for its cursor or for the character beside it, and both are narrower than any
-   * control.
+   * A field asks for its cursor or for the character beside it, and both are narrower than a touch
+   * target. A focused icon button may be as narrow; it only gets the same room beside the fades.
    */
   private fun Rect.isCursor(): Boolean =
     width < with(requireDensity()) { AppTheme.sizes.touchTarget.toPx() }

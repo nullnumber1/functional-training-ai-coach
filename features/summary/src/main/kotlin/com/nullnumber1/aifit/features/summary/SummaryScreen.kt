@@ -473,7 +473,7 @@ private fun HowItWentField(
         }
       },
       minLines = 3,
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().then(input.plainSemantics),
     )
   }
 }
