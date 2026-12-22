@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -208,6 +209,7 @@ private fun NeedsSetupBody(onOpenSettings: () -> Unit) {
     EmptyState(
       title = stringResource(R.string.today_setup_title),
       body = stringResource(R.string.today_setup_body),
+      icon = Icons.Default.Settings,
       modifier = Modifier.weight(1f),
     )
     TodayActions(
@@ -898,7 +900,6 @@ private fun NoWorkoutBody(
         },
       modifier = Modifier.weight(1f),
       icon = AppIcons.Dumbbell,
-      titleStyle = MaterialTheme.typography.displaySmall,
     )
     TodayActions(
       primaryLabel = stringResource(R.string.today_checkin_generate),

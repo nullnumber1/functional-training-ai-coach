@@ -153,6 +153,10 @@ class WorkoutPreviewScreenScreenshotTest {
     capture(ThemeMode.Light, PreviewUiState.NotFound, "workout_preview_not_found_light")
 
   @Test
+  fun notFoundDark() =
+    capture(ThemeMode.Dark, PreviewUiState.NotFound, "workout_preview_not_found_dark")
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun lockedLargeFontLight() =
     capture(

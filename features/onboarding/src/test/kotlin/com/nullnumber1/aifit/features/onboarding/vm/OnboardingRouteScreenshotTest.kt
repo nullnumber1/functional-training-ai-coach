@@ -63,6 +63,12 @@ class OnboardingRouteScreenshotTest {
     capture(ThemeMode.Light, "onboarding_route_load_error", deps)
   }
 
+  @Test
+  fun routeLoadErrorDark() {
+    val deps = PreviewDeps().apply { failLoad = true }
+    capture(ThemeMode.Dark, "onboarding_route_load_error_dark", deps)
+  }
+
   private fun capture(mode: ThemeMode, name: String, deps: PreviewDeps = PreviewDeps()) {
     val ai = PreviewAi()
     val viewModel =
