@@ -73,7 +73,7 @@ class TodayFadeEdgeTest {
     }
     compose.scrollUnderTopEdge(TodayActionTags.SCROLL) {
       compose
-        .onAllNodes(hasTestTag(BlockRowTags.ROOT), useUnmergedTree = true)[2]
+        .onAllNodes(hasTestTag(BlockRowTags.ROOT), useUnmergedTree = true)[0]
         .fetchSemanticsNode()
     }
     listOf(
