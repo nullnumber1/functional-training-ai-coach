@@ -874,7 +874,7 @@ private fun SettingsVmUiState.Ready.withQuery(value: String): SettingsVmUiState.
   val taken = updated.takenRefs(target)
   return updated.copy(
     pickerSuggestions = updated.suggestions(updated.suggestedRefs(target), taken),
-    pickerResults = updated.results(taken),
+    pickerResults = updated.results(),
   )
 }
 
@@ -905,12 +905,12 @@ private fun SettingsVmUiState.Ready.suggestions(
     pool.firstOrNull { it.ref == ref } ?: EquipmentItemUi(ref)
   }
 
-private fun SettingsVmUiState.Ready.results(taken: Set<EquipmentRef>): List<EquipmentItemUi> {
+private fun SettingsVmUiState.Ready.results(): List<EquipmentItemUi> {
   val value = query.trim()
   if (value.isEmpty()) return emptyList()
   return pool.filter { item ->
     val label = equipmentLabels[item.ref] ?: item.customName ?: item.ref.asText()
-    item.matches(value, label) && (pickerTarget is PickerTarget.Carried || item.ref !in taken)
+    item.matches(value, label)
   }
 }
 
