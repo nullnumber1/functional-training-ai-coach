@@ -62,8 +62,7 @@ class RunTotalRowAcceptanceTest {
 
   @Test
   fun `a run without sets has one row planned by the rounds of the timer`() {
-    val plan =
-      plannedDose(sets = null, rounds = 6, format = BlockFormat.Intervals, distanceM = 400)
+    val plan = plannedDose(sets = null, rounds = 6, format = BlockFormat.Intervals, distanceM = 400)
 
     val row = onlyRow(buildReviewRows(plan, DebriefFacts()))
 

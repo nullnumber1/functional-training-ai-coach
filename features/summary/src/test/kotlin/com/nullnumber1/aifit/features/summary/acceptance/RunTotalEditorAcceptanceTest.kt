@@ -44,8 +44,7 @@ class RunTotalEditorAcceptanceTest {
 
   @Test
   fun `the distance and time of a run without sets are entered and stored`() {
-    val plan =
-      plannedDose(sets = null, rounds = 6, format = BlockFormat.Intervals, distanceM = 400)
+    val plan = plannedDose(sets = null, rounds = 6, format = BlockFormat.Intervals, distanceM = 400)
     val debrief = openReview(plan, NOTHING_EXTRACTED)
 
     openEditor(debrief)
