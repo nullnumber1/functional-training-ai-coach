@@ -156,6 +156,67 @@ class RepeatedRunsTest {
     assertEquals(listOf("home", "park"), groups.map { it.placeId })
   }
 
+  @Test
+  fun `a zero distance run is not a repeated run`() {
+    val groups =
+      repeatedRuns(
+        listOf(
+          run("r1", "2026-11-20", 0.0, 1_660, "park"),
+          run("r2", "2026-12-01", 0.0, 1_570, "park"),
+        ),
+        ZoneOffset.UTC,
+      )
+
+    assertTrue(groups.isEmpty())
+  }
+
+  @Test
+  fun `a zero time run is not a repeated run`() {
+    val groups =
+      repeatedRuns(
+        listOf(
+          run("r1", "2026-11-20", 5_000.0, 0, "park"),
+          run("r2", "2026-12-01", 5_000.0, 1_570, "park"),
+        ),
+        ZoneOffset.UTC,
+      )
+
+    assertTrue(groups.isEmpty())
+  }
+
+  @Test
+  fun `groups follow the latest run even when its place sorts last`() {
+    val groups =
+      repeatedRuns(
+        listOf(
+          run("older-1", "2026-10-01", 5_000.0, 1_800, "a-park"),
+          run("older-2", "2026-10-08", 5_000.0, 1_700, "a-park"),
+          run("newer-1", "2026-11-20", 5_000.0, 1_660, "z-home"),
+          run("newer-2", "2026-12-01", 5_000.0, 1_570, "z-home"),
+        ),
+        ZoneOffset.UTC,
+      )
+
+    assertEquals(listOf("z-home", "a-park"), groups.map { it.placeId })
+  }
+
+  @Test
+  fun `groups with the same latest run are ordered by place`() {
+    fun records(first: String, second: String): List<WorkoutRecord> =
+      listOf(
+        run("$first-1", "2026-11-20", 5_000.0, 1_660, first),
+        run("$first-2", "2026-12-01", 5_000.0, 1_570, first),
+        run("$second-1", "2026-11-20", 5_000.0, 1_660, second),
+        run("$second-2", "2026-12-01", 5_000.0, 1_570, second),
+      )
+
+    // Both input orders: a dropped tie breaker keeps the input order in the first case and a
+    // reversed tie breaker fails in the second.
+    listOf(records("b", "a"), records("a", "b")).forEach { runs ->
+      assertEquals(listOf("a", "b"), repeatedRuns(runs, ZoneOffset.UTC).map { it.placeId })
+    }
+  }
+
   private fun run(
     id: String,
     date: String,

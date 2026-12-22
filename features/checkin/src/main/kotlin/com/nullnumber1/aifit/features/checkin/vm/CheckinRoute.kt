@@ -32,6 +32,7 @@ import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
+import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.checkin.CheckinReducer
 import com.nullnumber1.aifit.features.checkin.CheckinScreen
@@ -73,6 +74,7 @@ fun CheckinRoute(
       onDeniedPermanently = { viewModel.onDictationPermissionDenied(permanent = true) },
     )
   }
+  val requestDownloadModel = rememberNotificationPermissionThen(viewModel::downloadModel)
 
   BackHandler { handleBack(state, viewModel, onBack) }
   LaunchedEffect(viewModel) {
@@ -169,7 +171,7 @@ fun CheckinRoute(
   if (state.modelDownloadDialog) {
     SpeechModelDownloadDialog(
       totalBytes = SpeechModel.GigaAmV4.totalBytes,
-      onDownload = viewModel::downloadModel,
+      onDownload = requestDownloadModel,
       onCancel = viewModel::dismissModelDownload,
     )
   }

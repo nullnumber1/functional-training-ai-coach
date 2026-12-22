@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "3fcfdd11be7084a1fb9e33aded5db1a3",
+    "identityHash": "d74a8206e43f63379339f199ba317c8d",
     "entities": [
       {
         "tableName": "workout",
@@ -326,7 +326,7 @@
       },
       {
         "tableName": "feedback",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`workout_id` TEXT NOT NULL, `effort` INTEGER NOT NULL, `how_it_went` TEXT, `block_ratings_json` TEXT NOT NULL, PRIMARY KEY(`workout_id`), FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`workout_id` TEXT NOT NULL, `effort` INTEGER NOT NULL, `how_it_went` TEXT, `block_ratings_json` TEXT NOT NULL, `follow_up_json` TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(`workout_id`), FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "workoutId",
@@ -350,6 +350,13 @@
             "columnName": "block_ratings_json",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "followUp",
+            "columnName": "follow_up_json",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'[]'"
           }
         ],
         "primaryKey": {
@@ -422,7 +429,7 @@
       },
       {
         "tableName": "place",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `lat` REAL, `lon` REAL, `weather_matters` INTEGER NOT NULL, `created_order` INTEGER NOT NULL DEFAULT 0, `inventory_note` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `lat` REAL, `lon` REAL, `weather_matters` INTEGER NOT NULL, `created_order` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -464,11 +471,6 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
-          },
-          {
-            "fieldPath": "inventoryNote",
-            "columnName": "inventory_note",
-            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -644,7 +646,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3fcfdd11be7084a1fb9e33aded5db1a3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd74a8206e43f63379339f199ba317c8d')"
     ]
   }
 }

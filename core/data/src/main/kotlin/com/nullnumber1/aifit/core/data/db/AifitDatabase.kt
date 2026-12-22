@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.model.history.FactSource
   EnumConverters::class,
   FactConverters::class,
   JsonConverters::class,
+  FollowUpConverters::class,
   PlaceTypeConverters::class,
   EquipmentRefConverters::class,
 )
@@ -62,7 +63,7 @@ abstract class AifitDatabase : RoomDatabase() {
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 6
+    const val VERSION = 7
     const val NAME = "aifit.db"
 
     /**
@@ -167,9 +168,22 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
-    /** F2: a place gains one optional note about its equipment; existing places keep none. */
+    /**
+     * F19: feedback keeps the debrief follow-up turns as JSON. Rows written before the turns were
+     * stored separately start with none; their text stays in `how_it_went`.
+     */
     val MIGRATION_5_6 =
       object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "ALTER TABLE `feedback` ADD COLUMN `follow_up_json` TEXT NOT NULL DEFAULT '[]'",
+          )
+        }
+      }
+
+    /** F2: a place gains one optional note about its equipment; existing places keep none. */
+    val MIGRATION_6_7 =
+      object : Migration(6, 7) {
         override fun migrate(db: SupportSQLiteDatabase) {
           db.execSQL("ALTER TABLE `place` ADD COLUMN `inventory_note` TEXT")
         }
@@ -177,7 +191,14 @@ abstract class AifitDatabase : RoomDatabase() {
 
     /** Every migration, oldest first; the builder must add all of them. */
     val MIGRATIONS: List<Migration> =
-      listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+      listOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+        MIGRATION_6_7,
+      )
 
     /** The one place of a fresh install, with the starting inventory of F2. */
     private fun seedGym(db: SupportSQLiteDatabase) {

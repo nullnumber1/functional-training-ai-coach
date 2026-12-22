@@ -29,6 +29,7 @@
   <!-- Weekly frequency control shared by onboarding and Settings. -->
   <string name="frequency_other">Другое</string>
   <string name="frequency_field_label">В неделю</string>
+  <string name="frequency_range_hint">От %1$d до %2$d</string>
   <string name="frequency_error_range">Введите число от 1 до 7</string>
   <!-- Sample content of the shared modal sheet screenshot test. -->
   <string name="modal_sheet_sample_title">Заголовок</string>

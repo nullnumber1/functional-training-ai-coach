@@ -35,6 +35,7 @@ import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -215,7 +216,16 @@ class RoomBackupServiceTest {
     workouts.markBlockCompleted(id, 0)
     workouts.logSet(id, SetLog(0, 0, 0, 40.0, 8, null, true))
     workouts.saveMetconResult(id, MetconResult(1, 4, 2, null, true))
-    workouts.complete(id, Feedback(7, "Synthetic session.", mapOf(0 to BlockRating.Ok)), at(20))
+    workouts.complete(
+      id,
+      Feedback(
+        7,
+        "Synthetic session.",
+        mapOf(0 to BlockRating.Ok),
+        listOf(FollowUpTurn("How much weight?", "40 kg")),
+      ),
+      at(20),
+    )
     catalog.addCustom(
       NewExercise(
         "Synthetic sled push",
@@ -312,7 +322,7 @@ class RoomBackupServiceTest {
       ),
       root.keys,
     )
-    assertEquals("2", root.getValue("schema_version").toString())
+    assertEquals("3", root.getValue("schema_version").toString())
     assertEquals("\"$exportedAt\"", root.getValue("exported_at").toString())
   }
 
@@ -328,7 +338,30 @@ class RoomBackupServiceTest {
       service.import(exported),
     )
     assertEquals(before, snapshot())
+    assertEquals(
+      listOf(FollowUpTurn("How much weight?", "40 kg")),
+      workouts.all().single().feedback!!.followUp,
+    )
     assertEquals(exported, service.export())
+  }
+
+  @Test
+  fun `a version 2 backup without follow-up turns imports with an empty list`() = runTest {
+    seedData()
+    val exported = service.export()
+    val withoutTurns =
+      withChangedEntry(exported, "workouts") { record ->
+        val feedback = record.getValue("feedback").jsonObject
+        record.changed("feedback", JsonObject(feedback.toMap() - "follow_up"))
+      }
+    val version2 = withField(withoutTurns, "schema_version", JsonPrimitive(2))
+    clearData()
+
+    assertEquals(
+      ImportResult.Imported(workouts = 1, customExercises = 1, journalEntries = 2),
+      service.import(version2),
+    )
+    assertTrue(workouts.all().single().feedback!!.followUp.isEmpty())
   }
 
   @Test
@@ -360,8 +393,8 @@ class RoomBackupServiceTest {
     val exported = service.export()
 
     assertEquals(
-      ImportResult.UnsupportedVersion(3),
-      service.import(withField(exported, "schema_version", JsonPrimitive(3))),
+      ImportResult.UnsupportedVersion(4),
+      service.import(withField(exported, "schema_version", JsonPrimitive(4))),
     )
     assertTrue(
       invalidMessage(service.import(withoutField(exported, "schema_version"))).isNotBlank(),

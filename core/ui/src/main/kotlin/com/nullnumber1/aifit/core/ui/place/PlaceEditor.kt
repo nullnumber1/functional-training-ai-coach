@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -26,11 +28,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
@@ -157,12 +163,16 @@ fun ColumnScope.PlaceEditorBody(
         )
       }
     }
-  }
-  Button(
-    onClick = onAddEquipment,
-    modifier = Modifier.fillMaxWidth().testTag(PlaceEditorTags.ADD_EQUIPMENT),
-  ) {
-    Text(stringResource(R.string.place_editor_add_equipment))
+    // Adding equipment is a secondary action of the inventory island, not a second primary
+    // button next to Save.
+    row("add-equipment") {
+      IslandRow(
+        headline = stringResource(R.string.place_editor_add_equipment),
+        leadingContent = { ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor()) },
+        modifier = Modifier.testTag(PlaceEditorTags.ADD_EQUIPMENT),
+        onClick = onAddEquipment,
+      )
+    }
   }
   OutlinedTextField(
     value = draft.inventoryNote,
@@ -200,23 +210,52 @@ fun ColumnScope.PlaceEditorBody(
       },
   )
   if (showDelete) {
-    OutlinedButton(
-      onClick = onDelete,
-      enabled = canDelete,
-      modifier = Modifier.fillMaxWidth().testTag(PlaceEditorTags.DELETE),
+    val deleteReason = stringResource(R.string.place_editor_delete_last)
+    // The reason belongs to the control it explains: directly under the button, centered with
+    // it, and part of the button's state for TalkBack.
+    Column(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
     ) {
-      Text(stringResource(R.string.place_editor_delete))
-    }
-    if (!canDelete) {
-      Text(stringResource(R.string.place_editor_delete_last))
+      OutlinedButton(
+        onClick = onDelete,
+        enabled = canDelete,
+        modifier =
+          Modifier.fillMaxWidth().testTag(PlaceEditorTags.DELETE).semantics {
+            if (!canDelete) stateDescription = deleteReason
+          },
+      ) {
+        Text(stringResource(R.string.place_editor_delete))
+      }
+      if (!canDelete) {
+        Text(
+          text = deleteReason,
+          modifier = Modifier.testTag(PlaceEditorTags.DELETE_REASON),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+        )
+      }
     }
   }
   if (showSave) {
+    // The single primary action of the editor, last in the sheet: a full-width pill at the
+    // primary action height with an icon.
     Button(
       onClick = onSave,
-      modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction)
+          .testTag(PlaceEditorTags.SAVE),
       enabled = draft.name.isNotBlank(),
     ) {
+      Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        modifier = Modifier.testTag(PlaceEditorTags.SAVE_ICON),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
       Text(stringResource(R.string.place_editor_save))
     }
   }
@@ -365,6 +404,9 @@ object PlaceEditorTags {
   const val ADD_EQUIPMENT = "place-sheet-add-equipment"
   const val INVENTORY_NOTE = "place-sheet-inventory-note"
   const val DELETE = "place-sheet-delete"
+  const val DELETE_REASON = "place-sheet-delete-reason"
+  const val SAVE = "place-sheet-save"
+  const val SAVE_ICON = "place-sheet-save-icon"
   const val SEARCH = "equipment-picker-search"
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"

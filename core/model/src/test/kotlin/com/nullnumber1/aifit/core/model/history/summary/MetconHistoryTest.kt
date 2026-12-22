@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Load
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import java.time.LocalDate
 import java.time.ZoneId
@@ -280,5 +281,105 @@ class MetconHistoryTest {
       )
 
     assertEquals(emptyList<MetconHistory>(), metconHistories(listOf(record), utc))
+  }
+
+  @Test
+  fun `entries of one metcon ascend by date regardless of record order`() {
+    val plan =
+      planOfBlocks(
+        metconBlock(BlockFormat.Amrap, timer(timeCapSec = 300), metconItem("squat", reps = 5)),
+      )
+    fun record(id: String, day: Int) =
+      completedRecord(
+        id,
+        "2026-12-0${day}T10:00:00Z",
+        plan,
+        metconResults = listOf(metconResult(0)),
+      )
+
+    val result =
+      metconHistories(listOf(record("late", 3), record("early", 1), record("middle", 2)), utc)
+
+    assertEquals(listOf("early", "middle", "late"), result.single().entries.map { it.workoutId })
+  }
+
+  @Test
+  fun `entries on one date are ordered by workout id`() {
+    val plan =
+      planOfBlocks(
+        metconBlock(BlockFormat.Amrap, timer(timeCapSec = 300), metconItem("squat", reps = 5)),
+      )
+    fun record(id: String) =
+      completedRecord(id, "2026-12-01T10:00:00Z", plan, metconResults = listOf(metconResult(0)))
+    val a = record("a")
+    val b = record("b")
+
+    // Both input orders: a dropped tie breaker keeps the input order in the first case and a
+    // reversed tie breaker fails in the second.
+    listOf(listOf(b, a), listOf(a, b)).forEach { records ->
+      assertEquals(
+        listOf("a", "b"),
+        metconHistories(records, utc).single().entries.map { it.workoutId },
+      )
+    }
+  }
+
+  @Test
+  fun `repeats are ordered by the latest result even when its key sorts last`() {
+    val amrap =
+      metconBlock(BlockFormat.Amrap, timer(timeCapSec = 300), metconItem("squat", reps = 5))
+    val forTime =
+      metconBlock(BlockFormat.ForTime, timer(durationSec = 600), metconItem("burpee", reps = 10))
+    val plan = planOfBlocks(amrap, forTime)
+    fun record(id: String, day: Int, blockIndex: Int) =
+      completedRecord(
+        id,
+        "2026-12-0${day}T10:00:00Z",
+        plan,
+        metconResults = listOf(metconResult(blockIndex)),
+      )
+
+    val result =
+      metconHistories(
+        listOf(
+          record("amrap-1", 1, 0),
+          record("amrap-2", 2, 0),
+          record("for-time-1", 3, 1),
+          record("for-time-2", 4, 1),
+        ),
+        utc,
+      )
+
+    // The amrap key sorts first, but the for time group has the newest result.
+    assertEquals(listOf(BlockFormat.ForTime, BlockFormat.Amrap), result.map { it.format })
+  }
+
+  @Test
+  fun `repeats with the same latest date are ordered by key`() {
+    val amrap =
+      metconBlock(BlockFormat.Amrap, timer(timeCapSec = 300), metconItem("squat", reps = 5))
+    val forTime =
+      metconBlock(BlockFormat.ForTime, timer(durationSec = 600), metconItem("burpee", reps = 10))
+    val plan = planOfBlocks(amrap, forTime)
+    fun record(id: String, day: Int, blockIndex: Int) =
+      completedRecord(
+        id,
+        "2026-12-0${day}T10:00:00Z",
+        plan,
+        metconResults = listOf(metconResult(blockIndex)),
+      )
+    fun records(forTimeFirst: Boolean): List<WorkoutRecord> {
+      val forTimeRecords = listOf(record("ft-1", 1, 1), record("ft-2", 3, 1))
+      val amrapRecords = listOf(record("am-1", 2, 0), record("am-2", 3, 0))
+      return if (forTimeFirst) forTimeRecords + amrapRecords else amrapRecords + forTimeRecords
+    }
+
+    // Both groups end on the same date; both input orders pin the key tie breaker.
+    listOf(records(forTimeFirst = true), records(forTimeFirst = false)).forEach { records ->
+      assertEquals(
+        listOf(BlockFormat.Amrap, BlockFormat.ForTime),
+        metconHistories(records, utc).map { it.format },
+      )
+    }
   }
 }

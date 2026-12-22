@@ -3,7 +3,9 @@ package com.nullnumber1.aifit.core.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -138,6 +140,41 @@ class PlaceTest {
     assertEquals(
       INVENTORY_NOTE_MAX_LENGTH,
       "x".repeat(INVENTORY_NOTE_MAX_LENGTH + 1).inventoryNoteOrNull()!!.length,
+    )
+  }
+
+  @Test
+  fun `only the outdoors and outdoor park types are outdoors`() {
+    assertFalse(PlaceType.Gym.isOutdoors)
+    assertFalse(PlaceType.Home.isOutdoors)
+    assertTrue(PlaceType.Outdoors.isOutdoors)
+    assertTrue(PlaceType.OutdoorPark.isOutdoors)
+  }
+
+  @Test
+  fun `running is supported by a route or a treadmill in the inventory`() {
+    fun place(type: PlaceType, vararg refs: EquipmentRef) =
+      Place(
+        id = "place-1",
+        name = "Place",
+        type = type,
+        inventory = refs.associateWith { EquipmentStatus.Available },
+      )
+
+    assertFalse(place(PlaceType.Outdoors).supportsRunning())
+    assertFalse(place(PlaceType.Gym, EquipmentRef.BuiltIn(Equipment.Barbell)).supportsRunning())
+    assertFalse(place(PlaceType.Home, EquipmentRef.Custom("running_route")).supportsRunning())
+    assertTrue(
+      place(PlaceType.Outdoors, EquipmentRef.BuiltIn(Equipment.RunningRoute)).supportsRunning(),
+    )
+    assertTrue(place(PlaceType.Home, EquipmentRef.BuiltIn(Equipment.Treadmill)).supportsRunning())
+    assertTrue(
+      place(
+          PlaceType.Gym,
+          EquipmentRef.BuiltIn(Equipment.Barbell),
+          EquipmentRef.BuiltIn(Equipment.Treadmill),
+        )
+        .supportsRunning(),
     )
   }
 

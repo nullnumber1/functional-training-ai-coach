@@ -353,15 +353,53 @@ class AifitDatabaseMigrationTest {
   }
 
   @Test
-  fun `a version 5 place gains a nullable inventory note`() = runTest {
-    val name = "v5-note.db"
+  fun `a version 5 feedback keeps its text and gains an empty follow-up list`() = runTest {
+    val name = "v5-feedback.db"
+    val planJson =
+      DbJson.encodeToString(
+        WorkoutPlan.serializer(),
+        WorkoutPlan("Debrief session", "Synthetic rationale.", 40, emptyList()),
+      )
     helper.createDatabase(name, 5).use { db ->
+      db.execSQL(
+        "INSERT INTO `workout` (`id`, `created_at`, `status`, `checkin_json`, `plan_json`, " +
+          "`prompt_version`, `completed_at`, `completed_blocks_json`, `started_at`, `place_id`, " +
+          "`debrief_pending`) " +
+          "VALUES ('legacy', 1796000000000, 'completed', NULL, ?, 1, 1796003000000, '[]', " +
+          "NULL, 'gym', 1)",
+        arrayOf(planJson),
+      )
+      db.execSQL(
+        "INSERT INTO `feedback` (`workout_id`, `effort`, `how_it_went`, `block_ratings_json`) " +
+          "VALUES ('legacy', 7, 'Synthetic session.', '[]')",
+      )
+    }
+    helper.runMigrationsAndValidate(name, 6, true, AifitDatabase.MIGRATION_5_6).close()
+
+    val db =
+      Room.databaseBuilder(context, AifitDatabase::class.java, name)
+        .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
+        .build()
+    try {
+      val feedback = db.workoutDao().get("legacy")!!.toRecord().feedback!!
+      assertEquals(7, feedback.effort)
+      assertEquals("Synthetic session.", feedback.howItWent)
+      assertTrue(feedback.followUp.isEmpty())
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `a version 6 place gains a nullable inventory note`() = runTest {
+    val name = "v6-note.db"
+    helper.createDatabase(name, 6).use { db ->
       db.execSQL(
         "INSERT INTO `place` (`id`, `name`, `type`, `lat`, `lon`, `weather_matters`, " +
           "`created_order`) VALUES ('gym', 'Gym', 'gym', NULL, NULL, 0, 1)",
       )
     }
-    helper.runMigrationsAndValidate(name, 6, true, AifitDatabase.MIGRATION_5_6).close()
+    helper.runMigrationsAndValidate(name, 7, true, AifitDatabase.MIGRATION_6_7).close()
 
     val db =
       Room.databaseBuilder(context, AifitDatabase::class.java, name)

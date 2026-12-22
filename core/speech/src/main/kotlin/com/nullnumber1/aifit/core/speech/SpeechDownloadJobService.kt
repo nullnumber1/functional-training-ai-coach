@@ -34,12 +34,11 @@ class SpeechDownloadJobService : JobService() {
   }
 
   override fun onStartJob(params: JobParameters): Boolean {
-    SpeechDownloads.beginJob()
     val models = SpeechDownloads.models(this)
     if (models == null || models.state.value is SpeechModelState.Ready) return false
     updateEstimatedNetworkBytes(params, SpeechDownloads.remainingBytes(models.state.value), 0L)
     // The platform runs a user-initiated job even when POST_NOTIFICATIONS is denied, so the
-    // download does not request the permission; at worst the notification is not shown.
+    // service never blocks the download on the permission; at worst the notification is hidden.
     setNotification(
       params,
       NOTIFICATION_ID,
@@ -56,17 +55,17 @@ class SpeechDownloadJobService : JobService() {
     return true
   }
 
+  /**
+   * A system stop (network loss, thermal pressure) is retried and the manager resumes from its
+   * partial files. A user cancel needs no flag: it goes through `JobScheduler.cancel`, and the
+   * platform ignores the return value for a job stopped that way
+   * (https://developer.android.com/reference/android/app/job/JobScheduler#cancel(int)).
+   */
   override fun onStopJob(params: JobParameters): Boolean {
     running?.cancel()
     running = null
-    return shouldReschedule()
+    return true
   }
-
-  /**
-   * A user cancel ends the job for good; a system stop (network loss, thermal pressure) is retried
-   * and the manager resumes from its partial files.
-   */
-  internal fun shouldReschedule(): Boolean = !SpeechDownloads.wasCancelledByUser()
 
   override fun onDestroy() {
     scope.cancel()
