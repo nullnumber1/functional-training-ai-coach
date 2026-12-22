@@ -72,14 +72,24 @@ class NextWorkoutWidget : GlanceAppWidget() {
    * and loads the state itself. A newer request cancels the load of the previous one.
    */
   override suspend fun provideGlance(context: Context, id: GlanceId) {
+    trace("provideGlance")
     val frames = WidgetFrames(loadFrame(context))
     provideContent {
       val refresh = currentState<WidgetRefresh>()
-      LaunchedEffect(refresh) { frames.follow(refresh) { loadFrame(context) } }
+      LaunchedEffect(refresh) {
+        trace("effect ${System.identityHashCode(refresh)}")
+        frames.follow(refresh) { loadFrame(context) }
+        trace("effect done ${System.identityHashCode(refresh)}")
+      }
       val frame = frames.current
+      trace("content refresh=${System.identityHashCode(refresh)} frame=${frame.snapshot.state}")
       key(frame) { WidgetContent(frame.snapshot.state, frame.snapshot.theme) }
     }
   }
+}
+
+internal fun trace(text: String) {
+  println("TRACE [${Thread.currentThread().name}] $text")
 }
 
 /** A failed load shows the empty state; the next update loads again. */

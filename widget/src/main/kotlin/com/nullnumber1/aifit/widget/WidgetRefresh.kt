@@ -32,7 +32,10 @@ internal object WidgetRefreshDefinition : GlanceStateDefinition<WidgetRefresh> {
 }
 
 private object WidgetRefreshStore : DataStore<WidgetRefresh> {
-  override val data: Flow<WidgetRefresh> = flow { emit(WidgetRefresh()) }
+  override val data: Flow<WidgetRefresh> = flow {
+    trace("state read")
+    emit(WidgetRefresh())
+  }
 
   override suspend fun updateData(
     transform: suspend (t: WidgetRefresh) -> WidgetRefresh,
