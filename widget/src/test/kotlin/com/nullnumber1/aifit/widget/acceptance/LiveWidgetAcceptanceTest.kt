@@ -11,6 +11,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.runner.RunWith
@@ -88,12 +89,12 @@ class LiveWidgetAcceptanceTest {
   }
 
   @Test
-  fun `a 3x2 widget fits its cell after the font scale grows to two`() {
+  fun `a 3x2 widget is drawn again and fits its cell after the font scale grows to two`() {
     assertFitsAfterFontScaleChange(threeByTwo)
   }
 
   @Test
-  fun `a 4x2 widget fits its cell after the font scale grows to two`() {
+  fun `a 4x2 widget is drawn again and fits its cell after the font scale grows to two`() {
     assertFitsAfterFontScaleChange(fourByTwo)
   }
 
@@ -152,16 +153,29 @@ class LiveWidgetAcceptanceTest {
     assertFalse("Outdated title" in host.texts(), "late refresh won: ${host.texts()}")
   }
 
+  /**
+   * The old views fit the cell as long as nobody draws them again, so fitting alone proves nothing.
+   * The updated widget must also equal the one that a new session draws at the new font scale.
+   */
   private fun assertFitsAfterFontScaleChange(cell: DpSize) {
     app.store(runningWorkout())
+    RuntimeEnvironment.setFontScale(2f)
+    val fresh = host(cell)
+    fresh.start("In progress")
+    val expected = fresh.nodes()
+    fresh.close()
+
+    RuntimeEnvironment.setFontScale(1f)
     val host = host(cell)
     host.start("Continue")
     assertEquals(emptyList(), misfits(host, cell), "setup: the widget must fit at font scale 1")
+    assertNotEquals(expected, host.nodes(), "setup: the font scale changes the widget")
 
     RuntimeEnvironment.setFontScale(2f)
     host.update()
 
-    host.pumpUntil { misfits(host, cell).isEmpty() }
+    host.pumpUntil { host.nodes() == expected }
+    assertEquals(expected, host.nodes(), "the widget was not drawn again at font scale 2")
     assertEquals(emptyList(), misfits(host, cell))
     assertTrue(host.texts().any { WORKOUT_TITLE.startsWith(it) }, "no title: ${host.texts()}")
   }
