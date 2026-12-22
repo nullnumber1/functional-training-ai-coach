@@ -326,7 +326,8 @@ private fun ContentBody(
             val shownText = feedbackField.text.toString()
             val measuredField = remember(shownText) { TextFieldState(shownText) }
             PreviewBottomArea(
-              state = state,
+              // A failed confirmation must not move the feedback field into the plan.
+              state = state.copy(confirmError = false),
               onStart = onStart,
               feedbackField = measuredField,
               onRework = onRework,
@@ -399,10 +400,11 @@ private fun ContentBody(
                   onCancelRework = onCancelRework,
                   timeSource = timeSource,
                   includeRework = !splitActions && planEditable,
+                  includeConfirmError = splitActions,
                   modifier = Modifier.testTag(PreviewActionTags.PINNED),
                 )
               } else {
-                LowWindowConfirmError(state.confirmError, onDismissConfirmError)
+                PinnedConfirmError(state, onDismissConfirmError)
               }
             }
           }
@@ -497,8 +499,8 @@ private fun PreviewPlan(
   // rework action is not offered here.
   if (scrollFeedback && planEditable) {
     PreviewFeedback(
-      // A low window shows this error under the plan, next to the exercise that was tapped.
-      state = if (lowWindow) state.copy(confirmError = false) else state,
+      // The error stays outside the scrolled plan, where the tapped exercise is visible.
+      state = state.copy(confirmError = false),
       feedbackField = feedbackField,
       onRework = onRework,
       onDismissConfirmError = onDismissConfirmError,
@@ -537,12 +539,14 @@ private fun PreviewSummary(state: PreviewUiState.Content) {
 }
 
 /**
- * The feedback bar scrolls away in a low window, so a failed confirmation is reported on a line of
- * its own below the plan. The plan does not move, and the line is there after every failure.
+ * Where the feedback bar scrolls with the plan, a failed confirmation is reported on a line of its
+ * own below the plan. The plan does not move, and the line is there after every failure.
  */
 @Composable
-private fun LowWindowConfirmError(failed: Boolean, onDismiss: () -> Unit) {
-  if (failed) ConfirmErrorRow(onDismiss, Modifier.padding(horizontal = AppTheme.spacing.l))
+private fun PinnedConfirmError(state: PreviewUiState.Content, onDismiss: () -> Unit) {
+  if (state.confirmError && !state.inProgress) {
+    ConfirmErrorRow(onDismiss, Modifier.padding(horizontal = AppTheme.spacing.l))
+  }
 }
 
 /**
@@ -609,6 +613,7 @@ private fun PreviewBottomArea(
   timeSource: TimeSource.WithComparableMarks,
   modifier: Modifier = Modifier,
   includeRework: Boolean = true,
+  includeConfirmError: Boolean = false,
 ) {
   // Transparent over the screen's TonalBackground so the scroll-edge fade above this area ends
   // in the same pixels this area starts with; the content colour is kept for its children.
@@ -636,6 +641,7 @@ private fun PreviewBottomArea(
             Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
         )
       }
+      if (includeConfirmError) PinnedConfirmError(state, onDismissConfirmError)
       PreviewStart(state, onStart, Modifier.padding(horizontal = AppTheme.spacing.l))
     }
   }
