@@ -86,6 +86,6 @@ sealed interface TodayUiState {
     /** Non-null while the run place sheet is open; never replaces the ready workout underneath. */
     val runPlaces: RunPlacesUi? = null,
     /** False while another workout is in progress: only one session can be active (F7, F18). */
-    val runAvailable: Boolean = true,
+    val runAvailable: Boolean = next?.inProgress != true,
   ) : TodayUiState
 }

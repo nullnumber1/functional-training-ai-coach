@@ -67,6 +67,10 @@ interface WorkoutCommands {
   /** Atomically saves a "before -> after" edit and switches the current plan to `after` (F6). */
   suspend fun applyEdit(id: String, edit: Edit)
 
+  /**
+   * Starts a generated workout; starting the one in progress again changes nothing. Fails and
+   * changes nothing while another workout is in progress (F7).
+   */
   suspend fun start(id: String)
 
   suspend fun markBlockCompleted(id: String, blockIndex: Int)
@@ -83,7 +87,8 @@ interface WorkoutCommands {
 
   /**
    * Reopens an in-progress workout at its first block: drops its logged sets and metcon results and
-   * clears completed blocks (F7, #372). Plan and edits stay untouched.
+   * clears completed blocks (F7, #372). Plan and edits stay untouched. Fails and changes nothing
+   * while another workout is in progress, because the workout could not be started again.
    */
   suspend fun restart(id: String)
 
@@ -126,7 +131,8 @@ interface DebriefCommands {
 interface RunSessionCreator {
   /**
    * Stores a run session as in progress, without a prompt, and never cancels a generated workout
-   * the owner may still want to do.
+   * the owner may still want to do. Fails and stores nothing while another workout is in progress
+   * (F7).
    */
   suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String =
     throw UnsupportedOperationException("Run sessions need an in-progress insert")

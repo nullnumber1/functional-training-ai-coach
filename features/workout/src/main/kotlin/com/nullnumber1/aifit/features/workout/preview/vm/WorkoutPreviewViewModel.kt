@@ -64,8 +64,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -141,7 +144,8 @@ class WorkoutPreviewViewModel(
         catalog.observeAll(),
         catalog.observeTexts(),
         progress,
-      ) { record, exercises, texts, p ->
+        otherInProgress(),
+      ) { record, exercises, texts, p, otherInProgress ->
         if (record == null) {
           PreviewUiState.NotFound
         } else {
@@ -167,6 +171,7 @@ class WorkoutPreviewViewModel(
             modelDownloadMb = p.modelDownloadMb,
             modelDownloadDialog = p.modelDownloadDialog,
             inProgress = record.status == WorkoutStatus.InProgress,
+            startBlocked = otherInProgress && record.status == WorkoutStatus.Generated,
           )
         }
       }
@@ -488,9 +493,25 @@ class WorkoutPreviewViewModel(
     progress.update { it.copy(confirmError = false) }
   }
 
+  /** The run screen starts the workout; it is not opened while another one is in progress (F7). */
   fun start() {
-    navigation.trySend(PreviewEvent.OpenRun(workoutId))
+    viewModelScope.launch {
+      // The shown state may be older than the tap. A failed read is reported by the run screen.
+      val generated =
+        workouts.observe(workoutId).catch { emit(null) }.first()?.status == WorkoutStatus.Generated
+      if (!generated || !otherInProgress().first()) {
+        navigation.send(PreviewEvent.OpenRun(workoutId))
+      }
+    }
   }
+
+  /** A failed read must not hide the plan: the storage refuses a second start by itself. */
+  private fun otherInProgress(): Flow<Boolean> =
+    workouts
+      .observeNext()
+      .map { next -> next?.status == WorkoutStatus.InProgress && next.id != workoutId }
+      .distinctUntilChanged()
+      .catch { emit(false) }
 
   override fun onCleared() {
     dictationOwner.release()

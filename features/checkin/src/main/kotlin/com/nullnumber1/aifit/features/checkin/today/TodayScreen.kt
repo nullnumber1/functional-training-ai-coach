@@ -258,6 +258,7 @@ private fun ReadyBody(
         onOpenSettings = onOpenSettings,
         onDismissError = onDismissError,
         onStartRun = onStartRun,
+        runEnabled = runEnabled,
         onHeadingLayout = onHeadingLayout,
         backgroundGeometry = backgroundGeometry,
       )
@@ -317,12 +318,12 @@ private fun NextWorkoutBody(
   onOpenWorkout: () -> Unit,
   onOpenBlock: (Int) -> Unit,
   onCheckin: () -> Unit,
+  runEnabled: Boolean,
   error: GenerationErrorKind? = null,
   onRetry: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
   onDismissError: () -> Unit = {},
   onStartRun: () -> Unit = {},
-  runEnabled: Boolean = true,
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   val localDensity = LocalDensity.current
@@ -388,6 +389,7 @@ private fun NextWorkoutBody(
                   onOpenSettings,
                   onDismissError,
                   Modifier.entrance(0),
+                  retryEnabled = !next.inProgress,
                 )
               }
               Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
@@ -436,6 +438,7 @@ private fun NextWorkoutBody(
                   TodaySecondaryActions(
                     secondaryLabel = stringResource(R.string.today_generate_new),
                     onSecondary = onCheckin,
+                    blockedByWorkout = next.inProgress,
                     runLabel = stringResource(R.string.today_start_run),
                     onStartRun = onStartRun,
                     runEnabled = runEnabled,
@@ -487,6 +490,7 @@ private fun TodayActionBlock(
     primaryIcon = Icons.Default.PlayArrow,
     secondaryLabel = stringResource(R.string.today_generate_new),
     onSecondary = onCheckin,
+    blockedByWorkout = next.inProgress,
     runLabel = stringResource(R.string.today_start_run),
     onStartRun = onStartRun,
     runEnabled = runEnabled,
@@ -519,6 +523,8 @@ private fun GenerationErrorBanner(
   onOpenSettings: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  /** False during a workout: a retry would generate a plan that cannot be started yet (F7). */
+  retryEnabled: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   val actionLabel =
@@ -559,6 +565,7 @@ private fun GenerationErrorBanner(
         val actionColors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)
         TextButton(
           onClick = if (error.needsSettings) onOpenSettings else onRetry,
+          enabled = error.needsSettings || retryEnabled,
           colors = actionColors,
           modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
         ) {
@@ -922,10 +929,18 @@ private fun TodayActions(
   runLabel: String? = null,
   onStartRun: () -> Unit = {},
   runEnabled: Boolean = true,
+  blockedByWorkout: Boolean = false,
 ) {
   Column(modifier) {
     TodayPrimaryAction(primaryLabel, onPrimary, icon = primaryIcon)
-    TodaySecondaryActions(secondaryLabel, onSecondary, runLabel, onStartRun, runEnabled)
+    TodaySecondaryActions(
+      secondaryLabel = secondaryLabel,
+      onSecondary = onSecondary,
+      runLabel = runLabel,
+      onStartRun = onStartRun,
+      runEnabled = runEnabled,
+      blockedByWorkout = blockedByWorkout,
+    )
   }
 }
 
@@ -963,7 +978,10 @@ private fun TodayPrimaryAction(
   }
 }
 
-/** The two secondary buttons are grouped so they can move together to the end of the scroll. */
+/**
+ * The two secondary buttons are grouped so they can move together to the end of the scroll. With
+ * [blockedByWorkout] no other workout can be prepared or started, and one line above says why (F7).
+ */
 @Composable
 private fun TodaySecondaryActions(
   secondaryLabel: String?,
@@ -971,12 +989,24 @@ private fun TodaySecondaryActions(
   runLabel: String?,
   onStartRun: () -> Unit,
   runEnabled: Boolean,
+  blockedByWorkout: Boolean,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier) {
+    if (blockedByWorkout) {
+      Text(
+        text = stringResource(CoreR.string.workout_in_progress_first),
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs),
+      )
+    }
     if (secondaryLabel != null) {
       TextButton(
         onClick = onSecondary,
+        enabled = !blockedByWorkout,
         modifier =
           Modifier.fillMaxWidth()
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)

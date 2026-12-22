@@ -182,6 +182,26 @@ class TodayViewModelRunTest {
     }
 
   @Test
+  fun `a run refused because another workout started closes the sheet`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts().apply { failSessions = true }
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+
+      workouts.next.value = record(PARK, WorkoutStatus.InProgress)
+      viewModel.startRun()
+      advanceUntilIdle()
+
+      val ready = viewModel.state.value as TodayUiState.Ready
+      assertNull(ready.runPlaces)
+      assertFalse(ready.runAvailable)
+      viewModel.events.test { expectNoEvents() }
+    }
+
+  @Test
   fun `a retry clears the stale run save error while the new save is in flight`() =
     runTest(dispatcher) {
       val workouts = RunWorkouts().apply { failSessions = true }
