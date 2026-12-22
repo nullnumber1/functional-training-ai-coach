@@ -80,7 +80,8 @@ private fun SemanticsNode.labelNode(): SemanticsNode? =
 
 private fun SemanticsNode.drawnLines(): List<Rect> {
   val layouts = mutableListOf<TextLayoutResult>()
-  config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+  val action = config[SemanticsActions.GetTextLayoutResult].action
+  assertTrue(action?.invoke(layouts) == true, "setup: the text is laid out")
   val layout = layouts.single()
   // The reported paragraph can be wider than the text on the screen, which moves centered lines.
   val centered = layout.layoutInput.style.textAlign == TextAlign.Center
