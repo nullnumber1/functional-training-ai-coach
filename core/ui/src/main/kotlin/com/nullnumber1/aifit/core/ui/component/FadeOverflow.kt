@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -119,6 +120,37 @@ fun Modifier.fadeOverflowToBackground(
   backgroundSize: Size,
   backgroundOffset: Offset,
   fromTop: Boolean = false,
+): Modifier {
+  val shift = Offset(-backgroundOffset.x, -backgroundOffset.y)
+  return scrollEdgeFade(overflowing, fromTop, originY = backgroundOffset.y) { alpha ->
+    background.draw(this, alpha = alpha, size = backgroundSize, offset = shift)
+  }
+}
+
+/**
+ * The same fade for a screen on a single colour, such as the run screen. [color] is read while
+ * drawing, so during a colour animation every frame of the fade ends in the colour of that frame.
+ */
+fun Modifier.fadeOverflowToColor(
+  overflowing: Boolean,
+  color: () -> Color,
+  fromTop: Boolean = false,
+): Modifier =
+  scrollEdgeFade(overflowing, fromTop, originY = 0f) { alpha ->
+    drawRect(color().let { it.copy(it.alpha * alpha) })
+  }
+
+private const val FADE_STEPS = 32
+
+/**
+ * Draws [drawBackground] over the content edge in bands that end in the full background. [originY]
+ * is the top of the viewport in the pixels of that background, which the bands are aligned to.
+ */
+private fun Modifier.scrollEdgeFade(
+  overflowing: Boolean,
+  fromTop: Boolean,
+  originY: Float,
+  drawBackground: DrawScope.(alpha: Float) -> Unit,
 ): Modifier =
   this.semantics {
       if (overflowing) {
@@ -128,20 +160,17 @@ fun Modifier.fadeOverflowToBackground(
     .drawWithContent {
       drawContent()
       if (!overflowing) return@drawWithContent
-      val fade = AppTheme.spacing.xl.toPx()
-      val height = fade.coerceAtMost(size.height)
+      val height = AppTheme.spacing.xl.toPx().coerceAtMost(size.height)
       val top = if (fromTop) 0f else size.height - height
-      val shift = Offset(-backgroundOffset.x, -backgroundOffset.y)
-      val steps = 32
-      val origin = backgroundOffset.y
-      val edges = fadeBandEdges(origin + top, height, steps, fromTop)
-      for (step in 0 until steps) {
-        val bandTop = edges[step] - origin
-        val bandBottom = edges[step + 1] - origin
+      val edges = fadeBandEdges(originY + top, height, FADE_STEPS, fromTop)
+      for (step in 0 until FADE_STEPS) {
+        val bandTop = edges[step] - originY
+        val bandBottom = edges[step + 1] - originY
         if (bandBottom <= bandTop) continue
-        val alpha = if (fromTop) (steps - step).toFloat() / steps else (step + 1f) / steps
+        val alpha =
+          if (fromTop) (FADE_STEPS - step).toFloat() / FADE_STEPS else (step + 1f) / FADE_STEPS
         clipRect(left = 0f, top = bandTop, right = size.width, bottom = bandBottom) {
-          background.draw(this, alpha = alpha, size = backgroundSize, offset = shift)
+          drawBackground(alpha)
         }
       }
     }

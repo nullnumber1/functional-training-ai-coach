@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,13 +76,13 @@ import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.HeroCard
+import com.nullnumber1.aifit.core.ui.component.LOW_WINDOW_HEIGHT_DP
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
-import com.nullnumber1.aifit.core.ui.component.TimerRing
-import com.nullnumber1.aifit.core.ui.component.TimerRingColors
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.doseChipRowMinWidth
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToColor
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -95,14 +96,6 @@ import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.run.vm.RunHeroMapping
 import kotlin.time.Duration.Companion.seconds
-
-private const val RING_TRACK_ALPHA = 0.2f
-
-/**
- * Below this window height the Rest control and the toolbar share one row instead of stacking. The
- * value is in dp as a plain number so the feature keeps its raw-dp token rule.
- */
-private const val COMPACT_HEIGHT_DP = 480
 
 /**
  * At the default font scale the translated Next control leaves the rest bar enough width in a
@@ -250,11 +243,13 @@ internal fun WorkoutRunScreenContent(
   var toolbarSpace by remember { mutableStateOf(AppTheme.sizes.primaryAction) }
   onViewportBottomPadding(toolbarSpace)
   val density = LocalDensity.current
-  PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
+  PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) { background ->
     BoxWithConstraints(Modifier.fillMaxSize()) {
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
-      val compact = maxHeight.value < COMPACT_HEIGHT_DP
+      val compact = maxHeight.value < LOW_WINDOW_HEIGHT_DP
+      val clockPlace = runClockPlace(maxWidth, maxHeight, state)
+      val statusBar = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
       // At an enlarged font the translated Next block label takes most of a narrow row, leaving
       // the rest bar no room for its Skip control. The bar then gets a row of its own above the
       // toolbar, so every toolbar action stays visible; the default font keeps one row.
@@ -267,40 +262,68 @@ internal fun WorkoutRunScreenContent(
       // The bottom controls are kept out of the viewport the same way, so list text is never drawn
       // under the Rest button or the toolbar. Clipping the viewport keeps the phase background
       // full-bleed while hiding scrolled content outside it on every background colour.
-      Column(
+      Row(
         Modifier.fillMaxSize()
           .windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
           )
-          .padding(bottom = toolbarSpace)
-          .clipToBounds()
-          .verticalScroll(scrollState)
-          .testTag(RUN_SCROLL_VIEW_TAG)
-          .padding(horizontal = AppTheme.spacing.l)
-          .padding(top = AppTheme.spacing.m)
-          .padding(bottom = AppTheme.spacing.l),
-        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+          .padding(bottom = toolbarSpace),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        RunHeader(state, onAdjust, onRestart, onCancelWorkout)
-        BlockProgress(
-          state.blockIndex,
-          state.blockCount,
-          state.block.format,
-          state.timer?.progress,
-          state.remainingMinutes,
-        )
-        CurrentBlockHero(
-          state,
-          onItemClick,
-          onTechnique,
-          onTitleLayout,
-          onExerciseLayout,
-          workoutId,
-          onExerciseShown,
-        )
-        // The plan list passed by the host is the only exercise list on the run screen: a second
-        // "Exercises" island would show the same names a second time (#233).
-        logContent()
+        if (clockPlace == RunClockPlace.Beside) {
+          HeroTimerRing(
+            state,
+            Modifier.padding(start = AppTheme.spacing.l)
+              .padding(vertical = AppTheme.spacing.s)
+              .fitClock(AppTheme.sizes.timerRing),
+          )
+        }
+        Column(
+          Modifier.weight(1f)
+            .fillMaxHeight()
+            .clipToBounds()
+            // Between the clip and the scroll: the fades lie inside the visible edges.
+            .fadeOverflowToColor(scrollState.canScrollBackward, background, fromTop = true)
+            .fadeOverflowToColor(scrollState.canScrollForward, background)
+            .verticalScroll(scrollState)
+            .testTag(RUN_SCROLL_VIEW_TAG)
+            .padding(horizontal = AppTheme.spacing.l)
+            .padding(top = AppTheme.spacing.m)
+            .padding(bottom = AppTheme.spacing.l),
+          verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
+        ) {
+          if (clockPlace == RunClockPlace.UnderHeader) {
+            // The clock ends above the last strip of the viewport, where the next content shows.
+            val edges = AppTheme.spacing.m + AppTheme.spacing.xl
+            HeaderWithClock(
+              height = this@BoxWithConstraints.maxHeight - statusBar - toolbarSpace - edges,
+              header = { RunHeader(state, onAdjust, onRestart, onCancelWorkout) },
+              clock = { HeroTimerRing(state, Modifier.fitClock(AppTheme.sizes.timerRing)) },
+            )
+          } else {
+            RunHeader(state, onAdjust, onRestart, onCancelWorkout)
+          }
+          BlockProgress(
+            state.blockIndex,
+            state.blockCount,
+            state.block.format,
+            state.timer?.progress,
+            state.remainingMinutes,
+          )
+          CurrentBlockHero(
+            state,
+            onItemClick,
+            onTechnique,
+            onTitleLayout,
+            onExerciseLayout,
+            workoutId,
+            onExerciseShown,
+            showClock = clockPlace == RunClockPlace.Card,
+          )
+          // The plan list passed by the host is the only exercise list on the run screen: a second
+          // "Exercises" island would show the same names a second time (#233).
+          logContent()
+        }
       }
       // The same horizontal safe area as the scrolling column: in landscape the camera cutout and
       // a side navigation bar must not be covered by the floating controls. The measured height
@@ -648,6 +671,7 @@ private fun CurrentBlockHero(
   onExerciseLayout: (TextLayoutResult) -> Unit,
   workoutId: String,
   onExerciseShown: (Int) -> Boolean,
+  showClock: Boolean,
 ) {
   val density = LocalDensity.current
   val nameStyle = MaterialTheme.typography.titleMedium
@@ -682,10 +706,12 @@ private fun CurrentBlockHero(
     val cardPadding = if (compactExercise) AppTheme.spacing.s else AppTheme.spacing.xl
     HeroCard(horizontalPadding = cardPadding) {
       HeroBlockHeader(state, workoutId, onTitleLayout, Modifier.padding(horizontal = innerPadding))
-      HeroTimerRing(
-        state,
-        Modifier.align(Alignment.CenterHorizontally).padding(horizontal = innerPadding),
-      )
+      if (showClock) {
+        HeroTimerRing(
+          state,
+          Modifier.align(Alignment.CenterHorizontally).padding(horizontal = innerPadding),
+        )
+      }
       if (showExercise) {
         ExercisePager(
           items = state.block.items,
@@ -749,29 +775,6 @@ private fun HeroBlockHeader(
     )
     val timerParameters = timerParts(state.block.format, state.block.timer)
     if (timerParameters.isNotEmpty()) DoseChipRow(timerParameters)
-  }
-}
-
-@Composable
-private fun HeroTimerRing(state: RunUiState, modifier: Modifier = Modifier) {
-  val timer = state.timer
-  // A block without its own clock only moves rest out of the hero; its other phases keep the ring.
-  if (timer != null && (blockHasOwnTimer(state.block.format) || timer.phase != RunPhase.Rest)) {
-    val colors = phaseColors(timer.phase)
-    TimerRing(
-      progress = timer.progress,
-      remaining = timer.remaining,
-      countUp = timer.countUp,
-      phaseLabel = phaseLabel(timer.phase),
-      round = timer.round?.let { round -> timer.totalRounds?.let { round to it } },
-      colors =
-        TimerRingColors(
-          colors.container,
-          colors.content,
-          colors.content.copy(alpha = RING_TRACK_ALPHA),
-        ),
-      modifier = modifier.testTag(RUN_TIMER_RING_TAG),
-    )
   }
 }
 

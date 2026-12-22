@@ -20,8 +20,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -76,6 +78,11 @@ class TwoRowsTopBarSettle(
     settledRowHeight = rowHeight.toFloat()
   }
 
+  /** Forgets the end the bar was set to, so the next [settle] follows the content alone. */
+  internal fun forget() {
+    settledRowHeight = 0f
+  }
+
   /** Shows the expanded row again, for content that can no longer scroll it into view. */
   fun expand() {
     appBarState.heightOffset = 0f
@@ -85,14 +92,17 @@ class TwoRowsTopBarSettle(
 /**
  * The `exitUntilCollapsed` header scroll behavior of a two-rows bar together with its
  * [TwoRowsTopBarSettle]. [showsContent] is read once, on the first composition after a restore;
- * [scrollState] is the content scrolled under the bar.
+ * [scrollState] is the content scrolled under the bar. In a [lowWindow] the bar starts collapsed,
+ * because the expanded title would take the place of the content; the title expands again in a
+ * higher window, unless the content is scrolled.
  */
 @Composable
 fun rememberTwoRowsTopBar(
   showsContent: Boolean,
   scrollState: ScrollState,
+  lowWindow: Boolean = false,
 ): Pair<TopAppBarScrollBehavior, TwoRowsTopBarSettle> =
-  rememberTwoRowsTopBar(showsContent) { scrollState.value > 0 }
+  rememberTwoRowsTopBar(showsContent, lowWindow) { scrollState.value > 0 }
 
 /**
  * The same for a lazy list. Content that came to fit the screen expands the header (#667): a list
@@ -173,16 +183,21 @@ private class ShortListExpansion {
 @Composable
 private fun rememberTwoRowsTopBar(
   showsContent: Boolean,
+  lowWindow: Boolean = false,
   contentScrolled: () -> Boolean,
 ): Pair<TopAppBarScrollBehavior, TwoRowsTopBarSettle> {
   val appBarState = rememberTopAppBarState()
   val settle =
     remember(appBarState) { TwoRowsTopBarSettle(appBarState, restoredOverContent = showsContent) }
   val scrolled by rememberUpdatedState(contentScrolled)
-  LaunchedEffect(settle) {
+  // Saved: a rotation recreates the screen, and the bar must know that the low window is gone.
+  var collapsedByWindow by rememberSaveable { mutableStateOf(lowWindow) }
+  LaunchedEffect(settle, lowWindow) {
+    if (collapsedByWindow && !lowWindow) settle.forget()
+    collapsedByWindow = lowWindow
     snapshotFlow { settle.expandedRowHeight }
       .filter { it > 0 }
-      .collect { settle.settle(it, contentScrolled = scrolled()) }
+      .collect { settle.settle(it, contentScrolled = lowWindow || scrolled()) }
   }
   return TopAppBarDefaults.exitUntilCollapsedScrollBehavior(appBarState) to settle
 }

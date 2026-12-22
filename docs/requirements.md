@@ -307,6 +307,7 @@ Reference: Voice (github.com/PaulWoitaschek/Voice, GPL-3.0: we take approaches, 
 - every new composable — `@Preview` and a screenshot test;
 - the run screen shows the plan only; the debrief review is the single dense plan-versus-actual table, not cards;
 - touch targets ≥ 48 dp, primary actions — in the bottom third of the screen.
+- low window (below 480 dp of height: landscape, split screen, a form above the keyboard): actions scroll with the content instead of being pinned, and the clock of a timed block is fully visible together with its controls; orientation is not locked.
 
 All of this is fixed in `DESIGN.md`.
 

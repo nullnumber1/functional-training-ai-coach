@@ -53,7 +53,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,6 +89,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.isLowWindow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
@@ -281,9 +281,6 @@ private fun ReadyBody(
   }
 }
 
-/** Material's compact height bucket ends just below 480 dp. */
-private const val COMPACT_HEIGHT_DP = 480
-
 /** The pinned actions may take at most a quarter of the space left for the workout. */
 private const val PINNED_AREA_MAX_SHARE = 0.25f
 
@@ -327,8 +324,7 @@ private fun NextWorkoutBody(
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   val localDensity = LocalDensity.current
-  val compactHeight =
-    LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * localDensity.density
+  val compactHeight = isLowWindow()
   val largeFont = localDensity.fontScale >= LARGE_FONT_SCALE
   val scrollState = rememberScrollState()
   val backgroundPainter = rememberTonalBackgroundPainter()
