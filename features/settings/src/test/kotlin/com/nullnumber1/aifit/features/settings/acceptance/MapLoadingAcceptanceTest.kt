@@ -206,6 +206,7 @@ class MapLoadingAcceptanceTest {
 
   /** The indicator sits in the middle of the height above Set location. */
   private fun assertCentered(name: String) {
+    showLoading()
     assertWhole(name)
     val map = bounds(MapEditorTags.MAP)
     val loading = bounds(MapEditorTags.LOADING)
