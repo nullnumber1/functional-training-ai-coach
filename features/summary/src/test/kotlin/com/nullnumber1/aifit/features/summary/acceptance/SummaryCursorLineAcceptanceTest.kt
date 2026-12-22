@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config
 private const val CURSOR_WINDOW = "w411dp-h891dp-xxhdpi"
 private const val CURSOR_LINES = 25
 private const val CURSOR_MIDDLE = 12
+private const val CURSOR_LATE = 20
 private const val LOW_CURSOR_WINDOW = "en-w891dp-h411dp-land-xxhdpi"
 private val cursorKeyboard = 300.dp
 
@@ -227,6 +228,52 @@ class SummaryCursorLineAcceptanceTest {
       )
     val found = compose.onAllNodes(hasText(counter), useUnmergedTree = true)
     assertEquals(1, found.fetchSemanticsNodes().size, "the counter $counter")
+  }
+
+  @Test
+  fun `a finger that scrolls right after a tap in the note keeps the screen`() {
+    openAt(0)
+    stage.centerLine(CURSOR_LATE)
+
+    val left = stage.tapLineAndDragAway(CURSOR_LATE)
+    stage.liftFinger()
+
+    assertEquals(left, stage.scrolled, 1f, "the screen moved after the finger")
+    stage.assertCursorLineBelow("after the finger")
+  }
+
+  @Test
+  fun `a finger that scrolls while the keyboard opens keeps the screen`() {
+    stage.open(note(CURSOR_LINES))
+    stage.centerLine(CURSOR_LATE)
+
+    val left = stage.tapLineAndDragAway(CURSOR_LATE)
+    stage.liftFinger()
+    stage.showKeyboard(cursorKeyboard)
+    stage.settle()
+
+    assertEquals(left, stage.scrolled, 1f, "the screen moved after the keyboard")
+    stage.assertCursorLineBelow("after the keyboard")
+  }
+
+  @Test
+  fun `a screen reader hears a moved cursor and no changed text`() {
+    stage.startScreenReader()
+    openAt(CURSOR_MIDDLE)
+    stage.placeBesideFade(CURSOR_MIDDLE, FadeEdge.Top)
+
+    assertOnlyCursorHeard("up") { stage.pressUp() }
+    assertOnlyCursorHeard("left") { stage.pressLeft() }
+    assertOnlyCursorHeard("a tap") { stage.tapLine(CURSOR_MIDDLE + 1) }
+
+    val typing = stage.fieldEventsOf { stage.type("0") }
+    assertTrue(typing.any { it.textChanged }, "typed text is not heard: $typing")
+  }
+
+  private fun assertOnlyCursorHeard(move: String, action: () -> Unit) {
+    val events = stage.fieldEventsOf(action)
+    assertEquals(emptyList(), events.filter { it.textChanged }, "$move: the text did not change")
+    assertEquals(stage.selection.end, events.lastOrNull()?.cursor, "$move: the cursor is heard")
   }
 
   private fun assertClearGoingUp() {

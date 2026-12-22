@@ -1,7 +1,15 @@
 package com.nullnumber1.aifit.features.workout.acceptance
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -9,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -40,12 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ApplicationProvider
 import com.nullnumber1.aifit.core.ui.testing.FadeEdge
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.robolectric.Shadows.shadowOf
 
 /** The height of a scroll-edge fade in the ticket. */
 private val fadeHeight = 24.dp
@@ -54,6 +65,22 @@ private val fadeHeight = 24.dp
 private val nudge = 1.dp
 private const val KEYBOARD_FRAMES = 30
 private const val SCROLL_ATTEMPTS = 3
+
+/** The finger comes back this long after the tap, in another place, so it is no double tap. */
+private const val AFTER_TAP_MS = 100L
+private const val DRAG_STEPS = 20
+
+/** The part of the viewport that the finger passes. */
+private const val DRAG_SHARE = 0.85f
+private const val DRAG_START = 0.05f
+
+/** A finger that rests before it is lifted does not fling. */
+private const val REST_STEPS = 5
+private const val REST_STEP_MS = 50L
+private const val SETTLE_MS = 2_000L
+
+/** What a screen reader hears about a text field: its text changed, or its cursor moved. */
+internal data class FieldEvent(val textChanged: Boolean, val cursor: Int)
 
 /**
  * A text field inside the scroll container tagged [scrollTag], with a keyboard that is an inset of
@@ -69,6 +96,7 @@ internal class CursorLineStage(
   /** A screen may measure a copy of its actions that is never placed. */
   private val field = field and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
   private var keyboardPx by mutableStateOf(0)
+  private val fieldEvents = mutableListOf<FieldEvent>()
 
   val text: String
     get() = fieldNode().config[SemanticsProperties.EditableText].text
@@ -99,8 +127,59 @@ internal class CursorLineStage(
         .setVisible(WindowInsetsCompat.Type.ime(), keyboardPx > 0)
         .build()
     DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+      ListenToFieldEvents()
       AppTheme { Surface { screen(value) { value = it } } }
     }
+  }
+
+  /** Every event of the screen passes its parent view on the way to the screen reader. */
+  @Composable
+  private fun ListenToFieldEvents() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+      val parent = view.parent as View
+      parent.setAccessibilityDelegate(
+        object : View.AccessibilityDelegate() {
+          override fun onRequestSendAccessibilityEvent(
+            host: ViewGroup,
+            child: View,
+            event: AccessibilityEvent,
+          ): Boolean {
+            when (event.eventType) {
+              AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ->
+                fieldEvents += FieldEvent(textChanged = true, cursor = event.fromIndex)
+              AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED ->
+                fieldEvents += FieldEvent(textChanged = false, cursor = event.toIndex)
+            }
+            return super.onRequestSendAccessibilityEvent(host, child, event)
+          }
+        },
+      )
+      onDispose { parent.setAccessibilityDelegate(null) }
+    }
+  }
+
+  /** Call it before [open]: without a running service the screen sends no events. */
+  fun startScreenReader() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val manager = checkNotNull(context.getSystemService(AccessibilityManager::class.java))
+    shadowOf(manager).setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+    shadowOf(manager).setEnabled(true)
+  }
+
+  /** The events that [action] sends to the screen reader. */
+  fun fieldEventsOf(action: () -> Unit): List<FieldEvent> {
+    deliverEvents()
+    fieldEvents.clear()
+    action()
+    deliverEvents()
+    return fieldEvents.toList()
+  }
+
+  private fun deliverEvents() {
+    compose.waitForIdle()
+    shadowOf(Looper.getMainLooper()).idle()
+    compose.waitForIdle()
   }
 
   fun showKeyboard(height: Dp) {
@@ -133,6 +212,50 @@ internal class CursorLineStage(
     root().performTouchInput { click(target) }
     compose.waitForIdle()
     assertEquals(line, cursorLine(), "setup: the line of the cursor")
+  }
+
+  /**
+   * Taps [line] and at once drags the content down with a finger, until the line is below the
+   * viewport. Returns the scroll position in which the finger rests.
+   */
+  fun tapLineAndDragAway(line: Int): Float {
+    val target = wordInRoot(line)
+    val area = viewport()
+    val start = Offset(area.center.x, area.top + area.height * DRAG_START)
+    val step = Offset(0f, area.height * DRAG_SHARE / DRAG_STEPS)
+    root().performTouchInput {
+      click(target)
+      advanceEventTime(AFTER_TAP_MS)
+      down(start)
+      repeat(DRAG_STEPS) { moveBy(step) }
+      repeat(REST_STEPS) { move(REST_STEP_MS) }
+    }
+    compose.waitForIdle()
+    assertEquals(line, cursorLine(), "setup: the line of the cursor")
+    assertCursorLineBelow("under the finger")
+    return scrolled
+  }
+
+  fun liftFinger() {
+    root().performTouchInput { up() }
+    settle()
+  }
+
+  /** Gives a late scroll the time to happen. */
+  fun settle() {
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(SETTLE_MS)
+    compose.waitForIdle()
+  }
+
+  fun assertCursorLineBelow(where: String) {
+    val line = lineInRoot(cursorLine())
+    val visible = viewport()
+    assertTrue(
+      line.top >= visible.bottom - 1f,
+      "$where: the screen went back to the line of the cursor ${line.top}..${line.bottom}, " +
+        "viewport: ${visible.top}..${visible.bottom}",
+    )
   }
 
   fun doubleTapLine(line: Int) {
