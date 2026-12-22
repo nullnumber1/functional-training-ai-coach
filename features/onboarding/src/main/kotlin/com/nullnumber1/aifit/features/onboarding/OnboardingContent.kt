@@ -67,6 +67,7 @@ import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.FrequencyPicker
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
@@ -133,7 +134,7 @@ fun OnboardingContent(
           )
         else -> {
           val scrollState = rememberScrollState()
-          Column(
+          FormColumn(
             Modifier.weight(1f)
               .verticalScroll(scrollState)
               .then(

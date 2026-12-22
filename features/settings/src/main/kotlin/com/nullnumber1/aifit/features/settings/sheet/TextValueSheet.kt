@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
@@ -93,7 +94,7 @@ internal fun SheetBody(
   scrolledModifier: Modifier = Modifier,
   content: @Composable ColumnScope.() -> Unit,
 ) {
-  Column(
+  FormColumn(
     modifier =
       Modifier.fillMaxWidth()
         .imePadding()
