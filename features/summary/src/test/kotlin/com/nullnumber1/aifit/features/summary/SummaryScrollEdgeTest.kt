@@ -1,20 +1,31 @@
 package com.nullnumber1.aifit.features.summary
 
+import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeBottom
 import com.nullnumber1.aifit.core.ui.testing.FadeEdge
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
+import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
+import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.testing.assertScrollEdgeFade
+import com.nullnumber1.aifit.core.ui.testing.scrollUnderTopEdge
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,9 +94,65 @@ class SummaryScrollEdgeTest {
 
   /** The scroll viewport ends over the pinned button, which floats on the tonal background. */
   private fun checkBottomFade() {
-    render(fourBlocks().copy(blocks = List(8) { BlockSummary("Block ${it + 1}") }))
+    render(eightBlocks())
     compose.assertScrollEdgeFade(SummaryTags.SCROLL, SummaryTags.PINNED, FadeEdge.Bottom)
   }
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h700dp-xxhdpi", fontScale = 1f)
+  fun scrolledEnFont1() = captureScrolled("summary_scrolled_en_font_1")
+
+  @Test
+  @Config(qualifiers = "en-w411dp-h700dp-xxhdpi", fontScale = 2f)
+  fun scrolledEnFont2() = captureScrolled("summary_scrolled_en_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h700dp-xxhdpi", fontScale = 1f)
+  fun scrolledRuFont1() = captureScrolled("summary_scrolled_ru_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h700dp-xxhdpi", fontScale = 2f)
+  fun scrolledRuFont2() = captureScrolled("summary_scrolled_ru_font_2")
+
+  /** Content under the top edge in every background the fade has to end in (#640). */
+  private fun captureScrolled(name: String) {
+    val settings = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      AppTheme(settings.value) {
+        Surface {
+          SummaryScreen(
+            state = eightBlocks(),
+            onEffort = {},
+            onBlockRating = { _, _ -> },
+            onHowItWent = {},
+            onDictate = {},
+            onSave = {},
+          )
+        }
+      }
+    }
+    val target =
+      ApplicationProvider.getApplicationContext<Context>().getString(R.string.summary_effort_label)
+    compose.scrollUnderTopEdge(SummaryTags.SCROLL) {
+      compose.onNodeWithText(target, useUnmergedTree = true).fetchSemanticsNode()
+    }
+    listOf(
+        "light" to ThemeSettings(mode = ThemeMode.Light),
+        "dark" to ThemeSettings(mode = ThemeMode.Dark),
+        "pure_black" to ThemeSettings(mode = ThemeMode.Dark, pureBlack = true),
+      )
+      .forEach { (suffix, theme) ->
+        settings.value = theme
+        compose.waitForIdle()
+        compose.assertScreenLayout()
+        compose.assertContrastGuard()
+        compose.onRoot().captureRoboImage("src/test/screenshots/${name}_$suffix.png")
+      }
+    compose.assertContrastGuardAcrossThemes(settings)
+  }
+
+  private fun eightBlocks() =
+    fourBlocks().copy(blocks = List(8) { BlockSummary("Block ${it + 1}") })
 
   private fun scrollNode(): SemanticsNode =
     compose.onNodeWithTag(SummaryTags.SCROLL, useUnmergedTree = true).fetchSemanticsNode()

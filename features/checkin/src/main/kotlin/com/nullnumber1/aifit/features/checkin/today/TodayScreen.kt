@@ -354,11 +354,18 @@ private fun NextWorkoutBody(
           Column(modifier = Modifier.fillMaxSize()) {
             Column(
               modifier =
-                // The fade wraps the scroll, not its content: its bounds must be the viewport,
-                // otherwise the gradient lands below the visible edge.
+                // The fades wrap the scroll, not its content: their bounds must be the viewport,
+                // otherwise the gradients land beyond the visible edges.
                 Modifier.weight(1f)
                   .fillMaxWidth()
                   .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+                  .fadeOverflowToBackground(
+                    scrollState.canScrollBackward,
+                    backgroundPainter,
+                    backgroundGeometry.size,
+                    viewportOrigin - backgroundGeometry.origin,
+                    fromTop = true,
+                  )
                   .fadeOverflowToBackground(
                     scrollState.canScrollForward,
                     backgroundPainter,
