@@ -15,8 +15,8 @@ internal fun popIfNotRoot(backStack: MutableList<NavKey>) {
 
 /**
  * Pushes [destination] only when it is not already on top. A double tap on a button that opens a
- * screen, or two identical navigation events from a ViewModel, keep a single entry on the stack. A
- * preview of the same workout is the same screen whatever block it opens at: the first tap wins.
+ * screen, or two identical navigation events from a ViewModel, keep a single entry on the stack.
+ * Two rows tapped together do the same, see [isSameScreenAs]: the first tap wins.
  */
 internal fun addIfNotTop(backStack: MutableList<NavKey>, destination: NavKey) {
   if (!destination.isSameScreenAs(backStack.lastOrNull())) {
@@ -24,11 +24,16 @@ internal fun addIfNotTop(backStack: MutableList<NavKey>, destination: NavKey) {
   }
 }
 
+/**
+ * Whether this key would only repeat the [top] screen. A card never opens another card of its kind,
+ * and a preview of the same workout is one screen whatever block it opens at.
+ */
 private fun NavKey.isSameScreenAs(top: NavKey?): Boolean =
-  if (this is Destination.WorkoutPreview && top is Destination.WorkoutPreview) {
-    workoutId == top.workoutId
-  } else {
-    this == top
+  when (this) {
+    is Destination.ExerciseDetail -> top is Destination.ExerciseDetail
+    is Destination.HistoryDetail -> top is Destination.HistoryDetail
+    is Destination.WorkoutPreview -> top is Destination.WorkoutPreview && workoutId == top.workoutId
+    else -> this == top
   }
 
 /** Opens the Today preview; a block row carries the block the preview scrolls to. */

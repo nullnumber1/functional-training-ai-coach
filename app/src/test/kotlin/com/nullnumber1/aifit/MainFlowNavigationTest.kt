@@ -115,6 +115,45 @@ class MainFlowNavigationTest {
   }
 
   @Test
+  fun `exercise rows tapped together open the first card`() =
+    assertOneCard(Destination.Catalog) { Destination.ExerciseDetail(it) }
+
+  @Test
+  fun `History rows tapped together open the first workout`() =
+    assertOneCard(Destination.History) { Destination.HistoryDetail(it) }
+
+  /** Two different rows, one row twice and three rows; after Back another row opens its card. */
+  private fun assertOneCard(list: Destination, card: (String) -> Destination) {
+    listOf(listOf("a", "b"), listOf("a", "a"), listOf("c", "a", "b")).forEach { rows ->
+      val backStack = mutableListOf<NavKey>(Destination.Home, list)
+
+      rows.forEach { addIfNotTop(backStack, card(it)) }
+
+      assertEquals(listOf<NavKey>(Destination.Home, list, card(rows.first())), backStack, "$rows")
+      popIfNotRoot(backStack)
+      assertEquals(listOf<NavKey>(Destination.Home, list), backStack)
+      addIfNotTop(backStack, card("b"))
+      assertEquals(card("b"), backStack.last())
+    }
+  }
+
+  @Test
+  fun `cards and screens of another kind follow each other`() {
+    val flow =
+      listOf<NavKey>(
+        Destination.WorkoutPreview("w1"),
+        Destination.WorkoutRun("w1"),
+        Destination.HistoryDetail("w1"),
+        Destination.ExerciseDetail("a"),
+      )
+    val backStack = mutableListOf<NavKey>(Destination.Home)
+
+    flow.forEach { addIfNotTop(backStack, it) }
+
+    assertEquals(listOf<NavKey>(Destination.Home) + flow, backStack)
+  }
+
+  @Test
   fun `repeated opening of the same key keeps one entry`() {
     val backStack = mutableListOf<NavKey>(Destination.Home)
 
