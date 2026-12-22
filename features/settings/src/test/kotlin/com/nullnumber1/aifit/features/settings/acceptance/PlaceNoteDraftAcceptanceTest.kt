@@ -346,7 +346,10 @@ class PlaceNoteDraftAcceptanceTest {
     assertEquals(PlaceType.Home, typed.type, "setup: the type")
     assertTrue(typed.weatherMatters, "setup: the weather")
     assertEquals(
-      mapOf(rings to EquipmentStatus.Available, band to EquipmentStatus.Unverified),
+      mapOf<EquipmentRef, EquipmentStatus>(
+        rings to EquipmentStatus.Available,
+        band to EquipmentStatus.Unverified,
+      ),
       typed.inventory,
       "setup: the inventory",
     )

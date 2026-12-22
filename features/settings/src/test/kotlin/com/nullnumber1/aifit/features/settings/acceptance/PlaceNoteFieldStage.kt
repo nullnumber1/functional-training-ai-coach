@@ -294,8 +294,9 @@ internal class PlaceNoteFieldStage(private val compose: ComposeContentTestRule) 
   private fun cursorInRoot(): Rect = lineInRoot(layout().getLineForOffset(cursor()))
 
   /**
-   * The text starts 16 dp inside the outline. A label that is a part of the field moves it down: 8
-   * sp above the outline and, for a high label, half of its height instead of the 16 dp.
+   * The text starts 16 dp inside the outline. A label that is a part of the field moves it down:
+   * half of its 16 sp line above the outline and, for a high label, half of its height instead of
+   * the 16 dp. A large font scales 16 sp less than twice 8 sp, so the line is halved in pixels.
    */
   private fun textStart(): Offset {
     val field = note().fetchSemanticsNode().positionInRoot
@@ -305,7 +306,7 @@ internal class PlaceNoteFieldStage(private val compose: ComposeContentTestRule) 
     val padding = px(16.dp)
     val top =
       if (inner == null) padding
-      else with(compose.density) { 8.sp.toPx() } + max(padding, inner.size.height / 2f)
+      else with(compose.density) { 16.sp.toPx() / 2f } + max(padding, inner.size.height / 2f)
     return field + Offset(padding, top)
   }
 
