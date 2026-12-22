@@ -35,6 +35,7 @@
   <string name="run_phase_countdown">Приготовиться</string>
   <string name="run_phase_work">Работа</string>
   <string name="run_phase_rest">Отдых</string>
+  <string name="run_phase_paused">Пауза</string>
   <string name="run_phase_finished">Готово</string>
   <string name="run_start">Начать</string>
   <string name="run_pause">Пауза</string>
