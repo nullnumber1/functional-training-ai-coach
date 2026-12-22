@@ -98,13 +98,14 @@ internal class RunControlsStage(
   }
 
   /**
-   * As the navigation does it: every opening gets a new ViewModel. Returns at the first content.
+   * As the navigation does it: every opening gets a new ViewModel. Returns at the first content,
+   * which is the node with [firstTag].
    */
-  fun openAgain() {
+  fun openAgain(firstTag: String = RUN_START_PAUSE_TAG) {
     compose.runOnUiThread { shown = newViewModel() }
     repeat(OPEN_FRAMES) {
       pass(FRAME_MS)
-      val controls = compose.onAllNodesWithTag(RUN_START_PAUSE_TAG).fetchSemanticsNodes()
+      val controls = compose.onAllNodesWithTag(firstTag).fetchSemanticsNodes()
       if (controls.isNotEmpty()) return
     }
     error("setup: the run screen did not open")
