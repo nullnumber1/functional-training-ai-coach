@@ -6,7 +6,6 @@ import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.model.Item
-import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
@@ -18,6 +17,8 @@ import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
 import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditReducer
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
+import com.nullnumber1.aifit.features.workout.edit.exerciseInfo
+import com.nullnumber1.aifit.features.workout.edit.pickerOptions
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
 import com.nullnumber1.aifit.features.workout.preview.toReworkError
@@ -295,7 +296,7 @@ internal class RunAdjustController(
       val record = record() ?: return@launch
       if (!editor.canEdit(record, block)) return@launch
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
-      val info = source.exerciseId?.let { exerciseInfo(it) }
+      val info = source.exerciseId?.let { catalog.exerciseInfo(it) }
       // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
       val name = info?.first ?: source.newExercise?.name.orEmpty()
       sheets.value = RunSheet.ItemEdit(block, item, itemEditDraft(source, name, info?.second))
@@ -314,13 +315,7 @@ internal class RunAdjustController(
   private suspend fun openAdjustPicker(block: Int, draft: ItemEditState?, item: Int?) {
     val record = record() ?: return
     if (draft == null && !editor.canRestructure(record, block)) return
-    sheets.value =
-      RunSheet.ExercisePicker(
-        block,
-        item,
-        draft,
-        catalog.observeAll().first().map { ExerciseOption(it.id.value, it.name, it.pattern) },
-      )
+    sheets.value = RunSheet.ExercisePicker(block, item, draft, catalog.pickerOptions())
   }
 
   private suspend fun selectExercise(option: ExerciseOption) {
@@ -376,11 +371,6 @@ internal class RunAdjustController(
       }
     }
   }
-
-  /** Name and pattern from the same catalog lookup; an unknown id keeps the id and no pattern. */
-  private suspend fun exerciseInfo(id: String): Pair<String, MovementPattern?> =
-    catalog.observeAll().first().firstOrNull { it.id.value == id }?.let { it.name to it.pattern }
-      ?: (id to null)
 
   /** Same write gate as the run screen, on the mutex it shares with its fact writes. */
   private suspend fun writeEdit(action: suspend () -> Boolean): Boolean = writes.withLock {

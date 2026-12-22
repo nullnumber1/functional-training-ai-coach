@@ -7,11 +7,10 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.data.usecase.NewExerciseConfirmer
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
-import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Item
-import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
@@ -35,6 +34,8 @@ import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
 import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditReducer
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
+import com.nullnumber1.aifit.features.workout.edit.exerciseInfo
+import com.nullnumber1.aifit.features.workout.edit.pickerOptions
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
@@ -137,12 +138,7 @@ class WorkoutPreviewViewModel(
         if (record == null) {
           PreviewUiState.NotFound
         } else {
-          val names = exercises.associate {
-            it.id.value to (texts[it.id.value]?.nameLocal?.ifEmpty { it.name } ?: it.name)
-          }
-          val englishNames = exercises.associate {
-            it.id.value to (texts[it.id.value]?.nameEnglish ?: it.name)
-          }
+          val (names, englishNames) = localizedNames(exercises, texts)
           PreviewUiState.Content(
             title = record.plan.title,
             isRunSession = record.isRunSession(),
@@ -587,7 +583,7 @@ class WorkoutPreviewViewModel(
         return@launch
       }
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
-      val info = source.exerciseId?.let { exerciseInfo(it) }
+      val info = source.exerciseId?.let { catalog.exerciseInfo(it) }
       // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
       val name = info?.first ?: source.newExercise?.name.orEmpty()
       mutableSheet.value = ItemEdit(block, item, itemEditDraft(source, name, info?.second))
@@ -624,8 +620,7 @@ class WorkoutPreviewViewModel(
       val record = workouts.observe(workoutId).first() ?: return@launch
       if (record.status == WorkoutStatus.InProgress) return@launch
       if (draft == null && !editor.canRestructure(record, block)) return@launch
-      mutableSheet.value =
-        ExercisePicker(block, item, draft, catalog.observeAll().first().map(::toOption))
+      mutableSheet.value = ExercisePicker(block, item, draft, catalog.pickerOptions())
     }
   }
 
@@ -686,11 +681,6 @@ class WorkoutPreviewViewModel(
     }
   }
 
-  /** Name and pattern from the same catalog lookup; an unknown id keeps the id and no pattern. */
-  private suspend fun exerciseInfo(id: String): Pair<String, MovementPattern?> =
-    catalog.observeAll().first().firstOrNull { it.id.value == id }?.let { it.name to it.pattern }
-      ?: (id to null)
-
   /**
    * Only the sheet identity reaches saved state. Its draft is rebuilt from the current plan and
    * catalog on restore, so a draft made for an older plan cannot be saved onto a newer one.
@@ -726,7 +716,7 @@ class WorkoutPreviewViewModel(
     }
     val source =
       workouts.observe(workoutId).first()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)
-    val info = source?.exerciseId?.let { exerciseInfo(it) }
+    val info = source?.exerciseId?.let { catalog.exerciseInfo(it) }
     if (source != null) {
       val name = info?.first ?: source.newExercise?.name.orEmpty()
       openPicker(block, itemEditDraft(source, name, info?.second), item)
@@ -763,6 +753,3 @@ private fun PreviewSheet.isStale(plan: WorkoutPlan): Boolean {
       is TimerEdit -> false
     }
 }
-
-private fun toOption(exercise: Exercise) =
-  ExerciseOption(exercise.id.value, exercise.name, exercise.pattern)
