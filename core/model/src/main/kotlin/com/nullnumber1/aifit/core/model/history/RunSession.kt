@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.model.history
 
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import java.math.BigDecimal
 
@@ -27,6 +28,13 @@ private val RUN_RESULT_EXERCISE_IDS: Set<String> =
 
 /** True for a plan item that is recorded as a run, with or without a planned distance (F19). */
 fun Item.isRun(): Boolean = exerciseId in RUN_RESULT_EXERCISE_IDS
+
+/**
+ * How many times the plan repeats a run item: its sets, else the rounds of the block [timer], else
+ * once. The planned total of a run is its dose times this number, in the debrief request and in the
+ * debrief review alike.
+ */
+fun Item.runRepeats(timer: TimerSpec): Int = (sets ?: timer.rounds ?: 1).coerceAtLeast(1)
 
 /** Place equipment a run exercise needs; null for a movement that is not a run (F18). */
 fun runSessionEquipment(exerciseId: String): Equipment? =

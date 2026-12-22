@@ -78,8 +78,11 @@ private val DEBRIEF_VERSION_3_TEXT =
     Runs:
     - A run fact is the total distance and the total time over all repeats of the run item, never the result of one repeat. For a planned 4 x 400 m done in full, distanceM is 1600.
     - When the user gives a value for each repeat, add up the repeats that were done. If a done repeat has no value and the user did not state the total, use null.
-    - "As planned" for a run item fills the run fact with the planned value of one repeat times the number of repeats.
+    - "As planned" for a run item fills the run fact with the planned value of one repeat times "repeats" from the plan line of the item. For a planned repeats=6 distance=400m, distanceM is 2400.
     - List a missing distance or time of a run once for the item, with setIndex null.
+
+    Timers:
+    - The timer line of a block is its plan, not its result. "As planned" for an EMOM, intervals or Tabata block fills the block fact with the planned rounds.
     """
       .trimIndent()
 

@@ -14,7 +14,7 @@ private const val DEBRIEF_VERSION_2_SHA256 =
   "97274214f6f1775d4e9960cc5f6e432a8bebf186eaad963295c99c2de5ef8f6c"
 
 private const val DEBRIEF_VERSION_3_SHA256 =
-  "656c0b9641d5dfc3c12383512fde871eb2d27d306b2e20cea4454a52a47cee16"
+  "b8eecfbadad85512cd1bcaf819f87623a87f6c590bd7255dfb8b8fce93e13e44"
 
 class DebriefPromptTest {
 
