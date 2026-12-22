@@ -84,6 +84,7 @@ import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
 import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
@@ -346,7 +347,7 @@ private fun ContentBody(
       val body =
         subcompose(PreviewBodySlot.Content) {
             Column(Modifier.fillMaxSize()) {
-              Column(
+              FormColumn(
                 modifier =
                   // The fades wrap the viewport, not its content: their bounds must be the
                   // visible edges, otherwise the gradient lands beyond the clipped content.

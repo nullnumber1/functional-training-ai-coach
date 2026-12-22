@@ -61,6 +61,7 @@ import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
@@ -146,7 +147,7 @@ fun SummaryScreen(
           .padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
-      Column(
+      FormColumn(
         modifier =
           // The fades wrap the scroll, not its content: their bounds must be the viewport,
           // otherwise the gradients land beyond the visible edges.

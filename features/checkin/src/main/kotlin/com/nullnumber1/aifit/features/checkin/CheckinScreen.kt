@@ -79,10 +79,12 @@ import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
+import com.nullnumber1.aifit.core.ui.component.UserScroll
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.bringIntoViewAs
 import com.nullnumber1.aifit.core.ui.component.entrance
@@ -92,6 +94,7 @@ import com.nullnumber1.aifit.core.ui.component.isLowWindowAboveKeyboard
 import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
+import com.nullnumber1.aifit.core.ui.component.rememberUserScroll
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -143,7 +146,8 @@ fun CheckinScreen(
   // that is being edited, so it ends the form instead. The form itself stays in place: the field
   // keeps its focus, text and cursor when the keyboard opens and closes.
   val lowWindow = isLowWindowAboveKeyboard()
-  val noteView = rememberNoteView(lowWindow)
+  val userScroll = rememberUserScroll()
+  val noteView = rememberNoteView(lowWindow, userScroll)
   TonalBackground(
     modifier = modifier.fillMaxSize(),
     onGeometry = { backgroundGeometry = it },
@@ -167,7 +171,8 @@ fun CheckinScreen(
         }
       },
     ) { contentPadding ->
-      Column(
+      FormColumn(
+        userScroll = userScroll,
         modifier =
           Modifier.padding(contentPadding)
             .onSizeChanged { noteView.viewportHeight = it.height }
@@ -424,21 +429,24 @@ private class NoteView {
 
 /**
  * A focused field scrolls only its cursor into view. In a low window the whole field is brought
- * there again after every change of the space above the keyboard, clear of the scroll-edge fades.
+ * there again after every change of the space above the keyboard, clear of the scroll-edge fades,
+ * unless the user has just scrolled away.
  */
 @Composable
-private fun rememberNoteView(lowWindow: Boolean): NoteView {
+private fun rememberNoteView(lowWindow: Boolean, userScroll: UserScroll): NoteView {
   val note = remember { NoteView() }
   val fade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
   SideEffect {
     note.lowWindow = lowWindow
     note.fade = fade
   }
-  LaunchedEffect(note, lowWindow, fade) {
+  LaunchedEffect(note, lowWindow, fade, userScroll) {
     if (!lowWindow) return@LaunchedEffect
     snapshotFlow { Triple(note.focused, note.fieldSize, note.viewportHeight) }
       .collectLatest { (focused) ->
-        if (focused && note.showsWholeField) note.requester.bringIntoView(note.wholeField())
+        if (focused && note.showsWholeField && !userScroll.wins) {
+          note.requester.bringIntoView(note.wholeField())
+        }
       }
   }
   return note
