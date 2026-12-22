@@ -296,13 +296,13 @@ class WidgetMidnightRefreshAcceptanceTest {
     val fromAlarms =
       shadowOf(alarms)
         .scheduledAlarms
-        .filter { it.operation != null }
-        .map { alarm ->
+        .mapNotNull { alarm ->
+          val operation = alarm.operation ?: return@mapNotNull null
           val wallClock = alarm.type == AlarmManager.RTC || alarm.type == AlarmManager.RTC_WAKEUP
           val at =
             if (wallClock) Instant.fromEpochMilliseconds(alarm.triggerAtMs)
             else now + (alarm.triggerAtMs - SystemClock.elapsedRealtime()).milliseconds
-          Entry("alarm", at, frequent = false, cancel = { alarms.cancel(alarm.operation) }) {
+          Entry("alarm", at, frequent = false, cancel = { alarms.cancel(operation) }) {
             shadowOf(alarms).fireAlarm(alarm)
           }
         }
