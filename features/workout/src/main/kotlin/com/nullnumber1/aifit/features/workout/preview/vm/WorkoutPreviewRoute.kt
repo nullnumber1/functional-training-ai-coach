@@ -124,7 +124,7 @@ fun WorkoutPreviewRoute(
       onTimerClick = { block -> viewModel.onSheetEvent(PreviewSheetEvent.OpenTimer(block)) },
       onAddItem = { block -> viewModel.onSheetEvent(PreviewSheetEvent.OpenPicker(block)) },
       onConfirmSuggestion = viewModel::confirmSuggestion,
-      onFeedbackChange = viewModel::onFeedbackChange,
+      feedbackField = viewModel.feedbackField,
       onRework = viewModel::rework,
       onDismissConfirmError = viewModel::dismissConfirmError,
       onCancelRework = { viewModel.onSheetEvent(PreviewSheetEvent.CancelRework) },

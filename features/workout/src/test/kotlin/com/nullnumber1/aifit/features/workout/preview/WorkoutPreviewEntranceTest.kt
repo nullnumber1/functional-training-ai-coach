@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -81,7 +82,7 @@ class WorkoutPreviewEntranceTest {
             {},
             {},
             { _, _ -> },
-            {},
+            rememberTextFieldState(),
             {},
             {},
           )

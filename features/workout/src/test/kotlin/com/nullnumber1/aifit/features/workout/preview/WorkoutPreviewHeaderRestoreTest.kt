@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.preview
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -38,7 +39,7 @@ class WorkoutPreviewHeaderRestoreTest {
         {},
         {},
         { _, _ -> },
-        {},
+        rememberTextFieldState(),
         {},
         {},
         workoutId = ID,
