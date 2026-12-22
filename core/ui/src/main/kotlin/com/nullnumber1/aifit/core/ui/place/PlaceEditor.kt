@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -41,8 +42,10 @@ import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.INVENTORY_NOTE_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.inPoolOrder
+import com.nullnumber1.aifit.core.model.limitInventoryNote
 import com.nullnumber1.aifit.core.model.suggestionsFor
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.AppIcons
@@ -56,6 +59,9 @@ import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+
+/** The counter appears only when this many characters or fewer are left. */
+private const val NOTE_COUNTER_THRESHOLD = 50
 
 /**
  * Shared body of the place editor used by settings and onboarding (F1, F2, F17). The host owns
@@ -73,6 +79,8 @@ fun ColumnScope.PlaceEditorBody(
   onAddEquipment: () -> Unit,
   onRemoveItem: (EquipmentRef) -> Unit,
   onItemStatus: (EquipmentRef, EquipmentStatus) -> Unit,
+  onInventoryNote: (String) -> Unit,
+  onInventoryNoteDone: () -> Unit,
   onDelete: () -> Unit,
   onSave: () -> Unit,
   modifier: Modifier = Modifier,
@@ -83,6 +91,7 @@ fun ColumnScope.PlaceEditorBody(
 ) {
   // Only a real focus loss commits the name, not the unfocused state of the first composition.
   var nameFocused by remember { mutableStateOf(false) }
+  var noteFocused by remember { mutableStateOf(false) }
   OutlinedTextField(
     value = draft.name,
     onValueChange = onName,
@@ -165,6 +174,41 @@ fun ColumnScope.PlaceEditorBody(
       )
     }
   }
+  OutlinedTextField(
+    value = draft.inventoryNote,
+    onValueChange = { onInventoryNote(it.limitInventoryNote()) },
+    label = { Text(stringResource(R.string.place_editor_inventory_note)) },
+    supportingText = {
+      Column {
+        Text(
+          text = stringResource(R.string.place_editor_inventory_note_hint),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        // A short note needs no counter; it appears only as the field approaches its cap.
+        val length = draft.inventoryNote.length
+        if (INVENTORY_NOTE_MAX_LENGTH - length <= NOTE_COUNTER_THRESHOLD) {
+          Text(
+            text =
+              pluralStringResource(
+                R.plurals.place_editor_inventory_note_length,
+                length,
+                length,
+                INVENTORY_NOTE_MAX_LENGTH,
+              ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        }
+      }
+    },
+    minLines = 3,
+    modifier =
+      Modifier.fillMaxWidth().testTag(PlaceEditorTags.INVENTORY_NOTE).onFocusChanged {
+        if (noteFocused && !it.isFocused) onInventoryNoteDone()
+        noteFocused = it.isFocused
+      },
+  )
   if (showDelete) {
     val deleteReason = stringResource(R.string.place_editor_delete_last)
     // The reason belongs to the control it explains: directly under the button, centered with
@@ -371,6 +415,7 @@ private fun EquipmentStatus.badgeTone() =
 object PlaceEditorTags {
   const val NAME = "place-sheet-name"
   const val ADD_EQUIPMENT = "place-sheet-add-equipment"
+  const val INVENTORY_NOTE = "place-sheet-inventory-note"
   const val DELETE = "place-sheet-delete"
   const val DELETE_REASON = "place-sheet-delete-reason"
   const val SAVE = "place-sheet-save"
@@ -429,6 +474,8 @@ private fun PlaceEditorPreview() {
           onAddEquipment = {},
           onRemoveItem = {},
           onItemStatus = { _, _ -> },
+          onInventoryNote = {},
+          onInventoryNoteDone = {},
           onDelete = {},
           onSave = {},
         )

@@ -70,6 +70,9 @@ class OnboardingPlacesReducerTest {
     // The original state is untouched: the reducer never mutates its input.
     assertEquals("", added.places.single().name)
     assertEquals("Apartment", named.places.single().name)
+
+    val noted = reduce(checked, OnboardingEvent.PlaceInventoryNote(id, "One 28 kg kettlebell"))
+    assertEquals("One 28 kg kettlebell", noted.places.single().inventoryNote)
   }
 
   @Test

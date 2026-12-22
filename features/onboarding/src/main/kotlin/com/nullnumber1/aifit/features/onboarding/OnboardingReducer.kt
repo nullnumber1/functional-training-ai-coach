@@ -34,6 +34,8 @@ sealed interface OnboardingEvent {
     val status: EquipmentStatus,
   ) : OnboardingEvent
 
+  data class PlaceInventoryNote(val id: String, val value: String) : OnboardingEvent
+
   data class BaseUrl(val value: String) : OnboardingEvent
 
   data class Model(val value: String) : OnboardingEvent
@@ -60,7 +62,8 @@ object OnboardingReducer {
       is OnboardingEvent.PlaceWeatherChanged,
       is OnboardingEvent.PlaceEquipmentAdded,
       is OnboardingEvent.PlaceEquipmentRemoved,
-      is OnboardingEvent.PlaceEquipmentStatus -> reducePlace(state, event)
+      is OnboardingEvent.PlaceEquipmentStatus,
+      is OnboardingEvent.PlaceInventoryNote -> reducePlace(state, event)
       is OnboardingEvent.BaseUrl ->
         state.copy(
           baseUrl = event.value,
@@ -119,6 +122,8 @@ object OnboardingReducer {
         editPlace(state, event.id) {
           it.copy(inventory = it.inventory + (event.ref to event.status), inventoryEdited = true)
         }
+      is OnboardingEvent.PlaceInventoryNote ->
+        editPlace(state, event.id) { it.copy(inventoryNote = event.value) }
       else -> state
     }
 

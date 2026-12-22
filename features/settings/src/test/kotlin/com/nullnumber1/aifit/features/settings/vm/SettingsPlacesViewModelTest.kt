@@ -179,6 +179,28 @@ class SettingsPlacesViewModelTest {
     }
 
   @Test
+  fun `an inventory note is stored on focus loss and cleared as null`() =
+    runTest(dispatcher) {
+      val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+      val vm = viewModel(places = places)
+      advanceUntilIdle()
+
+      vm.onEvent(SettingsEvent.OpenPlace("gym"))
+      vm.onEvent(SettingsEvent.PlaceInventoryNote("One 28 kg kettlebell"))
+      advanceUntilIdle()
+      assertNull(places.get("gym")!!.inventoryNote)
+
+      vm.onEvent(SettingsEvent.PlaceInventoryNoteDone)
+      advanceUntilIdle()
+      assertEquals("One 28 kg kettlebell", places.get("gym")!!.inventoryNote)
+
+      vm.onEvent(SettingsEvent.PlaceInventoryNote(""))
+      vm.onEvent(SettingsEvent.PlaceInventoryNoteDone)
+      advanceUntilIdle()
+      assertNull(places.get("gym")!!.inventoryNote)
+    }
+
+  @Test
   fun `closing the sheet stores a pending name`() =
     runTest(dispatcher) {
       val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))

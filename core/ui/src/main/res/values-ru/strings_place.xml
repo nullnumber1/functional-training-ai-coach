@@ -9,6 +9,14 @@
   <string name="place_editor_weather">Учитывать погоду</string>
   <string name="place_editor_inventory">Оборудование места</string>
   <string name="place_editor_add_equipment">Добавить оборудование</string>
+  <string name="place_editor_inventory_note">Особенности места и инвентаря</string>
+  <string name="place_editor_inventory_note_hint">Например, гиря 28 кг одна, сэндбэги только лёгкие</string>
+  <plurals name="place_editor_inventory_note_length">
+    <item quantity="one">%1$d символ из %2$d</item>
+    <item quantity="few">%1$d символа из %2$d</item>
+    <item quantity="many">%1$d символов из %2$d</item>
+    <item quantity="other">%1$d символа из %2$d</item>
+  </plurals>
   <string name="place_editor_remove_item">Удалить %1$s</string>
   <string name="place_editor_delete">Удалить место</string>
   <string name="place_editor_delete_last">Нужно хотя бы одно место</string>

@@ -125,6 +125,8 @@ internal fun PlaceSheetContent(
       },
       onRemoveItem = { onEvent(SettingsEvent.PlaceItemRemoved(it)) },
       onItemStatus = { ref, status -> onEvent(SettingsEvent.PlaceItemStatus(ref, status)) },
+      onInventoryNote = { onEvent(SettingsEvent.PlaceInventoryNote(it)) },
+      onInventoryNoteDone = { onEvent(SettingsEvent.PlaceInventoryNoteDone) },
       onDelete = { onEvent(SettingsEvent.DeletePlace) },
       onSave = { onEvent(SettingsEvent.SavePlace) },
       showDelete = showDelete,

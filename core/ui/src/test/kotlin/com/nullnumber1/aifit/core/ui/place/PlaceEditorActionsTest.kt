@@ -149,6 +149,8 @@ class PlaceEditorActionsTest {
               onAddEquipment = {},
               onRemoveItem = {},
               onItemStatus = { _, _ -> },
+              onInventoryNote = {},
+              onInventoryNoteDone = {},
               onDelete = {},
               onSave = {},
               canDelete = canDelete,

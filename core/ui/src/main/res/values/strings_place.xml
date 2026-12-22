@@ -10,6 +10,12 @@
   <string name="place_editor_weather">Weather matters</string>
   <string name="place_editor_inventory">Inventory</string>
   <string name="place_editor_add_equipment">Add equipment</string>
+  <string name="place_editor_inventory_note">Place and equipment notes</string>
+  <string name="place_editor_inventory_note_hint">For example, one 28 kg kettlebell, only light sandbags</string>
+  <plurals name="place_editor_inventory_note_length">
+    <item quantity="one">%1$d character of %2$d</item>
+    <item quantity="other">%1$d characters of %2$d</item>
+  </plurals>
   <string name="place_editor_remove_item">Remove %1$s</string>
   <string name="place_editor_delete">Delete place</string>
   <string name="place_editor_delete_last">At least one place is required</string>
