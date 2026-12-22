@@ -102,6 +102,8 @@ class CheckinLowWindowTest {
 
   @Test
   fun actionEndsTheFormAndActsOnce() {
+    // The action is disabled until a duration is chosen.
+    state = CheckinUiState(minutes = CheckinUiState.SHORT_MINUTES)
     render()
     val action = compose.onNodeWithTag(CheckinTags.PINNED)
     assertTrue(
