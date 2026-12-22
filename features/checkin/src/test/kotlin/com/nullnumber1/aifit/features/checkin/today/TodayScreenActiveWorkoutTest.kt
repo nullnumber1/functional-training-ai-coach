@@ -2,9 +2,11 @@ package com.nullnumber1.aifit.features.checkin.today
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +32,7 @@ class TodayScreenActiveWorkoutTest {
   @get:Rule val compose = createComposeRule()
 
   private val events = mutableListOf<String>()
+  private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
   @Test fun `other starts are disabled with a reason`() = assertBlocked()
 
@@ -74,18 +77,21 @@ class TodayScreenActiveWorkoutTest {
   private fun assertBlocked(scroll: Boolean = false) {
     setContent(inProgress = true)
 
-    val notice = compose.onNodeWithText(label(CoreR.string.workout_in_progress_first))
+    val notice = shown(CoreR.string.workout_in_progress_first)
     if (scroll) notice.performScrollTo()
     notice.assertIsDisplayed()
     listOf(R.string.today_generate_new, R.string.today_start_run).forEach { id ->
-      val action = compose.onNodeWithText(label(id))
+      val action = shown(id)
       if (scroll) action.performScrollTo()
       action.assertIsNotEnabled().performClick()
     }
-    compose.onNodeWithText(label(R.string.today_continue)).assertIsEnabled()
+    shown(R.string.today_continue).assertIsEnabled()
 
     assertEquals(emptyList(), events)
   }
+
+  /** Today also measures a copy of its actions; only the placed ones count. */
+  private fun shown(id: Int) = compose.onNode(hasText(label(id)) and placed)
 
   private fun label(id: Int): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id)
