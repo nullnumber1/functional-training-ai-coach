@@ -103,6 +103,15 @@ class WorkoutPreviewPinnedActionsTest {
   fun `scroll edges meet their neighbours at font scale two`() = checkScrollEdges()
 
   @Test
+  @Config(qualifiers = "en-w411dp-h914dp-420dpi", fontScale = 1f)
+  fun `scroll edges leave no line at the density of a Pixel 7`() = checkScrollEdges()
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h914dp-420dpi", fontScale = 2f)
+  fun `scroll edges leave no line at the density of a Pixel 7 and font scale two`() =
+    checkScrollEdges()
+
+  @Test
   @Config(fontScale = 1f)
   fun `scrolled header keeps the tonal background`() {
     setContent(content().copy(blocks = List(8) { block(it, "Упражнение $it") }))
