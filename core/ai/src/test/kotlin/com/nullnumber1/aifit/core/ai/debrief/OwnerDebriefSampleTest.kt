@@ -61,7 +61,7 @@ class OwnerDebriefSampleTest {
     val outcome = assertIs<DebriefOutcome.Success>(DebriefRequest(client)(ownerInput()))
 
     val saved = OwnerDebriefSample.saved
-    val facts = outcome.result.toFacts()
+    val facts = outcome.result.toFacts(OwnerDebriefSample.plan)
     assertEquals(saved.setLogs, facts.setLogs.asSavedSetLogs())
     assertEquals(saved.metconResults, facts.metconResults.asSavedMetconResults())
     assertEquals(14, saved.metconResults.single().rounds)

@@ -88,7 +88,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-private const val ID = "w1"
+internal const val ID = "w1"
 private val TODAY: LocalDate = LocalDate.parse("2026-12-06")
 
 private val noTimer = TimerSpec(null, null, null, null, null, null)
@@ -96,7 +96,7 @@ private val noTimer = TimerSpec(null, null, null, null, null, null)
 private fun repItem(reps: Int, sets: Int? = null) =
   Item("squat", null, sets, reps, null, null, null, Load(40.0, null, null), 90, null)
 
-private fun block(kind: BlockKind, format: BlockFormat, note: String? = null, reps: Int = 8) =
+internal fun block(kind: BlockKind, format: BlockFormat, note: String? = null, reps: Int = 8) =
   Block(
     kind,
     format,
@@ -105,7 +105,7 @@ private fun block(kind: BlockKind, format: BlockFormat, note: String? = null, re
     note,
   )
 
-private fun samplePlan(title: String = "Synthetic session", minutes: Int = 40) =
+internal fun samplePlan(title: String = "Synthetic session", minutes: Int = 40) =
   WorkoutPlan(
     title,
     "Synthetic rationale.",
@@ -117,7 +117,7 @@ private fun samplePlan(title: String = "Synthetic session", minutes: Int = 40) =
     ),
   )
 
-private fun stored(
+internal fun stored(
   plan: WorkoutPlan = samplePlan(),
   status: WorkoutStatus = WorkoutStatus.InProgress,
   recordCheckin: Checkin? = checkin,
@@ -140,9 +140,9 @@ private fun stored(
     completed,
   )
 
-private fun planJson(plan: WorkoutPlan = samplePlan()) = Json.encodeToString(plan)
+internal fun planJson(plan: WorkoutPlan = samplePlan()) = Json.encodeToString(plan)
 
-private fun answer(json: String = planJson()) = success(json)
+internal fun answer(json: String = planJson()) = success(json)
 
 private val reworkContext =
   CoachContext(
@@ -152,7 +152,7 @@ private val reworkContext =
     overBudget = false,
   )
 
-private class Env(
+internal class Env(
   record: WorkoutRecord? = stored(),
   settings: AiSettings = ai,
   key: String? = KEY,
@@ -194,7 +194,7 @@ private class Env(
   fun repairText(call: Int): String = client.calls[call].last { it.role == ChatRole.USER }.content
 }
 
-private fun WorkoutPlan.withBlocks(vararg blocks: Block) = copy(blocks = blocks.toList())
+internal fun WorkoutPlan.withBlocks(vararg blocks: Block) = copy(blocks = blocks.toList())
 
 /** Two strength blocks of the same kind and format, told apart only by their content. */
 private fun sameKindPlan() =

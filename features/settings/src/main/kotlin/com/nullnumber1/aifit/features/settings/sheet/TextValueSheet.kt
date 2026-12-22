@@ -79,7 +79,11 @@ internal fun TextValueSheetContent(
 
 /** Shared heading, spacing and scrolling for every settings sheet body. */
 @Composable
-internal fun SheetBody(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SheetBody(
+  title: String,
+  subtitle: String? = null,
+  content: @Composable ColumnScope.() -> Unit,
+) {
   Column(
     modifier =
       Modifier.fillMaxWidth()
@@ -89,7 +93,18 @@ internal fun SheetBody(title: String, content: @Composable ColumnScope.() -> Uni
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
-    Text(text = title, style = MaterialTheme.typography.headlineSmall)
+    // A subtitle names the context of the sheet (for example the place of a picker) and stays
+    // attached to the title instead of taking the full section spacing.
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+      Text(text = title, style = MaterialTheme.typography.headlineSmall)
+      if (subtitle != null) {
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
     content()
   }
 }

@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.model.history
 
 import com.nullnumber1.aifit.core.model.Equipment
+import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import java.math.BigDecimal
 
@@ -9,6 +10,17 @@ import java.math.BigDecimal
  * `Running_Treadmill` is the id of a merged duplicate: older plans still reference it.
  */
 val RUN_EXERCISE_IDS: Set<String> = setOf("outdoor_run", "treadmill_run", "Running_Treadmill")
+
+/**
+ * Every catalog id whose result is a distance and a time: the run movements above and the ones that
+ * are runs in a debrief but do not make a run session (F19). Ids are listed exactly, because a
+ * substring would also match crunches and runner's stretch.
+ */
+private val RUN_RESULT_EXERCISE_IDS: Set<String> =
+  RUN_EXERCISE_IDS + setOf("air_runner_run", "Trail_Running_Walking")
+
+/** True for a plan item that is recorded as a run, with or without a planned distance (F19). */
+fun Item.isRun(): Boolean = exerciseId in RUN_RESULT_EXERCISE_IDS
 
 /** Place equipment a run exercise needs; null for a movement that is not a run (F18). */
 fun runSessionEquipment(exerciseId: String): Equipment? =
