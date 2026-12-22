@@ -371,7 +371,8 @@ private fun BlockRatingField(
           )
           .semantics { this[BlockSummaryKey] = true }
           .heightIn(min = AppTheme.sizes.touchTarget),
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      // The same gap as in the island header above, so both titles start at one x.
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       block.kind?.let {
