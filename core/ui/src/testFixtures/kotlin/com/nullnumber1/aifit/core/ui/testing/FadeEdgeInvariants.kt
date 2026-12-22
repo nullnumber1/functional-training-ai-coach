@@ -42,6 +42,8 @@ private const val CONTENT_MARGIN_PX = 1
  *
  * When the neighbour does not start directly at the viewport (a gap of the screen's own spacing),
  * the row just outside the fade is compared instead: it is the background the fade must end in.
+ *
+ * The bands of the fade are checked as well, see [assertFadeBandsOnWholePixels].
  */
 fun ComposeTestRule.assertFadeMeetsNeighbour(
   fadeTag: String,
@@ -109,6 +111,7 @@ fun ComposeTestRule.assertFadeMeetsNeighbour(
       "differ by more than $CHANNEL_TOLERANCE, worst $worst at x=$worstX " +
       "(fade row $fadeRow, compared row $comparisonRow)"
   }
+  assertFadeBandsOnWholePixels()
 }
 
 /** Asserts that [edge] of [fadeTag] is not faded, for example at the end of the scroll. */
