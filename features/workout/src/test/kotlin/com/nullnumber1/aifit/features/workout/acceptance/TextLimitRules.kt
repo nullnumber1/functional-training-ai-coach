@@ -80,7 +80,13 @@ abstract class TextLimitRules {
   fun `a composed emoji is accepted whole or not at all`() {
     listOf(FLAG to 4, SKIN_TONE to 4, FAMILY to 8).forEachIndexed { index, (emoji, size) ->
       val short = "x".repeat(LIMIT - size + 1)
-      if (index == 0) open(short) else replace(short)
+      if (index == 0) {
+        // A field that was never touched may have its cursor at the start.
+        open(short)
+        select(TextRange(short.length))
+      } else {
+        replace(short)
+      }
       type(emoji)
       assertField(short)
 
