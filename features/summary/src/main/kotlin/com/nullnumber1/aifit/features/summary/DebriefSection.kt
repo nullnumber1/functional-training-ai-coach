@@ -361,10 +361,12 @@ private fun ReviewTable(
       )
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val titles = rows.map { it.title.resolve(reviewNames) }
+    val repeatedTitles = titlesInSeveralBlocks(rows, titles)
     var previousGroup: String? = null
-    rows.forEach { row ->
+    rows.forEachIndexed { index, row ->
       val group = reviewGroupKey(row.key)
-      val title = row.title.resolve(reviewNames)
+      val title = titles[index]
       if (group != previousGroup) {
         val technique = row.technique
         // The title is the exercise name row: tapping it opens its technique, while the value cells
@@ -399,10 +401,9 @@ private fun ReviewTable(
       val planLines = row.plan.lines()
       // A fact can exist with every field unknown; its cell still has to say so (F19). An empty
       // plan stays blank: the marker is about the result.
-      val actualLines =
-        row.actual
-          .lines(kgFieldName = if (row.editableKg) actualWeightName(row.key, title) else null)
-          .ifEmpty { listOf(ReviewLine.NotRecorded) }
+      val kgFieldName =
+        if (row.editableKg) actualWeightName(row.key, title, title in repeatedTitles) else null
+      val actualLines = row.actual.lines(kgFieldName).ifEmpty { listOf(ReviewLine.NotRecorded) }
       Column(
         modifier =
           Modifier.fillMaxWidth()
@@ -461,13 +462,19 @@ private fun ReviewTable(
   }
 }
 
-/** Name of a weight field for a screen reader; the table shows its parts in other places. */
+/**
+ * Name of a weight field for a screen reader; the table shows its parts in other places. The block
+ * is a part of the name only [withBlock], when the exercise and the set do not tell fields apart.
+ */
 @Composable
-private fun actualWeightName(key: String, exercise: String): String {
-  val setIndex =
-    setRowIndices(key)?.third
-      ?: return stringResource(R.string.summary_debrief_actual_weight, exercise)
-  return stringResource(R.string.summary_debrief_set_actual_weight, exercise, setIndex + 1)
+private fun actualWeightName(key: String, exercise: String, withBlock: Boolean): String {
+  val (block, _, set) =
+    setRowIndices(key) ?: return stringResource(R.string.summary_debrief_actual_weight, exercise)
+  return if (withBlock) {
+    stringResource(R.string.summary_debrief_block_set_actual_weight, exercise, block + 1, set + 1)
+  } else {
+    stringResource(R.string.summary_debrief_set_actual_weight, exercise, set + 1)
+  }
 }
 
 /**

@@ -137,6 +137,20 @@ internal fun reviewGroupKey(key: String): String {
   }
 }
 
+/**
+ * The [titles] that stand in more than one block of the plan. [titles] are the shown names of
+ * [rows], in the same order: two exercises can share a name, and a listener only hears the name.
+ */
+internal fun titlesInSeveralBlocks(rows: List<ReviewRow>, titles: List<String>): Set<String> =
+  titles
+    .zip(rows) { title, row -> title to setRowIndices(row.key)?.first }
+    .filter { (_, block) -> block != null }
+    .distinct()
+    .groupingBy { (title, _) -> title }
+    .eachCount()
+    .filterValues { it > 1 }
+    .keys
+
 /** Parses a block row key into the plan index of a block result. */
 internal fun blockRowIndex(key: String): Int? {
   val parts = key.split(':')
