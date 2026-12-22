@@ -284,18 +284,11 @@ class WorkoutRunViewModel(
 
   init {
     viewModelScope.launch {
-      val record =
-        try {
-          workouts.observe(workoutId).first()
-        } catch (cancellation: CancellationException) {
-          throw cancellation
-        } catch (_: Exception) {
-          null
-        } ?: return@launch
+      val record = tryOrNull { record() } ?: return@launch
       if (record.status == WorkoutStatus.Generated && !write { workouts.start(workoutId) }) {
         // The timer and its notification belong to the other workout: with no block placed, no
         // action of this screen can reach them (F7).
-        if (otherInProgress()) {
+        if (workouts.otherInProgress(workoutId)) {
           refused.value = true
           return@launch
         }
@@ -357,16 +350,6 @@ class WorkoutRunViewModel(
         }
     }
   }
-
-  private suspend fun otherInProgress(): Boolean =
-    try {
-      val next = workouts.observeNext().first()
-      next?.status == WorkoutStatus.InProgress && next.id != workoutId
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      false
-    }
 
   /** Starts the block timer, pauses it or resumes it; a finished run starts again (F7). */
   fun startPause() {
@@ -853,13 +836,7 @@ class WorkoutRunViewModel(
 
   /** Same gate for edits whose own rules decide whether a write happened. */
   private suspend fun writeEdit(action: suspend () -> Boolean): Boolean = writes.withLock {
-    try {
-      action()
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      false
-    }
+    tryOrNull(action) ?: false
   }
 
   private companion object {
@@ -867,6 +844,22 @@ class WorkoutRunViewModel(
     const val KEY_ITEM = "run_item"
     const val KEY_ITEM_BLOCK = "run_item_block"
   }
+}
+
+/** The result of [action], or null when it fails; a cancellation is passed on. */
+private suspend fun <T> tryOrNull(action: suspend () -> T?): T? =
+  try {
+    action()
+  } catch (cancellation: CancellationException) {
+    throw cancellation
+  } catch (_: Exception) {
+    null
+  }
+
+/** True while a workout other than [id] is in progress: only one can be (F7). */
+private suspend fun WorkoutRepository.otherInProgress(id: String): Boolean {
+  val next = tryOrNull { observeNext().first() }
+  return next?.status == WorkoutStatus.InProgress && next.id != id
 }
 
 /**
