@@ -43,8 +43,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -238,9 +240,13 @@ internal fun WorkoutRunScreenContent(
   KeepScreenOn()
   // Full bottom space the rest bar and the toolbar occupy together, including their padding and
   // the navigation inset. It follows the controls as they disappear: a hidden rest bar must not
-  // leave a permanent empty band at the end of the plan list.
+  // leave a permanent empty band at the end of the plan list. It is saved with the scroll position:
+  // a restored screen that starts with a smaller space has a shorter scroll range and would cut a
+  // position near the end of the plan.
   val restBarVisible = state.timer?.phase == RunPhase.Rest && !blockHasOwnTimer(state.block.format)
-  var toolbarSpace by remember { mutableStateOf(AppTheme.sizes.primaryAction) }
+  val initialSpace = AppTheme.sizes.primaryAction.value
+  var toolbarSpaceDp by rememberSaveable { mutableFloatStateOf(initialSpace) }
+  val toolbarSpace = toolbarSpaceDp.dp
   onViewportBottomPadding(toolbarSpace)
   val density = LocalDensity.current
   PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) { background ->
@@ -255,8 +261,9 @@ internal fun WorkoutRunScreenContent(
       // toolbar, so every toolbar action stays visible; the default font keeps one row.
       val stackRestBar = compact && density.fontScale > DEFAULT_FONT_SCALE
       // A resize changes the controls height for good; remembering the layout mode lets the
-      // reservation follow it even while the Rest bar is visible and animating.
-      var lastCompact by remember { mutableStateOf(compact) }
+      // reservation follow it even while the Rest bar is visible and animating. It is unknown until
+      // the first measurement, so a space saved in another window never outlives that measurement.
+      var lastCompact by remember { mutableStateOf<Boolean?>(null) }
       // The status bar inset belongs to the scroll viewport, not to the scrolling content: padding
       // inside the scroll would scroll away and let exercise names overlap the clock and icons.
       // The bottom controls are kept out of the viewport the same way, so list text is never drawn
@@ -332,6 +339,21 @@ internal fun WorkoutRunScreenContent(
         Modifier.align(Alignment.BottomCenter)
           .fillMaxWidth()
           .testTag(RUN_BOTTOM_CONTROLS_TAG)
+          // Outside every inset below, so the space of the navigation bar is always counted.
+          .onSizeChanged { size ->
+            val measured = with(density) { size.height.toDp().value }
+            if (compact != lastCompact) {
+              // Split-screen resize: one row replaces two, or the reverse. Follow the new height
+              // instead of keeping the old, larger band above the controls.
+              lastCompact = compact
+              toolbarSpaceDp = measured
+            } else if (!restBarVisible || measured > toolbarSpaceDp) {
+              // The rest bar animates in from zero height. Following that transient shrink would
+              // reduce the scroll range and jump the list under the user's finger, so keep the
+              // larger reservation while it is entering. When it hides, follow the current height.
+              toolbarSpaceDp = measured
+            }
+          }
           .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
           // In a row the navigation bar sits below both controls. Inset the whole row so neither
           // child is centered against the taller, inset-bearing toolbar or drawn into that band.
@@ -344,20 +366,6 @@ internal fun WorkoutRunScreenContent(
               Modifier
             },
           )
-          .onSizeChanged { size ->
-            val measured = with(density) { size.height.toDp() }
-            if (compact != lastCompact) {
-              // Split-screen resize: one row replaces two, or the reverse. Follow the new height
-              // instead of keeping the old, larger band above the controls.
-              lastCompact = compact
-              toolbarSpace = measured
-            } else if (!restBarVisible || measured > toolbarSpace) {
-              // The rest bar animates in from zero height. Following that transient shrink would
-              // reduce the scroll range and jump the list under the user's finger, so keep the
-              // larger reservation while it is entering. When it hides, follow the current height.
-              toolbarSpace = measured
-            }
-          }
       if (compact) {
         // A short row uses tight side insets so a long translated Rest label still fits beside
         // the toolbar at double font; the toolbar keeps its actions instead of moving them all

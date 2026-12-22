@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpSize
@@ -118,6 +119,46 @@ class RunBottomControlsTest {
   @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
   fun `viewport bottom padding follows controls across a reverse resize while resting`() =
     checkResize(sampleRestState(), reverse = true)
+
+  /** The space saved in a tall window is larger, and a running rest keeps the larger one. */
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w891dp-h600dp-land")
+  fun `viewport bottom padding follows controls restored in a low window while resting`() {
+    var height = FULL_HEIGHT
+    var padding = 0.dp
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      DeviceConfigurationOverride(
+        DeviceConfigurationOverride.ForcedSize(DpSize(CONTROL_WIDTH.dp, height.dp)),
+      ) {
+        AppTheme {
+          WorkoutRunScreenContent(
+            sampleRestState(),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            onViewportBottomPadding = { padding = it },
+          )
+        }
+      }
+    }
+    compose.waitForIdle()
+    val before = padding
+
+    height = COMPACT_HEIGHT
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+
+    val controls = controlsHeight()
+    assertTrue(padding < before, "setup: the low window has lower controls")
+    assertTrue(
+      abs(padding.value - controls.value) <= 1f,
+      "restored viewport padding $padding does not match the controls height $controls",
+    )
+  }
 
   private fun checkResize(state: RunUiState, reverse: Boolean = false) {
     var size by
