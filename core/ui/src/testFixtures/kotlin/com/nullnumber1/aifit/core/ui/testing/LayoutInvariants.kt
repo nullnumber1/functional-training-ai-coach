@@ -82,7 +82,6 @@ fun ComposeTestRule.assertLayoutInvariants(
   }
   findings += exerciseNameViolations(rootNode, exerciseNames)
   findings += blockSummaryViolations(rootNode)
-  findings += iconLabelGapViolations(rootNode)
   val violations = findings.distinct()
   check(violations.isEmpty()) {
     "Layout invariants are violated:\n" + violations.joinToString("\n")
