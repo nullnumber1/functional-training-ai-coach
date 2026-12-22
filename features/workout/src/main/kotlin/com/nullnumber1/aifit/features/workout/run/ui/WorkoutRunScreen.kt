@@ -289,9 +289,6 @@ internal fun WorkoutRunScreenContent(
           Modifier.weight(1f)
             .fillMaxHeight()
             .clipToBounds()
-            // Between the clip and the scroll: the fades lie inside the visible edges.
-            .fadeOverflowToColor(scrollState.canScrollBackward, background, fromTop = true)
-            .fadeOverflowToColor(scrollState.canScrollForward, background)
             .verticalScroll(scrollState)
             .testTag(RUN_SCROLL_VIEW_TAG)
             .padding(horizontal = AppTheme.spacing.l)
