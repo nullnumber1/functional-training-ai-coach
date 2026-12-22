@@ -85,6 +85,7 @@ import com.nullnumber1.aifit.core.ui.component.doseChipRowMinWidth
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -741,7 +742,7 @@ private fun HeroBlockHeader(
       )
     }
     Text(
-      state.title.breakableAfterHyphens(),
+      workoutTitle(state.title, state.isRunSession).breakableAfterHyphens(),
       style = MaterialTheme.typography.headlineSmallEmphasized,
       onTextLayout = onTitleLayout,
       modifier = Modifier.sharedTitle(workoutTitleKey(workoutId)),
