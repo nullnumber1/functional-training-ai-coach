@@ -123,6 +123,7 @@ class MetconResultPartsTest {
     compose.setContent { actual = metconResultParts(result, format) }
     assertEquals(expected, actual.parts.map { it.spoken() })
     assertEquals(capped, actual.capped)
+    assertEquals(expected.isNotEmpty() || capped, hasMetconResultScore(result, format))
   }
 
   private fun result(

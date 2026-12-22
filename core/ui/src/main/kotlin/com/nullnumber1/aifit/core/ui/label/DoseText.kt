@@ -7,6 +7,19 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.ui.R
 
 /**
+ * Whether a metcon result has a score or a cap badge to show. Pure counterpart of
+ * [metconResultParts] for callers that decide whether to place a row before composing its parts.
+ */
+fun hasMetconResultScore(result: MetconResult, format: BlockFormat): Boolean {
+  if (result.cappedOut) return true
+  return if (format == BlockFormat.ForTime) {
+    result.timeSec != null || (result.rounds ?: 0) > 0 || (result.extraReps ?: 0) > 0
+  } else {
+    result.rounds != null || result.timeSec != null
+  }
+}
+
+/**
  * Splits a metcon result into readable doses according to the format of the block. A finished For
  * Time block is scored by its time; a capped one by the cap badge and its counted rounds; without a
  * time it is scored by its rounds and extra reps. [parts] is empty when the score has no value;
