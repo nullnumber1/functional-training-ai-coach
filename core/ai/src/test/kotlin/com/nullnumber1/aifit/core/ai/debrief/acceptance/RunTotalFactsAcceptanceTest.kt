@@ -288,6 +288,6 @@ class RunTotalFactsAcceptanceTest {
         today = LocalDate.of(2026, 12, 22),
       )
     assertEquals(1, summary.exercises.size)
-    return summary.exercises.first().distanceM
+    return summary.exercises.first().last.distanceM
   }
 }
