@@ -3,8 +3,13 @@ package com.nullnumber1.aifit.features.checkin.today
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -14,8 +19,12 @@ import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
+import com.nullnumber1.aifit.features.checkin.R
+import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import java.time.LocalDate
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -73,6 +82,15 @@ class TodayCardLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
+  /** The longest message that offers Retry. */
+  @Test
+  fun errorWithRetry() = assertErrorLayout(GenerationErrorKind.RateLimited, R.string.today_retry)
+
+  /** The longest message that offers Settings. */
+  @Test
+  fun errorWithSettings() =
+    assertErrorLayout(GenerationErrorKind.CatalogUnavailable, R.string.today_settings)
+
   @Test
   fun runPlaceSheet() {
     compose.setContent {
@@ -99,6 +117,40 @@ class TodayCardLayoutInvariantsTest(
     }
     compose.waitForIdle()
     compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  /** An error without a saved workout: both actions sit below the scrolling message, unclipped. */
+  private fun assertErrorLayout(kind: GenerationErrorKind, primaryAction: Int) {
+    val state = TodayUiState.Ready(null, 5, false, kind, DayPart.Evening, false)
+    var labels = emptyList<String>()
+    compose.setContent {
+      matrix.Content {
+        // Read inside the matrix: the labels follow its locale, not the one of the test context.
+        labels = listOf(stringResource(primaryAction), stringResource(R.string.today_dismiss_error))
+        AppTheme { Surface { TodayScreen(state, {}, {}, {}, {}, {}) } }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertLayoutInvariants(compose.onRoot())
+
+    val screen = compose.onRoot().fetchSemanticsNode().size
+    val actions = labels.map { label ->
+      val node = compose.onNode(hasClickAction() and hasText(label)).fetchSemanticsNode()
+      // boundsInRoot is already clipped, so the full area comes from the position and the size.
+      val area = Rect(node.positionInRoot, node.size.toSize())
+      assertTrue(
+        "\"$label\" at $area is cut by the screen $screen",
+        area.left >= 0f &&
+          area.top >= 0f &&
+          area.right <= screen.width &&
+          area.bottom <= screen.height,
+      )
+      val visible = node.boundsInRoot
+      assertEquals("\"$label\" is clipped in width", area.width, visible.width, 1f)
+      assertEquals("\"$label\" is clipped in height", area.height, visible.height, 1f)
+      area
+    }
+    assertTrue("The actions overlap: $actions", actions[0].bottom <= actions[1].top)
   }
 
   private fun render(state: TodayUiState) {

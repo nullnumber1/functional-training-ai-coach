@@ -292,7 +292,7 @@ class TodayViewModel(
     generationJob = null
   }
 
-  /** Leave the failure banner and return to the workout that is already on screen. */
+  /** Leave the failure and return to the normal state. A running generation is not affected. */
   fun dismissError() {
     generation.update { it.copy(error = null) }
   }
