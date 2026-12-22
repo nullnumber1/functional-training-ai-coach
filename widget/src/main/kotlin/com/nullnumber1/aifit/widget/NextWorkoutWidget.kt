@@ -39,6 +39,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
@@ -317,10 +318,11 @@ private fun BlockKindChips(
     )
   Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
     labels.forEachIndexed { index, label ->
+      // Padding of the chip lies inside its background, so the gap needs a view of its own.
+      if (index > 0) Spacer(GlanceModifier.width(CHIP_SPACING_DP.dp))
       Box(
         modifier =
-          GlanceModifier.padding(start = if (index == 0) 0.dp else CHIP_SPACING_DP.dp)
-            .background(GlanceTheme.colors.secondaryContainer)
+          GlanceModifier.background(GlanceTheme.colors.secondaryContainer)
             .cornerRadius(if (narrow) 4.dp else 8.dp)
             .semantics { testTag = BLOCK_KIND_TAG },
         contentAlignment = Alignment.Center,
