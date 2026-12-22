@@ -127,14 +127,16 @@ object ContextBuilder {
         .sortedBy { it.name }
         .joinToString(", ") { "${it.name} (${it.type.displayName})" }
         .ifEmpty { NONE }
-    val lines =
-      listOf(
-        "Name: ${input.place.name}",
-        typeLine,
-        "Available: ${render(available)}",
-        "Carried: ${render(input.carried)}",
-        "Other places: $others",
-      )
+    // Only the chosen place sends its note; the other places stay a name and a type.
+    val note = input.place.inventoryNote?.takeIf { it.isNotBlank() }
+    val lines = buildList {
+      add("Name: ${input.place.name}")
+      add(typeLine)
+      add("Available: ${render(available)}")
+      if (note != null) add("Equipment notes: $note")
+      add("Carried: ${render(input.carried)}")
+      add("Other places: $others")
+    }
     val weather = input.weatherLine
     return if (weather == null) lines.joinToString("\n") else (lines + weather).joinToString("\n")
   }

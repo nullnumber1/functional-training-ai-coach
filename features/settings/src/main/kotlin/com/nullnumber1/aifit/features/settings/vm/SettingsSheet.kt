@@ -87,6 +87,12 @@ sealed interface SettingsEvent {
 
   data class PlaceItemRemoved(val ref: EquipmentRef) : SettingsEvent
 
+  /** Edits the free-text note of the place draft only. */
+  data class PlaceInventoryNote(val value: String) : SettingsEvent
+
+  /** The note field lost focus: an existing place stores the normalized note. */
+  data object PlaceInventoryNoteDone : SettingsEvent
+
   /** The editor's tap; the Route owns the coarse permission request (F17). */
   data object UseCurrentLocation : SettingsEvent
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +20,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.sheet.EquipmentPickerTags
 import com.nullnumber1.aifit.features.settings.sheet.PlaceSheetTags
@@ -124,6 +126,45 @@ class SettingsPlacesFlowTest {
     settle()
     assertEquals(1, places.snapshot.size)
     compose.onNodeWithText("Home").assertIsNotDisplayed()
+  }
+
+  @Test
+  fun `an inventory note is entered stored and cleared with a counter only near the limit`() {
+    val places = FakePlaces(listOf(Place("gym", "Gym", PlaceType.Gym)))
+    val vm = viewModel(places = places)
+    compose.setContent { AppTheme { Surface { SettingsRoute(vm) } } }
+    settle()
+
+    compose.onNodeWithTag(SettingsTags.placeRow("gym")).performClick()
+    settle()
+
+    val short = "One 28 kg kettlebell"
+    compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE).performScrollTo().performClick()
+    compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE).performTextInput(short)
+    settle()
+    // Typing edits the draft; losing focus stores it with the place.
+    assertNull(places.snapshot.single().inventoryNote)
+    compose.onNodeWithTag(PlaceEditorTags.NAME).performScrollTo().performClick()
+    settle()
+    assertEquals(short, places.snapshot.single().inventoryNote)
+    compose.onNodeWithText(" of 300", substring = true).assertDoesNotExist()
+
+    val nearLimit = "x".repeat(260)
+    compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE).performScrollTo().performClick()
+    compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE).performTextReplacement(nearLimit)
+    settle()
+    compose.onNodeWithText("260 characters of 300").assertExists()
+    compose.onNodeWithTag(PlaceEditorTags.NAME).performScrollTo().performClick()
+    settle()
+    assertEquals(nearLimit, places.snapshot.single().inventoryNote)
+
+    compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE).performScrollTo().performClick()
+    compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE).performTextReplacement("")
+    settle()
+    compose.onNodeWithTag(PlaceEditorTags.NAME).performScrollTo().performClick()
+    settle()
+    assertNull(places.snapshot.single().inventoryNote)
+    compose.onNodeWithText(" of 300", substring = true).assertDoesNotExist()
   }
 
   @Test

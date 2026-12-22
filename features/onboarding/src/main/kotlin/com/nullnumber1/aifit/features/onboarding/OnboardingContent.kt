@@ -310,6 +310,9 @@ private fun ColumnScope.PlaceCard(
     onItemStatus = { ref, status ->
       onEvent(OnboardingEvent.PlaceEquipmentStatus(place.id, ref, status))
     },
+    onInventoryNote = { onEvent(OnboardingEvent.PlaceInventoryNote(place.id, it)) },
+    // Onboarding stores the whole draft on Finish, so losing focus writes nothing.
+    onInventoryNoteDone = {},
     onDelete = { onEvent(OnboardingEvent.RemovePlace(place.id)) },
     onSave = {},
     showSave = false,

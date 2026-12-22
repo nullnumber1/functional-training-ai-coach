@@ -60,6 +60,8 @@ class PlaceEditorScreenshotTest {
                 onAddEquipment = {},
                 onRemoveItem = {},
                 onItemStatus = { _, _ -> },
+                onInventoryNote = {},
+                onInventoryNoteDone = {},
                 onDelete = {},
                 onSave = {},
               )

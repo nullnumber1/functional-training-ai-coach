@@ -70,6 +70,17 @@ class PlaceRepositoriesTest {
   }
 
   @Test
+  fun `an inventory note is stored and a blank one becomes null`() = runTest {
+    places.upsert(
+      Place("gym-1", "Gym", PlaceType.Gym, inventoryNote = "One 28 kg kettlebell"),
+    )
+    assertEquals("One 28 kg kettlebell", places.get("gym-1")!!.inventoryNote)
+
+    places.upsert(places.get("gym-1")!!.copy(inventoryNote = "   "))
+    assertNull(places.get("gym-1")!!.inventoryNote)
+  }
+
+  @Test
   fun `upsert replaces the inventory and the last place cannot be deleted`() = runTest {
     val first = Place("home-1", "Home", PlaceType.Home)
     places.upsert(first)

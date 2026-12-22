@@ -28,6 +28,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.vm.EquipmentItemUi
@@ -122,6 +123,39 @@ class SettingsSheetsKeyboardTest {
       searchBounds.bottom <= keyboardTop,
     )
     assertTrue("save is covered by the keyboard: $saveBounds", saveBounds.bottom <= keyboardTop)
+  }
+
+  @Test
+  fun `place sheet keeps the inventory note above the keyboard`() {
+    compose.mainClock.autoAdvance = false
+    lateinit var hostView: View
+    compose.setContent {
+      hostView = LocalView.current
+      AppTheme { PlaceSheetContent(draft, canDelete = true, onEvent = {}) }
+    }
+    settleSheet()
+    compose.runOnIdle {
+      WindowCompat.setDecorFitsSystemWindows((hostView.context as Activity).window, false)
+      ViewCompat.dispatchApplyWindowInsets(
+        hostView.rootView,
+        WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 600))
+          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .build(),
+      )
+    }
+    compose.waitForIdle()
+
+    val note = compose.onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE)
+    note.performScrollToWithFrames().performClick()
+    note.assertIsFocused()
+    val keyboardTop =
+      compose.onRoot().getBoundsInRoot().bottom - with(compose.density) { 600.toDp() }
+    val noteBounds = note.getBoundsInRoot()
+    assertTrue(
+      "inventory note is covered by the keyboard: $noteBounds, top=$keyboardTop",
+      noteBounds.bottom <= keyboardTop,
+    )
   }
 
   @Test

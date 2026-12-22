@@ -24,6 +24,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.limitFreeText
+import com.nullnumber1.aifit.core.model.limitInventoryNote
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -222,6 +223,7 @@ class OnboardingViewModel(
       weatherMatters = weatherMatters,
       inventory = inventory,
       location = location,
+      inventoryNote = inventoryNote.orEmpty(),
       // Stored values are user data: a later type change must not reset them.
       inventoryEdited = true,
       weatherTouched = true,
@@ -304,10 +306,12 @@ class OnboardingViewModel(
           baseUrl = form.baseUrl.limitFreeText(),
           model = form.model.limitFreeText(),
           places =
-            if (event is OnboardingEvent.PlaceName) {
-              form.places.map { it.copy(name = it.name.limitFreeText()) }
-            } else {
-              form.places
+            when (event) {
+              is OnboardingEvent.PlaceName ->
+                form.places.map { it.copy(name = it.name.limitFreeText()) }
+              is OnboardingEvent.PlaceInventoryNote ->
+                form.places.map { it.copy(inventoryNote = it.inventoryNote.limitInventoryNote()) }
+              else -> form.places
             },
         )
       // The reducer derives the URL reason from the untrimmed event, so recompute it after a cap.
