@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -30,6 +31,7 @@ import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.R as coreR
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.technique.TECHNIQUE_SCROLL_TAG
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
@@ -381,6 +383,23 @@ class CatalogContentScreenshotTest {
     compose.onNodeWithText(label(R.string.catalog_add_to_catalog)).performClick()
 
     assertEquals(listOf("open:back_squat", "confirm:Bird dog"), events)
+  }
+
+  @Test
+  fun `a suggested exercise opens a sheet with the coach description`() {
+    val confirmed = mutableListOf<String>()
+    setContent(sampleCatalogContent(), onConfirm = { confirmed += it.name })
+
+    compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertDoesNotExist()
+    compose.onNodeWithText("Bird dog").performClick()
+    compose.waitForIdle()
+
+    val sheet = hasAnyAncestor(hasTestTag(TECHNIQUE_SCROLL_TAG))
+    compose.onNode(hasText("Bird dog") and sheet).assertExists()
+    compose
+      .onNode(hasText("Opposite arm and leg reach, slow and controlled.") and sheet)
+      .assertExists()
+    assertEquals(emptyList<String>(), confirmed)
   }
 
   @Test

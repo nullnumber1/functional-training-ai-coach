@@ -50,7 +50,7 @@ class RouteScreenshotTest {
       )
     val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
-      AppTheme(theme.value) { Surface { TodayRoute(viewModel, {}, {}, {}, {}) } }
+      AppTheme(theme.value) { Surface { TodayRoute(viewModel, { _, _ -> }, {}, {}, {}) } }
     }
     compose.assertScreenLayout()
     compose.assertContrastGuard()

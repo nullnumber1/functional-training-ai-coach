@@ -696,12 +696,16 @@ class SummaryDebriefViewModelTest {
     runTest(dispatcher) {
       val catalog = LanguageCatalog(TextLanguage.RU)
       val factory = ScriptedFactory { DebriefExtraction.Extracted(facts(), null, emptyList()) }
-      viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      val first = viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+      start(first)
       advanceUntilIdle()
 
       // A language switch in settings without a restart reaches the next opened summary.
       catalog.current = TextLanguage.EN
-      viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      val second = viewModel(DebriefWorkouts(record, mutableListOf()), factory, catalog = catalog)
+      advanceUntilIdle()
+      start(second)
       advanceUntilIdle()
 
       assertEquals(listOf(TextLanguage.RU, TextLanguage.EN), factory.languages)

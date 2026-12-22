@@ -19,6 +19,17 @@ import kotlin.time.Instant
 class RunSessionTest {
 
   @Test
+  fun `a run repeats by its sets, then by the timer rounds, and at least once`() {
+    val run = Item("outdoor_run", null, null, null, null, 400, null, null, null, null)
+    val timer = TimerSpec(null, null, null, 120, 60, 6)
+
+    assertEquals(4, run.copy(sets = 4).runRepeats(timer))
+    assertEquals(6, run.runRepeats(timer))
+    assertEquals(1, run.runRepeats(timer.copy(rounds = null)))
+    assertEquals(1, run.runRepeats(timer.copy(rounds = 0)))
+  }
+
+  @Test
   fun `one run block is a run session and carries its logged distance and time`() {
     val record = record(plan = runPlan(), logs = listOf(log(5_200.0, 1_660)))
 

@@ -15,10 +15,6 @@ allprojects {
       excludeTestsMatching('*HistoryListScreenScreenshotTest.pendingDebriefRussianDoubleFontLight')
       // The collapsed title is cut mid-word at the right edge, so its glyph and fade pixels differ on Linux.
       excludeTestsMatching('*HistoryDetailScreenScreenshotTest.collapsedLongEnglishTitleLight')
-      // The exercise detail collapsed title has the same mid-word cut; the cc-by-sa frame pins it too.
-      excludeTestsMatching('*ExerciseDetailScreenScreenshotTest.collapsedWindmillEnglishTitleLight')
-      excludeTestsMatching('*ExerciseDetailScreenScreenshotTest.collapsedLongestRussianTitleDoubleFontLight')
-      excludeTestsMatching('*ExerciseDetailScreenScreenshotTest.russianCcBySaSourceLight')
     }
   }
 }

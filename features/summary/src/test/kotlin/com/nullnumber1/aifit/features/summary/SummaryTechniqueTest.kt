@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +26,7 @@ import com.nullnumber1.aifit.core.ui.technique.TECHNIQUE_SCROLL_TAG
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
+import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -123,6 +126,30 @@ class SummaryTechniqueTest {
     compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertIsDisplayed()
     text("Second technique.", 1)
     text("First technique.", 0)
+  }
+
+  @Test
+  fun `the title of the row editor opens the technique and keeps the editor`() {
+    val opened = mutableListOf<TechniqueSheetTarget>()
+    val technique = TechniqueContent("Back squat", emptyList(), listOf("Brace your core."))
+    val row =
+      ReviewRow(
+        key = "s:0:0:0",
+        title = ReviewTitle.Text("Back squat"),
+        plan = ReviewValues(reps = 5),
+        actual = ReviewValues(reps = 5),
+        technique = technique,
+        note = "Synthetic",
+      )
+    compose.setContent {
+      AppTheme { Surface { ReviewEditorBody(row, {}, onTechniqueClick = { opened += it }) } }
+    }
+
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf("Back squat"))
+    compose.onNodeWithText("Back squat").performClick()
+
+    assertEquals(listOf(TechniqueSheetTarget(technique, note = "Synthetic")), opened)
+    compose.onNodeWithTag(ReviewEditors.SAVE).assertExists()
   }
 
   private fun showReview(rows: List<ReviewRow>) {

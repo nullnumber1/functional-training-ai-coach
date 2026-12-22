@@ -265,12 +265,23 @@ private class JournalStoreFake(private val latestEntry: CoachJournalEntry?) :
   CoachJournalRepository {
   val saved = mutableListOf<CoachJournalEntry>()
 
+  /** The workouts each saved entry was said to cover. */
+  val coveredIds = mutableListOf<Set<String>>()
+
   override fun observeLatest(): Flow<CoachJournalEntry?> = flowOf(saved.lastOrNull() ?: latestEntry)
 
   override suspend fun latest(): CoachJournalEntry? = saved.lastOrNull() ?: latestEntry
 
+  override suspend fun <T> latestWith(read: suspend () -> T): Pair<CoachJournalEntry?, T> =
+    latest() to read()
+
   override suspend fun save(entry: CoachJournalEntry) {
     saved += entry
+  }
+
+  override suspend fun saveCovering(entry: CoachJournalEntry, workoutIds: Set<String>) {
+    coveredIds += workoutIds
+    save(entry)
   }
 
   override suspend fun all(): List<CoachJournalEntry> = saved.toList()
@@ -686,6 +697,33 @@ class UpdateCoachJournalTest {
       )
       assertEquals(12, five.journal.saved.single().coveredCompletedCount)
     }
+
+  @Test
+  fun `each batch names the oldest workouts that its entry covers`() = runTest {
+    val env =
+      JournalEnv(
+        journalHistory = journalHistory(12),
+        latest = journalEntry("Previous synthetic journal", 2),
+        answers = listOf(journalAnswer("First batch"), journalAnswer("Second batch")),
+      )
+
+    assertEquals(JournalOutcome.Updated, env.updater.updateIfDue())
+
+    assertEquals(listOf(7, 12), env.journal.saved.map { it.coveredCompletedCount })
+    assertEquals(listOf(workoutIds(7), workoutIds(12)), env.journal.coveredIds)
+  }
+
+  @Test
+  fun `a corrected count names every completed workout`() = runTest {
+    val env = JournalEnv(journalHistory = journalHistory(7), latest = journalEntry("Old", 10))
+
+    assertEquals(JournalOutcome.NotDue, env.updater.updateIfDue())
+
+    assertEquals(listOf(workoutIds(7)), env.journal.coveredIds)
+  }
+
+  /** Ids of the [count] oldest workouts of [journalHistory]. */
+  private fun workoutIds(count: Int): Set<String> = List(count) { "w$it" }.toSet()
 }
 
 private class StaleCountWorkouts(

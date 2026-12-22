@@ -1,5 +1,9 @@
 package com.nullnumber1.aifit.features.workout.preview.vm
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,13 +11,14 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.data.usecase.NewExerciseConfirmer
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
-import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.Item
-import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -33,6 +38,8 @@ import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
 import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditReducer
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
+import com.nullnumber1.aifit.features.workout.edit.exerciseInfo
+import com.nullnumber1.aifit.features.workout.edit.pickerOptions
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
@@ -49,6 +56,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -106,10 +114,13 @@ class WorkoutPreviewViewModel(
   private val editor = PlanEditor(workouts, clock)
   /** Serializes preview edits so a repeated tap never applies the same stale plan snapshot. */
   private val writes = Mutex()
-  private val progress =
-    MutableStateFlow(
-      Progress(feedback = savedState.get<String>(KEY_FEEDBACK)?.limitFreeText().orEmpty()),
-    )
+  /**
+   * The one owner of the feedback text: the screen edits it directly, and the rework, the dictation
+   * and the clearing read and write it here. [state] and the saved state only follow it (#688).
+   */
+  val feedbackField: TextFieldState =
+    TextFieldState(savedState.get<String>(KEY_FEEDBACK)?.limitFreeText().orEmpty())
+  private val progress = MutableStateFlow(Progress(feedback = feedbackText()))
   private val mutableSheet = MutableStateFlow<PreviewSheet?>(null)
   private val navigation = Channel<PreviewEvent>(Channel.BUFFERED)
   private val messages = Channel<PreviewMessage>(Channel.BUFFERED)
@@ -134,14 +145,10 @@ class WorkoutPreviewViewModel(
         if (record == null) {
           PreviewUiState.NotFound
         } else {
-          val names = exercises.associate {
-            it.id.value to (texts[it.id.value]?.nameLocal?.ifEmpty { it.name } ?: it.name)
-          }
-          val englishNames = exercises.associate {
-            it.id.value to (texts[it.id.value]?.nameEnglish ?: it.name)
-          }
+          val (names, englishNames) = localizedNames(exercises, texts)
           PreviewUiState.Content(
             title = record.plan.title,
+            isRunSession = record.isRunSession(),
             rationale = record.plan.rationale,
             estimatedMinutes = record.plan.estimatedMinutes,
             blocks =
@@ -159,6 +166,7 @@ class WorkoutPreviewViewModel(
             dictationButton = p.dictationButton,
             modelDownloadMb = p.modelDownloadMb,
             modelDownloadDialog = p.modelDownloadDialog,
+            inProgress = record.status == WorkoutStatus.InProgress,
           )
         }
       }
@@ -204,17 +212,25 @@ class WorkoutPreviewViewModel(
         }
       }
     }
+    viewModelScope.launch { snapshotFlow { feedbackText() }.collect(::onFeedbackText) }
     viewModelScope.launch { dictationOwner.state.collect(::onDictationState) }
     viewModelScope.launch { speechModels.state.collect(::onModelState) }
   }
 
-  fun onFeedbackChange(text: String) = setFeedback(text)
+  private fun feedbackText(): String = feedbackField.text.toString()
 
-  /** The feedback line is free text kept in saved state, so it obeys the shared cap (#14). */
-  private fun setFeedback(text: String) {
-    val limited = text.limitFreeText()
-    progress.update { it.copy(feedback = limited, error = null) }
-    savedState[KEY_FEEDBACK] = limited
+  /** Replaces the whole line; free text kept in saved state obeys the shared cap (#14). */
+  fun onFeedbackChange(text: String) {
+    feedbackField.setTextAndPlaceCursorAtEnd(text.limitFreeText())
+    progress.update { it.copy(error = null) }
+    onFeedbackText(feedbackText())
+  }
+
+  /** Copies an edit of the field to the UI state and the saved state; it hides the old error. */
+  private fun onFeedbackText(text: String) {
+    if (text == progress.value.feedback) return
+    progress.update { it.copy(feedback = text, error = null) }
+    savedState[KEY_FEEDBACK] = text
   }
 
   /** All preview interactions travel through one event so the Route holds no draft state. */
@@ -288,7 +304,11 @@ class WorkoutPreviewViewModel(
         },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.saveItem(workoutId, record, block, item, value) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.saveItem(workoutId, record, block, item, value)
+          } else {
+            false
+          }
         },
       )
     }
@@ -304,7 +324,11 @@ class WorkoutPreviewViewModel(
         },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.deleteItem(workoutId, record, block, item) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.deleteItem(workoutId, record, block, item)
+          } else {
+            false
+          }
         },
       )
     }
@@ -320,7 +344,11 @@ class WorkoutPreviewViewModel(
         },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.addItem(workoutId, record, block, exerciseId) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.addItem(workoutId, record, block, exerciseId)
+          } else {
+            false
+          }
         },
       )
     }
@@ -332,7 +360,11 @@ class WorkoutPreviewViewModel(
         stillOpen = { (mutableSheet.value as? TimerEdit)?.block == block },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.saveTimer(workoutId, record, block, timer) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.saveTimer(workoutId, record, block, timer)
+          } else {
+            false
+          }
         },
       )
     }
@@ -356,50 +388,67 @@ class WorkoutPreviewViewModel(
     }
   }
 
-  /** One feedback line rewrites the unfinished blocks; a success clears the field (F6). */
+  /**
+   * One feedback line rewrites the unfinished blocks; a success clears the field (F6). The busy
+   * flag is set in the tap itself, before the record is read, so a second tap starts no second
+   * request.
+   */
   fun rework() {
-    val current = progress.value
-    if (current.reworking || current.feedback.isBlank()) return
-    reworkJob = viewModelScope.launch {
-      // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
-      dictationOwner.release()
-      progress.value =
-        current.copy(reworking = true, error = null, dictationButton = DictationButtonState.Busy)
-      try {
-        val outcome =
-          try {
-            reworker.rework(workoutId, current.feedback)
-          } catch (cancellation: CancellationException) {
-            throw cancellation
-          } catch (_: Exception) {
-            // A broken transport must not leave the field stuck in progress (F4, F6).
-            ReworkOutcome.Failed(AiFailureKind.Server, emptyList())
-          }
-        if (outcome == ReworkOutcome.Reworked) {
-          progress.update {
-            it.copy(
-              feedback = "",
-              reworking = false,
-              error = null,
-              confirmError = false,
-              dictationButton = DictationButtonState.Busy,
-            )
-          }
-          savedState[KEY_FEEDBACK] = ""
-          // The new plan makes every open draft stale; discarding it is safer than saving it.
-          mutableSheet.value = null
-        } else {
-          progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
-        }
-      } finally {
-        // Cancellation skips the outcome branch; the indicator still clears and the feedback is
-        // kept, so the athlete can retry the same request (F4, F6).
-        progress.update { it.copy(reworking = false) }
-        updateDictationButton()
-        reworkJob = null
-      }
+    // The field, not the state that follows it: the tap may come right after the last letter.
+    val feedback = feedbackText()
+    onFeedbackText(feedback)
+    if (progress.value.reworking || feedback.isBlank()) return
+    // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
+    dictationOwner.release()
+    progress.update {
+      it.copy(reworking = true, error = null, dictationButton = DictationButtonState.Busy)
     }
+    // Undispatched: a cancel before the first dispatch would skip the finally that clears the flag.
+    reworkJob =
+      viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+          val outcome = requestRework(feedback)
+          if (outcome == ReworkOutcome.Reworked) {
+            // Text typed after the tap was not sent, so it stays.
+            if (feedbackText() == feedback) feedbackField.clearText()
+            onFeedbackText(feedbackText())
+            progress.update {
+              it.copy(
+                reworking = false,
+                error = null,
+                confirmError = false,
+                dictationButton = DictationButtonState.Busy,
+              )
+            }
+            // The new plan makes every open draft stale; discarding it is safer than saving it.
+            mutableSheet.value = null
+          } else if (outcome != null) {
+            progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
+          }
+        } finally {
+          // Cancellation skips the outcome branch; the indicator still clears and the feedback is
+          // kept, so the athlete can retry the same request (F4, F6).
+          progress.update { it.copy(reworking = false) }
+          updateDictationButton()
+          reworkJob = null
+        }
+      }
   }
+
+  /**
+   * Null when nothing was sent: a started workout keeps its plan, it is changed from the run screen
+   * and not from the preview.
+   */
+  private suspend fun requestRework(feedback: String): ReworkOutcome? =
+    try {
+      if (workouts.observe(workoutId).first()?.status == WorkoutStatus.InProgress) null
+      else reworker.rework(workoutId, feedback)
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      // A broken transport must not leave the field stuck in progress (F4, F6).
+      ReworkOutcome.Failed(AiFailureKind.Server, emptyList())
+    }
 
   /** Stops the in-flight rework request without discarding the typed feedback (F6). */
   private fun cancelRework() {
@@ -416,7 +465,11 @@ class WorkoutPreviewViewModel(
     progress.update { it.copy(confirmError = false) }
     viewModelScope.launch {
       try {
-        confirmer.confirm(workoutId, block, item)
+        // Confirming replaces the proposed item with its catalog id: a plan change, not allowed
+        // while the workout runs.
+        if (workouts.observe(workoutId).first()?.status != WorkoutStatus.InProgress) {
+          confirmer.confirm(workoutId, block, item)
+        }
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
@@ -486,9 +539,9 @@ class WorkoutPreviewViewModel(
 
   /** Dictated text follows the same rule as a typed edit (F6, F11). */
   private fun appendRecognized(text: String) {
-    val existing = progress.value.feedback
+    val existing = feedbackText()
     val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
-    setFeedback(appended)
+    onFeedbackChange(appended)
   }
 
   private fun reportFailure(reason: DictationFailure) {
@@ -543,9 +596,11 @@ class WorkoutPreviewViewModel(
   private fun openItem(block: Int, item: Int) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
-      if (!editor.canEdit(record, block)) return@launch
+      if (record.status == WorkoutStatus.InProgress || !editor.canEdit(record, block)) {
+        return@launch
+      }
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
-      val info = source.exerciseId?.let { exerciseInfo(it) }
+      val info = source.exerciseId?.let { catalog.exerciseInfo(it) }
       // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
       val name = info?.first ?: source.newExercise?.name.orEmpty()
       mutableSheet.value = ItemEdit(block, item, itemEditDraft(source, name, info?.second))
@@ -569,7 +624,9 @@ class WorkoutPreviewViewModel(
   private fun openTimer(block: Int) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
-      if (!editor.canEdit(record, block)) return@launch
+      if (record.status == WorkoutStatus.InProgress || !editor.canEdit(record, block)) {
+        return@launch
+      }
       val source = record.plan.blocks[block]
       mutableSheet.value = TimerEdit(block, TimerEditState(source.format, source.timer))
     }
@@ -578,9 +635,9 @@ class WorkoutPreviewViewModel(
   private fun openPicker(block: Int, draft: ItemEditState?, item: Int?) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
+      if (record.status == WorkoutStatus.InProgress) return@launch
       if (draft == null && !editor.canRestructure(record, block)) return@launch
-      mutableSheet.value =
-        ExercisePicker(block, item, draft, catalog.observeAll().first().map(::toOption))
+      mutableSheet.value = ExercisePicker(block, item, draft, catalog.pickerOptions())
     }
   }
 
@@ -641,11 +698,6 @@ class WorkoutPreviewViewModel(
     }
   }
 
-  /** Name and pattern from the same catalog lookup; an unknown id keeps the id and no pattern. */
-  private suspend fun exerciseInfo(id: String): Pair<String, MovementPattern?> =
-    catalog.observeAll().first().firstOrNull { it.id.value == id }?.let { it.name to it.pattern }
-      ?: (id to null)
-
   /**
    * Only the sheet identity reaches saved state. Its draft is rebuilt from the current plan and
    * catalog on restore, so a draft made for an older plan cannot be saved onto a newer one.
@@ -681,7 +733,7 @@ class WorkoutPreviewViewModel(
     }
     val source =
       workouts.observe(workoutId).first()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)
-    val info = source?.exerciseId?.let { exerciseInfo(it) }
+    val info = source?.exerciseId?.let { catalog.exerciseInfo(it) }
     if (source != null) {
       val name = info?.first ?: source.newExercise?.name.orEmpty()
       openPicker(block, itemEditDraft(source, name, info?.second), item)
@@ -718,6 +770,3 @@ private fun PreviewSheet.isStale(plan: WorkoutPlan): Boolean {
       is TimerEdit -> false
     }
 }
-
-private fun toOption(exercise: Exercise) =
-  ExerciseOption(exercise.id.value, exercise.name, exercise.pattern)

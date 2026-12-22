@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.preview
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,7 +42,7 @@ class WorkoutPreviewTopBarTest {
             {},
             {},
             { _, _ -> },
-            {},
+            rememberTextFieldState(),
             {},
             {},
             workoutId = ID,

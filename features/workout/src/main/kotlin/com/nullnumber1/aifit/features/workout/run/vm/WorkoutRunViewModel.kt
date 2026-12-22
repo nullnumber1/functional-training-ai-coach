@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -269,8 +270,9 @@ class WorkoutRunViewModel(
 
   val events: Flow<RunEvent> = navigation.receiveAsFlow()
 
-  /** One-shot dictation messages the Route shows as a snackbar (F11). */
-  val messageEvents: Flow<PreviewMessage> = dictationControl.messageEvents
+  /** One-shot messages of dictation (F11) and of dropped edits the Route shows as a snackbar. */
+  val messageEvents: Flow<PreviewMessage> =
+    merge(dictationControl.messageEvents, adjustControl.messageEvents)
 
   init {
     viewModelScope.launch {

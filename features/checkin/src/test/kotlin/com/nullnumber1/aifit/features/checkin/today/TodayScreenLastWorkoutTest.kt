@@ -39,7 +39,7 @@ class TodayScreenLastWorkoutTest {
   fun `one day still uses the existing plural`() {
     setContent(TodayUiState.Ready(null, 1, false, null))
 
-    compose.onNodeWithText("Last workout 1 day ago").assertExists()
+    compose.onNodeWithText("Last workout 1\u00A0day ago").assertExists()
     compose.onNodeWithText("Last workout today").assertDoesNotExist()
   }
 

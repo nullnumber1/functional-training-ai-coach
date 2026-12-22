@@ -3,7 +3,7 @@ package com.nullnumber1.aifit.features.history.vm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.catalog.catalogNames
+import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.summary.HistorySummaryCalculator
 import com.nullnumber1.aifit.core.model.withMergedIds
@@ -31,8 +31,8 @@ private fun WorkoutRepository.observePlaceLabels() =
 
 /**
  * Connected progress screen (F13). Workouts and the catalog are observed together: the summary uses
- * movement patterns for recency and catalog names for every chart caption. The selected lift starts
- * at the first key exercise and survives data updates while it remains in the selection.
+ * movement patterns for recency and localized names for every chart caption. The selected lift
+ * starts at the first key exercise and survives data updates while it remains in the selection.
  */
 class ProgressViewModel(
   workouts: WorkoutRepository,
@@ -51,17 +51,19 @@ class ProgressViewModel(
       .flatMapLatest {
         combine(
             workouts.observeAll(),
-            catalog.observeAll(),
+            catalog.observeAll().combine(catalog.observeTexts()) { exercises, texts ->
+              exercises to texts
+            },
             workouts.observePlaceLabels(),
             selectedExercise,
             dateFormatter,
-          ) { records, exercises, placeLabels, selected, formatter ->
+          ) { records, (exercises, texts), placeLabels, selected, formatter ->
             val (placeNames, placeTypes) = placeLabels
             if (formatter == null) {
               ProgressVmState.Loading
             } else {
               val patternsById = exercises.associate { it.id.value to it.pattern }.withMergedIds()
-              val names = catalogNames(exercises)
+              val (names) = localizedNames(exercises, texts)
               val summary =
                 HistorySummaryCalculator.calculate(
                   records,

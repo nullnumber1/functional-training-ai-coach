@@ -30,13 +30,18 @@ sealed interface PreviewUiState {
     val rationale: String,
     val estimatedMinutes: Int,
     val blocks: List<BlockUi>,
+    /** Follows the text of the feedback field for readers of the state; the field owns the text. */
     val feedback: String,
     val reworking: Boolean,
     val reworkError: ReworkErrorKind?,
     val confirmError: Boolean = false,
+    /** With the stored title it decides whether the headline is the localized free run. */
+    val isRunSession: Boolean = false,
     val dictationButton: DictationButtonState = DictationButtonState.Idle,
     val modelDownloadMb: Pair<Int, Int>? = null,
     val modelDownloadDialog: Boolean = false,
+    /** The run has started: the plan is read-only here and the primary action continues it. */
+    val inProgress: Boolean = false,
   ) : PreviewUiState
 }
 

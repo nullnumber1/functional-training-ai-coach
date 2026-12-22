@@ -25,7 +25,3 @@ fun localizedNames(
       .withMergedIds()
   return names to englishNames
 }
-
-/** Catalog names by id, including merged ids that older plans still reference. */
-fun catalogNames(exercises: List<Exercise>): Map<String, String> =
-  exercises.associate { it.id.value to it.name }.withMergedIds()

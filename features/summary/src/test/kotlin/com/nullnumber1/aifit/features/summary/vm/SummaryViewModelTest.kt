@@ -7,6 +7,7 @@ import app.cash.turbine.test
 import com.nullnumber1.aifit.core.ai.usecase.CoachJournalUpdater
 import com.nullnumber1.aifit.core.ai.usecase.JournalOutcome
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Feedback
@@ -19,6 +20,7 @@ import com.nullnumber1.aifit.core.speech.SpeechModelFailure
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import com.nullnumber1.aifit.features.summary.SummaryUiState
@@ -80,6 +82,11 @@ class SummaryViewModelTest {
               blocks = listOf(BlockSummary(""), BlockSummary("")),
             ),
           blockKinds = listOf(BlockKind.Strength, BlockKind.Metcon),
+          blockSheets =
+            listOf(
+              BlockSheetTarget(BlockKind.Strength, BlockFormat.Sets, emptyList()),
+              BlockSheetTarget(BlockKind.Metcon, BlockFormat.ForTime, emptyList()),
+            ),
         ),
         viewModel.state.value,
       )

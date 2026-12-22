@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
@@ -181,7 +182,7 @@ class WorkoutPreviewPinnedActionsTest {
             {},
             {},
             { _, _ -> },
-            {},
+            rememberTextFieldState(state.feedback),
             {},
             {},
           )

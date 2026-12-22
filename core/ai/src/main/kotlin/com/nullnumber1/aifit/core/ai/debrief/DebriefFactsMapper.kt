@@ -4,29 +4,24 @@ import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.model.history.isRun
 
 /**
- * Turns a validated extraction into repository facts (F19). A run is a set log with a distance. The
- * answer may describe one run both as a set and as a run; for an item of [plan] with a single set
- * the two become one fact, because storage and the review keep one fact per set (#622).
+ * Turns a validated extraction into repository facts (F19). A run is a set log with a distance.
+ * Every run item of [plan] becomes one fact with the total over its repeats, whatever mix of set
+ * and run facts the answer has: the storage keeps one log per set, so a total next to the repeats
+ * would replace one of them and be added to the rest (#658).
  */
 internal fun DebriefResult.toFacts(plan: WorkoutPlan): DebriefFacts {
-  val runsByItem = runs.associateBy { it.blockIndex to it.itemIndex }
-  val merged = mutableSetOf<RunFact>()
-  val setLogs = sets.map { fact ->
-    val run =
-      runsByItem[fact.blockIndex to fact.itemIndex]?.takeIf {
-        plan.hasSingleSet(it.blockIndex, it.itemIndex)
-      }
-    if (run == null) {
-      fact.toSetLog()
-    } else {
-      merged += run
-      fact.toSetLog().withRun(run)
-    }
-  }
+  val (runSets, otherSets) = sets.partition { plan.isRun(it.blockIndex, it.itemIndex) }
+  val setsByRun = runSets.groupBy { it.blockIndex to it.itemIndex }
+  val factsByRun = runs.associateBy { it.blockIndex to it.itemIndex }
   return DebriefFacts(
-    setLogs = setLogs + runs.filterNot { it in merged }.map { it.toSetLog() },
+    setLogs =
+      otherSets.map { it.toSetLog() } +
+        (setsByRun.keys + factsByRun.keys).map { key ->
+          runLog(key.first, key.second, factsByRun[key], setsByRun[key].orEmpty())
+        },
     metconResults =
       blocks.map { fact ->
         MetconResult(
@@ -40,16 +35,38 @@ internal fun DebriefResult.toFacts(plan: WorkoutPlan): DebriefFacts {
   )
 }
 
-private fun WorkoutPlan.hasSingleSet(block: Int, item: Int): Boolean =
-  blocks.getOrNull(block)?.items?.getOrNull(item)?.sets == 1
+/** Total distance of one run item: the run fact is the total, else the sum of its done [sets]. */
+internal fun totalDistanceM(run: RunFact?, sets: List<SetFact>): Double? =
+  run?.distanceM ?: sets.valuesOfDone { it.distanceM }?.sum()
 
-/** The run fact owns distance and time; a value only the set fact has is kept. */
-private fun SetLog.withRun(run: RunFact): SetLog {
-  val measured = (run.distanceM ?: 0.0) > 0 || (run.timeSec ?: 0) > 0
-  return copy(
-    timeSec = run.timeSec ?: timeSec,
-    distanceM = run.distanceM ?: distanceM,
-    done = done || measured,
+/** Total time of one run item, by the same rule as [totalDistanceM]. */
+internal fun totalTimeSec(run: RunFact?, sets: List<SetFact>): Int? =
+  run?.timeSec ?: sets.valuesOfDone { it.timeSec }?.sum()
+
+/** Null unless every done set has the value: a part of the repeats is not the total. */
+private fun <T : Any> List<SetFact>.valuesOfDone(value: (SetFact) -> T?): List<T>? {
+  val done = filter { it.done }
+  return done.mapNotNull(value).takeIf { it.isNotEmpty() && it.size == done.size }
+}
+
+private fun WorkoutPlan.isRun(block: Int, item: Int): Boolean =
+  blocks.getOrNull(block)?.items?.getOrNull(item)?.isRun() == true
+
+private fun runLog(block: Int, item: Int, run: RunFact?, sets: List<SetFact>): SetLog {
+  val distanceM = totalDistanceM(run, sets)
+  val timeSec = totalTimeSec(run, sets)
+  // A measured run is done even when its set fact says that it was skipped (#622).
+  val measured = (distanceM ?: 0.0) > 0 || (timeSec ?: 0) > 0
+  return SetLog(
+    blockIndex = block,
+    itemIndex = item,
+    setIndex = 0,
+    // A weight or a rep count belongs to the run only when all its done repeats agree on it.
+    kg = sets.valuesOfDone { it.kg }?.distinct()?.singleOrNull(),
+    reps = sets.valuesOfDone { it.reps }?.distinct()?.singleOrNull(),
+    timeSec = timeSec,
+    done = sets.isEmpty() || sets.any { it.done } || measured,
+    distanceM = distanceM,
   )
 }
 
@@ -62,17 +79,5 @@ private fun SetFact.toSetLog() =
     reps = reps,
     timeSec = timeSec,
     done = done,
-    distanceM = distanceM,
-  )
-
-private fun RunFact.toSetLog() =
-  SetLog(
-    blockIndex = blockIndex,
-    itemIndex = itemIndex,
-    setIndex = 0,
-    kg = null,
-    reps = null,
-    timeSec = timeSec,
-    done = true,
     distanceM = distanceM,
   )

@@ -1,10 +1,14 @@
 package com.nullnumber1.aifit.features.summary
 
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.resolveExerciseId
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.sheetTarget
 import com.nullnumber1.aifit.core.ui.technique.techniqueContent
 import kotlinx.coroutines.CancellationException
 
@@ -32,6 +36,18 @@ internal data class ReviewTechniqueTexts(
         )
       else -> debrief
     }
+
+  /**
+   * The exercises of every plan block for its sheet (#627). An id stored before a catalog merge
+   * opens the kept exercise; an id outside the catalog has no name, and the sheet shows its own
+   * generic label.
+   */
+  fun blockSheets(blocks: List<Block>): List<BlockSheetTarget> = blocks.map { block ->
+    block.sheetTarget { item ->
+      item.exerciseId?.let { techniqueFor(resolveExerciseId(it)) ?: techniqueFor(it) }
+        ?: techniqueContent(null, item.newExercise?.name.orEmpty())
+    }
+  }
 
   private fun techniqueFor(exerciseId: String): TechniqueContent? =
     techniques[exerciseId]

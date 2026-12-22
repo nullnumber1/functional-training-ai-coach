@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit
 
 import android.content.Context
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -165,7 +166,7 @@ class AppNavigationInsetsTest {
         onTimerClick = {},
         onAddItem = {},
         onConfirmSuggestion = { _, _ -> },
-        onFeedbackChange = {},
+        feedbackField = rememberTextFieldState(),
         onRework = {},
         onDismissConfirmError = {},
       )

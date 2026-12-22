@@ -7,18 +7,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +49,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -129,7 +136,10 @@ internal fun MapEditor(
     AndroidView({ host.view }, modifier = Modifier.matchParentSize())
     when (loadState) {
       MapLoadState.Loading -> LoadingMap(Modifier.matchParentSize())
-      MapLoadState.Error -> ErrorMap(Modifier.matchParentSize(), onRetry = host::retry)
+      MapLoadState.Error ->
+        Box(
+          Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        )
       MapLoadState.Content -> Unit
     }
     // Only a loaded map has a point to pick; the pin would cover the loading and error states.
@@ -150,37 +160,82 @@ internal fun MapEditor(
             ),
       )
     }
-    // The two actions share a row only while both fit side by side. At a large font scale the
-    // confirm label needs the whole width to keep its longest word whole, so FlowRow stacks them
-    // instead of squeezing a mid-word break into the button.
-    FlowRow(
+    MapControls(
+      loadState = loadState,
+      onRetry = host::retry,
+      onSet = { onSet(currentCamera.target) },
+      onCancel = onCancel,
+      modifier = Modifier.matchParentSize(),
+    )
+  }
+}
+
+/** The actions at the bottom and, for a failed map, the error in the height they leave free. */
+@Composable
+private fun MapControls(
+  loadState: MapLoadState,
+  onRetry: () -> Unit,
+  onSet: () -> Unit,
+  onCancel: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier) {
+    if (loadState == MapLoadState.Error) {
+      ErrorMessage(onRetry = onRetry, modifier = Modifier.weight(1f).fillMaxWidth())
+    } else {
+      Spacer(Modifier.weight(1f))
+    }
+    MapActions(canSet = loadState == MapLoadState.Content, onSet = onSet, onCancel = onCancel)
+  }
+}
+
+/** The primary action takes the full width; Cancel is secondary, on its own line below it. */
+@Composable
+private fun MapActions(
+  canSet: Boolean,
+  onSet: () -> Unit,
+  onCancel: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .windowInsetsPadding(
+          WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+        )
+        .padding(AppTheme.spacing.l),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+  ) {
+    Button(
+      onClick = onSet,
+      enabled = canSet,
       modifier =
-        Modifier.align(Alignment.BottomCenter)
-          .windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(AppTheme.spacing.l),
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
-      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      itemVerticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction)
+          .testTag(MapEditorTags.SET),
     ) {
-      Button(
-        onClick = onCancel,
-        colors =
-          ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-          ),
-        modifier =
-          Modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(MapEditorTags.CANCEL),
-      ) {
-        Text(stringResource(R.string.settings_map_cancel))
-      }
-      Button(
-        onClick = { onSet(currentCamera.target) },
-        enabled = loadState == MapLoadState.Content,
-        modifier = Modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(MapEditorTags.SET),
-      ) {
-        Text(stringResource(R.string.settings_map_set))
-      }
+      Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        modifier = Modifier.testTag(MapEditorTags.SET_ICON),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(stringResource(R.string.settings_map_set), textAlign = TextAlign.Center)
+    }
+    Button(
+      onClick = onCancel,
+      colors =
+        ButtonDefaults.filledTonalButtonColors(
+          containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.touchTarget)
+          .testTag(MapEditorTags.CANCEL),
+    ) {
+      Text(stringResource(R.string.settings_map_cancel))
     }
   }
 }
@@ -222,14 +277,20 @@ private fun LoadingMap(modifier: Modifier = Modifier) {
   }
 }
 
+/** The load error centered in the area above the actions; it scrolls when that area is too low. */
 @Composable
-private fun ErrorMap(modifier: Modifier = Modifier, onRetry: () -> Unit) {
+private fun ErrorMessage(onRetry: () -> Unit, modifier: Modifier = Modifier) {
   Box(
-    modifier.background(MaterialTheme.colorScheme.surfaceContainerLow),
+    modifier.windowInsetsPadding(
+      WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+    ),
     contentAlignment = Alignment.Center,
   ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(stringResource(R.string.settings_map_error))
+    Column(
+      Modifier.verticalScroll(rememberScrollState()).padding(horizontal = AppTheme.spacing.l),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(stringResource(R.string.settings_map_error), textAlign = TextAlign.Center)
       Spacer(Modifier.height(AppTheme.spacing.s))
       TextButton(onClick = onRetry, modifier = Modifier.testTag(MapEditorTags.RETRY)) {
         Text(stringResource(R.string.settings_map_retry))
@@ -245,6 +306,7 @@ internal object MapEditorTags {
   const val RETRY = "map-editor-retry"
   const val CANCEL = "map-editor-cancel"
   const val SET = "map-editor-set"
+  const val SET_ICON = "map-editor-set-icon"
 }
 
 /** Studio previews must not construct a native MapView. */

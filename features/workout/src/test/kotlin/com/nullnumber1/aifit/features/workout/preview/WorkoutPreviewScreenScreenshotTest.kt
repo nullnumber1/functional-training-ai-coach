@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
@@ -11,10 +13,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -45,6 +49,7 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
@@ -394,7 +399,7 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
-  fun `locked blocks show a lock and ignore clicks`() {
+  fun `locked blocks show a lock, refuse edits and still open an exercise`() {
     val events = mutableListOf<String>()
     setContent(
       content(completed = setOf(2), locked = setOf(1)),
@@ -411,7 +416,8 @@ class WorkoutPreviewScreenScreenshotTest {
       )
       .performScrollTo()
       .assertIsDisplayed()
-    compose.onNodeWithText("Back squat").performClick()
+    // The header scrolls in at the bottom edge, so its first row is still below the viewport.
+    compose.onNodeWithText("Back squat").performScrollTo().performClick()
     assertEquals(
       5,
       compose
@@ -420,7 +426,89 @@ class WorkoutPreviewScreenScreenshotTest {
         .size,
     )
 
-    assertEquals(emptyList<String>(), events)
+    assertEquals(listOf("item:1:0"), events)
+  }
+
+  @Test
+  fun `opening at a block puts its header at the top of the scroll area`() = assertBlockAtTop()
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `opening at a block puts its header at the top at double font`() = assertBlockAtTop()
+
+  private fun assertBlockAtTop() {
+    setContent(content(), blockIndex = 2)
+    compose.waitForIdle()
+
+    val viewport = compose.onNodeWithTag(PreviewActionTags.SCROLL).fetchSemanticsNode().boundsInRoot
+    val block =
+      compose
+        .onNodeWithTag(PreviewActionTags.block(2), useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+
+    assertTrue(
+      abs(block.top - viewport.top) <= 1f,
+      "Block starts at ${block.top} while the scroll area starts at ${viewport.top}",
+    )
+  }
+
+  @Test
+  fun `a restored preview keeps the owner's scroll position instead of the block`() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      AppTheme {
+        WorkoutPreviewScreen(
+          content(),
+          onBack = {},
+          onStart = {},
+          onItemClick = { _, _ -> },
+          onTimerClick = {},
+          onAddItem = {},
+          onConfirmSuggestion = { _, _ -> },
+          feedbackField = rememberTextFieldState(),
+          onRework = {},
+          onDismissConfirmError = {},
+          timeSource = ElapsedTimeSource { 0L },
+          blockIndex = 2,
+        )
+      }
+    }
+    compose.onNodeWithTag(PreviewActionTags.block(0), useUnmergedTree = true).performScrollTo()
+    val before = blockTop(0)
+
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+
+    assertEquals(before, blockTop(0), 1f)
+  }
+
+  private fun blockTop(index: Int): Float =
+    compose
+      .onNodeWithTag(PreviewActionTags.block(index), useUnmergedTree = true)
+      .fetchSemanticsNode()
+      .positionInRoot
+      .y
+
+  @Test
+  fun `an in progress preview continues the run and offers no plan changes`() {
+    var started = 0
+    setContent(content().copy(inProgress = true), onStart = { started++ })
+
+    compose.onNodeWithText(label(R.string.preview_continue_workout)).performClick()
+
+    assertEquals(1, started)
+    compose.onNodeWithText(label(R.string.preview_start_workout)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.preview_rework)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.preview_feedback_label)).assertDoesNotExist()
+    compose.onNodeWithText(label(R.string.preview_add_exercise)).assertDoesNotExist()
+    assertEquals(
+      0,
+      compose
+        .onAllNodes(hasText(label(R.string.preview_timer)) and hasClickAction())
+        .fetchSemanticsNodes()
+        .size,
+    )
   }
 
   @Test
@@ -431,13 +519,13 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
-  fun `feedback field reports edits`() {
-    var typed = ""
-    setContent(content(), onFeedbackChange = { typed = it })
+  fun `feedback field edits the text of its host`() {
+    val field = TextFieldState()
+    setContent(content(), feedbackField = field)
 
     compose.onNode(hasSetTextAction()).performTextInput("lighter")
 
-    assertEquals("lighter", typed)
+    assertEquals("lighter", field.text.toString())
   }
 
   @Test
@@ -556,10 +644,12 @@ class WorkoutPreviewScreenScreenshotTest {
     onTimerClick: (block: Int) -> Unit = {},
     onAddItem: (block: Int) -> Unit = {},
     onConfirmSuggestion: (block: Int, item: Int) -> Unit = { _, _ -> },
-    onFeedbackChange: (String) -> Unit = {},
+    feedbackField: TextFieldState =
+      TextFieldState((state as? PreviewUiState.Content)?.feedback.orEmpty()),
     onRework: () -> Unit = {},
     onDismissConfirmError: () -> Unit = {},
     timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
+    blockIndex: Int? = null,
   ) {
     theme.value = ThemeSettings(mode = mode)
     compose.setContent {
@@ -572,10 +662,11 @@ class WorkoutPreviewScreenScreenshotTest {
           onTimerClick,
           onAddItem,
           onConfirmSuggestion,
-          onFeedbackChange,
+          feedbackField,
           onRework,
           onDismissConfirmError,
           timeSource = timeSource,
+          blockIndex = blockIndex,
         )
       }
     }
@@ -645,82 +736,82 @@ class WorkoutPreviewScreenScreenshotTest {
     )
   }
 
-  private val names =
-    mapOf(
-      "cat_cow" to "Cat cow",
-      "squat" to "Back squat",
-      "burpee" to "Burpee",
-      "stretch" to "Hip stretch",
-    )
-
-  private val plan =
-    WorkoutPlan(
-      title = "Full body strength",
-      rationale = "Push and pull in balance, with a short interval finisher.",
-      estimatedMinutes = 45,
-      blocks =
-        listOf(
-          Block(
-            BlockKind.Warmup,
-            BlockFormat.Flow,
-            timer(durationSec = 600),
-            listOf(item("cat_cow"), item(proposed = "Bird dog")),
-            null,
-          ),
-          Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(item("squat", 5, 5)), null),
-          Block(
-            BlockKind.Metcon,
-            BlockFormat.Intervals,
-            timer(workSec = 90, restSec = 75, rounds = 4),
-            listOf(item("burpee")),
-            null,
-          ),
-          Block(BlockKind.Mobility, BlockFormat.Flow, timer(), listOf(item("stretch")), null),
-          Block(
-            BlockKind.Metcon,
-            BlockFormat.Emom,
-            timer(intervalSec = 60, rounds = 12),
-            listOf(item("burpee")),
-            null,
-          ),
-          Block(
-            BlockKind.Metcon,
-            BlockFormat.Amrap,
-            timer(durationSec = 480),
-            listOf(item("stretch")),
-            null,
-          ),
-        ),
-    )
-
-  private fun item(
-    exerciseId: String? = null,
-    sets: Int? = 3,
-    reps: Int? = 8,
-    proposed: String? = null,
-  ) =
-    Item(
-      exerciseId = exerciseId,
-      newExercise =
-        proposed?.let { NewExercise(it, MovementPattern.Core, emptyList(), "Description") },
-      sets = sets,
-      reps = reps,
-      timeSec = null,
-      distanceM = null,
-      calories = null,
-      load = null,
-      restSec = null,
-      note = null,
-    )
-
-  private fun timer(
-    durationSec: Int? = null,
-    intervalSec: Int? = null,
-    workSec: Int? = null,
-    restSec: Int? = null,
-    rounds: Int? = null,
-  ) = TimerSpec(durationSec, null, intervalSec, workSec, restSec, rounds)
-
   private fun label(resId: Int, vararg args: Any): String =
     ApplicationProvider.getApplicationContext<Context>().getString(resId, *args)
 }
+
+private val names =
+  mapOf(
+    "cat_cow" to "Cat cow",
+    "squat" to "Back squat",
+    "burpee" to "Burpee",
+    "stretch" to "Hip stretch",
+  )
+
+private val plan =
+  WorkoutPlan(
+    title = "Full body strength",
+    rationale = "Push and pull in balance, with a short interval finisher.",
+    estimatedMinutes = 45,
+    blocks =
+      listOf(
+        Block(
+          BlockKind.Warmup,
+          BlockFormat.Flow,
+          timer(durationSec = 600),
+          listOf(item("cat_cow"), item(proposed = "Bird dog")),
+          null,
+        ),
+        Block(BlockKind.Strength, BlockFormat.Sets, timer(), listOf(item("squat", 5, 5)), null),
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.Intervals,
+          timer(workSec = 90, restSec = 75, rounds = 4),
+          listOf(item("burpee")),
+          null,
+        ),
+        Block(BlockKind.Mobility, BlockFormat.Flow, timer(), listOf(item("stretch")), null),
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.Emom,
+          timer(intervalSec = 60, rounds = 12),
+          listOf(item("burpee")),
+          null,
+        ),
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.Amrap,
+          timer(durationSec = 480),
+          listOf(item("stretch")),
+          null,
+        ),
+      ),
+  )
+
+private fun item(
+  exerciseId: String? = null,
+  sets: Int? = 3,
+  reps: Int? = 8,
+  proposed: String? = null,
+) =
+  Item(
+    exerciseId = exerciseId,
+    newExercise =
+      proposed?.let { NewExercise(it, MovementPattern.Core, emptyList(), "Description") },
+    sets = sets,
+    reps = reps,
+    timeSec = null,
+    distanceM = null,
+    calories = null,
+    load = null,
+    restSec = null,
+    note = null,
+  )
+
+private fun timer(
+  durationSec: Int? = null,
+  intervalSec: Int? = null,
+  workSec: Int? = null,
+  restSec: Int? = null,
+  rounds: Int? = null,
+) = TimerSpec(durationSec, null, intervalSec, workSec, restSec, rounds)

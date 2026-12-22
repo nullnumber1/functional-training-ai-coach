@@ -22,6 +22,7 @@
     <item quantity="other">%1$d секунды</item>
   </plurals>
   <string name="preview_start_workout">Начать тренировку</string>
+  <string name="preview_continue_workout">Продолжить тренировку</string>
   <string name="preview_error_not_configured">Провайдер ИИ не настроен. Его можно указать в настройках</string>
   <string name="preview_error_offline">Нет связи с провайдером ИИ</string>
   <string name="preview_error_timeout">Провайдер ИИ отвечает слишком долго</string>

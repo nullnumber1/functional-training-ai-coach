@@ -9,6 +9,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
@@ -47,7 +48,7 @@ internal class RenderedWidget(
 
   /**
    * Empty height between the lowest visible leaf (text, chip or action view) and the cell's bottom
-   * content padding.
+   * content padding. The touch layer over the whole widget is not content, see [isTouchLayer].
    */
   val emptyBelowLastDp: Float
     get() = rootHeight / density - WIDGET_PADDING_DP - contentBottom / density
@@ -126,7 +127,8 @@ internal fun renderInCell(
   fun walk(view: View, offsetY: Int) {
     if (view.visibility != View.VISIBLE) return
     val top = offsetY + view.top
-    if (view !is ViewGroup || view.childCount == 0) {
+    val leaf = view !is ViewGroup || view.childCount == 0
+    if (leaf && !isTouchLayer(root, view)) {
       contentBottom = maxOf(contentBottom, top + view.height)
     }
     (view.background as? ColorDrawable)?.let { backgroundColors += it.color }
@@ -155,6 +157,23 @@ internal fun renderInCell(
     density = density,
     backgroundColors = backgroundColors,
   )
+}
+
+/**
+ * True for the image that Glance lays over a clickable widget to show touches: it has no
+ * description, is exactly as large as the widget [root] and sits next to the container with the
+ * real content. Any other image, such as the icon of the action button, is content.
+ */
+internal fun isTouchLayer(root: View, view: View): Boolean {
+  val parent = view.parent as? ViewGroup
+  return parent != null &&
+    view is ImageView &&
+    view.contentDescription.isNullOrEmpty() &&
+    view.width == root.width &&
+    view.height == root.height &&
+    (0 until parent.childCount).any { index ->
+      (parent.getChildAt(index) as? ViewGroup)?.let { it.childCount > 0 } == true
+    }
 }
 
 /**
