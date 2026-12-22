@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +47,7 @@ import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -211,6 +210,7 @@ private fun QuestionBody(
       OutlinedTextField(
         value = input.value,
         onValueChange = input.onValueChange,
+        visualTransformation = input.followCursor,
         label = { Text(stringResource(R.string.summary_debrief_answer)) },
         trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
         supportingText =
@@ -229,7 +229,10 @@ private fun QuestionBody(
             }
           },
         minLines = 2,
-        modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
+        modifier =
+          Modifier.fillMaxWidth()
+            .then(input.plainSemantics)
+            .testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
       )
       EqualOrStackedActions(
         spacing = AppTheme.spacing.s,
@@ -243,13 +246,12 @@ private fun QuestionBody(
             Modifier.heightIn(min = AppTheme.sizes.touchTarget)
               .testTag(SummaryTags.DEBRIEF_QUESTION_SEND),
         ) {
-          Icon(
-            Icons.AutoMirrored.Filled.Send,
-            contentDescription = null,
-            modifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_SEND_ICON),
+          ButtonIconLabel(
+            icon = Icons.AutoMirrored.Filled.Send,
+            label = stringResource(R.string.summary_debrief_send),
+            iconModifier = Modifier.testTag(SummaryTags.DEBRIEF_QUESTION_SEND_ICON),
+            gap = AppTheme.spacing.xs,
           )
-          Spacer(Modifier.width(AppTheme.spacing.xs))
-          Text(stringResource(R.string.summary_debrief_send))
         }
         OutlinedButton(
           onClick = callbacks.onEnough,

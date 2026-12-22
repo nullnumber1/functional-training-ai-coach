@@ -112,7 +112,12 @@ internal class RunAdjustController(
       .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = null)
 
   init {
-    scope.launch { records.collect { record -> currentPlan = record?.plan } }
+    scope.launch {
+      records.collect { record ->
+        currentPlan = record?.plan
+        sheets.update { open -> (open as? RunSheet.Technique)?.follow(currentPlan) ?: open }
+      }
+    }
     // Dictated text follows the same append rule as a typed edit (F6, F11).
     scope.launch {
       dictation.recognizedText.collect { recognized ->
@@ -170,15 +175,17 @@ internal class RunAdjustController(
   /**
    * Publishes the technique of one position; the block position and the timer are left alone. One
    * catalog read, then an atomic publish only if no sheet opened meanwhile, so a sheet opened by
-   * another action is never overwritten by this hint.
+   * another action is never overwritten by this hint. The plan may change during the catalog read,
+   * so the position is looked up in the latest one.
    */
   private suspend fun publishTechnique(block: Int, item: Int) {
+    val plan = record()?.plan
     val source =
-      record()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)?.takeIf {
-        sheets.value == null
-      } ?: return
+      plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)?.takeIf { sheets.value == null }
+        ?: return
     val content = catalog.techniqueOf(source) ?: return
-    sheets.update { open -> open ?: RunSheet.Technique(block, item, content) }
+    val technique = RunSheet.Technique(block, item, content, plan = plan)
+    sheets.update { open -> open ?: technique.follow(currentPlan) }
   }
 
   /**
@@ -468,18 +475,15 @@ internal class RunAdjustController(
   }
 
   /**
-   * A technique opened over the written sheet stays, but no longer returns to it. A picker row has
-   * no place in the plan, so its technique gives up the item and shows no dose or note of the plan.
+   * A technique opened over the written sheet stays, but no longer returns to it. Its place in the
+   * plan may now hold another exercise and a picker row never had one, so it gives up the item: it
+   * shows its own draft or nothing, never a dose or a note of the plan.
    */
   private fun close(source: OpenSheet) {
     sheets.update { open ->
       when {
         open.identity(openings) != source -> open
-        open is RunSheet.Technique ->
-          open.copy(
-            returnTo = null,
-            item = if (open.returnTo is RunSheet.ExercisePicker) -1 else open.item,
-          )
+        open is RunSheet.Technique -> open.copy(returnTo = null, item = -1)
         else -> null
       }
     }
@@ -487,6 +491,30 @@ internal class RunAdjustController(
 
   private fun openSheet(): OpenSheet? = sheets.value.identity(openings)
 }
+
+/**
+ * Keeps the technique of a plan row on its exercise in the [stored] plan, so the sheet never shows
+ * the dose or the note of the exercise that moved into its place. A changed dose keeps the place.
+ */
+private fun RunSheet.Technique.follow(stored: WorkoutPlan?): RunSheet.Technique {
+  if (plan == null || stored == null || plan == stored) return this
+  val position = PlanPosition(block, item)
+  val place = stored.locate(plan, position) ?: position.takeIf { stored.hasSameExercise(plan, it) }
+  return if (place == null) copy(item = -1, plan = null)
+  else copy(block = place.block, item = place.item ?: -1, plan = stored)
+}
+
+/** Whether this plan lost no block and no exercise and has the same exercise at [position]. */
+private fun WorkoutPlan.hasSameExercise(before: WorkoutPlan, position: PlanPosition): Boolean {
+  val index = position.item ?: return false
+  val old = before.blocks.getOrNull(position.block)?.items.orEmpty()
+  val new = blocks.getOrNull(position.block)?.items.orEmpty()
+  val sameSize = blocks.size == before.blocks.size && new.size == old.size
+  return sameSize && index in old.indices && new[index].isSameExerciseAs(old[index])
+}
+
+private fun Item.isSameExerciseAs(other: Item): Boolean =
+  exerciseId == other.exerciseId && newExercise?.name == other.newExercise?.name
 
 /** The sheet that writes, whatever its draft holds now; [opening] tells a reopened one apart. */
 private data class OpenSheet(

@@ -3,12 +3,10 @@ package com.nullnumber1.aifit.features.summary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -46,6 +43,7 @@ import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.history.formatRunClock
 import com.nullnumber1.aifit.core.model.history.parseRunClock
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.technique.TechniqueNameLink
@@ -224,13 +222,11 @@ internal fun ReviewEditorBody(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(ReviewEditors.SAVE),
     ) {
-      Icon(
-        Icons.Default.Check,
-        contentDescription = null,
-        modifier = Modifier.testTag(ReviewEditors.SAVE_ICON),
+      ButtonIconLabel(
+        icon = Icons.Default.Check,
+        label = stringResource(R.string.summary_save),
+        iconModifier = Modifier.testTag(ReviewEditors.SAVE_ICON),
       )
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(stringResource(R.string.summary_save))
     }
   }
 }

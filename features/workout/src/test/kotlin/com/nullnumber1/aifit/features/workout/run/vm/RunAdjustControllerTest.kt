@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.removeItem
 import com.nullnumber1.aifit.core.model.withItem
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -290,6 +292,98 @@ class RunAdjustControllerTest {
       assertNull(technique.returnTo)
       assertEquals(-1, technique.item)
     }
+
+  @Test
+  fun `a plan technique opened during a delete never moves to the next exercise`() =
+    runTest(dispatcher) {
+      assertEquals(-1, techniqueItemAfterDelete(deleted = 0, opened = 0))
+    }
+
+  @Test
+  fun `a plan technique of a deleted last exercise gives up its place`() =
+    runTest(dispatcher) {
+      assertEquals(-1, techniqueItemAfterDelete(deleted = 2, opened = 2))
+    }
+
+  @Test
+  fun `a plan technique follows its exercise when an earlier one is deleted`() =
+    runTest(dispatcher) {
+      assertEquals(1, techniqueItemAfterDelete(deleted = 0, opened = 2))
+    }
+
+  @Test
+  fun `a plan technique keeps its place when its dose is saved`() =
+    runTest(dispatcher) {
+      val fake = FakeRunWorkouts(threeExercises())
+      val (controller, sheets) = fixture(EditableRunWorkouts(fake))
+      controller.onEvent(RunAdjustEvent.OpenTechniqueItem(STRENGTH, 1))
+      advanceUntilIdle()
+
+      fake.flow.update {
+        it?.copy(plan = it.plan.withItem(STRENGTH, 1, newItem("lunge").copy(reps = 4)))
+      }
+      advanceUntilIdle()
+
+      assertEquals(1, assertIs<RunSheet.Technique>(sheets.value).item)
+    }
+
+  @Test
+  fun `the technique of a deleted draft keeps its text and gives up the place in the plan`() =
+    runTest(dispatcher) {
+      val workouts = EditableRunWorkouts(FakeRunWorkouts(threeExercises()))
+      val gate = CompletableDeferred<Unit>()
+      workouts.afterApply = { gate.await() }
+      val (controller, sheets) = fixture(workouts)
+      controller.openFirstExercise()
+      advanceUntilIdle()
+
+      controller.onEvent(DeleteItem(STRENGTH, 0))
+      controller.onEvent(RunAdjustEvent.OpenTechniqueFromItem)
+      runCurrent()
+      val opened = assertIs<RunSheet.Technique>(sheets.value)
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      val technique = assertIs<RunSheet.Technique>(sheets.value)
+      assertEquals(opened.content, technique.content)
+      assertEquals(opened.draft, technique.draft)
+      assertNull(technique.returnTo)
+      assertEquals(-1, technique.item)
+    }
+
+  /** Taps Delete, closes the sheet and opens the technique of a plan row before the write ends. */
+  private fun TestScope.techniqueItemAfterDelete(deleted: Int, opened: Int): Int {
+    val workouts = EditableRunWorkouts(FakeRunWorkouts(threeExercises()))
+    val gate = CompletableDeferred<Unit>()
+    workouts.beforeApply = { gate.await() }
+    val (controller, sheets) = fixture(workouts)
+    controller.onEvent(Open)
+    controller.onEvent(OpenItem(STRENGTH, deleted))
+    advanceUntilIdle()
+
+    controller.onEvent(DeleteItem(STRENGTH, deleted))
+    runCurrent()
+    controller.onEvent(RunAdjustEvent.DismissSheet)
+    controller.onEvent(RunAdjustEvent.OpenTechniqueItem(STRENGTH, opened))
+    runCurrent()
+    val before = assertIs<RunSheet.Technique>(sheets.value)
+    assertEquals(opened, before.item)
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(1, workouts.edits.size)
+    val after = assertIs<RunSheet.Technique>(sheets.value)
+    assertEquals(before.content, after.content)
+    return after.item
+  }
+
+  private fun threeExercises(): WorkoutRecord {
+    val record = RunVmFixtures.record(completedBlocks = setOf(WARMUP))
+    val items = listOf("squat", "lunge", "cat_cow").map(::newItem)
+    val blocks = record.plan.blocks.toMutableList()
+    blocks[STRENGTH] = blocks[STRENGTH].copy(items = items)
+    return record.copy(plan = record.plan.copy(blocks = blocks))
+  }
 
   @Test
   fun `a save of a changed exercise closes the sheet with a message and writes nothing`() =

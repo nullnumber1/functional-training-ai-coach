@@ -64,7 +64,7 @@ class CheckinViewModelTest {
     }
 
   @Test
-  fun `partner flag is off by default and is not saved across process death`() =
+  fun `partner flag is off by default and is saved across process death`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle()
       val first = CheckinViewModel(FakeGenerator(), savedState = handle)
@@ -73,11 +73,11 @@ class CheckinViewModelTest {
 
       first.onEvent(CheckinReducer.Event.PartnerToggled)
       assertTrue(first.state.value.form.withPartner)
-      assertFalse("withPartner" in handle.keys())
+      assertEquals(true, handle.get<Boolean>("withPartner"))
 
       val second = CheckinViewModel(FakeGenerator(), savedState = handle)
       runCurrent()
-      assertFalse(second.state.value.form.withPartner)
+      assertTrue(second.state.value.form.withPartner)
     }
 
   @Test

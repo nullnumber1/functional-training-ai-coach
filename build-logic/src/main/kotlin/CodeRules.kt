@@ -25,6 +25,12 @@ object CodeRules {
       Regex("""\bSystem\s*\.\s*(out|err)\b""") to "System.out/err in production; use a logger",
     )
 
+  private val buttonCall =
+    Regex("""\b(?:Button|OutlinedButton|FilledTonalButton|ElevatedButton|TextButton)\s*[({]""")
+  private val declaredFunction = Regex("""\bfun\s+(?:[\w.<>]+\.)?$""")
+  private val iconCall = Regex("""\bIcon\s*\(""")
+  private val textCall = Regex("""\bText\s*\(""")
+
   private val documentationAddress =
     Regex("""\bexample\.(com|org|net)\b|\b(192\.0\.2|198\.51\.100|203\.0\.113)\.\d""")
 
@@ -101,8 +107,46 @@ object CodeRules {
       code.lines().flatMapIndexed { index, line ->
         rules.filter { it.first.containsMatchIn(line) }.map { Violation(index + 1, it.second) }
       }
+    val buttons = if (production) buttonsWithOwnIcon(code) else emptyList()
     val addresses = if (production) scanAddresses(source, skipComments = true) else emptyList()
-    return calls + suppressions(source, code) + addresses
+    return calls + buttons + suppressions(source, code) + addresses
+  }
+
+  /**
+   * A button with its own `Icon` and `Text` leaves the icon at the edge once the label wraps; the
+   * shared `ButtonIconLabel` keeps them together.
+   */
+  private fun buttonsWithOwnIcon(code: String): List<Violation> =
+    buttonCall
+      .findAll(code)
+      .filterNot { declaredFunction.containsMatchIn(code.substring(0, it.range.first)) }
+      .filter { match ->
+        val call = code.substring(match.range.first, endOfCall(code, match.range.last))
+        iconCall.containsMatchIn(call) && textCall.containsMatchIn(call)
+      }
+      .map { match ->
+        Violation(
+          code.lineNumberAt(match.range.first),
+          "a button with its own Icon and Text; use ButtonIconLabel",
+        )
+      }
+      .toList()
+
+  /** End of a call whose first bracket is at [open]: its arguments and its trailing lambda. */
+  private fun endOfCall(code: String, open: Int): Int {
+    val end = endOfBrackets(code, open)
+    val next = (end until code.length).firstOrNull { !code[it].isWhitespace() }
+    val hasLambda = code[open] == '(' && next != null && code[next] == '{'
+    return if (hasLambda) endOfBrackets(code, next) else end
+  }
+
+  private fun endOfBrackets(code: String, open: Int): Int {
+    var depth = 0
+    for (i in open until code.length) {
+      if (code[i] in "({") depth++ else if (code[i] in ")}") depth--
+      if (depth == 0) return i + 1
+    }
+    return code.length
   }
 
   /** Production resources (XML, JSON): only documentation addresses are checked. */

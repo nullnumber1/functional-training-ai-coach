@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,6 +104,7 @@ import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.BlockSummary
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
@@ -127,6 +127,7 @@ import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.doseText
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.hasMetconResultScore
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
@@ -373,14 +374,10 @@ private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) 
       contentPadding =
         PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {
-      Icon(
-        Icons.AutoMirrored.Filled.ArrowBack,
-        contentDescription = null,
-        modifier = Modifier.testTag(DETAIL_BACK_ICON_TAG),
-      )
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(
-        stringResource(R.string.history_detail_back),
+      ButtonIconLabel(
+        icon = Icons.AutoMirrored.Filled.ArrowBack,
+        label = stringResource(R.string.history_detail_back),
+        iconModifier = Modifier.testTag(DETAIL_BACK_ICON_TAG),
         style = MaterialTheme.typography.titleMedium,
       )
     }
@@ -707,13 +704,11 @@ private fun DebriefPendingActions(
           Modifier.fillMaxWidth()
             .heightIn(min = AppTheme.sizes.primaryAction * LocalDensity.current.fontScale),
       ) {
-        if (state.processing) {
-          LoadingIndicator()
-        } else {
-          Icon(Icons.Filled.Refresh, contentDescription = null)
-        }
-        Spacer(Modifier.width(AppTheme.spacing.s))
-        Text(stringResource(R.string.history_detail_debrief_process_now))
+        ButtonIconLabel(
+          icon = Icons.Filled.Refresh,
+          label = stringResource(R.string.history_detail_debrief_process_now),
+          loading = state.processing,
+        )
       }
       if (state.processError) {
         Text(
@@ -955,9 +950,10 @@ private fun BlocksSection(
                 ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
               }
             }
-            if (block.metconResult != null) {
+            val metconResult = block.metconResult
+            if (metconResult != null && hasMetconResultScore(metconResult, block.format)) {
               row("result") {
-                val result = metconResultParts(block.metconResult)
+                val result = metconResultParts(metconResult, block.format)
                 IslandRow(
                   stringResource(R.string.history_detail_result),
                   headlineStyle = MaterialTheme.typography.titleMedium,

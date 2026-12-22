@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,6 +70,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.AssetImage
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
@@ -333,9 +333,11 @@ private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      Icon(Icons.Default.Refresh, contentDescription = null)
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(stringResource(R.string.catalog_retry), style = MaterialTheme.typography.titleMedium)
+      ButtonIconLabel(
+        icon = Icons.Default.Refresh,
+        label = stringResource(R.string.catalog_retry),
+        style = MaterialTheme.typography.titleMedium,
+      )
     }
   }
 }

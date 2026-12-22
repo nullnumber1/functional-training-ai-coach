@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,6 +81,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -95,6 +95,7 @@ import com.nullnumber1.aifit.core.ui.component.isLowWindow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -111,7 +112,6 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
-import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 /** Test hooks for the two title rows of the collapsing header. */
@@ -368,6 +368,7 @@ private fun ContentBody(
                     )
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(scrollState)
+                    .keepCursorClearOfFades(scrollState)
                     .padding(AppTheme.spacing.l)
                     .testTag(PreviewActionTags.SCROLL),
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
@@ -418,10 +419,11 @@ private fun ContentBody(
 }
 
 /**
- * Scrolls the requested block to the top of the viewport once. The target waits for both the block
- * position and the viewport origin, and the flag keeps a later layout pass or the owner's own
- * scrolling from moving the plan again. It is saved with the scroll position: rotation, process
- * death or coming back from the run must not jump to the block a second time.
+ * Scrolls the requested block to the top of the viewport once, right below the fade that dims
+ * whatever scrolls under the top edge. The target waits for both the block position and the
+ * viewport origin, and the flag keeps a later layout pass or the owner's own scrolling from moving
+ * the plan again. It is saved with the scroll position: rotation, process death or coming back from
+ * the run must not jump to the block a second time.
  *
  * A programmatic scroll does not pass through the header, so the header is collapsed here, as it is
  * after a drag to the same place. Otherwise it would stay expanded over scrolled content and jump
@@ -435,12 +437,14 @@ private fun ScrollToBlockOnce(
   scrollState: ScrollState,
   topBarSettle: TwoRowsTopBarSettle,
 ) {
+  // The height of the fade that fadeOverflowToBackground draws at the top edge.
+  val topFade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
   var scrolled by rememberSaveable(blockIndex) { mutableStateOf(false) }
   LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolled) {
     if (scrolled) return@LaunchedEffect
     val index = blockIndex ?: return@LaunchedEffect
     val top = blockTops[index] ?: return@LaunchedEffect
-    val target = (scrollState.value + top - viewportOrigin.y).roundToInt()
+    val target = (scrollState.value + top - viewportOrigin.y - topFade).toInt()
     scrollState.scrollTo(target.coerceAtLeast(0))
     // A title that is not measured yet settles against the new scroll position by itself.
     val titleHeight = topBarSettle.expandedRowHeight
@@ -525,7 +529,7 @@ private fun Modifier.unpinnedInsets(lowWindow: Boolean): Modifier =
     this
   }
 
-/** The size of the plan and the reason for it. */
+/** The size of the plan and the reason for it; a free run has no reason to show (#715). */
 @Composable
 private fun ColumnScope.PreviewSummary(state: PreviewUiState.Content) {
   StatTileRow(
@@ -536,7 +540,7 @@ private fun ColumnScope.PreviewSummary(state: PreviewUiState.Content) {
     ),
     modifier = Modifier.fillMaxWidth().entrance(0).testTag(PREVIEW_CONTENT_COLUMN_TAG),
   )
-  CoachNote(state.rationale, Modifier.entrance(1))
+  if (state.rationale.isNotBlank()) CoachNote(state.rationale, Modifier.entrance(1))
 }
 
 /**
@@ -672,13 +676,13 @@ private fun PreviewStart(
           .fillMaxWidth()
           .heightIn(min = AppTheme.sizes.primaryAction),
     ) {
-      Icon(Icons.Default.PlayArrow, contentDescription = null)
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(
-        stringResource(
-          if (state.inProgress) R.string.preview_continue_workout
-          else R.string.preview_start_workout,
-        ),
+      ButtonIconLabel(
+        icon = Icons.Default.PlayArrow,
+        label =
+          stringResource(
+            if (state.inProgress) R.string.preview_continue_workout
+            else R.string.preview_start_workout,
+          ),
         style = MaterialTheme.typography.titleMedium,
       )
     }
