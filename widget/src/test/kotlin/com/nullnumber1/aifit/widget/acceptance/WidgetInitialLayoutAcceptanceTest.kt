@@ -1,4 +1,4 @@
-package com.nullnumber1.aifit.widget
+package com.nullnumber1.aifit.widget.acceptance
 
 import android.content.Context
 import android.content.res.Configuration
@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.widget.R
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.test.Test
