@@ -79,6 +79,22 @@ private const val REST_STEPS = 5
 private const val REST_STEP_MS = 50L
 private const val SETTLE_MS = 2_000L
 
+/** The finger goes for the drag this long after the tap, inside the range of the record. */
+private const val FLING_PAUSE_MS = 50L
+private const val FLING_STEPS = 4
+
+/** The drag passes a part of the free room under the field: the fling must not hide it alone. */
+private const val FLING_ROOM_SHARE = 0.2f
+private val longestFlingDrag = 24.dp
+private val leastFlingRoom = 24.dp
+
+/** What is left of a fling that nothing stops. */
+private val restOfFling = 4.dp
+
+/** The height that a rising keyboard gains in one frame: 300 dp in a quarter of a second. */
+private val keyboardStep = 20.dp
+private const val FLING_FRAMES = 60
+
 /** What a screen reader hears about a text field: its text changed, or its cursor moved. */
 internal data class FieldEvent(val textChanged: Boolean, val cursor: Int)
 
@@ -258,6 +274,139 @@ internal class CursorLineStage(
     )
   }
 
+  /**
+   * The state of the record: the field had the focus before, the keyboard is closed with Back, and
+   * the form stands as far down as it goes, or with the field in the middle.
+   */
+  fun focusAndCloseKeyboard(line: Int, keyboard: Dp) {
+    focusLine(line, keyboard)
+    hideKeyboard()
+    centerLine(line)
+  }
+
+  /**
+   * Taps [line] (twice with [doubleTap]) and flings the content down. Returns in the first frames
+   * of the fling, and from then on the time stands still between the calls until [settle].
+   */
+  fun tapAndFling(line: Int, doubleTap: Boolean = false) {
+    val before = drag(line, doubleTap, lift = true)
+    compose.mainClock.advanceTimeByFrame()
+    val lifted = scrolled
+    compose.mainClock.advanceTimeByFrame()
+    assertTrue(lifted < before, "setup: the finger did not move the form: $before, $lifted")
+    assertTrue(scrolled < lifted, "setup: the form does not fling: $lifted, $scrolled")
+    assertFieldVisible()
+  }
+
+  /** The keyboard covers the field under the finger, which then goes on and flings. */
+  fun tapAndFlingUnderKeyboard(line: Int, keyboard: Dp) {
+    drag(line, doubleTap = false, lift = false)
+    assertFieldVisible()
+    setKeyboard(keyboard)
+    repeat(2) { compose.mainClock.advanceTimeByFrame() }
+    assertFieldCovered()
+    val step = Offset(0f, px(longestFlingDrag) / FLING_STEPS)
+    root().performTouchInput {
+      repeat(FLING_STEPS) { moveBy(step) }
+      up()
+    }
+  }
+
+  /** Opens the keyboard over a running fling, at once or [rising] in frames. */
+  fun coverDuringFling(keyboard: Dp, rising: Boolean = false) {
+    val from = scrolled
+    val positions = mutableListOf(from)
+    var height = if (rising) 0.dp else keyboard
+    repeat(FLING_FRAMES) {
+      if (rising && height < keyboard) height = minOf(height + keyboardStep, keyboard)
+      setKeyboard(height)
+      compose.mainClock.advanceTimeByFrame()
+      positions += scrolled
+    }
+    assertNoReturn(positions)
+    assertFieldCovered()
+    assertTrue(
+      positions.last() < from - px(restOfFling),
+      "the keyboard cut the fling off: $positions",
+    )
+    assertStays()
+  }
+
+  /** The screen may go on in the direction of the finger, but not back. */
+  fun assertFlingDoesNotReturn() {
+    val positions = mutableListOf(scrolled)
+    repeat(FLING_FRAMES) {
+      compose.mainClock.advanceTimeByFrame()
+      positions += scrolled
+    }
+    assertNoReturn(positions)
+    assertStays()
+  }
+
+  fun keyboardDuringFling(height: Dp) {
+    setKeyboard(height)
+    repeat(2) { compose.mainClock.advanceTimeByFrame() }
+  }
+
+  /** As dictation does it: the text is replaced while the form still moves. */
+  fun replaceTextDuringFling(changed: String) {
+    field().performTextReplacement(changed)
+    repeat(2) { compose.mainClock.advanceTimeByFrame() }
+  }
+
+  /** Lets the time run by itself again and gives a late return the time to happen. */
+  private fun assertStays() {
+    val stopped = scrolled
+    compose.mainClock.autoAdvance = true
+    settle()
+    assertTrue(scrolled <= stopped + 1f, "the screen went back later: $stopped, $scrolled")
+  }
+
+  private fun assertNoReturn(positions: List<Float>) {
+    val back = positions.zipWithNext().firstOrNull { (from, to) -> to > from + 1f }
+    assertEquals(null, back, "the screen went back to the cursor: $positions")
+  }
+
+  /** Lifts the finger while it moves, so its speed is not lost. */
+  private fun drag(line: Int, doubleTap: Boolean, lift: Boolean): Float {
+    val target = wordInRoot(line)
+    val area = viewport()
+    val room = area.bottom - fieldNode().boundsInRoot.bottom
+    assertTrue(room >= px(leastFlingRoom), "setup: only $room px are free under the field")
+    val travel = minOf(room * FLING_ROOM_SHARE, px(longestFlingDrag))
+    val start = Offset(area.center.x, area.top + area.height * DRAG_START)
+    val before = scrolled
+    assertTrue(before > px(longestFlingDrag) * 2, "setup: the form stands at its start: $before")
+    compose.mainClock.autoAdvance = false
+    root().performTouchInput {
+      val step = Offset(0f, (viewConfiguration.touchSlop + travel) / FLING_STEPS)
+      if (doubleTap) doubleClick(target) else click(target)
+      advanceEventTime(FLING_PAUSE_MS)
+      down(start)
+      repeat(FLING_STEPS) { moveBy(step) }
+      if (lift) up()
+    }
+    field().assertIsFocused()
+    return before
+  }
+
+  private fun setKeyboard(height: Dp) {
+    compose.runOnUiThread { keyboardPx = px(height).toInt() }
+    compose.waitForIdle()
+  }
+
+  private fun assertFieldVisible() {
+    val field = fieldNode()
+    val bottom = field.positionInRoot.y + field.size.height
+    assertTrue(bottom < viewport().bottom, "setup: the field left the screen before the keyboard")
+  }
+
+  private fun assertFieldCovered() {
+    val field = fieldNode()
+    val bottom = field.positionInRoot.y + field.size.height
+    assertTrue(bottom > viewport().bottom, "the field is on the screen again, or was not covered")
+  }
+
   fun doubleTapLine(line: Int) {
     val target = wordInRoot(line)
     root().performTouchInput { doubleClick(target) }
@@ -405,6 +554,7 @@ internal class CursorLineStage(
   }
 
   private fun wordInRoot(line: Int): Offset {
+    if (text.isEmpty()) return fieldNode().boundsInRoot.center
     val layout = layout()
     val letter = layout.getBoundingBox(layout.getLineStart(line) + 2)
     return letter.center + textStart()

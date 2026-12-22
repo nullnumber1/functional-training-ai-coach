@@ -1,7 +1,6 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +55,7 @@ class CursorInViewTest {
   private lateinit var scope: CoroutineScope
   private var text by mutableStateOf(NOTE)
   private var viewportHeight by mutableStateOf(300.dp)
+  private var above by mutableStateOf(0.dp)
 
   @Test
   fun `the line stays clear of the fades on the way up and down`() {
@@ -207,6 +207,66 @@ class CursorInViewTest {
   }
 
   @Test
+  fun `the keyboard over a short field does not stop a fling after a tap`() {
+    showShortField()
+    flingAfterTap(fingerRests = false)
+    val lifted = scroll.value
+
+    compose.runOnIdle { viewportHeight = 100.dp }
+    val positions =
+      List(30) {
+        compose.mainClock.advanceTimeByFrame()
+        scroll.value
+      }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertTrue(positions.last() < lifted - px(4.dp), "the fling is cut off at $positions")
+    assertEquals(positions.sortedDescending(), positions, "the screen turned back")
+    assertTrue(scroll.value <= positions.last(), "the screen went back later")
+  }
+
+  @Test
+  fun `a keyboard that opens after a short scroll does not go back to the field`() {
+    showShortField()
+    flingAfterTap(fingerRests = true)
+    repeat(10) { compose.mainClock.advanceTimeByFrame() }
+    val left = scroll.value
+
+    compose.runOnIdle { viewportHeight = 100.dp }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertEquals(left, scroll.value)
+  }
+
+  @Test
+  fun `the keyboard of a tap right after a scroll brings the field back`() {
+    showShortField()
+    flingAfterTap(fingerRests = true)
+    repeat(10) { compose.mainClock.advanceTimeByFrame() }
+
+    viewport().performTouchInput { click(shortField()) }
+    compose.runOnIdle { viewportHeight = 100.dp }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertClear()
+  }
+
+  @Test
+  fun `a viewport that shrinks long after a scroll brings a short field back`() {
+    showShortField()
+    flingAfterTap(fingerRests = true)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    compose.runOnIdle { viewportHeight = 100.dp }
+
+    assertClear()
+  }
+
+  @Test
   fun `a move of the cursor is not a change of the text for accessibility`() {
     show()
     field().performClick()
@@ -274,7 +334,7 @@ class CursorInViewTest {
       scope = rememberCoroutineScope()
       AppTheme {
         Surface {
-          Column(
+          FormColumn(
             Modifier.height(viewportHeight)
               .fillMaxWidth()
               .fadeOverflowToColor(scroll.canScrollBackward, { Color.White }, fromTop = true)
@@ -283,6 +343,7 @@ class CursorInViewTest {
               .keepCursorClearOfFades(scroll)
               .testTag(VIEWPORT),
           ) {
+            Spacer(Modifier.height(above))
             val input = rememberLimitedInput(text, maxLength = 1000) { text = it }
             BasicTextField(
               value = input.value,
@@ -299,6 +360,39 @@ class CursorInViewTest {
       }
     }
     compose.waitForIdle()
+  }
+
+  /** One line in the middle of the viewport, with room to scroll on both sides. */
+  private fun showShortField() {
+    text = "Line 0"
+    above = 600.dp
+    show()
+    scrollTo(px(480.dp))
+  }
+
+  private fun shortField(): Offset {
+    val origin = viewport().fetchSemanticsNode().boundsInRoot.topLeft
+    return field().fetchSemanticsNode().boundsInRoot.center - origin
+  }
+
+  /** Moves the content down and returns with the clock stopped; a finger that rests ends there. */
+  private fun flingAfterTap(fingerRests: Boolean) {
+    val target = shortField()
+    val step = Offset(0f, px(10.dp).toFloat())
+    compose.mainClock.autoAdvance = false
+    viewport().performTouchInput {
+      click(target)
+      advanceEventTime(50)
+      down(topCenter + Offset(0f, 1f))
+      repeat(4) { moveBy(step) }
+      if (fingerRests) repeat(5) { move(50) }
+      up()
+    }
+    repeat(2) { compose.mainClock.advanceTimeByFrame() }
+    val bottom = field().fetchSemanticsNode().boundsInRoot.bottom
+    val viewport = viewport().fetchSemanticsNode().boundsInRoot
+    assertTrue(bottom < viewport.bottom, "setup: the field left the screen without the keyboard")
+    assertTrue(bottom > viewport.top + px(100.dp), "setup: the keyboard does not cover the field")
   }
 
   private fun field() = compose.onNode(hasSetTextAction())

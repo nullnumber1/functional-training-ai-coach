@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +35,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** Longer than a keyboard takes to start after a tap. */
+private const val KEYBOARD_START_MS = 500L
+
 /**
  * Keeps the line with the cursor clear of the scroll-edge fades (#722). It stands directly after
  * the `verticalScroll` of [scrollState], in a container with [fadeOverflowToBackground].
@@ -48,8 +53,9 @@ import kotlinx.coroutines.launch
  * time wins: the screen does not go back to the cursor.
  *
  * When the viewport shrinks, usually under the keyboard, a line that was visible stays visible,
- * unless the user scrolls at that moment. [followResize] turns this off for a screen that shows
- * more than the line then.
+ * unless the user has just scrolled. The scroll container follows a covered field by itself too,
+ * and only a [FormColumn] holds it back then. [followResize] turns the following off for a screen
+ * that shows more than the line.
  */
 fun Modifier.keepCursorClearOfFades(
   scrollState: ScrollState,
@@ -91,8 +97,13 @@ private class CursorInViewNode(
   /** The cursor that waits for a possible second tap; null when it need not be shown any more. */
   private var pending: (() -> Rect?)? = null
   private var dragging: Job? = null
-  /** From the first move of the finger until the scroll it has started comes to rest. */
-  private var scrolledByFinger = false
+  /** Whether the finger that is or was on the screen has scrolled. */
+  private var dragged = false
+  /** For a container that is no [FormColumn]. */
+  private val ownScroll = UserScroll(object : BringIntoViewSpec {})
+  private val userScroll: UserScroll
+    get() = currentValueOf(LocalBringIntoViewSpec) as? UserScroll ?: ownScroll
+
   private var resizing: Job? = null
   private var following: Job? = null
   private var pressed by mutableStateOf(false)
@@ -100,6 +111,10 @@ private class CursorInViewNode(
   private var touchedAt: Long? = null
 
   override fun onAttach() = observe(scrollState)
+
+  override fun onDetach() {
+    userScroll.wins = false
+  }
 
   fun update(scrollState: ScrollState, followResize: () -> Boolean) {
     this.followResize = followResize
@@ -112,20 +127,38 @@ private class CursorInViewNode(
     resizing?.cancel()
     resizing = coroutineScope.launch { followShrinkingViewport(scroll) }
     dragging?.cancel()
-    scrolledByFinger = false
+    userScroll.wins = false
     dragging = coroutineScope.launch {
       scroll.interactionSource.interactions.collectLatest {
         if (it is DragInteraction.Start) {
           pending = null
-          scrolledByFinger = true
-        } else if (scrolledByFinger) {
+          dragged = true
+          userScroll.wins = true
+        } else if (userScroll.wins) {
           // The fling starts after the end of the drag, but before the next frame.
           withFrameMillis {}
           snapshotFlow { scroll.isScrollInProgress }.first { !it }
-          scrolledByFinger = false
+          awaitSteadyViewport(scroll)
+          userScroll.wins = false
         }
       }
     }
+  }
+
+  /**
+   * The keyboard of a tap before the scroll may open or still rise when the scroll is over. Counts
+   * frames for the same reason as [awaitNoSecondTap].
+   */
+  private suspend fun awaitSteadyViewport(scroll: ScrollState) {
+    var height = scroll.viewportSize
+    var changedAt = withFrameMillis { it }
+    do {
+      val now = withFrameMillis { it }
+      if (scroll.viewportSize != height) {
+        height = scroll.viewportSize
+        changedAt = now
+      }
+    } while (now - changedAt < KEYBOARD_START_MS)
   }
 
   override fun onFocusEvent(focusState: FocusState) {
@@ -141,6 +174,9 @@ private class CursorInViewNode(
       PointerEventType.Release -> {
         pressed = pointerEvent.changes.any { it.pressed }
         touchedAt = pointerEvent.changes.maxOfOrNull { it.uptimeMillis }
+        if (pointerEvent.type == PointerEventType.Press) dragged = false
+        // A tap after the scroll: its keyboard brings the line back as usual.
+        else if (!dragged) userScroll.wins = false
       }
       // The wheel of a mouse scrolls without a drag.
       PointerEventType.Scroll -> pending = null
@@ -164,6 +200,7 @@ private class CursorInViewNode(
       if (pending !== area) return
       pending = null
     }
+    userScroll.wins = false
     bringIntoView { area()?.clearOfFades() }
   }
 
@@ -190,7 +227,7 @@ private class CursorInViewNode(
         val wasVisible = line != null && line.top in visible && line.bottom in visible
         // A request that still runs adapts to the new height by itself.
         // A fling would give way to it, and the screen would go back to the line.
-        val idle = following?.isActive != true && !scrolledByFinger
+        val idle = following?.isActive != true && !userScroll.wins
         val mayHide = shrunk && idle && wasVisible
         if (mayHide && followResize()) {
           following = coroutineScope.launch { bringIntoView { cursor?.invoke()?.clearOfFades() } }
