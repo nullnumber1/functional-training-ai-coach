@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -93,7 +92,6 @@ internal fun LanguageRow(
       }
     },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    contentPadding = PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     modifier = modifier,
   ) {
     Text(
