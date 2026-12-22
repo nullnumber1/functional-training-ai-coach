@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.JsonSchema
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.isRun
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -38,15 +39,6 @@ private const val MAX_EXTRA_REPS = 2_000
 private val MISSING_FIELDS =
   setOf("done", "reps", "kg", "timeSec", "distanceM", "rounds", "extraReps", "cappedOut")
 
-// Exact catalog ids of run items. A substring would also match crunches and runner's stretch.
-private val RUN_EXERCISE_IDS =
-  setOf(
-    "outdoor_run",
-    "treadmill_run",
-    "air_runner_run",
-    "Running_Treadmill",
-    "Trail_Running_Walking",
-  )
 private val RUN_FIELDS = setOf("distanceM", "timeSec")
 private val BLOCK_SCORE_FIELDS = setOf("rounds", "extraReps", "timeSec", "cappedOut")
 
@@ -334,7 +326,7 @@ class DebriefRequest(
         return@forEach
       }
       // A timed plank has a time but is not a run; a run fact on it has no field to fill.
-      if (!isRunItem(item)) return@forEach
+      if (!item.isRun()) return@forEach
       if (!seen.add(fact.blockIndex to fact.itemIndex)) {
         errors += "duplicate run fact for block ${fact.blockIndex} item ${fact.itemIndex}"
         return@forEach
@@ -344,8 +336,6 @@ class DebriefRequest(
       add(fact)
     }
   }
-
-  private fun isRunItem(item: Item): Boolean = item.exerciseId in RUN_EXERCISE_IDS
 
   /** Names the exact field in repair messages, including references added by validation. */
   private fun MissingField.describe(): String = buildString {
@@ -396,7 +386,7 @@ class DebriefRequest(
     when {
       ref.setIndex != null && item != null -> applicableSetField(item, ref.field)
       ref.itemIndex == null && ref.setIndex == null -> block.hasScore && blockField(ref.field)
-      item != null && ref.setIndex == null -> ref.field in RUN_FIELDS && isRunItem(item)
+      item != null && ref.setIndex == null -> ref.field in RUN_FIELDS && item.isRun()
       else -> false
     }
 
