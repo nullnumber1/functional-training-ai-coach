@@ -295,8 +295,10 @@ class WidgetMidnightRefreshAcceptanceTest {
     val horizon = now + 2.days
     val fromAlarms =
       shadowOf(alarms).scheduledAlarms.mapNotNull { alarm ->
-        val operation = alarm.operation ?: return@mapNotNull null
-        val wallClock = alarm.type == AlarmManager.RTC || alarm.type == AlarmManager.RTC_WAKEUP
+        // ScheduledAlarm has no public getter for the operation of an alarm.
+        val operation = @Suppress("DEPRECATION") alarm.operation ?: return@mapNotNull null
+        val type = alarm.getType()
+        val wallClock = type == AlarmManager.RTC || type == AlarmManager.RTC_WAKEUP
         val at =
           if (wallClock) Instant.fromEpochMilliseconds(alarm.triggerAtMs)
           else now + (alarm.triggerAtMs - SystemClock.elapsedRealtime()).milliseconds
