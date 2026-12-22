@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ai.context
 
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.summary.AttendanceBucket
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
@@ -63,7 +64,8 @@ object HistorySummaryRenderer {
       )
     }
     summary.metcons.forEach { history ->
-      val results = history.entries.joinToString("; ") { "${it.date} ${result(it.result)}" }
+      val results =
+        history.entries.joinToString("; ") { "${it.date} ${result(history.format, it.result)}" }
       add("${history.key}: $results")
     }
     addAll(summary.repeatedRuns.map { run -> repeatedRunLine(summary, run) })
@@ -134,11 +136,28 @@ object HistorySummaryRenderer {
     }
   }
 
-  private fun result(value: MetconResult): String =
-    when {
-      value.cappedOut -> "capped"
-      value.rounds != null -> "${value.rounds}${value.extraReps?.let { "+$it" } ?: ""}"
-      else -> value.timeSec?.toString() ?: "-"
+  /**
+   * A metcon score follows the format of its block: For Time is scored by time when it finished.
+   */
+  private fun result(format: BlockFormat, value: MetconResult): String =
+    if (format == BlockFormat.ForTime) {
+      when {
+        value.cappedOut -> "capped"
+        value.timeSec != null -> value.timeSec.toString()
+        (value.rounds ?: 0) > 0 || (value.extraReps ?: 0) > 0 ->
+          listOfNotNull(
+              value.rounds?.toString(),
+              value.extraReps?.takeIf { it > 0 }?.toString(),
+            )
+            .joinToString("+")
+        else -> "-"
+      }
+    } else {
+      when {
+        value.cappedOut -> "capped"
+        value.rounds != null -> "${value.rounds}${value.extraReps?.let { "+$it" } ?: ""}"
+        else -> value.timeSec?.toString() ?: "-"
+      }
     }
 }
 

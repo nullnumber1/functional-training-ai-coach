@@ -286,6 +286,76 @@ class HistorySummaryRendererTest {
       assertFalse(render(WeeklyAttendance(date, 0), emptyMap()).contains(text))
     }
   }
+
+  @Test
+  fun `a finished for time result reports its time instead of rounds`() {
+    assertEquals(
+      "2026-12-01 14; 2026-12-02 754",
+      metconLine(
+        BlockFormat.ForTime,
+        MetconResult(0, 0, null, 14, false),
+        MetconResult(0, 3, null, 754, false),
+      ),
+    )
+  }
+
+  @Test
+  fun `a capped for time result stays capped`() {
+    assertEquals(
+      "2026-12-01 capped; 2026-12-02 capped",
+      metconLine(
+        BlockFormat.ForTime,
+        MetconResult(0, 0, null, 600, true),
+        MetconResult(0, 4, null, 300, true),
+      ),
+    )
+  }
+
+  @Test
+  fun `a for time result without a time reports rounds and extra reps`() {
+    assertEquals(
+      "2026-12-01 2+5; 2026-12-02 -",
+      metconLine(
+        BlockFormat.ForTime,
+        MetconResult(0, 2, 5, null, false),
+        MetconResult(0, 0, null, null, false),
+      ),
+    )
+  }
+
+  @Test
+  fun `other metcon formats keep their rounds and extra reps instead of the time`() {
+    val result = MetconResult(0, 0, 3, 300, false)
+    for (format in
+      listOf(
+        BlockFormat.Amrap,
+        BlockFormat.Emom,
+        BlockFormat.Intervals,
+        BlockFormat.Tabata,
+      )) {
+      assertEquals("2026-12-01 0+3", metconLine(format, result), "$format")
+    }
+  }
+
+  private fun metconLine(format: BlockFormat, vararg results: MetconResult): String {
+    val start = LocalDate.of(2026, 12, 1)
+    val summary =
+      emptySummary()
+        .copy(
+          metcons =
+            listOf(
+              MetconHistory(
+                "metcon|squatx5",
+                format,
+                listOf("squat"),
+                results.mapIndexed { index, result ->
+                  MetconEntry(start.plusDays(index.toLong()), "w$index", result)
+                },
+              ),
+            ),
+        )
+    return HistorySummaryRenderer.render(summary).lines().last()
+  }
 }
 
 private fun summaryWithAllLayers(): HistorySummary =

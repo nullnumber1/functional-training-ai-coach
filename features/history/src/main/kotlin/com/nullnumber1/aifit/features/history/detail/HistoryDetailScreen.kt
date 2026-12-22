@@ -937,23 +937,25 @@ private fun BlocksSection(
             }
           }
           if (block.metconResult != null) {
-            row("result") {
-              val result = metconResultParts(block.metconResult)
-              IslandRow(
-                stringResource(R.string.history_detail_result),
-                headlineStyle = MaterialTheme.typography.titleMedium,
-                supportingContent = {
-                  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-                    if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
-                    if (result.capped) {
-                      StatusBadge(
-                        stringResource(CoreR.string.metcon_result_capped_only),
-                        BadgeTone.Neutral,
-                      )
+            val result = metconResultParts(block.metconResult, block.format)
+            if (result.parts.isNotEmpty() || result.capped) {
+              row("result") {
+                IslandRow(
+                  stringResource(R.string.history_detail_result),
+                  headlineStyle = MaterialTheme.typography.titleMedium,
+                  supportingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                      if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
+                      if (result.capped) {
+                        StatusBadge(
+                          stringResource(CoreR.string.metcon_result_capped_only),
+                          BadgeTone.Neutral,
+                        )
+                      }
                     }
-                  }
-                },
-              )
+                  },
+                )
+              }
             }
           }
         }

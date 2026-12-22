@@ -2,33 +2,68 @@ package com.nullnumber1.aifit.core.ui.label
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.ui.R
 
 /**
- * Splits a metcon result into readable doses. [parts] is empty when the result has neither rounds
- * nor time, even if it was capped out: the cap then stands alone as a badge.
+ * Splits a metcon result into readable doses according to the format of the block. A finished For
+ * Time block is scored by its time; a capped one by the cap badge and its counted rounds; without a
+ * time it is scored by its rounds and extra reps. [parts] is empty when the score has no value;
+ * [capped] then stands alone as a badge.
  */
 @Composable
-fun metconResultParts(result: MetconResult): MetconResultParts {
-  val rounds = result.rounds
-  val timeSec = result.timeSec
+fun metconResultParts(result: MetconResult, format: BlockFormat): MetconResultParts {
   val parts =
-    when {
-      rounds != null ->
-        listOfNotNull(
-          DosePart(rounds.toString(), pluralStringResource(R.plurals.dose_unit_rounds, rounds)),
-          result.extraReps
-            ?.takeIf { it > 0 }
-            ?.let { extra ->
-              DosePart(extra.toString(), pluralStringResource(R.plurals.dose_unit_reps, extra))
-            },
-        )
-      timeSec != null ->
-        durationPart(timeSec, R.string.dose_unit_seconds, R.string.dose_unit_minutes)
-          .segments
-          .map { segment -> DosePart(segment.value, segment.unit) }
-      else -> emptyList()
+    if (format == BlockFormat.ForTime) {
+      forTimeParts(result)
+    } else {
+      roundedParts(result)
     }
   return MetconResultParts(parts, result.cappedOut)
 }
+
+/** Dose parts of a For Time result; a cap replaces the time and hides zero rounds. */
+@Composable
+private fun forTimeParts(result: MetconResult): List<DosePart> =
+  when {
+    result.cappedOut -> listOfNotNull(roundsPart(result.rounds?.takeIf { it > 0 }))
+    result.timeSec != null -> timeParts(result.timeSec)
+    else ->
+      listOfNotNull(
+        roundsPart(result.rounds?.takeIf { it > 0 }),
+        extraRepsPart(result.extraReps),
+      )
+  }
+
+/**
+ * Dose parts of the other metcon formats: rounds with extra reps, or time when rounds are absent.
+ */
+@Composable
+private fun roundedParts(result: MetconResult): List<DosePart> =
+  when {
+    result.rounds != null ->
+      listOfNotNull(roundsPart(result.rounds), extraRepsPart(result.extraReps))
+    result.timeSec != null -> timeParts(result.timeSec)
+    else -> emptyList()
+  }
+
+@Composable
+private fun roundsPart(rounds: Int?): DosePart? = rounds?.let {
+  DosePart(it.toString(), pluralStringResource(R.plurals.dose_unit_rounds, it))
+}
+
+@Composable
+private fun extraRepsPart(extraReps: Int?): DosePart? =
+  extraReps
+    ?.takeIf { it > 0 }
+    ?.let {
+      DosePart(it.toString(), pluralStringResource(R.plurals.dose_unit_reps, it))
+    }
+
+@Composable
+private fun timeParts(timeSec: Int): List<DosePart> =
+  durationPart(timeSec, R.string.dose_unit_seconds, R.string.dose_unit_minutes).segments.map {
+    segment ->
+    DosePart(segment.value, segment.unit)
+  }
