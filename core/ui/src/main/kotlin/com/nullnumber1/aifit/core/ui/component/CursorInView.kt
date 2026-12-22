@@ -29,6 +29,7 @@ import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.unit.IntSize
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -46,8 +47,9 @@ import kotlinx.coroutines.launch
  * land on another line, or only stop the scroll, and select no word. A scroll by the user in that
  * time wins: the screen does not go back to the cursor.
  *
- * When the viewport shrinks, usually under the keyboard, a line that was visible stays visible.
- * [followResize] turns this off for a screen that shows more than the line then.
+ * When the viewport shrinks, usually under the keyboard, a line that was visible stays visible,
+ * unless the user scrolls at that moment. [followResize] turns this off for a screen that shows
+ * more than the line then.
  */
 fun Modifier.keepCursorClearOfFades(
   scrollState: ScrollState,
@@ -89,6 +91,8 @@ private class CursorInViewNode(
   /** The cursor that waits for a possible second tap; null when it need not be shown any more. */
   private var pending: (() -> Rect?)? = null
   private var dragging: Job? = null
+  /** From the first move of the finger until the scroll it has started comes to rest. */
+  private var scrolledByFinger = false
   private var resizing: Job? = null
   private var following: Job? = null
   private var pressed by mutableStateOf(false)
@@ -108,9 +112,18 @@ private class CursorInViewNode(
     resizing?.cancel()
     resizing = coroutineScope.launch { followShrinkingViewport(scroll) }
     dragging?.cancel()
+    scrolledByFinger = false
     dragging = coroutineScope.launch {
-      scroll.interactionSource.interactions.collect {
-        if (it is DragInteraction.Start) pending = null
+      scroll.interactionSource.interactions.collectLatest {
+        if (it is DragInteraction.Start) {
+          pending = null
+          scrolledByFinger = true
+        } else if (scrolledByFinger) {
+          // The fling starts after the end of the drag, but before the next frame.
+          withFrameMillis {}
+          snapshotFlow { scroll.isScrollInProgress }.first { !it }
+          scrolledByFinger = false
+        }
       }
     }
   }
@@ -176,7 +189,8 @@ private class CursorInViewNode(
         val line = cursor?.invoke()
         val wasVisible = line != null && line.top in visible && line.bottom in visible
         // A request that still runs adapts to the new height by itself.
-        val idle = following?.isActive != true
+        // A fling would give way to it, and the screen would go back to the line.
+        val idle = following?.isActive != true && !scrolledByFinger
         val mayHide = shrunk && idle && wasVisible
         if (mayHide && followResize()) {
           following = coroutineScope.launch { bringIntoView { cursor?.invoke()?.clearOfFades() } }
