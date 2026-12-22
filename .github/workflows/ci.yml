@@ -70,7 +70,7 @@ jobs:
             :features:checkin:testDebugUnitTest --tests '*.acceptance.*' \
             :features:history:testDebugUnitTest --tests '*.acceptance.*' \
             :core:ai:testDebugUnitTest --tests '*.acceptance.*' \
-            :features:catalog:testDebugUnitTest --tests '*.acceptance.*' \
+            :features:catalog:testDebugUnitTest --tests '*.acceptance.*' --tests 'com.nullnumber1.aifit.features.catalog.list.FilterSheetTest' \
             :features:settings:testDebugUnitTest --tests '*.acceptance.*'
 
       - name: ktfmtCheck and detekt

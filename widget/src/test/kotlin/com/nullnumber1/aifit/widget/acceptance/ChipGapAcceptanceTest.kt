@@ -46,23 +46,24 @@ class ChipGapAcceptanceTest {
     openHost?.close()
   }
 
-  @Test fun `the chips are apart in a 2x2 cell in English`() = assertGaps(twoByTwo)
+  @Test fun `the chips are apart in a 2x2 cell in English`() = assertGaps(listOf(twoByTwo))
 
-  @Test fun `the chips are apart in a 3x2 cell in English`() = assertGaps(threeByTwo)
+  @Test fun `the chips are apart in a 3x2 cell in English`() = assertGaps(listOf(threeByTwo))
 
-  @Test fun `the chips are apart in a 4x2 cell in English`() = assertGaps(fourByTwo)
+  @Test fun `the chips are apart in a 4x2 cell in English`() = assertGaps(listOf(fourByTwo))
 
   @Test
   @Config(qualifiers = RU)
-  fun `the chips are apart in every cell in Russian`() = assertGaps(twoByTwo, threeByTwo, fourByTwo)
+  fun `the chips are apart in every cell in Russian`() =
+    assertGaps(listOf(twoByTwo, threeByTwo, fourByTwo))
 
   @Test
   @Config(fontScale = 2f)
-  fun `the chips are apart at font scale two in English`() = assertGaps(fourByTwo)
+  fun `the chips are apart at font scale two in English`() = assertGaps(listOf(fourByTwo))
 
   @Test
   @Config(qualifiers = RU, fontScale = 2f)
-  fun `the chips are apart at font scale two in Russian`() = assertGaps(fourByTwo)
+  fun `the chips are apart at font scale two in Russian`() = assertGaps(listOf(fourByTwo))
 
   @Test fun `the text of every chip has the same padding on both sides`() = assertEvenPadding()
 
@@ -116,7 +117,7 @@ class ChipGapAcceptanceTest {
     assertRowGaps(three, "three blocks")
   }
 
-  private fun assertGaps(vararg cells: DpSize) {
+  private fun assertGaps(cells: List<DpSize>) {
     cells.forEach { cell ->
       assertRowGaps(row(renderScene(context, sceneWorkout(), cell)), "$cell")
     }

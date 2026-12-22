@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +40,10 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.R
 import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
+
+internal const val FILTER_SHEET_HEADER_TAG = "catalog_filter_sheet_header"
+internal const val FILTER_CHIP_ICON_TAG = "catalog_filter_chip_icon"
+internal const val CLEAR_FILTERS_ICON_TAG = "catalog_clear_filters_icon"
 
 /** Secondary choice is a sheet, never a dialog. */
 @Composable
@@ -98,6 +103,7 @@ fun FilterSheetContent(
           Icon(
             if (selected) Icons.Default.Check else Icons.AutoMirrored.Filled.List,
             contentDescription = null,
+            modifier = Modifier.testTag(FILTER_CHIP_ICON_TAG),
           )
         },
         trailingIcon = count?.let { { Text(it.toString(), style = AppTheme.numerals.chip) } },
@@ -121,6 +127,7 @@ fun FilterSheetContent(
     SectionHeader(
       stringResource(R.string.catalog_filters_title),
       count = filter.patterns.size + filter.equipment.size,
+      modifier = Modifier.testTag(FILTER_SHEET_HEADER_TAG),
     )
     Text(
       stringResource(R.string.catalog_filter_patterns),

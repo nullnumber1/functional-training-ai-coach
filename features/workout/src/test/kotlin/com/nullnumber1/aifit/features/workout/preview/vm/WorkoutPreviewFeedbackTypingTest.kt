@@ -142,6 +142,8 @@ class WorkoutPreviewFeedbackTypingTest {
   private fun TracedField(value: String, onValueChange: (String) -> Unit) {
     var edits by remember { mutableIntStateOf(0) }
     if (edits >= 0) trace += Event("field ${value.length}", compose.mainClock.currentTime)
+    // The test is about the String overload, the state overload does not have this problem.
+    @Suppress("DEPRECATION")
     BasicTextField(
       value = value,
       onValueChange = {

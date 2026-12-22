@@ -36,6 +36,9 @@ import kotlin.test.assertTrue
 /** Per-channel tolerance: the tonal background changes slowly, a cut through content does not. */
 private const val CHANNEL_TOLERANCE = 2
 
+/** Columns averaged against the dither of the background. */
+private const val NOISE_WINDOW = 4
+
 /** A difference this large inside the fade can only be content, not the background gradient. */
 private const val CONTENT_DELTA = 16
 
@@ -94,9 +97,14 @@ internal class ScrollEdgeStage(
 
   fun scrollToStart() = scrollBy(-range().value())
 
-  fun scrollToMiddle() = scrollBy(range().maxValue() / 2f - range().value())
+  fun scrollToMiddle() =
+    // Whole pixels: a fraction is carried over and stops the next scroll a pixel before the end.
+    scrollBy(floor(range().maxValue() / 2f) - range().value())
 
-  fun scrollToEnd() = scrollBy(range().maxValue() - range().value())
+  fun scrollToEnd() {
+    scrollBy(range().maxValue() - range().value())
+    assertEquals(range().maxValue(), range().value(), "setup: the end is reached")
+  }
 
   fun assertNothingToScroll() = assertEquals(0f, range().maxValue(), "setup: the content fits")
 
@@ -130,9 +138,17 @@ internal class ScrollEdgeStage(
 
   fun px(dp: Int): Int = with(compose.density) { dp.dp.roundToPx() }
 
+  /**
+   * Compares the means of [NOISE_WINDOW] neighbouring columns: the dither of the overlapping
+   * background gradients differs by more than the tolerance in single columns, a cut does not end
+   * after one of them.
+   */
   private fun assertRowsMatch(bitmap: Bitmap, inside: Int, outside: Int, message: String) {
     val cut =
-      columns().filter { delta(bitmap[it, inside], bitmap[it, outside]) > CHANNEL_TOLERANCE }
+      columns()
+        .windowed(NOISE_WINDOW)
+        .filter { meanDelta(bitmap, it, inside, outside) > CHANNEL_TOLERANCE }
+        .map { it.first() }
     assertTrue(
       cut.isEmpty(),
       "$message is a hard cut in ${cut.size} columns from ${cut.firstOrNull()} to " +
@@ -158,6 +174,15 @@ internal class ScrollEdgeStage(
 
   /** Bounds in root are clipped to the viewport, so the middle is taken from the whole node. */
   private fun middleOf(node: SemanticsNode): Float = node.positionInRoot.y + node.size.height / 2f
+
+  private fun meanDelta(bitmap: Bitmap, columns: List<Int>, first: Int, second: Int): Double =
+    listOf(16, 8, 0).maxOf { shift ->
+      abs(
+        columns.sumOf {
+          (bitmap[it, first] shr shift and 0xFF) - (bitmap[it, second] shr shift and 0xFF)
+        } / columns.size.toDouble(),
+      )
+    }
 
   private fun delta(first: Int, second: Int): Int =
     listOf(16, 8, 0).maxOf { shift ->

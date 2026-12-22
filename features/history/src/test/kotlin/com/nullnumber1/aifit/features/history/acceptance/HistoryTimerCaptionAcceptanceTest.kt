@@ -126,7 +126,15 @@ class HistoryTimerCaptionAcceptanceTest {
       val drawn = caption.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
       assertTrue(drawn == true, "no text layout for \"$text\"")
       val layout = layouts.single()
-      assertFalse(layout.hasVisualOverflow, "\"$text\" is cut")
+      // hasVisualOverflow is also true for a whole text at font scale two (see LayoutGuard), so
+      // the width the words need is compared with the width they got.
+      val intrinsics = layout.multiParagraph.intrinsics
+      val needed =
+        if (layout.lineCount == 1) intrinsics.maxIntrinsicWidth else intrinsics.minIntrinsicWidth
+      assertFalse(
+        layout.didOverflowHeight || needed > layout.size.width + 1f,
+        "\"$text\" is cut",
+      )
       (0 until layout.lineCount - 1).forEach { line ->
         val last = text[layout.getLineEnd(line) - 1]
         assertTrue(last.isWhitespace() || last == '-', "\"$text\" breaks inside a word")
