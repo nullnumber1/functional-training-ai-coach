@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.checkin.today
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +74,7 @@ import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.EmptyState
@@ -93,6 +96,7 @@ import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
@@ -129,6 +133,8 @@ fun TodayScreen(
   onRetryRunPlaces: () -> Unit = {},
   onOpenRunSettings: () -> Unit = {},
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
+  onOpenWorkout: () -> Unit = {},
+  onOpenBlock: (Int) -> Unit = {},
 ) {
   var backgroundGeometry by remember {
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
@@ -157,6 +163,8 @@ fun TodayScreen(
           ReadyBody(
             state = state,
             onOpenNext = onOpenNext,
+            onOpenWorkout = onOpenWorkout,
+            onOpenBlock = onOpenBlock,
             onCheckin = onCheckin,
             onGenerateWithoutCheckin = onGenerateWithoutCheckin,
             onOpenSettings = onOpenSettings,
@@ -210,6 +218,8 @@ private fun NeedsSetupBody(onOpenSettings: () -> Unit) {
 private fun ReadyBody(
   state: TodayUiState.Ready,
   onOpenNext: () -> Unit,
+  onOpenWorkout: () -> Unit,
+  onOpenBlock: (Int) -> Unit,
   onCheckin: () -> Unit,
   onGenerateWithoutCheckin: () -> Unit,
   onOpenSettings: () -> Unit,
@@ -237,6 +247,8 @@ private fun ReadyBody(
         dayPart = state.dayPart,
         daysSinceLast = state.daysSinceLast,
         onOpenNext = onOpenNext,
+        onOpenWorkout = onOpenWorkout,
+        onOpenBlock = onOpenBlock,
         onCheckin = onCheckin,
         error = error,
         onRetry = onRetry,
@@ -247,7 +259,13 @@ private fun ReadyBody(
         backgroundGeometry = backgroundGeometry,
       )
     error != null ->
-      GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
+      GenerationError(
+        kind = error,
+        onRetry = onRetry,
+        onOpenSettings = onOpenSettings,
+        secondaryLabel = stringResource(R.string.today_dismiss_error),
+        onSecondaryAction = onDismissError,
+      )
     else ->
       NoWorkoutBody(
         state.daysSinceLast,
@@ -278,6 +296,7 @@ internal object TodayActionTags {
   const val SECONDARY = "today-secondary-actions"
   const val PRIMARY = "today-primary-action"
   const val PRIMARY_ICON = "today-primary-action-icon"
+  const val HERO = "today-workout-hero"
 }
 
 private enum class TodayBodySlot {
@@ -292,6 +311,8 @@ private fun NextWorkoutBody(
   daysSinceLast: Int?,
   backgroundGeometry: TonalBackgroundGeometry,
   onOpenNext: () -> Unit,
+  onOpenWorkout: () -> Unit,
+  onOpenBlock: (Int) -> Unit,
   onCheckin: () -> Unit,
   error: GenerationErrorKind? = null,
   onRetry: () -> Unit = {},
@@ -333,11 +354,18 @@ private fun NextWorkoutBody(
           Column(modifier = Modifier.fillMaxSize()) {
             Column(
               modifier =
-                // The fade wraps the scroll, not its content: its bounds must be the viewport,
-                // otherwise the gradient lands below the visible edge.
+                // The fades wrap the scroll, not its content: their bounds must be the viewport,
+                // otherwise the gradients land beyond the visible edges.
                 Modifier.weight(1f)
                   .fillMaxWidth()
                   .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+                  .fadeOverflowToBackground(
+                    scrollState.canScrollBackward,
+                    backgroundPainter,
+                    backgroundGeometry.size,
+                    viewportOrigin - backgroundGeometry.origin,
+                    fromTop = true,
+                  )
                   .fadeOverflowToBackground(
                     scrollState.canScrollForward,
                     backgroundPainter,
@@ -360,7 +388,13 @@ private fun NextWorkoutBody(
                 )
               }
               Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
-              WorkoutHero(next, Modifier.entrance(2), onHeadingLayout)
+              WorkoutHero(
+                next,
+                Modifier.entrance(2),
+                onHeadingLayout,
+                onClick = onOpenWorkout,
+                onClickLabel = stringResource(R.string.today_open_workout),
+              )
               Column(
                 modifier = Modifier.entrance(3),
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
@@ -369,8 +403,18 @@ private fun NextWorkoutBody(
                   title = stringResource(R.string.today_blocks),
                   count = next.blocks.size,
                 )
+                val openBlockLabel = stringResource(R.string.today_open_block)
                 IslandGroup(title = null) {
-                  next.blocks.forEachIndexed { index, block -> row(index) { BlockRow(block) } }
+                  next.blocks.forEachIndexed { index, block ->
+                    row(index) {
+                      BlockRow(
+                        block = block,
+                        onClick = { onOpenBlock(index) },
+                        onClickLabel = openBlockLabel,
+                        actionIndex = index,
+                      )
+                    }
+                  }
                 }
               }
               // A compact window puts every action at the end of the scroll. When the pinned
@@ -575,9 +619,15 @@ private fun WorkoutHero(
   next: NextWorkoutUi,
   modifier: Modifier = Modifier,
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
+  onClick: () -> Unit = {},
+  onClickLabel: String? = null,
 ) {
   val formatter = rememberAppDateFormatter()
-  HeroCard(modifier = modifier) {
+  HeroCard(
+    modifier = modifier.testTag(TodayActionTags.HERO),
+    onClick = onClick,
+    onClickLabel = onClickLabel,
+  ) {
     // The badge shares the line, at the end edge, only while both fit: at a large font scale the
     // heading needs the whole width to keep its longest word whole, so FlowRow stacks the badge
     // below it instead.
@@ -614,9 +664,7 @@ private fun WorkoutHero(
       }
     }
     Text(
-      text =
-        if (next.isRunSession) stringResource(R.string.today_run_session_title)
-        else next.title.breakableAfterHyphens(),
+      text = workoutTitle(next.title, next.isRunSession).breakableAfterHyphens(),
       style = MaterialTheme.typography.headlineSmallEmphasized,
       modifier = Modifier.sharedTitle(workoutTitleKey(next.id)),
     )
@@ -642,6 +690,9 @@ private enum class BlockRowSlot {
 internal object BlockRowTags {
   const val ROOT = "block-row"
   const val ICON = "block-row-icon"
+
+  /** The clickable row of one block; the root above also holds the unplaced measuring copy. */
+  fun action(index: Int) = "block-row-action-$index"
 }
 
 /**
@@ -654,7 +705,12 @@ internal object BlockRowTags {
  * centered or top-aligned.
  */
 @Composable
-internal fun BlockRow(block: BlockLine) {
+internal fun BlockRow(
+  block: BlockLine,
+  onClick: (() -> Unit)? = null,
+  onClickLabel: String? = null,
+  actionIndex: Int? = null,
+) {
   val name = stringResource(block.kind.labelRes())
   val nameStyle = MaterialTheme.typography.titleMedium
   val measurer = rememberTextMeasurer()
@@ -713,7 +769,17 @@ internal fun BlockRow(block: BlockLine) {
       )
     val row =
       subcompose(BlockRowSlot.Row) {
-          BlockIslandRow(block = block, inline = inline, topAlign = topAlign)
+          BlockIslandRow(
+            block = block,
+            inline = inline,
+            topAlign = topAlign,
+            onClick = onClick,
+            onClickLabel = onClickLabel,
+            // The exercises of the block are not listed here, so the row must open them (#608).
+            modifier =
+              Modifier.semantics { this[BlockSummary] = true }
+                .then(actionIndex?.let { Modifier.testTag(BlockRowTags.action(it)) } ?: Modifier),
+          )
         }
         .map { it.measure(constraints) }
     val width = row.maxOfOrNull { it.width } ?: constraints.minWidth
@@ -739,6 +805,8 @@ private fun BlockIslandRow(
   topAlign: Boolean = !inline,
   onNameLayout: (TextLayoutResult) -> Unit = {},
   onFormatLayout: (TextLayoutResult) -> Unit = {},
+  onClick: (() -> Unit)? = null,
+  onClickLabel: String? = null,
 ) {
   ListItem(
     leadingContent = { BlockKindIcon(block.kind, modifier = Modifier.testTag(BlockRowTags.ICON)) },
@@ -756,7 +824,14 @@ private fun BlockIslandRow(
     },
     verticalAlignment = if (topAlign) Alignment.Top else Alignment.CenterVertically,
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
+    modifier =
+      modifier
+        .heightIn(min = AppTheme.sizes.touchTarget)
+        .then(
+          onClick?.let { action ->
+            Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel) { action() }
+          } ?: Modifier,
+        ),
   ) {
     Text(
       text = stringResource(block.kind.labelRes()),

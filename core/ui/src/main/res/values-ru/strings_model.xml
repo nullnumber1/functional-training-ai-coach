@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+  <string name="label_free_run">Бег</string>
   <!-- Equipment -->
   <string name="label_equipment_bodyweight">Свой вес</string>
   <string name="label_equipment_barbell">Штанга и диски</string>

@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.model.history.planChanges
 import com.nullnumber1.aifit.core.model.history.runSessionLog
 import com.nullnumber1.aifit.core.model.resolveExerciseId
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.sheetTarget
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.CheckinUi
 import com.nullnumber1.aifit.features.history.detail.DetailBlockUi
@@ -144,6 +145,7 @@ internal fun historyRows(
         effort = record.feedback?.effort,
         status = record.status,
         place = placeLabelOf(record, placeNames, placeTypes),
+        isRunSession = record.isRunSession(),
         runLog = record.runSessionLog(),
         debriefPending = record.debriefPending,
         debriefText =
@@ -345,8 +347,8 @@ private fun PlanChange.toChangeUi(
       )
     is PlanChange.LoadChanged ->
       EditChangeUi.LoadChanged(name(exercise), from, to, technique(exercise), itemNote(exercise))
-    is PlanChange.BlockAdded -> EditChangeUi.BlockAdded(added.kind)
-    is PlanChange.BlockRemoved -> EditChangeUi.BlockRemoved(removed.kind)
+    is PlanChange.BlockAdded -> EditChangeUi.BlockAdded(added.sheetTarget(::technique))
+    is PlanChange.BlockRemoved -> EditChangeUi.BlockRemoved(removed.sheetTarget(::technique))
     is PlanChange.BlockChanged -> EditChangeUi.BlockChanged(block + 1)
     PlanChange.PlanTextChanged -> EditChangeUi.PlanTextChanged
   }

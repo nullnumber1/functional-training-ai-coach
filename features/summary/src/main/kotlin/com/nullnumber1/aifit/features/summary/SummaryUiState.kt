@@ -18,6 +18,8 @@ data class SummaryUiState(
   val howItWent: String = "",
   /** Null until the debrief starts; the phase drives the actions below the note (F19). */
   val debrief: DebriefUiState? = null,
+  /** With the stored title it decides whether the headline is the localized free run. */
+  val isRunSession: Boolean = false,
 ) {
   /** Feedback can be saved as soon as the overall effort is selected. */
   val canSave: Boolean

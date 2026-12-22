@@ -30,4 +30,13 @@ class ExercisePickerSheetTest {
     assertEquals(listOf(options[0]), filterOptions(options, "  back squat  "))
     assertEquals(emptyList(), filterOptions(options, "kettlebell"))
   }
+
+  @Test
+  fun `search matches the shown name and the English name`() {
+    val pullUp = ExerciseOption("pull-up", "Подтягивание", MovementPattern.PullVertical, "Pull-up")
+
+    assertEquals(listOf(pullUp), filterOptions(listOf(pullUp), "ПОДТЯГ"))
+    assertEquals(listOf(pullUp), filterOptions(listOf(pullUp), "pull"))
+    assertEquals(emptyList(), filterOptions(listOf(pullUp), "squat"))
+  }
 }

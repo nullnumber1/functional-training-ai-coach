@@ -158,6 +158,20 @@ class SummaryScreenScreenshotTest {
   }
 
   @Test
+  @Config(fontScale = 2f)
+  fun filledLargeFontDark() =
+    capture(ThemeMode.Dark, filled = true, "summary_filled_large_font_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun russianDark() = capture(ThemeMode.Dark, filled = true, "summary_ru_font_1_dark", ru = true)
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun russianLargeFontDark() =
+    capture(ThemeMode.Dark, filled = true, "summary_ru_font_2_dark", ru = true)
+
+  @Test
   fun modelDownloadProgress() =
     capture(
       ThemeMode.Light,

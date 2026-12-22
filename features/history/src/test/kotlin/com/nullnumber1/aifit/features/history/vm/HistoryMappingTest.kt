@@ -19,6 +19,8 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetExercise
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.detail.EditChangeUi
@@ -392,7 +394,13 @@ class HistoryMappingTest {
         EditChangeUi.LoadChanged("Back squat", null, Load(60.0, null, null), squat, "New cue"),
         EditChangeUi.ItemChanged("Back squat", squat, "New cue"),
         EditChangeUi.ItemRemoved("ghost", nameOnlyTechnique("ghost"), null),
-        EditChangeUi.BlockAdded(BlockKind.Strength),
+        EditChangeUi.BlockAdded(
+          BlockSheetTarget(
+            BlockKind.Strength,
+            BlockFormat.Sets,
+            listOf(BlockSheetExercise(nameOnlyTechnique("Sled push"), proposed)),
+          ),
+        ),
       ),
       edits[0].changes,
     )
@@ -407,6 +415,28 @@ class HistoryMappingTest {
       ),
       edits[1].changes.first(),
     )
+  }
+
+  @Test
+  fun `a removed block keeps the exercises it had in its own edit`() {
+    val squat = TechniqueContent("Back squat", emptyList(), listOf("Brace"))
+    val kept = singleBlockPlan(plainItem("press"))
+    val before = kept.copy(blocks = kept.blocks + singleBlockPlan(plainItem("squat")).blocks)
+    val record = completedWorkout.copy(plan = kept, edits = listOf(edit(before, kept)))
+
+    val change =
+      detailState(
+          record,
+          mapOf("squat" to "Back squat"),
+          historyZone,
+          techniques = mapOf("squat" to squat),
+        )
+        .edits
+        .single()
+        .changes
+        .single() as EditChangeUi.BlockRemoved
+
+    assertEquals(listOf(BlockSheetExercise(squat, plainItem("squat"))), change.block.exercises)
   }
 
   private fun plainItem(id: String, note: String? = null) =

@@ -3,14 +3,19 @@ package com.nullnumber1.aifit.features.settings.sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -122,6 +127,12 @@ internal fun SaveButton(
       modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(SettingsSheetTags.SAVE),
     enabled = enabled,
   ) {
+    Icon(
+      Icons.Default.Check,
+      contentDescription = null,
+      modifier = Modifier.testTag(SettingsSheetTags.SAVE_ICON),
+    )
+    Spacer(Modifier.width(AppTheme.spacing.s))
     Text(stringResource(R.string.settings_sheet_save))
   }
 }
@@ -130,6 +141,7 @@ internal fun SaveButton(
 internal object SettingsSheetTags {
   const val CLEAR = "settings-api-key-clear"
   const val SAVE = "settings-save-button"
+  const val SAVE_ICON = "settings-save-icon"
 }
 
 @Preview(name = "Text value sheet")

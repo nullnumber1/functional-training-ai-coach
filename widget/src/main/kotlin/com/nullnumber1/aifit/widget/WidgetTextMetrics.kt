@@ -78,7 +78,37 @@ internal fun measureWidgetMetrics(
     detail = measureTextMetrics(context, detailSample, DETAIL_FONT_SP, bold = false),
     progress = measureTextMetrics(context, progressLabel, PROGRESS_FONT_SP, bold = false),
     action = measureTextMetrics(context, actionSample, ACTION_FONT_SP, bold = false),
+    actionLabelWidthDp = widestActionLabelDp(context),
   )
+
+/** Width in dp of [label] on one line of the button, which draws its text in bold. */
+internal fun actionLabelWidthDp(context: Context, label: String): Float {
+  val paint = styledTextView(context, ACTION_FONT_SP, bold = true).paint
+  return ceil(paint.measureText(label)) / context.resources.displayMetrics.density
+}
+
+/** Width in dp of the longest label that the button has in any state of the widget. */
+internal fun widestActionLabelDp(context: Context): Float =
+  listOf(R.string.widget_action_start, R.string.widget_action_continue, R.string.widget_generate)
+    .maxOf { actionLabelWidthDp(context, context.getString(it)) }
+
+/**
+ * Height in dp of [text] wrapped at [widthDp], as a text view with the default padding draws it.
+ */
+internal fun textHeightDp(
+  context: Context,
+  text: String,
+  fontSizeSp: Float,
+  widthDp: Float,
+): Float {
+  val density = context.resources.displayMetrics.density
+  val view = styledTextView(context, fontSizeSp, bold = false).apply { this.text = text }
+  view.measure(
+    View.MeasureSpec.makeMeasureSpec((widthDp * density).toInt(), View.MeasureSpec.AT_MOST),
+    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+  )
+  return view.measuredHeight / density
+}
 
 /** Width in dp that [text] takes on one line in the detail style. */
 internal fun detailTextWidthDp(context: Context, text: String): Float {

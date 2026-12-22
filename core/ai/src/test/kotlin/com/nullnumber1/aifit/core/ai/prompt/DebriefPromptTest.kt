@@ -13,6 +13,9 @@ private const val DEBRIEF_VERSION_1_SHA256 =
 private const val DEBRIEF_VERSION_2_SHA256 =
   "97274214f6f1775d4e9960cc5f6e432a8bebf186eaad963295c99c2de5ef8f6c"
 
+private const val DEBRIEF_VERSION_3_SHA256 =
+  "b8eecfbadad85512cd1bcaf819f87623a87f6c590bd7255dfb8b8fce93e13e44"
+
 class DebriefPromptTest {
 
   @Test
@@ -23,6 +26,11 @@ class DebriefPromptTest {
   @Test
   fun `debrief prompt version 2 is pinned by its hash`() {
     assertEquals(DEBRIEF_VERSION_2_SHA256, sha256(SystemPrompts.debrief(2)))
+  }
+
+  @Test
+  fun `debrief prompt version 3 is pinned by its hash`() {
+    assertEquals(DEBRIEF_VERSION_3_SHA256, sha256(SystemPrompts.debrief(3)))
   }
 
   @Test
@@ -38,8 +46,7 @@ class DebriefPromptTest {
   @Test
   fun `debrief prompt version 2 keeps version 1 and adds load and run rules`() {
     val v1 = SystemPrompts.debrief(1)
-    val v2 = SystemPrompts.debrief()
-    assertEquals(SystemPrompts.debrief(2), v2)
+    val v2 = SystemPrompts.debrief(2)
     assertTrue(v2.startsWith(v1))
     assertTrue("A plan load may be kilograms, RPE or percent of one-rep max" in v2)
     assertTrue("As planned\" cannot fill a kg for an RPE or percent load" in v2)
@@ -48,9 +55,18 @@ class DebriefPromptTest {
   }
 
   @Test
+  fun `debrief prompt version 3 is the default and calls the run fact a total`() {
+    val v3 = SystemPrompts.debrief()
+    assertEquals(SystemPrompts.debrief(3), v3)
+    assertTrue(v3.startsWith(SystemPrompts.debrief(2)))
+    assertTrue("the total distance and the total time over all repeats" in v3)
+    assertTrue(v3.all { it.code < 128 })
+  }
+
+  @Test
   fun `unknown debrief version is rejected`() {
     assertFailsWith<IllegalArgumentException> { SystemPrompts.debrief(0) }
-    assertFailsWith<IllegalArgumentException> { SystemPrompts.debrief(3) }
+    assertFailsWith<IllegalArgumentException> { SystemPrompts.debrief(4) }
   }
 }
 

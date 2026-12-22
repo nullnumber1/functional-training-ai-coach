@@ -5,7 +5,14 @@ import com.nullnumber1.aifit.core.model.Load
 import com.nullnumber1.aifit.core.model.MovementPattern
 
 /** A catalog exercise offered by the manual-edit exercise picker. */
-data class ExerciseOption(val id: String, val name: String, val pattern: MovementPattern)
+data class ExerciseOption(
+  val id: String,
+  /** Name in the app language, as the row shows it. */
+  val name: String,
+  val pattern: MovementPattern,
+  /** English catalog name; the search matches it as well. */
+  val nameEnglish: String = name,
+)
 
 /**
  * Draft of one [Item]. The catalog pattern chooses which dose fields the sheet edits; a value the

@@ -174,7 +174,7 @@ class RunSessionFlowTest {
       Step.Today ->
         TodayRoute(
           viewModel = today,
-          onOpenPreview = {},
+          onOpenPreview = { _, _ -> },
           onOpenRun = { id ->
             runId = id
             step = Step.Run

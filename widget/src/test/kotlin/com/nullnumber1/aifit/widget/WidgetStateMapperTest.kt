@@ -83,6 +83,31 @@ class WidgetStateMapperTest {
   }
 
   @Test
+  fun `a workout of several blocks with the title Run is not a run session`() {
+    val run = exercise().copy(exerciseId = "outdoor_run")
+    val oneBlock =
+      record(
+        title = "Run",
+        status = WorkoutStatus.InProgress,
+        kinds = listOf(BlockKind.Metcon),
+        items = listOf(run),
+      )
+    val severalBlocks =
+      record(
+        title = "Run",
+        status = WorkoutStatus.InProgress,
+        kinds = listOf(BlockKind.Warmup, BlockKind.Metcon),
+        items = listOf(run),
+      )
+
+    fun isRunSession(next: WorkoutRecord) =
+      (WidgetStateMapper.map(next, null, today(), utc) as WidgetState.Next).isRunSession
+
+    assertEquals(true, isRunSession(oneBlock))
+    assertEquals(false, isRunSession(severalBlocks))
+  }
+
+  @Test
   fun `no next workout reports days since the last completed one`() {
     val last = record(completedAt = "2026-12-03T08:00:00Z")
 

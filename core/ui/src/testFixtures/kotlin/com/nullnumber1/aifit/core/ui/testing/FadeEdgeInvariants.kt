@@ -144,6 +144,26 @@ fun ComposeTestRule.assertScrollEdgeFade(
   }
 }
 
+/**
+ * Scrolls the viewport tagged [fadeTag] until its top edge cuts [target] through the middle, so a
+ * screenshot shows the content inside the top fade.
+ */
+fun ComposeTestRule.scrollUnderTopEdge(fadeTag: String, target: () -> SemanticsNode) {
+  waitForIdle()
+  val viewport = onNodeWithTag(fadeTag, useUnmergedTree = true).fetchSemanticsNode()
+  // Bounds in root are clipped to the viewport, so the middle is taken from the whole node.
+  fun distance() =
+    target().let { it.positionInRoot.y + it.size.height / 2f } - viewport.boundsInRoot.top
+  val action =
+    scrollableUnder(fadeTag).config[SemanticsActions.ScrollBy].action
+      ?: error("$fadeTag has no ScrollBy")
+  // Fetching the target synchronizes with the UI thread, so it cannot happen on it.
+  val before = distance()
+  runOnIdle { action(0f, before) }
+  waitForIdle()
+  check(abs(distance()) <= 1f) { "$fadeTag cannot scroll its top edge to the target" }
+}
+
 /** Scrolls the viewport tagged [tag] until half of its scroll range lies behind it. */
 private fun ComposeTestRule.scrollToMiddle(tag: String) {
   val reached = scrollInSteps(tag, forward = true) { value, max -> value >= max / 2f }

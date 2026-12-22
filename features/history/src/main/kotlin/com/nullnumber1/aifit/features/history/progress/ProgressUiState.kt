@@ -111,14 +111,17 @@ internal fun MetconUnit.formatValue(
     }
   }
 
+/** One exercise of a metcon: the catalog id its technique opens by and the shown name. */
+data class MetconExerciseUi(val exerciseId: String, val name: String)
+
 /**
  * One repeated metcon: [key] is its stable setup key, [formatLabel] is a status badge above
- * [exercises], the comma-separated exercise names that headline the chart.
+ * [exercises], whose names headline the chart; each name opens its technique.
  */
 data class MetconProgressUi(
   val key: String,
   val formatLabel: String,
-  val exercises: String,
+  val exercises: List<MetconExerciseUi>,
   val unit: MetconUnit,
   val points: List<ChartPoint>,
 )

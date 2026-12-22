@@ -7,6 +7,9 @@ import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.history.isRun
+import com.nullnumber1.aifit.core.model.history.runRepeats
 
 /** Added to both messages when the follow-up budget is spent (F19). */
 internal const val NO_QUESTION_INSTRUCTION = "Do not ask a question: set question to null."
@@ -61,6 +64,8 @@ private fun planBody(input: DebriefInput): String =
       buildString {
         append("Block ").append(blockIndex).append(": ").append(block.kind.name).append(' ')
         append(block.format.name).append('\n')
+        val timer = plannedTimer(block.timer)
+        if (timer.isNotEmpty()) append("  Timer: ").append(timer).append('\n')
         block.items.indices.forEach { itemIndex ->
           val item = block.items[itemIndex]
           val dose = plannedDose(item)
@@ -69,8 +74,8 @@ private fun planBody(input: DebriefInput): String =
             .append(": \"")
             .append(itemName(input, item))
             .append("\"")
-          append(" planned sets=").append(item.sets ?: 0)
-          if (dose.isNotEmpty()) append(' ').append(dose)
+          val planned = listOf(plannedRepeats(item, block.timer), dose).filter { it.isNotEmpty() }
+          if (planned.isNotEmpty()) append(" planned ").append(planned.joinToString(" "))
           append('\n')
           repeat(item.sets ?: 0) { setIndex ->
             append("    Set ").append(setIndex).append(": planned")
@@ -85,6 +90,24 @@ private fun planBody(input: DebriefInput): String =
 
 private fun itemName(input: DebriefInput, item: Item): String =
   input.exerciseNames[item.exerciseId] ?: item.newExercise?.name ?: item.exerciseId ?: "unnamed"
+
+/** Every value of the block timer that the plan has; empty for a block without a timer. */
+private fun plannedTimer(timer: TimerSpec): String = buildList {
+  timer.durationSec?.let { add("duration=${it}s") }
+  timer.timeCapSec?.let { add("timeCap=${it}s") }
+  timer.intervalSec?.let { add("interval=${it}s") }
+  timer.workSec?.let { add("work=${it}s") }
+  timer.restSec?.let { add("rest=${it}s") }
+  timer.rounds?.let { add("rounds=$it") }
+}
+  .joinToString(" ")
+
+/** The sets of an item, and for a run the repeats behind its planned total. */
+private fun plannedRepeats(item: Item, timer: TimerSpec): String = buildList {
+  item.sets?.let { add("sets=$it") }
+  if (item.isRun()) add("repeats=${item.runRepeats(timer)}")
+}
+  .joinToString(" ")
 
 /** Every dose the plan prescribes, including a load that is RPE or percent of one-rep max. */
 private fun plannedDose(item: Item): String = buildList {

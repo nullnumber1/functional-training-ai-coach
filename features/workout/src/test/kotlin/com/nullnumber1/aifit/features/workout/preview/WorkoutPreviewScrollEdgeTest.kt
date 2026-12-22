@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -138,7 +139,7 @@ class WorkoutPreviewScrollEdgeTest {
             {},
             {},
             { _, _ -> },
-            {},
+            rememberTextFieldState(content().feedback),
             {},
             {},
           )

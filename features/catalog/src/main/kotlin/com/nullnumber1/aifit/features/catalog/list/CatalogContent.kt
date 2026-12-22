@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.catalog.list
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +17,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
@@ -28,11 +31,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,12 +52,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -63,6 +71,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.CountBadge
@@ -70,14 +79,22 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.motion.SettledFlexibleTopAppBar
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
+import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -106,13 +123,23 @@ fun CatalogContent(
   modifier: Modifier = Modifier,
 ) {
   var sheetOpen by rememberSaveable { mutableStateOf(false) }
+  var openSuggestion by rememberSaveable { mutableStateOf<String?>(null) }
   LaunchedEffect(state) { if (state !is CatalogUiState.Content) sheetOpen = false }
-  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-  TonalBackground(modifier = modifier.fillMaxSize().imePadding()) {
+  // Above the loading state: the header is settled against the position the list will have.
+  val listState = rememberLazyListState()
+  val (scroll, topBarSettle) =
+    rememberTwoRowsTopBar(showsContent = state is CatalogUiState.Content, listState)
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  TonalBackground(
+    modifier = modifier.fillMaxSize().imePadding(),
+    onGeometry = { backgroundGeometry = it },
+  ) {
     Scaffold(
       containerColor = Color.Transparent,
       topBar = {
-        LargeFlexibleTopAppBar(
+        SettledFlexibleTopAppBar(
           title = {
             Text(
               stringResource(R.string.catalog_title),
@@ -120,11 +147,12 @@ fun CatalogContent(
             )
           },
           subtitle = { Text(stringResource(R.string.catalog_subtitle)) },
+          settle = topBarSettle,
           scrollBehavior = scroll,
           colors =
             TopAppBarDefaults.topAppBarColors(
               containerColor = Color.Transparent,
-              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+              scrolledContainerColor = Color.Transparent,
             ),
         )
       },
@@ -136,12 +164,36 @@ fun CatalogContent(
           }
         CatalogUiState.Error -> ErrorBody(onRetry, Modifier.padding(padding))
         is CatalogUiState.Content ->
-          ContentBody(state, padding, scroll, onQuery, onClearFilters, onOpen, onConfirm) {
-            sheetOpen = true
-          }
+          ContentBody(
+            state,
+            padding,
+            scroll,
+            listState,
+            backgroundGeometry,
+            onQuery,
+            onClearFilters,
+            onOpen,
+            onConfirm,
+            onOpenSuggestion = { openSuggestion = it.key() },
+            onOpenFilters = { sheetOpen = true },
+          )
       }
     }
   }
+  // A proposal has no catalog card yet: its sheet shows the coach's description. Once it is
+  // confirmed it leaves the state, and the sheet goes with it.
+  val suggestion =
+    (state as? CatalogUiState.Content)?.suggestions?.firstOrNull { it.key() == openSuggestion }
+  TechniqueSheetHost(
+    target =
+      suggestion?.let {
+        TechniqueSheetTarget(
+          TechniqueContent(it.name, emptyList(), emptyList()),
+          note = it.description.takeIf(String::isNotBlank),
+        )
+      },
+    onDismiss = { openSuggestion = null },
+  )
   if (sheetOpen && state is CatalogUiState.Content) {
     FilterSheet(
       state.filter,
@@ -160,10 +212,13 @@ private fun ContentBody(
   state: CatalogUiState.Content,
   padding: PaddingValues,
   scroll: TopAppBarScrollBehavior,
+  listState: LazyListState,
+  backgroundGeometry: TonalBackgroundGeometry,
   onQuery: (String) -> Unit,
   onClearFilters: () -> Unit,
   onOpen: (String) -> Unit,
   onConfirm: (SuggestionUi) -> Unit,
+  onOpenSuggestion: (SuggestionUi) -> Unit,
   onOpenFilters: () -> Unit,
 ) {
   val activeFilters = state.filter.patterns.size + state.filter.equipment.size
@@ -188,6 +243,13 @@ private fun ContentBody(
         onValueChange = onQuery,
         placeholder = { Text(searchLabel, maxLines = 1) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        // The collapsed header moves the search and the filters onto the strongest patch of the
+        // TonalBackground, too dark for onSurfaceVariant (DESIGN.md, "Color and contrast").
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
+          ),
         maxLines = 1,
         modifier =
           Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics {
@@ -203,6 +265,10 @@ private fun ContentBody(
             Modifier.heightIn(min = AppTheme.sizes.touchTarget)
               .testTag(FILTERS_BUTTON_TAG)
               .semantics { contentDescription = filtersDescription },
+          colors =
+            ButtonDefaults.outlinedButtonColors(
+              contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
         ) {
           Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
           Spacer(Modifier.width(AppTheme.spacing.xs))
@@ -222,8 +288,23 @@ private fun ContentBody(
     val reveal = Modifier.entrance(exercisesIndex)
     // One gap between the two sections, independent of whether the exercise result is empty.
     val sectionTop = if (state.suggestions.isNotEmpty()) AppTheme.spacing.xl else 0.dp
+    val backgroundPainter = rememberTonalBackgroundPainter()
+    var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     LazyColumn(
-      modifier = Modifier.weight(1f).testTag(EXERCISES_LIST_TAG),
+      state = listState,
+      // Rows pass under the pinned search and filters, so the top edge fades into the tonal
+      // background those are drawn on. The bottom edge meets the opaque tab bar and has no fade.
+      modifier =
+        Modifier.weight(1f)
+          .testTag(EXERCISES_LIST_TAG)
+          .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+          .fadeOverflowToBackground(
+            listState.canScrollBackward,
+            backgroundPainter,
+            backgroundGeometry.size,
+            viewportOrigin - backgroundGeometry.origin,
+            fromTop = true,
+          ),
       contentPadding =
         PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {
@@ -233,6 +314,7 @@ private fun ContentBody(
             state.suggestions,
             state.confirming,
             onConfirm,
+            onOpenSuggestion,
             Modifier.entrance(0).testTag(SUGGESTIONS_TAG),
           )
         }
@@ -287,6 +369,7 @@ private fun SuggestionIsland(
   suggestions: List<SuggestionUi>,
   confirming: Set<String>,
   onConfirm: (SuggestionUi) -> Unit,
+  onOpenSuggestion: (SuggestionUi) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Surface(
@@ -349,8 +432,14 @@ private fun SuggestionIsland(
         // The action has its own line: at double font a trailing button squeezed the title into
         // mid-word breaks. Both the text and the action use the full island width.
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+          // The whole text is one target: it opens the proposed exercise, the button adds it.
           Column(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth()
+              .clickable(
+                onClick = { onOpenSuggestion(suggestion) },
+                onClickLabel = stringResource(CoreR.string.technique_open, suggestion.name),
+                role = Role.Button,
+              ),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
           ) {
             Text(suggestion.name, style = MaterialTheme.typography.titleMedium)

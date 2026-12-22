@@ -39,6 +39,7 @@ import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -58,6 +59,7 @@ fun SummaryRoute(
   val currentOnDone by rememberUpdatedState(onDone)
   val snackbarHostState = remember { SnackbarHostState() }
   var technique by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
+  var openBlock by remember { mutableStateOf<Int?>(null) }
   val context = LocalContext.current
   val saveErrorText = stringResource(R.string.summary_save_error)
   val microphoneText = stringResource(R.string.summary_no_microphone)
@@ -151,6 +153,7 @@ fun SummaryRoute(
           onBlockRating = { index, rating ->
             viewModel.onEvent(Event.BlockRatingChanged(index, rating))
           },
+          onBlockClick = { openBlock = it },
           onHowItWent = { viewModel.onEvent(Event.HowItWentChanged(it)) },
           onDictate = requestDictation,
           onSave = { viewModel.onEvent(Event.Save) },
@@ -193,6 +196,10 @@ fun SummaryRoute(
       }
     }
   }
+  BlockSheetHost(
+    target = openBlock?.let { (state as? SummaryVmUiState.Ready)?.blockSheets?.getOrNull(it) },
+    onDismiss = { openBlock = null },
+  )
   TechniqueSheetHost(target = technique, onDismiss = { technique = null })
 }
 

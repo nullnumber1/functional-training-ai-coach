@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -35,6 +39,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
+import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.LoadingDots
@@ -46,10 +51,57 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
- * One line of feedback for an AI rework (F6). Shared with the run screen: while the coach is
- * working the field closes and the action turns into a progress state with a caption and elapsed
- * time, so a long request is not a bare spinner. Confirmation failures use the same error area so
- * the preview has a single way to report a failed action.
+ * One line of feedback for an AI rework (F6), edited in the caller's [TextFieldState]. The text
+ * never travels through a UI state, so an older value cannot come back and move the cursor (#688).
+ */
+@Composable
+fun FeedbackBar(
+  feedbackField: TextFieldState,
+  reworking: Boolean,
+  error: ReworkErrorKind?,
+  confirmError: Boolean,
+  onRework: () -> Unit,
+  onDismissConfirmError: () -> Unit,
+  modifier: Modifier = Modifier,
+  onCancel: (() -> Unit)? = null,
+  onDictate: () -> Unit = {},
+  dictationButton: DictationButtonState = DictationButtonState.Idle,
+  modelDownloadMb: Pair<Int, Int>? = null,
+  dictationAvailable: Boolean = true,
+  timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+) {
+  FeedbackBarLayout(
+    canRework = feedbackField.text.isNotBlank(),
+    reworking = reworking,
+    error = error,
+    confirmError = confirmError,
+    onRework = onRework,
+    onDismissConfirmError = onDismissConfirmError,
+    modifier = modifier,
+    onCancel = onCancel,
+    onDictate = onDictate,
+    dictationButton = dictationButton,
+    modelDownloadMb = modelDownloadMb,
+    dictationAvailable = dictationAvailable,
+    timeSource = timeSource,
+  ) { trailingIcon, supportingText ->
+    OutlinedTextField(
+      state = feedbackField,
+      label = { Text(stringResource(R.string.preview_feedback_label)) },
+      trailingIcon = trailingIcon,
+      supportingText = supportingText,
+      inputTransformation = FreeTextLimit,
+      lineLimits = TextFieldLineLimits.SingleLine,
+      enabled = !reworking,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+}
+
+/**
+ * The same line for a host that keeps the text in its own state, such as the Adjust sheet. The new
+ * value must reach this call in the same composition: inside a subcomposition it comes one pass
+ * late and the cursor is lost, so use the [TextFieldState] overload there (#688).
  */
 @Composable
 fun FeedbackBar(
@@ -67,6 +119,68 @@ fun FeedbackBar(
   modelDownloadMb: Pair<Int, Int>? = null,
   dictationAvailable: Boolean = true,
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+) {
+  FeedbackBarLayout(
+    canRework = feedback.isNotBlank(),
+    reworking = reworking,
+    error = error,
+    confirmError = confirmError,
+    onRework = onRework,
+    onDismissConfirmError = onDismissConfirmError,
+    modifier = modifier,
+    onCancel = onCancel,
+    onDictate = onDictate,
+    dictationButton = dictationButton,
+    modelDownloadMb = modelDownloadMb,
+    dictationAvailable = dictationAvailable,
+    timeSource = timeSource,
+  ) { trailingIcon, supportingText ->
+    OutlinedTextField(
+      value = feedback,
+      onValueChange = onFeedbackChange,
+      label = { Text(stringResource(R.string.preview_feedback_label)) },
+      trailingIcon = trailingIcon,
+      supportingText = supportingText,
+      singleLine = true,
+      enabled = !reworking,
+      modifier = Modifier.fillMaxWidth(),
+    )
+  }
+}
+
+/** The shared cap on free text (#14), applied to what is typed or pasted. */
+private val FreeTextLimit = InputTransformation {
+  val kept = toString().limitFreeText().length
+  if (kept < length) delete(kept, length)
+}
+
+/**
+ * Everything around the feedback field. Shared with the run screen: while the coach is working the
+ * field closes and the action turns into a progress state with a caption and elapsed time, so a
+ * long request is not a bare spinner. Confirmation failures use the same error area so the preview
+ * has a single way to report a failed action.
+ */
+@Composable
+private fun FeedbackBarLayout(
+  canRework: Boolean,
+  reworking: Boolean,
+  error: ReworkErrorKind?,
+  confirmError: Boolean,
+  onRework: () -> Unit,
+  onDismissConfirmError: () -> Unit,
+  onCancel: (() -> Unit)?,
+  onDictate: () -> Unit,
+  dictationButton: DictationButtonState,
+  modelDownloadMb: Pair<Int, Int>?,
+  dictationAvailable: Boolean,
+  timeSource: TimeSource.WithComparableMarks,
+  modifier: Modifier = Modifier,
+  field:
+    @Composable
+    (
+      trailingIcon: (@Composable () -> Unit)?,
+      supportingText: (@Composable () -> Unit)?,
+    ) -> Unit,
 ) {
   // Count from the moment the host flips reworking, i.e. from the Rework press. remember() with the
   // transition as its key drops the previous request's value in the same composition where the
@@ -89,39 +203,32 @@ fun FeedbackBar(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
   ) {
-    OutlinedTextField(
-      value = feedback,
-      onValueChange = onFeedbackChange,
-      label = { Text(stringResource(R.string.preview_feedback_label)) },
-      trailingIcon =
-        if (dictationAvailable) {
-          { DictationButton(state = dictateState, onClick = onDictate, enabled = !reworking) }
-        } else {
-          null
-        },
-      supportingText =
-        if (downloadMb == null) {
-          null
-        } else {
-          {
-            val (downloaded, total) = downloadMb
-            Text(
-              text =
-                pluralStringResource(
-                  R.plurals.preview_model_download_progress,
-                  downloaded,
-                  downloaded,
-                  total,
-                ),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-          }
-        },
-      singleLine = true,
-      enabled = !reworking,
-      modifier = Modifier.fillMaxWidth(),
-    )
+    val trailingIcon: (@Composable () -> Unit)? =
+      if (dictationAvailable) {
+        { DictationButton(state = dictateState, onClick = onDictate, enabled = !reworking) }
+      } else {
+        null
+      }
+    val supportingText: (@Composable () -> Unit)? =
+      if (downloadMb == null) {
+        null
+      } else {
+        {
+          val (downloaded, total) = downloadMb
+          Text(
+            text =
+              pluralStringResource(
+                R.plurals.preview_model_download_progress,
+                downloaded,
+                downloaded,
+                total,
+              ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        }
+      }
+    field(trailingIcon, supportingText)
     if (error != null) {
       Text(
         text = error.message(),
@@ -175,7 +282,7 @@ fun FeedbackBar(
       } else {
         Button(
           onClick = onRework,
-          enabled = feedback.isNotBlank(),
+          enabled = canRework,
           modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
         ) {
           Text(stringResource(R.string.preview_rework))

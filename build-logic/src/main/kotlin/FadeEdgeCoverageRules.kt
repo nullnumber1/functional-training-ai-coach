@@ -19,6 +19,8 @@ object FadeEdgeCoverageRules {
    */
   val covered: Map<String, String> =
     mapOf(
+      "features/catalog/src/main/kotlin/com/nullnumber1/aifit/features/catalog/list/CatalogContent.kt" to
+        "CatalogScrollEdgeTest",
       "features/checkin/src/main/kotlin/com/nullnumber1/aifit/features/checkin/CheckinScreen.kt" to
         "CheckinScrollEdgeTest",
       "features/checkin/src/main/kotlin/com/nullnumber1/aifit/features/checkin/today/TodayScreen.kt" to

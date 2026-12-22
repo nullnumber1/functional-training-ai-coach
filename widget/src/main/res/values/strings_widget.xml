@@ -21,7 +21,7 @@
     <string name="widget_no_workouts_yet">No workouts yet</string>
     <string name="widget_last_workout_today">Last workout today</string>
     <plurals name="widget_last_workout_days_ago">
-        <item quantity="one">Last workout %1$d day ago</item>
-        <item quantity="other">Last workout %1$d days ago</item>
+        <item quantity="one">Last workout %1$d\u00A0day ago</item>
+        <item quantity="other">Last workout %1$d\u00A0days ago</item>
     </plurals>
 </resources>

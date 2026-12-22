@@ -2,10 +2,13 @@ package com.nullnumber1.aifit.features.summary
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import com.nullnumber1.aifit.core.ui.component.BlockSummary as BlockSummaryKey
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -33,6 +36,8 @@ class SummaryScreenLayoutInvariantsTest(
   @Test
   fun filledSummary() {
     renderFilled()
+    // Both block titles are summaries, so the invariants require them to open (#627).
+    compose.onAllNodes(SemanticsMatcher.keyIsDefined(BlockSummaryKey)).assertCountEquals(2)
     compose.assertLayoutInvariants(compose.onRoot())
   }
 

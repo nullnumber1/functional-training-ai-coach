@@ -35,11 +35,15 @@ import com.nullnumber1.aifit.core.ui.technique.TechniqueInfoButton
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 
-/** Case-insensitive substring search over exercise names; an empty query keeps every option. */
+/** Case-insensitive substring search over both names; an empty query keeps every option. */
 internal fun filterOptions(options: List<ExerciseOption>, query: String): List<ExerciseOption> {
   val needle = query.trim()
   return if (needle.isEmpty()) options
-  else options.filter { it.name.contains(needle, ignoreCase = true) }
+  else
+    options.filter {
+      it.name.contains(needle, ignoreCase = true) ||
+        it.nameEnglish.contains(needle, ignoreCase = true)
+    }
 }
 
 /**

@@ -47,6 +47,13 @@ private val BLOCK_SCORE_FIELDS = setOf("rounds", "extraReps", "timeSec", "capped
  */
 private data class FieldKey(val block: Int, val item: Int?, val set: Int?, val field: String)
 
+/**
+ * The distance or time of one repeat of a run is a missing value of the whole run, because the run
+ * is stored as a total (#658). Every other reference stays as it is.
+ */
+private fun MissingField.ofWholeRun(item: Item?): MissingField =
+  if (item?.isRun() == true && field in RUN_FIELDS) copy(setIndex = null) else this
+
 /** Outcome of a debrief extraction, including every completion attempt that was made. */
 sealed interface DebriefOutcome {
   data class Success(
@@ -192,7 +199,7 @@ class DebriefRequest(
     val sets = validateSets(plan, result.sets, errors)
     val blocks = validateBlocks(plan, result.blocks, errors)
     val runs = validateRuns(plan, result.runs, errors)
-    val provided = providedFields(sets, blocks, runs)
+    val provided = providedFields(sets, blocks, runs) + runTotalKeys(plan, sets, runs)
     val missing = validateMissing(plan, result.missing, provided, errors)
     addRequiredKg(plan, sets, provided, missing)
     val question =
@@ -245,6 +252,24 @@ class DebriefRequest(
     }
   }
 
+  /** Totals of the run items that the set facts and the run fact give together (#658). */
+  private fun runTotalKeys(
+    plan: WorkoutPlan,
+    sets: List<SetFact>,
+    runs: List<RunFact>,
+  ): Set<FieldKey> = buildSet {
+    plan.blocks.forEachIndexed { blockIndex, block ->
+      block.items.forEachIndexed { itemIndex, item ->
+        if (!item.isRun()) return@forEachIndexed
+        val run = runs.find { it.blockIndex == blockIndex && it.itemIndex == itemIndex }
+        val repeats = sets.filter { it.blockIndex == blockIndex && it.itemIndex == itemIndex }
+        val key = { field: String -> FieldKey(blockIndex, itemIndex, null, field) }
+        totalDistanceM(run, repeats)?.let { add(key("distanceM")) }
+        totalTimeSec(run, repeats)?.let { add(key("timeSec")) }
+      }
+    }
+  }
+
   private fun validateSets(
     plan: WorkoutPlan,
     facts: List<SetFact>,
@@ -276,14 +301,16 @@ class DebriefRequest(
       bounds("kg", fact.kg, 0.0, MAX_KG, errors)
       bounds("timeSec", fact.timeSec, 0, MAX_TIME_SEC, errors)
       bounds("distanceM", fact.distanceM, 0.0, MAX_DISTANCE_M, errors)
+      // A run may have no planned distance or time: what the athlete ran is still its result.
+      val isRun = item.isRun()
       // An athlete can add weight even when the plan prescribes bodyweight, RPE or percent; keep
       // it.
       add(
         fact.copy(
           reps = fact.reps?.takeIf { item.reps != null },
           kg = fact.kg,
-          timeSec = fact.timeSec?.takeIf { item.timeSec != null },
-          distanceM = fact.distanceM?.takeIf { item.distanceM != null },
+          timeSec = fact.timeSec?.takeIf { isRun || item.timeSec != null },
+          distanceM = fact.distanceM?.takeIf { isRun || item.distanceM != null },
         ),
       )
     }
@@ -375,9 +402,10 @@ class DebriefRequest(
         errors += "unknown missing field ${ref.field}"
         return@forEach
       }
-      val key = FieldKey(ref.blockIndex, ref.itemIndex, ref.setIndex, ref.field)
-      if (key in provided || ref in kept || !applicable(ref, block, item)) return@forEach
-      kept += ref
+      val target = ref.ofWholeRun(item)
+      val key = FieldKey(target.blockIndex, target.itemIndex, target.setIndex, target.field)
+      if (key in provided || target in kept || !applicable(target, block, item)) return@forEach
+      kept += target
     }
     return kept
   }

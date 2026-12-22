@@ -21,9 +21,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +43,10 @@ import com.nullnumber1.aifit.core.model.history.parseRunClock
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
+import com.nullnumber1.aifit.core.ui.technique.TechniqueNameLink
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import java.util.Locale
 
 /** Stable hooks for the Compose test that edits a review row. */
 internal object ReviewEditors {
@@ -92,18 +98,77 @@ internal fun rememberReviewEditorSheetState(): SheetState =
     enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
   )
 
-/** Sheet opened from a review row; its result is applied to the review, not to storage. */
+/**
+ * Typed values of the open editor. [inputs] keeps the text of every field by its tag, so a number
+ * typed in one language stays as it is after a change of the language (#665).
+ */
+@Stable
+internal class ReviewEditorDraft(
+  val key: String,
+  inputs: Map<String, String>,
+  capped: Boolean,
+) {
+  var inputs by mutableStateOf(inputs)
+  var capped by mutableStateOf(capped)
+
+  companion object {
+    /** An untouched draft: every value that [row] already has, written for [locale]. */
+    fun of(row: ReviewRow, locale: Locale): ReviewEditorDraft {
+      val initial = row.actual ?: ReviewValues()
+      val inputs = buildMap {
+        initial.kg?.let { put(ReviewEditors.KG, formatEditableNumber(it, locale)) }
+        initial.reps?.let { put(ReviewEditors.REPS, it.toString()) }
+        initial.timeSec?.let { put(ReviewEditors.TIME, formatRunClock(it)) }
+        initial.distanceM?.let { put(ReviewEditors.DISTANCE, formatEditableNumber(it, locale)) }
+        initial.rounds?.let { put(ReviewEditors.ROUNDS, it.toString()) }
+        initial.extraReps?.let { put(ReviewEditors.EXTRA_REPS, it.toString()) }
+      }
+      return ReviewEditorDraft(row.key, inputs, initial.cappedOut ?: false)
+    }
+
+    /** Row key, time cap, then pairs of a field tag and its text; no draft is an empty list. */
+    val Saver: Saver<ReviewEditorDraft?, Any> =
+      listSaver<ReviewEditorDraft?, String>(
+        save = { draft ->
+          if (draft == null) emptyList()
+          else
+            listOf(draft.key, draft.capped.toString()) +
+              draft.inputs.flatMap { (tag, text) -> listOf(tag, text) }
+        },
+        restore = { saved ->
+          val (key, capped) = saved
+          val inputs = saved.drop(2).chunked(2).associate { (tag, text) -> tag to text }
+          ReviewEditorDraft(key, inputs, capped.toBoolean())
+        },
+      )
+  }
+}
+
+/** A draft for an editor that is shown on its own and does not outlive its composition. */
 @Composable
-fun ReviewEditorSheet(
+internal fun rememberReviewEditorDraft(row: ReviewRow): ReviewEditorDraft {
+  val locale = LocalConfiguration.current.locales[0]
+  return remember(row.key) { ReviewEditorDraft.of(row, locale) }
+}
+
+/**
+ * Sheet opened from a review row; its result is applied to the review, not to storage. The caller
+ * owns the [draft]: the sheet is a window of its own and cannot tell whether its row still exists
+ * after a restore.
+ */
+@Composable
+internal fun ReviewEditorSheet(
   row: ReviewRow,
   onSave: (ReviewValues) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  onTechniqueClick: (TechniqueSheetTarget) -> Unit = {},
+  draft: ReviewEditorDraft = rememberReviewEditorDraft(row),
 ) {
   val sheetState = rememberReviewEditorSheetState()
   AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
-    ReviewEditorBody(row, onSave, reviewNames)
+    ReviewEditorBody(row, onSave, reviewNames, onTechniqueClick, draft)
   }
 }
 
@@ -112,25 +177,11 @@ internal fun ReviewEditorBody(
   row: ReviewRow,
   onSave: (ReviewValues) -> Unit,
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  onTechniqueClick: (TechniqueSheetTarget) -> Unit = {},
+  draft: ReviewEditorDraft = rememberReviewEditorDraft(row),
 ) {
-  val initial = row.actual ?: ReviewValues()
-  val locale = LocalConfiguration.current.locales[0]
-  var inputs by
-    remember(row.key) {
-      mutableStateOf(
-        buildMap {
-          initial.kg?.let { put(ReviewEditors.KG, formatEditableNumber(it, locale)) }
-          initial.reps?.let { put(ReviewEditors.REPS, it.toString()) }
-          initial.timeSec?.let { put(ReviewEditors.TIME, formatRunClock(it)) }
-          initial.distanceM?.let {
-            put(ReviewEditors.DISTANCE, formatEditableNumber(it, locale))
-          }
-          initial.rounds?.let { put(ReviewEditors.ROUNDS, it.toString()) }
-          initial.extraReps?.let { put(ReviewEditors.EXTRA_REPS, it.toString()) }
-        },
-      )
-    }
-  var capped by remember(row.key) { mutableStateOf(initial.cappedOut ?: false) }
+  val inputs = draft.inputs
+  val capped = draft.capped
   val fields = reviewFields(row, capped)
 
   Column(
@@ -142,13 +193,23 @@ internal fun ReviewEditorBody(
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
-    Text(text = row.title.resolve(reviewNames), style = MaterialTheme.typography.titleLarge)
+    val title = row.title.resolve(reviewNames)
+    if (row.technique != null) {
+      TechniqueNameLink(
+        exerciseName = title,
+        onClick = { onTechniqueClick(TechniqueSheetTarget(row.technique, note = row.note)) },
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    } else {
+      Text(text = title, style = MaterialTheme.typography.titleLarge)
+    }
     fields.forEach { field ->
       NumberField(row, field, inputs[field.tag].orEmpty()) { value ->
-        inputs = inputs + (field.tag to value)
+        draft.inputs += field.tag to value
       }
     }
-    if (row.hasTimeCapToggle()) CappedToggle(capped) { capped = it }
+    if (row.hasTimeCapToggle()) CappedToggle(capped) { draft.capped = it }
     Button(
       onClick = { onSave(editorValues(row, fields, inputs, capped)) },
       enabled = inputsValid(row, fields, inputs, capped),

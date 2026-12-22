@@ -11,6 +11,8 @@ sealed interface WidgetState {
     val inProgress: Boolean,
     val estimatedMinutes: Int? = null,
     val exerciseCount: Int = 0,
+    /** The widget draws the title of a free run in the current app language. */
+    val isRunSession: Boolean = false,
   ) : WidgetState
 
   data class NoNext(val daysSinceLast: Int?) : WidgetState
