@@ -301,6 +301,9 @@ fun ColumnScope.EquipmentPickerBody(
         row(item.ref.asText()) {
           IslandRow(
             headline = item.label(),
+            leadingContent = {
+              ShapedIcon(AppIcons.Dumbbell, modifier = Modifier.islandRowAnchor())
+            },
             supportingContent =
               if (item.ref in selected) {
                 { StatusBadge(stringResource(R.string.place_editor_added), BadgeTone.Tertiary) }
@@ -314,7 +317,9 @@ fun ColumnScope.EquipmentPickerBody(
         row("custom") {
           IslandRow(
             headline = stringResource(R.string.place_editor_add_custom, query.trim()),
-            leading = Icons.Default.Add,
+            leadingContent = {
+              ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor())
+            },
             onClick = onAddCustom,
           )
         }

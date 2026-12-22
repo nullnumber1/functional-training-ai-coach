@@ -579,7 +579,12 @@ internal class PlacesController(
         write {
           if (ref in carried.current()) carried.remove(ref) else carried.add(ref)
         }
-      is PickerTarget.Place -> editInventory { it + (ref to EquipmentStatus.Unverified) }
+      is PickerTarget.Place -> {
+        // Tapping an already added item must not reset its status or remove it.
+        val currentDraft = draft.value ?: return
+        if (ref in currentDraft.inventory) return
+        editInventory { it + (ref to EquipmentStatus.Unverified) }
+      }
     }
   }
 
