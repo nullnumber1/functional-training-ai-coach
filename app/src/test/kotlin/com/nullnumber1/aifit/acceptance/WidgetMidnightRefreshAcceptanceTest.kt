@@ -294,18 +294,16 @@ class WidgetMidnightRefreshAcceptanceTest {
     val now = Clock.System.now()
     val horizon = now + 2.days
     val fromAlarms =
-      shadowOf(alarms)
-        .scheduledAlarms
-        .mapNotNull { alarm ->
-          val operation = alarm.operation ?: return@mapNotNull null
-          val wallClock = alarm.type == AlarmManager.RTC || alarm.type == AlarmManager.RTC_WAKEUP
-          val at =
-            if (wallClock) Instant.fromEpochMilliseconds(alarm.triggerAtMs)
-            else now + (alarm.triggerAtMs - SystemClock.elapsedRealtime()).milliseconds
-          Entry("alarm", at, frequent = false, cancel = { alarms.cancel(operation) }) {
-            shadowOf(alarms).fireAlarm(alarm)
-          }
+      shadowOf(alarms).scheduledAlarms.mapNotNull { alarm ->
+        val operation = alarm.operation ?: return@mapNotNull null
+        val wallClock = alarm.type == AlarmManager.RTC || alarm.type == AlarmManager.RTC_WAKEUP
+        val at =
+          if (wallClock) Instant.fromEpochMilliseconds(alarm.triggerAtMs)
+          else now + (alarm.triggerAtMs - SystemClock.elapsedRealtime()).milliseconds
+        Entry("alarm", at, frequent = false, cancel = { alarms.cancel(operation) }) {
+          shadowOf(alarms).fireAlarm(alarm)
         }
+      }
     val fromJobs = jobs.allPendingJobs.filter { it.isPeriodic || it.minLatencyMillis > 0 }
     return (fromAlarms + fromJobs.map { it.toEntry(now) }).filter { it.at < horizon }
   }
