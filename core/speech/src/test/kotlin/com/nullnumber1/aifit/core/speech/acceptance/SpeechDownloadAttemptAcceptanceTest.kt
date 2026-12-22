@@ -93,6 +93,20 @@ class SpeechDownloadAttemptAcceptanceTest {
   }
 
   @Test
+  fun `a tap after a network failure waits instead of showing the failure`() = runTest {
+    val models = manager()
+    SpeechDownloads.start(models, this)
+    online = false
+    assertEquals(true, runJob(models), "the platform must be asked to retry")
+    assertNetworkFailure(models)
+
+    SpeechDownloads.start(models, this)
+
+    assertEquals(1, scheduler.allPendingJobs.size)
+    assertWaiting(models)
+  }
+
+  @Test
   fun `the attempt after a dropped connection continues from the kept files`() = runTest {
     val models = manager()
     SpeechDownloads.start(models, this)
@@ -193,6 +207,20 @@ class SpeechDownloadAttemptAcceptanceTest {
     val jobs = scheduler.allPendingJobs
     assertEquals(1, jobs.size)
     return jobs.first()
+  }
+
+  /** The ticket does not name the new state, so it is recognized as none of the known ones. */
+  private fun assertWaiting(models: SpeechModelManager) {
+    val known =
+      setOf(
+        SpeechModelState.NotInstalled::class,
+        SpeechModelState.Downloading::class,
+        SpeechModelState.Installing::class,
+        SpeechModelState.Ready::class,
+        SpeechModelState.Failed::class,
+      )
+    val state = models.state.value
+    assertFalse(state::class in known, "the job has not run, but the state is $state")
   }
 
   private fun assertNetworkFailure(models: SpeechModelManager) {
