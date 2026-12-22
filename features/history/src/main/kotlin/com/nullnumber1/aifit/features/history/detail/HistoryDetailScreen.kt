@@ -62,6 +62,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -69,7 +71,9 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -116,12 +120,15 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
@@ -188,6 +195,7 @@ internal fun collapsedFadeOrientation(
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
 internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
+internal const val DETAIL_SCROLL_TAG = "detail_scroll"
 internal const val DETAIL_BLOCK_HEADER_ICON_TAG = "detail_block_header_icon"
 internal const val DETAIL_BLOCK_HEADER_TEXT_TAG = "detail_block_header_text"
 internal const val DETAIL_BLOCK_HEADER_KIND_TAG = "detail_block_header_kind"
@@ -264,7 +272,10 @@ fun HistoryDetailScreen(
   val scrollState = rememberScrollState()
   val (scrollBehavior, topBarSettle) =
     rememberTwoRowsTopBar(showsContent = state is HistoryDetailUiState.Content, scrollState)
-  TonalBackground(modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  TonalBackground(modifier.fillMaxSize(), onGeometry = { backgroundGeometry = it }) {
     when (state) {
       HistoryDetailUiState.Loading ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -281,6 +292,7 @@ fun HistoryDetailScreen(
         ContentBody(
           state,
           TopBarHandles(scrollBehavior, topBarSettle, scrollState),
+          backgroundGeometry,
           onBack,
           onDeleteClick,
           onProcessNow,
@@ -495,6 +507,7 @@ private class ExpandedRowReport(private val settle: TwoRowsTopBarSettle, density
 private fun ContentBody(
   state: HistoryDetailUiState.Content,
   topBar: TopBarHandles,
+  backgroundGeometry: TonalBackgroundGeometry,
   onBack: () -> Unit,
   onDeleteClick: () -> Unit,
   onProcessNow: () -> Unit,
@@ -510,6 +523,8 @@ private fun ContentBody(
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   val title = workoutTitle(state.title, state.isRunSession)
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
       modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
@@ -573,13 +588,23 @@ private fun ContentBody(
       colors =
         TopAppBarDefaults.topAppBarColors(
           containerColor = Color.Transparent,
-          scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+          // The fade below the bar ends in the pixels behind it, so the scrolled bar has no tint.
+          scrolledContainerColor = Color.Transparent,
         ),
       scrollBehavior = scroll,
     )
     Column(
       Modifier.weight(1f)
         .fillMaxWidth()
+        .testTag(DETAIL_SCROLL_TAG)
+        .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+        .fadeOverflowToBackground(
+          topBar.contentScroll.canScrollBackward,
+          backgroundPainter,
+          backgroundGeometry.size,
+          viewportOrigin - backgroundGeometry.origin,
+          fromTop = true,
+        )
         .nestedScroll(scroll.nestedScrollConnection)
         .verticalScroll(topBar.contentScroll)
         .padding(AppTheme.spacing.l),
