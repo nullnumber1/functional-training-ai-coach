@@ -190,7 +190,7 @@ class SummaryDebriefLanguageTest {
       assertEquals("Step", row().technique?.instructions?.first())
       assertEquals(null, row().technique?.source)
 
-      // The debrief was created with one language and is not restarted by the switch.
+      // A switch sends no request by itself.
       assertEquals(1, factory.languages.size)
     }
 
@@ -342,7 +342,7 @@ class SummaryDebriefLanguageTest {
         (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
       assertEquals("Присед", technique?.name)
       assertEquals("Шаг", technique?.instructions?.first())
-      // The runner was not started yet, so it takes the language the load settled on.
+      // The only request takes the language the load settled on.
       assertEquals(listOf(TextLanguage.RU), factory.languages)
     }
 
