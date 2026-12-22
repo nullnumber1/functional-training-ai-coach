@@ -117,4 +117,35 @@ class AttendanceTest {
       week.placeBuckets(mapOf("gym" to "Gym", "outdoors" to "Outdoors")),
     )
   }
+
+  @Test
+  fun `place buckets keep a known place and fold an unknown place id into no place`() {
+    val records =
+      listOf(
+        completedRecord("known", "2026-12-07T10:00:00Z").copy(placeId = "gym"),
+        completedRecord("unknown", "2026-12-08T10:00:00Z").copy(placeId = "ghost"),
+        completedRecord("none", "2026-12-09T10:00:00Z"),
+      )
+
+    val week = attendance(records, utc, LocalDate.parse("2026-12-07"), weeks = 1).single()
+
+    assertEquals(
+      listOf(AttendanceBucket("gym", 1), AttendanceBucket(null, 2)),
+      week.placeBuckets(mapOf("gym" to "Gym")),
+    )
+  }
+
+  @Test
+  fun `a no place bucket appears only when its count is positive`() {
+    val week = WeeklyAttendance(LocalDate.parse("2026-12-07"), 1, mapOf("gym" to 1), noPlace = 0)
+
+    assertEquals(
+      listOf(AttendanceBucket("gym", 1)),
+      week.placeBuckets(mapOf("gym" to "Gym")),
+    )
+    assertEquals(
+      listOf(AttendanceBucket("gym", 1), AttendanceBucket(null, 1)),
+      week.copy(noPlace = 1).placeBuckets(mapOf("gym" to "Gym")),
+    )
+  }
 }
