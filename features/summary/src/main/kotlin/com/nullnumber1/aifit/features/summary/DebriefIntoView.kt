@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import kotlin.math.roundToInt
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /** Finds the start of the current debrief phase inside the summary scroll and scrolls to it. */
 @Stable
@@ -40,13 +40,16 @@ internal class DebriefIntoView(private val scrollState: ScrollState) {
     start = coordinates
   }
 
-  /** A drag by the user cancels the scroll, so the screen never fights the finger. */
-  suspend fun scrollToStart() {
+  /**
+   * Leaves [topFade] pixels above the start: the top edge of the viewport fades whatever scrolls
+   * under it. A drag by the user cancels the scroll, so the screen never fights the finger.
+   */
+  suspend fun scrollToStart(topFade: Float) {
     // The phase is composed but not placed yet: its position is known from the next frame on.
     withFrameNanos {}
     val contentNow = content?.takeIf { it.isAttached } ?: return
     val startNow = start?.takeIf { it.isAttached } ?: return
-    val top = contentNow.localPositionOf(startNow, Offset.Zero).y.roundToInt()
+    val top = (contentNow.localPositionOf(startNow, Offset.Zero).y - topFade).toInt()
     scrollState.animateScrollTo(top.coerceIn(0, scrollState.maxValue))
   }
 }
@@ -62,6 +65,8 @@ internal fun rememberDebriefIntoView(
   scrollState: ScrollState,
 ): DebriefIntoView {
   val intoView = remember(scrollState) { DebriefIntoView(scrollState) }
+  // The height of the fade that fadeOverflowToBackground draws at the top edge.
+  val topFade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
   val key = phase?.viewKey()
   val announcement = phase?.announcement()
   var shownKey by rememberSaveable { mutableStateOf(key) }
@@ -69,7 +74,7 @@ internal fun rememberDebriefIntoView(
     if (key == shownKey) return@LaunchedEffect
     shownKey = key
     intoView.announcement = announcement
-    if (key != null) intoView.scrollToStart()
+    if (key != null) intoView.scrollToStart(topFade)
   }
   return intoView
 }
