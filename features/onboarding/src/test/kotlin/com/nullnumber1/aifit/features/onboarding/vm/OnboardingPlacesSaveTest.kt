@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.onboarding.vm
 
 import app.cash.turbine.test
 import com.nullnumber1.aifit.core.data.profile.Profile
+import com.nullnumber1.aifit.core.data.settings.SettingsRepository
 import com.nullnumber1.aifit.core.model.DEFAULT_PLACE_ID
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -10,6 +11,7 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.place.startingInventory
 import com.nullnumber1.aifit.features.onboarding.OnboardingEvent
+import java.io.IOException
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -146,6 +148,38 @@ class OnboardingPlacesSaveTest {
   }
 
   @Test
+  fun `a retry after a late failure writes only the place edited in between`() = run {
+    val seeded = Place(DEFAULT_PLACE_ID, "Gym", PlaceType.Gym, startingInventory(PlaceType.Gym))
+    val places = PreviewPlaces(initial = listOf(seeded))
+    val deps = PreviewDeps()
+    val settings = FailingOnceSettings(deps)
+    val viewModel = createViewModel(deps, places, settings = settings)
+    advanceUntilIdle()
+    viewModel.onEvent(OnboardingEvent.Frequency(2))
+    listOf("Apartment", "Garage").forEach { name ->
+      viewModel.onEvent(OnboardingEvent.AddPlace)
+      val id = viewModel.state.value.form.places.last().id
+      viewModel.onEvent(OnboardingEvent.PlaceName(id, name))
+    }
+
+    viewModel.finish()
+    advanceUntilIdle()
+    assertTrue(viewModel.state.value.saveError)
+    assertEquals(2, places.upserts)
+    assertEquals(1, places.deletes)
+
+    val garage = viewModel.state.value.form.places.last().id
+    viewModel.onEvent(OnboardingEvent.PlaceName(garage, "Basement"))
+    viewModel.finish()
+    advanceUntilIdle()
+
+    assertTrue(deps.completed)
+    assertEquals(3, places.upserts)
+    assertEquals(1, places.deletes)
+    assertEquals(listOf("Apartment", "Basement"), places.stored.value.map { it.name })
+  }
+
+  @Test
   fun `a failed pool read sets load error and retry recovers`() = run {
     val pool = PreviewPool().apply { failCustom = true }
     val viewModel = createViewModel(PreviewDeps(), PreviewPlaces(), pool)
@@ -238,16 +272,30 @@ class OnboardingPlacesSaveTest {
     deps: PreviewDeps,
     places: PreviewPlaces,
     pool: PreviewPool = PreviewPool(),
+    settings: SettingsRepository = deps,
   ) =
     OnboardingViewModel(
       defaultSeed = "synthetic default seed",
       profile = deps,
       places = places,
-      settings = deps,
+      settings = settings,
       checker = PreviewAi(),
       clients = PreviewAi(),
       equipmentPool = pool,
       clock = Clock.System,
       zone = ZoneId.of("UTC"),
     )
+}
+
+/** Settings whose first completion write fails: the last step of Finish, after the places. */
+private class FailingOnceSettings(private val deps: PreviewDeps) : SettingsRepository by deps {
+  private var failed = false
+
+  override suspend fun setOnboardingCompleted() {
+    if (!failed) {
+      failed = true
+      throw IOException("synthetic settings failure")
+    }
+    deps.setOnboardingCompleted()
+  }
 }

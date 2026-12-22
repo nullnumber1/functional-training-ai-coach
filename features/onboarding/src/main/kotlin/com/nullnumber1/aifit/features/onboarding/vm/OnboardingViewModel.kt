@@ -145,8 +145,6 @@ class OnboardingViewModel(
 
   private var checkJob: Job? = null
   private var saving = false
-  /** Places as they were read from storage; Finish writes only the drafts that differ. */
-  private var originalPlaces: List<Place> = emptyList()
   private val dictationOwner = dictation?.let(::DictationOwner)
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
@@ -186,7 +184,6 @@ class OnboardingViewModel(
           OnboardingVmUiState(loading = false, loadError = true, form = defaultForm())
         return
       }
-    originalPlaces = storedPlaces
     val defaults =
       OnboardingUiState(
         seed = stored?.seed ?: defaultSeed,
@@ -465,16 +462,20 @@ class OnboardingViewModel(
     }
   }
 
-  /** Writes changed drafts first, then removes places the user deleted; the last place stays. */
+  /**
+   * Writes changed drafts first, then removes places the user deleted; the last place stays. The
+   * drafts are compared with the places stored now, not with those read on load: an earlier Finish
+   * may have written or deleted some of them before it failed at a later step.
+   */
   private suspend fun savePlaces(drafts: List<PlaceDraft>) {
-    val stored = originalPlaces.associateBy { it.id }
+    val stored = places.observeAll().first().associateBy { it.id }
     drafts.forEach { draft ->
       val existing = stored[draft.id]
       val place = draft.asPlace(existing)
       if (existing == null || place != existing) places.upsert(place)
     }
     val kept = drafts.map { it.id }.toSet()
-    originalPlaces.filterNot { it.id in kept }.forEach { places.delete(it.id) }
+    stored.keys.filterNot { it in kept }.forEach { places.delete(it) }
   }
 
   /** Starts dictation on the first tap and stops it on the second; busy states ignore taps. */
