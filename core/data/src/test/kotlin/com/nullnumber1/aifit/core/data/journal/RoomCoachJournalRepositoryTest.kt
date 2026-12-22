@@ -10,12 +10,20 @@ import com.nullnumber1.aifit.core.model.history.Feedback
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+
+/** How long the combined read waits for a deletion that must not finish inside it. */
+private const val HELD_DELETION_MS = 500L
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -100,6 +108,47 @@ class RoomCoachJournalRepositoryTest {
     repo.saveCovering(entry("rewritten", 10, many.size), many)
 
     assertEquals(2, repo.latest()?.coveredCompletedCount)
+  }
+
+  @Test
+  fun `a deletion that starts during the combined read waits for its end`() = runTest {
+    val completed = List(5) { complete(it) }
+    repo.save(entry("covers three", 10, 3))
+    val test = this
+
+    // Real time: a deletion that is not held back has to finish before the entry is read.
+    val (latest, history) =
+      withContext(Dispatchers.Default) {
+        repo.latestWith {
+          val history = workouts.recent(Int.MAX_VALUE)
+          val deletion = test.launch(Dispatchers.Default) { workouts.delete(completed[0]) }
+          withTimeoutOrNull(HELD_DELETION_MS) { deletion.join() }
+          history
+        }
+      }
+
+    assertEquals(5 to 3, history.size to latest?.coveredCompletedCount)
+    test.coroutineContext.job.children.forEach { it.join() }
+    val (after, left) = repo.latestWith { workouts.recent(Int.MAX_VALUE) }
+    assertEquals(4 to 2, left.size to after?.coveredCompletedCount)
+  }
+
+  @Test
+  fun `the combined read never mixes two sides of concurrent deletions`() = runTest {
+    val covered = List(30) { complete(it) }
+    val waiting = List(6) { complete(30 + it) }
+    repo.save(entry("covers the oldest", 60, covered.size))
+
+    withContext(Dispatchers.Default) {
+      val deletions = launch { covered.forEach { workouts.delete(it) } }
+      do {
+        val last = deletions.isCompleted
+        val (latest, history) = repo.latestWith { workouts.recent(Int.MAX_VALUE) }
+        assertEquals(waiting.size, history.size - (latest?.coveredCompletedCount ?: 0))
+      } while (!last)
+    }
+
+    assertEquals(waiting.toSet(), workouts.recent(Int.MAX_VALUE).map { it.id }.toSet())
   }
 
   private suspend fun generate(minute: Int): String =

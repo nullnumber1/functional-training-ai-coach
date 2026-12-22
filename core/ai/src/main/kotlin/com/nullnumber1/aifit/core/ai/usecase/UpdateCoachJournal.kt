@@ -86,10 +86,9 @@ class UpdateCoachJournal(
     if (key == null || ai.baseUrl.isBlank() || ai.model.isBlank()) {
       JournalOutcome.NotConfigured
     } else {
-      val latest = journal.latest()
-      // One read supplies both the count and the records: a completion between two queries
-      // would otherwise stay uncovered forever.
-      val completed = workouts.recent(Int.MAX_VALUE)
+      // One transaction supplies the covered count and the records: a workout completed or deleted
+      // between two reads would otherwise leave a new workout out of the journal forever.
+      val (latest, completed) = journal.latestWith { workouts.recent(Int.MAX_VALUE) }
       val covered = minOf(latest?.coveredCompletedCount ?: 0, completed.size)
       // A count above the history is stale after old deletions. The corrected one is stored:
       // recomputed on every call, it would swallow each new workout until the history caught up.

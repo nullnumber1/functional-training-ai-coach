@@ -16,6 +16,12 @@ class RoomCoachJournalRepository(private val db: AifitDatabase) : CoachJournalRe
 
   override suspend fun latest(): CoachJournalEntry? = dao.latest()?.toEntry()
 
+  override suspend fun <T> latestWith(read: suspend () -> T): Pair<CoachJournalEntry?, T> =
+    db.withTransaction {
+      val result = read()
+      latest() to result
+    }
+
   override suspend fun save(entry: CoachJournalEntry): Unit = dao.insert(listOf(entry.toEntity()))
 
   override suspend fun saveCovering(entry: CoachJournalEntry, workoutIds: Set<String>) =
