@@ -250,6 +250,69 @@ class ChoiceButtonGroupTest {
   }
 
   @Test
+  fun `a selected inline-only label that wraps is centered`() {
+    val label = "3 per week"
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf(label),
+            selected = label,
+            optionLabel = { it },
+            onSelect = {},
+            onDeselect = {},
+            allowOverflow = false,
+            modifier = Modifier.width(80.dp),
+          )
+        }
+      }
+    }
+
+    assertTouchTarget(label)
+    assertWrappedLinesCentered(label)
+  }
+
+  @Test
+  fun `a wrapped flow label is centered`() {
+    val label = "3 per week"
+    compose.setContent {
+      AppTheme {
+        Surface {
+          ChoiceButtonGroup(
+            options = listOf(label, "Other"),
+            selected = label,
+            optionLabel = { it },
+            onSelect = {},
+            allowOverflow = false,
+            wrapWhenCrowded = true,
+            modifier = Modifier.width(80.dp),
+          )
+        }
+      }
+    }
+
+    assertTouchTarget(label)
+    assertWrappedLinesCentered(label)
+  }
+
+  private fun assertTouchTarget(label: String) {
+    val min = with(compose.density) { AppTheme.sizes.touchTarget.roundToPx() }
+    val button = compose.onNodeWithText(label).fetchSemanticsNode()
+    assertTrue("touch target is ${button.size.height}px, required $min", button.size.height >= min)
+  }
+
+  private fun assertWrappedLinesCentered(label: String) {
+    val layout = textLayout(label)
+    assertTrue("the label must wrap: ${layout.lineCount}", layout.lineCount > 1)
+    val tolerance = with(compose.density) { 1.dp.toPx() }
+    repeat(layout.lineCount) { line ->
+      val left = layout.getLineLeft(line)
+      val right = layout.size.width - layout.getLineRight(line)
+      assertEquals("line $line is not centered: left=$left right=$right", left, right, tolerance)
+    }
+  }
+
+  @Test
   fun `a checked label that fits keeps the check beside it`() =
     assertCheckBesideShortLabel(width = 120.dp)
 

@@ -93,7 +93,6 @@ internal fun LanguageRow(
       }
     },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    contentPadding = PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     modifier = modifier,
   ) {
     Text(
