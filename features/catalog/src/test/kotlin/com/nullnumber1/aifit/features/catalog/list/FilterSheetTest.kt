@@ -132,7 +132,7 @@ class FilterSheetTest {
   }
 
   @Test
-  fun `clear has an icon and clears every filter when one is active`() {
+  fun `clear has an icon and clears every filter when filters are active`() {
     var cleared = 0
     setContent(twoFilters(), onClear = { cleared++ })
 
