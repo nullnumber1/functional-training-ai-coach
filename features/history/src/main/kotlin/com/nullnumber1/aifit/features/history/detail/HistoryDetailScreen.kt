@@ -931,40 +931,48 @@ private fun BlocksSection(
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_blocks), count = blocks.size)
-    blocks.forEachIndexed { blockIndex, block ->
-      val timer = timerParts(block.format, block.timer)
-      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-        BlockHeader(block)
-        IslandGroup(null) {
-          if (timer.isNotEmpty()) {
-            row("timer") {
-              DoseChipRow(timer, Modifier.padding(AppTheme.spacing.l))
+    // An empty group would still add its gap to the header.
+    if (blocks.isEmpty()) return@Column
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl)) {
+      blocks.forEachIndexed { blockIndex, block ->
+        val timer = timerParts(block.format, block.timer)
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+          BlockHeader(block)
+          IslandGroup(null) {
+            if (timer.isNotEmpty()) {
+              row("timer") {
+                IslandRow(
+                  stringResource(block.format.timerCaptionRes()),
+                  headlineStyle = MaterialTheme.typography.titleMedium,
+                  supportingContent = { DoseChipRow(timer) },
+                )
+              }
             }
-          }
-          // Names may repeat within a block, so rows are keyed by position.
-          block.items.forEachIndexed { index, item ->
-            row("item:$index") {
-              ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
+            // Names may repeat within a block, so rows are keyed by position.
+            block.items.forEachIndexed { index, item ->
+              row("item:$index") {
+                ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
+              }
             }
-          }
-          if (block.metconResult != null) {
-            row("result") {
-              val result = metconResultParts(block.metconResult)
-              IslandRow(
-                stringResource(R.string.history_detail_result),
-                headlineStyle = MaterialTheme.typography.titleMedium,
-                supportingContent = {
-                  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-                    if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
-                    if (result.capped) {
-                      StatusBadge(
-                        stringResource(CoreR.string.metcon_result_capped_only),
-                        BadgeTone.Neutral,
-                      )
+            if (block.metconResult != null) {
+              row("result") {
+                val result = metconResultParts(block.metconResult)
+                IslandRow(
+                  stringResource(R.string.history_detail_result),
+                  headlineStyle = MaterialTheme.typography.titleMedium,
+                  supportingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                      if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
+                      if (result.capped) {
+                        StatusBadge(
+                          stringResource(CoreR.string.metcon_result_capped_only),
+                          BadgeTone.Neutral,
+                        )
+                      }
                     }
-                  }
-                },
-              )
+                  },
+                )
+              }
             }
           }
         }
@@ -972,6 +980,15 @@ private fun BlocksSection(
     }
   }
 }
+
+/** What the values of the timer row are; the units on the chips tell several values apart. */
+@StringRes
+private fun BlockFormat.timerCaptionRes(): Int =
+  when (this) {
+    BlockFormat.Amrap -> R.string.history_detail_timer_duration
+    BlockFormat.ForTime -> R.string.history_detail_timer_cap
+    else -> R.string.history_detail_timer
+  }
 
 /**
  * A block heading keeps its kind and format labels whole. The rating pill is measured as a trailing

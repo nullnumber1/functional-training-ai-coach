@@ -28,6 +28,9 @@
   <string name="history_detail_done">Done</string>
   <string name="history_detail_not_logged">Not logged</string>
   <string name="history_detail_logged">Logged</string>
+  <string name="history_detail_timer">Timer</string>
+  <string name="history_detail_timer_duration">Duration</string>
+  <string name="history_detail_timer_cap">Time cap</string>
   <string name="history_detail_result">Result</string>
   <string name="history_detail_rating_easy">Easy</string>
   <string name="history_detail_rating_ok">OK</string>

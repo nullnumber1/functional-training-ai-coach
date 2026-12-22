@@ -28,6 +28,9 @@
   <string name="history_detail_done">Готово</string>
   <string name="history_detail_not_logged">Не записано</string>
   <string name="history_detail_logged">Записано</string>
+  <string name="history_detail_timer">Таймер</string>
+  <string name="history_detail_timer_duration">Длительность</string>
+  <string name="history_detail_timer_cap">Лимит времени</string>
   <string name="history_detail_result">Результат</string>
   <string name="history_detail_rating_easy">Легко</string>
   <string name="history_detail_rating_ok">Нормально</string>
