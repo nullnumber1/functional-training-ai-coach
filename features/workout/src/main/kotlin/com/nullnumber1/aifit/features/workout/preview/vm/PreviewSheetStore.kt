@@ -27,7 +27,7 @@ import kotlinx.serialization.json.Json
  * Builds the sheets of the preview from the stored plan and the catalog, and turns the open one
  * into the text kept in saved state and back. A sheet that the plan does not allow is null.
  */
-internal class PreviewSheets(
+internal class PreviewSheetStore(
   private val catalog: CatalogRepository,
   private val editor: PlanEditor,
 ) {

@@ -112,7 +112,7 @@ class WorkoutPreviewViewModel(
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
-  private val sheets = PreviewSheets(catalog, editor)
+  private val sheets = PreviewSheetStore(catalog, editor)
   /** Serializes preview edits so a repeated tap never applies the same stale plan snapshot. */
   private val writes = Mutex()
   /**
