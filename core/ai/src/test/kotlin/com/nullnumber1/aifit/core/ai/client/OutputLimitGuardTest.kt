@@ -48,7 +48,7 @@ class OutputLimitGuardTest {
       }
     }
 
-    assertTrue("Another output limit is present: $hits", hits.isEmpty())
+    assertTrue(hits.isEmpty(), "Another output limit is present: $hits")
   }
 }
 
