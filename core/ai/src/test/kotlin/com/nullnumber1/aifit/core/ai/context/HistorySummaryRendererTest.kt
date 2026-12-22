@@ -18,6 +18,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class HistorySummaryRendererTest {
@@ -354,7 +355,10 @@ class HistorySummaryRendererTest {
               ),
             ),
         )
-    return HistorySummaryRenderer.render(summary).lines().last()
+    val line = HistorySummaryRenderer.render(summary).lines().last()
+    val key = "metcon|squatx5: "
+    assertTrue(line.startsWith(key), line)
+    return line.removePrefix(key)
   }
 }
 
