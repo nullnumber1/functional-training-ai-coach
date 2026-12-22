@@ -228,12 +228,47 @@ class CatalogContentScreenshotTest {
   @Test
   fun `sheet chips and clear report toggles`() {
     val events = mutableListOf<String>()
-    setContent(
-      sampleCatalogContent(),
-      onTogglePattern = { events += "pattern:${it.name}" },
-      onToggleEquipment = { events += "equipment:${it.name}" },
-      onClearFilters = { events += "clear" },
-    )
+    val state = mutableStateOf(sampleCatalogContent())
+    compose.setContent {
+      AppTheme {
+        CatalogContent(
+          state.value,
+          onQuery = {},
+          onTogglePattern = { pattern ->
+            events += "pattern:${pattern.name}"
+            val filter = state.value.filter
+            val patterns = filter.patterns
+            state.value =
+              state.value.copy(
+                filter =
+                  filter.copy(
+                    patterns = if (pattern in patterns) patterns - pattern else patterns + pattern,
+                  ),
+              )
+          },
+          onToggleEquipment = { equipment ->
+            events += "equipment:${equipment.name}"
+            val filter = state.value.filter
+            val selected = filter.equipment
+            state.value =
+              state.value.copy(
+                filter =
+                  filter.copy(
+                    equipment =
+                      if (equipment in selected) selected - equipment else selected + equipment,
+                  ),
+              )
+          },
+          onClearFilters = {
+            events += "clear"
+            state.value = state.value.copy(filter = CatalogFilter())
+          },
+          onOpen = {},
+          onConfirm = {},
+          onRetry = {},
+        )
+      }
+    }
 
     compose.onNodeWithTag(FILTERS_BUTTON_TAG).performClick()
     compose
