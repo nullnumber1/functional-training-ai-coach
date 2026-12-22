@@ -60,9 +60,23 @@ class FilterSheetTest {
   }
 
   @Test
-  fun `unselected chips have no icon`() {
-    setContent(CatalogFilter())
+  fun `a chip gets a check icon only when it is selected`() {
+    val filter = mutableStateOf(CatalogFilter())
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          FilterSheetContent(filter.value, emptyMap(), emptyMap(), {}, {}, {})
+        }
+      }
+    }
+    compose.onAllNodesWithTag(FILTER_CHIP_ICON_TAG, useUnmergedTree = true).assertCountEquals(0)
 
+    filter.value = CatalogFilter(patterns = setOf(MovementPattern.Squat))
+    compose.waitForIdle()
+    compose.onAllNodesWithTag(FILTER_CHIP_ICON_TAG, useUnmergedTree = true).assertCountEquals(1)
+
+    filter.value = CatalogFilter()
+    compose.waitForIdle()
     compose.onAllNodesWithTag(FILTER_CHIP_ICON_TAG, useUnmergedTree = true).assertCountEquals(0)
   }
 
@@ -128,6 +142,30 @@ class FilterSheetTest {
     clear.performScrollTo().performClick()
 
     assertEquals(1, cleared)
+  }
+
+  @Test
+  fun `clear removes the badge and every chip check when the host clears the filter`() {
+    val filter = mutableStateOf(twoFilters())
+    compose.setContent {
+      AppTheme {
+        Surface(Modifier.fillMaxSize()) {
+          FilterSheetContent(
+            filter.value,
+            emptyMap(),
+            emptyMap(),
+            {},
+            {},
+            { filter.value = CatalogFilter() },
+          )
+        }
+      }
+    }
+    compose.onNodeWithText(label(R.string.catalog_clear_filters)).performScrollTo().performClick()
+    compose.waitForIdle()
+
+    assertEquals(listOf(label(R.string.catalog_filters_title)), textsOf(FILTER_SHEET_HEADER_TAG))
+    compose.onAllNodesWithTag(FILTER_CHIP_ICON_TAG, useUnmergedTree = true).assertCountEquals(0)
   }
 
   @Test
