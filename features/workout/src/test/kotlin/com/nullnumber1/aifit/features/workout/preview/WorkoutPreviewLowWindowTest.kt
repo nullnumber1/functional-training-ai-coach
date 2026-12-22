@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -52,6 +53,7 @@ class WorkoutPreviewLowWindowTest {
   private val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
   private var state by mutableStateOf(content())
   private var started = 0
+  private var dismissed = 0
 
   // The pinned layout keeps a measured copy of its actions; only the placed node is on screen.
   private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
@@ -85,13 +87,36 @@ class WorkoutPreviewLowWindowTest {
     assertEquals(1, started)
   }
 
+  @Test fun failedReworkIsShownWithItsAction() = checkFailedRework()
+
   @Test
-  fun failedReworkIsShownWithItsAction() {
-    render()
-    state = content().copy(feedback = "less jumping", reworkError = ReworkErrorKind.Offline)
+  @Config(qualifiers = "ru-w891dp-h411dp-land-xxhdpi", fontScale = 2f)
+  fun failedReworkIsShownWithItsActionInRussianLandscapeAtFont2() = checkFailedRework()
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h450dp-xxhdpi", fontScale = 2f)
+  fun failedReworkIsShownWithItsActionInRussianSplitScreenAtFont2() = checkFailedRework()
+
+  @Test
+  fun knownReworkErrorDoesNotScrollAgainAfterARestore() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent { Screen() }
+    failRework()
+    val header = compose.onNodeWithTag(PreviewActionTags.block(0)).performScrollTo()
     compose.waitForIdle()
-    assertShownWhole("feedback", compose.onNodeWithTag(PreviewActionTags.REWORK))
+    val before = header.fetchSemanticsNode().boundsInRoot
+
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+
+    assertEquals(before, header.fetchSemanticsNode().boundsInRoot)
   }
+
+  @Test fun failedConfirmationIsShownWithItsDismissal() = checkFailedConfirmation()
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h450dp-xxhdpi", fontScale = 2f)
+  fun failedConfirmationIsShownInRussianSplitScreenAtFont2() = checkFailedConfirmation()
 
   @Test
   fun restoredScreenKeepsTheScrollAndTheCollapsedTitle() {
@@ -114,6 +139,40 @@ class WorkoutPreviewLowWindowTest {
   fun windowAtTheBreakpointKeepsTheActionsPinned() {
     render()
     compose.onNodeWithTag(PreviewActionTags.PINNED).assertExists()
+  }
+
+  private fun checkFailedRework() {
+    render()
+    failRework()
+    assertShownWhole("feedback", compose.onNodeWithTag(PreviewActionTags.REWORK))
+  }
+
+  private fun failRework() {
+    compose.runOnIdle {
+      state = content().copy(feedback = "less jumping", reworkError = ReworkErrorKind.Offline)
+    }
+    compose.waitForIdle()
+  }
+
+  /** The plan stays at its start; the error is a line below it. */
+  private fun checkFailedConfirmation() {
+    render()
+    compose.runOnIdle { state = content().copy(confirmError = true) }
+
+    assertShownWhole(
+      "error",
+      compose.onNode(hasText(label(R.string.preview_confirm_error)) and placed),
+    )
+    val dismiss =
+      compose.onNode(
+        hasContentDescription(label(R.string.preview_dismiss_confirm_error)) and placed,
+      )
+    assertShownWhole("dismiss", dismiss)
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+
+    dismiss.performClick()
+    assertEquals(1, dismissed)
   }
 
   private fun checkLowWindow(name: String) {
@@ -183,7 +242,7 @@ class WorkoutPreviewLowWindowTest {
           { _, _ -> },
           rememberTextFieldState(state.feedback),
           {},
-          {},
+          { dismissed++ },
         )
       }
     }

@@ -401,6 +401,8 @@ private fun ContentBody(
                   includeRework = !splitActions && planEditable,
                   modifier = Modifier.testTag(PreviewActionTags.PINNED),
                 )
+              } else {
+                LowWindowConfirmError(state.confirmError, onDismissConfirmError)
               }
             }
           }
@@ -466,6 +468,7 @@ private fun PreviewPlan(
   onConfirmSuggestion: (block: Int, item: Int) -> Unit,
 ) {
   val planEditable = !state.inProgress
+  val feedbackInView = rememberReworkErrorInView(state.reworkError, lowWindow)
   PreviewSummary(state)
   // Presentation-only highlight of the next editable block: a locked block has
   // recorded facts (F6, D19) and is frozen, so it is never the one offered for
@@ -494,16 +497,15 @@ private fun PreviewPlan(
   // rework action is not offered here.
   if (scrollFeedback && planEditable) {
     PreviewFeedback(
-      state = state,
+      // A low window shows this error under the plan, next to the exercise that was tapped.
+      state = if (lowWindow) state.copy(confirmError = false) else state,
       feedbackField = feedbackField,
       onRework = onRework,
       onDismissConfirmError = onDismissConfirmError,
       onDictate = onDictate,
       onCancelRework = onCancelRework,
       timeSource = timeSource,
-      modifier =
-        Modifier.entrance(state.blocks.size + 2)
-          .errorInView(state.reworkError.takeIf { lowWindow }),
+      modifier = Modifier.entrance(state.blocks.size + 2).bringIntoViewRequester(feedbackInView),
     )
   }
   if (lowWindow) PreviewStart(state, onStart)
@@ -535,19 +537,35 @@ private fun PreviewSummary(state: PreviewUiState.Content) {
 }
 
 /**
- * Scrolls a new [error] into view together with the field and its action: the line of the error can
- * push the action below the edge of a low window.
+ * The feedback bar scrolls away in a low window, so a failed confirmation is reported on a line of
+ * its own below the plan. The plan does not move, and the line is there after every failure.
  */
 @Composable
-private fun Modifier.errorInView(error: ReworkErrorKind?): Modifier {
+private fun LowWindowConfirmError(failed: Boolean, onDismiss: () -> Unit) {
+  if (failed) ConfirmErrorRow(onDismiss, Modifier.padding(horizontal = AppTheme.spacing.l))
+}
+
+/**
+ * Scrolls a new [error] of a low window into view together with the field and its action: the line
+ * of the error can push the action below the edge. An error that was already there before a
+ * rotation or a restore does not take the owner away from the plan again.
+ */
+@Composable
+private fun rememberReworkErrorInView(
+  error: ReworkErrorKind?,
+  lowWindow: Boolean,
+): BringIntoViewRequester {
   val requester = remember { BringIntoViewRequester() }
+  var known by rememberSaveable { mutableStateOf<String?>(null) }
   LaunchedEffect(error) {
-    if (error == null) return@LaunchedEffect
-    // The line of the error is laid out in this frame; before that the old size would be shown.
-    withFrameNanos {}
-    requester.bringIntoView()
+    if (error != null && error.name != known && lowWindow) {
+      // The line of the error is laid out in this frame; before that the old size would be shown.
+      withFrameNanos {}
+      requester.bringIntoView()
+    }
+    known = error?.name
   }
-  return bringIntoViewRequester(requester)
+  return requester
 }
 
 /** The rework field with its mic and button, shared by the pinned and scrolled layouts. */

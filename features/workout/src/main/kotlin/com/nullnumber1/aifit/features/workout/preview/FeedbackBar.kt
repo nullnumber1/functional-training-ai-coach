@@ -236,29 +236,7 @@ private fun FeedbackBarLayout(
         color = MaterialTheme.colorScheme.error,
       )
     }
-    if (confirmError) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = stringResource(R.string.preview_confirm_error),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.weight(1f),
-        )
-        IconButton(
-          onClick = onDismissConfirmError,
-          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-        ) {
-          Icon(
-            Icons.Default.Close,
-            contentDescription = stringResource(R.string.preview_dismiss_confirm_error),
-          )
-        }
-      }
-    }
+    if (confirmError) ConfirmErrorRow(onDismissConfirmError)
     Row(
       modifier = Modifier.fillMaxWidth(),
       // Keep the Rework button where it was; only the progress state uses a leading group.
@@ -288,6 +266,32 @@ private fun FeedbackBarLayout(
           Text(stringResource(R.string.preview_rework))
         }
       }
+    }
+  }
+}
+
+/** A suggested exercise was not added to the catalog (F5): the reason and its dismissal. */
+@Composable
+internal fun ConfirmErrorRow(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = stringResource(R.string.preview_confirm_error),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.error,
+      modifier = Modifier.weight(1f),
+    )
+    IconButton(
+      onClick = onDismiss,
+      modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+    ) {
+      Icon(
+        Icons.Default.Close,
+        contentDescription = stringResource(R.string.preview_dismiss_confirm_error),
+      )
     }
   }
 }
