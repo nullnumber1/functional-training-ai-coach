@@ -43,9 +43,6 @@ import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-private const val FIRST_FILE = "first.bin"
-private const val SECOND_FILE = "second.bin"
-
 /**
  * Acceptance tests of #624 for the attempts themselves: the real download manager with a synthetic
  * two-file model and a synthetic server, started by the platform job.
@@ -270,5 +267,10 @@ class SpeechDownloadAttemptAcceptanceTest {
         .map { ReflectionHelpers.defaultValueForType(it.name) }
         .toTypedArray()
     return constructor.newInstance(*arguments) as JobParameters
+  }
+
+  private companion object {
+    const val FIRST_FILE = "first.bin"
+    const val SECOND_FILE = "second.bin"
   }
 }
