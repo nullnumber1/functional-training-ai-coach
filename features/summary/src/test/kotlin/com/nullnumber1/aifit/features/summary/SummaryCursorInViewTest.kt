@@ -19,6 +19,8 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.testing.assertCursorLineClearOfFades
+import com.nullnumber1.aifit.core.ui.testing.assertCursorMoveKeepsAccessibleText
+import com.nullnumber1.aifit.core.ui.testing.assertFingerScrollWinsOverCursor
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +35,7 @@ class SummaryCursorInViewTest {
 
   private var state by
     mutableStateOf(SummaryUiState(workoutTitle = "Synthetic workout", howItWent = NOTE))
+  private var debrief by mutableStateOf<DebriefUiState?>(null)
   private var keyboard by mutableStateOf(0.dp)
 
   @Test fun everyLineIsClearEnFont1() = checkEveryLine()
@@ -49,14 +52,59 @@ class SummaryCursorInViewTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun everyLineIsClearRuFont2() = checkEveryLine()
 
+  @Test
+  fun fingerScrollWinsWhileTheKeyboardOpens() {
+    render()
+    compose.assertFingerScrollWinsOverCursor(
+      field = compose.onNode(hasSetTextAction()),
+      viewport = compose.onNodeWithTag(SummaryTags.SCROLL),
+      line = LATE,
+      textTop = textTop(),
+    ) {
+      keyboard = KEYBOARD * it
+    }
+  }
+
+  @Test
+  fun fingerScrollWinsInTheAnswer() {
+    showAnswer()
+    compose.assertFingerScrollWinsOverCursor(answer(), scroll(), LATE, textTop())
+  }
+
+  @Test
+  fun fingerScrollWinsInTheAnswerWhileTheKeyboardOpens() {
+    showAnswer()
+    compose.assertFingerScrollWinsOverCursor(answer(), scroll(), LATE, textTop()) {
+      keyboard = KEYBOARD * it
+    }
+  }
+
+  @Test
+  fun movedCursorKeepsTheAccessibleTextOfTheAnswer() {
+    showAnswer()
+    answer().performScrollTo().performClick()
+    compose.assertCursorMoveKeepsAccessibleText(answer())
+  }
+
+  private fun showAnswer() {
+    state = state.copy(howItWent = "Synthetic note")
+    debrief = DebriefUiState.Question("How many reps?", emptyList(), NOTE, 0)
+    render()
+  }
+
+  private fun answer() = compose.onNodeWithTag(SummaryTags.DEBRIEF_QUESTION_ANSWER)
+
+  private fun scroll() = compose.onNodeWithTag(SummaryTags.SCROLL)
+
+  /** The outlined field keeps half of its label above the border and 16 dp above the text. */
+  private fun textTop() = with(compose.density) { HALF_LABEL.toDp() } + 16.dp
+
   private fun checkEveryLine() {
     render()
     val note = compose.onNode(hasSetTextAction())
     note.performScrollTo().performClick()
     compose.runOnIdle { keyboard = KEYBOARD }
     compose.waitForIdle()
-    // The outlined field keeps half of its label above the border and 16 dp above the text.
-    val textTop = with(compose.density) { HALF_LABEL.toDp() } + 16.dp
 
     (LINES downTo 0).plus(0..LINES).forEach { line ->
       val offset = NOTE.lines().take(line).sumOf { it.length + 1 }
@@ -64,7 +112,7 @@ class SummaryCursorInViewTest {
       compose.assertCursorLineClearOfFades(
         field = note,
         viewport = compose.onNodeWithTag(SummaryTags.SCROLL),
-        textTop = textTop,
+        textTop = textTop(),
       )
     }
   }
@@ -87,6 +135,8 @@ class SummaryCursorInViewTest {
               onHowItWent = { state = state.copy(howItWent = it) },
               onDictate = {},
               onSave = {},
+              debrief = debrief,
+              debriefCallbacks = callbacks,
             )
           }
         }
@@ -95,10 +145,25 @@ class SummaryCursorInViewTest {
     compose.waitForIdle()
   }
 
+  private val callbacks =
+    DebriefCallbacks(
+      onContinue = {},
+      onAnswer = { debrief = (debrief as DebriefUiState.Question).copy(answer = it) },
+      onSend = {},
+      onEnough = {},
+      onKgChanged = { _, _ -> },
+      onRowEdited = { _, _ -> },
+      onRetry = {},
+      onSaveWithoutDetails = {},
+      onSave = {},
+      onDictate = {},
+    )
+
   private companion object {
     val KEYBOARD = 300.dp
     val HALF_LABEL = 8.sp
     const val LINES = 24
+    const val LATE = 20
     val NOTE = (0..LINES).joinToString("\n") { "Line $it" }
   }
 }

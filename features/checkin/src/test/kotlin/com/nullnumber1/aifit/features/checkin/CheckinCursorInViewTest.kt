@@ -19,6 +19,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.testing.assertCursorLineClearOfFades
+import com.nullnumber1.aifit.core.ui.testing.assertFingerScrollWinsOverCursor
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Rule
 import org.junit.Test
@@ -48,14 +49,28 @@ class CheckinCursorInViewTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun everyLineIsClearRuFont2() = checkEveryLine()
 
+  @Test
+  fun fingerScrollWinsWhileTheKeyboardOpens() {
+    render()
+    compose.assertFingerScrollWinsOverCursor(
+      field = compose.onNode(hasSetTextAction()),
+      viewport = compose.onNodeWithTag(CheckinTags.SCROLL),
+      line = LATE,
+      textTop = textTop(),
+    ) {
+      keyboard = KEYBOARD * it
+    }
+  }
+
+  /** The outlined field keeps half of its label above the border and 16 dp above the text. */
+  private fun textTop() = with(compose.density) { HALF_LABEL.toDp() } + 16.dp
+
   private fun checkEveryLine() {
     render()
     val note = compose.onNode(hasSetTextAction())
     note.performScrollTo().performClick()
     compose.runOnIdle { keyboard = KEYBOARD }
     compose.waitForIdle()
-    // The outlined field keeps half of its label above the border and 16 dp above the text.
-    val textTop = with(compose.density) { HALF_LABEL.toDp() } + 16.dp
 
     (LINES downTo 0).plus(0..LINES).forEach { line ->
       val offset = NOTE.lines().take(line).sumOf { it.length + 1 }
@@ -63,7 +78,7 @@ class CheckinCursorInViewTest {
       compose.assertCursorLineClearOfFades(
         field = note,
         viewport = compose.onNodeWithTag(CheckinTags.SCROLL),
-        textTop = textTop,
+        textTop = textTop(),
       )
     }
   }
@@ -98,6 +113,7 @@ class CheckinCursorInViewTest {
     val KEYBOARD = 300.dp
     val HALF_LABEL = 8.sp
     const val LINES = 24
+    const val LATE = 20
     val NOTE = (0..LINES).joinToString("\n") { "Line $it" }
   }
 }
