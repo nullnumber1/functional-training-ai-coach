@@ -35,6 +35,9 @@ object SpeechDownloads {
   private val lock = Any()
   private val jobs = IdentityHashMap<SpeechModelManager, Job>()
 
+  /** The platform job's active download, which state alone cannot distinguish from a backoff. */
+  private var runningAttempt: Job? = null
+
   /** Application context, held weakly so the process-wide object never owns an Activity. */
   private var contextRef: WeakReference<Context>? = null
   private val context: Context?
@@ -47,14 +50,27 @@ object SpeechDownloads {
     synchronized(lock) { contextRef = WeakReference(context.applicationContext) }
   }
 
-  /** Repeated starts are ignored. A finished job clears only its own reference. */
+  /**
+   * Starts a download unless one is already running. A start after a network failure replaces the
+   * job waiting for its backoff; a finished job clears only its own reference.
+   */
   fun start(models: SpeechModelManager, scope: CoroutineScope) {
     synchronized(lock) {
-      if (jobs[models]?.isActive == true) return
+      if (jobs[models]?.isActive == true || runningAttempt?.isActive == true) return
       boundModels = models
       if (scheduleLocked(models)) return
     }
     launchInApp(models, scope)
+  }
+
+  /** Tracks the job service's active attempt so a start cannot interrupt it. */
+  internal fun trackAttempt(attempt: Job) {
+    synchronized(lock) {
+      runningAttempt = attempt
+      attempt.invokeOnCompletion {
+        synchronized(lock) { if (runningAttempt === attempt) runningAttempt = null }
+      }
+    }
   }
 
   /** Cancels the running download, if any; safe to call when nothing is downloading. */
@@ -100,20 +116,26 @@ object SpeechDownloads {
     models: SpeechModelManager,
     appContext: Context,
     scheduler: JobScheduler,
-  ): Boolean =
-    when {
-      scheduler.getPendingJob(JOB_ID) != null -> true
-      models.state.value is SpeechModelState.Ready -> true
-      else -> {
-        val job =
-          JobInfo.Builder(JOB_ID, ComponentName(appContext, SpeechDownloadJobService::class.java))
-            .setUserInitiated(true)
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setEstimatedNetworkBytes(remainingBytes(models.state.value), 0L)
-            .build()
-        scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
-      }
-    }
+  ): Boolean {
+    val state = models.state.value
+    if (state is SpeechModelState.Ready) return true
+    val pending = scheduler.getPendingJob(JOB_ID)
+    // After Failed(Network) the platform keeps the job for its backoff; a start replaces it with
+    // an immediate attempt that still requires a network.
+    val replacing =
+      pending != null &&
+        state is SpeechModelState.Failed &&
+        state.reason == SpeechModelFailure.Network
+    if (pending != null && !replacing) return true
+    if (replacing) scheduler.cancel(JOB_ID)
+    val job =
+      JobInfo.Builder(JOB_ID, ComponentName(appContext, SpeechDownloadJobService::class.java))
+        .setUserInitiated(true)
+        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        .setEstimatedNetworkBytes(remainingBytes(state), 0L)
+        .build()
+    return scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+  }
 
   private fun schedulerLocked(): JobScheduler? = context?.getSystemService(JobScheduler::class.java)
 
@@ -138,6 +160,7 @@ object SpeechDownloads {
       pending.forEach { it.cancel() }
       contextRef = null
       boundModels = null
+      runningAttempt = null
     }
   }
 }
