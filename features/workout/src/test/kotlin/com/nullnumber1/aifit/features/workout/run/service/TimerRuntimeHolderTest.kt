@@ -7,8 +7,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.active.TimerSnapshot
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -69,6 +72,33 @@ class TimerRuntimeHolderTest {
     withContext(TimerRuntimeHolder.dispatcher) { Unit }
 
     assertTrue(shadow.allStartedServices.isEmpty())
+  }
+
+  @Test
+  fun `the timer runs and restores while a tone player cannot be created`() = runBlocking {
+    Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 7)
+    SharedPrefsTimerSnapshotStore(app).save(runningSnapshot())
+    shadow.clearStartedServices()
+    val threads = mutableListOf<Thread>()
+    TimerRuntimeHolder.tonePlayers = TonePlayerFactory {
+      threads += Thread.currentThread()
+      throw UnsupportedOperationException("no audio track")
+    }
+
+    val runtime = TimerRuntimeHolder.get(app)
+    withContext(TimerRuntimeHolder.dispatcher) { Unit }
+
+    assertNotNull(runtime.status.value)
+    assertNotNull(SharedPrefsTimerSnapshotStore(app).load())
+    assertTrue(shadow.allStartedServices.any { it.action == WorkoutTimerService.ACTION_SHOW })
+    assertTrue(threads.isEmpty(), "a player was created together with the timer")
+    assertSame(runtime, TimerRuntimeHolder.get(app))
+
+    withContext(TimerRuntimeHolder.dispatcher) { runtime.finish() }
+
+    assertEquals(TimerPhase.Finished, runtime.status.value?.state?.phase)
+    assertTrue(threads.isNotEmpty(), "the finish signal did not try to play")
+    assertTrue(Thread.currentThread() !in threads, "a player was created on the main thread")
   }
 
   private fun runningSnapshot() =

@@ -61,6 +61,10 @@ object TimerRuntimeHolder {
 
   private var instance: Instance? = null
 
+  /** Read once, when the timer is created. Tests replace it after [resetForTests]. */
+  @VisibleForTesting
+  internal var tonePlayers: TonePlayerFactory = TonePlayerFactory(::AndroidTonePlayer)
+
   fun get(context: Context): TimerRuntime = synchronized(this) { instance(context).runtime }
 
   /** The store belonging to the singleton, used by the service to discard a rejected snapshot. */
@@ -78,7 +82,7 @@ object TimerRuntimeHolder {
       TimerRuntime(
         store,
         ElapsedTimeSource(SystemClock::elapsedRealtimeNanos),
-        TimerTones(app),
+        TimerTones(AndroidToneOutput(app, tonePlayers)),
         scope,
       )
     val created = Instance(runtime, store, scope)
@@ -104,6 +108,7 @@ object TimerRuntimeHolder {
     synchronized(this) {
       instance?.scope?.cancel()
       instance = null
+      tonePlayers = TonePlayerFactory(::AndroidTonePlayer)
     }
 
   private data class Instance(
