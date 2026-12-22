@@ -135,26 +135,6 @@ class RoomBackupServiceTest {
 
   @After fun close() = db.close()
 
-  /** Sees the entries the import hands to the store, before Room truncates their timestamps. */
-  private class CapturingJournal(private val delegate: CoachJournalRepository) :
-    CoachJournalRepository {
-    var imported: List<CoachJournalEntry> = emptyList()
-      private set
-
-    override fun observeLatest() = delegate.observeLatest()
-
-    override suspend fun latest() = delegate.latest()
-
-    override suspend fun save(entry: CoachJournalEntry) = delegate.save(entry)
-
-    override suspend fun all() = delegate.all()
-
-    override suspend fun replaceAll(entries: List<CoachJournalEntry>) {
-      imported = entries
-      delegate.replaceAll(entries)
-    }
-  }
-
   private class FixedClock(private val instant: Instant) : Clock {
     override fun now(): Instant = instant
   }
@@ -252,51 +232,6 @@ class RoomBackupServiceTest {
     journal.replaceAll(emptyList())
     profile.save(Profile("Cleared seed.", 3))
   }
-
-  private fun rootOf(text: String): JsonObject = DbJson.parseToJsonElement(text).jsonObject
-
-  private fun withField(text: String, key: String, value: JsonElement): String =
-    JsonObject(rootOf(text).toMap() + (key to value)).toString()
-
-  private fun withoutField(text: String, key: String): String =
-    JsonObject(rootOf(text).toMap() - key).toString()
-
-  private fun withArray(text: String, key: String, values: List<JsonElement>): String =
-    JsonObject(rootOf(text).toMap() + (key to JsonArray(values))).toString()
-
-  private fun invalidMessage(result: ImportResult): String =
-    (result as? ImportResult.Invalid)?.message ?: error("Expected Invalid, got $result")
-
-  private fun JsonObject.changed(key: String, value: JsonElement): JsonObject =
-    JsonObject(toMap() + (key to value))
-
-  private fun JsonObject.changedFirstInArray(
-    key: String,
-    change: (JsonObject) -> JsonObject,
-  ): JsonObject = changed(key, JsonArray(getValue(key).jsonArray.replaced(0, change)))
-
-  private fun JsonArray.replaced(index: Int, change: (JsonObject) -> JsonObject): JsonArray =
-    JsonArray(mapIndexed { i, element -> if (i == index) change(element.jsonObject) else element })
-
-  private fun withChangedEntry(
-    text: String,
-    key: String,
-    change: (JsonObject) -> JsonObject,
-  ): String = withArray(text, key, rootOf(text).getValue(key).jsonArray.replaced(0, change))
-
-  /** A completed export rewritten into an old-style generated one, optionally keeping a fact. */
-  private fun oldGeneratedExport(text: String, factKey: String? = null): String =
-    withChangedEntry(text, "workouts") { record ->
-      val generated =
-        record
-          .changed("status", JsonPrimitive("generated"))
-          .changed("feedback", JsonNull)
-          .changed("completed_at", JsonNull)
-          .changed("set_logs", JsonArray(emptyList()))
-          .changed("metcon_results", JsonArray(emptyList()))
-          .changed("completed_blocks", JsonArray(emptyList()))
-      factKey?.let { generated.changed(it, record.getValue(it)) } ?: generated
-    }
 
   private suspend fun assertInvalidAndUnchanged(before: Snapshot, text: String) {
     assertTrue(invalidMessage(service.import(text)).isNotBlank())
@@ -760,3 +695,68 @@ class RoomBackupServiceTest {
     assertEquals(0, journal.latest()?.coveredCompletedCount)
   }
 }
+
+/** Sees the entries the import hands to the store, before Room truncates their timestamps. */
+private class CapturingJournal(private val delegate: CoachJournalRepository) :
+  CoachJournalRepository {
+  var imported: List<CoachJournalEntry> = emptyList()
+    private set
+
+  override fun observeLatest() = delegate.observeLatest()
+
+  override suspend fun latest() = delegate.latest()
+
+  override suspend fun save(entry: CoachJournalEntry) = delegate.save(entry)
+
+  override suspend fun all() = delegate.all()
+
+  override suspend fun replaceAll(entries: List<CoachJournalEntry>) {
+    imported = entries
+    delegate.replaceAll(entries)
+  }
+}
+
+private fun rootOf(text: String): JsonObject = DbJson.parseToJsonElement(text).jsonObject
+
+private fun withField(text: String, key: String, value: JsonElement): String =
+  JsonObject(rootOf(text).toMap() + (key to value)).toString()
+
+private fun withoutField(text: String, key: String): String =
+  JsonObject(rootOf(text).toMap() - key).toString()
+
+private fun withArray(text: String, key: String, values: List<JsonElement>): String =
+  JsonObject(rootOf(text).toMap() + (key to JsonArray(values))).toString()
+
+private fun invalidMessage(result: ImportResult): String =
+  (result as? ImportResult.Invalid)?.message ?: error("Expected Invalid, got $result")
+
+private fun JsonObject.changed(key: String, value: JsonElement): JsonObject =
+  JsonObject(toMap() + (key to value))
+
+private fun JsonObject.changedFirstInArray(
+  key: String,
+  change: (JsonObject) -> JsonObject,
+): JsonObject = changed(key, JsonArray(getValue(key).jsonArray.replaced(0, change)))
+
+private fun JsonArray.replaced(index: Int, change: (JsonObject) -> JsonObject): JsonArray =
+  JsonArray(mapIndexed { i, element -> if (i == index) change(element.jsonObject) else element })
+
+private fun withChangedEntry(
+  text: String,
+  key: String,
+  change: (JsonObject) -> JsonObject,
+): String = withArray(text, key, rootOf(text).getValue(key).jsonArray.replaced(0, change))
+
+/** A completed export rewritten into an old-style generated one, optionally keeping a fact. */
+private fun oldGeneratedExport(text: String, factKey: String? = null): String =
+  withChangedEntry(text, "workouts") { record ->
+    val generated =
+      record
+        .changed("status", JsonPrimitive("generated"))
+        .changed("feedback", JsonNull)
+        .changed("completed_at", JsonNull)
+        .changed("set_logs", JsonArray(emptyList()))
+        .changed("metcon_results", JsonArray(emptyList()))
+        .changed("completed_blocks", JsonArray(emptyList()))
+    factKey?.let { generated.changed(it, record.getValue(it)) } ?: generated
+  }
