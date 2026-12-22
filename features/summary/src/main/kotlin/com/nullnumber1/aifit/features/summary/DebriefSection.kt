@@ -391,7 +391,10 @@ private fun ReviewTable(
       }
       val locale = LocalConfiguration.current.locales[0]
       val planLines = row.plan.lines(editable = false)
-      val actualLines = row.actual.lines(editable = row.editableKg)
+      // A fact can exist with every field unknown; its cell still has to say so (F19). An empty
+      // plan stays blank: the marker is about the result.
+      val actualLines =
+        row.actual.lines(editable = row.editableKg).ifEmpty { listOf(ReviewLine.NotRecorded) }
       Column(
         modifier =
           Modifier.fillMaxWidth()

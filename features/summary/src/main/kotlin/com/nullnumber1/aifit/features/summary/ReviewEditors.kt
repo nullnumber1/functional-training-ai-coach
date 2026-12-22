@@ -3,16 +3,21 @@ package com.nullnumber1.aifit.features.summary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -58,6 +63,7 @@ internal object ReviewEditors {
   const val DISTANCE = "summary-editor-distance"
   const val CAPPED = "summary-editor-capped"
   const val SAVE = "summary-editor-save"
+  const val SAVE_ICON = "summary-editor-save-icon"
 }
 
 /** One editable measure. [reviewFields] picks the ones a row can actually change. */
@@ -215,9 +221,15 @@ internal fun ReviewEditorBody(
       enabled = inputsValid(row, fields, inputs, capped),
       modifier =
         Modifier.fillMaxWidth()
-          .heightIn(min = AppTheme.sizes.touchTarget)
+          .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(ReviewEditors.SAVE),
     ) {
+      Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        modifier = Modifier.testTag(ReviewEditors.SAVE_ICON),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
       Text(stringResource(R.string.summary_save))
     }
   }
