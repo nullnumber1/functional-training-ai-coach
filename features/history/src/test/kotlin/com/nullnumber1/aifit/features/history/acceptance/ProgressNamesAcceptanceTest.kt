@@ -16,8 +16,10 @@ import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.withMergedIds
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.vm.FakeWorkouts
-import com.nullnumber1.aifit.features.history.vm.ProgressRoute
+import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
+import com.nullnumber1.aifit.features.history.vm.HistoryRoute
 import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.history.vm.ProgressVmState
 import com.nullnumber1.aifit.features.history.vm.metconWorkout
@@ -138,7 +140,20 @@ class ProgressNamesAcceptanceTest {
   private fun open(records: List<WorkoutRecord>): ProgressViewModel {
     val workouts: WorkoutRepository = FakeWorkouts(records)
     val viewModel = ProgressViewModel(workouts, catalog, progressClock, progressZone)
-    compose.setContent { AppTheme { Surface { ProgressRoute(viewModel, {}) } } }
+    val list = HistoryListViewModel(workouts, progressZone, progressClock)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistoryRoute(
+            viewModel = list,
+            progressViewModel = viewModel,
+            view = HistoryView.Progress,
+            onViewChange = {},
+            onOpen = {},
+          )
+        }
+      }
+    }
     return viewModel
   }
 

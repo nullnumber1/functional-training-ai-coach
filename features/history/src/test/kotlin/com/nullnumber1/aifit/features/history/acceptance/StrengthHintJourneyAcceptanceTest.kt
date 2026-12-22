@@ -14,10 +14,12 @@ import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.vm.FakeCatalog
 import com.nullnumber1.aifit.features.history.vm.FakeWorkouts
-import com.nullnumber1.aifit.features.history.vm.ProgressRoute
+import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
+import com.nullnumber1.aifit.features.history.vm.HistoryRoute
 import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.history.vm.progressClock
 import com.nullnumber1.aifit.features.history.vm.progressZone
@@ -115,7 +117,20 @@ class StrengthHintJourneyAcceptanceTest {
   private fun open(records: List<WorkoutRecord>): FakeWorkouts {
     val workouts = FakeWorkouts(records)
     val viewModel = ProgressViewModel(workouts, catalog, progressClock, progressZone)
-    compose.setContent { AppTheme { Surface { ProgressRoute(viewModel, {}) } } }
+    val list = HistoryListViewModel(workouts, progressZone, progressClock)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistoryRoute(
+            viewModel = list,
+            progressViewModel = viewModel,
+            view = HistoryView.Progress,
+            onViewChange = {},
+            onOpen = {},
+          )
+        }
+      }
+    }
     compose.waitForIdle()
     return workouts
   }

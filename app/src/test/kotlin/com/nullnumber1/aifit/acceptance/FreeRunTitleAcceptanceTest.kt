@@ -60,11 +60,13 @@ import com.nullnumber1.aifit.features.checkin.R as CheckinR
 import com.nullnumber1.aifit.features.checkin.today.RUN_PLACE_CONFIRM_TAG
 import com.nullnumber1.aifit.features.checkin.vm.TodayRoute
 import com.nullnumber1.aifit.features.checkin.vm.TodayViewModel
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.R as HistoryR
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailRoute
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailViewModel
-import com.nullnumber1.aifit.features.history.vm.HistoryListRoute
 import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
+import com.nullnumber1.aifit.features.history.vm.HistoryRoute
+import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunRoute
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunViewModel
 import java.lang.reflect.Proxy
@@ -213,12 +215,20 @@ class FreeRunTitleAcceptanceTest {
   fun `the row in History has the localized title after the run was opened and closed`() {
     val workouts = RunTitleWorkouts(runRecord())
     val list = historyViewModel(workouts)
+    val progress = progressViewModel(workouts)
     val detail = detailViewModel(workouts)
     var opened by mutableStateOf(false)
     compose.setContent {
       Host {
         if (opened) HistoryDetailRoute(detail, onBack = { opened = false })
-        else HistoryListRoute(list, onOpen = { opened = true }, onOpenProgress = {})
+        else
+          HistoryRoute(
+            viewModel = list,
+            progressViewModel = progress,
+            view = HistoryView.Workouts,
+            onViewChange = {},
+            onOpen = { opened = true },
+          )
       }
     }
     compose.waitForIdle()
@@ -238,12 +248,20 @@ class FreeRunTitleAcceptanceTest {
   @Test
   @Config(qualifiers = ENGLISH)
   fun `the title in an open History follows the app language`() {
-    val viewModel = historyViewModel(RunTitleWorkouts(runRecord()))
+    val workouts = RunTitleWorkouts(runRecord())
+    val viewModel = historyViewModel(workouts)
+    val progress = progressViewModel(workouts)
     var language by mutableStateOf("en")
     compose.setContent {
       Host {
         InLanguage(language) {
-          HistoryListRoute(viewModel, onOpen = {}, onOpenProgress = {})
+          HistoryRoute(
+            viewModel = viewModel,
+            progressViewModel = progress,
+            view = HistoryView.Workouts,
+            onViewChange = {},
+            onOpen = {},
+          )
         }
       }
     }
@@ -357,9 +375,19 @@ class FreeRunTitleAcceptanceTest {
     record: WorkoutRecord,
     places: Map<String, String> = mapOf(RUN_PARK to RUN_PARK_NAME),
   ) {
-    val viewModel = historyViewModel(RunTitleWorkouts(record, places))
+    val workouts = RunTitleWorkouts(record, places)
+    val viewModel = historyViewModel(workouts)
+    val progress = progressViewModel(workouts)
     compose.setContent {
-      Host { HistoryListRoute(viewModel, onOpen = {}, onOpenProgress = {}) }
+      Host {
+        HistoryRoute(
+          viewModel = viewModel,
+          progressViewModel = progress,
+          view = HistoryView.Workouts,
+          onViewChange = {},
+          onOpen = {},
+        )
+      }
     }
   }
 
@@ -386,6 +414,9 @@ class FreeRunTitleAcceptanceTest {
 
   private fun historyViewModel(workouts: WorkoutRepository) =
     HistoryListViewModel(workouts, zone, RunTitleClock)
+
+  private fun progressViewModel(workouts: WorkoutRepository) =
+    ProgressViewModel(workouts, RunTitleCatalog, RunTitleClock, zone)
 
   private fun detailViewModel(workouts: WorkoutRepository) =
     HistoryDetailViewModel(RUN_ID, workouts, RunTitleCatalog, zone, RunTitleClock)

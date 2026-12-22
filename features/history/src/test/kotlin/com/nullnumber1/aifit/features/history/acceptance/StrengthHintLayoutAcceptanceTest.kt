@@ -14,11 +14,13 @@ import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
-import com.nullnumber1.aifit.features.history.progress.ProgressScreen
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import org.junit.Rule
 import org.junit.Test
@@ -72,7 +74,17 @@ class StrengthHintLayoutAcceptanceTest {
     assertStrengthHintNamesTwoWorkouts(hint)
     compose.setContent {
       AppTheme(ThemeSettings(mode = mode)) {
-        Surface { ProgressScreen(hintOnlyProgress, {}, {}) }
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Progress,
+            onSelectView = {},
+            listState = HistoryListUiState.Loading,
+            progressState = hintOnlyProgress,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
       }
     }
     compose.waitForIdle()
