@@ -58,8 +58,8 @@ class SettingsEquipmentPickerAcceptanceTest {
       advanceUntilIdle()
 
       assertTrue(
-        "The chosen item disappeared from its own query results",
         pickerResults(vm).any { it.ref == treadmill },
+        "The chosen item disappeared from its own query results",
       )
     }
 
@@ -246,8 +246,8 @@ class SettingsEquipmentPickerAcceptanceTest {
 
       assertTrue(pickerResults(vm).any { it.ref == ref })
       assertTrue(
-        "An empty result list would offer to create a duplicate custom item",
         pickerResults(vm).isNotEmpty(),
+        "An empty result list would offer to create a duplicate custom item",
       )
     }
 
