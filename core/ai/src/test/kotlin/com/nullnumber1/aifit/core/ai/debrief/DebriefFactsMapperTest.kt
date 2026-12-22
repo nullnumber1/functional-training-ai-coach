@@ -1,0 +1,70 @@
+package com.nullnumber1.aifit.core.ai.debrief
+
+import com.nullnumber1.aifit.core.model.Block
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.model.Item
+import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.SetLog
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** How a set fact and a run fact of one item become stored facts (#622). */
+class DebriefFactsMapperTest {
+
+  @Test
+  fun `a measured run is done even when its set fact says it was skipped`() {
+    val answer =
+      DebriefResult(
+        sets = listOf(SetFact(0, 0, 0, done = false)),
+        runs = listOf(RunFact(0, 0, distanceM = 5_000.0)),
+      )
+
+    assertEquals(
+      listOf(SetLog(0, 0, 0, null, null, null, true, 5_000.0)),
+      answer.toFacts(runPlan(sets = 1)).setLogs,
+    )
+  }
+
+  @Test
+  fun `an empty run fact does not turn a skipped run into a done one`() {
+    val answer =
+      DebriefResult(sets = listOf(SetFact(0, 0, 0, done = false)), runs = listOf(RunFact(0, 0)))
+
+    assertEquals(
+      listOf(SetLog(0, 0, 0, null, null, null, false)),
+      answer.toFacts(runPlan(sets = 1)).setLogs,
+    )
+  }
+
+  @Test
+  fun `the shared fact of a run in several sets is not merged into one of them`() {
+    val sets = List(4) { SetFact(0, 0, it, done = true, distanceM = 400.0) }
+    val answer =
+      DebriefResult(sets = sets, runs = listOf(RunFact(0, 0, distanceM = 1_600.0, timeSec = 480)))
+
+    assertEquals(
+      List(4) { SetLog(0, 0, it, null, null, null, true, 400.0) } +
+        SetLog(0, 0, 0, null, null, 480, true, 1_600.0),
+      answer.toFacts(runPlan(sets = 4)).setLogs,
+    )
+  }
+
+  private fun runPlan(sets: Int) =
+    WorkoutPlan(
+      title = "Run",
+      rationale = "",
+      estimatedMinutes = 30,
+      blocks =
+        listOf(
+          Block(
+            BlockKind.Metcon,
+            BlockFormat.ForTime,
+            TimerSpec(null, null, null, null, null, null),
+            listOf(Item("outdoor_run", null, sets, null, null, 400, null, null, null, null)),
+            null,
+          ),
+        ),
+    )
+}

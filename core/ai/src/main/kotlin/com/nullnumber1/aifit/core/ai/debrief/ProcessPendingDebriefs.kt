@@ -79,10 +79,15 @@ class ProcessPendingDebriefs(
       catalog.texts(language).mapValues { (_, text) ->
         text.nameLocal.ifBlank { text.nameEnglish }
       }
+    val feedback = record.feedback
     val input =
       DebriefInput(
         plan = record.plan,
-        exchange = DebriefExchange(record.feedback?.howItWent.orEmpty()),
+        exchange =
+          DebriefExchange(
+            text = feedback?.howItWent.orEmpty(),
+            turns = feedback?.followUp.orEmpty().map { DebriefTurn(it.question, it.answer) },
+          ),
         metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
         runElapsedSec =
           record.setLogs
@@ -94,7 +99,7 @@ class ProcessPendingDebriefs(
     val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
     val outcome = DebriefRequest(client, setup.ai.baseUrl, setup.ai.model)(input, noFollowUp = true)
     if (outcome !is DebriefOutcome.Success) return false
-    workouts.savePendingDebriefFacts(record.id, outcome.result.toFacts())
+    workouts.savePendingDebriefFacts(record.id, outcome.result.toFacts(record.plan))
     return true
   }
 

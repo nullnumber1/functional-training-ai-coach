@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
@@ -52,6 +53,31 @@ class WorkoutDigestRendererTest {
     assertEquals(0, json.array("metcon_results").size)
     assertEquals(listOf(1, 2, 3), json.array("completed_blocks").ints())
     assertEquals("felt good", json.obj("feedback").text("how_it_went"))
+  }
+
+  @Test
+  fun `debrief follow-up answers reach the coach context`() {
+    val base = record("w11", "2026-12-05T23:30:00Z")
+    val record =
+      base.copy(
+        feedback =
+          base.feedback!!.copy(
+            followUp =
+              listOf(
+                FollowUpTurn("How much weight?", "20 kg"),
+                FollowUpTurn("Any pain?", "No"),
+              ),
+          ),
+      )
+
+    val json = Json.parseToJsonElement(WorkoutDigestRenderer.render(record, testZone)).jsonObject
+    val feedback = json.obj("feedback")
+
+    assertEquals("felt good", feedback.text("how_it_went"))
+    assertEquals(
+      listOf("20 kg", "No"),
+      feedback.getValue("follow_up").jsonArray.map { it.jsonObject.text("answer") },
+    )
   }
 
   @Test

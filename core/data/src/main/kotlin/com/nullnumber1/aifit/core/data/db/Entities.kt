@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.FactSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.time.Instant
 
@@ -131,6 +132,9 @@ data class FeedbackEntity(
   val effort: Int,
   @ColumnInfo(name = "how_it_went") val howItWent: String?,
   @ColumnInfo(name = "block_ratings_json") val blockRatings: Map<Int, BlockRating>,
+  /** Follow-up turns as JSON; `[]` for rows written before the debrief stored them (F19). */
+  @ColumnInfo(name = "follow_up_json", defaultValue = "'[]'")
+  val followUp: List<FollowUpTurn> = emptyList(),
 )
 
 @Entity(tableName = "custom_exercise")

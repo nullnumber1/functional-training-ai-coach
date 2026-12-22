@@ -84,7 +84,7 @@ private class ExtractDebrief(
     return when (val outcome = DebriefRequest(client, ai.baseUrl, ai.model)(input)) {
       is DebriefOutcome.Success ->
         DebriefExtraction.Extracted(
-          facts = outcome.result.toFacts(),
+          facts = outcome.result.toFacts(plan),
           question = outcome.result.question,
           missing = outcome.result.missing,
         )

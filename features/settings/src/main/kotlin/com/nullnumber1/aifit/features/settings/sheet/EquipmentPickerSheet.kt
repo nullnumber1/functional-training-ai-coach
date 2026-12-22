@@ -26,12 +26,13 @@ fun EquipmentPickerSheet(
   selected: Set<EquipmentRef>,
   onEvent: (SettingsEvent) -> Unit,
   onDismiss: () -> Unit,
+  placeName: String? = null,
 ) {
   AppModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberEquipmentPickerSheetState(),
   ) {
-    EquipmentPickerSheetContent(target, query, suggestions, results, selected, onEvent)
+    EquipmentPickerSheetContent(target, query, suggestions, results, selected, onEvent, placeName)
   }
 }
 
@@ -52,8 +53,16 @@ internal fun EquipmentPickerSheetContent(
   results: List<EquipmentItemUi>,
   selected: Set<EquipmentRef>,
   onEvent: (SettingsEvent) -> Unit,
+  placeName: String? = null,
 ) {
-  SheetBody(stringResource(R.string.settings_sheet_picker_title)) {
+  val title =
+    when (target) {
+      PickerTarget.Carried -> stringResource(R.string.settings_carried_equipment)
+      is PickerTarget.Place -> stringResource(R.string.settings_sheet_picker_title)
+    }
+  // The carried picker is already named by its title; a place picker names the place under it.
+  val subtitle = if (target is PickerTarget.Place) placeName?.takeIf { it.isNotBlank() } else null
+  SheetBody(title, subtitle) {
     EquipmentPickerBody(
       query = query,
       suggestions = suggestions,

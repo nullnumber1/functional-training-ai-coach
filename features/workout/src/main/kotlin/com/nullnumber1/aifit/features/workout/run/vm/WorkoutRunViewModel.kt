@@ -77,7 +77,8 @@ sealed interface RunEvent {
  * the frozen-block rules (D19); this class keeps no copy of them.
  *
  * The block position and the logged facts come from the database, the timer from its own snapshot,
- * and the round counter from [savedState], so the screen survives rotation and process death. All
+ * and the round counter from [runProgress], so the screen survives rotation and process death. The
+ * counter also survives leaving the screen, because the timer keeps running without it. All
  * collaborators are interfaces supplied by the host; no DI annotations here. Screen states own
  * their presentation, so [text] resolves string resources for the loading and error states.
  */
@@ -104,6 +105,11 @@ class WorkoutRunViewModel(
    */
   // Kept in the host contract; no run action reads it after logging was removed.
   @Suppress("UNUSED_PARAMETER") locale: () -> Locale = { Locale.getDefault() },
+  /**
+   * Counted rounds and the stored-draft marker of the active timer run. A host whose timer outlives
+   * this screen must pass a store that does too, or leaving the screen loses the count (#620).
+   */
+  private val runProgress: RunProgressStore = SavedStateRunProgressStore(savedState, workoutId),
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
@@ -130,14 +136,16 @@ class WorkoutRunViewModel(
 
   private val position =
     MutableStateFlow(
-      RunPosition(
-        block = null,
-        placed = false,
-        rounds = savedState.get<Int>(KEY_ROUNDS) ?: 0,
-        roundsBlock = savedState.get<Int>(KEY_ROUNDS_BLOCK),
-        item = null,
-        rests = restProgress.counts,
-      ),
+      ownProgress().let { kept ->
+        RunPosition(
+          block = null,
+          placed = false,
+          rounds = kept?.rounds ?: 0,
+          roundsBlock = kept?.block,
+          item = null,
+          rests = restProgress.counts,
+        )
+      },
     )
   /** Null when no block is current, including the state where every block is completed. */
   internal val currentBlockIndex: StateFlow<Int?> =
@@ -166,6 +174,12 @@ class WorkoutRunViewModel(
       onTimerChanged = ::restartTimerForEdit,
     )
   private var advancing = false
+  /**
+   * Timer run given up by the last Start or Restart. The controller applies commands later than it
+   * accepts them, so this run may still be reported as Finished; that finish must not be stored as
+   * the result of the run that replaces it (#621).
+   */
+  private var replacedRun: Long? = null
   /** Previous block list, kept to tell a plan edit from a simple fact or timer update. */
   private var previousBlocks: List<Block>? = null
 
@@ -276,7 +290,7 @@ class WorkoutRunViewModel(
         // finish-only state, not a completed block with a ready clock and Start (#21).
         val block = RunMapping.firstOpenBlock(record)
         if (block != null && position.value.roundsBlock != block) {
-          setRounds(block, 0)
+          resetRounds(block)
           clearShownItem()
         }
         // Rest counts and a pending rest belong to their block: a run reopened at another block
@@ -339,8 +353,7 @@ class WorkoutRunViewModel(
         RunMapping.isRunning(status) && status?.paused == true -> timer.resume()
         RunMapping.isRunning(status) -> timer.pause()
         TimerEngine.supports(planBlock.format) -> {
-          setRounds(block, 0)
-          savedState.remove<Int>(KEY_TIMER_DRAFT)
+          beginRun(block)
           timer.startBlock(workoutId, block, planBlock.format, planBlock.timer)
         }
         else -> Unit
@@ -459,8 +472,7 @@ class WorkoutRunViewModel(
       if (status.restOnly) return@launch
       val format = record()?.plan?.blocks?.getOrNull(block)?.format ?: return@launch
       if (!TimerEngine.supports(format)) return@launch
-      savedState.remove<Int>(KEY_TIMER_DRAFT)
-      setRounds(block, 0)
+      beginRun(block)
       timer.startBlock(workoutId, block, format, spec)
     }
   }
@@ -522,7 +534,7 @@ class WorkoutRunViewModel(
     // Rounds, rests and a selected page belong to the old block and must not follow it.
     clearShownItem()
     clearRests()
-    if (target != null) setRounds(target, 0)
+    if (target != null) resetRounds(target)
   }
 
   /** Ends a running for_time block before its cap (F7). */
@@ -561,6 +573,8 @@ class WorkoutRunViewModel(
           // The repository leaves a reopened workout generated; stamp a fresh start so facts can be
           // logged again without recreating the screen.
           workouts.start(workoutId)
+          // Before the lock is released: a finish that waits for it belongs to the dropped attempt.
+          beginRun(0)
         }
       ) {
         return@launch
@@ -570,8 +584,6 @@ class WorkoutRunViewModel(
       mutableSheet.value = null
       clearShownItem()
       clearRests()
-      setRounds(0, 0)
-      savedState.remove<Int>(KEY_TIMER_DRAFT)
     }
   }
 
@@ -603,13 +615,14 @@ class WorkoutRunViewModel(
             }
         val next = (block + 1).takeIf { it <= record.plan.blocks.lastIndex }
         val previous = position.value
+        val previousProgress = ownProgress()
         val previousRests = restProgress
         // Move the anchor and reset the round counter in one update before any write. Marking the
         // block done and stopping its timer publish a new record or status; with the old anchor or
         // its count still set, a frame would show the previous block's Rest action, TalkBack label
         // or counted rounds after the tap (#233).
         if (next != null) {
-          setRounds(next, 0)
+          resetRounds(next)
           clearShownItem()
           clearRests()
         }
@@ -617,8 +630,7 @@ class WorkoutRunViewModel(
         // from the debrief, so no result sheet blocks the way to the summary.
         if (!write { workouts.markBlockCompleted(workoutId, block) }) {
           if (next != null) {
-            savedState[KEY_ROUNDS_BLOCK] = previous.roundsBlock
-            savedState[KEY_ROUNDS] = previous.rounds
+            previousProgress?.let(runProgress::save)
             restoreShownItem(block, previous.item)
             setRestProgress(previousRests)
             position.update { previous }
@@ -664,9 +676,10 @@ class WorkoutRunViewModel(
 
   /**
    * Saves the result a finished timer measured once as a draft of the block (F7, F19). No result
-   * editor opens during the workout: the debrief writes the actual facts later. The saved key keeps
-   * a re-emitted or restored finish from writing the same draft twice. The block stays editable
-   * until "Next block" marks it done; only the draft records today's measured result.
+   * editor opens during the workout: the debrief writes the actual facts later. The marker of the
+   * timer run keeps a re-emitted or restored finish, or a reopened screen, from writing the same
+   * draft twice. The block stays editable until "Next block" marks it done; only the draft records
+   * today's measured result.
    */
   private suspend fun saveTimerDraft(block: Int, status: TimerStatus?) {
     val candidate =
@@ -678,7 +691,7 @@ class WorkoutRunViewModel(
             ?.blocks
             ?.getOrNull(block)
             ?.takeIf { TimerEngine.supports(it.format) }
-            ?.takeIf { savedState.get<Int>(KEY_TIMER_DRAFT) != block }
+            ?.takeIf { !isSettled(block, finished) }
             ?.let { planBlock -> finished to planBlock }
         }
     if (candidate == null) return
@@ -698,8 +711,15 @@ class WorkoutRunViewModel(
         cappedOut = finished.state.finishReason == FinishReason.TimeCap,
         source = FactSource.Timer,
       )
-    if (write { workouts.saveTimerDraft(workoutId, result) }) {
-      savedState[KEY_TIMER_DRAFT] = block
+    val saved = writeEdit {
+      // Start or Restart may have replaced the run while the record was read or the lock was held.
+      val current = !isSettled(block, finished)
+      if (current) workouts.saveTimerDraft(workoutId, result)
+      current
+    }
+    if (saved) {
+      val progress = ownProgress() ?: RunProgress(workoutId, block, position.value.rounds)
+      runProgress.save(progress.copy(draft = SavedTimerDraft(block, finished.startedAtNanos)))
     }
   }
 
@@ -750,9 +770,50 @@ class WorkoutRunViewModel(
   /** Drops the counts and the pending rest; a rest ended by this never counts. */
   private fun clearRests() = setRestProgress(RestProgress())
 
+  /** The stored progress unless it belongs to another workout. */
+  private fun ownProgress(): RunProgress? =
+    runProgress.load()?.takeIf {
+      it.workoutId == workoutId
+    }
+
+  /** True when the finished run was already stored or replaced, so it must not be written. */
+  private fun isSettled(block: Int, finished: TimerStatus): Boolean {
+    val run = finished.startedAtNanos
+    return (run != null && run == replacedRun) ||
+      ownProgress()?.draft == SavedTimerDraft(block, run)
+  }
+
+  /**
+   * Prepares [block] for a new timer run: no rounds, and its draft is not stored yet. The run
+   * reported now is replaced, so it counts as settled, also for a screen reopened before the timer
+   * reports the new one.
+   */
+  private fun beginRun(block: Int) {
+    val replaced = timer.status.value?.startedAtNanos
+    if (replaced != null) replacedRun = replaced
+    val settled = replaced?.let { SavedTimerDraft(block, it) }
+    runProgress.save(RunProgress(workoutId, block, rounds = 0, draft = settled))
+    showRounds(block, 0)
+  }
+
+  /** Stores the count of the running [block]; the stored-draft marker is kept. */
   private fun setRounds(block: Int, value: Int) {
-    savedState[KEY_ROUNDS_BLOCK] = block
-    savedState[KEY_ROUNDS] = value
+    val progress = ownProgress() ?: RunProgress(workoutId, block, value)
+    runProgress.save(progress.copy(block = block, rounds = value))
+    showRounds(block, value)
+  }
+
+  /**
+   * Shows [block] with no rounds. Opening this workout must not drop the count of another workout
+   * whose timer is still running, so foreign progress is left alone until a timer starts here.
+   */
+  private fun resetRounds(block: Int) {
+    val stored = runProgress.load()
+    if (stored == null || stored.workoutId == workoutId) setRounds(block, 0)
+    else showRounds(block, 0)
+  }
+
+  private fun showRounds(block: Int, value: Int) {
     position.update { it.copy(block = block, rounds = value, roundsBlock = block) }
   }
 
@@ -777,11 +838,8 @@ class WorkoutRunViewModel(
 
   private companion object {
     const val STOP_TIMEOUT_MS = 5_000L
-    const val KEY_ROUNDS = "run_rounds"
-    const val KEY_ROUNDS_BLOCK = "run_rounds_block"
     const val KEY_ITEM = "run_item"
     const val KEY_ITEM_BLOCK = "run_item_block"
-    const val KEY_TIMER_DRAFT = "run_timer_draft"
   }
 }
 

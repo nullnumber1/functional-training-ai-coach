@@ -151,8 +151,10 @@ class RoomBackupService(
     val decoded =
       try {
         when (version) {
-          BackupDocument.CURRENT_VERSION -> decodeCurrent(text, root)
           BackupDocument.LEGACY_VERSION -> decodeLegacy(text, root)
+          // A field added after version 2 has a default, so older current-format files still read.
+          in (BackupDocument.LEGACY_VERSION + 1)..BackupDocument.CURRENT_VERSION ->
+            decodeCurrent(text, root)
           else -> unsupported(version)
         }
       } catch (e: SerializationException) {
