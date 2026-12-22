@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -29,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -84,7 +84,9 @@ import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
+import com.nullnumber1.aifit.core.ui.motion.SettledFlexibleTopAppBar
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
+import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -115,7 +117,10 @@ fun CatalogContent(
 ) {
   var sheetOpen by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(state) { if (state !is CatalogUiState.Content) sheetOpen = false }
-  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  // Above the loading state: the header is settled against the position the list will have.
+  val listState = rememberLazyListState()
+  val (scroll, topBarSettle) =
+    rememberTwoRowsTopBar(showsContent = state is CatalogUiState.Content, listState)
   var backgroundGeometry by remember {
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
   }
@@ -126,7 +131,7 @@ fun CatalogContent(
     Scaffold(
       containerColor = Color.Transparent,
       topBar = {
-        LargeFlexibleTopAppBar(
+        SettledFlexibleTopAppBar(
           title = {
             Text(
               stringResource(R.string.catalog_title),
@@ -134,6 +139,7 @@ fun CatalogContent(
             )
           },
           subtitle = { Text(stringResource(R.string.catalog_subtitle)) },
+          settle = topBarSettle,
           scrollBehavior = scroll,
           colors =
             TopAppBarDefaults.topAppBarColors(
@@ -154,6 +160,7 @@ fun CatalogContent(
             state,
             padding,
             scroll,
+            listState,
             backgroundGeometry,
             onQuery,
             onClearFilters,
@@ -183,6 +190,7 @@ private fun ContentBody(
   state: CatalogUiState.Content,
   padding: PaddingValues,
   scroll: TopAppBarScrollBehavior,
+  listState: LazyListState,
   backgroundGeometry: TonalBackgroundGeometry,
   onQuery: (String) -> Unit,
   onClearFilters: () -> Unit,
@@ -246,7 +254,6 @@ private fun ContentBody(
     val reveal = Modifier.entrance(exercisesIndex)
     // One gap between the two sections, independent of whether the exercise result is empty.
     val sectionTop = if (state.suggestions.isNotEmpty()) AppTheme.spacing.xl else 0.dp
-    val listState = rememberLazyListState()
     val backgroundPainter = rememberTonalBackgroundPainter()
     var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     LazyColumn(

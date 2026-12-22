@@ -1,18 +1,39 @@
 package com.nullnumber1.aifit.core.ui.motion
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TopAppBarState
+import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.tooling.preview.Preview
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.core.ui.theme.ThemeMode
+import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import kotlinx.coroutines.flow.filter
 
 private const val COLLAPSED_FRACTION_THRESHOLD = 0.5f
@@ -54,6 +75,11 @@ class TwoRowsTopBarSettle(
     appBarState.heightOffset = if (collapse) limit else 0f
     settledRowHeight = rowHeight.toFloat()
   }
+
+  /** Shows the expanded row again, for content that can no longer scroll it into view. */
+  fun expand() {
+    appBarState.heightOffset = 0f
+  }
 }
 
 /**
@@ -65,14 +91,126 @@ class TwoRowsTopBarSettle(
 fun rememberTwoRowsTopBar(
   showsContent: Boolean,
   scrollState: ScrollState,
+): Pair<TopAppBarScrollBehavior, TwoRowsTopBarSettle> =
+  rememberTwoRowsTopBar(showsContent) { scrollState.value > 0 }
+
+/**
+ * The same for a lazy list. New content that fits the screen expands the header (#667): a list
+ * without a scroll range has no position that a collapsed header would match.
+ */
+@Composable
+fun rememberTwoRowsTopBar(
+  showsContent: Boolean,
+  listState: LazyListState,
+): Pair<TopAppBarScrollBehavior, TwoRowsTopBarSettle> {
+  val topBar =
+    rememberTwoRowsTopBar(showsContent) {
+      listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+    }
+  val settle = topBar.second
+  LaunchedEffect(settle, listState) {
+    var previousCount = 0
+    snapshotFlow {
+      listState.layoutInfo.totalItemsCount to
+        (listState.canScrollForward || listState.canScrollBackward)
+    }
+      .collect { (count, scrollable) ->
+        if (count != previousCount && count > 0 && !scrollable) settle.expand()
+        previousCount = count
+      }
+  }
+  return topBar
+}
+
+@Composable
+private fun rememberTwoRowsTopBar(
+  showsContent: Boolean,
+  contentScrolled: () -> Boolean,
 ): Pair<TopAppBarScrollBehavior, TwoRowsTopBarSettle> {
   val appBarState = rememberTopAppBarState()
   val settle =
     remember(appBarState) { TwoRowsTopBarSettle(appBarState, restoredOverContent = showsContent) }
-  LaunchedEffect(settle, scrollState) {
+  val scrolled by rememberUpdatedState(contentScrolled)
+  LaunchedEffect(settle) {
     snapshotFlow { settle.expandedRowHeight }
       .filter { it > 0 }
-      .collect { settle.settle(it, contentScrolled = scrollState.value > 0) }
+      .collect { settle.settle(it, contentScrolled = scrolled()) }
   }
   return TopAppBarDefaults.exitUntilCollapsedScrollBehavior(appBarState) to settle
+}
+
+/**
+ * `LargeFlexibleTopAppBar` with a subtitle that reports the height of its expanded row to [settle].
+ * M3 composes the title of that bar twice without telling the rows apart, so this one is built on
+ * `TwoRowsTopAppBar` with the same text styles, heights and bottom padding.
+ */
+@Composable
+fun SettledFlexibleTopAppBar(
+  title: @Composable () -> Unit,
+  subtitle: @Composable () -> Unit,
+  settle: TwoRowsTopBarSettle,
+  scrollBehavior: TopAppBarScrollBehavior,
+  colors: TopAppBarColors,
+  modifier: Modifier = Modifier,
+) {
+  val collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight
+  val expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight
+  val (bottomPadding, rowHeight) =
+    with(LocalDensity.current) {
+      (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
+        (expandedHeight - collapsedHeight).roundToPx()
+    }
+  TwoRowsTopAppBar(
+    modifier = modifier,
+    title = { expanded ->
+      if (expanded) {
+        Column(
+          Modifier.onSizeChanged { settle.expandedRowHeight = maxOf(rowHeight, it.height) }
+            .flexibleBottomPadding(bottomPadding, rowHeight),
+        ) {
+          ProvideTextStyle(MaterialTheme.typography.displaySmall, title)
+          CompositionLocalProvider(LocalContentColor provides colors.subtitleContentColor) {
+            ProvideTextStyle(MaterialTheme.typography.titleMedium, subtitle)
+          }
+        }
+      } else {
+        title()
+      }
+    },
+    subtitle = { expanded -> if (!expanded) subtitle() },
+    collapsedHeight = collapsedHeight,
+    expandedHeight = expandedHeight,
+    colors = colors,
+    scrollBehavior = scrollBehavior,
+  )
+}
+
+/**
+ * The bottom padding of the expanded `LargeFlexibleTopAppBar` row: measured from the last baseline
+ * and never more than the space the text leaves in the row.
+ */
+private fun Modifier.flexibleBottomPadding(bottomPaddingPx: Int, rowHeightPx: Int): Modifier =
+  layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val baseline = placeable[LastBaseline]
+    val belowBaseline =
+      if (baseline == AlignmentLine.Unspecified) placeable.height else placeable.height - baseline
+    val free = (rowHeightPx - placeable.height).coerceAtLeast(0)
+    val padding = (bottomPaddingPx - belowBaseline).coerceIn(0, free)
+    layout(placeable.width, placeable.height + padding) { placeable.placeRelative(0, 0) }
+  }
+
+@Preview
+@Composable
+private fun SettledFlexibleTopAppBarPreview() {
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
+    val (scrollBehavior, settle) = rememberTwoRowsTopBar(showsContent = true, rememberScrollState())
+    SettledFlexibleTopAppBar(
+      title = { Text("Exercises") },
+      subtitle = { Text("Search and filter your exercise library") },
+      settle = settle,
+      scrollBehavior = scrollBehavior,
+      colors = TopAppBarDefaults.topAppBarColors(),
+    )
+  }
 }
