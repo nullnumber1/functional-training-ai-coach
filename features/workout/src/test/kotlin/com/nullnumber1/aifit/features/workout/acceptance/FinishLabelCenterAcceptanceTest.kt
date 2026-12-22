@@ -195,7 +195,8 @@ class FinishLabelCenterAcceptanceTest {
         )
         .fetchSemanticsNode()
     val layouts = mutableListOf<TextLayoutResult>()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    val action = node.config[SemanticsActions.GetTextLayoutResult].action
+    assertTrue(action?.invoke(layouts) == true, "setup: the text is laid out")
     val button =
       generateSequence(node.parent) { it.parent }
         .first {

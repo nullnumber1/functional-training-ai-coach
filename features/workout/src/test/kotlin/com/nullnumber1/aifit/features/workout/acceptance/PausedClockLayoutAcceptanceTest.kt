@@ -98,7 +98,8 @@ class PausedClockLayoutAcceptanceTest {
       "captions \"$caption\" in ${RunControlsStage.clockTexts(compose)}",
     )
     val layouts = mutableListOf<TextLayoutResult>()
-    captions.single().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    val action = captions.single().config[SemanticsActions.GetTextLayoutResult].action
+    assertTrue(action?.invoke(layouts) == true, "setup: the text is laid out")
     assertTrue(layouts.isNotEmpty(), "setup: the caption has no layout")
     layouts.forEach { layout ->
       assertEquals(1, layout.lineCount, "lines of \"$caption\"")
