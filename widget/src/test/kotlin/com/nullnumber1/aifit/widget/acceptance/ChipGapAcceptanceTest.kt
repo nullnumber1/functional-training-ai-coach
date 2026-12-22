@@ -125,7 +125,7 @@ class ChipGapAcceptanceTest {
 
   private fun assertRowGaps(row: ChipRow, case: String) {
     assertTrue(row.texts.size > 1, "setup: one chip in $case")
-    row.texts.zipWithNext { left, right ->
+    row.texts.zipWithNext().forEach { (left, right) ->
       val gap = row.clearWidth(left.area.right, right.area.left)
       assertTrue(
         gap >= MIN_GAP_DP - ROUNDING_DP,
