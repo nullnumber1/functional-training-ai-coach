@@ -82,6 +82,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.doseChipRowMinWidth
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToColor
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.timerParts
@@ -242,7 +243,7 @@ internal fun WorkoutRunScreenContent(
   var toolbarSpace by remember { mutableStateOf(AppTheme.sizes.primaryAction) }
   onViewportBottomPadding(toolbarSpace)
   val density = LocalDensity.current
-  PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) {
+  PhaseBackground(state.timer?.phase ?: RunPhase.Ready, modifier.fillMaxSize()) { background ->
     BoxWithConstraints(Modifier.fillMaxSize()) {
       // A short window (split screen) must not spend a third of its height on stacked controls.
       // BoxWithConstraints reports the window height in dp, which is what the breakpoint describes.
@@ -281,6 +282,9 @@ internal fun WorkoutRunScreenContent(
           Modifier.weight(1f)
             .fillMaxHeight()
             .clipToBounds()
+            // Between the clip and the scroll: the fades lie inside the visible edges.
+            .fadeOverflowToColor(scrollState.canScrollBackward, background, fromTop = true)
+            .fadeOverflowToColor(scrollState.canScrollForward, background)
             .verticalScroll(scrollState)
             .testTag(RUN_SCROLL_VIEW_TAG)
             .padding(horizontal = AppTheme.spacing.l)
