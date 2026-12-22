@@ -176,7 +176,7 @@ class CheckConnectionTest {
     )
     assertEquals(JsonSchema.of(PingAnswer.serializer()), call.schema)
     assertEquals("ping", call.schemaName)
-    assertEquals(512, call.maxTokens)
+    assertEquals(8192, call.maxTokens)
   }
 
   @Test
@@ -225,7 +225,7 @@ class CheckConnectionTest {
       val fallback = client.calls[1]
       assertFalse(fallback.withResponseFormat)
       assertEquals(JsonObject(emptyMap()), fallback.schema)
-      assertEquals(512, fallback.maxTokens)
+      assertEquals(8192, fallback.maxTokens)
       assertEquals(2, fallback.messages.size)
       assertEquals(ChatMessage(ChatRole.SYSTEM, SYSTEM_PROMPT), fallback.messages[0])
       val expectedUser =

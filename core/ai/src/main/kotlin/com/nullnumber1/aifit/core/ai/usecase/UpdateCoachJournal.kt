@@ -4,6 +4,7 @@ import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiResult
 import com.nullnumber1.aifit.core.ai.client.ChatMessage
 import com.nullnumber1.aifit.core.ai.client.ChatRole
+import com.nullnumber1.aifit.core.ai.client.MAX_OUTPUT_TOKENS
 import com.nullnumber1.aifit.core.ai.context.HistorySummaryRenderer
 import com.nullnumber1.aifit.core.ai.context.TokenEstimator
 import com.nullnumber1.aifit.core.ai.context.WorkoutDigestRenderer
@@ -36,7 +37,6 @@ import kotlinx.serialization.json.Json
 const val JOURNAL_EVERY_COMPLETED = 5
 
 private const val SCHEMA_NAME = "coach_journal"
-private const val MAX_TOKENS = 2048
 private const val MAX_JOURNAL_CHARS = 4000
 
 /** Result of one journal update attempt. */
@@ -137,14 +137,14 @@ class UpdateCoachJournal(
         )
       var answer =
         if (withResponseFormat) {
-          client.complete(messages, schema, SCHEMA_NAME, MAX_TOKENS)
+          client.complete(messages, schema, SCHEMA_NAME, MAX_OUTPUT_TOKENS)
         } else {
-          client.completeText(messages.withSchemaInPrompt(schema), MAX_TOKENS)
+          client.completeText(messages.withSchemaInPrompt(schema), MAX_OUTPUT_TOKENS)
         }
       if (withResponseFormat && answer is AiResult.Failure && isSchemaUnsupported(answer.error)) {
         schemaSupport.markUnsupported(ai.baseUrl, ai.model)
         withResponseFormat = false
-        answer = client.completeText(messages.withSchemaInPrompt(schema), MAX_TOKENS)
+        answer = client.completeText(messages.withSchemaInPrompt(schema), MAX_OUTPUT_TOKENS)
       }
       result =
         when (answer) {

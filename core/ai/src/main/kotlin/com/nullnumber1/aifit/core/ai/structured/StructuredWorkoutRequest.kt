@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.ai.client.ChatClient
 import com.nullnumber1.aifit.core.ai.client.ChatCompletion
 import com.nullnumber1.aifit.core.ai.client.ChatMessage
 import com.nullnumber1.aifit.core.ai.client.ChatRole
+import com.nullnumber1.aifit.core.ai.client.MAX_OUTPUT_TOKENS
 import com.nullnumber1.aifit.core.ai.client.StreamUpdate
 import com.nullnumber1.aifit.core.ai.client.Usage
 import com.nullnumber1.aifit.core.model.WorkoutPlan
@@ -16,7 +17,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 private const val SCHEMA_NAME = "workout_plan"
-private const val MAX_TOKENS = 4096
 private const val MAX_RETRIES = 2
 
 /** Outcome of a structured workout request, including every completion attempt that was made. */
@@ -186,9 +186,9 @@ class StructuredWorkoutRequest(
       }
     }
     return if (withResponseFormat) {
-      client.completeStream(messages, schema, SCHEMA_NAME, MAX_TOKENS, onUpdate)
+      client.completeStream(messages, schema, SCHEMA_NAME, MAX_OUTPUT_TOKENS, onUpdate)
     } else {
-      client.completeTextStream(messages, MAX_TOKENS, onUpdate)
+      client.completeTextStream(messages, MAX_OUTPUT_TOKENS, onUpdate)
     }
   }
 
