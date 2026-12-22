@@ -74,7 +74,7 @@ data class ReviewRow(
   val title: ReviewTitle,
   val plan: ReviewValues,
   val actual: ReviewValues?,
-  /** A done set has an editable weight cell; a skipped set has none (F19 clarification). */
+  /** A done set has an editable weight cell; a skipped set and a run have none (F19, #622). */
   val editableKg: Boolean = false,
   val editor: ReviewEditorKind = ReviewEditorKind.Set,
   /** Format of the block behind a score row; null for set rows. Selects its result fields (F19). */
@@ -210,7 +210,8 @@ private fun setRow(
           done = it.done,
         )
       },
-    editableKg = fact?.done == true,
+    // A run has no weight. Its cell would also take the tap that opens the run editor.
+    editableKg = fact?.done == true && !item.isRun(),
     // A run started from Today has no planned distance, so the exercise decides as well (#622).
     editor =
       if (item.distanceM != null || item.isRun()) ReviewEditorKind.Run else ReviewEditorKind.Set,
