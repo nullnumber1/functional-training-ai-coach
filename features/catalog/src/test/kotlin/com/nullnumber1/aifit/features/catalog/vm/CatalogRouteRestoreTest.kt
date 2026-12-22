@@ -150,7 +150,8 @@ class CatalogRouteRestoreTest {
     val holder = rememberSaveableStateHolder()
     if (!cardOpen) {
       holder.SaveableStateProvider("list") {
-        val state by viewModel.state.collectAsStateWithLifecycle()
+        // Read here, not inside the effect: only a read of the composition runs it again.
+        val state = viewModel.state.collectAsStateWithLifecycle().value
         SideEffect { shown += state }
         CatalogRoute(viewModel, onOpen = {})
       }
