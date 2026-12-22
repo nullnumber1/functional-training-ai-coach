@@ -139,6 +139,14 @@ class DosePartsTest {
     )
 
   @Test
+  fun `emom timer with an interval in seconds`() =
+    assertTimer(
+      BlockFormat.Emom,
+      TimerSpec(null, null, intervalSec = 40, null, null, rounds = 10),
+      listOf("10 rounds", "40 s each"),
+    )
+
+  @Test
   fun `amrap timer`() =
     assertTimer(BlockFormat.Amrap, TimerSpec(720, null, null, null, null, null), listOf("12 min"))
 
