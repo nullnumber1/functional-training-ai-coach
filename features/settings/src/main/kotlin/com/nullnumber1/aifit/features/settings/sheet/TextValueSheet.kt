@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.FormColumn
+import com.nullnumber1.aifit.core.ui.component.NamedTextField
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
@@ -69,15 +70,18 @@ internal fun TextValueSheetContent(
   error: String? = null,
 ) {
   SheetBody(title) {
-    OutlinedTextField(
-      value = value,
-      onValueChange = onValueChange,
-      isError = error != null,
-      supportingText = error?.let { { Text(it) } },
-      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth(),
-    )
+    NamedTextField(title) { name ->
+      OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        trailingIcon = name,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
     SaveButton(onSave, Modifier.fillMaxWidth(), value.isNotBlank())
   }
 }

@@ -137,6 +137,25 @@ internal fun reviewGroupKey(key: String): String {
   }
 }
 
+/** Position of an exercise in the plan, both parts from zero. */
+internal data class ItemPlace(val block: Int, val item: Int)
+
+/**
+ * The places in the plan of every title. [titles] are the shown names of [rows], in the same order:
+ * two exercises can share a name, and a listener only hears the name.
+ */
+internal fun placesByTitle(
+  rows: List<ReviewRow>,
+  titles: List<String>,
+): Map<String, Set<ItemPlace>> =
+  buildMap<String, MutableSet<ItemPlace>> {
+    rows.zip(titles) { row, title ->
+      setRowIndices(row.key)?.let { (block, item, _) ->
+        getOrPut(title) { mutableSetOf() } += ItemPlace(block, item)
+      }
+    }
+  }
+
 /** Parses a block row key into the plan index of a block result. */
 internal fun blockRowIndex(key: String): Int? {
   val parts = key.split(':')
