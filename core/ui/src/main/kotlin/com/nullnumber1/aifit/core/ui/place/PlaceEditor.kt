@@ -2,11 +2,13 @@ package com.nullnumber1.aifit.core.ui.place
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -232,7 +234,8 @@ fun ColumnScope.PlaceEditorBody(
 
 /**
  * The label stands above the field and not on its outline: it takes two lines in a large font, and
- * the outline leaves a gap for one (#701). The field carries the label for a screen reader.
+ * the outline leaves a gap for one (#701). A node inside the field carries the label for a screen
+ * reader.
  */
 @Composable
 private fun InventoryNoteField(
@@ -261,25 +264,31 @@ private fun InventoryNoteField(
       onValueChange = input.onValueChange,
       visualTransformation = input.followCursor,
       supportingText = {
-        Column {
-          Text(
-            text = stringResource(R.string.place_editor_inventory_note_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          if (showsCounter) {
+        Box {
+          Column {
             Text(
-              text =
-                pluralStringResource(
-                  R.plurals.place_editor_inventory_note_length,
-                  text.length,
-                  text.length,
-                  INVENTORY_NOTE_MAX_LENGTH,
-                ),
+              text = stringResource(R.string.place_editor_inventory_note_hint),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurface,
             )
+            if (showsCounter) {
+              Text(
+                text =
+                  pluralStringResource(
+                    R.plurals.place_editor_inventory_note_length,
+                    text.length,
+                    text.length,
+                    INVENTORY_NOTE_MAX_LENGTH,
+                  ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
           }
+          // The name is not on the field itself: a screen reader would then move the cursor through
+          // the name and not through the note. The node is small and on top, because one below a
+          // hint of two lines is covered and leaves the accessibility tree.
+          Box(Modifier.size(AppTheme.spacing.xs).semantics { contentDescription = label })
         }
       },
       minLines = 3,
@@ -287,7 +296,6 @@ private fun InventoryNoteField(
         Modifier.fillMaxWidth()
           .testTag(PlaceEditorTags.INVENTORY_NOTE)
           .then(input.plainSemantics)
-          .semantics { contentDescription = label }
           .then(inView.modifier)
           .onFocusChanged {
             if (inView.focused && !it.isFocused) onDone()

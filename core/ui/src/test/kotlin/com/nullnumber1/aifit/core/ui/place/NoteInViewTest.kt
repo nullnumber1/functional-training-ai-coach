@@ -1,5 +1,8 @@
 package com.nullnumber1.aifit.core.ui.place
 
+import android.os.Bundle
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,12 +13,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,6 +52,7 @@ class NoteInViewTest {
 
   private val scroll = ScrollState(0)
   private var text by mutableStateOf(NOTE.take(249))
+  private lateinit var hostView: View
 
   @Test
   fun `a counter that appears is scrolled into view with the line above it`() {
@@ -75,14 +82,59 @@ class NoteInViewTest {
   fun `the field has the name of its label and the label is no stop of its own`() {
     show(viewportHeight = 250.dp)
 
-    note().assertContentDescriptionEquals("Place and equipment notes")
+    note().assertContentDescriptionEquals(LABEL)
     compose
       .onNodeWithTag(PlaceEditorTags.INVENTORY_NOTE_LABEL)
       .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
   }
 
+  @Test
+  fun `a screen reader moves the cursor through the note and not through its name`() {
+    show(viewportHeight = 800.dp)
+    note().performTextInputSelection(TextRange(0))
+    compose.waitForIdle()
+
+    assertEquals(listOf(1, 2), List(2) { cursorAfterNextCharacter() })
+  }
+
+  /** The hint takes two lines here and covers everything below it. */
+  @Test
+  @Config(fontScale = 2f)
+  fun `the name of the field stays in the accessibility tree in a large font`() {
+    show(viewportHeight = 800.dp)
+
+    val name = compose.onNode(hasContentDescription(LABEL), useUnmergedTree = true)
+    val node = hostView.accessibilityNodeProvider.createAccessibilityNodeInfo(name.id())
+
+    assertEquals(LABEL, node?.contentDescription?.toString())
+  }
+
+  private fun cursorAfterNextCharacter(): Int {
+    val byCharacter =
+      Bundle().apply {
+        putInt(
+          AccessibilityNodeInfo.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT,
+          AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER,
+        )
+      }
+    val field = note().id()
+    compose.runOnIdle {
+      hostView.accessibilityNodeProvider.performAction(
+        field,
+        AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
+        byCharacter,
+      )
+    }
+    compose.waitForIdle()
+    return note().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange].end
+  }
+
+  /** The accessibility tree has the ids of the semantics tree. */
+  private fun SemanticsNodeInteraction.id(): Int = fetchSemanticsNode().id
+
   private fun show(viewportHeight: Dp) {
     compose.setContent {
+      hostView = LocalView.current
       AppTheme {
         Surface {
           Column(
@@ -154,6 +206,7 @@ class NoteInViewTest {
   }
 
   private companion object {
+    const val LABEL = "Place and equipment notes"
     val NOTE = "kettlebell ".repeat(30)
   }
 }
