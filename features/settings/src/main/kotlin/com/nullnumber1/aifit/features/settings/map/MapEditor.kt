@@ -9,16 +9,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Place
@@ -132,7 +136,10 @@ internal fun MapEditor(
     AndroidView({ host.view }, modifier = Modifier.matchParentSize())
     when (loadState) {
       MapLoadState.Loading -> LoadingMap(Modifier.matchParentSize())
-      MapLoadState.Error -> ErrorMap(Modifier.matchParentSize(), onRetry = host::retry)
+      MapLoadState.Error ->
+        Box(
+          Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        )
       MapLoadState.Content -> Unit
     }
     // Only a loaded map has a point to pick; the pin would cover the loading and error states.
@@ -153,12 +160,32 @@ internal fun MapEditor(
             ),
       )
     }
-    MapActions(
-      canSet = loadState == MapLoadState.Content,
+    MapControls(
+      loadState = loadState,
+      onRetry = host::retry,
       onSet = { onSet(currentCamera.target) },
       onCancel = onCancel,
-      modifier = Modifier.align(Alignment.BottomCenter),
+      modifier = Modifier.matchParentSize(),
     )
+  }
+}
+
+/** The actions at the bottom and, for a failed map, the error in the height they leave free. */
+@Composable
+private fun MapControls(
+  loadState: MapLoadState,
+  onRetry: () -> Unit,
+  onSet: () -> Unit,
+  onCancel: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier) {
+    if (loadState == MapLoadState.Error) {
+      ErrorMessage(onRetry = onRetry, modifier = Modifier.weight(1f).fillMaxWidth())
+    } else {
+      Spacer(Modifier.weight(1f))
+    }
+    MapActions(canSet = loadState == MapLoadState.Content, onSet = onSet, onCancel = onCancel)
   }
 }
 
@@ -174,7 +201,9 @@ private fun MapActions(
     modifier =
       modifier
         .fillMaxWidth()
-        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .windowInsetsPadding(
+          WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+        )
         .padding(AppTheme.spacing.l),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
   ) {
@@ -248,14 +277,20 @@ private fun LoadingMap(modifier: Modifier = Modifier) {
   }
 }
 
+/** The load error centered in the area above the actions; it scrolls when that area is too low. */
 @Composable
-private fun ErrorMap(modifier: Modifier = Modifier, onRetry: () -> Unit) {
+private fun ErrorMessage(onRetry: () -> Unit, modifier: Modifier = Modifier) {
   Box(
-    modifier.background(MaterialTheme.colorScheme.surfaceContainerLow),
+    modifier.windowInsetsPadding(
+      WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+    ),
     contentAlignment = Alignment.Center,
   ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(stringResource(R.string.settings_map_error))
+    Column(
+      Modifier.verticalScroll(rememberScrollState()).padding(horizontal = AppTheme.spacing.l),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(stringResource(R.string.settings_map_error), textAlign = TextAlign.Center)
       Spacer(Modifier.height(AppTheme.spacing.s))
       TextButton(onClick = onRetry, modifier = Modifier.testTag(MapEditorTags.RETRY)) {
         Text(stringResource(R.string.settings_map_retry))

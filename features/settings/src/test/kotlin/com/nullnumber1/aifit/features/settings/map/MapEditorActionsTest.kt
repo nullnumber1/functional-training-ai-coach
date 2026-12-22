@@ -57,6 +57,21 @@ class MapEditorActionsTest {
   fun `actions keep their layout in a low window at font scale two`() = checkActions()
 
   @Test
+  @Config(qualifiers = "ru-w740dp-h360dp-land-xxhdpi", fontScale = 2f)
+  fun `actions do not cover retry in a low window at font scale two`() {
+    render(MapLoadState.Error)
+
+    val retry = compose.onNodeWithTag(MapEditorTags.RETRY).fetchSemanticsNode()
+    val set = bounds(MapEditorTags.SET)
+    assertTrue(
+      "set location covers retry: $set, ${retry.boundsInRoot}",
+      retry.boundsInRoot.bottom <= set.top,
+    )
+    // A retry cut by its scroll area would pass the check above, so it must be visible in full.
+    assertEquals("retry is cut", retry.size.height.toFloat(), retry.boundsInRoot.height, 1f)
+  }
+
+  @Test
   fun `set location waits for the map`() {
     render(MapLoadState.Loading)
     compose.onNodeWithTag(MapEditorTags.SET).assertIsNotEnabled()
