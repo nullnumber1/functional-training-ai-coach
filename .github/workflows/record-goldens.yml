@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: recordRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 recordRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Proborazzi.test.record=true :features:workout:testDebugUnitTest --tests '*WorkoutPreviewLowWindowTest'
 
       - name: Collect changed goldens
         id: collect
