@@ -6,11 +6,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.INVENTORY_NOTE_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
+import com.nullnumber1.aifit.core.ui.testing.assertField
 import com.nullnumber1.aifit.core.ui.testing.assertFullFieldKeepsItsText
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.onboarding.vm.KEY_FREQUENCY
@@ -48,6 +51,19 @@ class OnboardingPlaceTextLimitTest {
     field(PlaceEditorTags.INVENTORY_NOTE)
       .performScrollTo()
       .assertFullFieldKeepsItsText(INVENTORY_NOTE_MAX_LENGTH, ::settle)
+  }
+
+  @Test
+  fun `the equipment search takes a text over the limit whole`() {
+    addPlace()
+    field(PlaceEditorTags.ADD_EQUIPMENT).performScrollTo().performClick()
+    settle()
+    val query = "x".repeat(FREE_TEXT_MAX_LENGTH) + "END"
+
+    field(PlaceEditorTags.SEARCH).performTextInput(query)
+    settle()
+
+    field(PlaceEditorTags.SEARCH).assertField(query, TextRange(query.length))
   }
 
   private fun field(tag: String) = compose.onNodeWithTag(tag)

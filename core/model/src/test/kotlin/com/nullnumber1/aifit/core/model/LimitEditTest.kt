@@ -77,6 +77,7 @@ class LimitEditTest {
     val half = "\uD83C\uDDE6"
 
     assertEquals("0123$half$FLAG|", insert("0123$half", 6, FLAG + FLAG))
+    assertEquals("0123$half|67", insert("0123${half}67", 6, FLAG))
   }
 
   @Test
@@ -101,6 +102,13 @@ class LimitEditTest {
     val edit = limitEdit(EditedText("0123${SMILE}6789", 0), "0123\uD83D\uDE01ab6789", LIMIT)
 
     assertEquals(LimitedEdit.Cut(6, 8), edit)
+  }
+
+  @Test
+  fun `a moved selection in a text over the limit deletes nothing`() {
+    val text = "0123456789ab"
+
+    assertEquals(LimitedEdit.Accepted, limitEdit(EditedText(text, 2, 5), text, LIMIT))
   }
 
   @Test
