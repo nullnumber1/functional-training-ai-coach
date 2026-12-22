@@ -192,7 +192,7 @@ class WidgetInitialLayoutAcceptanceTest {
 
   private fun Context.withLocale(locale: String): Context {
     val configuration = Configuration(resources.configuration)
-    configuration.setLocale(Locale(locale))
+    configuration.setLocale(Locale.forLanguageTag(locale))
     return createConfigurationContext(configuration)
   }
 
