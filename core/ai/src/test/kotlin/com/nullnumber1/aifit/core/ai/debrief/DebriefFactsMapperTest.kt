@@ -51,6 +51,20 @@ class DebriefFactsMapperTest {
   }
 
   @Test
+  fun `a weight of only some done repeats or of a skipped one is not the weight of the run`() {
+    val done = SetFact(0, 0, 0, done = true, distanceM = 400.0)
+    val partly = listOf(done.copy(kg = 10.0), done.copy(setIndex = 1))
+    val skipped = listOf(done, SetFact(0, 0, 1, done = false, kg = 10.0))
+
+    listOf(partly to 800.0, skipped to 400.0).forEach { (sets, distanceM) ->
+      assertEquals(
+        listOf(SetLog(0, 0, 0, null, null, null, true, distanceM)),
+        DebriefResult(sets = sets).toFacts(runPlan(sets = 2)).setLogs,
+      )
+    }
+  }
+
+  @Test
   fun `a run whose repeats were all skipped has no total`() {
     val answer = DebriefResult(sets = List(2) { SetFact(0, 0, it, done = false) })
 

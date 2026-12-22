@@ -61,9 +61,9 @@ private fun runLog(block: Int, item: Int, run: RunFact?, sets: List<SetFact>): S
     blockIndex = block,
     itemIndex = item,
     setIndex = 0,
-    // A weight or a rep count belongs to the run only when all its repeats agree on it.
-    kg = sets.mapNotNull { it.kg }.distinct().singleOrNull(),
-    reps = sets.mapNotNull { it.reps }.distinct().singleOrNull(),
+    // A weight or a rep count belongs to the run only when all its done repeats agree on it.
+    kg = sets.valuesOfDone { it.kg }?.distinct()?.singleOrNull(),
+    reps = sets.valuesOfDone { it.reps }?.distinct()?.singleOrNull(),
     timeSec = timeSec,
     done = sets.isEmpty() || sets.any { it.done } || measured,
     distanceM = distanceM,
