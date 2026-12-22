@@ -95,13 +95,14 @@ jobs:
       # the outcome per test. Report only: a failure or a timeout here never fails the gate. It runs
       # after every gate step, stops the Gradle daemon first and uses the same memory limits, so at
       # most one daemon is alive. The result is kept on the runner per set of files and reused.
+      # `exec`: the runner signals only the shell, and the script has to see a cancellation.
       - name: Acceptance baseline
         id: acceptance_baseline
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-')
         continue-on-error: true
         timeout-minutes: 15
         run: >-
-          python3 tools/acceptance_baseline.py --limit 780
+          exec python3 tools/acceptance_baseline.py --limit 780
           --out "$RUNNER_TEMP/acceptance-baseline"
           --state "$RUNNER_TOOL_CACHE/acceptance-baseline"
 

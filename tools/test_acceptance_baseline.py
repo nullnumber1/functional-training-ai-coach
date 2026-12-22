@@ -6,6 +6,8 @@ Run from the repository root:
 
 import json
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -40,19 +42,28 @@ REPORT = """<testsuite name="x">
 </testsuite>"""
 
 
+WORKFLOW = Path(ab.__file__).resolve().parents[1] / ".github/workflows/ci.yml"
+
+
+def step_command():
+    """The command of the CI step, so that the tests start the script the way the runner does."""
+    step = WORKFLOW.read_text(encoding="utf-8").split("id: acceptance_baseline\n", 1)[1]
+    return " ".join(re.search(r"run: >-\n((?: {10}\S.*\n)+)", step).group(1).split())
+
+
 class AcceptanceBaselineTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name).resolve()
-        self.root, self.out, self.state = self.tmp / "repo", self.tmp / "out", self.tmp / "state"
+        self.root, self.out, self.state = self.tmp / "repo", self.tmp / "acceptance-baseline", self.tmp / "cache/acceptance-baseline"
         self.fake = self.tmp / "fake"
         self.fake.mkdir()
         self.root.mkdir()
-        old = {k: os.environ.get(k) for k in ("FAKE", "RUNNER_TEMP")}
+        old = {k: os.environ.get(k) for k in ("FAKE", "RUNNER_TEMP", "RUNNER_TOOL_CACHE")}
         self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.update({k: v})
                                  for k, v in old.items()])
-        os.environ.update(FAKE=str(self.fake), RUNNER_TEMP=str(self.tmp))
+        os.environ.update(FAKE=str(self.fake), RUNNER_TEMP=str(self.tmp), RUNNER_TOOL_CACHE=str(self.tmp / "cache"))
         self.git("init", "-q", "-b", "main")
         self.write("gradlew", GRADLEW)
         (self.root / "gradlew").chmod(0o755)
@@ -167,19 +178,29 @@ class AcceptanceBaselineTest(unittest.TestCase):
 
     def test_cancelled_run_does_not_count(self):
         self.branch()
-        self.start_and_signal(signal.SIGTERM)
-        self.assertEqual(list(self.state.glob("*.json")), [])
-        self.assertEqual(list(self.tmp.glob("acceptance-baseline-*")), [])
+        for sig in (signal.SIGINT, signal.SIGTERM):   # the runner sends them in this order
+            with self.subTest(sig=sig):
+                self.start_and_signal(sig)
+                self.assertEqual(list(self.state.glob("*.json")), [])
+                self.assertEqual(list(self.tmp.glob("acceptance-baseline-*")), [])
         self.mode("exit 0")
         self.assertEqual(self.run_it()["status"], "finished")
 
     def start_and_signal(self, sig):
         self.mode('touch "$FAKE/started"; sleep 30')
         self.git("update-ref", "refs/remotes/origin/main", "main")
+        (self.fake / "started").unlink(missing_ok=True)
+        (self.root / "tools").mkdir(exist_ok=True)
+        shutil.copy(ab.__file__, self.root / "tools")
+        step = self.tmp / "step.sh"
+        step.write_text(step_command() + "\n", encoding="utf-8")
         process = subprocess.Popen(
-            [sys.executable, ab.__file__, "--out", str(self.out), "--state", str(self.state)],
-            cwd=self.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            ["bash", "-e", str(step)], cwd=self.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + 30
         while not (self.fake / "started").exists():
+            if process.poll() is not None or time.monotonic() > deadline:
+                process.kill()
+                self.fail(f"the script did not reach Gradle, exit code {process.poll()}")
             time.sleep(0.05)
         process.send_signal(sig)
         process.wait(timeout=20)
