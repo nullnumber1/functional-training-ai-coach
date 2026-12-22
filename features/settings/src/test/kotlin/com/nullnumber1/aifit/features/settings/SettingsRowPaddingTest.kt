@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -58,7 +58,7 @@ class SettingsRowPaddingTest {
         val choices =
           rowContaining(name)
             .descendants()
-            .filter { it.config.getOrNull(SemanticsProperties.Role) != null }
+            .filter { it.config.contains(SemanticsActions.OnClick) }
             .toList()
         assertTrue("$name row has no choice control", choices.isNotEmpty())
         choices.forEach { choice ->
