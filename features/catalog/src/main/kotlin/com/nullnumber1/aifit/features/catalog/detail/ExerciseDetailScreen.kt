@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -56,9 +58,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.Source
@@ -83,6 +87,7 @@ import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowHeadline
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
@@ -666,26 +671,59 @@ private fun SessionRow(
   )
 }
 
+/** Width of the widest step number, so that every step starts at one x past nine steps too. */
+@Composable
+private fun stepNumberWidth(count: Int): Dp {
+  val measurer = rememberTextMeasurer()
+  val style = MaterialTheme.typography.titleLarge
+  val density = LocalDensity.current
+  return remember(count, style, density, measurer) {
+    val widest = (1..count).maxOfOrNull { measurer.measure(it.toString(), style).size.width } ?: 0
+    with(density) { widest.toDp() }
+  }
+}
+
+/** One step: the number and the first line of the text share a baseline, however long the text. */
+@Composable
+private fun TechniqueStepRow(number: Int, step: String, numberWidth: Dp) {
+  val stepLabel = stringResource(R.string.catalog_detail_step, number)
+  Row(
+    modifier =
+      Modifier.fillMaxWidth()
+        .heightIn(min = AppTheme.sizes.touchTarget)
+        .semantics(mergeDescendants = true) {}
+        .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+  ) {
+    Text(
+      number.toString(),
+      style = MaterialTheme.typography.titleLarge,
+      color = MaterialTheme.colorScheme.primary,
+      textAlign = TextAlign.End,
+      softWrap = false,
+      modifier =
+        Modifier.alignBy(FirstBaseline).widthIn(min = numberWidth).semantics {
+          contentDescription = stepLabel
+        },
+    )
+    Text(
+      step,
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.weight(1f).alignBy(FirstBaseline).islandRowHeadline(),
+    )
+  }
+}
+
 @Composable
 private fun TechniqueIsland(instructions: List<String>, source: Source?) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.catalog_detail_technique), count = instructions.size)
+    val numberWidth = stepNumberWidth(instructions.size)
     IslandGroup(title = null) {
       instructions.forEachIndexed { index, step ->
         row("step:$index") {
-          val stepLabel = stringResource(R.string.catalog_detail_step, index + 1)
-          IslandRow(
-            step,
-            headlineStyle = MaterialTheme.typography.bodyLarge,
-            leadingContent = {
-              Text(
-                (index + 1).toString(),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { contentDescription = stepLabel },
-              )
-            },
-          )
+          TechniqueStepRow(index + 1, step, numberWidth)
         }
       }
     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
@@ -50,8 +51,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -73,11 +78,14 @@ import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.entrance
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandSegment
 import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
@@ -115,7 +123,13 @@ fun CatalogContent(
   var openSuggestion by rememberSaveable { mutableStateOf<String?>(null) }
   LaunchedEffect(state) { if (state !is CatalogUiState.Content) sheetOpen = false }
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-  TonalBackground(modifier = modifier.fillMaxSize().imePadding()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  TonalBackground(
+    modifier = modifier.fillMaxSize().imePadding(),
+    onGeometry = { backgroundGeometry = it },
+  ) {
     Scaffold(
       containerColor = Color.Transparent,
       topBar = {
@@ -131,7 +145,7 @@ fun CatalogContent(
           colors =
             TopAppBarDefaults.topAppBarColors(
               containerColor = Color.Transparent,
-              scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+              scrolledContainerColor = Color.Transparent,
             ),
         )
       },
@@ -147,6 +161,7 @@ fun CatalogContent(
             state,
             padding,
             scroll,
+            backgroundGeometry,
             onQuery,
             onClearFilters,
             onOpen,
@@ -189,6 +204,7 @@ private fun ContentBody(
   state: CatalogUiState.Content,
   padding: PaddingValues,
   scroll: TopAppBarScrollBehavior,
+  backgroundGeometry: TonalBackgroundGeometry,
   onQuery: (String) -> Unit,
   onClearFilters: () -> Unit,
   onOpen: (String) -> Unit,
@@ -252,8 +268,24 @@ private fun ContentBody(
     val reveal = Modifier.entrance(exercisesIndex)
     // One gap between the two sections, independent of whether the exercise result is empty.
     val sectionTop = if (state.suggestions.isNotEmpty()) AppTheme.spacing.xl else 0.dp
+    val listState = rememberLazyListState()
+    val backgroundPainter = rememberTonalBackgroundPainter()
+    var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     LazyColumn(
-      modifier = Modifier.weight(1f).testTag(EXERCISES_LIST_TAG),
+      state = listState,
+      // Rows pass under the pinned search and filters, so the top edge fades into the tonal
+      // background those are drawn on. The bottom edge meets the opaque tab bar and has no fade.
+      modifier =
+        Modifier.weight(1f)
+          .testTag(EXERCISES_LIST_TAG)
+          .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+          .fadeOverflowToBackground(
+            listState.canScrollBackward,
+            backgroundPainter,
+            backgroundGeometry.size,
+            viewportOrigin - backgroundGeometry.origin,
+            fromTop = true,
+          ),
       contentPadding =
         PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {

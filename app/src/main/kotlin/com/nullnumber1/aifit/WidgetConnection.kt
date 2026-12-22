@@ -2,6 +2,8 @@ package com.nullnumber1.aifit
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.LocaleList
 import android.util.Log
 import com.nullnumber1.aifit.core.data.settings.AppearanceSettings
 import com.nullnumber1.aifit.core.data.workout.WorkoutQueries
@@ -19,7 +21,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -66,10 +70,9 @@ internal fun createWidgetDataSource(
  * Refresh strategy:
  * - Any workout creation, edit, status transition or deletion emits through
  *   [WorkoutQueries.observeAll] with [distinctUntilChanged] and calls [WidgetUpdater.updateAll].
- * - Calendar rollovers and clock or time zone changes update "days since last workout" without
- *   modifying Room; those are handled by [WidgetDateChangeReceiver] on `ACTION_DATE_CHANGED`,
- *   `ACTION_TIME_CHANGED` (`TIME_SET`) and `ACTION_TIMEZONE_CHANGED`, avoiding a WorkManager
- *   dependency.
+ * - Midnight and clock or time zone changes update "days since last workout" without modifying
+ *   Room; [WidgetDateChangeReceiver] handles them. The midnight refresh comes from the alarm of
+ *   [WidgetMidnightRefresh], because `ACTION_DATE_CHANGED` does not reach an app in the background.
  */
 internal fun observeWorkoutsForWidget(
   workouts: WorkoutQueries,
@@ -89,6 +92,28 @@ internal fun observeAppearanceForWidget(
   updater: WidgetUpdater,
 ): Job = scope.launch {
   appearance.distinctUntilChanged().collect { updater.updateIsolated() }
+}
+
+/** The parts of the device configuration that change the text or the layout of the widget. */
+internal data class WidgetConfiguration(val locales: LocaleList, val fontScale: Float)
+
+internal fun Configuration.toWidgetConfiguration(): WidgetConfiguration =
+  WidgetConfiguration(locales = locales, fontScale = fontScale)
+
+/**
+ * Re-renders pinned widgets when the app language or the font scale changes. The value at the start
+ * is skipped: a new process already refreshes the widgets through the other observers, which also
+ * covers a change made while the process was not running.
+ */
+internal fun observeConfigurationForWidget(
+  configuration: StateFlow<WidgetConfiguration>,
+  scope: CoroutineScope,
+  updater: WidgetUpdater,
+): Job {
+  val initial = configuration.value
+  return scope.launch {
+    configuration.dropWhile { it == initial }.collect { updater.updateIsolated() }
+  }
 }
 
 /** One failed update must not cancel observation of later changes. */

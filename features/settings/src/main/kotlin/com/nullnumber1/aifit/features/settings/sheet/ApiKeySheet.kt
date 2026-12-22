@@ -1,7 +1,5 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,12 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
@@ -92,24 +92,45 @@ internal fun ApiKeySheetContent(
       supportingText = { Text(stringResource(R.string.settings_sheet_api_key_stored)) },
       modifier = Modifier.fillMaxWidth(),
     )
-    // A FlowRow stacks the actions when a wrapped localized label makes them too wide for one
-    // line; heightIn lets a two-line label grow instead of being clipped at large font scales.
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-      verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-    ) {
+    SheetActions {
       if (onClear != null) {
         OutlinedButton(
           onClick = onClear,
           modifier =
-            Modifier.weight(1f)
-              .heightIn(min = AppTheme.sizes.primaryAction)
-              .testTag(SettingsSheetTags.CLEAR),
+            Modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(SettingsSheetTags.CLEAR),
         ) {
           Text(stringResource(R.string.settings_sheet_clear))
         }
       }
-      SaveButton(onSave, Modifier.weight(1f), key.isNotBlank())
+      SaveButton(onSave, enabled = key.isNotBlank())
+    }
+  }
+}
+
+/**
+ * Actions of one sheet in equal shares of a row, or on full-width rows as soon as the longest word
+ * of any label needs more than its share. A FlowRow compares only the sum of the widths, so it can
+ * keep the row and still break a word of the longer label.
+ */
+@Composable
+private fun SheetActions(content: @Composable () -> Unit) {
+  Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+    val gap = AppTheme.spacing.s.roundToPx()
+    val width = constraints.maxWidth
+    val share = (width - gap * (measurables.size - 1)) / measurables.size
+    val stacked = measurables.any { it.minIntrinsicWidth(Constraints.Infinity) > share }
+    val itemWidth = if (stacked) width else share
+    val placeables = measurables.map { it.measure(Constraints.fixedWidth(itemWidth)) }
+    val height =
+      if (stacked) placeables.sumOf { it.height } + gap * (placeables.size - 1)
+      else placeables.maxOf { it.height }
+    layout(width, height) {
+      var x = 0
+      var y = 0
+      placeables.forEach { placeable ->
+        placeable.placeRelative(x, y)
+        if (stacked) y += placeable.height + gap else x += placeable.width + gap
+      }
     }
   }
 }

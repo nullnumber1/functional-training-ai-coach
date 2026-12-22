@@ -10,14 +10,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Refreshes the next-workout widget on `ACTION_DATE_CHANGED`, `ACTION_TIME_CHANGED` (`TIME_SET`)
- * and `ACTION_TIMEZONE_CHANGED` so the "days since last workout" label updates across midnight or
- * clock edits without introducing WorkManager.
+ * Refreshes the next-workout widget after midnight and after clock or time zone changes, so the
+ * "days since last workout" label stays right, and moves the alarm to the next midnight.
+ *
+ * Midnight comes from the alarm of [WidgetMidnightRefresh]. `ACTION_DATE_CHANGED` is only an extra:
+ * the system does not deliver it to an app in the background. `ACTION_TIME_CHANGED` (`TIME_SET`)
+ * and `ACTION_TIMEZONE_CHANGED` are delivered there.
  */
 class WidgetDateChangeReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action !in HANDLED_ACTIONS) return
+    if (intent.action !in HANDLED_ACTIONS && intent.action != WidgetMidnightRefresh.ACTION) return
     val app = context.applicationContext as? AifitApp ?: return
+    WidgetMidnightRefresh.sync(context, now = app.graph.clock().now(), zone = app.graph.zone())
     triggerRefresh(
       scope = app.graph.applicationScope,
       updater = app.widgetUpdater,
