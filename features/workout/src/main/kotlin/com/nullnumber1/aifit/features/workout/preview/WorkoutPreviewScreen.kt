@@ -236,7 +236,7 @@ private fun ContentBody(
   // viewport origin, which may be reported after the first block.
   val blockTops = remember { mutableStateMapOf<Int, Float>() }
   val planEditable = !state.inProgress
-  ScrollToBlockOnce(blockIndex, blockTops, viewportOrigin, scrollState)
+  ScrollToBlockOnce(blockIndex, blockTops, viewportOrigin, scrollState, topBarSettle)
   val (titleBottomPadding, titleRowHeight) =
     with(LocalDensity.current) {
       (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
@@ -422,6 +422,10 @@ private fun ContentBody(
  * position and the viewport origin, and the flag keeps a later layout pass or the owner's own
  * scrolling from moving the plan again. It is saved with the scroll position: rotation, process
  * death or coming back from the run must not jump to the block a second time.
+ *
+ * A programmatic scroll does not pass through the header, so the header is collapsed here, as it is
+ * after a drag to the same place. Otherwise it would stay expanded over scrolled content and jump
+ * to its collapsed height on the next restore.
  */
 @Composable
 private fun ScrollToBlockOnce(
@@ -429,6 +433,7 @@ private fun ScrollToBlockOnce(
   blockTops: Map<Int, Float>,
   viewportOrigin: Offset,
   scrollState: ScrollState,
+  topBarSettle: TwoRowsTopBarSettle,
 ) {
   var scrolled by rememberSaveable(blockIndex) { mutableStateOf(false) }
   LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolled) {
@@ -437,6 +442,11 @@ private fun ScrollToBlockOnce(
     val top = blockTops[index] ?: return@LaunchedEffect
     val target = (scrollState.value + top - viewportOrigin.y).roundToInt()
     scrollState.scrollTo(target.coerceAtLeast(0))
+    // A title that is not measured yet settles against the new scroll position by itself.
+    val titleHeight = topBarSettle.expandedRowHeight
+    if (scrollState.value > 0 && titleHeight > 0) {
+      topBarSettle.settle(titleHeight, contentScrolled = true)
+    }
     scrolled = true
   }
 }
