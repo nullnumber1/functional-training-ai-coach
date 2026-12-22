@@ -85,6 +85,7 @@ class StructuredWorkoutRequest(
     messages: List<ChatMessage>,
     targetMinutes: Int?,
     check: (WorkoutPlan) -> List<String> = { emptyList() },
+    lockedBlocks: Set<Int> = emptySet(),
     onProgress: suspend (WorkoutStreamProgress) -> Unit = {},
   ): StructuredWorkoutResult {
     var withResponseFormat = !schemaSupport.isUnsupported(baseUrl, model)
@@ -124,7 +125,8 @@ class StructuredWorkoutRequest(
               completedBlocks = counter.completedBlocks,
             ),
           )
-          val outcome = evaluate(answer.value.content, withResponseFormat, targetMinutes, check)
+          val outcome =
+            evaluate(answer.value.content, withResponseFormat, targetMinutes, lockedBlocks, check)
           if (outcome.plan != null && outcome.errors.isEmpty()) {
             result =
               StructuredWorkoutResult.Success(
@@ -194,12 +196,13 @@ class StructuredWorkoutRequest(
     content: String,
     withResponseFormat: Boolean,
     targetMinutes: Int?,
+    lockedBlocks: Set<Int>,
     check: (WorkoutPlan) -> List<String>,
   ): ParsedPlan {
     val parsed = parse(content, withResponseFormat)
     val errors =
       if (parsed.plan == null) parsed.errors
-      else validator.validate(parsed.plan, targetMinutes) + check(parsed.plan)
+      else validator.validate(parsed.plan, targetMinutes, lockedBlocks) + check(parsed.plan)
     return ParsedPlan(parsed.plan, errors)
   }
 
