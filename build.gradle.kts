@@ -158,9 +158,23 @@ val testSheetInsetCoverage =
     workingDir(layout.projectDirectory)
   }
 
+val testAcceptanceBaseline =
+  tasks.register<Exec>("testAcceptanceBaseline") {
+    group = "verification"
+    description = "Runs the Python unit tests for the acceptance baseline script."
+    commandLine("python3", "-m", "unittest", "tools.test_acceptance_baseline")
+    workingDir(layout.projectDirectory)
+  }
+
 // CI and the pre-merge gate both run `detekt`, not `check`.
 tasks.named("detekt") {
-  dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals, testSheetInsetCoverage)
+  dependsOn(
+    checkGoldenLocales,
+    testGoldenLocales,
+    testPlurals,
+    testSheetInsetCoverage,
+    testAcceptanceBaseline,
+  )
 }
 
 tasks.named("check") { dependsOn(checkGoldenLocales, testGoldenLocales, testPlurals) }
