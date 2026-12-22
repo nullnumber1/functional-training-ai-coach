@@ -30,7 +30,6 @@ import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.time.Clock
-import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -696,12 +695,7 @@ class WorkoutRunViewModel(
         }
     if (candidate == null) return
     val (finished, planBlock) = candidate
-    val timeSec =
-      (finished.state.totalElapsed - TimerEngine.COUNTDOWN)
-        .coerceAtLeast(Duration.ZERO)
-        .inWholeSeconds
-        .coerceAtMost(Int.MAX_VALUE.toLong())
-        .toInt()
+    val timeSec = RunMapping.measuredWorkSeconds(finished.state.totalElapsed)
     val result =
       MetconResult(
         blockIndex = block,

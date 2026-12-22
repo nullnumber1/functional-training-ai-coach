@@ -262,6 +262,17 @@ internal object RunMapping {
     return candidates.firstOrNull(::open) ?: block.items.lastIndex
   }
 
+  /**
+   * Measured work time of a finished timed run in whole seconds: total elapsed without the initial
+   * countdown, never below zero (F7). Shared by the finished For Time clock and the timer draft.
+   */
+  fun measuredWorkSeconds(totalElapsed: Duration): Int =
+    (totalElapsed - TimerEngine.COUNTDOWN)
+      .coerceAtLeast(Duration.ZERO)
+      .inWholeSeconds
+      .coerceAtMost(Int.MAX_VALUE.toLong())
+      .toInt()
+
   private fun runningTimer(status: TimerStatus, format: BlockFormat): TimerUi {
     val state = status.state
     val total = state.phaseElapsed + state.phaseRemaining
@@ -273,12 +284,21 @@ internal object RunMapping {
         else -> (1.0 - state.phaseRemaining / total).toFloat().coerceIn(0f, 1f)
       }
     val hasRounds = state.totalRounds > 1 && state.phase != TimerPhase.Countdown
-    // For Time runs towards its cap, so the work phase shows elapsed time; the countdown still runs
-    // down, and every other format keeps its countdown (F7).
-    val countUp = format == BlockFormat.ForTime && state.phase == TimerPhase.Work
+    // For Time counts up in Work and keeps its measured work time in Finished; a rest-only timer is
+    // not a result, and the initial countdown and every other format still count down (F7).
+    val countUp =
+      format == BlockFormat.ForTime &&
+        (state.phase == TimerPhase.Work || (state.phase == TimerPhase.Finished && !status.restOnly))
+    val remaining =
+      when {
+        countUp && state.phase == TimerPhase.Finished ->
+          measuredWorkSeconds(state.totalElapsed).seconds
+        countUp -> state.phaseElapsed
+        else -> state.phaseRemaining
+      }
     return TimerUi(
       phase = state.phase.toRunPhase(),
-      remaining = if (countUp) state.phaseElapsed else state.phaseRemaining,
+      remaining = remaining,
       progress = progress,
       round = state.round.takeIf { hasRounds },
       totalRounds = state.totalRounds.takeIf { hasRounds },
