@@ -738,8 +738,9 @@ private fun MetconChart(metcon: MetconProgressUi, onTechnique: (String) -> Unit)
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
     StatusBadge(label = metcon.formatLabel, tone = BadgeTone.Neutral)
-    // Every name is its own full-width target, so a metcon opens each of its exercises.
-    Column {
+    // Every name is its own full-width target, so a metcon opens each of its exercises. The gap
+    // keeps two neighbouring targets apart.
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
       metcon.exercises.forEach { exercise ->
         TechniqueNameLink(
           exerciseName = exercise.name,
