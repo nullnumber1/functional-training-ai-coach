@@ -28,16 +28,18 @@ object SystemPrompts {
    * Versioned instructions for debrief extraction (F19). Separate from [generation]: this prompt
    * extracts facts the user stated, never plans a workout. A new text is a new numbered branch.
    */
-  fun debrief(version: Int = DEBRIEF_VERSION_2_NUMBER): String =
+  fun debrief(version: Int = DEBRIEF_VERSION_3_NUMBER): String =
     when (version) {
       DEBRIEF_VERSION_1_NUMBER -> DEBRIEF_VERSION_1_TEXT
       DEBRIEF_VERSION_2_NUMBER -> DEBRIEF_VERSION_2_TEXT
+      DEBRIEF_VERSION_3_NUMBER -> DEBRIEF_VERSION_3_TEXT
       else -> throw IllegalArgumentException("Unknown debrief prompt version: $version")
     }
 }
 
 private const val DEBRIEF_VERSION_1_NUMBER = 1
 private const val DEBRIEF_VERSION_2_NUMBER = 2
+private const val DEBRIEF_VERSION_3_NUMBER = 3
 
 private val DEBRIEF_VERSION_1_TEXT =
   """
@@ -65,6 +67,19 @@ private val DEBRIEF_VERSION_2_TEXT =
     - A plan load may be kilograms, RPE or percent of one-rep max. Render whatever the plan lists.
     - Keep a stated kg for any set the athlete performed with external weight, even when the plan lists no load or lists RPE or percent of one-rep max. "As planned" cannot fill a kg for an RPE or percent load: record the stated weight or list kg in missing and ask for it.
     - Record a run fact only for a run item, never for a timed strength or hold item.
+    """
+      .trimIndent()
+
+/** Defines a run fact as the total over all repeats on top of the released version 2 text. */
+private val DEBRIEF_VERSION_3_TEXT =
+  DEBRIEF_VERSION_2_TEXT +
+    "\n\n" +
+    """
+    Runs:
+    - A run fact is the total distance and the total time over all repeats of the run item, never the result of one repeat. For a planned 4 x 400 m done in full, distanceM is 1600.
+    - When the user gives a value for each repeat, add up the repeats that were done. If a done repeat has no value and the user did not state the total, use null.
+    - "As planned" for a run item fills the run fact with the planned value of one repeat times the number of repeats.
+    - List a missing distance or time of a run once for the item, with setIndex null.
     """
       .trimIndent()
 
