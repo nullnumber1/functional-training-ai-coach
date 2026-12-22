@@ -21,12 +21,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nullnumber1.aifit.core.data.profile.MAX_FREQUENCY
+import com.nullnumber1.aifit.core.data.profile.MIN_FREQUENCY
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
@@ -303,6 +306,23 @@ class OnboardingScreenshotTest {
   @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun frequencyOtherRussianLargeFont() = captureFrequencyOther("ru", 2f)
 
+  /** Other selected with an empty field: the neutral range hint must stay visible. */
+  @Test
+  @Config(qualifiers = "en-w360dp-h891dp-xxhdpi")
+  fun frequencyOtherNeutralEnglish() = captureFrequencyNeutral("en", 1f)
+
+  @Test
+  @Config(qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun frequencyOtherNeutralEnglishLargeFont() = captureFrequencyNeutral("en", 2f)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi")
+  fun frequencyOtherNeutralRussian() = captureFrequencyNeutral("ru", 1f)
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun frequencyOtherNeutralRussianLargeFont() = captureFrequencyNeutral("ru", 2f)
+
   private fun captureFrequencyOther(locale: String, fontScale: Float) {
     val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
@@ -328,6 +348,37 @@ class OnboardingScreenshotTest {
       .onRoot()
       .captureRoboImage(
         "src/test/screenshots/onboarding_frequency_other_${locale}_font_${fontScale.toInt()}.png",
+      )
+    compose.assertContrastGuardAcrossThemes(theme)
+  }
+
+  private fun captureFrequencyNeutral(locale: String, fontScale: Float) {
+    val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
+    compose.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+        AppTheme(theme.value) {
+          Surface { OnboardingContent(state(OnboardingStep.Frequency), {}, {}, {}) }
+        }
+      }
+    }
+    // A semantics click leaves no press ripple in the capture, so the golden is stable.
+    compose
+      .onNodeWithText(label(CoreUiR.string.frequency_other))
+      .performSemanticsAction(SemanticsActions.OnClick)
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertContrastGuard()
+    compose.onNodeWithText(label(CoreUiR.string.frequency_error_range)).assertDoesNotExist()
+    assertWithinContainerAndScreen(
+      label(CoreUiR.string.frequency_range_hint, MIN_FREQUENCY, MAX_FREQUENCY),
+      scrollIntoView = true,
+    )
+    assertWithinScreen(label(R.string.onboarding_next))
+    compose
+      .onRoot()
+      .captureRoboImage(
+        "src/test/screenshots/onboarding_frequency_other_neutral_${locale}_font_${fontScale.toInt()}.png",
       )
     compose.assertContrastGuardAcrossThemes(theme)
   }
@@ -544,8 +595,8 @@ class OnboardingScreenshotTest {
     compose.assertContrastGuardAcrossThemes(theme)
   }
 
-  private fun label(id: Int): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(id)
+  private fun label(id: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
   private fun quantity(id: Int, count: Int): String =
     ApplicationProvider.getApplicationContext<Context>()
