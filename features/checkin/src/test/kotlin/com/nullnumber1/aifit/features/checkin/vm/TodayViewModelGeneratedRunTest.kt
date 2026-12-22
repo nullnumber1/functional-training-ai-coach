@@ -81,4 +81,36 @@ internal class TodayViewModelGeneratedRunTest {
         cancelAndIgnoreRemainingEvents()
       }
     }
+
+  @Test
+  fun `a started workout of several blocks with the title Run is not a run session`() =
+    runTest(dispatcher) {
+      val run =
+        Block(
+          BlockKind.Metcon,
+          BlockFormat.ForTime,
+          TimerSpec(null, null, null, null, null, null),
+          listOf(Item("outdoor_run", null, 1, null, null, null, null, null, null, null)),
+          null,
+        )
+      val record =
+        workout("w1", WorkoutStatus.InProgress)
+          .copy(plan = WorkoutPlan("Run", "Cardio week.", 40, listOf(run, run)))
+      val viewModel =
+        TodayViewModel(
+          workouts = FakeWorkouts(initialNext = record, initialAll = listOf(record)),
+          settings = FakeSettings(),
+          generator = FakeGenerator(GenerationOutcome.Generated("unused")),
+          clock = FixedClock(Instant.parse("2026-12-06T12:00:00Z")),
+          zone = ZoneId.of("UTC"),
+        )
+
+      viewModel.state.test {
+        awaitItem()
+        val next = checkNotNull((awaitItem() as TodayUiState.Ready).next)
+        assertEquals("Run", next.title)
+        assertFalse(next.isRunSession)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
 }

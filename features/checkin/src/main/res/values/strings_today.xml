@@ -16,7 +16,6 @@
   <string name="today_checkin_generate">Check in and generate</string>
   <string name="today_generate_without_checkin">Generate without check-in</string>
   <string name="today_start_run">Start a run</string>
-  <string name="today_run_session_title">Run</string>
   <string name="today_run_place">Place</string>
   <string name="today_run_no_place">No place has a running route or a treadmill</string>
   <string name="today_run_read_error">Could not load the places for a run</string>
