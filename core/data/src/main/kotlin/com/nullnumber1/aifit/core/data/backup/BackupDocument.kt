@@ -34,10 +34,11 @@ data class BackupDocument(
   val journal: List<CoachJournalEntry>,
 ) {
   companion object {
-    /** Version 1 files are read and upgraded; any other version is refused. */
+    /** Version 1 files are read and upgraded; versions up to [CURRENT_VERSION] are accepted. */
     const val LEGACY_VERSION = 1
 
-    const val CURRENT_VERSION = 2
+    /** Version 3 adds the debrief follow-up turns to the feedback; version 2 files still import. */
+    const val CURRENT_VERSION = 3
   }
 }
 

@@ -88,6 +88,7 @@ import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
 import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
@@ -247,6 +248,7 @@ private fun ContentBody(
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   Column(Modifier.fillMaxSize()) {
+    val title = workoutTitle(state.title, state.isRunSession).breakableAfterHyphens()
     // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), so a
     // shared key on both would never let the nav settle. Keep it on the expanded row only.
     TwoRowsTopAppBar(
@@ -254,7 +256,7 @@ private fun ContentBody(
       title = { expanded ->
         if (expanded) {
           Text(
-            text = state.title.breakableAfterHyphens(),
+            text = title,
             style = MaterialTheme.typography.displaySmall,
             modifier =
               // The expanded row is as tall as its title, never lower than its own height.
@@ -270,7 +272,7 @@ private fun ContentBody(
           )
         } else {
           Text(
-            text = state.title.breakableAfterHyphens(),
+            text = title,
             style = MaterialTheme.typography.titleLarge,
             // The collapsed title wraps between words and keeps every word; the fade below the
             // bar softens the cut instead of clipping the text.

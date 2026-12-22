@@ -142,6 +142,33 @@ class SettingsContentTest {
   }
 
   @Test
+  fun `picking other with an empty field keeps the stored frequency`() {
+    val saved = mutableListOf<Int>()
+    val state = mutableStateOf(previewSettingsUiState.copy(frequency = 2))
+    compose.setContent {
+      AppTheme {
+        Surface {
+          NoOpSettingsContent(
+            state = state.value,
+            onFrequency = {
+              saved += it
+              state.value = state.value.copy(frequency = it)
+            },
+          )
+        }
+      }
+    }
+
+    compose.onNodeWithText("Other").performScrollTo().performClick()
+    compose.onNodeWithTag(FrequencyPickerTags.FIELD).performScrollTo()
+
+    compose.onNodeWithText("From 1 to 7").assertExists()
+    compose.onNodeWithText("Enter a number from 1 to 7").assertDoesNotExist()
+    assertEquals(emptyList<Int>(), saved)
+    assertEquals(2, state.value.frequency)
+  }
+
+  @Test
   fun `palette row opens the chooser only without dynamic color`() {
     var opens = 0
     val dynamic = mutableStateOf(false)

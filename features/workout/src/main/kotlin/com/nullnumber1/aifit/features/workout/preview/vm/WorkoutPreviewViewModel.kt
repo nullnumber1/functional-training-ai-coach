@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
@@ -144,6 +145,7 @@ class WorkoutPreviewViewModel(
           }
           PreviewUiState.Content(
             title = record.plan.title,
+            isRunSession = record.isRunSession(),
             rationale = record.plan.rationale,
             estimatedMinutes = record.plan.estimatedMinutes,
             blocks =
