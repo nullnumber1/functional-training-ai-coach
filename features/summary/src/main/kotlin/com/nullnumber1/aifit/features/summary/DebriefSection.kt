@@ -362,7 +362,7 @@ private fun ReviewTable(
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     val titles = rows.map { it.title.resolve(reviewNames) }
-    val repeatedTitles = titlesInSeveralBlocks(rows, titles)
+    val places = placesByTitle(rows, titles)
     var previousGroup: String? = null
     rows.forEachIndexed { index, row ->
       val group = reviewGroupKey(row.key)
@@ -402,7 +402,7 @@ private fun ReviewTable(
       // A fact can exist with every field unknown; its cell still has to say so (F19). An empty
       // plan stays blank: the marker is about the result.
       val kgFieldName =
-        if (row.editableKg) actualWeightName(row.key, title, title in repeatedTitles) else null
+        if (row.editableKg) actualWeightName(row.key, title, places[title].orEmpty()) else null
       val actualLines = row.actual.lines(kgFieldName).ifEmpty { listOf(ReviewLine.NotRecorded) }
       Column(
         modifier =
@@ -464,16 +464,32 @@ private fun ReviewTable(
 
 /**
  * Name of a weight field for a screen reader; the table shows its parts in other places. The block
- * is a part of the name only [withBlock], when the exercise and the set do not tell fields apart.
+ * and the item are parts of the name only when the exercise has several [places] in the plan, so
+ * the exercise and the set do not tell the fields apart.
  */
 @Composable
-private fun actualWeightName(key: String, exercise: String, withBlock: Boolean): String {
-  val (block, _, set) =
+private fun actualWeightName(key: String, exercise: String, places: Set<ItemPlace>): String {
+  val (blockIndex, itemIndex, setIndex) =
     setRowIndices(key) ?: return stringResource(R.string.summary_debrief_actual_weight, exercise)
-  return if (withBlock) {
-    stringResource(R.string.summary_debrief_block_set_actual_weight, exercise, block + 1, set + 1)
-  } else {
-    stringResource(R.string.summary_debrief_set_actual_weight, exercise, set + 1)
+  val block = blockIndex + 1
+  val item = itemIndex + 1
+  val set = setIndex + 1
+  val inSeveralBlocks = places.any { it.block != blockIndex }
+  val repeatsInBlock = places.count { it.block == blockIndex } > 1
+  return when {
+    inSeveralBlocks && repeatsInBlock ->
+      stringResource(
+        R.string.summary_debrief_block_item_set_actual_weight,
+        exercise,
+        block,
+        item,
+        set,
+      )
+    inSeveralBlocks ->
+      stringResource(R.string.summary_debrief_block_set_actual_weight, exercise, block, set)
+    repeatsInBlock ->
+      stringResource(R.string.summary_debrief_item_set_actual_weight, exercise, item, set)
+    else -> stringResource(R.string.summary_debrief_set_actual_weight, exercise, set)
   }
 }
 

@@ -40,6 +40,8 @@
   <string name="summary_debrief_actual_weight">%1$s, вес по факту</string>
   <string name="summary_debrief_set_actual_weight">%1$s, подход %2$d, вес по факту</string>
   <string name="summary_debrief_block_set_actual_weight">%1$s, блок %2$d, подход %3$d, вес по факту</string>
+  <string name="summary_debrief_item_set_actual_weight">%1$s, пункт %2$d, подход %3$d, вес по факту</string>
+  <string name="summary_debrief_block_item_set_actual_weight">%1$s, блок %2$d, пункт %3$d, подход %4$d, вес по факту</string>
   <string name="summary_debrief_not_recorded">Не записано</string>
   <string name="summary_debrief_edit_row">Изменить результат</string>
   <string name="summary_debrief_exercise_unknown">Упражнение</string>

@@ -15,7 +15,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** The block is a part of the name of a weight field only when the exercise repeats (#731). */
+/** The block and the item are parts of the name only when the exercise repeats (#731). */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class ReviewWeightNameTest {
@@ -54,6 +54,46 @@ class ReviewWeightNameTest {
     assertName("s:1:0:0", "Exercise, block 2, set 1, actual weight")
   }
 
+  @Test
+  fun `an exercise that repeats inside the only block says its item`() {
+    show(
+      listOf(
+        row("s:0:0:0", ReviewTitle.Text("Back squat")),
+        row("s:0:1:0", ReviewTitle.Text("Bench press")),
+        row("s:0:2:0", ReviewTitle.Text("Back squat")),
+      ),
+    )
+
+    assertName("s:0:0:0", "Back squat, item 1, set 1, actual weight")
+    assertName("s:0:1:0", "Bench press, set 1, actual weight")
+    assertName("s:0:2:0", "Back squat, item 3, set 1, actual weight")
+  }
+
+  @Test
+  fun `the item is said only in the block where the exercise repeats`() {
+    show(REPEATED_IN_SECOND_BLOCK)
+
+    assertName("s:0:0:0", "Back squat, block 1, set 1, actual weight")
+    assertName("s:1:0:0", "Back squat, block 2, item 1, set 1, actual weight")
+    assertName("s:1:2:0", "Back squat, block 2, item 3, set 1, actual weight")
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `the item is said in Russian`() {
+    show(REPEATED_IN_SECOND_BLOCK)
+
+    assertName("s:1:2:0", "Back squat, блок 2, пункт 3, подход 1, вес по факту")
+  }
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun `the item of the only block is said in Russian`() {
+    show(REPEATED_IN_SECOND_BLOCK.drop(1))
+
+    assertName("s:1:2:0", "Back squat, пункт 3, подход 1, вес по факту")
+  }
+
   private fun assertName(key: String, expected: String) {
     val names =
       compose
@@ -90,6 +130,13 @@ class ReviewWeightNameTest {
         row("s:0:0:1", ReviewTitle.Text("Back squat")),
         row("s:0:1:0", ReviewTitle.Text("Bench press")),
         row("s:2:0:0", ReviewTitle.Text("Back squat")),
+      )
+
+    val REPEATED_IN_SECOND_BLOCK =
+      listOf(
+        row("s:0:0:0", ReviewTitle.Text("Back squat")),
+        row("s:1:0:0", ReviewTitle.Text("Back squat")),
+        row("s:1:2:0", ReviewTitle.Text("Back squat")),
       )
 
     fun row(key: String, title: ReviewTitle) =
