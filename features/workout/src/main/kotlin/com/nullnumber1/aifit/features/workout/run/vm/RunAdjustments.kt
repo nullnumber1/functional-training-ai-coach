@@ -21,6 +21,7 @@ data class RunAdjustments(
   /** Null when the host did not supply a dictation engine: the feedback field has no microphone. */
   val dictationButton: DictationButtonState? = null,
   val modelDownloadMb: Pair<Int, Int>? = null,
+  val modelWaiting: Boolean = false,
   val modelDownloadDialog: Boolean = false,
 )
 

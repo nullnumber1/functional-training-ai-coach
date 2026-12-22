@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import java.lang.ref.WeakReference
 import java.util.IdentityHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -52,28 +53,50 @@ object SpeechDownloads {
 
   /**
    * Starts a download unless one is already running. A start after a network failure replaces the
-   * job waiting for its backoff; a finished job clears only its own reference.
+   * job waiting for its backoff; a finished job clears only its own reference. Until the platform
+   * runs the job, [models] shows that the download waits for a connection.
    */
   fun start(models: SpeechModelManager, scope: CoroutineScope) {
     synchronized(lock) {
       if (jobs[models]?.isActive == true || runningAttempt?.isActive == true) return
       boundModels = models
-      if (scheduleLocked(models)) return
+      if (scheduleLocked(models)) {
+        models.waitForConnection()
+        return
+      }
     }
     launchInApp(models, scope)
   }
 
-  /** Tracks the job service's active attempt so a start cannot interrupt it. */
-  internal fun trackAttempt(attempt: Job) {
+  /** In a new process, shows a download that the scheduler still holds as waiting. */
+  internal fun restore(appContext: Context, models: SpeechModelManager) {
+    val scheduler = appContext.getSystemService(JobScheduler::class.java)
+    if (scheduler?.getPendingJob(JOB_ID) != null) models.waitForConnection()
+  }
+
+  /**
+   * Tracks the job service's active attempt so a start cannot interrupt it. When the platform stops
+   * the attempt and keeps the job for a later run, [models] waits for a connection again.
+   */
+  internal fun trackAttempt(models: SpeechModelManager, attempt: Job) {
     synchronized(lock) {
       runningAttempt = attempt
-      attempt.invokeOnCompletion {
-        synchronized(lock) { if (runningAttempt === attempt) runningAttempt = null }
+      attempt.invokeOnCompletion { cause ->
+        synchronized(lock) {
+          if (runningAttempt === attempt) {
+            runningAttempt = null
+            val keptJob = schedulerLocked()?.getPendingJob(JOB_ID)
+            if (cause is CancellationException && keptJob != null) models.waitForConnection()
+          }
+        }
       }
     }
   }
 
-  /** Cancels the running download, if any; safe to call when nothing is downloading. */
+  /**
+   * Cancels the running or waiting download, if any; safe to call when nothing is downloading. The
+   * attempt ends at once, so a start right after it is not taken for a repeated one.
+   */
   fun cancel(models: SpeechModelManager) {
     synchronized(lock) {
       jobs.remove(models)?.cancel()
@@ -81,6 +104,8 @@ object SpeechDownloads {
       if (owner == null || owner === models) {
         boundModels = null
         schedulerLocked()?.cancel(JOB_ID)
+        runningAttempt?.cancel()
+        models.stopWaiting()
       }
     }
   }
@@ -99,6 +124,7 @@ object SpeechDownloads {
   internal fun remainingBytes(state: SpeechModelState): Long =
     when (state) {
       is SpeechModelState.NotInstalled -> state.downloadBytes
+      is SpeechModelState.WaitingForConnection -> state.downloadBytes
       is SpeechModelState.Downloading ->
         (state.totalBytes - state.downloadedBytes).coerceAtLeast(0L)
       is SpeechModelState.Installing -> 0L

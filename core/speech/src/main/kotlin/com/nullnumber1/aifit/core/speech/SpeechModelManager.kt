@@ -7,6 +7,12 @@ sealed interface SpeechModelState {
   /** Nothing on disk; [downloadBytes] is the remaining size shown before the download. */
   data class NotInstalled(val downloadBytes: Long) : SpeechModelState
 
+  /**
+   * A download is requested, but its job has not started: it needs a connection. [downloadBytes] is
+   * the remaining size.
+   */
+  data class WaitingForConnection(val downloadBytes: Long) : SpeechModelState
+
   data class Downloading(val downloadedBytes: Long, val totalBytes: Long) : SpeechModelState
 
   /** All files are verified and the model is being installed. */
@@ -42,6 +48,15 @@ interface SpeechModelManager {
    * Cancelling the caller stops the download and returns to [SpeechModelState.NotInstalled].
    */
   suspend fun download()
+
+  /**
+   * Shows a scheduled download as [SpeechModelState.WaitingForConnection] until [download] starts.
+   * Does nothing while downloading, installing or ready.
+   */
+  fun waitForConnection() = Unit
+
+  /** Ends [SpeechModelState.WaitingForConnection] with [SpeechModelState.NotInstalled]. */
+  fun stopWaiting() = Unit
 
   /**
    * Removes the installed model and any partial download; ends in [SpeechModelState.NotInstalled].

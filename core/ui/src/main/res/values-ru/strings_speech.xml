@@ -5,6 +5,7 @@
   <string name="speech_model_download">Скачать</string>
   <string name="speech_model_cancel">Отмена</string>
   <!-- F11/F14: the shared download status under the model row and in onboarding. -->
+  <string name="speech_model_waiting">Ожидание подключения</string>
   <string name="speech_model_downloading">Загрузка</string>
   <string name="speech_model_download_progress">%1$d из %2$d МБ</string>
   <string name="speech_model_installing">Установка</string>

@@ -281,6 +281,7 @@ private fun SettingsOverlays(
         onDictate = dictate,
         dictationButton = current.dictationButton,
         modelDownloadMb = current.modelDownloadMb,
+        modelWaiting = current.modelWaiting,
         messages = dictationMessages,
         canRetryDownload = canDownloadModel,
         onDictationRetry = onDownloadModel,

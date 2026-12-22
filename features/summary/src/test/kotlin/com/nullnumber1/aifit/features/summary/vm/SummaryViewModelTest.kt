@@ -536,8 +536,14 @@ class SummaryViewModelTest {
       assertEquals(1, speechModels.downloads)
       assertFalse(ready(viewModel).modelDownloadDialog)
 
+      speechModels.publish(SpeechModelState.WaitingForConnection(167_000_000L))
+      advanceUntilIdle()
+      assertTrue(ready(viewModel).modelWaiting)
+      assertEquals(DictationButtonState.Idle, ready(viewModel).dictationButton)
+
       speechModels.publish(SpeechModelState.Downloading(45_000_000L, 167_000_000L))
       advanceUntilIdle()
+      assertFalse(ready(viewModel).modelWaiting)
       assertEquals(45 to 167, ready(viewModel).modelDownloadMb)
       assertEquals(DictationButtonState.Busy, ready(viewModel).dictationButton)
 

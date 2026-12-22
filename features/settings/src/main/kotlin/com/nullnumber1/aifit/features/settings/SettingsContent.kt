@@ -506,6 +506,23 @@ internal fun SpeechSection(
             },
             avoidCrowdedTrailing = true,
           )
+        SpeechModelUi.WaitingForConnection ->
+          IslandRow(
+            headline = headline,
+            leadingContent = {
+              SettingsRowAnchor(AppIcons.Mic)
+            },
+            supportingContent = {
+              SpeechModelDownloadStatus(SpeechDownloadStatus.WaitingForConnection)
+            },
+            trailing = {
+              RowTextAction(
+                text = stringResource(R.string.settings_speech_cancel),
+                onClick = onCancel,
+              )
+            },
+            avoidCrowdedTrailing = true,
+          )
         is SpeechModelUi.Downloading ->
           IslandRow(
             headline = headline,
@@ -841,6 +858,12 @@ private fun ThemeModeUi.labelRes(): Int =
     ThemeModeUi.Light -> R.string.settings_theme_light
     ThemeModeUi.Dark -> R.string.settings_theme_dark
   }
+
+@Preview(name = "Speech settings, waiting for a connection")
+@Composable
+private fun SpeechSectionWaitingPreview() = AppTheme {
+  SpeechSection(SpeechModelUi.WaitingForConnection, {}, {}, {}, {}, {})
+}
 
 @Preview(name = "Speech settings, downloading, light")
 @Composable

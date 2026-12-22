@@ -65,6 +65,7 @@ import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
@@ -119,6 +120,7 @@ fun SummaryScreen(
   modifier: Modifier = Modifier,
   dictationButton: DictationButtonState = DictationButtonState.Idle,
   modelDownloadMb: Pair<Int, Int>? = null,
+  modelWaiting: Boolean = false,
   /** Null keeps the legacy summary; a non-null phase enables the voice debrief (F19). */
   debrief: DebriefUiState? = null,
   debriefCallbacks: DebriefCallbacks = noDebriefCallbacks,
@@ -192,6 +194,7 @@ fun SummaryScreen(
           onDictate = onDictate,
           dictationButton = dictationButton,
           modelDownloadMb = modelDownloadMb,
+          modelWaiting = modelWaiting,
           modifier = Modifier.entrance(if (state.blocks.isEmpty()) 1 else 2),
         )
         if (debrief != null) {
@@ -200,6 +203,7 @@ fun SummaryScreen(
             callbacks = debriefCallbacks,
             dictationButton = dictationButton,
             modelDownloadMb = modelDownloadMb,
+            modelWaiting = modelWaiting,
             reviewNames = reviewNames,
             onStartPlaced = debriefIntoView::onStartPlaced,
           )
@@ -429,6 +433,7 @@ private fun HowItWentField(
   onDictate: () -> Unit,
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
+  modelWaiting: Boolean,
   modifier: Modifier = Modifier,
 ) {
   SummarySection(
@@ -455,6 +460,7 @@ private fun HowItWentField(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
           )
+          if (modelWaiting) SpeechModelWaitingText()
           modelDownloadMb?.let { (downloaded, total) ->
             Text(
               text =

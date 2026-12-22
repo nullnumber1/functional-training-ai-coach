@@ -596,6 +596,7 @@ private fun PreviewFeedback(
     onDictate = onDictate,
     dictationButton = state.dictationButton,
     modelDownloadMb = state.modelDownloadMb,
+    modelWaiting = state.modelWaiting,
     timeSource = timeSource,
     modifier = modifier.fillMaxWidth().testTag(PreviewActionTags.REWORK),
   )

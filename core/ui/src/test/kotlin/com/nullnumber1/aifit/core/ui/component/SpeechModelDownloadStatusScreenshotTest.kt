@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -24,11 +25,36 @@ class SpeechModelDownloadStatusScreenshotTest {
   @get:Rule val compose = createComposeRule()
   private val themeSettings = mutableStateOf(ThemeSettings())
 
-  @Test fun light() = capture(ThemeMode.Light, "speech_model_download_status_light")
+  @Test fun light() = capture(ThemeMode.Light, "speech_model_download_status_light") { Running() }
 
-  @Test fun dark() = capture(ThemeMode.Dark, "speech_model_download_status_dark")
+  @Test fun dark() = capture(ThemeMode.Dark, "speech_model_download_status_dark") { Running() }
 
-  private fun capture(mode: ThemeMode, name: String) {
+  @Test
+  fun waitingLight() =
+    capture(ThemeMode.Light, "speech_model_download_status_waiting_light") { Waiting() }
+
+  @Test
+  fun waitingDark() =
+    capture(ThemeMode.Dark, "speech_model_download_status_waiting_dark") { Waiting() }
+
+  @Composable
+  private fun Waiting() {
+    SpeechModelDownloadStatus(SpeechDownloadStatus.WaitingForConnection)
+    SpeechModelDownloadStatus(SpeechDownloadStatus.WaitingForConnection, onCancel = {})
+    SpeechModelWaitingText()
+  }
+
+  @Composable
+  private fun Running() {
+    SpeechModelDownloadStatus(SpeechDownloadStatus.Downloading(40_000_000L, 247_400_177L))
+    SpeechModelDownloadStatus(SpeechDownloadStatus.Installing)
+    SpeechModelDownloadStatus(
+      status = SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network),
+      onRetry = {},
+    )
+  }
+
+  private fun capture(mode: ThemeMode, name: String, content: @Composable () -> Unit) {
     themeSettings.value = ThemeSettings(mode = mode)
     compose.setContent {
       AppTheme(themeSettings.value) {
@@ -37,14 +63,7 @@ class SpeechModelDownloadStatusScreenshotTest {
             Modifier.padding(AppTheme.spacing.l),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
           ) {
-            SpeechModelDownloadStatus(
-              SpeechDownloadStatus.Downloading(40_000_000L, 247_400_177L),
-            )
-            SpeechModelDownloadStatus(SpeechDownloadStatus.Installing)
-            SpeechModelDownloadStatus(
-              status = SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network),
-              onRetry = {},
-            )
+            content()
           }
         }
       }
