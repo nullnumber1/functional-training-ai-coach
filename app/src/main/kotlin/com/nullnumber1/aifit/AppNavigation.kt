@@ -81,6 +81,7 @@ import com.nullnumber1.aifit.features.summary.vm.SummaryRoute
 import com.nullnumber1.aifit.features.summary.vm.SummaryViewModel
 import com.nullnumber1.aifit.features.workout.preview.vm.WorkoutPreviewRoute
 import com.nullnumber1.aifit.features.workout.run.service.ServiceTimerController
+import com.nullnumber1.aifit.features.workout.run.service.SharedPrefsRunProgressStore
 import com.nullnumber1.aifit.features.workout.run.service.TimerRuntimeHolder
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunRoute
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunViewModel
@@ -475,6 +476,8 @@ internal fun AppNavHost(
                                 graph.settings.resolvedLocales.value.firstOrNull()
                                   ?: Locale.getDefault()
                               },
+                              // Lives as long as the timer run, not as this navigation entry.
+                              runProgress = SharedPrefsRunProgressStore(context),
                             )
                           }
                         },
