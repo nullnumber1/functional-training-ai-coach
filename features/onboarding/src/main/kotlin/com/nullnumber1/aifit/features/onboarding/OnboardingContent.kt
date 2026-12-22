@@ -72,6 +72,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
@@ -130,10 +131,18 @@ fun OnboardingContent(
             onEvent,
             Modifier.weight(1f).fillMaxWidth().then(topInsets).padding(AppTheme.spacing.l),
           )
-        else ->
+        else -> {
+          val scrollState = rememberScrollState()
           Column(
             Modifier.weight(1f)
-              .verticalScroll(rememberScrollState())
+              .verticalScroll(scrollState)
+              .then(
+                if (state.step == OnboardingStep.Places) {
+                  Modifier.keepCursorClearOfFades(scrollState)
+                } else {
+                  Modifier
+                },
+              )
               .fillMaxWidth()
               .then(topInsets)
               .padding(AppTheme.spacing.l),
@@ -142,7 +151,13 @@ fun OnboardingContent(
             when (state.step) {
               OnboardingStep.Frequency -> FrequencyStep(state.frequency, onEvent)
               OnboardingStep.Places ->
-                PlacesStep(state.places, onEvent, pool, onAddCustom) { placeId ->
+                PlacesStep(
+                  state.places,
+                  onEvent,
+                  pool,
+                  onAddCustom,
+                  viewportHeight = { scrollState.viewportSize },
+                ) { placeId ->
                   pickerQuery = ""
                   pickerPlaceId = placeId
                 }
@@ -150,6 +165,7 @@ fun OnboardingContent(
               OnboardingStep.About -> Unit
             }
           }
+        }
       }
       Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Footer(
@@ -253,10 +269,11 @@ private fun PlacesStep(
   onEvent: (OnboardingEvent) -> Unit,
   pool: List<EquipmentItemUi>,
   onAddCustom: (String, String) -> Unit,
+  viewportHeight: () -> Int,
   onPick: (String) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.l)) {
-    places.forEach { place -> PlaceCard(place, onEvent, onPick, pool) }
+    places.forEach { place -> PlaceCard(place, onEvent, onPick, pool, viewportHeight) }
     Button(
       onClick = { onEvent(OnboardingEvent.AddPlace) },
       modifier = Modifier.fillMaxWidth().testTag(OnboardingPlacesTags.ADD_PLACE),
@@ -316,6 +333,7 @@ private fun ColumnScope.PlaceCard(
   onEvent: (OnboardingEvent) -> Unit,
   onPick: (String) -> Unit,
   pool: List<EquipmentItemUi>,
+  viewportHeight: () -> Int,
 ) {
   PlaceEditorBody(
     draft = place,
@@ -335,6 +353,7 @@ private fun ColumnScope.PlaceCard(
     onDelete = { onEvent(OnboardingEvent.RemovePlace(place.id)) },
     onSave = {},
     showSave = false,
+    viewportHeight = viewportHeight,
   )
 }
 
