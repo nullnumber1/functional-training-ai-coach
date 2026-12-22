@@ -9,9 +9,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailScreen
 import com.nullnumber1.aifit.features.history.detail.sampleDetailContent
-import com.nullnumber1.aifit.features.history.list.HistoryListScreen
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.list.sampleHistoryRows
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +32,17 @@ class RussianDateFormatTest {
     try {
       compose.setContent {
         AppTheme {
-          Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+          Surface {
+            HistorySwitcherScreen(
+              view = HistoryView.Workouts,
+              onSelectView = {},
+              listState = HistoryListUiState.Content(sampleHistoryRows),
+              progressState = ProgressUiState.Loading,
+              onOpen = {},
+              onSelectExercise = {},
+              onRetryLoad = {},
+            )
+          }
         }
       }
       compose.onNodeWithText("30 нояб.", useUnmergedTree = true).assertExists()

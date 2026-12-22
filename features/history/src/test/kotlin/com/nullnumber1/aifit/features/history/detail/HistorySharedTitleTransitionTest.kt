@@ -18,9 +18,11 @@ import com.nullnumber1.aifit.core.ui.motion.LocalSharedTransitionScope
 import com.nullnumber1.aifit.core.ui.motion.SharedTitleSemantics
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
-import com.nullnumber1.aifit.features.history.list.HistoryListScreen
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.list.sampleHistoryRows
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.navigation.Destination
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -60,10 +62,14 @@ class HistorySharedTitleTransitionTest {
               entryProvider =
                 entryProvider<NavKey> {
                   entry<Destination.History> {
-                    HistoryListScreen(
-                      state = HistoryListUiState.Content(listOf(sampleHistoryRows.first())),
+                    HistorySwitcherScreen(
+                      view = HistoryView.Workouts,
+                      onSelectView = {},
+                      listState = HistoryListUiState.Content(listOf(sampleHistoryRows.first())),
+                      progressState = ProgressUiState.Loading,
                       onOpen = { backStack.add(Destination.HistoryDetail(it)) },
-                      onOpenProgress = {},
+                      onSelectExercise = {},
+                      onRetryLoad = {},
                     )
                   }
                   entry<Destination.HistoryDetail> { HistoryDetailScreen(sampleDetailContent, {}) }
@@ -106,7 +112,15 @@ class HistorySharedTitleTransitionTest {
   fun `the history list renders without the shared transition wrapper`() {
     compose.setContent {
       AppTheme {
-        HistoryListScreen(HistoryListUiState.Content(listOf(sampleHistoryRows.first())), {}, {})
+        HistorySwitcherScreen(
+          view = HistoryView.Workouts,
+          onSelectView = {},
+          listState = HistoryListUiState.Content(listOf(sampleHistoryRows.first())),
+          progressState = ProgressUiState.Loading,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
       }
     }
     compose.onNodeWithText(TITLE).assertExists()

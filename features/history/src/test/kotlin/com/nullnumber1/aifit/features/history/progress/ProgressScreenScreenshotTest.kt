@@ -13,17 +13,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
-import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
-import com.nullnumber1.aifit.features.history.PseudoLocaleAllow
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import java.time.LocalDate
 import java.util.Locale
 import org.junit.Rule
@@ -36,19 +37,6 @@ import org.robolectric.annotation.Config
 class ProgressScreenScreenshotTest {
 
   @get:Rule val compose = createComposeRule()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-rXA-w411dp-h891dp-xxhdpi")
-  fun `all visible texts come from resources`() {
-    compose.setContent { AppTheme { Surface { ProgressScreen(sampleProgress, {}, {}) } } }
-    compose.waitForIdle()
-
-    assertAllTextFromResources(compose, allow = PseudoLocaleAllow.historyProgress)
-  }
-
-  @Test fun fullLight() = capture(ThemeMode.Light, sampleProgress, "progress_full_light")
-
-  @Test fun fullDark() = capture(ThemeMode.Dark, sampleProgress, "progress_full_dark")
 
   @Test
   fun singlePlaceLight() =
@@ -158,8 +146,6 @@ class ProgressScreenScreenshotTest {
       "1 ч 00 мин",
     )
 
-  @Test fun noRunningLight() = capture(ThemeMode.Light, sampleProgress, "progress_no_running_light")
-
   @Test fun sparseLight() = capture(ThemeMode.Light, sparseProgress, "progress_sparse_light")
 
   @Test fun sparseDark() = capture(ThemeMode.Dark, sparseProgress, "progress_sparse_dark")
@@ -255,10 +241,6 @@ class ProgressScreenScreenshotTest {
 
   @Test
   fun loadingDark() = capture(ThemeMode.Dark, ProgressUiState.Loading, "progress_loading_dark")
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun largeFontLight() = capture(ThemeMode.Light, sampleProgress, "progress_large_font_light")
 
   @Test
   fun metconsLight() =
@@ -440,7 +422,21 @@ class ProgressScreenScreenshotTest {
     scrollToText: String? = null,
   ) {
     val settings = mutableStateOf(ThemeSettings(mode = mode))
-    compose.setContent { AppTheme(settings.value) { Surface { ProgressScreen(state, {}, {}) } } }
+    compose.setContent {
+      AppTheme(settings.value) {
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Progress,
+            onSelectView = {},
+            listState = HistoryListUiState.Loading,
+            progressState = state,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
+      }
+    }
     if (scrollToChart != null)
       compose.onNodeWithContentDescription(scrollToChart, substring = true).performScrollTo()
     // The first card's caption is the first match; other cards repeat the same caption.

@@ -14,7 +14,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.island.IslandContentInset
 import com.nullnumber1.aifit.core.ui.testing.assertNoMidWordLineBreaks
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import kotlin.math.abs
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -55,7 +58,19 @@ class ProgressEmptyHintAlignmentTest {
           metcons = emptyList(),
         ),
       )
-    compose.setContent { AppTheme { ProgressScreen(state.value, {}, {}) } }
+    compose.setContent {
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = state.value,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
+      }
+    }
     compose.waitForIdle()
     assertAligned(R.string.progress_strength, R.string.progress_strength_hint)
     assertAligned(R.string.progress_metcons, R.string.progress_metcons_hint)

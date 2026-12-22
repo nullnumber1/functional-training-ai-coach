@@ -16,6 +16,9 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,7 +93,19 @@ class HistoryLazyListTest {
 
   private fun setContent(rows: List<HistoryRowUi>) {
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+      AppTheme {
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Workouts,
+            onSelectView = {},
+            listState = HistoryListUiState.Content(rows),
+            progressState = ProgressUiState.Loading,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
+      }
     }
     compose.waitForIdle()
   }

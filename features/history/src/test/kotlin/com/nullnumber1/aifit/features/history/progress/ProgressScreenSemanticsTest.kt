@@ -23,8 +23,11 @@ import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.ChartSegment
 import com.nullnumber1.aifit.core.ui.component.chart.barHeights
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,20 +51,26 @@ class ProgressScreenSemanticsTest {
 
   @Test
   fun `chip and workouts switch report their events`() {
-    val events = mutableListOf<String>()
-    setContent(sampleProgress, onBack = { events += "back" }, onSelectExercise = { events += it })
+    val views = mutableListOf<HistoryView>()
+    val exercises = mutableListOf<String>()
+    setContent(
+      sampleProgress,
+      onSelectView = { views += it },
+      onSelectExercise = { exercises += it },
+    )
 
     compose.onNodeWithText("Bench press").performScrollTo().performClick()
     compose.onNodeWithText(label(R.string.history_view_workouts), substring = true).performClick()
-    assertEquals(listOf("bench-press", "back"), events)
+    assertEquals(listOf("bench-press"), exercises)
+    assertEquals(listOf(HistoryView.Workouts), views)
     compose.onNodeWithText("Back squat").assertIsSelected()
     compose.onNodeWithText("Bench press").assertIsNotSelected()
   }
 
   @Test
   fun `view switch returns to workouts and ignores the selected option`() {
-    val events = mutableListOf<String>()
-    setContent(sampleProgress, onBack = { events += "back" })
+    val views = mutableListOf<HistoryView>()
+    setContent(sampleProgress, onSelectView = { views += it })
 
     val workouts = label(R.string.history_view_workouts)
     // Pick the switch by its checkbox role: the label also appears in the overflow menu semantics.
@@ -73,7 +82,7 @@ class ProgressScreenSemanticsTest {
 
     compose.onNode(progressButton).performClick()
     compose.onNodeWithText(workouts, substring = true).performClick()
-    assertEquals(listOf("back"), events)
+    assertEquals(listOf(HistoryView.Workouts), views)
   }
 
   @Test
@@ -127,7 +136,15 @@ class ProgressScreenSemanticsTest {
     compose.setContent {
       AppTheme {
         density = LocalDensity.current
-        ProgressScreen(state, {}, {})
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = state,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
       }
     }
 
@@ -350,8 +367,8 @@ class ProgressScreenSemanticsTest {
 
   @Test
   fun `error keeps the History top bar and its switch`() {
-    val events = mutableListOf<String>()
-    setContent(ProgressUiState.Error, onBack = { events += "back" })
+    val views = mutableListOf<HistoryView>()
+    setContent(ProgressUiState.Error, onSelectView = { views += it })
 
     compose.onNodeWithText(label(R.string.history_title)).assertExists()
     compose
@@ -359,7 +376,7 @@ class ProgressScreenSemanticsTest {
       .assertIsSelected()
     compose.onNodeWithText(label(R.string.progress_error_title)).assertExists()
     compose.onNodeWithText(label(R.string.history_view_workouts), substring = true).performClick()
-    assertEquals(listOf("back"), events)
+    assertEquals(listOf(HistoryView.Workouts), views)
   }
 
   @Test
@@ -442,10 +459,22 @@ class ProgressScreenSemanticsTest {
 
   private fun setContent(
     state: ProgressUiState,
-    onBack: () -> Unit = {},
+    onSelectView: (HistoryView) -> Unit = {},
     onSelectExercise: (String) -> Unit = {},
   ) {
-    compose.setContent { AppTheme { ProgressScreen(state, onBack, onSelectExercise) } }
+    compose.setContent {
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = onSelectView,
+          listState = HistoryListUiState.Loading,
+          progressState = state,
+          onOpen = {},
+          onSelectExercise = onSelectExercise,
+          onRetryLoad = {},
+        )
+      }
+    }
   }
 
   private fun label(resId: Int, vararg args: Any): String =

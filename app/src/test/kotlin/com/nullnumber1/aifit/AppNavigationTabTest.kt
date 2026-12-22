@@ -13,7 +13,6 @@ class AppNavigationTabTest {
   fun `history children stay on the history tab`() {
     assertEquals(Destination.History, tabFor(Destination.History))
     assertEquals(Destination.History, tabFor(Destination.HistoryDetail("synthetic-workout")))
-    assertEquals(Destination.History, tabFor(Destination.Progress))
   }
 
   @Test

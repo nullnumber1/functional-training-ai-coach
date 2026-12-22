@@ -49,6 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -71,7 +72,6 @@ import com.nullnumber1.aifit.features.history.vm.HistoryDetailRoute
 import com.nullnumber1.aifit.features.history.vm.HistoryDetailViewModel
 import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
 import com.nullnumber1.aifit.features.history.vm.HistoryRoute
-import com.nullnumber1.aifit.features.history.vm.ProgressRoute
 import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.onboarding.vm.OnboardingRoute
 import com.nullnumber1.aifit.features.onboarding.vm.defaultSeed
@@ -227,7 +227,6 @@ internal fun tabFor(destination: Destination): Destination? =
     Destination.Catalog -> Destination.Catalog
     Destination.Settings -> Destination.Settings
     is Destination.HistoryDetail -> Destination.History
-    Destination.Progress -> Destination.History
     is Destination.ExerciseDetail -> Destination.Catalog
     else -> null
   }
@@ -247,18 +246,6 @@ internal fun selectTab(backStack: MutableList<NavKey>, tab: NavKey) {
   }
   if (tab != Destination.Home) backStack.add(tab)
 }
-
-/** Reselecting the History tab returns its shared view to Workouts; any other tab keeps it. */
-internal fun historyViewAfterTabSelect(
-  tab: Destination,
-  top: NavKey?,
-  current: HistoryView,
-): HistoryView =
-  if (tab == Destination.History && top == Destination.History) {
-    HistoryView.Workouts
-  } else {
-    current
-  }
 
 /** ViewModels read their dependencies from the Metro graph of the application. */
 @Composable
@@ -337,11 +324,23 @@ internal fun AppNavHost(
   widgetLaunch: WidgetLaunchEvent? = null,
   onWidgetLaunchHandled: (Long) -> Unit = {},
 ) {
+  AppNavHost(rememberNavBackStack(start), modifier, widgetLaunch, onWidgetLaunchHandled)
+}
+
+/** Takes the back stack from outside, so a test can restore one that an older version saved. */
+@Composable
+internal fun AppNavHost(
+  backStack: NavBackStack<NavKey>,
+  modifier: Modifier = Modifier,
+  widgetLaunch: WidgetLaunchEvent? = null,
+  onWidgetLaunchHandled: (Long) -> Unit = {},
+) {
   val graph = appGraph()
-  val backStack = rememberNavBackStack(start)
   // Both History views share one destination; keeping the selection here lets a tab reselection
   // return to Workouts while preserving it across navigation to a workout detail and back.
   var historyView by rememberSaveable { mutableStateOf(HistoryView.Workouts) }
+  // Before the first frame of the display: it has no entry for the old key and would throw.
+  if (replaceSavedProgress(backStack)) historyView = HistoryView.Progress
   LaunchedEffect(widgetLaunch?.id) {
     val event = widgetLaunch ?: return@LaunchedEffect
     val destination = resolveWidgetDestination(event.launch, graph.workouts)
@@ -559,26 +558,6 @@ internal fun AppNavHost(
                               graph.workouts,
                               graph.catalog,
                               graph.zone(),
-                            )
-                          }
-                        },
-                    ),
-                  onBack = { popIfNotRoot(backStack) },
-                )
-              }
-              entry<Destination.Progress> {
-                val graph = appGraph()
-                ProgressRoute(
-                  viewModel =
-                    viewModel(
-                      factory =
-                        viewModelFactory {
-                          initializer {
-                            ProgressViewModel(
-                              workouts = graph.workouts,
-                              catalog = graph.catalog,
-                              clock = graph.clock(),
-                              zone = graph.zone(),
                             )
                           }
                         },

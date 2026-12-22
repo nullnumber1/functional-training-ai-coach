@@ -12,6 +12,9 @@ import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChartTags
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import java.time.LocalDate
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -98,7 +101,21 @@ class ProgressAxisCaptionTest {
         ChartPoint(formatter.short(week), if (index == 10) 2f else 0f, formatter.month(week))
       }
     val state = sampleProgress.copy(attendance = attendance, attendanceByPlace = emptyList())
-    compose.setContent { AppTheme { Surface { ProgressScreen(state, {}, {}) } } }
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Progress,
+            onSelectView = {},
+            listState = HistoryListUiState.Loading,
+            progressState = state,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
+      }
+    }
 
     compose.onNodeWithTag(WeeklyBarChartTags.CHART).performScrollTo()
     val chart = compose.onNodeWithTag(WeeklyBarChartTags.CHART).getBoundsInRoot()

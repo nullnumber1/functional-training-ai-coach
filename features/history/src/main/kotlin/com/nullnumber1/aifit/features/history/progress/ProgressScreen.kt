@@ -99,33 +99,7 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * Standalone F13 progress screen for previews and tests. The app renders this view inside
- * [HistorySwitcherScreen], where the shared top bar keeps the History title and shows no back icon.
- */
-@Composable
-fun ProgressScreen(
-  state: ProgressUiState,
-  onBack: () -> Unit,
-  onSelectExercise: (String) -> Unit,
-  modifier: Modifier = Modifier,
-  onRetryLoad: () -> Unit = {},
-  techniqueOf: (suspend (String, String) -> TechniqueContent?)? = null,
-) {
-  HistorySwitcherScreen(
-    view = HistoryView.Progress,
-    onSelectView = { view -> if (view == HistoryView.Workouts) onBack() },
-    listState = HistoryListUiState.Loading,
-    progressState = state,
-    onOpen = {},
-    onSelectExercise = onSelectExercise,
-    onRetryLoad = onRetryLoad,
-    modifier = modifier,
-    techniqueOf = techniqueOf,
-  )
-}
-
-/** The state-driven content of the Progress view, shared with [HistorySwitcherScreen]. */
+/** The state-driven content of the Progress view (F13) in [HistorySwitcherScreen]. */
 @Composable
 internal fun ProgressContent(
   state: ProgressUiState,
@@ -1048,44 +1022,57 @@ internal val twoPlacesAndNoPlaceProgress =
       },
   )
 
+@Composable
+private fun ProgressPreview(state: ProgressUiState) {
+  HistorySwitcherScreen(
+    view = HistoryView.Progress,
+    onSelectView = {},
+    listState = HistoryListUiState.Loading,
+    progressState = state,
+    onOpen = {},
+    onSelectExercise = {},
+    onRetryLoad = {},
+  )
+}
+
 @Preview(name = "Progress, full, light")
 @Composable
 private fun ProgressFullLightPreview() {
-  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressScreen(sampleProgress, {}, {}) }
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressPreview(sampleProgress) }
 }
 
 @Preview(name = "Progress, full, dark")
 @Composable
 private fun ProgressFullDarkPreview() {
-  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(sampleProgress, {}, {}) }
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressPreview(sampleProgress) }
 }
 
 @Preview(name = "Progress, running, light")
 @Composable
 private fun ProgressRunningLightPreview() {
-  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressScreen(runningProgress, {}, {}) }
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressPreview(runningProgress) }
 }
 
 @Preview(name = "Progress, running, dark")
 @Composable
 private fun ProgressRunningDarkPreview() {
-  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(runningProgress, {}, {}) }
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressPreview(runningProgress) }
 }
 
 @Preview(name = "Progress, repeated runs, light")
 @Composable
 private fun ProgressRepeatedLightPreview() {
-  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressScreen(repeatedRunsProgress, {}, {}) }
+  AppTheme(ThemeSettings(mode = ThemeMode.Light)) { ProgressPreview(repeatedRunsProgress) }
 }
 
 @Preview(name = "Progress, repeated runs, dark")
 @Composable
 private fun ProgressRepeatedDarkPreview() {
-  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressScreen(repeatedRunsProgress, {}, {}) }
+  AppTheme(ThemeSettings(mode = ThemeMode.Dark)) { ProgressPreview(repeatedRunsProgress) }
 }
 
 @Preview(name = "Progress, read error")
 @Composable
 private fun ProgressErrorPreview() {
-  AppTheme { ProgressScreen(ProgressUiState.Error, {}, {}) }
+  AppTheme { ProgressPreview(ProgressUiState.Error) }
 }

@@ -15,7 +15,10 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +49,17 @@ class HistoryFreeRunScreenshotTest {
     val theme = mutableStateOf(ThemeSettings(mode = ThemeMode.Light))
     compose.setContent {
       AppTheme(theme.value) {
-        Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) }
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Workouts,
+            onSelectView = {},
+            listState = HistoryListUiState.Content(rows),
+            progressState = ProgressUiState.Loading,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
       }
     }
     for ((mode, suffix) in listOf(ThemeMode.Light to "light", ThemeMode.Dark to "dark")) {
