@@ -63,6 +63,11 @@ class LimitEditTest {
   }
 
   @Test
+  fun `a short character after the first one that does not fit is not tried`() {
+    assertEquals("01234567|", insert("01234567", 8, "${FLAG}a"))
+  }
+
+  @Test
   fun `a skin tone does not join the last character when it does not fit`() {
     assertEquals("01234567$HAND|", insert("01234567$HAND", 10, "\uD83C\uDFFD"))
   }

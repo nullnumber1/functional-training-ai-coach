@@ -75,20 +75,31 @@ private fun replacedRange(before: EditedText, after: String): IntRange {
 private fun String.limitTo(maxLength: Int): String = take(characterStart(maxLength))
 
 /** The nearest border between visible characters at [index] or before it. */
-private fun String.characterStart(index: Int): Int =
-  when {
-    index <= 0 -> 0
-    index >= length -> length
-    else -> characters().let { if (it.isBoundary(index)) index else it.preceding(index) }
-  }
+private fun String.characterStart(index: Int): Int = border(index) { preceding(it) }
 
 /** The nearest border between visible characters at [index] or after it. */
-private fun String.characterEnd(index: Int): Int =
-  when {
-    index <= 0 -> 0
-    index >= length -> length
-    else -> characters().let { if (it.isBoundary(index)) index else it.following(index) }
-  }
+private fun String.characterEnd(index: Int): Int = border(index) { following(it) }
 
-private fun String.characters(): BreakIterator =
-  BreakIterator.getCharacterInstance(Locale.ROOT).also { it.setText(this) }
+private inline fun String.border(index: Int, step: BreakIterator.(Int) -> Int): Int {
+  val characters = BreakIterator.getCharacterInstance(Locale.ROOT).also { it.setText(this) }
+  var border = index.coerceIn(0, length)
+  while (border in 1..<length && (!characters.isBoundary(border) || joinsLetters(border))) {
+    border = characters.step(border)
+  }
+  return border
+}
+
+/**
+ * A virama joins two Indic letters into one character. Android knows this rule and the JDK of the
+ * unit tests does not, so it is applied here to get the same result on both.
+ */
+private fun String.joinsLetters(index: Int): Boolean =
+  this[index].isLetter() &&
+    take(index)
+      .takeLastWhile { it == ZERO_WIDTH_JOINER || it.category == CharCategory.NON_SPACING_MARK }
+      .any { it in VIRAMAS }
+
+private const val ZERO_WIDTH_JOINER = '\u200D'
+
+/** Devanagari, Bengali, Gujarati, Oriya, Telugu and Malayalam. */
+private const val VIRAMAS = "\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D"
