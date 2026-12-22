@@ -524,7 +524,7 @@ private fun Modifier.unpinnedInsets(lowWindow: Boolean): Modifier =
     this
   }
 
-/** The size of the plan and the reason for it. */
+/** The size of the plan and the reason for it; a free run has no reason to show (#715). */
 @Composable
 private fun PreviewSummary(state: PreviewUiState.Content) {
   StatTileRow(
@@ -535,7 +535,7 @@ private fun PreviewSummary(state: PreviewUiState.Content) {
     ),
     modifier = Modifier.fillMaxWidth().entrance(0).testTag(PREVIEW_CONTENT_COLUMN_TAG),
   )
-  CoachNote(state.rationale, Modifier.entrance(1))
+  if (state.rationale.isNotBlank()) CoachNote(state.rationale, Modifier.entrance(1))
 }
 
 /**
