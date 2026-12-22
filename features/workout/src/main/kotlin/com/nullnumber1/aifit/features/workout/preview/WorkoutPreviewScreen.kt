@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -375,7 +376,7 @@ private fun ContentBody(
                   state = state,
                   lowWindow = lowWindow,
                   scrollFeedback = lowWindow || splitActions,
-                  blockTops = blockTops,
+                  onBlockTop = { index, top -> blockTops[index] = top },
                   onStart = onStart,
                   feedbackField = feedbackField,
                   onRework = onRework,
@@ -452,11 +453,11 @@ private fun ScrollToBlockOnce(
 
 /** Everything that scrolls: the plan and the actions that are not pinned in this window. */
 @Composable
-private fun PreviewPlan(
+private fun ColumnScope.PreviewPlan(
   state: PreviewUiState.Content,
   lowWindow: Boolean,
   scrollFeedback: Boolean,
-  blockTops: MutableMap<Int, Float>,
+  onBlockTop: (block: Int, top: Float) -> Unit,
   onStart: () -> Unit,
   feedbackField: TextFieldState,
   onRework: () -> Unit,
@@ -488,7 +489,7 @@ private fun PreviewPlan(
       editable = planEditable,
       modifier =
         Modifier.onGloballyPositioned { coordinates ->
-            blockTops[index] = coordinates.positionInWindow().y
+            onBlockTop(index, coordinates.positionInWindow().y)
           }
           .testTag(PreviewActionTags.block(index))
           .entrance(index + 2),
@@ -526,7 +527,7 @@ private fun Modifier.unpinnedInsets(lowWindow: Boolean): Modifier =
 
 /** The size of the plan and the reason for it. */
 @Composable
-private fun PreviewSummary(state: PreviewUiState.Content) {
+private fun ColumnScope.PreviewSummary(state: PreviewUiState.Content) {
   StatTileRow(
     workoutStatParts(
       minutes = state.estimatedMinutes,

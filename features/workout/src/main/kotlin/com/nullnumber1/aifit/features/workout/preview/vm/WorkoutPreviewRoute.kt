@@ -97,7 +97,7 @@ fun WorkoutPreviewRoute(
 
   // Two quick taps on Start send two events; the run opens once until this screen is shown again.
   var runOpened by remember { mutableStateOf(false) }
-  LifecycleResumeEffect(viewModel) {
+  LifecycleResumeEffect(Unit) {
     runOpened = false
     onPauseOrDispose {}
   }
