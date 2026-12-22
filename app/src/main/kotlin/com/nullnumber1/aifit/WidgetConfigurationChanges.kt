@@ -27,7 +27,8 @@ internal fun Configuration.toWidgetConfiguration(): WidgetConfiguration =
  *
  * The system may hold back a new configuration while the process is cached, and it reports the last
  * one when the process leaves that state. A language change wakes the process for
- * [WidgetDateChangeReceiver]; a font scale change does not, so it can wait for the next wake-up.
+ * [WidgetDateChangeReceiver]. For a font scale change the system itself wakes the process since
+ * Android 17, with an update of the pinned widgets; before that it can wait for the next wake-up.
  *
  * Changes are numbered. A change there and back during one refresh ends in a configuration that was
  * refreshed before, but a frame in between may have shown the other one, so it counts as new.
