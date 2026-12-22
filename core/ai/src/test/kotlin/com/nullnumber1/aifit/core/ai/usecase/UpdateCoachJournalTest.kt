@@ -272,6 +272,9 @@ private class JournalStoreFake(private val latestEntry: CoachJournalEntry?) :
 
   override suspend fun latest(): CoachJournalEntry? = saved.lastOrNull() ?: latestEntry
 
+  override suspend fun <T> latestWith(read: suspend () -> T): Pair<CoachJournalEntry?, T> =
+    latest() to read()
+
   override suspend fun save(entry: CoachJournalEntry) {
     saved += entry
   }
