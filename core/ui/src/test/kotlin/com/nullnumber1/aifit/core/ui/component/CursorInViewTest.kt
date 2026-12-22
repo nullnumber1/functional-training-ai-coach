@@ -28,11 +28,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.testing.assertCursorLineClearOfFades
+import com.nullnumber1.aifit.core.ui.testing.assertFingerScrollWinsOverCursor
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -122,9 +124,100 @@ class CursorInViewTest {
     compose.waitForIdle()
 
     val start = offsetOf(MIDDLE)
-    val selection = field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
-    assertEquals(TextRange(start, start + "Line".length), selection)
+    assertEquals(TextRange(start, start + "Line".length), selection())
     assertClear()
+  }
+
+  @Test
+  fun `a scroll right after a tap does not go back to the cursor`() {
+    show()
+    field().performClick()
+    moveTo(MIDDLE)
+    scrollTo(0)
+    val tapped = Offset(1f, lineHeight() * 2.5f)
+    val far = px(250.dp).toFloat()
+
+    viewport().performTouchInput {
+      click(tapped)
+      advanceEventTime(100)
+      swipe(bottomCenter - Offset(0f, 1f), bottomCenter - Offset(0f, far), durationMillis = 100)
+    }
+    compose.waitForIdle()
+
+    assertEquals(TextRange(offsetOf(2)), selection(), "setup: the tap has moved the cursor")
+    val lineEnd = field().fetchSemanticsNode().positionInRoot.y + lineHeight() * 3
+    assertTrue(lineEnd < viewport().fetchSemanticsNode().boundsInRoot.top, "back at $lineEnd")
+  }
+
+  @Test
+  fun `a finger scroll wins while the viewport shrinks`() {
+    show()
+
+    compose.assertFingerScrollWinsOverCursor(field(), viewport(), LATE) {
+      viewportHeight = 300.dp - 150.dp * it
+    }
+  }
+
+  @Test
+  fun `a fling after a tap goes on while the viewport shrinks`() {
+    show()
+    field().performClick()
+    moveTo(LATE)
+    val lineTop = lineHeight() * LATE
+    scrollTo((lineTop - px(150.dp)).toInt())
+    val target = Offset(1f, lineTop + lineHeight() / 2 - scroll.value)
+    val flick = Offset(0f, px(80.dp).toFloat())
+    compose.mainClock.autoAdvance = false
+
+    viewport().performTouchInput {
+      click(target)
+      advanceEventTime(100)
+      swipe(topCenter + Offset(0f, 1f), topCenter + flick, durationMillis = 50)
+    }
+    repeat(15) {
+      compose.runOnIdle { viewportHeight -= 10.dp }
+      compose.mainClock.advanceTimeByFrame()
+    }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertEquals(TextRange(offsetOf(LATE)), selection(), "setup: the tap keeps the line")
+    val top = field().fetchSemanticsNode().positionInRoot.y + lineTop
+    val edge = viewport().fetchSemanticsNode().boundsInRoot.bottom
+    assertTrue(top >= edge, "the line at $top is back above $edge")
+  }
+
+  @Test
+  fun `a shrinking viewport keeps the line clear again after a finger scroll`() {
+    show()
+    field().performClick()
+    moveTo(LATE)
+    viewport().performTouchInput {
+      down(center)
+      repeat(5) { moveBy(Offset(0f, px(10.dp).toFloat())) }
+      repeat(5) { move(50) }
+      up()
+    }
+    placeUnderTopFade(LATE)
+    scrollTo(scroll.value - px(200.dp))
+
+    compose.runOnIdle { viewportHeight = 150.dp }
+
+    assertClear()
+  }
+
+  @Test
+  fun `a move of the cursor is not a change of the text for accessibility`() {
+    show()
+    field().performClick()
+    moveTo(1)
+    val before = field().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+
+    moveTo(2)
+
+    val after = field().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+    assertEquals(before, after)
+    assertEquals(NOTE, after.text)
   }
 
   @Test
@@ -219,6 +312,9 @@ class CursorInViewTest {
     compose.waitForIdle()
   }
 
+  private fun selection(): TextRange =
+    field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+
   private fun offsetOf(line: Int): Int = NOTE.lines().take(line).sumOf { it.length + 1 }
 
   private fun placeUnderTopFade(line: Int) {
@@ -241,6 +337,7 @@ class CursorInViewTest {
     const val CONTROL = "control"
     const val LINES = 24
     const val MIDDLE = 12
+    const val LATE = 20
     val NOTE = (0..LINES).joinToString("\n") { "Line $it" }
   }
 }

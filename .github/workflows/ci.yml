@@ -61,6 +61,7 @@ jobs:
       - name: Compile the tests
         run: |
           ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :core:ui:compileDebugUnitTestKotlin \
             :features:checkin:compileDebugUnitTestKotlin \
             :features:summary:compileDebugUnitTestKotlin \
             :features:workout:compileDebugUnitTestKotlin
@@ -69,6 +70,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :core:ui:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.ui.component.CursorInViewTest' \
             :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.CheckinCursorLineAcceptanceTest' \
             :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.SummaryCursorLineAcceptanceTest' \
             :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunTechniqueDoseTest'
