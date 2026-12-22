@@ -157,7 +157,7 @@ class HistoryHeaderSpacingTest {
         colors =
           TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            scrolledContainerColor = Color.Transparent,
           ),
         scrollBehavior = scroll,
       )
