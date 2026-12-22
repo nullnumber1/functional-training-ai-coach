@@ -44,7 +44,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** The preview in a window lower than 480 dp (#693): nothing is pinned over the plan. */
+/**
+ * The preview in a window lower than 480 dp (#693): nothing is pinned over the plan. The landscape
+ * screenshots at font scale 2 use xhdpi, because at xxhdpi a file is larger than the 1 MiB limit of
+ * the repository; the window has the same size in dp.
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w891dp-h411dp-land-xxhdpi")
 class WorkoutPreviewLowWindowTest {
@@ -61,7 +65,7 @@ class WorkoutPreviewLowWindowTest {
   @Test fun landscapeEnFont1() = checkLowWindow("landscape_en_font_1")
 
   @Test
-  @Config(qualifiers = "en-w891dp-h411dp-land-xxhdpi", fontScale = 2f)
+  @Config(qualifiers = "en-w891dp-h411dp-land-xhdpi", fontScale = 2f)
   fun landscapeEnFont2() = checkLowWindow("landscape_en_font_2")
 
   @Test
@@ -69,7 +73,7 @@ class WorkoutPreviewLowWindowTest {
   fun landscapeRuFont1() = checkLowWindow("landscape_ru_font_1")
 
   @Test
-  @Config(qualifiers = "ru-w891dp-h411dp-land-xxhdpi", fontScale = 2f)
+  @Config(qualifiers = "ru-w891dp-h411dp-land-xhdpi", fontScale = 2f)
   fun landscapeRuFont2() = checkLowWindow("landscape_ru_font_2")
 
   @Test
