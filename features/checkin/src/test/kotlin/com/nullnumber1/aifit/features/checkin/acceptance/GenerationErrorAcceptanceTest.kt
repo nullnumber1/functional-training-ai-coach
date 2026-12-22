@@ -393,7 +393,7 @@ class GenerationErrorAcceptanceTest {
 
   private fun clickOf(node: SemanticsNodeInteraction): () -> Unit {
     val click = checkNotNull(node.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
-    return { click() }
+    return { assertTrue(click(), "setup: the tap was not handled") }
   }
 
   /** Current time only, so the timers of a running request do not advance. */
