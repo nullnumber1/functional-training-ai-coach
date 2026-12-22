@@ -195,6 +195,23 @@ class SummaryDebriefLanguageTest {
     }
 
   @Test
+  fun `the exercises of a block follow the app language before any debrief`() =
+    runTest(dispatcher) {
+      val catalog = LanguageCatalog(TextLanguage.EN)
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      advanceUntilIdle()
+
+      fun name() = ready(viewModel).blockSheets.single().exercises.single().technique.name
+
+      assertEquals("Squat", name())
+
+      catalog.current = TextLanguage.RU
+      advanceUntilIdle()
+
+      assertEquals("Присед", name())
+    }
+
+  @Test
   fun `a suggested exercise note is not translated by a language switch`() =
     runTest(dispatcher) {
       val proposed =

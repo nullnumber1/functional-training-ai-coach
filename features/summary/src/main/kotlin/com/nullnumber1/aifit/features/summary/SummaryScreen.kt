@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.summary
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -53,9 +55,11 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.BlockSummary as BlockSummaryKey
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -119,6 +123,8 @@ fun SummaryScreen(
   debriefCallbacks: DebriefCallbacks = noDebriefCallbacks,
   /** Catalog text of both languages, used to resolve review titles in the current locale. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  /** Opens the exercises of the block at this index; the summary does not list them (#627). */
+  onBlockClick: (Int) -> Unit = {},
 ) {
   var backgroundGeometry by remember {
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
@@ -168,6 +174,7 @@ fun SummaryScreen(
           BlocksField(
             blocks = state.blocks,
             onBlockRating = onBlockRating,
+            onBlockClick = onBlockClick,
             modifier = Modifier.entrance(1),
           )
         }
@@ -331,6 +338,7 @@ private fun EffortField(
 private fun BlocksField(
   blocks: List<BlockSummary>,
   onBlockRating: (Int, BlockRating?) -> Unit,
+  onBlockClick: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   SummarySection(
@@ -341,7 +349,12 @@ private fun BlocksField(
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
       blocks.forEachIndexed { index, block ->
-        BlockRatingField(index = index, block = block, onBlockRating = onBlockRating)
+        BlockRatingField(
+          index = index,
+          block = block,
+          onBlockRating = onBlockRating,
+          onClick = { onBlockClick(index) },
+        )
       }
     }
   }
@@ -352,6 +365,7 @@ private fun BlockRatingField(
   index: Int,
   block: BlockSummary,
   onBlockRating: (Int, BlockRating?) -> Unit,
+  onClick: () -> Unit,
 ) {
   val labels =
     mapOf(
@@ -360,7 +374,17 @@ private fun BlockRatingField(
       BlockRating.Hard to stringResource(R.string.summary_rating_hard),
     )
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    // Only the title row opens the block; the rating buttons below keep their own taps.
     Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .clickable(
+            onClickLabel = stringResource(CoreUiR.string.block_sheet_open, block.title),
+            role = Role.Button,
+            onClick = onClick,
+          )
+          .semantics { this[BlockSummaryKey] = true }
+          .heightIn(min = AppTheme.sizes.touchTarget),
       horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {

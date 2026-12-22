@@ -13,9 +13,11 @@ import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
@@ -35,6 +37,7 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.DebriefCatalogTexts
 import com.nullnumber1.aifit.features.summary.DebriefUiState
@@ -103,6 +106,8 @@ sealed interface SummaryVmUiState {
   data class Ready(
     val summary: SummaryUiState,
     val blockKinds: List<BlockKind>,
+    /** Exercises of each plan block in the app language, in the order of [blockKinds] (#627). */
+    val blockSheets: List<BlockSheetTarget> = emptyList(),
     /** Both catalog languages, so review titles follow the locale without a new snapshot. */
     val reviewNames: Map<String, ExerciseText> = emptyMap(),
     val saveError: Boolean = false,
@@ -111,6 +116,16 @@ sealed interface SummaryVmUiState {
     val modelDownloadMb: Pair<Int, Int>? = null,
   ) : SummaryVmUiState
 }
+
+/** The same state with every catalog text of the review and of the block sheets replaced. */
+private fun SummaryVmUiState.Ready.withTexts(
+  texts: ReviewTechniqueTexts,
+  blocks: List<Block>,
+): SummaryVmUiState.Ready =
+  copy(
+    summary = summary.copy(debrief = texts.applyTo(summary.debrief)),
+    blockSheets = texts.blockSheets(blocks),
+  )
 
 /** Loads and saves one workout (F10) and transcribes dictated notes into "how it went" (F11). */
 class SummaryViewModel(
@@ -146,6 +161,7 @@ class SummaryViewModel(
   private var modelDownloadMb: Pair<Int, Int>? = null
   private var downloadRequested = false
 
+  private var plan: WorkoutPlan? = null
   /** The loaded workout while the voice debrief is on; null keeps the legacy save path. */
   private var debriefRecord: WorkoutRecord? = null
   private var exchange: DebriefExchange? = null
@@ -276,6 +292,7 @@ class SummaryViewModel(
       return
     }
     alreadyCompleted = record.status == WorkoutStatus.Completed
+    plan = record.plan
     val blockKinds = record.plan.blocks.map { it.kind }
     val ratings = decodeRatings(savedStateHandle.get<List<String>>(KEY_BLOCK_RATINGS).orEmpty())
     val savedHowItWent = savedStateHandle.get<String>(KEY_HOW_IT_WENT)
@@ -304,6 +321,7 @@ class SummaryViewModel(
             debrief = if (debriefRecord != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
+        blockSheets = techniqueTexts.blockSheets(record.plan.blocks),
         reviewNames = reviewNames,
         modelDownloadMb = modelDownloadMb,
       )
@@ -399,9 +417,7 @@ class SummaryViewModel(
     currentCoroutineContext().ensureActive()
     techniqueTexts = texts
     appLanguage = language
-    updateReady { ready ->
-      ready.copy(summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)))
-    }
+    updateReady { it.withTexts(texts, plan?.blocks.orEmpty()) }
     true
   }
 

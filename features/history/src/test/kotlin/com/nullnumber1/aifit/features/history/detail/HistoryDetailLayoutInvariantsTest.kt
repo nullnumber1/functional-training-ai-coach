@@ -6,6 +6,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,8 +15,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.nullnumber1.aifit.core.model.BlockFormat
+import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -148,6 +154,30 @@ class HistoryDetailLayoutInvariantsTest(
   fun fullContentKeepsLayoutInvariants() {
     render(longContent())
     compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(LONG_EXERCISE))
+  }
+
+  /** Added and removed blocks are summaries, so the invariants require them to open (#627). */
+  @Test
+  fun editedBlocksKeepLayoutInvariants() {
+    val block = BlockSheetTarget(BlockKind.Mobility, BlockFormat.Sets, emptyList())
+    val edit = longContent().edits.single()
+    render(
+      longContent()
+        .copy(
+          checkin = null,
+          blocks = emptyList(),
+          edits =
+            listOf(
+              edit.copy(
+                changes = listOf(EditChangeUi.BlockAdded(block), EditChangeUi.BlockRemoved(block)),
+              ),
+            ),
+        ),
+    )
+    compose.onAllNodes(SemanticsMatcher.keyIsDefined(BlockSummary)).assertCountEquals(2)
+    compose.onNodeWithTag(editBlockTag(0, 1)).performScrollTo()
+    compose.waitForIdle()
+    compose.assertLayoutInvariants(compose.onRoot())
   }
 
   @Test
