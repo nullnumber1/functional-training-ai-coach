@@ -165,7 +165,7 @@ sealed interface HistoryDetailUiState {
     val followUp: List<FollowUpTurn> = emptyList(),
     /** Resolved place label; null when the record has no place known to the catalog. */
     val place: PlaceLabel? = null,
-    /** Run sessions use a localized headline instead of the language-neutral stored title. */
+    /** With the stored [title] it decides whether the headline is the localized free run. */
     val isRunSession: Boolean = false,
     /** Completed with its debrief still waiting for extraction (F19). */
     val debriefPending: Boolean = false,

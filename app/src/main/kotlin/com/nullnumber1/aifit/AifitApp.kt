@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit
 
 import android.app.Application
+import android.content.res.Configuration
 import com.nullnumber1.aifit.core.ai.debrief.ProcessPendingDebriefs
 import com.nullnumber1.aifit.core.ai.debrief.observePendingDebriefs
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
@@ -10,6 +11,7 @@ import com.nullnumber1.aifit.core.speech.SpeechModelOwner
 import com.nullnumber1.aifit.widget.WidgetDataSource
 import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import dev.zacsweers.metro.createGraphFactory
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
 class AifitApp :
@@ -47,6 +49,10 @@ class AifitApp :
     )
   }
 
+  private val widgetConfiguration by lazy {
+    MutableStateFlow(resources.configuration.toWidgetConfiguration())
+  }
+
   override fun onCreate() {
     super.onCreate()
     SpeechDownloads.install(this)
@@ -60,6 +66,16 @@ class AifitApp :
       scope = graph.applicationScope,
       updater = WidgetUpdater { widgetUpdater.updateAll() },
     )
+    observeConfigurationForWidget(
+      configuration = widgetConfiguration,
+      scope = graph.applicationScope,
+      updater = WidgetUpdater { widgetUpdater.updateAll() },
+    )
     observePendingDebriefs(graph.networkStatus, pendingDebriefProcessor, graph.applicationScope)
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    widgetConfiguration.value = newConfig.toWidgetConfiguration()
   }
 }

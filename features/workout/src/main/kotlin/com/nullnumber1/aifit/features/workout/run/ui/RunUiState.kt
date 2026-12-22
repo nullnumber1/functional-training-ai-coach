@@ -60,6 +60,8 @@ data class RunUiState(
    * the exercise is prescribed without rest, so the control stays visible but disabled (F8).
    */
   val restSec: Int? = null,
+  /** With the stored [title] it decides whether the headline is the localized free run. */
+  val isRunSession: Boolean = false,
 )
 
 /**

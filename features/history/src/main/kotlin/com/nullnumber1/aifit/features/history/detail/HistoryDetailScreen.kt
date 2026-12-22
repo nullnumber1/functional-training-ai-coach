@@ -132,6 +132,7 @@ import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
@@ -498,7 +499,7 @@ private fun ContentBody(
   val collapsedMaxLines = collapsedTitleMaxLines(LocalDensity.current.fontScale)
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
-  val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
+  val title = workoutTitle(state.title, state.isRunSession)
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
       modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),

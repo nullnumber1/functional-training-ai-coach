@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.widget
 
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -24,6 +25,7 @@ object WidgetStateMapper {
         inProgress = next.status == WorkoutStatus.InProgress,
         estimatedMinutes = next.plan.estimatedMinutes,
         exerciseCount = next.plan.blocks.sumOf { it.items.size },
+        isRunSession = next.isRunSession(),
       )
     }
 

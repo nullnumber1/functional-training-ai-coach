@@ -144,6 +144,7 @@ internal fun historyRows(
         effort = record.feedback?.effort,
         status = record.status,
         place = placeLabelOf(record, placeNames, placeTypes),
+        isRunSession = record.isRunSession(),
         runLog = record.runSessionLog(),
         debriefPending = record.debriefPending,
         debriefText =

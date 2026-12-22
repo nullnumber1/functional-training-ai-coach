@@ -17,6 +17,8 @@ data class HistoryRowUi(
   val status: WorkoutStatus,
   /** Resolved place label; null when the record has no place known to the catalog. */
   val place: PlaceLabel? = null,
+  /** With the stored [title] it decides whether the headline is the localized free run. */
+  val isRunSession: Boolean = false,
   /** Logged distance and time of a run session, shown as its own caption (F18). */
   val runLog: SetLog? = null,
   /** Completed without debrief extraction yet (F19, F13). */
