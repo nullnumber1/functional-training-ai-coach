@@ -50,6 +50,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -374,52 +375,65 @@ class WorkoutPreviewViewModel(
     }
   }
 
-  /** One feedback line rewrites the unfinished blocks; a success clears the field (F6). */
+  /**
+   * One feedback line rewrites the unfinished blocks; a success clears the field (F6). The busy
+   * flag is set in the tap itself, before the record is read, so a second tap starts no second
+   * request.
+   */
   fun rework() {
-    val current = progress.value
-    if (current.reworking || current.feedback.isBlank()) return
-    reworkJob = viewModelScope.launch {
-      // A started workout keeps its plan: it is changed from the run screen, not from the preview.
-      if (workouts.observe(workoutId).first()?.status == WorkoutStatus.InProgress) return@launch
-      // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
-      dictationOwner.release()
-      progress.value =
-        current.copy(reworking = true, error = null, dictationButton = DictationButtonState.Busy)
-      try {
-        val outcome =
-          try {
-            reworker.rework(workoutId, current.feedback)
-          } catch (cancellation: CancellationException) {
-            throw cancellation
-          } catch (_: Exception) {
-            // A broken transport must not leave the field stuck in progress (F4, F6).
-            ReworkOutcome.Failed(AiFailureKind.Server, emptyList())
-          }
-        if (outcome == ReworkOutcome.Reworked) {
-          progress.update {
-            it.copy(
-              feedback = "",
-              reworking = false,
-              error = null,
-              confirmError = false,
-              dictationButton = DictationButtonState.Busy,
-            )
-          }
-          savedState[KEY_FEEDBACK] = ""
-          // The new plan makes every open draft stale; discarding it is safer than saving it.
-          mutableSheet.value = null
-        } else {
-          progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
-        }
-      } finally {
-        // Cancellation skips the outcome branch; the indicator still clears and the feedback is
-        // kept, so the athlete can retry the same request (F4, F6).
-        progress.update { it.copy(reworking = false) }
-        updateDictationButton()
-        reworkJob = null
-      }
+    val feedback = progress.value.feedback
+    if (progress.value.reworking || feedback.isBlank()) return
+    // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
+    dictationOwner.release()
+    progress.update {
+      it.copy(reworking = true, error = null, dictationButton = DictationButtonState.Busy)
     }
+    // Undispatched: a cancel before the first dispatch would skip the finally that clears the flag.
+    reworkJob =
+      viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+          val outcome = requestRework(feedback)
+          if (outcome == ReworkOutcome.Reworked) {
+            progress.update {
+              it.copy(
+                // Text typed after the tap was not sent, so it stays.
+                feedback = if (it.feedback == feedback) "" else it.feedback,
+                reworking = false,
+                error = null,
+                confirmError = false,
+                dictationButton = DictationButtonState.Busy,
+              )
+            }
+            savedState[KEY_FEEDBACK] = progress.value.feedback
+            // The new plan makes every open draft stale; discarding it is safer than saving it.
+            mutableSheet.value = null
+          } else if (outcome != null) {
+            progress.update { it.copy(reworking = false, error = outcome.toReworkError()) }
+          }
+        } finally {
+          // Cancellation skips the outcome branch; the indicator still clears and the feedback is
+          // kept, so the athlete can retry the same request (F4, F6).
+          progress.update { it.copy(reworking = false) }
+          updateDictationButton()
+          reworkJob = null
+        }
+      }
   }
+
+  /**
+   * Null when nothing was sent: a started workout keeps its plan, it is changed from the run screen
+   * and not from the preview.
+   */
+  private suspend fun requestRework(feedback: String): ReworkOutcome? =
+    try {
+      if (workouts.observe(workoutId).first()?.status == WorkoutStatus.InProgress) null
+      else reworker.rework(workoutId, feedback)
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      // A broken transport must not leave the field stuck in progress (F4, F6).
+      ReworkOutcome.Failed(AiFailureKind.Server, emptyList())
+    }
 
   /** Stops the in-flight rework request without discarding the typed feedback (F6). */
   private fun cancelRework() {
@@ -435,14 +449,12 @@ class WorkoutPreviewViewModel(
     val attempt = ++confirmationAttempt
     progress.update { it.copy(confirmError = false) }
     viewModelScope.launch {
-      // Confirming replaces the proposed item with its catalog id: a plan change, not allowed
-      // while the workout runs.
-      if (workouts.observe(workoutId).first()?.status == WorkoutStatus.InProgress) {
-        confirming = false
-        return@launch
-      }
       try {
-        confirmer.confirm(workoutId, block, item)
+        // Confirming replaces the proposed item with its catalog id: a plan change, not allowed
+        // while the workout runs.
+        if (workouts.observe(workoutId).first()?.status != WorkoutStatus.InProgress) {
+          confirmer.confirm(workoutId, block, item)
+        }
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
