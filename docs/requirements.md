@@ -112,6 +112,8 @@ Every edit is stored as a "before → after" change with a source (`manual` / `a
 
 Timed blocks (AMRAP, EMOM, for time, intervals, Tabata) keep their timers and round counters. When a timer ends, the counted rounds and the measured time are saved automatically as a timer draft of the block result; `MetconResultSheet` is no longer offered. Run sessions need no hand-entered run log to finish; measured elapsed time, if any, is kept as a draft. Actual results are written after the workout by the debrief (F19).
 
+After a For Time block ends, the clock keeps the measured work time, the same value as in the timer draft.
+
 **Common behavior:**
 - 10-second countdown before start;
 - sound and vibration on phase change and 3 s before it, plus accelerating beeps in the last 5 s (once per second, twice in the last 3 s);

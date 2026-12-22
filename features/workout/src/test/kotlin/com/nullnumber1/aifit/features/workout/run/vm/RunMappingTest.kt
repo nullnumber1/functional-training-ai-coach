@@ -10,6 +10,8 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.SetLog
+import com.nullnumber1.aifit.core.timer.FinishReason
+import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.features.workout.model.BlockUi
@@ -23,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -95,6 +98,75 @@ class RunMappingTest {
     assertFalse(ui.countUp)
     assertEquals(RunPhase.Countdown, ui.phase)
     assertEquals(5.seconds, ui.remaining)
+  }
+
+  @Test
+  fun `a finished for time clock keeps the measured work time and a full ring`() {
+    val ui =
+      checkNotNull(
+        RunMapping.timerUi(
+          RunVmFixtures.status(
+            RunVmFixtures.FOR_TIME,
+            TimerPhase.Finished,
+            elapsed = TimerEngine.COUNTDOWN + 21.seconds,
+            finishReason = FinishReason.Manual,
+          ),
+          BlockFormat.ForTime,
+          forTimeSpec,
+        ),
+      )
+
+    assertEquals(RunPhase.Finished, ui.phase)
+    assertTrue(ui.countUp)
+    assertEquals(21.seconds, ui.remaining)
+    assertEquals(1f, ui.progress)
+  }
+
+  @Test
+  fun `measured work seconds exclude the countdown and never go below zero`() {
+    assertEquals(0, measuredWorkSeconds(Duration.ZERO))
+    assertEquals(0, measuredWorkSeconds(5.seconds))
+    assertEquals(21, measuredWorkSeconds(TimerEngine.COUNTDOWN + 21.seconds))
+    assertEquals(
+      cap.inWholeSeconds.toInt(),
+      measuredWorkSeconds(TimerEngine.COUNTDOWN + cap),
+    )
+    assertEquals(21, measuredWorkSeconds(TimerEngine.COUNTDOWN + 21.9.seconds))
+  }
+
+  @Test
+  fun `a for time finish during the countdown shows zero elapsed work time`() {
+    val ui =
+      checkNotNull(
+        RunMapping.timerUi(
+          RunVmFixtures.status(RunVmFixtures.FOR_TIME, TimerPhase.Finished, elapsed = 5.seconds),
+          BlockFormat.ForTime,
+          forTimeSpec,
+        ),
+      )
+
+    assertTrue(ui.countUp)
+    assertEquals(0.seconds, ui.remaining)
+  }
+
+  @Test
+  fun `a finished rest only timer of a for time block keeps its zero countdown`() {
+    val ui =
+      checkNotNull(
+        RunMapping.timerUi(
+          RunVmFixtures.status(
+            RunVmFixtures.FOR_TIME,
+            TimerPhase.Finished,
+            elapsed = TimerEngine.COUNTDOWN + 21.seconds,
+            restOnly = true,
+          ),
+          BlockFormat.ForTime,
+          forTimeSpec,
+        ),
+      )
+
+    assertFalse(ui.countUp)
+    assertEquals(0.seconds, ui.remaining)
   }
 
   @Test
