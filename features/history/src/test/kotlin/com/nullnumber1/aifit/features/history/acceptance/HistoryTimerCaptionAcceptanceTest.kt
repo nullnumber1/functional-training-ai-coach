@@ -160,12 +160,24 @@ class HistoryTimerCaptionAcceptanceTest {
     return rows.single()
   }
 
-  /** Texts of the row beside the values; a value itself is a chip that only has a description. */
+  /**
+   * Texts of the row beside the values. A value is a chip that speaks a description; the unmerged
+   * tree still holds the text the chip replaces, and that text is not a caption.
+   */
   private fun captions(row: SemanticsNode): List<SemanticsNode> {
-    val captions = row.descendants().filter { node -> node.shownText().any { it.isLetter() } }
+    val captions =
+      row.children
+        .flatMap { it.outsideValues() }
+        .filter { node ->
+          node.shownText().any { it.isLetter() }
+        }
     assertTrue(captions.isNotEmpty(), "the timer row has no caption")
     return captions
   }
+
+  private fun SemanticsNode.outsideValues(): List<SemanticsNode> =
+    if (spokenText().isNotEmpty()) emptyList()
+    else listOf(this) + children.flatMap { it.outsideValues() }
 
   private fun SemanticsNode.bounds(): Rect = Rect(positionInRoot, size.toSize())
 }
