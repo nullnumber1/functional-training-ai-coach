@@ -138,7 +138,7 @@ class SettingsHeaderAcceptanceTest {
   private fun scrollTo(value: Float) {
     repeat(SWIPES) {
       val distance = value - scrollValue()
-      content().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
+      content().performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, distance)) }
       compose.waitForIdle()
     }
     assertEquals(value, scrollValue(), TOLERANCE_PX / 2, "setup: the same scroll position")
