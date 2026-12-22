@@ -102,6 +102,69 @@ class WorkoutRecordTest {
   }
 
   @Test
+  fun `completed status accepts both feedback and completion time`() {
+    val completed = record()
+
+    assertEquals(WorkoutStatus.Completed, completed.status)
+    assertEquals(Instant.parse("2026-12-05T10:00:00Z"), completed.completedAt)
+    assertEquals(9, completed.feedback?.effort)
+  }
+
+  @Test
+  fun `completed status rejects every combination missing feedback or completion time`() {
+    val completed = record()
+
+    val withoutFeedback =
+      assertFailsWith<IllegalArgumentException> { completed.copy(feedback = null) }
+    assertEquals("Completed WorkoutRecord requires feedback", withoutFeedback.message)
+    val withoutCompletedAt =
+      assertFailsWith<IllegalArgumentException> { completed.copy(completedAt = null) }
+    assertEquals("Completed WorkoutRecord requires completedAt", withoutCompletedAt.message)
+    val withoutEither =
+      assertFailsWith<IllegalArgumentException> {
+        completed.copy(feedback = null, completedAt = null)
+      }
+    assertEquals("Completed WorkoutRecord requires completedAt", withoutEither.message)
+  }
+
+  @Test
+  fun `every non completed status accepts no metadata and rejects feedback or completion time`() {
+    val template = record()
+    val feedback = template.feedback
+    val completedAt = template.completedAt
+
+    WorkoutStatus.entries
+      .filter { it != WorkoutStatus.Completed }
+      .forEach { status ->
+        val clean = template.copy(status = status, feedback = null, completedAt = null)
+        assertEquals(status, clean.status)
+        assertNull(clean.feedback)
+        assertNull(clean.completedAt)
+
+        val withFeedback =
+          assertFailsWith<IllegalArgumentException> { clean.copy(feedback = feedback) }
+        assertEquals(
+          "WorkoutRecord.feedback is only allowed for completed, got $status",
+          withFeedback.message,
+        )
+        val withCompletedAt =
+          assertFailsWith<IllegalArgumentException> { clean.copy(completedAt = completedAt) }
+        assertEquals(
+          "WorkoutRecord.completedAt is only allowed for completed, got $status",
+          withCompletedAt.message,
+        )
+        val withBoth =
+          assertFailsWith<IllegalArgumentException> {
+            clean.copy(feedback = feedback, completedAt = completedAt)
+          }
+        assertEquals(
+          "WorkoutRecord.feedback is only allowed for completed, got $status",
+          withBoth.message,
+        )
+      }
+  }
+
+  @Test
   fun `completion metadata from a non completed record is rejected on decode`() {
     val valid = json.encodeToString(record())
     val invalid = valid.replace(""""status":"completed"""", """"status":"generated"""")

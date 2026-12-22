@@ -238,6 +238,35 @@ class WorkoutPlanEditsTest {
   }
 
   @Test
+  fun `withFrozenBlocks rejects a frozen index equal to the size of either plan`() {
+    val original = plan()
+    val reworked = original.copy(blocks = listOf(block(listOf(item("deadlift")))))
+
+    assertNull(reworked.withFrozenBlocks(original, setOf(1)))
+    assertNull(original.withFrozenBlocks(reworked, setOf(1)))
+    assertNull(original.withFrozenBlocks(original, setOf(2)))
+    assertNull(singleBlock().withFrozenBlocks(singleBlock(), setOf(1)))
+  }
+
+  @Test
+  fun `withFrozenBlocks keeps the original block at the last valid index`() {
+    val original = plan()
+    val reworked =
+      original.copy(
+        title = "Reworked",
+        blocks = listOf(block(listOf(item("deadlift"))), block(listOf(item("press")))),
+      )
+
+    val result = reworked.withFrozenBlocks(original, setOf(1))
+
+    assertEquals("Reworked", result?.title)
+    assertEquals(reworked.blocks[0], result?.blocks?.get(0))
+    assertEquals(original.blocks[1], result?.blocks?.get(1))
+    assertEquals(2, result?.blocks?.size)
+    assertEquals(plan(), original)
+  }
+
+  @Test
   fun `withFrozenBlocks matches by index and cannot repair a shifted structure`() {
     val original = plan()
     val reworked = original.copy(blocks = listOf(original.blocks[1], original.blocks[0]))
