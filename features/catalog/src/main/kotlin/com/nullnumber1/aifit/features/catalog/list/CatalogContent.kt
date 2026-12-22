@@ -64,6 +64,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
@@ -242,8 +243,19 @@ private fun ContentBody(
       OutlinedTextField(
         value = state.filter.query,
         onValueChange = onQuery,
-        placeholder = { Text(searchLabel, maxLines = 1) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        // The icon already gives the name, and the placeholder would repeat it in an empty field.
+        placeholder = {
+          Text(searchLabel, Modifier.semantics { hideFromAccessibility() }, maxLines = 1)
+        },
+        // The icon carries the name of the field. On the field itself the name would replace the
+        // typed text for a screen reader, and the cursor would move through the name.
+        leadingIcon = {
+          Icon(
+            Icons.Default.Search,
+            contentDescription = null,
+            modifier = Modifier.semantics { contentDescription = searchLabel },
+          )
+        },
         // The collapsed header moves the search and the filters onto the strongest patch of the
         // TonalBackground, too dark for onSurfaceVariant (DESIGN.md, "Color and contrast").
         colors =
@@ -252,10 +264,7 @@ private fun ContentBody(
             unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
           ),
         maxLines = 1,
-        modifier =
-          Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics {
-            contentDescription = searchLabel
-          },
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
       )
       val filtersDescription =
         pluralStringResource(R.plurals.catalog_filters_count, activeFilters, activeFilters)

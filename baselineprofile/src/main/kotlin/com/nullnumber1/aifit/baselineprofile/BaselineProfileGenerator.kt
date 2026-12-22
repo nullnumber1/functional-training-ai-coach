@@ -66,7 +66,6 @@ private val WORKOUT_STATUSES =
     "Отменена",
   )
 private val DETAIL_SECTIONS = listOf("Blocks", "Блоки")
-private val SEARCH_HINTS = listOf("Search exercises", "Поиск упражнений")
 private val SEARCH_RESULT_TITLES = listOf("Squat", "Приседания")
 private val START_TEXT =
   Pattern.compile(
@@ -114,12 +113,11 @@ private fun openHistoryAndDetail(device: UiDevice) {
 
 private fun searchExercises(device: UiDevice) {
   clickLabel(device, EXERCISES_LABELS)
-  // The hint is a placeholder Text inside the field; setting text on it is a no-op, so type into
-  // the editable node instead.
-  awaitLabel(device, SEARCH_HINTS).click()
+  // The placeholder is hidden from accessibility, so UiAutomator finds the field by its class.
   val field =
     device.wait(Until.findObject(By.clazz(EDIT_TEXT_CLASS)), UI_TIMEOUT_MS)
-      ?: error("Exercise search field is not editable")
+      ?: error("Exercise search field was not shown")
+  field.click()
   field.text = SEARCH_QUERY
   checkNotNull(awaitContaining(device, SEARCH_RESULT_TITLES)) {
     "Search for $SEARCH_QUERY produced no visible exercise"
