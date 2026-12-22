@@ -407,17 +407,23 @@ class SummaryViewModel(
   /** Starts the bounded exchange from the dictated note (F19). */
   private suspend fun continueDebrief() {
     val current = mutableState.value as? SummaryVmUiState.Ready ?: return
-    if (runner == null || !current.summary.canSave) return
+    if (runner == null || !current.summary.canSave || busy) return
     exchange = DebriefExchange(current.summary.howItWent)
     followUps = 0
     sendDebrief()
   }
 
-  /** Sends the whole exchange again, including every earlier question and answer (F19). */
+  /**
+   * Sends the whole exchange again, including every earlier question and answer (F19). The note
+   * stays editable between requests, so each request takes it from the current state.
+   */
   private suspend fun sendDebrief() {
+    val current = mutableState.value as? SummaryVmUiState.Ready ?: return
     val active = runner
-    val currentExchange = exchange
-    if (active == null || currentExchange == null) return
+    val previous = exchange
+    if (active == null || previous == null || busy) return
+    val currentExchange = previous.copy(text = current.summary.howItWent)
+    exchange = currentExchange
     busy = true
     updateDebrief(DebriefUiState.Working)
     val extraction =
