@@ -7,6 +7,7 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.features.catalog.list.CatalogFilter
 import com.nullnumber1.aifit.features.catalog.list.CatalogUiState
 import com.nullnumber1.aifit.features.catalog.list.SuggestionUi
 import com.nullnumber1.aifit.features.catalog.list.key
@@ -246,6 +247,63 @@ class CatalogViewModelTest {
         advanceUntilIdle()
         expectNoEvents()
         assertEquals(CatalogUiState.Loading, vm.state.value)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `the first list of a restored filter is already filtered`() =
+    runTest(dispatcher) {
+      val vm = viewModel()
+      vm.restoreFilter(CatalogFilter("squat", equipment = setOf(Equipment.Dumbbell)))
+      vm.state.test {
+        assertEquals(CatalogUiState.Loading, awaitItem())
+        val first = awaitItem() as CatalogUiState.Content
+        assertEquals(listOf("goblet_squat"), first.rows.map { it.id })
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
+  fun `a saved filter does not replace an input or an earlier restoration`() {
+    val saved = CatalogFilter("old", setOf(MovementPattern.Core))
+    val typed = viewModel().apply { onQuery("new") }
+    val cleared = viewModel().apply { clearFilters() }
+    val restored = viewModel().apply { restoreFilter(CatalogFilter("first")) }
+
+    listOf(typed, cleared, restored).forEach { it.restoreFilter(saved) }
+
+    assertEquals(CatalogFilter("new"), typed.currentFilter)
+    assertEquals(CatalogFilter(), cleared.currentFilter)
+    assertEquals(CatalogFilter("first"), restored.currentFilter)
+  }
+
+  @Test
+  fun `two taps on a restored chip leave it selected`() {
+    val saved = CatalogFilter("s", setOf(MovementPattern.Squat), setOf(Equipment.Dumbbell))
+    val vm = viewModel().apply { restoreFilter(saved) }
+
+    repeat(2) { vm.onTogglePattern(MovementPattern.Squat) }
+    repeat(2) { vm.onToggleEquipment(Equipment.Dumbbell) }
+
+    assertEquals(saved, vm.currentFilter)
+  }
+
+  @Test
+  fun `retry after a failed read keeps the restored filter`() =
+    runTest(dispatcher) {
+      val catalog = FailingCatalog()
+      val vm = viewModel(catalog = catalog)
+      vm.restoreFilter(CatalogFilter("goblet", setOf(MovementPattern.Squat)))
+      vm.state.test {
+        advanceUntilIdle()
+        assertEquals(CatalogUiState.Error, expectMostRecentItem())
+        catalog.recover()
+        vm.retry()
+        advanceUntilIdle()
+        val content = expectMostRecentItem() as CatalogUiState.Content
+        assertEquals(CatalogFilter("goblet", setOf(MovementPattern.Squat)), content.filter)
+        assertEquals(listOf("goblet_squat"), content.rows.map { it.id })
         cancelAndIgnoreRemainingEvents()
       }
     }
