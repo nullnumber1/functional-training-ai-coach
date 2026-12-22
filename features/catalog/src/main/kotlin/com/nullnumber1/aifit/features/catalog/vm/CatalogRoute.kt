@@ -9,12 +9,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.features.catalog.R
 import com.nullnumber1.aifit.features.catalog.list.CatalogContent
+import com.nullnumber1.aifit.features.catalog.list.CatalogFilter
 
 /**
  * Connected catalog screen (F12/F5). Navigation and the confirmation error are one-shot signals;
@@ -26,6 +29,8 @@ fun CatalogRoute(
   onOpen: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  // Before the state is collected: the first list after process death is already filtered.
+  rememberSaveable(viewModel, saver = filterSaver(viewModel)) { viewModel }
   val state by viewModel.state.collectAsStateWithLifecycle()
   val currentOnOpen by rememberUpdatedState(onOpen)
   val snackbarHost = remember { SnackbarHostState() }
@@ -54,3 +59,16 @@ fun CatalogRoute(
     SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter))
   }
 }
+
+/**
+ * Saves the filter that [viewModel] has at the moment of saving and gives it to a new ViewModel
+ * after process death (#712). A ViewModel that already has a filter keeps it.
+ */
+private fun filterSaver(viewModel: CatalogViewModel): Saver<CatalogViewModel, Any> =
+  Saver(
+    save = { with(CatalogFilter.Saver) { save(it.currentFilter) } },
+    restore = { saved ->
+      CatalogFilter.Saver.restore(saved)?.let(viewModel::restoreFilter)
+      viewModel
+    },
+  )
