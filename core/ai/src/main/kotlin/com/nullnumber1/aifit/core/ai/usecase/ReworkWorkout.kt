@@ -140,6 +140,7 @@ class ReworkWorkout(
         check = {
           if (record.acceptsRework(it)) emptyList() else listOf(lockedBlocksError(frozen))
         },
+        lockedBlocks = frozen,
         onProgress = onProgress,
       )
     return when (result) {

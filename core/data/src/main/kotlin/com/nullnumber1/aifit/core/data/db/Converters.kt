@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.BlockRatingsSerializer
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.time.Instant
 import kotlinx.serialization.builtins.ListSerializer
@@ -109,5 +110,21 @@ internal class JsonConverters {
   private companion object {
     val equipmentList = ListSerializer(Equipment.serializer())
     val indices = SetSerializer(Int.serializer())
+  }
+}
+
+/**
+ * Follow-up turns of the debrief as JSON (v6). A separate converter keeps [JsonConverters] within
+ * the detekt function-count limit.
+ */
+internal class FollowUpConverters {
+  @TypeConverter
+  fun followUpToJson(value: List<FollowUpTurn>): String = DbJson.encodeToString(followUp, value)
+
+  @TypeConverter
+  fun jsonToFollowUp(value: String): List<FollowUpTurn> = DbJson.decodeFromString(followUp, value)
+
+  private companion object {
+    val followUp = ListSerializer(FollowUpTurn.serializer())
   }
 }

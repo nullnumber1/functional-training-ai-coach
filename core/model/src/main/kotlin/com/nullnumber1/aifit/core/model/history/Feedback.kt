@@ -47,6 +47,9 @@ object BlockRatingsSerializer : KSerializer<Map<Int, BlockRating>> {
   }
 }
 
+/** One answered follow-up of the voice debrief: the question asked and the user's answer (F19). */
+@Serializable data class FollowUpTurn(val question: String, val answer: String)
+
 /** Outcome of a finished workout (F10). */
 @Serializable
 data class Feedback(
@@ -55,6 +58,8 @@ data class Feedback(
   @Serializable(with = BlockRatingsSerializer::class)
   @SerialName("block_ratings")
   val blockRatings: Map<Int, BlockRating>,
+  /** Follow-up questions and answers of the debrief in the order they happened (F19). */
+  @SerialName("follow_up") val followUp: List<FollowUpTurn> = emptyList(),
 ) {
   init {
     require(effort in MIN_EFFORT..MAX_EFFORT) {

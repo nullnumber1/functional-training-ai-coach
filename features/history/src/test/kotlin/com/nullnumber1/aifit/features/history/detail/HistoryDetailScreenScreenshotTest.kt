@@ -25,6 +25,7 @@ import com.nullnumber1.aifit.core.model.TextLanguage
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -56,6 +57,22 @@ private const val COLLAPSED_LONG_TITLE =
   "Push, Row and Jump: Upper Horizontal Focus with a Long Mobility Finisher"
 private const val DETAIL_FOOTER = "Heavy squats, finisher felt fast."
 private const val RU_DETAIL_FOOTER = "Тяжёлые приседания, финиш прошёл быстро"
+private val EN_FOLLOW_UP =
+  listOf(
+    FollowUpTurn(
+      "How much weight was on the bar for the last set?",
+      "Twenty kilograms, and the final set felt much heavier than the first two",
+    ),
+    FollowUpTurn("Did anything hurt?", "No, only some fatigue in the shoulders"),
+  )
+private val RU_FOLLOW_UP =
+  listOf(
+    FollowUpTurn(
+      "Сколько веса было на грифе в последнем подходе?",
+      "Двадцать килограммов, последний подход был тяжелее первых двух",
+    ),
+    FollowUpTurn("Что-то болело?", "Нет, только усталость в плечах"),
+  )
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -75,6 +92,28 @@ class HistoryDetailScreenScreenshotTest {
   @Test fun completedLight() = capture(sampleDetailContent, ThemeMode.Light, "history_detail_light")
 
   @Test fun completedDark() = capture(sampleDetailContent, ThemeMode.Dark, "history_detail_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+  fun followUpLight() = capture(followUpDetail(), ThemeMode.Light, "history_detail_follow_up_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h1800dp-xxhdpi")
+  fun followUpDark() = capture(followUpDetail(), ThemeMode.Dark, "history_detail_follow_up_dark")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi")
+  fun followUpRussianLight() =
+    capture(followUpDetail(russian = true), ThemeMode.Light, "history_detail_follow_up_ru_light")
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h1800dp-xxhdpi", fontScale = 2f)
+  fun followUpRussianDoubleFontLight() =
+    capture(
+      followUpDetail(russian = true),
+      ThemeMode.Light,
+      "history_detail_follow_up_ru_double_font_light",
+    )
 
   @Test
   fun pendingDebriefLight() =
@@ -131,6 +170,22 @@ class HistoryDetailScreenScreenshotTest {
     sampleDetailContent.copy(
       debriefPending = true,
       howItWent = if (russian) "Тяжёлые приседания, финиш прошёл быстро" else DETAIL_FOOTER,
+    )
+
+  /** The feedback island alone: the note plus two follow-up turns, one long enough to wrap. */
+  private fun followUpDetail(russian: Boolean = false): HistoryDetailUiState.Content =
+    sampleDetailContent.copy(
+      title = if (russian) "Силовая тренировка" else sampleDetailContent.title,
+      rationale =
+        if (russian) "Толчок и тяга в балансе с коротким финишем"
+        else sampleDetailContent.rationale,
+      checkin = null,
+      blocks = emptyList(),
+      edits = emptyList(),
+      effort = 7,
+      howItWent = if (russian) RU_DETAIL_FOOTER else DETAIL_FOOTER,
+      followUp = if (russian) RU_FOLLOW_UP else EN_FOLLOW_UP,
+      place = if (russian) PlaceLabel.Named("Дом") else sampleDetailContent.place,
     )
 
   @Test
