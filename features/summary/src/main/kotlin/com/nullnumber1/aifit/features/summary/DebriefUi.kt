@@ -156,12 +156,21 @@ internal fun buildReviewRows(
   plan.blocks.forEachIndexed { blockIndex, block ->
     block.items.forEachIndexed { itemIndex, item ->
       val title = titleFor(item)
-      repeat(item.sets ?: 0) { setIndex ->
-        add(setRow(blockIndex, itemIndex, setIndex, item, facts, title, names, techniques))
+      // A run is one fact with the total of its repeats, so it has one row even without sets.
+      val rows = if (item.isRun()) 1 else item.sets ?: 0
+      val dose = if (item.isRun()) item.totalDose(block) else item
+      repeat(rows) { setIndex ->
+        add(setRow(blockIndex, itemIndex, setIndex, dose, facts, title, names, techniques))
       }
     }
     if (block.format in SCORE_FORMATS) add(scoreRow(blockIndex, block, facts))
   }
+}
+
+/** The planned distance and time of a run over all its sets, or over the rounds of the timer. */
+private fun Item.totalDose(block: Block): Item {
+  val repeats = (sets ?: block.timer.rounds ?: 1).coerceAtLeast(1)
+  return copy(timeSec = timeSec?.times(repeats), distanceM = distanceM?.times(repeats))
 }
 
 private fun titleFor(item: Item): ReviewTitle {
