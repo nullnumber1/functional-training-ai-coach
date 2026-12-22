@@ -326,7 +326,7 @@ class GenerationErrorAcceptanceTest {
           if (todayVisible) {
             TodayRoute(
               viewModel = viewModel,
-              onOpenPreview = {},
+              onOpenPreview = { _, _ -> },
               onOpenRun = { openedRuns += it },
               onCheckin = { checkins++ },
               onOpenSettings = {},
