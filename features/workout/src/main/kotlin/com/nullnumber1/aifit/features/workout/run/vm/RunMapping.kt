@@ -262,17 +262,6 @@ internal object RunMapping {
     return candidates.firstOrNull(::open) ?: block.items.lastIndex
   }
 
-  /**
-   * Measured work time of a finished timed run in whole seconds: total elapsed without the initial
-   * countdown, never below zero (F7). Shared by the finished For Time clock and the timer draft.
-   */
-  fun measuredWorkSeconds(totalElapsed: Duration): Int =
-    (totalElapsed - TimerEngine.COUNTDOWN)
-      .coerceAtLeast(Duration.ZERO)
-      .inWholeSeconds
-      .coerceAtMost(Int.MAX_VALUE.toLong())
-      .toInt()
-
   private fun runningTimer(status: TimerStatus, format: BlockFormat): TimerUi {
     val state = status.state
     val total = state.phaseElapsed + state.phaseRemaining
@@ -337,5 +326,16 @@ internal object RunMapping {
       TimerPhase.Finished -> RunPhase.Finished
     }
 }
+
+/**
+ * Measured work time of a finished timed run in whole seconds: total elapsed without the initial
+ * countdown, never below zero (F7). Shared by the finished For Time clock and the timer draft.
+ */
+internal fun measuredWorkSeconds(totalElapsed: Duration): Int =
+  (totalElapsed - TimerEngine.COUNTDOWN)
+    .coerceAtLeast(Duration.ZERO)
+    .inWholeSeconds
+    .coerceAtMost(Int.MAX_VALUE.toLong())
+    .toInt()
 
 private const val MILLIS_PER_MINUTE = 60_000L

@@ -695,7 +695,7 @@ class WorkoutRunViewModel(
         }
     if (candidate == null) return
     val (finished, planBlock) = candidate
-    val timeSec = RunMapping.measuredWorkSeconds(finished.state.totalElapsed)
+    val timeSec = measuredWorkSeconds(finished.state.totalElapsed)
     val result =
       MetconResult(
         blockIndex = block,

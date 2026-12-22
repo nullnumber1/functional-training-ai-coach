@@ -124,14 +124,14 @@ class RunMappingTest {
 
   @Test
   fun `measured work seconds exclude the countdown and never go below zero`() {
-    assertEquals(0, RunMapping.measuredWorkSeconds(Duration.ZERO))
-    assertEquals(0, RunMapping.measuredWorkSeconds(5.seconds))
-    assertEquals(21, RunMapping.measuredWorkSeconds(TimerEngine.COUNTDOWN + 21.seconds))
+    assertEquals(0, measuredWorkSeconds(Duration.ZERO))
+    assertEquals(0, measuredWorkSeconds(5.seconds))
+    assertEquals(21, measuredWorkSeconds(TimerEngine.COUNTDOWN + 21.seconds))
     assertEquals(
       cap.inWholeSeconds.toInt(),
-      RunMapping.measuredWorkSeconds(TimerEngine.COUNTDOWN + cap),
+      measuredWorkSeconds(TimerEngine.COUNTDOWN + cap),
     )
-    assertEquals(21, RunMapping.measuredWorkSeconds(TimerEngine.COUNTDOWN + 21.9.seconds))
+    assertEquals(21, measuredWorkSeconds(TimerEngine.COUNTDOWN + 21.9.seconds))
   }
 
   @Test
