@@ -25,9 +25,9 @@
   <string name="widget_no_workouts_yet">Тренировок пока нет</string>
   <string name="widget_last_workout_today">Последняя тренировка сегодня</string>
   <plurals name="widget_last_workout_days_ago">
-    <item quantity="one">Последняя тренировка %1$d день назад</item>
-    <item quantity="few">Последняя тренировка %1$d дня назад</item>
-    <item quantity="many">Последняя тренировка %1$d дней назад</item>
-    <item quantity="other">Последняя тренировка %1$d дня назад</item>
+    <item quantity="one">Последняя тренировка %1$d\u00A0день назад</item>
+    <item quantity="few">Последняя тренировка %1$d\u00A0дня назад</item>
+    <item quantity="many">Последняя тренировка %1$d\u00A0дней назад</item>
+    <item quantity="other">Последняя тренировка %1$d\u00A0дня назад</item>
   </plurals>
 </resources>

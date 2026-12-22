@@ -76,15 +76,59 @@ class WidgetLayoutMathChipSpacingTest {
   fun `a small cell has no action`() {
     assertEquals(0f, actionHeightFor(DpSize(150.dp, 180.dp), metrics))
     assertEquals(0f, actionHeightFor(DpSize(110.dp, 217.dp), metrics))
+    assertEquals(0f, actionHeightFor(DpSize(169.5.dp, 217.dp), metrics))
+  }
+
+  @Test
+  fun `a 2x2 cell that is not a whole number of dp has the action`() {
+    val expected = actionHeightFor(twoByTwo, metrics)
+
+    assertEquals(expected, actionHeightFor(DpSize(170.dp, 217.dp), metrics))
+    assertEquals(expected, actionHeightFor(DpSize(179.5.dp, 216.8.dp), metrics))
   }
 
   @Test
   fun `a large font keeps the icon button instead of the label`() {
     val large = metrics.copy(action = metrics.action.copy(fontSizeDp = 28f))
 
-    assertEquals(false, showActionLabel(large))
-    assertEquals(48f, actionHeightFor(twoByTwo, large))
-    assertEquals(true, showActionLabel(metrics))
-    assertEquals(52f, actionHeightFor(twoByTwo, metrics))
+    assertEquals(false, showActionLabel(twoByTwo, large))
+    assertEquals(48f + ACTION_GAP_DP, actionHeightFor(twoByTwo, large))
+    assertEquals(true, showActionLabel(twoByTwo, metrics))
+    assertEquals(52f + ACTION_GAP_DP, actionHeightFor(twoByTwo, metrics))
+  }
+
+  @Test
+  fun `a label wider than the button leaves only the icon`() {
+    // 180 - 2 * 8 padding - 66 for the icon and the button padding leaves 98dp for the label.
+    val fits = metrics.copy(actionLabelWidthDp = 98f)
+    val tooWide = metrics.copy(actionLabelWidthDp = 99f)
+
+    assertEquals(true, showActionLabel(twoByTwo, fits))
+    assertEquals(false, showActionLabel(twoByTwo, tooWide))
+    assertEquals(true, showActionLabel(fourByTwo, tooWide))
+    assertEquals(48f + ACTION_GAP_DP, actionHeightFor(twoByTwo, tooWide))
+  }
+
+  @Test
+  fun `the action gives way when only its gap does not fit`() {
+    // 201 - 30 title - 20 chips - 44 details leaves 107dp, so a taller block than that is dropped.
+    fun layout(actionHeight: Float) =
+      layoutNextWorkout(
+        size = twoByTwo,
+        metrics = metrics,
+        wrappedTitleLines = listOf(TitleLine("Row")),
+        details = listOf("Planned 45 min", "8 exercises"),
+        hasChips = true,
+        inProgress = false,
+        chipRowHeight = 20f,
+        detailTopPadding = 4f,
+        actionHeight = actionHeight,
+      )
+
+    assertTrue(layout(107f).showAction)
+    val without = layout(107f + ACTION_GAP_DP)
+    assertEquals(false, without.showAction)
+    assertTrue(without.showChips)
+    assertEquals(listOf("Planned 45 min", "8 exercises"), without.details)
   }
 }

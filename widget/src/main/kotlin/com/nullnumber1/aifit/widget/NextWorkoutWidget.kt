@@ -3,12 +3,13 @@ package com.nullnumber1.aifit.widget
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.Button
 import androidx.glance.ButtonDefaults
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -16,6 +17,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -37,6 +39,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.semantics.testTag
@@ -54,6 +57,7 @@ private const val ROOT_TAG = "widget-root"
 private const val TITLE_TAG = "widget-title"
 private const val BLOCK_KIND_TAG = "block-kind-chip"
 internal const val ACTION_TAG = "widget-action"
+internal const val GENERATE_TAG = "generate-button"
 private const val MAX_VISIBLE_BLOCK_KINDS = 3
 private const val MAX_VISIBLE_BLOCK_KINDS_NARROW = 1
 
@@ -201,7 +205,8 @@ internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvid
     if (layout.showAction) {
       Spacer(GlanceModifier.defaultWeight())
       if (layout.details.isNotEmpty()) WorkoutDetails(layout.details)
-      WidgetAction(state, showLabel = showActionLabel(metrics))
+      Spacer(GlanceModifier.height(ACTION_GAP_DP.dp))
+      WorkoutAction(state, showLabel = showActionLabel(size, metrics))
     } else if (layout.details.isNotEmpty()) {
       WorkoutDetails(layout.details)
     }
@@ -209,23 +214,36 @@ internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvid
 }
 
 @Composable
-private fun WidgetAction(state: WidgetState.Next, showLabel: Boolean) {
+private fun WorkoutAction(state: WidgetState.Next, showLabel: Boolean) {
   val context = LocalContext.current
-  val label =
-    context.getString(
-      if (state.inProgress) R.string.widget_action_continue else R.string.widget_action_start,
-    )
-  val action = actionStartActivity(openWorkoutIntent(context, state.workoutId))
-  val icon = ImageProvider(R.drawable.widget_action_icon)
+  ActionButton(
+    label =
+      context.getString(
+        if (state.inProgress) R.string.widget_action_continue else R.string.widget_action_start,
+      ),
+    icon = R.drawable.widget_action_icon,
+    onClick = actionStartActivity(openWorkoutIntent(context, state.workoutId)),
+    showLabel = showLabel,
+    tag = ACTION_TAG,
+  )
+}
+
+/** The primary button of every widget state; without room for [label] only [icon] is drawn. */
+@Composable
+private fun ActionButton(
+  label: String,
+  @DrawableRes icon: Int,
+  onClick: Action,
+  showLabel: Boolean,
+  tag: String,
+) {
+  val height = actionButtonHeight(showLabel).dp
   if (showLabel) {
     FilledButton(
       text = label,
-      onClick = action,
-      modifier =
-        GlanceModifier.fillMaxWidth().height(ACTION_LABEL_HEIGHT_DP.dp).semantics {
-          testTag = ACTION_TAG
-        },
-      icon = icon,
+      onClick = onClick,
+      modifier = GlanceModifier.fillMaxWidth().height(height).semantics { testTag = tag },
+      icon = ImageProvider(icon),
       colors =
         ButtonDefaults.buttonColors(
           backgroundColor = GlanceTheme.colors.primary,
@@ -235,11 +253,10 @@ private fun WidgetAction(state: WidgetState.Next, showLabel: Boolean) {
     )
   } else {
     SquareIconButton(
-      imageProvider = icon,
+      imageProvider = ImageProvider(icon),
       contentDescription = label,
-      onClick = action,
-      modifier =
-        GlanceModifier.size(ACTION_ICON_ONLY_HEIGHT_DP.dp).semantics { testTag = ACTION_TAG },
+      onClick = onClick,
+      modifier = GlanceModifier.size(height).semantics { testTag = tag },
       backgroundColor = GlanceTheme.colors.primary,
       contentColor = GlanceTheme.colors.onPrimary,
     )
@@ -301,10 +318,11 @@ private fun BlockKindChips(
     )
   Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
     labels.forEachIndexed { index, label ->
+      // Padding of the chip lies inside its background, so the gap needs a view of its own.
+      if (index > 0) Spacer(GlanceModifier.width(CHIP_SPACING_DP.dp))
       Box(
         modifier =
-          GlanceModifier.padding(start = if (index == 0) 0.dp else CHIP_SPACING_DP.dp)
-            .background(GlanceTheme.colors.secondaryContainer)
+          GlanceModifier.background(GlanceTheme.colors.secondaryContainer)
             .cornerRadius(if (narrow) 4.dp else 8.dp)
             .semantics { testTag = BLOCK_KIND_TAG },
         contentAlignment = Alignment.Center,
@@ -337,30 +355,46 @@ internal fun visibleKinds(kinds: List<BlockKind>, maxChips: Int): Pair<List<Bloc
 @Composable
 internal fun NoNextWorkoutContent(state: WidgetState.NoNext, background: ColorProvider) {
   val context = LocalContext.current
+  val size = LocalSize.current
+  val status = lastWorkoutText(context, state.daysSinceLast)
+  val label = context.getString(R.string.widget_generate)
+  val showLabel = showGenerateLabel(context, size, label)
+  // Generate is the only action here, so in a very small cell the text gives way, never the button.
+  val textRoom = contentHeight(size) - ACTION_GAP_DP - actionButtonHeight(showLabel)
+  val showStatus = textHeightDp(context, status, STATUS_FONT_SP, contentWidth(size)) <= textRoom
   Column(
     modifier =
-      GlanceModifier.fillMaxSize().background(background).padding(8.dp).semantics {
+      GlanceModifier.fillMaxSize().background(background).padding(WIDGET_PADDING_DP.dp).semantics {
         testTag = ROOT_TAG
       },
     horizontalAlignment = Alignment.Horizontal.Start,
     verticalAlignment = Alignment.Vertical.CenterVertically,
   ) {
-    Text(
-      text = lastWorkoutText(context, state.daysSinceLast),
-      style = TextStyle(color = GlanceTheme.colors.onSurface),
-    )
-    Button(
-      text = context.getString(R.string.widget_generate),
+    if (showStatus) {
+      Text(
+        text = status,
+        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = STATUS_FONT_SP.sp),
+      )
+      Spacer(GlanceModifier.height(ACTION_GAP_DP.dp))
+    }
+    ActionButton(
+      label = label,
+      icon = R.drawable.widget_generate_icon,
       onClick = actionStartActivity(generateWorkoutIntent(context)),
-      modifier = GlanceModifier.semantics { testTag = "generate-button" },
-      colors =
-        ButtonDefaults.buttonColors(
-          backgroundColor = GlanceTheme.colors.primary,
-          contentColor = GlanceTheme.colors.onPrimary,
-        ),
+      showLabel = showLabel,
+      tag = GENERATE_TAG,
     )
   }
 }
+
+/** Where a workout has a button, Generate takes the same form; elsewhere its own width decides. */
+private fun showGenerateLabel(context: Context, size: DpSize, label: String): Boolean =
+  fitsActionLabel(
+    size = size,
+    fontSizeDp = measureTextMetrics(context, label, ACTION_FONT_SP, bold = true).fontSizeDp,
+    labelWidthDp =
+      if (hasActionSize(size)) widestActionLabelDp(context) else actionLabelWidthDp(context, label),
+  )
 
 private fun blockLabel(context: Context, kind: BlockKind): String =
   context.getString(
