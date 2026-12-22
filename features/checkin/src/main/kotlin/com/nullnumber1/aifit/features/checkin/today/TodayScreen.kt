@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -90,6 +91,8 @@ import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
@@ -1000,6 +1003,12 @@ private fun TodaySecondaryActions(
 /** Test hook for the sheet's confirm button, separate from Today's own run action. */
 const val RUN_PLACE_CONFIRM_TAG = "run_place_confirm"
 
+/** Test hook for the play icon of the confirm button. */
+internal const val RUN_PLACE_CONFIRM_ICON_TAG = "run_place_confirm_icon"
+
+/** Test hook for the row that replaces the choice when only one place is suitable. */
+internal const val RUN_PLACE_ROW_TAG = "run_place_row"
+
 /** Place choice of a run session: a fully expanded sheet keeps the confirm button above the IME. */
 @Composable
 internal fun RunPlaceSheet(
@@ -1081,17 +1090,22 @@ internal fun RunPlaceSheetContent(
         text = stringResource(R.string.today_run_place),
         style = MaterialTheme.typography.labelLarge,
       )
-      ChoiceButtonGroup(
-        options = state.places.map(Place::id),
-        selected = state.selectedId,
-        optionLabel = { id ->
-          val place = state.places.first { it.id == id }
-          placeDisplayName(place.name, place.type).breakableAfterHyphens()
-        },
-        onSelect = onSelect,
-        allowOverflow = false,
-        stackWhenCrowded = true,
-      )
+      val onlyPlace = state.places.singleOrNull()
+      if (onlyPlace != null) {
+        RunPlaceRow(onlyPlace)
+      } else {
+        ChoiceButtonGroup(
+          options = state.places.map(Place::id),
+          selected = state.selectedId,
+          optionLabel = { id ->
+            val place = state.places.first { it.id == id }
+            placeDisplayName(place.name, place.type).breakableAfterHyphens()
+          },
+          onSelect = onSelect,
+          allowOverflow = false,
+          stackWhenCrowded = true,
+        )
+      }
     }
     if (state.saveFailed) {
       Text(
@@ -1107,13 +1121,37 @@ internal fun RunPlaceSheetContent(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(RUN_PLACE_CONFIRM_TAG),
     ) {
-      Text(text = stringResource(R.string.today_start_run))
+      Icon(
+        Icons.Default.PlayArrow,
+        contentDescription = null,
+        modifier = Modifier.testTag(RUN_PLACE_CONFIRM_ICON_TAG),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(text = stringResource(R.string.today_start_run), textAlign = TextAlign.Center)
     }
     TextButton(
       onClick = onDismiss,
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
     ) {
       Text(text = stringResource(R.string.today_cancel))
+    }
+  }
+}
+
+/**
+ * The only suitable place is a fact, not a choice: a filled option would read as a second Start.
+ */
+@Composable
+private fun RunPlaceRow(place: Place) {
+  IslandGroup(title = null, modifier = Modifier.testTag(RUN_PLACE_ROW_TAG)) {
+    row(place.id) {
+      IslandRow(
+        headline = placeDisplayName(place.name, place.type).breakableAfterHyphens(),
+        leadingContent = {
+          ShapedIcon(Icons.Default.LocationOn, modifier = Modifier.islandRowAnchor())
+        },
+        avoidCrowdedTrailing = true,
+      )
     }
   }
 }

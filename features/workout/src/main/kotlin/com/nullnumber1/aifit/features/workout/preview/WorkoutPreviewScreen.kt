@@ -87,6 +87,7 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -661,7 +662,10 @@ private fun BlockIsland(
           IslandRow(
             headline = stringResource(R.string.preview_add_exercise),
             modifier = Modifier.semantics { contentDescription = addDescription },
-            leading = Icons.Default.Add,
+            // The figure starts where the exercise names above start, so the row keeps their edge.
+            leadingContent = {
+              ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor())
+            },
             onClick =
               if (block.locked) null
               else {

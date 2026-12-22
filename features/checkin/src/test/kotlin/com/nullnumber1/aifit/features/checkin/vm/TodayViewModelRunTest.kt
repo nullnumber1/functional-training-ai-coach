@@ -258,6 +258,87 @@ class TodayViewModelRunTest {
       assertTrue(workouts.sessions.isEmpty())
     }
 
+  @Test
+  fun `a dismissed sheet starts nothing and reopens with the same place`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts()
+      val generator =
+        FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces.take(2)) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+      val first = (viewModel.state.value as TodayUiState.Ready).runPlaces
+
+      viewModel.closeRunSheet()
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+
+      assertEquals(listOf(PARK), first?.places?.map(Place::id))
+      assertEquals(first, (viewModel.state.value as TodayUiState.Ready).runPlaces)
+      assertTrue(workouts.sessions.isEmpty())
+    }
+
+  @Test
+  fun `a recreated Today has no open sheet and starts nothing`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts()
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val killed = viewModel(workouts, generator)
+      observe(killed)
+      killed.openRunSheet()
+      advanceUntilIdle()
+
+      val restored = viewModel(workouts, generator)
+      observe(restored)
+      advanceUntilIdle()
+
+      assertNull((restored.state.value as TodayUiState.Ready).runPlaces)
+      assertTrue(workouts.sessions.isEmpty())
+    }
+
+  @Test
+  fun `two taps on start create one run`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts().apply { deferSessions = true }
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+
+      viewModel.startRun()
+      advanceUntilIdle()
+      viewModel.startRun()
+      advanceUntilIdle()
+      workouts.releaseDeferred()
+      advanceUntilIdle()
+
+      assertEquals(1, workouts.sessions.size)
+    }
+
+  @Test
+  fun `after a place is deleted the sheet offers the remaining one and start uses it`() =
+    runTest(dispatcher) {
+      val workouts = RunWorkouts()
+      val generator = FakeGenerator().apply { options = CheckinOptions(places = candidatePlaces) }
+      val viewModel = viewModel(workouts, generator)
+      observe(viewModel)
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+      viewModel.closeRunSheet()
+
+      generator.options = CheckinOptions(places = candidatePlaces.filterNot { it.id == PARK })
+      viewModel.openRunSheet()
+      advanceUntilIdle()
+      val draft = (viewModel.state.value as TodayUiState.Ready).runPlaces
+      viewModel.startRun()
+      advanceUntilIdle()
+
+      assertEquals(listOf(HOME), draft?.places?.map(Place::id))
+      assertEquals(HOME, workouts.sessions.single().second)
+    }
+
   private fun TestScope.observe(viewModel: TodayViewModel) {
     backgroundScope.launch { viewModel.state.collect {} }
   }
