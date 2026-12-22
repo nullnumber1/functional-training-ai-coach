@@ -597,6 +597,7 @@ class SettingsViewModelTest {
       val cases =
         listOf(
           SpeechModelState.NotInstalled(archive) to SpeechModelUi.NotInstalled(archive),
+          SpeechModelState.WaitingForConnection(archive) to SpeechModelUi.WaitingForConnection,
           SpeechModelState.Downloading(45_000_000L, archive) to
             SpeechModelUi.Downloading(45_000_000L, archive),
           SpeechModelState.Installing to SpeechModelUi.Installing,
@@ -615,6 +616,7 @@ class SettingsViewModelTest {
         speech.emit(domain)
         advanceUntilIdle()
         assertEquals(ui, vm.ready.content.speech)
+        assertEquals(domain is SpeechModelState.WaitingForConnection, vm.ready.modelWaiting)
       }
       assertEquals(247, archive.toMegabytes())
     }

@@ -238,6 +238,7 @@ private fun ColumnScope.AboutStep(
         status = speechDownload,
         modifier = Modifier.fillMaxWidth(),
         onRetry = onRetrySpeechDownload,
+        onCancel = { onEvent(OnboardingEvent.CancelSpeechDownload) },
       )
     }
   }

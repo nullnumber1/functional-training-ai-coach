@@ -92,6 +92,7 @@ class CheckinViewModel(
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
   private var modelDownloadMb: Pair<Int, Int>? = null
+  private var modelWaiting = false
   private var downloadRequested = false
   private var generationJob: Job? = null
   private var captionJob: Job? = null
@@ -398,13 +399,14 @@ class CheckinViewModel(
 
   private fun onModelState(value: SpeechModelState) {
     modelBusy = value is SpeechModelState.Downloading || value is SpeechModelState.Installing
+    modelWaiting = value is SpeechModelState.WaitingForConnection
     modelDownloadMb =
       if (value is SpeechModelState.Downloading) {
         value.downloadedBytes.toMb() to value.totalBytes.toMb()
       } else {
         null
       }
-    updateScreen { it.copy(modelDownloadMb = modelDownloadMb) }
+    updateScreen { it.copy(modelDownloadMb = modelDownloadMb, modelWaiting = modelWaiting) }
     updateDictationButton()
     // A StateFlow replays its last value; only a failure of our own download is worth reporting.
     if (value is SpeechModelState.Failed && downloadRequested) {

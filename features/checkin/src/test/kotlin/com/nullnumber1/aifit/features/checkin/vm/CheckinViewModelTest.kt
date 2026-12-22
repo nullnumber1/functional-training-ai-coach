@@ -299,8 +299,14 @@ class CheckinViewModelTest {
       assertEquals(1, models.downloads)
       SpeechDownloads.cancel(models)
 
+      models.publish(SpeechModelState.WaitingForConnection(167_000_000L))
+      advanceUntilIdle()
+      assertTrue(viewModel.state.value.modelWaiting)
+      assertEquals(DictationButtonState.Idle, viewModel.state.value.dictationButton)
+
       models.publish(SpeechModelState.Downloading(45_000_000L, 167_000_000L))
       advanceUntilIdle()
+      assertFalse(viewModel.state.value.modelWaiting)
       assertEquals(45 to 167, viewModel.state.value.modelDownloadMb)
       assertEquals(DictationButtonState.Busy, viewModel.state.value.dictationButton)
       viewModel.onDictate()

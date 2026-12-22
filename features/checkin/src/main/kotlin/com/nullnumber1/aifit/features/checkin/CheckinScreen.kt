@@ -82,6 +82,7 @@ import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.UserScroll
@@ -132,6 +133,7 @@ fun CheckinScreen(
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState? = null,
   modelDownloadMb: Pair<Int, Int>? = null,
+  modelWaiting: Boolean = false,
   onPlace: (String) -> Unit = {},
   onToggleCarried: (EquipmentRef) -> Unit = {},
   onTogglePartner: () -> Unit = {},
@@ -356,31 +358,7 @@ fun CheckinScreen(
                 { DictationButton(state = dictationButton, onClick = onDictate) }
               },
             supportingText = {
-              Column {
-                Text(
-                  text =
-                    pluralStringResource(
-                      R.plurals.checkin_note_length,
-                      state.note.length,
-                      state.note.length,
-                      FREE_TEXT_MAX_LENGTH,
-                    ),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                modelDownloadMb?.let { (downloaded, total) ->
-                  Text(
-                    text =
-                      stringResource(
-                        R.string.checkin_model_download_progress,
-                        downloaded,
-                        total,
-                      ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                }
-              }
+              NoteSupportingText(state.note.length, modelDownloadMb, modelWaiting)
             },
             modifier =
               Modifier.fillMaxWidth()
@@ -396,6 +374,41 @@ fun CheckinScreen(
         }
         if (lowWindow) GenerateButton(state.canGenerate, onGenerate)
       }
+    }
+  }
+}
+
+/** The length of the note and, below it, the speech model that arrives or waits. */
+@Composable
+private fun NoteSupportingText(
+  length: Int,
+  modelDownloadMb: Pair<Int, Int>?,
+  modelWaiting: Boolean,
+) {
+  Column {
+    Text(
+      text =
+        pluralStringResource(
+          R.plurals.checkin_note_length,
+          length,
+          length,
+          FREE_TEXT_MAX_LENGTH,
+        ),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    if (modelWaiting) SpeechModelWaitingText()
+    modelDownloadMb?.let { (downloaded, total) ->
+      Text(
+        text =
+          stringResource(
+            R.string.checkin_model_download_progress,
+            downloaded,
+            total,
+          ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
     }
   }
 }

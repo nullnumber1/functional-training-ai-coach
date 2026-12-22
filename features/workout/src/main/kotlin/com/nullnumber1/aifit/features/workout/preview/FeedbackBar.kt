@@ -43,6 +43,7 @@ import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.LoadingDots
+import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.limitInput
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
@@ -68,6 +69,7 @@ fun FeedbackBar(
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState = DictationButtonState.Idle,
   modelDownloadMb: Pair<Int, Int>? = null,
+  modelWaiting: Boolean = false,
   dictationAvailable: Boolean = true,
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
@@ -83,6 +85,7 @@ fun FeedbackBar(
     onDictate = onDictate,
     dictationButton = dictationButton,
     modelDownloadMb = modelDownloadMb,
+    modelWaiting = modelWaiting,
     dictationAvailable = dictationAvailable,
     timeSource = timeSource,
   ) { trailingIcon, supportingText ->
@@ -125,6 +128,7 @@ fun FeedbackBar(
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState = DictationButtonState.Idle,
   modelDownloadMb: Pair<Int, Int>? = null,
+  modelWaiting: Boolean = false,
   dictationAvailable: Boolean = true,
   timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
@@ -140,6 +144,7 @@ fun FeedbackBar(
     onDictate = onDictate,
     dictationButton = dictationButton,
     modelDownloadMb = modelDownloadMb,
+    modelWaiting = modelWaiting,
     dictationAvailable = dictationAvailable,
     timeSource = timeSource,
   ) { trailingIcon, supportingText ->
@@ -177,6 +182,7 @@ private fun FeedbackBarLayout(
   onDictate: () -> Unit,
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
+  modelWaiting: Boolean,
   dictationAvailable: Boolean,
   timeSource: TimeSource.WithComparableMarks,
   modifier: Modifier = Modifier,
@@ -215,7 +221,9 @@ private fun FeedbackBarLayout(
         null
       }
     val supportingText: (@Composable () -> Unit)? =
-      if (downloadMb == null) {
+      if (modelWaiting) {
+        { SpeechModelWaitingText() }
+      } else if (downloadMb == null) {
         null
       } else {
         {

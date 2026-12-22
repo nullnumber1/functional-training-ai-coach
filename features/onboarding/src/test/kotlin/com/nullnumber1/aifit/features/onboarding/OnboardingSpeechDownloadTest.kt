@@ -19,6 +19,7 @@ import com.nullnumber1.aifit.features.onboarding.vm.PreviewPlaces
 import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
@@ -55,6 +56,23 @@ class OnboardingSpeechDownloadTest {
     compose.onNodeWithText("40 of 247 MB").assertDoesNotExist()
     compose.onNodeWithText("Installing").assertDoesNotExist()
     compose.onNodeWithTag(SpeechModelDownloadStatusTags.PROGRESS).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a waiting download shows its text and Cancel stops it`() {
+    val models = FakeSpeechModels().apply { gate = CompletableDeferred() }
+    val viewModel = render(models)
+    compose.runOnIdle {
+      viewModel.downloadModel()
+      models.publish(SpeechModelState.WaitingForConnection(247_000_000L))
+    }
+    compose.waitForIdle()
+
+    compose.onNodeWithText("Waiting for a connection").assertExists()
+    compose.onNodeWithTag(SpeechModelDownloadStatusTags.CANCEL).assertExists().performClick()
+    compose.waitForIdle()
+
+    assertEquals(1, models.cancellations)
   }
 
   @Test

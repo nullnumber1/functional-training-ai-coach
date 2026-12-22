@@ -24,6 +24,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -88,6 +89,14 @@ internal open class DownloadingSpeechModelManager(
       ) {
         return@withLock
       }
+      // The wait is over; the check of the files on disk may take seconds before the first request.
+      mutableState.update { state ->
+        if (state is SpeechModelState.WaitingForConnection) {
+          SpeechModelState.Downloading(model.totalBytes - state.downloadBytes, model.totalBytes)
+        } else {
+          state
+        }
+      }
       try {
         withContext(io) { fetchAndInstall() }
       } catch (cancelled: CancellationException) {
@@ -104,6 +113,27 @@ internal open class DownloadingSpeechModelManager(
         } finally {
           fail(SpeechModelFailure.Storage)
         }
+      }
+    }
+  }
+
+  override fun waitForConnection() {
+    mutableState.update { state ->
+      when (state) {
+        is SpeechModelState.NotInstalled ->
+          SpeechModelState.WaitingForConnection(state.downloadBytes)
+        is SpeechModelState.Failed -> SpeechModelState.WaitingForConnection(state.downloadBytes)
+        else -> state
+      }
+    }
+  }
+
+  override fun stopWaiting() {
+    mutableState.update { state ->
+      if (state is SpeechModelState.WaitingForConnection) {
+        SpeechModelState.NotInstalled(state.downloadBytes)
+      } else {
+        state
       }
     }
   }

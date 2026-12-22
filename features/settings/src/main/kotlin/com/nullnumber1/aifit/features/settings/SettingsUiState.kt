@@ -35,6 +35,8 @@ data class SettingsUiState(
 sealed interface SpeechModelUi {
   data class NotInstalled(val bytes: Long) : SpeechModelUi
 
+  data object WaitingForConnection : SpeechModelUi
+
   data class Downloading(val downloadedBytes: Long, val totalBytes: Long) : SpeechModelUi
 
   data object Installing : SpeechModelUi

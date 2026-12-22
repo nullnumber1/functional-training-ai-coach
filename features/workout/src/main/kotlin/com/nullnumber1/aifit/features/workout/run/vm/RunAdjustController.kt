@@ -105,6 +105,7 @@ internal class RunAdjustController(
                 .filter { !it.completed && !it.locked },
             dictationButton = dictationState.button,
             modelDownloadMb = dictationState.modelDownloadMb,
+            modelWaiting = dictationState.modelWaiting,
             modelDownloadDialog = dictationState.modelDownloadDialog,
           )
         }

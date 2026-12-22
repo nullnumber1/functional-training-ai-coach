@@ -117,6 +117,7 @@ sealed interface SettingsVmUiState {
     /** Absent when no [Dictation] was supplied: the Seed field has no trailing button. */
     val dictationButton: DictationButtonState? = null,
     val modelDownloadMb: Pair<Int, Int>? = null,
+    val modelWaiting: Boolean = false,
     val speechDeleteConfirmation: Boolean = false,
     /** A missing model opens the shared download dialog instead of a snackbar (F11). */
     val modelDownloadDialog: Boolean = false,
@@ -307,6 +308,7 @@ class SettingsViewModel(
               draft = current.draft,
               dictationButton = current.dictationButton,
               modelDownloadMb = current.modelDownloadMb,
+              modelWaiting = current.modelWaiting,
               speechDeleteConfirmation = current.speechDeleteConfirmation,
               modelDownloadDialog = current.modelDownloadDialog,
             )
@@ -563,7 +565,12 @@ class SettingsViewModel(
       } else {
         null
       }
-    local.update { it.copy(modelDownloadMb = progress) }
+    local.update {
+      it.copy(
+        modelDownloadMb = progress,
+        modelWaiting = value is SpeechModelState.WaitingForConnection,
+      )
+    }
     updateDictationButton()
     // A StateFlow replays its last value; only a failure of our own download is worth reporting.
     if (value is SpeechModelState.Failed && downloadRequested) {
@@ -823,6 +830,7 @@ class SettingsViewModel(
     val draft: SettingsDraft = SettingsDraft(),
     val dictationButton: DictationButtonState? = null,
     val modelDownloadMb: Pair<Int, Int>? = null,
+    val modelWaiting: Boolean = false,
     val speechDeleteConfirmation: Boolean = false,
     val modelDownloadDialog: Boolean = false,
     /** Owned by the ViewModel, so the pending confirmation survives rotation. */
@@ -960,6 +968,7 @@ private fun AiFailureKind.toUi(): ConnectionFailureUi =
 private fun SpeechModelState.toUi(): SpeechModelUi =
   when (this) {
     is SpeechModelState.NotInstalled -> SpeechModelUi.NotInstalled(downloadBytes)
+    is SpeechModelState.WaitingForConnection -> SpeechModelUi.WaitingForConnection
     is SpeechModelState.Downloading -> SpeechModelUi.Downloading(downloadedBytes, totalBytes)
     SpeechModelState.Installing -> SpeechModelUi.Installing
     is SpeechModelState.Ready -> SpeechModelUi.Ready(diskBytes)

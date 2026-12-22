@@ -51,6 +51,7 @@ import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
@@ -77,6 +78,7 @@ internal fun DebriefSection(
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
+  modelWaiting: Boolean = false,
   /** Catalog text of both languages, so a title follows the locale after a configuration change. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
   /** Position of what the user has to see first in the current phase. */
@@ -110,6 +112,7 @@ internal fun DebriefSection(
         callbacks,
         dictationButton,
         modelDownloadMb,
+        modelWaiting,
         modifier,
         onStartPlaced,
       )
@@ -152,6 +155,7 @@ private fun QuestionBody(
   callbacks: DebriefCallbacks,
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
+  modelWaiting: Boolean,
   modifier: Modifier = Modifier,
   onStartPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
@@ -214,18 +218,22 @@ private fun QuestionBody(
         label = { Text(stringResource(R.string.summary_debrief_answer)) },
         trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
         supportingText =
-          modelDownloadMb?.let { (downloaded, total) ->
-            {
-              Text(
-                text =
-                  stringResource(
-                    R.string.summary_model_download_progress,
-                    downloaded,
-                    total,
-                  ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
+          if (modelWaiting) {
+            { SpeechModelWaitingText() }
+          } else {
+            modelDownloadMb?.let { (downloaded, total) ->
+              {
+                Text(
+                  text =
+                    stringResource(
+                      R.string.summary_model_download_progress,
+                      downloaded,
+                      total,
+                    ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+              }
             }
           },
         minLines = 2,

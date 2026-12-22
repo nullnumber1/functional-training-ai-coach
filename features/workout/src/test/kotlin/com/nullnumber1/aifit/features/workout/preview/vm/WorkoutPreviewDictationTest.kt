@@ -160,8 +160,14 @@ class WorkoutPreviewDictationTest {
       assertEquals(1, models.downloads)
       assertFalse(content(vm).modelDownloadDialog)
 
+      models.publish(SpeechModelState.WaitingForConnection(167_000_000L))
+      advanceUntilIdle()
+      assertTrue(content(vm).modelWaiting)
+      assertEquals(DictationButtonState.Idle, content(vm).dictationButton)
+
       models.publish(SpeechModelState.Downloading(45_000_000L, 167_000_000L))
       advanceUntilIdle()
+      assertFalse(content(vm).modelWaiting)
       assertEquals(45 to 167, content(vm).modelDownloadMb)
       assertEquals(DictationButtonState.Busy, content(vm).dictationButton)
 
