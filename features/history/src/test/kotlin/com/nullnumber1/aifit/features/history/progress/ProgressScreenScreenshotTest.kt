@@ -174,12 +174,31 @@ class ProgressScreenScreenshotTest {
     )
 
   @Test
+  fun strengthEmptyDark() =
+    capture(
+      ThemeMode.Dark,
+      strengthEmptyProgress,
+      "progress_strength_empty_dark",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
   fun strengthEmptyRussianLight() =
     capture(
       ThemeMode.Light,
       strengthEmptyProgress,
       "progress_strength_empty_ru_light",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun strengthEmptyRussianDark() =
+    capture(
+      ThemeMode.Dark,
+      strengthEmptyProgress,
+      "progress_strength_empty_ru_dark",
       scrollToText = label(R.string.progress_strength_hint),
     )
 
@@ -194,12 +213,32 @@ class ProgressScreenScreenshotTest {
     )
 
   @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun strengthEmptyLargeFontDark() =
+    capture(
+      ThemeMode.Dark,
+      strengthEmptyProgress,
+      "progress_strength_empty_large_font_dark",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun strengthEmptyRussianLargeFontLight() =
     capture(
       ThemeMode.Light,
       strengthEmptyProgress,
       "progress_strength_empty_ru_large_font_light",
+      scrollToText = label(R.string.progress_strength_hint),
+    )
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun strengthEmptyRussianLargeFontDark() =
+    capture(
+      ThemeMode.Dark,
+      strengthEmptyProgress,
+      "progress_strength_empty_ru_large_font_dark",
       scrollToText = label(R.string.progress_strength_hint),
     )
 
