@@ -40,6 +40,8 @@ import com.nullnumber1.aifit.core.model.history.parseRunClock
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
+import com.nullnumber1.aifit.core.ui.technique.TechniqueNameLink
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /** Stable hooks for the Compose test that edits a review row. */
@@ -100,10 +102,11 @@ fun ReviewEditorSheet(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  onTechniqueClick: (TechniqueSheetTarget) -> Unit = {},
 ) {
   val sheetState = rememberReviewEditorSheetState()
   AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
-    ReviewEditorBody(row, onSave, reviewNames)
+    ReviewEditorBody(row, onSave, reviewNames, onTechniqueClick)
   }
 }
 
@@ -112,6 +115,7 @@ internal fun ReviewEditorBody(
   row: ReviewRow,
   onSave: (ReviewValues) -> Unit,
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  onTechniqueClick: (TechniqueSheetTarget) -> Unit = {},
 ) {
   val initial = row.actual ?: ReviewValues()
   val locale = LocalConfiguration.current.locales[0]
@@ -142,7 +146,17 @@ internal fun ReviewEditorBody(
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
   ) {
-    Text(text = row.title.resolve(reviewNames), style = MaterialTheme.typography.titleLarge)
+    val title = row.title.resolve(reviewNames)
+    if (row.technique != null) {
+      TechniqueNameLink(
+        exerciseName = title,
+        onClick = { onTechniqueClick(TechniqueSheetTarget(row.technique, note = row.note)) },
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    } else {
+      Text(text = title, style = MaterialTheme.typography.titleLarge)
+    }
     fields.forEach { field ->
       NumberField(row, field, inputs[field.tag].orEmpty()) { value ->
         inputs = inputs + (field.tag to value)

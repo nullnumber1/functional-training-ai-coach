@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.ui.technique
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -11,6 +12,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
+import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -80,6 +82,10 @@ class TechniqueSheetScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_info_button.png")
   }
 
+  @Test fun nameLinkLight() = captureNameLink(ThemeMode.Light, "technique_name_link_light")
+
+  @Test fun nameLinkDark() = captureNameLink(ThemeMode.Dark, "technique_name_link_dark")
+
   @Test
   fun snackbarHost() {
     compose.setContent {
@@ -88,6 +94,21 @@ class TechniqueSheetScreenshotTest {
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.onRoot().captureRoboImage("src/test/screenshots/technique_snackbar_host.png")
+  }
+
+  private fun captureNameLink(mode: ThemeMode, name: String) {
+    theme.value = ThemeSettings(mode = mode)
+    compose.setContent {
+      AppTheme(theme.value) {
+        Surface { TechniqueNameLink("Back squat", {}, MaterialTheme.typography.titleMedium) }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertScreenLayout()
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf("Back squat"))
+    compose.assertContrastGuard()
+    compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    compose.assertContrastGuardAcrossThemes(theme)
   }
 
   private fun capture(mode: ThemeMode, name: String) {

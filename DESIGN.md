@@ -109,6 +109,7 @@ Input field and keyboard: when focused, the field and the confirm button are vis
 - Every new composable — `@Preview` and a Roborazzi screenshot test (light and dark themes).
 - Every new screen or sheet screenshot test calls `assertScreenLayout()` from the `:core:ui` test fixtures in both `en` and real `ru` locale at fontScale 1 and 2. The check fails on touching sibling elements and on clipped single-line text.
 - Touch targets ≥ `AppTheme.sizes.touchTarget`; primary actions — `AppTheme.sizes.primaryAction`, in the bottom third of the screen.
+- Every exercise and every block opens from any screen. An exercise name opens its technique (in the catalog, the exercise card): the name itself is the target (`TechniqueNameLink` or a clickable row), or, when its tap already does something else, a `TechniqueInfoButton` stands beside it. A block whose exercises are not listed in place carries the `BlockSummary` semantics key and opens a view that lists them; a block listed in place needs no extra tap. `assertLayoutInvariants` fails on a `BlockSummary` without a click action and on plain text equal to one of the `exerciseNames` passed to it.
 - A scroll-edge fade (`fadeOverflowToBackground`) ends only over a container that is transparent on the same `TonalBackground`: no tinted header and no opaque pinned surface at the boundary.
 - Every screen has loading, empty and error states.
 

@@ -4,13 +4,16 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import java.util.Locale
@@ -42,6 +45,13 @@ private val minimumTouchTarget = 48.dp
  * disabled, carries the [ButtonGroupOverflowSlot] key while it has no layout area, or sits inside a
  * scroll container and is clipped by its viewport is skipped.
  *
+ * Every exercise opens from every screen: a text equal to one of [exerciseNames] must sit in a node
+ * with [SemanticsActions.OnClick], its own or an ancestor's. Pass the names the screen draws as
+ * links to an exercise; leave out the title of the exercise's own technique sheet or detail screen.
+ * A node with the [BlockSummary] key stands for a block whose exercises are not listed in place and
+ * must carry a click action itself. Both rules read the unmerged tree below [root], so a name
+ * merged into its row is still judged on its own; ancestors are followed up to the tree root.
+ *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
  * Test Framework fails the case.
@@ -51,6 +61,7 @@ private val minimumTouchTarget = 48.dp
 fun ComposeTestRule.assertLayoutInvariants(
   root: SemanticsNodeInteraction,
   sheetBottomPx: Float? = null,
+  exerciseNames: Set<String> = emptySet(),
 ) {
   enableAccessibilityChecks()
   waitForIdle()
@@ -66,6 +77,8 @@ fun ComposeTestRule.assertLayoutInvariants(
   rootNode.clickableNodes().forEach { node ->
     touchTargetViolation(node, rootNode)?.let(findings::add)
   }
+  findings += exerciseNameViolations(rootNode, exerciseNames)
+  findings += blockSummaryViolations(rootNode)
   val violations = findings.distinct()
   check(violations.isEmpty()) {
     "Layout invariants are violated:\n" + violations.joinToString("\n")
@@ -74,6 +87,45 @@ fun ComposeTestRule.assertLayoutInvariants(
   // explicitly instead of waiting for the next interaction.
   root.tryPerformAccessibilityChecks()
 }
+
+private fun ComposeTestRule.exerciseNameViolations(
+  root: SemanticsNode,
+  exerciseNames: Set<String>,
+): List<String> {
+  if (exerciseNames.isEmpty()) return emptyList()
+  return unmergedNodesBelow(root, SemanticsProperties.Text)
+    .filter { it.isTextNode() && !it.isInsideClickable() }
+    .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+    .filter { it in exerciseNames }
+    .map { "exercise name \"$it\" has no click action and does not open the exercise" }
+}
+
+private fun ComposeTestRule.blockSummaryViolations(root: SemanticsNode): List<String> =
+  unmergedNodesBelow(root, BlockSummary)
+    .filter { it.config.getOrNull(SemanticsActions.OnClick) == null }
+    .map { "block summary \"${it.describeSummary()}\" has no click action" }
+
+/** Unmerged nodes with [key] that are [root] or its descendants; ids match across both trees. */
+private fun ComposeTestRule.unmergedNodesBelow(
+  root: SemanticsNode,
+  key: SemanticsPropertyKey<*>,
+): List<SemanticsNode> =
+  onAllNodes(SemanticsMatcher.keyIsDefined(key), useUnmergedTree = true)
+    .fetchSemanticsNodes()
+    .filter { node -> node.selfAndAncestors().any { it.id == root.id } }
+
+private fun SemanticsNode.selfAndAncestors(): Sequence<SemanticsNode> =
+  generateSequence(this) { it.parent }
+
+private fun SemanticsNode.isInsideClickable(): Boolean =
+  selfAndAncestors().any {
+    it.config.getOrNull(SemanticsActions.OnClick) != null
+  }
+
+/** A summary row keeps its texts in unmerged children, so its own node may have no label. */
+private fun SemanticsNode.describeSummary(): String =
+  config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.isNotBlank() }
+    ?: textNodes().joinToString(" ") { it.describeText() }.ifBlank { "<no text>" }
 
 private fun SemanticsNode.textNodes(): List<SemanticsNode> = buildList {
   if (isTextNode()) add(this@textNodes)

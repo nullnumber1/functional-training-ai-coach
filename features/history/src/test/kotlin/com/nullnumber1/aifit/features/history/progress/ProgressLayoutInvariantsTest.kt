@@ -43,14 +43,14 @@ class ProgressLayoutInvariantsTest(
   @Test
   fun chartsKeepLayoutInvariantsAtTheTop() {
     render()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(LONG_EXERCISE))
   }
 
   @Test
   fun chartsKeepLayoutInvariantsAtTheEndOfTheScroll() {
     render()
     scrollToEnd()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(LONG_EXERCISE))
   }
 
   /**
@@ -85,7 +85,7 @@ class ProgressLayoutInvariantsTest(
           "axis caption $bounds lies outside weekly chart $index ${chart.boundsInRoot}"
         }
       }
-      compose.assertLayoutInvariants(compose.onRoot())
+      compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(LONG_EXERCISE))
     }
   }
 
@@ -161,7 +161,12 @@ class ProgressLayoutInvariantsTest(
                   ),
               ),
           ),
-        metcons = listOf(sampleProgress.metcons.first().copy(exercises = LONG_EXERCISE)),
+        metcons =
+          listOf(
+            sampleProgress.metcons
+              .first()
+              .copy(exercises = listOf(MetconExerciseUi("stretch", LONG_EXERCISE))),
+          ),
         running =
           running.copy(
             repeated =

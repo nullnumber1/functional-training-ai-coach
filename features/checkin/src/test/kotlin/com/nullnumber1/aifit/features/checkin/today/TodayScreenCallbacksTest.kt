@@ -1,6 +1,11 @@
 package com.nullnumber1.aifit.features.checkin.today
 
+import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -9,14 +14,19 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.component.LoadingDotsTags
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.checkin.R
 import com.nullnumber1.aifit.features.checkin.generation.GenerationErrorKind
 import com.nullnumber1.aifit.features.checkin.generation.GenerationTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -160,6 +170,86 @@ class TodayScreenCallbacksTest {
     compose.onNodeWithTag(GenerationTags.CANCEL).assertExists()
   }
 
+  @Test
+  fun `the hero opens the workout`() {
+    setContent(ready(next = nextWorkout))
+
+    compose.onNodeWithTag(TodayActionTags.HERO).performClick()
+
+    assertEquals(listOf("hero"), events)
+  }
+
+  @Test
+  fun `the hero opens the workout while it is in progress`() {
+    setContent(ready(next = nextWorkout.copy(inProgress = true)))
+
+    compose.onNodeWithTag(TodayActionTags.HERO).performClick()
+
+    assertEquals(listOf("hero"), events)
+  }
+
+  @Test
+  fun `a block row opens its block`() {
+    setContent(ready(next = nextWorkout))
+
+    compose.onNodeWithTag(BlockRowTags.action(2)).performScrollTo().performClick()
+
+    assertEquals(listOf("block:2"), events)
+  }
+
+  @Test
+  fun `a block row opens its block while the workout is in progress`() {
+    setContent(ready(next = nextWorkout.copy(inProgress = true)))
+
+    compose.onNodeWithTag(BlockRowTags.action(2)).performScrollTo().performClick()
+
+    assertEquals(listOf("block:2"), events)
+  }
+
+  @Test
+  fun `the hero and every block row are button click targets with a spoken label`() {
+    setContent(ready(next = nextWorkout))
+
+    val hero = compose.onNodeWithTag(TodayActionTags.HERO).fetchSemanticsNode()
+    assertEquals(Role.Button, hero.config[SemanticsProperties.Role])
+    assertEquals(openWorkoutLabel, hero.config[SemanticsActions.OnClick].label)
+
+    nextWorkout.blocks.indices.forEach { index ->
+      val row =
+        compose.onNodeWithTag(BlockRowTags.action(index)).performScrollTo().fetchSemanticsNode()
+      assertEquals(Role.Button, row.config[SemanticsProperties.Role])
+      assertEquals(openBlockLabel, row.config[SemanticsActions.OnClick].label)
+    }
+  }
+
+  @Test
+  fun `every block row is marked as a block summary for the layout guard`() {
+    setContent(ready(next = nextWorkout))
+
+    nextWorkout.blocks.indices.forEach { index ->
+      val row = compose.onNodeWithTag(BlockRowTags.action(index)).fetchSemanticsNode()
+      assertEquals(true, row.config.getOrNull(BlockSummary))
+    }
+  }
+
+  @Test
+  fun `the hero and every block row keep a 48 dp touch target`() {
+    setContent(ready(next = nextWorkout))
+
+    (listOf(TodayActionTags.HERO) + nextWorkout.blocks.indices.map(BlockRowTags::action)).forEach {
+      tag ->
+      val node = compose.onNodeWithTag(tag).performScrollTo().fetchSemanticsNode()
+      val bounds = node.touchBoundsInRoot
+      val minimum = with(node.layoutInfo.density) { 48.dp.toPx() }
+      assertTrue("$tag is ${bounds.width}px wide", bounds.width + 1f >= minimum)
+      assertTrue("$tag is ${bounds.height}px tall", bounds.height + 1f >= minimum)
+    }
+  }
+
+  private val context: Context = ApplicationProvider.getApplicationContext()
+  private val openWorkoutLabel = context.getString(R.string.today_open_workout)
+  private val openBlockLabel = context.getString(R.string.today_open_block)
+
   private val nextWorkout =
     NextWorkoutUi(
       "synthetic-workout",
@@ -168,6 +258,7 @@ class TodayScreenCallbacksTest {
       listOf(
         BlockLine(BlockKind.Warmup, BlockFormat.Flow, 3),
         BlockLine(BlockKind.Strength, BlockFormat.Sets, 2),
+        BlockLine(BlockKind.Metcon, BlockFormat.Intervals, 4),
       ),
       false,
     )
@@ -207,6 +298,8 @@ class TodayScreenCallbacksTest {
             onStartRun = { events += "run" },
             onRetryRunPlaces = { events += "run-retry" },
             onOpenRunSettings = { events += "settings" },
+            onOpenWorkout = { events += "hero" },
+            onOpenBlock = { index -> events += "block:$index" },
           )
         }
       }

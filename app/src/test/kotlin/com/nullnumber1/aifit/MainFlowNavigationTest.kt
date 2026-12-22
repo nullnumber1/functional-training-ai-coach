@@ -75,6 +75,17 @@ class MainFlowNavigationTest {
   }
 
   @Test
+  fun `today preview callbacks push the workout and the block`() {
+    val hero = mutableListOf<NavKey>(Destination.Home)
+    openTodayPreview(hero, "w1", blockIndex = null)
+    assertEquals(listOf<NavKey>(Destination.Home, Destination.WorkoutPreview("w1", null)), hero)
+
+    val block = mutableListOf<NavKey>(Destination.Home)
+    openTodayPreview(block, "w1", blockIndex = 2)
+    assertEquals(listOf<NavKey>(Destination.Home, Destination.WorkoutPreview("w1", 2)), block)
+  }
+
+  @Test
   fun `repeated opening of the same key keeps one entry`() {
     val backStack = mutableListOf<NavKey>(Destination.Home)
 

@@ -106,6 +106,7 @@ internal fun DebriefSection(
             editingKey = null
           },
           onDismiss = { editingKey = null },
+          onTechniqueClick = callbacks.onExerciseClick,
         )
       }
     }

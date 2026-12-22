@@ -28,7 +28,10 @@ internal object PseudoLocaleAllow {
 
   val historyProgress: (String) -> Boolean = { text ->
     text in sampleProgress.exercises.map { it.name } ||
-      text in sampleProgress.metcons.flatMap { listOf(it.formatLabel, it.exercises) } ||
+      text in
+        sampleProgress.metcons.flatMap { metcon ->
+          metcon.exercises.map { it.name } + metcon.formatLabel
+        } ||
       text in
         sampleProgress.attendanceByPlace
           .flatMap { it.byPlace }

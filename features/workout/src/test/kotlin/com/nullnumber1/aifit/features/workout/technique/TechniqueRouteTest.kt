@@ -13,9 +13,11 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
+import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseId
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.technique.TECHNIQUE_SCROLL_TAG
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
@@ -58,6 +60,24 @@ class TechniqueRouteTest {
     compose.onAllNodesWithText("Cat cow").assertCountEquals(2)
     compose.onNodeWithText("Edit").assertIsDisplayed()
     compose.onNodeWithText("No description for this exercise yet").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a locked preview row shows the sheet without an edit button`() {
+    val record = PreviewVmFixtures.record.copy(completedBlocks = setOf(0))
+    val workouts =
+      object : WorkoutRepository by PreviewVmFixtures.workouts {
+        override fun observe(id: String): Flow<WorkoutRecord?> = flowOf(record)
+      }
+    val vm = PreviewVmFixtures.viewModel(workouts = workouts)
+    compose.setContent { AppTheme { Surface { WorkoutPreviewRoute(vm, {}, {}) } } }
+    compose.waitForIdle()
+
+    compose.onAllNodes(hasText("Cat cow") and hasClickAction())[0].performClick()
+    compose.waitForIdle()
+
+    compose.onNodeWithTag(TECHNIQUE_SCROLL_TAG).assertIsDisplayed()
+    compose.onAllNodesWithText("Edit").assertCountEquals(0)
   }
 
   @Test

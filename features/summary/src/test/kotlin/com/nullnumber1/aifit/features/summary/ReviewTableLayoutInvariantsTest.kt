@@ -37,7 +37,7 @@ class ReviewTableLayoutInvariantsTest(
   fun tableShowsTheLongestCatalogName() {
     render()
     compose.onNodeWithText(longestName(), useUnmergedTree = true).assertExists()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(longestName()))
   }
 
   @Test
@@ -47,7 +47,7 @@ class ReviewTableLayoutInvariantsTest(
       check(it(0f, SummaryLayoutFixtures.FAR_PX))
     }
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf(longestName()))
   }
 
   private fun longestName(): String =

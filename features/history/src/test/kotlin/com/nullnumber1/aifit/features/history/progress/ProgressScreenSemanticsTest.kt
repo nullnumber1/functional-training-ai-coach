@@ -164,8 +164,11 @@ class ProgressScreenSemanticsTest {
 
     compose.onNodeWithText("AMRAP").assertExists()
     compose.onNodeWithText("For time").assertExists()
-    compose.onNodeWithText("Burpee, Row").assertExists()
-    compose.onNodeWithText("AMRAP Burpee, Row", substring = true).assertDoesNotExist()
+    // Every name is a separate element, never one comma-glued line with the format (#608).
+    compose.onNodeWithText("Burpee").assertExists()
+    compose.onNodeWithText("Row").assertExists()
+    compose.onNodeWithText("AMRAP Burpee", substring = true).assertDoesNotExist()
+    compose.onNodeWithText("Burpee, Row", substring = true).assertDoesNotExist()
   }
 
   @Test
