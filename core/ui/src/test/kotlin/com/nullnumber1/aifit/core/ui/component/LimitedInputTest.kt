@@ -62,7 +62,7 @@ class LimitedInputTest {
     val insert =
       checkNotNull(field().fetchSemanticsNode().config[SemanticsActions.InsertTextAtCursor].action)
 
-    compose.runOnUiThread { repeat(2) { insert(AnnotatedString("abc")) } }
+    compose.runOnUiThread { repeat(2) { check(insert(AnnotatedString("abc"))) } }
     compose.waitForIdle()
 
     field().assertField("012abca345", TextRange(7))

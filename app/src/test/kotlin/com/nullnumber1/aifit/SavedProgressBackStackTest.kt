@@ -64,7 +64,7 @@ class SavedProgressBackStackTest {
 
     assertTrue(replaceSavedProgress(stack))
 
-    assertEquals(listOf(Destination.Home, Destination.History, detail), stack)
+    assertEquals(listOf<NavKey>(Destination.Home, Destination.History, detail), stack)
   }
 
   @Test
