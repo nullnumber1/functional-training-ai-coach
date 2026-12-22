@@ -41,6 +41,10 @@ internal fun interface TonePlayerFactory {
  * stop the other.
  */
 class TimerTones internal constructor(private val output: ToneOutput) : SignalSink {
+  constructor(
+    context: Context,
+  ) : this(AndroidToneOutput(context, TonePlayerFactory(::AndroidTonePlayer)))
+
   override fun onSignal(signal: TimerSignal) {
     when (signal) {
       is TimerSignal.PhaseChanged -> {

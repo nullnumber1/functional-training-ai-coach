@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.workout.run.service
 
 import android.app.Application
+import android.media.ToneGenerator
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -75,15 +78,13 @@ class TimerRuntimeHolderTest {
   }
 
   @Test
-  fun `the timer runs and restores while a tone player cannot be created`() = runBlocking {
+  @Config(shadows = [NoAudioTrackToneGenerator::class])
+  fun `the timer runs and restores while a tone generator cannot be created`() = runBlocking {
+    val threads = NoAudioTrackToneGenerator.threads
+    threads.clear()
     Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 7)
     SharedPrefsTimerSnapshotStore(app).save(runningSnapshot())
     shadow.clearStartedServices()
-    val threads = mutableListOf<Thread>()
-    TimerRuntimeHolder.tonePlayers = TonePlayerFactory {
-      threads += Thread.currentThread()
-      throw UnsupportedOperationException("no audio track")
-    }
 
     val runtime = TimerRuntimeHolder.get(app)
     withContext(TimerRuntimeHolder.dispatcher) { Unit }
@@ -91,14 +92,14 @@ class TimerRuntimeHolderTest {
     assertNotNull(runtime.status.value)
     assertNotNull(SharedPrefsTimerSnapshotStore(app).load())
     assertTrue(shadow.allStartedServices.any { it.action == WorkoutTimerService.ACTION_SHOW })
-    assertTrue(threads.isEmpty(), "a player was created together with the timer")
+    assertTrue(threads.isEmpty(), "a generator was created together with the timer")
     assertSame(runtime, TimerRuntimeHolder.get(app))
 
     withContext(TimerRuntimeHolder.dispatcher) { runtime.finish() }
 
     assertEquals(TimerPhase.Finished, runtime.status.value?.state?.phase)
     assertTrue(threads.isNotEmpty(), "the finish signal did not try to play")
-    assertTrue(Thread.currentThread() !in threads, "a player was created on the main thread")
+    assertTrue(Thread.currentThread() !in threads, "a generator was created on the main thread")
   }
 
   private fun runningSnapshot() =
@@ -115,4 +116,18 @@ class TimerRuntimeHolderTest {
       finishedAtNanos = null,
       signalledUntilNanos = 0L,
     )
+}
+
+/** An audio system that is out of tracks: the constructor of the generator throws. */
+@Implements(ToneGenerator::class)
+class NoAudioTrackToneGenerator {
+  @Implementation(methodName = "__constructor__")
+  fun create(streamType: Int, volume: Int) {
+    threads += Thread.currentThread()
+    throw UnsupportedOperationException("no audio track for stream $streamType at $volume")
+  }
+
+  companion object {
+    val threads = mutableListOf<Thread>()
+  }
 }
