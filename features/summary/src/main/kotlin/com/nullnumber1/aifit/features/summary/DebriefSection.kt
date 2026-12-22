@@ -23,9 +23,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +77,15 @@ internal fun DebriefSection(
   /** Catalog text of both languages, so a title follows the locale after a configuration change. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
 ) {
+  // Kept above the phases: a draft restored after a process death meets a phase without its row and
+  // is dropped here, instead of waiting in the saved state for the next review (#665).
+  var draft by
+    rememberSaveable(stateSaver = ReviewEditorDraft.Saver) {
+      mutableStateOf<ReviewEditorDraft?>(null)
+    }
+  val editingRow =
+    (phase as? DebriefUiState.Review)?.rows?.firstOrNull { row -> row.key == draft?.key }
+  SideEffect { if (editingRow == null) draft = null }
   when (phase) {
     DebriefUiState.Idle -> Unit
     DebriefUiState.Working ->
@@ -87,26 +98,30 @@ internal fun DebriefSection(
     is DebriefUiState.Question ->
       QuestionBody(phase, callbacks, dictationButton, modelDownloadMb, modifier)
     is DebriefUiState.Review -> {
-      var editingKey by remember { mutableStateOf<String?>(null) }
+      val locale = LocalConfiguration.current.locales[0]
       ReviewTable(
         rows = phase.rows,
         reviewNames = reviewNames,
         onKgChanged = callbacks.onKgChanged,
-        onRowClick = { editingKey = it },
+        onRowClick = { row -> draft = ReviewEditorDraft.of(row, locale) },
         onTechniqueClick = callbacks.onExerciseClick,
         modifier = modifier,
       )
-      val editingRow = editingKey?.let { key -> phase.rows.firstOrNull { it.key == key } }
-      if (editingRow != null) {
+      val openDraft = draft
+      if (editingRow != null && openDraft != null) {
         ReviewEditorSheet(
           row = editingRow,
           reviewNames = reviewNames,
           onSave = { values ->
-            callbacks.onRowEdited(editingRow.key, values)
-            editingKey = null
+            // A second tap may land before the sheet leaves; the values are already applied.
+            if (draft != null) {
+              draft = null
+              callbacks.onRowEdited(editingRow.key, values)
+            }
           },
-          onDismiss = { editingKey = null },
+          onDismiss = { draft = null },
           onTechniqueClick = callbacks.onExerciseClick,
+          draft = openDraft,
         )
       }
     }
@@ -297,7 +312,7 @@ private fun ReviewTable(
   rows: List<ReviewRow>,
   reviewNames: Map<String, ExerciseText>,
   onKgChanged: (String, Double?) -> Unit,
-  onRowClick: (String) -> Unit,
+  onRowClick: (ReviewRow) -> Unit,
   onTechniqueClick: (TechniqueSheetTarget) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -356,7 +371,7 @@ private fun ReviewTable(
         modifier =
           Modifier.fillMaxWidth()
             .clickable(
-              onClick = { onRowClick(row.key) },
+              onClick = { onRowClick(row) },
               onClickLabel = stringResource(R.string.summary_debrief_edit_row),
             )
             .testTag("summary-review-row-${row.key}")
@@ -442,7 +457,7 @@ private fun ReviewValues?.lines(editable: Boolean): List<ReviewLine> {
   return buildList {
     if (!values.done) add(ReviewLine.Skipped)
     // Every done set has a weight cell, even when the debrief did not extract a kg value. A
-    // skipped set has no cell and is not reported as missing a weight.
+    // skipped set or a run has no cell and is not reported as missing a weight.
     if (editable && values.done) add(ReviewLine.KgField(values.kg))
     else values.kg?.let { add(ReviewLine.Kg(it)) }
     values.reps?.let { add(ReviewLine.Reps(it)) }
