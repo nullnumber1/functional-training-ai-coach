@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import java.time.LocalDate
@@ -110,9 +111,11 @@ sealed interface EditChangeUi {
     val note: String? = null,
   ) : EditChangeUi
 
-  data class BlockAdded(val kind: BlockKind) : EditChangeUi
+  /** [block] holds the exercises the edit itself added, not those of the current plan (#627). */
+  data class BlockAdded(val block: BlockSheetTarget) : EditChangeUi
 
-  data class BlockRemoved(val kind: BlockKind) : EditChangeUi
+  /** [block] holds the exercises the block had when the edit removed it (#627). */
+  data class BlockRemoved(val block: BlockSheetTarget) : EditChangeUi
 
   /** One-based block number; the screen shows a plain label, not a path or index. */
   data class BlockChanged(val block: Int) : EditChangeUi

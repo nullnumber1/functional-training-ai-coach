@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.core.ai.usecase.DebriefRunner
 import com.nullnumber1.aifit.core.ai.usecase.DebriefRunnerFactory
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
+import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
@@ -36,6 +37,7 @@ import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.features.summary.BlockSummary
 import com.nullnumber1.aifit.features.summary.DebriefCatalogTexts
 import com.nullnumber1.aifit.features.summary.DebriefUiState
@@ -104,6 +106,8 @@ sealed interface SummaryVmUiState {
   data class Ready(
     val summary: SummaryUiState,
     val blockKinds: List<BlockKind>,
+    /** Exercises of each plan block in the app language, in the order of [blockKinds] (#627). */
+    val blockSheets: List<BlockSheetTarget> = emptyList(),
     /** Both catalog languages, so review titles follow the locale without a new snapshot. */
     val reviewNames: Map<String, ExerciseText> = emptyMap(),
     val saveError: Boolean = false,
@@ -149,6 +153,9 @@ class SummaryViewModel(
 
   private var runner: DebriefRunner? = null
   private var plan: WorkoutPlan? = null
+
+  /** Blocks of the loaded workout; unlike [plan] they do not depend on the debrief. */
+  private var planBlocks: List<Block> = emptyList()
   private var exchange: DebriefExchange? = null
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
@@ -277,7 +284,8 @@ class SummaryViewModel(
       return
     }
     alreadyCompleted = record.status == WorkoutStatus.Completed
-    val blockKinds = record.plan.blocks.map { it.kind }
+    planBlocks = record.plan.blocks
+    val blockKinds = planBlocks.map { it.kind }
     val ratings = decodeRatings(savedStateHandle.get<List<String>>(KEY_BLOCK_RATINGS).orEmpty())
     val savedHowItWent = savedStateHandle.get<String>(KEY_HOW_IT_WENT)
     val howItWent = savedHowItWent.orEmpty().limitFreeText()
@@ -305,6 +313,7 @@ class SummaryViewModel(
             debrief = if (runner != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
+        blockSheets = techniqueTexts.blockSheets(planBlocks),
         reviewNames = reviewNames,
         modelDownloadMb = modelDownloadMb,
       )
@@ -386,7 +395,10 @@ class SummaryViewModel(
     techniqueTexts = texts
     appLanguage = language
     updateReady { ready ->
-      ready.copy(summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)))
+      ready.copy(
+        summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)),
+        blockSheets = texts.blockSheets(planBlocks),
+      )
     }
     true
   }

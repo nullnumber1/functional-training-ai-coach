@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.data.catalog.localizedNames
+import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.Exercise
@@ -26,6 +27,7 @@ import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.FollowUpTurn
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.testing.assertAllTextFromResources
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuard
 import com.nullnumber1.aifit.core.ui.testing.assertContrastGuardAcrossThemes
@@ -484,7 +486,7 @@ class HistoryDetailScreenScreenshotTest {
       howItWent = null,
     )
 
-  /** Every kind of edit-log name in Russian, with the longest names, plus a plain block row. */
+  /** Every kind of edit-log name in Russian, with the longest names, plus a block row. */
   private fun russianEditsDetail(): HistoryDetailUiState.Content =
     sampleDetailContent.copy(
       title = "Сила",
@@ -510,7 +512,9 @@ class HistoryDetailScreenScreenshotTest {
               EditChangeUi.ItemAdded("Отжимание от пола с узкой постановкой рук"),
               EditChangeUi.ItemRemoved("Жим штанги стоя над головой"),
               EditChangeUi.ItemChanged("Приседание со штангой в глубоком седе"),
-              EditChangeUi.BlockAdded(BlockKind.Mobility),
+              EditChangeUi.BlockAdded(
+                BlockSheetTarget(BlockKind.Mobility, BlockFormat.Sets, emptyList()),
+              ),
             ),
           ),
         ),
