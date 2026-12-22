@@ -189,7 +189,8 @@ class HistoryRouteScreenshotTest {
           ),
         ),
       )
-    val listViewModel = HistoryListViewModel(workouts, historyZone)
+    // No rows, so the switch shows no workout count.
+    val listViewModel = HistoryListViewModel(FakeWorkouts(emptyList()), historyZone)
     val progressViewModel = ProgressViewModel(workouts, FakeCatalog(), progressClock, progressZone)
     val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
