@@ -6,19 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -45,6 +41,7 @@ import com.nullnumber1.aifit.core.model.TextMode
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.AssetImage
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.SheetSnackbarHost
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
@@ -262,13 +259,11 @@ fun TechniqueSheetContent(
         onClick = onEdit,
         modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
       ) {
-        Icon(
-          Icons.Default.Edit,
-          contentDescription = null,
-          modifier = Modifier.testTag(TECHNIQUE_EDIT_ICON_TAG),
+        ButtonIconLabel(
+          icon = Icons.Default.Edit,
+          label = stringResource(R.string.technique_edit),
+          iconModifier = Modifier.testTag(TECHNIQUE_EDIT_ICON_TAG),
         )
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.technique_edit))
       }
     }
   }

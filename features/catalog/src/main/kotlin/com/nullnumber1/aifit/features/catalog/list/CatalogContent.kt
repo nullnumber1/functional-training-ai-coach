@@ -74,6 +74,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.CountBadge
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -270,9 +271,11 @@ private fun ContentBody(
               contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-          Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
-          Spacer(Modifier.width(AppTheme.spacing.xs))
-          Text(stringResource(R.string.catalog_filters))
+          ButtonIconLabel(
+            icon = Icons.AutoMirrored.Filled.List,
+            label = stringResource(R.string.catalog_filters),
+            gap = AppTheme.spacing.xs,
+          )
           if (activeFilters > 0) {
             Spacer(Modifier.width(AppTheme.spacing.xs))
             CountBadge(activeFilters, Modifier.testTag(FILTERS_BADGE_TAG))
@@ -586,10 +589,9 @@ private fun EmptyBody(onClearFilters: () -> Unit) {
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      Icon(Icons.Default.Close, contentDescription = null)
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(
-        stringResource(R.string.catalog_clear_filters),
+      ButtonIconLabel(
+        icon = Icons.Default.Close,
+        label = stringResource(R.string.catalog_clear_filters),
         style = MaterialTheme.typography.titleMedium,
       )
     }
@@ -624,9 +626,11 @@ private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      Icon(Icons.Default.Refresh, contentDescription = null)
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(stringResource(R.string.catalog_retry), style = MaterialTheme.typography.titleMedium)
+      ButtonIconLabel(
+        icon = Icons.Default.Refresh,
+        label = stringResource(R.string.catalog_retry),
+        style = MaterialTheme.typography.titleMedium,
+      )
     }
   }
 }

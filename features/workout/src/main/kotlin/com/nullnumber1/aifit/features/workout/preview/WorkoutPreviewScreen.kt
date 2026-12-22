@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +80,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -671,13 +671,13 @@ private fun PreviewStart(
           .fillMaxWidth()
           .heightIn(min = AppTheme.sizes.primaryAction),
     ) {
-      Icon(Icons.Default.PlayArrow, contentDescription = null)
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(
-        stringResource(
-          if (state.inProgress) R.string.preview_continue_workout
-          else R.string.preview_start_workout,
-        ),
+      ButtonIconLabel(
+        icon = Icons.Default.PlayArrow,
+        label =
+          stringResource(
+            if (state.inProgress) R.string.preview_continue_workout
+            else R.string.preview_start_workout,
+          ),
         style = MaterialTheme.typography.titleMedium,
       )
     }

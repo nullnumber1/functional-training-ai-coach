@@ -52,6 +52,9 @@ private val minimumTouchTarget = 48.dp
  * must carry a click action itself. Both rules read the unmerged tree below [root], so a name
  * merged into its row is still judged on its own; ancestors are followed up to the tree root.
  *
+ * The icon of a `ButtonIconLabel` must be 4 to 12 dp from the widest line of its label, also when
+ * the label wraps.
+ *
  * Accessibility checks run for every case as well: the helper enables the Compose accessibility
  * checks on the rule and runs them on the current screen, so an error reported by the Accessibility
  * Test Framework fails the case.
@@ -79,6 +82,7 @@ fun ComposeTestRule.assertLayoutInvariants(
   }
   findings += exerciseNameViolations(rootNode, exerciseNames)
   findings += blockSummaryViolations(rootNode)
+  findings += iconLabelGapViolations(rootNode)
   val violations = findings.distinct()
   check(violations.isEmpty()) {
     "Layout invariants are violated:\n" + violations.joinToString("\n")
@@ -106,7 +110,7 @@ private fun ComposeTestRule.blockSummaryViolations(root: SemanticsNode): List<St
     .map { "block summary \"${it.describeSummary()}\" has no click action" }
 
 /** Unmerged nodes with [key] that are [root] or its descendants; ids match across both trees. */
-private fun ComposeTestRule.unmergedNodesBelow(
+internal fun ComposeTestRule.unmergedNodesBelow(
   root: SemanticsNode,
   key: SemanticsPropertyKey<*>,
 ): List<SemanticsNode> =
@@ -267,7 +271,7 @@ private fun SemanticsNode.isScrollContainer(): Boolean =
     config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null ||
     config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
 
-private fun SemanticsNode.textLayouts(): List<TextLayoutResult> {
+internal fun SemanticsNode.textLayouts(): List<TextLayoutResult> {
   val action = config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return emptyList()
   val layouts = mutableListOf<TextLayoutResult>()
   if (!action(layouts)) return emptyList()

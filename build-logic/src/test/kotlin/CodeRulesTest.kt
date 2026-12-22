@@ -49,6 +49,53 @@ class CodeRulesTest {
   }
 
   @Test
+  fun `a button with its own icon and text is caught in production only`() {
+    val code =
+      """
+      Button(onClick = onSave, enabled = ready) {
+        Icon(Icons.Default.Check, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text("Save")
+      }
+      OutlinedButton(onClick = {}, content = { Icon(add, null); Text("Add") })
+      FilledTonalButton({}) {
+        if (icon != null) Icon(icon, null)
+        Text("Open")
+      }
+      ElevatedButton(onClick = {}) { Icon(add, null); Text("Add") }
+      TextButton(
+        onClick = {},
+      )
+      {
+        Row { Icon(add, null); Text("Add") }
+      }
+      """
+    val found = prod(code)
+    assertEquals(listOf(1, 6, 7, 11, 12), lines(found))
+    assertEquals(
+      setOf("a button with its own Icon and Text; use ButtonIconLabel"),
+      found.map { it.message }.toSet(),
+    )
+    assertEquals(emptyList(), test(code))
+  }
+
+  @Test
+  fun `a button with the shared label, one part or neighbours of its own passes`() {
+    val code =
+      """
+      Button(onClick = onSave) { ButtonIconLabel(Icons.Default.Check, "Save") }
+      Button(onClick = onSave) { Text("Save") }
+      IconButton(onClick = onBack) { Icon(back, null); Text("Back") }
+      Icon(add, null)
+      Button(onClick = {}) { Text("Add") }
+      Icon(add, null)
+      Button(onClick = {}) { Text("Icon(add, null)") } // Icon(add, null)
+      @Composable private fun Button(label: String) { Icon(add, null); Text(label) }
+      """
+    assertEquals(emptyList(), prod(code))
+  }
+
+  @Test
   fun `documentation addresses are caught in production code and resources`() {
     val code =
       """

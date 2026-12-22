@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +57,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.model.GeoPoint
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -215,13 +216,12 @@ private fun MapActions(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(MapEditorTags.SET),
     ) {
-      Icon(
-        Icons.Default.Check,
-        contentDescription = null,
-        modifier = Modifier.testTag(MapEditorTags.SET_ICON),
+      ButtonIconLabel(
+        icon = Icons.Default.Check,
+        label = stringResource(R.string.settings_map_set),
+        iconModifier = Modifier.testTag(MapEditorTags.SET_ICON),
+        style = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
       )
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(stringResource(R.string.settings_map_set), textAlign = TextAlign.Center)
     }
     Button(
       onClick = onCancel,
