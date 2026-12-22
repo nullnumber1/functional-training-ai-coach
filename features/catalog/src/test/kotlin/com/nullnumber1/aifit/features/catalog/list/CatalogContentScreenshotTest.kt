@@ -236,28 +236,11 @@ class CatalogContentScreenshotTest {
           onQuery = {},
           onTogglePattern = { pattern ->
             events += "pattern:${pattern.name}"
-            val filter = state.value.filter
-            val patterns = filter.patterns
-            state.value =
-              state.value.copy(
-                filter =
-                  filter.copy(
-                    patterns = if (pattern in patterns) patterns - pattern else patterns + pattern,
-                  ),
-              )
+            state.value = state.value.toggled(pattern)
           },
           onToggleEquipment = { equipment ->
             events += "equipment:${equipment.name}"
-            val filter = state.value.filter
-            val selected = filter.equipment
-            state.value =
-              state.value.copy(
-                filter =
-                  filter.copy(
-                    equipment =
-                      if (equipment in selected) selected - equipment else selected + equipment,
-                  ),
-              )
+            state.value = state.value.toggled(equipment)
           },
           onClearFilters = {
             events += "clear"
@@ -501,4 +484,22 @@ class CatalogContentScreenshotTest {
     ApplicationProvider.getApplicationContext<Context>()
       .resources
       .getQuantityString(resId, count, *args)
+}
+
+private fun CatalogUiState.Content.toggled(pattern: MovementPattern): CatalogUiState.Content {
+  val patterns = filter.patterns
+  return copy(
+    filter =
+      filter.copy(patterns = if (pattern in patterns) patterns - pattern else patterns + pattern),
+  )
+}
+
+private fun CatalogUiState.Content.toggled(equipment: Equipment): CatalogUiState.Content {
+  val selected = filter.equipment
+  return copy(
+    filter =
+      filter.copy(
+        equipment = if (equipment in selected) selected - equipment else selected + equipment,
+      ),
+  )
 }
