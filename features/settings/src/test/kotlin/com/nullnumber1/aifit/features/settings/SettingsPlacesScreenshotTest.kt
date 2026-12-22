@@ -54,6 +54,26 @@ class SettingsPlacesScreenshotTest {
   @Test fun pickerFontScaleTwo() = capturePicker(ThemeMode.Light, 2f, "equipment_picker_font_2")
 
   @Test
+  fun pickerCarriedLight() =
+    capturePicker(
+      ThemeMode.Light,
+      1f,
+      "equipment_picker_carried_light",
+      target = PickerTarget.Carried,
+      placeName = null,
+    )
+
+  @Test
+  fun pickerCarriedFontScaleTwo() =
+    capturePicker(
+      ThemeMode.Light,
+      2f,
+      "equipment_picker_carried_font_2",
+      target = PickerTarget.Carried,
+      placeName = null,
+    )
+
+  @Test
   @Config(sdk = [35], qualifiers = "en-w360dp-h891dp-xxhdpi", fontScale = 2f)
   fun placeSheetNarrowFontScaleTwo() =
     captureNarrowPlace(LONG_PLACE_NAME_EN, "places_sheet_en_narrow_font_2")
@@ -88,6 +108,7 @@ class SettingsPlacesScreenshotTest {
             results = emptyList(),
             selected = emptySet(),
             onEvent = {},
+            placeName = "Gym",
           )
         }
       }
@@ -132,15 +153,22 @@ class SettingsPlacesScreenshotTest {
     capture(name)
   }
 
-  private fun capturePicker(mode: ThemeMode, scale: Float, name: String) {
+  private fun capturePicker(
+    mode: ThemeMode,
+    scale: Float,
+    name: String,
+    target: PickerTarget = PickerTarget.Place("gym"),
+    placeName: String? = "Gym",
+  ) {
     render(mode, scale) {
       EquipmentPickerSheetContent(
-        target = PickerTarget.Place("gym"),
+        target = target,
         query = "",
         suggestions = sampleSuggestions,
         results = emptyList(),
         selected = emptySet(),
         onEvent = {},
+        placeName = placeName,
       )
     }
     capture(name)
@@ -258,6 +286,7 @@ class SettingsPlacesRussianScreenshotTest {
             results = emptyList(),
             selected = emptySet(),
             onEvent = {},
+            placeName = "Спортзал",
           )
         }
       }
@@ -284,6 +313,15 @@ class SettingsPlacesRussianScreenshotTest {
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun pickerRussianFont2() = captureRussianPicker("equipment_picker_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun pickerCarriedRussianFont2() =
+    captureRussianPicker(
+      "equipment_picker_carried_ru_font_2",
+      target = PickerTarget.Carried,
+      placeName = null,
+    )
 
   @Test
   @Config(sdk = [35], qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
@@ -323,6 +361,7 @@ class SettingsPlacesRussianScreenshotTest {
             results = emptyList(),
             selected = emptySet(),
             onEvent = {},
+            placeName = "Спортзал",
           )
         }
       }
@@ -353,22 +392,28 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
-  private fun captureRussianPicker(name: String) {
+  private fun captureRussianPicker(
+    name: String,
+    target: PickerTarget = PickerTarget.Place("ru-gym"),
+    placeName: String? = "Спортзал",
+  ) {
     compose.setContent {
       AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {
           EquipmentPickerSheetContent(
-            target = PickerTarget.Place("ru-gym"),
+            target = target,
             query = "Гантели и гири для силовых тренировок",
             suggestions = sampleSuggestions,
             results = emptyList(),
             selected = emptySet(),
             onEvent = {},
+            placeName = placeName,
           )
         }
       }
     }
     compose.waitForIdle()
+    compose.assertNoMidWordLineBreaks()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
