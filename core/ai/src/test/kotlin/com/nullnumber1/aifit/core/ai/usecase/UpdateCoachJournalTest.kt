@@ -265,12 +265,20 @@ private class JournalStoreFake(private val latestEntry: CoachJournalEntry?) :
   CoachJournalRepository {
   val saved = mutableListOf<CoachJournalEntry>()
 
+  /** The workouts each saved entry was said to cover. */
+  val coveredIds = mutableListOf<Set<String>>()
+
   override fun observeLatest(): Flow<CoachJournalEntry?> = flowOf(saved.lastOrNull() ?: latestEntry)
 
   override suspend fun latest(): CoachJournalEntry? = saved.lastOrNull() ?: latestEntry
 
   override suspend fun save(entry: CoachJournalEntry) {
     saved += entry
+  }
+
+  override suspend fun saveCovering(entry: CoachJournalEntry, workoutIds: Set<String>) {
+    coveredIds += workoutIds
+    save(entry)
   }
 
   override suspend fun all(): List<CoachJournalEntry> = saved.toList()
@@ -660,6 +668,59 @@ class UpdateCoachJournalTest {
         )
       }
   }
+
+  @Test
+  fun `a count above the completed workouts waits for five new ones and sends only them`() =
+    runTest {
+      // Three covered workouts were deleted before the count followed deletions.
+      val damaged = JournalEnv(journalHistory = journalHistory(7), latest = journalEntry("Old", 10))
+      assertEquals(JournalOutcome.NotDue, damaged.updater.updateIfDue())
+      assertTrue(damaged.client.calls.isEmpty())
+      val repaired = damaged.journal.latest()
+      assertEquals(journalEntry("Old", 7), repaired)
+
+      // The repair happens once: an unchanged history adds nothing.
+      assertEquals(JournalOutcome.NotDue, damaged.updater.updateIfDue())
+      assertEquals(1, damaged.journal.saved.size)
+
+      val four = JournalEnv(journalHistory = journalHistory(11), latest = repaired)
+      assertEquals(JournalOutcome.NotDue, four.updater.updateIfDue())
+
+      val five = JournalEnv(journalHistory = journalHistory(12), latest = repaired)
+      assertEquals(JournalOutcome.Updated, five.updater.updateIfDue())
+      assertEquals(
+        listOf("Workout 07", "Workout 08", "Workout 09", "Workout 10", "Workout 11"),
+        Regex("Workout \\d+").findAll(five.userMessage()).map { it.value }.toList(),
+      )
+      assertEquals(12, five.journal.saved.single().coveredCompletedCount)
+    }
+
+  @Test
+  fun `each batch names the oldest workouts that its entry covers`() = runTest {
+    val env =
+      JournalEnv(
+        journalHistory = journalHistory(12),
+        latest = journalEntry("Previous synthetic journal", 2),
+        answers = listOf(journalAnswer("First batch"), journalAnswer("Second batch")),
+      )
+
+    assertEquals(JournalOutcome.Updated, env.updater.updateIfDue())
+
+    assertEquals(listOf(7, 12), env.journal.saved.map { it.coveredCompletedCount })
+    assertEquals(listOf(workoutIds(7), workoutIds(12)), env.journal.coveredIds)
+  }
+
+  @Test
+  fun `a corrected count names every completed workout`() = runTest {
+    val env = JournalEnv(journalHistory = journalHistory(7), latest = journalEntry("Old", 10))
+
+    assertEquals(JournalOutcome.NotDue, env.updater.updateIfDue())
+
+    assertEquals(listOf(workoutIds(7)), env.journal.coveredIds)
+  }
+
+  /** Ids of the [count] oldest workouts of [journalHistory]. */
+  private fun workoutIds(count: Int): Set<String> = List(count) { "w$it" }.toSet()
 }
 
 private class StaleCountWorkouts(

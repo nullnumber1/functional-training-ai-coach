@@ -75,7 +75,7 @@ class RoomBackupPlacesTest {
   private val pool = RoomEquipmentPoolRepository(db.customEquipmentDao())
   private val carried = RoomCarriedEquipmentRepository(db.carriedEquipmentDao())
   private val profile = RoomProfileRepository(db.profileDao())
-  private val journal = RoomCoachJournalRepository(db.coachJournalDao())
+  private val journal = RoomCoachJournalRepository(db)
   private val catalog =
     RoomCatalogRepository(
       listOf(

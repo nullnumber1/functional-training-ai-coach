@@ -90,7 +90,16 @@ class UpdateCoachJournal(
       // One read supplies both the count and the records: a completion between two queries
       // would otherwise stay uncovered forever.
       val completed = workouts.recent(Int.MAX_VALUE)
-      val newCount = completed.size - (latest?.coveredCompletedCount ?: 0)
+      val covered = minOf(latest?.coveredCompletedCount ?: 0, completed.size)
+      // A count above the history is stale after old deletions. The corrected one is stored:
+      // recomputed on every call, it would swallow each new workout until the history caught up.
+      if (latest != null && covered < latest.coveredCompletedCount) {
+        journal.saveCovering(
+          latest.copy(coveredCompletedCount = covered),
+          completed.oldestIds(covered),
+        )
+      }
+      val newCount = completed.size - covered
       if (newCount < JOURNAL_EVERY_COMPLETED) JournalOutcome.NotDue
       else rewrite(ai, key, latest?.text, completed, newCount)
     }
@@ -148,9 +157,14 @@ class UpdateCoachJournal(
               JournalOutcome.Failed(AiFailureKind.InvalidAnswer)
             } else {
               val at = Instant.fromEpochMilliseconds(now.toEpochMilli())
-              journal.save(CoachJournalEntry(text, at, covered + batch.size))
-              previous = text
               covered += batch.size
+              // The history was read before the request; the ids let the store leave out the
+              // workouts deleted since then.
+              journal.saveCovering(
+                CoachJournalEntry(text, at, covered),
+                completed.oldestIds(covered),
+              )
+              previous = text
               JournalOutcome.Updated
             }
           }
@@ -199,3 +213,7 @@ class UpdateCoachJournal(
     .getOrNull()
     ?.takeIf { it.isNotEmpty() && it.length <= MAX_JOURNAL_CHARS }
 }
+
+/** Ids of the [count] oldest workouts of a list ordered by the latest completion first. */
+private fun List<WorkoutRecord>.oldestIds(count: Int): Set<String> =
+  takeLast(count).mapTo(mutableSetOf()) { it.id }

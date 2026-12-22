@@ -407,6 +407,8 @@ internal class FakeJournal(private val text: String?) : CoachJournalRepository {
 
   override suspend fun save(entry: CoachJournalEntry) = unused()
 
+  override suspend fun saveCovering(entry: CoachJournalEntry, workoutIds: Set<String>) = unused()
+
   override suspend fun all(): List<CoachJournalEntry> = emptyList()
 
   override suspend fun replaceAll(entries: List<CoachJournalEntry>) = unused()

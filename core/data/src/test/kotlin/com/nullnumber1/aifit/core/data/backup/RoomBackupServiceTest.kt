@@ -119,7 +119,7 @@ class RoomBackupServiceTest {
     // Tests still seed the gym inventory through the legacy bridge.
     @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
-  private val journal = RoomCoachJournalRepository(db.coachJournalDao())
+  private val journal = RoomCoachJournalRepository(db)
   private val capturingJournal = CapturingJournal(journal)
   private val service =
     RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
@@ -146,6 +146,9 @@ class RoomBackupServiceTest {
     override suspend fun latest() = delegate.latest()
 
     override suspend fun save(entry: CoachJournalEntry) = delegate.save(entry)
+
+    override suspend fun saveCovering(entry: CoachJournalEntry, workoutIds: Set<String>) =
+      delegate.saveCovering(entry, workoutIds)
 
     override suspend fun all() = delegate.all()
 
@@ -737,5 +740,26 @@ class RoomBackupServiceTest {
       first.getValue("journal").jsonArray[0].jsonObject.getValue("created_at"),
     )
     assertEquals(first, rootOf(capturingService.export()))
+  }
+
+  @Test
+  fun `a delete after an import lowers the restored journal count`() = runTest {
+    val ids =
+      List(3) { index ->
+        workouts.createGenerated(plan("session $index"), null, 3, at(index)).also {
+          workouts.complete(it, Feedback(7, null, emptyMap()), at(index))
+        }
+      }
+    journal.save(CoachJournalEntry("Synthetic summary.", at(10), 2))
+    val exported = service.export()
+    clearData()
+    assertTrue(service.import(exported) is ImportResult.Imported)
+
+    workouts.delete(ids[2])
+    assertEquals(2, journal.latest()?.coveredCompletedCount)
+    workouts.delete(ids[0])
+    assertEquals(1, journal.latest()?.coveredCompletedCount)
+    workouts.delete(ids[1])
+    assertEquals(0, journal.latest()?.coveredCompletedCount)
   }
 }
