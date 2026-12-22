@@ -87,30 +87,7 @@ internal const val HISTORY_ROW_TAG = "history_row"
 internal const val HISTORY_MONTH_HEADER_TAG = "history_month_header"
 internal const val HISTORY_STATUS_BADGE_TAG = "history_status_badge"
 
-/**
- * Standalone workout history (F13) for previews and tests. The app renders this view inside
- * [HistorySwitcherScreen], where selecting Progress keeps the top bar and the switch in place.
- */
-@Composable
-fun HistoryListScreen(
-  state: HistoryListUiState,
-  onOpen: (String) -> Unit,
-  onOpenProgress: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  HistorySwitcherScreen(
-    view = HistoryView.Workouts,
-    onSelectView = { view -> if (view == HistoryView.Progress) onOpenProgress() },
-    listState = state,
-    progressState = ProgressUiState.Loading,
-    onOpen = onOpen,
-    onSelectExercise = {},
-    onRetryLoad = {},
-    modifier = modifier,
-  )
-}
-
-/** The state-driven content of the Workouts view, shared with [HistorySwitcherScreen]. */
+/** The state-driven content of the Workouts view in [HistorySwitcherScreen]. */
 @Composable
 internal fun HistoryListContent(
   state: HistoryListUiState,
@@ -358,7 +335,7 @@ private fun WorkoutStatus.labelRes(): Int =
     WorkoutStatus.Completed -> R.string.history_status_completed
   }
 
-/** Synthetic rows for the standalone screen, previews and screenshots. Newest first. */
+/** Synthetic rows for previews and screenshots. Newest first. */
 internal val sampleHistoryRows =
   listOf(
     HistoryRowUi(
@@ -412,11 +389,24 @@ internal val sampleHistoryRows =
     ),
   )
 
+@Composable
+private fun WorkoutsPreview(state: HistoryListUiState) {
+  HistorySwitcherScreen(
+    view = HistoryView.Workouts,
+    onSelectView = {},
+    listState = state,
+    progressState = ProgressUiState.Loading,
+    onOpen = {},
+    onSelectExercise = {},
+    onRetryLoad = {},
+  )
+}
+
 @Preview(name = "History list, two months, light")
 @Composable
 private fun HistoryListContentLightPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
-    Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+    Surface { WorkoutsPreview(HistoryListUiState.Content(sampleHistoryRows)) }
   }
 }
 
@@ -424,24 +414,24 @@ private fun HistoryListContentLightPreview() {
 @Composable
 private fun HistoryListContentDarkPreview() {
   AppTheme(ThemeSettings(mode = ThemeMode.Dark)) {
-    Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+    Surface { WorkoutsPreview(HistoryListUiState.Content(sampleHistoryRows)) }
   }
 }
 
 @Preview(name = "History list, empty")
 @Composable
 private fun HistoryListEmptyPreview() {
-  AppTheme { Surface { HistoryListScreen(HistoryListUiState.Empty, {}, {}) } }
+  AppTheme { Surface { WorkoutsPreview(HistoryListUiState.Empty) } }
 }
 
 @Preview(name = "History list, loading")
 @Composable
 private fun HistoryListLoadingPreview() {
-  AppTheme { Surface { HistoryListScreen(HistoryListUiState.Loading, {}, {}) } }
+  AppTheme { Surface { WorkoutsPreview(HistoryListUiState.Loading) } }
 }
 
 @Preview(name = "History list, error")
 @Composable
 private fun HistoryListErrorPreview() {
-  AppTheme { Surface { HistoryListScreen(HistoryListUiState.Error, {}, {}) } }
+  AppTheme { Surface { WorkoutsPreview(HistoryListUiState.Error) } }
 }

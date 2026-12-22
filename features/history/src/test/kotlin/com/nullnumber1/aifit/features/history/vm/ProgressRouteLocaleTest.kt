@@ -4,6 +4,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistoryView
 import java.util.Locale
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -11,7 +12,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** The connected progress screen gets its dates from the UI locale, not the process default. */
+/**
+ * The Progress view of the connected History gets its dates from the UI locale, not the process
+ * default.
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class ProgressRouteLocaleTest {
@@ -31,7 +35,20 @@ class ProgressRouteLocaleTest {
           ),
         )
       val viewModel = ProgressViewModel(workouts, FakeCatalog(), progressClock, progressZone)
-      compose.setContent { AppTheme { Surface { ProgressRoute(viewModel, {}) } } }
+      val listViewModel = HistoryListViewModel(workouts, progressZone)
+      compose.setContent {
+        AppTheme {
+          Surface {
+            HistoryRoute(
+              viewModel = listViewModel,
+              progressViewModel = viewModel,
+              view = HistoryView.Progress,
+              onViewChange = {},
+              onOpen = {},
+            )
+          }
+        }
+      }
       compose.waitForIdle()
 
       val content = viewModel.state.value as ProgressVmState.Content

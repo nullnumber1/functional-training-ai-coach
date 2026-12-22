@@ -11,6 +11,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,10 +32,14 @@ class ProgressTechniqueTest {
     val selected = mutableListOf<String>()
     compose.setContent {
       AppTheme {
-        ProgressScreen(
-          state = sampleProgress,
-          onBack = {},
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = sampleProgress,
+          onOpen = {},
           onSelectExercise = { selected += it },
+          onRetryLoad = {},
           techniqueOf = { _, name -> TechniqueContent(name, emptyList(), listOf("$name step")) },
         )
       }
@@ -55,10 +62,14 @@ class ProgressTechniqueTest {
     val asked = mutableListOf<String>()
     compose.setContent {
       AppTheme {
-        ProgressScreen(
-          state = sampleProgress,
-          onBack = {},
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = sampleProgress,
+          onOpen = {},
           onSelectExercise = {},
+          onRetryLoad = {},
           techniqueOf = { id, name ->
             asked += id
             TechniqueContent(name, emptyList(), listOf("$name step"))

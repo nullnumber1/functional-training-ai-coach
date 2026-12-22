@@ -7,17 +7,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.HistoryView
 
-@Preview(name = "History list route")
-@Composable
-private fun HistoryListRoutePreview() {
-  val viewModel = remember {
-    HistoryListViewModel(FakeWorkouts(listOf(completedWorkout)), historyZone)
-  }
-  AppTheme {
-    Surface { HistoryListRoute(viewModel, onOpen = {}, onOpenProgress = {}) }
-  }
-}
-
 @Preview(name = "History detail route")
 @Composable
 private fun HistoryDetailRoutePreview() {
@@ -57,20 +46,5 @@ private fun HistoryRoutePreview() {
         onOpen = {},
       )
     }
-  }
-}
-
-@Preview(name = "Progress route")
-@Composable
-private fun ProgressRoutePreview() {
-  val viewModel = remember {
-    ProgressViewModel(
-      FakeWorkouts(listOf(completedWorkout, completedWorkout.copy(id = "w2"))),
-      FakeCatalog(),
-      zone = historyZone,
-    )
-  }
-  AppTheme {
-    Surface { ProgressRoute(viewModel, onBack = {}) }
   }
 }

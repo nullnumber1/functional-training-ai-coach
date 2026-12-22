@@ -14,6 +14,9 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.technique.TECHNIQUE_INFO_TAG
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -40,7 +43,17 @@ class ProgressTechniqueButtonLayoutTest {
         DeviceConfigurationOverride.FontScale(current.fontScale) then
           DeviceConfigurationOverride.Locales(LocaleList(current.locale)),
       ) {
-        AppTheme { ProgressScreen(progress(current.name), {}, {}) }
+        AppTheme {
+          HistorySwitcherScreen(
+            view = HistoryView.Progress,
+            onSelectView = {},
+            listState = HistoryListUiState.Loading,
+            progressState = progress(current.name),
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
       }
     }
     for (locale in listOf("en", "ru")) {

@@ -11,6 +11,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.EntranceSemantics
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -67,7 +70,19 @@ class ProgressEntranceTest {
 
   private fun setContent() {
     compose.setContent {
-      AppTheme { Surface { ProgressScreen(sampleProgress, {}, {}) } }
+      AppTheme {
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Progress,
+            onSelectView = {},
+            listState = HistoryListUiState.Loading,
+            progressState = sampleProgress,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
+      }
     }
   }
 

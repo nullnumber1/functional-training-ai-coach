@@ -19,9 +19,12 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.LONG_EN_TITLE
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.test.assertEquals
@@ -136,10 +139,15 @@ class HistoryBadgePlacementTest {
       AppTheme {
         val widthPx = referenceWidth.value
         if (widthPx == null) {
-          HistoryListScreen(
-            HistoryListUiState.Content(listOf(historyRow(title, WorkoutStatus.Cancelled))),
+          HistorySwitcherScreen(
+            view = HistoryView.Workouts,
+            onSelectView = {},
+            listState =
+              HistoryListUiState.Content(listOf(historyRow(title, WorkoutStatus.Cancelled))),
+            progressState = ProgressUiState.Loading,
             onOpen = {},
-            onOpenProgress = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
           )
         } else {
           Box(Modifier.width(with(compose.density) { widthPx.toDp() })) {
@@ -180,10 +188,14 @@ class HistoryBadgePlacementTest {
   private fun show(title: String, status: WorkoutStatus) {
     compose.setContent {
       AppTheme {
-        HistoryListScreen(
-          HistoryListUiState.Content(listOf(historyRow(title, status))),
+        HistorySwitcherScreen(
+          view = HistoryView.Workouts,
+          onSelectView = {},
+          listState = HistoryListUiState.Content(listOf(historyRow(title, status))),
+          progressState = ProgressUiState.Loading,
           onOpen = {},
-          onOpenProgress = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
         )
       }
     }

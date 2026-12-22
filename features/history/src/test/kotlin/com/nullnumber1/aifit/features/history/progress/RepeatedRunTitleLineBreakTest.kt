@@ -15,9 +15,12 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -106,7 +109,15 @@ class RepeatedRunTitleLineBreakTest {
     val state = repeatedRunsProgress.copy(running = running.copy(repeated = listOf(repeated)))
     compose.setContent {
       AppTheme {
-        ProgressScreen(state, {}, {})
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = state,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
         // Same theme and content color as the title, without the line-break overrides.
         TonalBackground { Text(STYLE_PROBE, style = MaterialTheme.typography.titleMedium) }
       }

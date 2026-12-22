@@ -12,16 +12,19 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.animatorDurationScale
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.list.HistoryRowUi
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.sampleProgress
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -95,6 +98,46 @@ class HistorySwitcherTest {
     compose.runOnIdle { view = HistoryView.Workouts }
     compose.waitForIdle()
     assertEquals(listOffset, listScroll.firstVisibleItemIndex)
+  }
+
+  @Test
+  fun `a tap on an exercise in Progress reports its id`() {
+    val selected = mutableListOf<String>()
+    showProgress(sampleProgress, onSelectExercise = { selected += it })
+
+    compose.onNodeWithText("Bench press").performScrollTo().performClick()
+
+    assertEquals(listOf("bench-press"), selected)
+  }
+
+  @Test
+  fun `Retry in the Progress error reports a retry`() {
+    var retries = 0
+    showProgress(ProgressUiState.Error, onRetryLoad = { retries++ })
+
+    compose.onNodeWithText(label(CoreR.string.error_state_retry)).performClick()
+
+    assertEquals(1, retries)
+  }
+
+  private fun showProgress(
+    state: ProgressUiState,
+    onSelectExercise: (String) -> Unit = {},
+    onRetryLoad: () -> Unit = {},
+  ) {
+    compose.setContent {
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = state,
+          onOpen = {},
+          onSelectExercise = onSelectExercise,
+          onRetryLoad = onRetryLoad,
+        )
+      }
+    }
   }
 
   /** Enough rows for the list to scroll at the test screen height. */

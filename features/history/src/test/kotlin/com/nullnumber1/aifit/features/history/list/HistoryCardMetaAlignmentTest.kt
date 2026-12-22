@@ -9,8 +9,11 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.test.assertTrue
@@ -59,7 +62,17 @@ class HistoryCardMetaAlignmentTest {
 
   private fun show() {
     compose.setContent {
-      AppTheme { HistoryListScreen(HistoryListUiState.Content(listOf(row())), {}, {}) }
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Workouts,
+          onSelectView = {},
+          listState = HistoryListUiState.Content(listOf(row())),
+          progressState = ProgressUiState.Loading,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
+      }
     }
   }
 

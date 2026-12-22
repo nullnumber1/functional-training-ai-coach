@@ -57,8 +57,10 @@ import com.nullnumber1.aifit.features.checkin.R as CheckinR
 import com.nullnumber1.aifit.features.checkin.today.RUN_PLACE_CONFIRM_TAG
 import com.nullnumber1.aifit.features.checkin.vm.TodayRoute
 import com.nullnumber1.aifit.features.checkin.vm.TodayViewModel
-import com.nullnumber1.aifit.features.history.vm.HistoryListRoute
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.vm.HistoryListViewModel
+import com.nullnumber1.aifit.features.history.vm.HistoryRoute
+import com.nullnumber1.aifit.features.history.vm.ProgressViewModel
 import com.nullnumber1.aifit.features.workout.R as WorkoutR
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunRoute
 import com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunViewModel
@@ -168,6 +170,7 @@ class RunSessionFlowTest {
       )
     }
     val history = remember { HistoryListViewModel(workouts, zone, FixedClock(now)) }
+    val progress = remember { ProgressViewModel(workouts, RunCatalog, FixedClock(now), zone) }
     var step by remember { mutableStateOf(Step.Today) }
     var runId by remember { mutableStateOf("") }
     when (step) {
@@ -210,7 +213,14 @@ class RunSessionFlowTest {
           workoutId = runId,
         )
       }
-      Step.History -> HistoryListRoute(viewModel = history, onOpen = {}, onOpenProgress = {})
+      Step.History ->
+        HistoryRoute(
+          viewModel = history,
+          progressViewModel = progress,
+          view = HistoryView.Workouts,
+          onViewChange = {},
+          onOpen = {},
+        )
     }
   }
 

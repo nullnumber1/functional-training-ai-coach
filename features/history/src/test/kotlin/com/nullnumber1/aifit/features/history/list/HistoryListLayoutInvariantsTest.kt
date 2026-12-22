@@ -11,8 +11,11 @@ import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.HYPHENATED_RU_TITLE
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -59,7 +62,19 @@ class HistoryListLayoutInvariantsTest(
   private fun render(rows: List<HistoryRowUi> = rows()) {
     compose.setContent {
       matrix.Content {
-        AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+        AppTheme {
+          Surface {
+            HistorySwitcherScreen(
+              view = HistoryView.Workouts,
+              onSelectView = {},
+              listState = HistoryListUiState.Content(rows),
+              progressState = ProgressUiState.Loading,
+              onOpen = {},
+              onSelectExercise = {},
+              onRetryLoad = {},
+            )
+          }
+        }
       }
     }
     compose.waitForIdle()

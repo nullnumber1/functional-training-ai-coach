@@ -6,7 +6,7 @@ An Android app that plans your functional training session for today, runs it wi
 <img src="features/checkin/src/test/screenshots/today_ready_light.png" width="200" alt="Today">
 <img src="features/workout/src/test/screenshots/workout_preview_full_light.png" width="200" alt="Workout preview">
 <img src="features/workout/src/test/screenshots/run_work_light.png" width="200" alt="Work timer">
-<img src="features/history/src/test/screenshots/progress_full_light.png" width="200" alt="Progress">
+<img src="features/history/src/test/screenshots/history_switcher_progress_light.png" width="200" alt="Progress">
 </p>
 
 ## Features

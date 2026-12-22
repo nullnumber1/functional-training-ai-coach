@@ -40,7 +40,21 @@ class HistoryRouteScreenshotTest {
         FakeWorkouts(listOf(completedWorkout)),
         historyZone,
       )
-    compose.setContent { AppTheme { Surface { HistoryListRoute(viewModel, {}, {}) } } }
+    val hiddenProgress =
+      ProgressViewModel(FakeWorkouts(emptyList()), FakeCatalog(), progressClock, progressZone)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          HistoryRoute(
+            viewModel = viewModel,
+            progressViewModel = hiddenProgress,
+            view = HistoryView.Workouts,
+            onViewChange = {},
+            onOpen = {},
+          )
+        }
+      }
+    }
     compose.waitForIdle()
 
     assertAllTextFromResources(
@@ -73,8 +87,22 @@ class HistoryRouteScreenshotTest {
         ),
         historyZone,
       )
+    val hiddenProgress =
+      ProgressViewModel(FakeWorkouts(emptyList()), FakeCatalog(), progressClock, progressZone)
     val theme = mutableStateOf(ThemeSettings())
-    compose.setContent { AppTheme(theme.value) { Surface { HistoryListRoute(viewModel, {}, {}) } } }
+    compose.setContent {
+      AppTheme(theme.value) {
+        Surface {
+          HistoryRoute(
+            viewModel = viewModel,
+            progressViewModel = hiddenProgress,
+            view = HistoryView.Workouts,
+            onViewChange = {},
+            onOpen = {},
+          )
+        }
+      }
+    }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
@@ -141,33 +169,42 @@ class HistoryRouteScreenshotTest {
     captureProgress(ThemeMode.Light, "progress_route_large_font_light")
 
   private fun captureProgress(mode: ThemeMode, name: String) {
-    val viewModel =
-      ProgressViewModel(
-        FakeWorkouts(
-          listOf(
-            weightedWorkout("w1", "2026-10-05T12:00:00Z", "squat", 80.0),
-            weightedWorkout("w2", "2026-11-09T12:00:00Z", "squat", 82.5),
-            weightedWorkout("w3", "2026-12-07T12:00:00Z", "squat", 85.0),
-            metconWorkout(
-              "m1",
-              "2026-10-05T12:00:00Z",
-              BlockFormat.Amrap,
-              MetconResult(0, 5, 12, null, false),
-            ),
-            metconWorkout(
-              "m2",
-              "2026-12-07T12:00:00Z",
-              BlockFormat.Amrap,
-              MetconResult(0, 6, 3, null, false),
-            ),
+    val workouts =
+      FakeWorkouts(
+        listOf(
+          weightedWorkout("w1", "2026-10-05T12:00:00Z", "squat", 80.0),
+          weightedWorkout("w2", "2026-11-09T12:00:00Z", "squat", 82.5),
+          weightedWorkout("w3", "2026-12-07T12:00:00Z", "squat", 85.0),
+          metconWorkout(
+            "m1",
+            "2026-10-05T12:00:00Z",
+            BlockFormat.Amrap,
+            MetconResult(0, 5, 12, null, false),
+          ),
+          metconWorkout(
+            "m2",
+            "2026-12-07T12:00:00Z",
+            BlockFormat.Amrap,
+            MetconResult(0, 6, 3, null, false),
           ),
         ),
-        FakeCatalog(),
-        progressClock,
-        progressZone,
       )
+    val listViewModel = HistoryListViewModel(workouts, historyZone)
+    val progressViewModel = ProgressViewModel(workouts, FakeCatalog(), progressClock, progressZone)
     val theme = mutableStateOf(ThemeSettings(mode = mode))
-    compose.setContent { AppTheme(theme.value) { Surface { ProgressRoute(viewModel, {}) } } }
+    compose.setContent {
+      AppTheme(theme.value) {
+        Surface {
+          HistoryRoute(
+            viewModel = listViewModel,
+            progressViewModel = progressViewModel,
+            view = HistoryView.Progress,
+            onViewChange = {},
+            onOpen = {},
+          )
+        }
+      }
+    }
     compose.waitForIdle()
     compose.assertScreenLayout()
     compose.assertContrastGuard()
