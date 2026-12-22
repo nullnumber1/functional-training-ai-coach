@@ -107,7 +107,7 @@ class CheckinViewModelSavedStateTest {
       val second =
         CheckinViewModel(
           optionsGenerator().apply {
-            options = checkinOptions(Place("home", "Home", PlaceType.Home))
+            options = syntheticOptions(Place("home", "Home", PlaceType.Home))
           },
           savedState = snapshot(handle),
         )
@@ -167,14 +167,14 @@ class CheckinViewModelSavedStateTest {
       .filterNot { Modifier.isStatic(it.modifiers) }
       .onEach { it.isAccessible = true }
 
-  private fun checkinOptions(vararg places: Place) =
+  private fun syntheticOptions(vararg places: Place) =
     CheckinOptions(
       places = places.toList().ifEmpty { listOf(home(), studio()) },
       carriedPool = setOf(kettlebell),
     )
 
   private fun optionsGenerator(vararg results: GenerationOutcome) =
-    FakeGenerator(*results).apply { options = checkinOptions() }
+    FakeGenerator(*results).apply { options = syntheticOptions() }
 
   private fun home() = Place("home", "Home", PlaceType.Home)
 
