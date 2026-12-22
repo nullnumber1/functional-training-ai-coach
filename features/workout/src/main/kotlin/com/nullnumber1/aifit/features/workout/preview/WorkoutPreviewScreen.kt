@@ -94,6 +94,7 @@ import com.nullnumber1.aifit.core.ui.component.isLowWindow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -367,6 +368,7 @@ private fun ContentBody(
                     )
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(scrollState)
+                    .keepCursorClearOfFades(scrollState)
                     .padding(AppTheme.spacing.l)
                     .testTag(PreviewActionTags.SCROLL),
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),

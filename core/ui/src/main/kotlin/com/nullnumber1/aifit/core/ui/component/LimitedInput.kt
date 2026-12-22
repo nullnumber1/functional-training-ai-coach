@@ -5,18 +5,59 @@ import androidx.compose.foundation.text.input.delete
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import com.nullnumber1.aifit.core.model.EditedText
 import com.nullnumber1.aifit.core.model.LimitedEdit
 import com.nullnumber1.aifit.core.model.limitEdit
 
 /** The value and the change callback of a text field that has a limit. */
 class LimitedInput
-internal constructor(val value: TextFieldValue, val onValueChange: (TextFieldValue) -> Unit)
+internal constructor(
+  val value: TextFieldValue,
+  /**
+   * For a field that is higher than its viewport: the screen follows the cursor also when it moves
+   * without a change of the text (#722).
+   */
+  val followCursor: VisualTransformation,
+  val onValueChange: (TextFieldValue) -> Unit,
+)
+
+/**
+ * A field that takes a value shows its cursor only when the text of its layout changes, so a cursor
+ * moved by a key, a tap or its handle leaves the screen. An invisible annotation with the number of
+ * [moves] makes the text differ after every move, and the field shows the cursor again.
+ */
+private data class CursorMoves(val moves: Int) : VisualTransformation {
+  override fun filter(text: AnnotatedString): TransformedText {
+    if (text.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
+    val marked = buildAnnotatedString {
+      append(text)
+      addStringAnnotation(CURSOR_MOVES, moves.toString(), start = 0, end = text.length)
+    }
+    return TransformedText(marked, OffsetMapping.Identity)
+  }
+}
+
+private const val CURSOR_MOVES = "cursorMoves"
+
+/**
+ * The field follows the start of a selection. While only the end is dragged, the start may be far
+ * away, and following it would pull the screen from under the finger. A keyboard that only changes
+ * its composition does not move the cursor; a tap on the same place counts as a move.
+ */
+private fun TextFieldValue.movedCursor(before: TextFieldValue): Boolean =
+  if (selection == before.selection) selection.collapsed && composition == before.composition
+  else selection.collapsed || selection.start != before.selection.start
 
 /**
  * Connects [text] of the screen state to a field that takes at most [maxLength] characters (#702).
@@ -32,10 +73,12 @@ fun rememberLimitedInput(
   var held by remember { mutableStateOf(TextFieldValue(text)) }
   val shown = if (held.text == text) held else held.copy(text = text)
   SideEffect { held = shown }
-  return LimitedInput(shown) { changed ->
+  var moves by remember { mutableIntStateOf(0) }
+  return LimitedInput(shown, CursorMoves(moves)) { changed ->
     val before = held
     val accepted = before.limited(changed, maxLength)
     held = accepted
+    if (accepted.movedCursor(before)) moves++
     if (accepted.text != before.text) onTextChange(accepted.text)
   }
 }

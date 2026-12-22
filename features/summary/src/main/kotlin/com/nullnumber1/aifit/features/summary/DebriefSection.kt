@@ -211,6 +211,7 @@ private fun QuestionBody(
       OutlinedTextField(
         value = input.value,
         onValueChange = input.onValueChange,
+        visualTransformation = input.followCursor,
         label = { Text(stringResource(R.string.summary_debrief_answer)) },
         trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
         supportingText =
