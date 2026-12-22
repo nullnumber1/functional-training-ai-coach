@@ -21,7 +21,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
@@ -104,16 +106,36 @@ internal fun Configuration.toWidgetConfiguration(): WidgetConfiguration =
  * Re-renders pinned widgets when the app language or the font scale changes. The value at the start
  * is skipped: a new process already refreshes the widgets through the other observers, which also
  * covers a change made while the process was not running.
+ *
+ * The system may hold back a new configuration while the process is cached, and it reports the last
+ * one when the process leaves that state. A language change wakes the process for
+ * [WidgetDateChangeReceiver]; a font scale change does not, so it can wait for the next wake-up.
+ *
+ * [refreshed] gets every configuration after its refresh, also after a failed one.
  */
 internal fun observeConfigurationForWidget(
   configuration: StateFlow<WidgetConfiguration>,
   scope: CoroutineScope,
+  refreshed: MutableStateFlow<WidgetConfiguration> = MutableStateFlow(configuration.value),
   updater: WidgetUpdater,
 ): Job {
   val initial = configuration.value
   return scope.launch {
-    configuration.dropWhile { it == initial }.collect { updater.updateIsolated() }
+    configuration
+      .dropWhile { it == initial }
+      .collect {
+        updater.updateIsolated()
+        refreshed.value = it
+      }
   }
+}
+
+/** Returns when the widgets are [refreshed] for the current [configuration]. */
+internal suspend fun awaitWidgetRefresh(
+  configuration: StateFlow<WidgetConfiguration>,
+  refreshed: StateFlow<WidgetConfiguration>,
+) {
+  combine(configuration, refreshed) { current, done -> current == done }.first { it }
 }
 
 /** One failed update must not cancel observation of later changes. */

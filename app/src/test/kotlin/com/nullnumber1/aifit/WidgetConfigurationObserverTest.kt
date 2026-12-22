@@ -5,7 +5,10 @@ import android.os.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
@@ -63,5 +66,58 @@ class WidgetConfigurationObserverTest {
 
     assertEquals(2, attempts)
     job.cancel()
+  }
+
+  @Test
+  fun `waiting ends after the refresh for the last configuration`() = runTest {
+    val configuration = MutableStateFlow(english)
+    val refreshed = MutableStateFlow(english)
+    val gate = Channel<Unit>()
+    val observer = observeConfigurationForWidget(configuration, this, refreshed) { gate.receive() }
+    configuration.value = russian
+    val waiting = launch { awaitWidgetRefresh(configuration, refreshed) }
+    runCurrent()
+    assertTrue(waiting.isActive, "the refresh has not ended")
+
+    configuration.value = russian.copy(fontScale = 2f)
+    gate.send(Unit)
+    runCurrent()
+    assertTrue(waiting.isActive, "a newer configuration is not refreshed yet")
+
+    gate.send(Unit)
+    runCurrent()
+    assertTrue(waiting.isCompleted)
+    observer.cancel()
+  }
+
+  @Test
+  fun `waiting ends when nothing changed or the change was taken back`() = runTest {
+    val configuration = MutableStateFlow(english)
+    val refreshed = MutableStateFlow(english)
+    awaitWidgetRefresh(configuration, refreshed)
+
+    configuration.value = russian
+    val waiting = launch { awaitWidgetRefresh(configuration, refreshed) }
+    runCurrent()
+    assertTrue(waiting.isActive)
+    configuration.value = english
+    runCurrent()
+
+    assertTrue(waiting.isCompleted)
+  }
+
+  @Test
+  fun `waiting ends after a failed refresh`() = runTest {
+    val configuration = MutableStateFlow(english)
+    val refreshed = MutableStateFlow(english)
+    val observer =
+      observeConfigurationForWidget(configuration, this, refreshed) {
+        error("synthetic widget failure")
+      }
+    configuration.value = russian
+
+    awaitWidgetRefresh(configuration, refreshed)
+
+    observer.cancel()
   }
 }

@@ -59,6 +59,26 @@ class AifitApp :
     MutableStateFlow(resources.configuration.toWidgetConfiguration())
   }
 
+  private val refreshedWidgetConfiguration by lazy { MutableStateFlow(widgetConfiguration.value) }
+
+  /**
+   * Refreshes the pinned widgets if the resources have a configuration that the widgets do not know
+   * yet. A configuration that [onConfigurationChanged] already reported is not refreshed again. The
+   * result waits for the end of the refresh. Main thread only, like [onConfigurationChanged].
+   */
+  internal fun refreshWidgetsForConfiguration(): WidgetUpdater {
+    readWidgetConfiguration()
+    return WidgetUpdater { awaitWidgetRefresh(widgetConfiguration, refreshedWidgetConfiguration) }
+  }
+
+  /**
+   * Always reads the resources: they put the best supported language first, and the configuration
+   * that the system reports keeps the order of the user, so the two can differ for one setting.
+   */
+  private fun readWidgetConfiguration() {
+    widgetConfiguration.value = resources.configuration.toWidgetConfiguration()
+  }
+
   override fun onCreate() {
     super.onCreate()
     SpeechDownloads.install(this)
@@ -74,6 +94,7 @@ class AifitApp :
     )
     observeConfigurationForWidget(
       configuration = widgetConfiguration,
+      refreshed = refreshedWidgetConfiguration,
       scope = graph.applicationScope,
       updater = WidgetUpdater { widgetUpdater.updateAll() },
     )
@@ -83,6 +104,6 @@ class AifitApp :
 
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
-    widgetConfiguration.value = newConfig.toWidgetConfiguration()
+    readWidgetConfiguration()
   }
 }
