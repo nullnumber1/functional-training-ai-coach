@@ -16,8 +16,6 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.TextLanguage
-import com.nullnumber1.aifit.core.model.WorkoutPlan
-import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
@@ -147,8 +145,8 @@ class SummaryViewModel(
   private var modelDownloadMb: Pair<Int, Int>? = null
   private var downloadRequested = false
 
-  private var runner: DebriefRunner? = null
-  private var plan: WorkoutPlan? = null
+  /** The loaded workout while the voice debrief is on; null keeps the legacy save path. */
+  private var debriefRecord: WorkoutRecord? = null
   private var exchange: DebriefExchange? = null
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
@@ -286,10 +284,9 @@ class SummaryViewModel(
     if (savedHowItWent != null && savedHowItWent != howItWent) {
       savedStateHandle[KEY_HOW_IT_WENT] = howItWent
     }
-    val factory = debriefRunnerFactory
-    if (factory != null) {
-      plan = record.plan
-      runner = prepareDebrief(record, factory)
+    if (debriefRunnerFactory != null) {
+      loadDebriefTexts()
+      debriefRecord = record
     }
     mutableState.value =
       SummaryVmUiState.Ready(
@@ -302,7 +299,7 @@ class SummaryViewModel(
               },
             effort = savedStateHandle.get<Int>(KEY_EFFORT)?.takeIf { it in MIN_EFFORT..MAX_EFFORT },
             howItWent = howItWent,
-            debrief = if (runner != null) DebriefUiState.Idle else null,
+            debrief = if (debriefRecord != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
         reviewNames = reviewNames,
@@ -322,14 +319,11 @@ class SummaryViewModel(
   private fun language(): TextLanguage = catalog?.language() ?: TextLanguage.EN
 
   /**
-   * Reads the review text for the current language and builds the debrief runner. The read shares
-   * [languageReads] with [followLanguage]: a switch that arrives meanwhile waits here and is
-   * applied after this snapshot, instead of being overwritten by it.
+   * Reads the review text for the current language. The read shares [languageReads] with
+   * [followLanguage]: a switch that arrives meanwhile waits here and is applied after this
+   * snapshot, instead of being overwritten by it.
    */
-  private suspend fun prepareDebrief(
-    record: WorkoutRecord,
-    factory: DebriefRunnerFactory,
-  ): DebriefRunner = languageReads.withLock {
+  private suspend fun loadDebriefTexts() = languageReads.withLock {
     val (language, resolved) = readDebriefCatalog()
     reviewNames = resolved.reviewNames
     if (resolved.techniqueComplete) {
@@ -339,7 +333,24 @@ class SummaryViewModel(
       // No complete snapshot exists yet: keep partial names while leaving appLanguage unset.
       techniqueTexts = resolved.technique
     }
-    factory.create(
+  }
+
+  /**
+   * Builds the runner of one request, so the question comes in the app language of this moment with
+   * the exercise names of that language. When the catalog text cannot be read, the names of the
+   * last snapshot stay. A switch during the read is newer, so the read repeats for the latest
+   * language.
+   */
+  private suspend fun currentRunner(
+    record: WorkoutRecord,
+    factory: DebriefRunnerFactory,
+  ): DebriefRunner {
+    var language: TextLanguage
+    do {
+      language = language()
+      applyLanguage(language)
+    } while (language != language())
+    return factory.create(
       plan = record.plan,
       metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
       language = language,
@@ -349,8 +360,8 @@ class SummaryViewModel(
 
   /**
    * Reads the catalog text for the current language. A switch during the read is newer than the
-   * snapshot, so the read repeats once for the latest language: the runner and the review text then
-   * agree on the language the user has now.
+   * snapshot, so the read repeats once for the latest language: the review text then agrees with
+   * the language the user has now.
    */
   private suspend fun readDebriefCatalog(): Pair<TextLanguage, DebriefCatalogTexts> {
     val requested = language()
@@ -365,7 +376,8 @@ class SummaryViewModel(
   /**
    * Keeps the technique text of the review in the app language after a switch in settings. Only the
    * technique is replaced: entered weights, editor results and model notes stay as the user left
-   * them. The running debrief keeps its language and exercise names, so it is not restarted.
+   * them. A switch starts no request and does not translate an open question; the next request
+   * takes the new language in [currentRunner].
    *
    * A failed catalog read retries a bounded number of times with backoff while this language stays
    * current; a newer emission cancels the pending backoff through `collectLatest`.
@@ -395,38 +407,32 @@ class SummaryViewModel(
     val current = mutableState.value
     if (alreadyCompleted || saving) return
     if (current !is SummaryVmUiState.Ready || !canFinish(current)) return
-    if (runner != null) saveExtracted(current) else save(current)
+    if (debriefRecord != null) saveExtracted(current) else save(current)
   }
 
   /** The debrief must reach the review table before extracted facts can be written. */
   private fun canFinish(current: SummaryVmUiState.Ready): Boolean =
-    current.summary.canSave && (runner == null || current.summary.debrief is DebriefUiState.Review)
+    current.summary.canSave &&
+      (debriefRecord == null || current.summary.debrief is DebriefUiState.Review)
 
   /** Starts the bounded exchange from the dictated note (F19). */
   private suspend fun continueDebrief() {
     val current = mutableState.value as? SummaryVmUiState.Ready ?: return
-    if (runner == null || !current.summary.canSave || busy) return
+    if (debriefRecord == null || !current.summary.canSave || busy) return
     exchange = DebriefExchange(current.summary.howItWent)
     followUps = 0
     sendDebrief()
   }
 
-  /**
-   * Sends the whole exchange again, including every earlier question and answer (F19). The note
-   * stays editable between requests, so each request takes it from the current state.
-   */
+  /** Sends the whole exchange again, including every earlier question and answer (F19). */
   private suspend fun sendDebrief() {
-    val current = mutableState.value as? SummaryVmUiState.Ready ?: return
-    val active = runner
-    val previous = exchange
-    if (active == null || previous == null || busy) return
-    val currentExchange = previous.copy(text = current.summary.howItWent)
-    exchange = currentExchange
+    val currentExchange = exchange ?: return
+    if (busy) return
     busy = true
     updateDebrief(DebriefUiState.Working)
     val extraction =
       try {
-        active(currentExchange)
+        extract(currentExchange)
       } catch (cancellation: CancellationException) {
         busy = false
         throw cancellation
@@ -443,7 +449,7 @@ class SummaryViewModel(
         editedRows.clear()
         val question = extraction.question?.takeIf { it.isNotBlank() && followUps < MAX_FOLLOW_UPS }
         if (question == null) {
-          val currentPlan = plan
+          val currentPlan = debriefRecord?.plan
           if (currentPlan != null) {
             updateDebrief(
               DebriefUiState.Review(
@@ -465,6 +471,18 @@ class SummaryViewModel(
     }
   }
 
+  /**
+   * Runs one request. The note and the app language can change between requests and while the names
+   * are read, so both are taken right before the send.
+   */
+  private suspend fun extract(answered: DebriefExchange): DebriefExtraction {
+    val record = checkNotNull(debriefRecord) { "invariant: an exchange requires a loaded workout" }
+    val factory = checkNotNull(debriefRunnerFactory) { "invariant: a debrief requires a factory" }
+    val runner = currentRunner(record, factory)
+    val note = (mutableState.value as? SummaryVmUiState.Ready)?.summary?.howItWent
+    return runner(answered.copy(text = note ?: answered.text))
+  }
+
   /** Records one bounded follow-up and resends the whole exchange. */
   private suspend fun sendAnswer() {
     val phase = (mutableState.value as? SummaryVmUiState.Ready)?.summary?.debrief
@@ -477,7 +495,7 @@ class SummaryViewModel(
 
   /** Stops asking and reviews the facts collected so far, even when a question is open. */
   private fun enough() {
-    val currentPlan = plan
+    val currentPlan = debriefRecord?.plan
     val facts = debriefFacts
     if (busy || currentPlan == null || facts == null) return
     updateDebrief(
@@ -679,13 +697,6 @@ class SummaryViewModel(
     navigation.send(SummaryNavigation.Done)
   }
 
-  private fun ratings(summary: SummaryUiState): Map<Int, BlockRating> =
-    summary.blocks
-      .mapIndexedNotNull { index, block ->
-        block.rating?.let { index to it }
-      }
-      .toMap()
-
   /** Keeps the unfinished draft across process death (coordinator's review of #94). */
   private fun persist(summary: SummaryUiState) {
     savedStateHandle[KEY_EFFORT] = summary.effort
@@ -697,17 +708,6 @@ class SummaryViewModel(
         },
       )
   }
-
-  private fun decodeRatings(encoded: List<String>): Map<Int, BlockRating> =
-    encoded
-      .mapNotNull { entry ->
-        val parts = entry.split(':', limit = 2)
-        val index = parts.getOrNull(0)?.toIntOrNull()
-        val rating =
-          parts.getOrNull(1)?.let { name -> BlockRating.entries.firstOrNull { it.name == name } }
-        if (index != null && rating != null) index to rating else null
-      }
-      .toMap()
 
   private fun updateSaveError(failed: Boolean) {
     val current = mutableState.value
