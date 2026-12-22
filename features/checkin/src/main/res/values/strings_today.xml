@@ -25,8 +25,8 @@
   <string name="today_no_workouts">No workouts yet</string>
   <string name="today_last_workout_today">Last workout today</string>
   <plurals name="today_last_workout_days">
-    <item quantity="one">Last workout %d day ago</item>
-    <item quantity="other">Last workout %d days ago</item>
+    <item quantity="one">Last workout %d&#160;day ago</item>
+    <item quantity="other">Last workout %d&#160;days ago</item>
   </plurals>
   <string name="today_generating">Building your workout</string>
   <string name="today_generating_late">Picking exercises</string>

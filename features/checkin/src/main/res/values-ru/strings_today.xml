@@ -25,10 +25,10 @@
   <string name="today_no_workouts">Тренировок пока нет</string>
   <string name="today_last_workout_today">Последняя тренировка сегодня</string>
   <plurals name="today_last_workout_days">
-    <item quantity="one">Последняя тренировка %d день назад</item>
-    <item quantity="few">Последняя тренировка %d дня назад</item>
-    <item quantity="many">Последняя тренировка %d дней назад</item>
-    <item quantity="other">Последняя тренировка около %d дней назад</item>
+    <item quantity="one">Последняя тренировка %d&#160;день назад</item>
+    <item quantity="few">Последняя тренировка %d&#160;дня назад</item>
+    <item quantity="many">Последняя тренировка %d&#160;дней назад</item>
+    <item quantity="other">Последняя тренировка около %d&#160;дней назад</item>
   </plurals>
   <string name="today_generating">Составляем тренировку</string>
   <string name="today_generating_late">Подбираем упражнения</string>

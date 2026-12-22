@@ -194,6 +194,10 @@ class TodayScreenScreenshotTest {
   fun noWorkoutLargeFontLight() = capture(ready(), ThemeMode.Light, "today_no_workout_en_font_2")
 
   @Test
+  @Config(fontScale = 2f)
+  fun noWorkoutLargeFontDark() = capture(ready(), ThemeMode.Dark, "today_no_workout_en_dark_font_2")
+
+  @Test
   fun noWorkoutNeverTrainedEnglish() =
     capture(ready(days = null), ThemeMode.Light, "today_no_workout_never_en_font_1")
 
@@ -417,6 +421,16 @@ class TodayScreenScreenshotTest {
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun noWorkoutRussianLargeFont() =
     capture(ready(days = 21), ThemeMode.Light, "today_no_workout_ru_font_2")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun noWorkoutRussianDark() =
+    capture(ready(days = 21), ThemeMode.Dark, "today_no_workout_ru_dark_font_1")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun noWorkoutRussianDarkLargeFont() =
+    capture(ready(days = 21), ThemeMode.Dark, "today_no_workout_ru_dark_font_2")
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
