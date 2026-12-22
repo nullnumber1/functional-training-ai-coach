@@ -78,6 +78,10 @@ interface WorkoutDao : WorkoutDaoBase {
   /** `delete`: one workout; children go with it by ON DELETE CASCADE (#403). */
   @Query("DELETE FROM workout WHERE id = :id") suspend fun delete(id: String)
 
+  /** `start`, `restart`, `createRunSession`: a workout in progress other than [id] (F7). */
+  @Query("SELECT id FROM workout WHERE status = 'in_progress' AND id != :id LIMIT 1")
+  suspend fun otherInProgressId(id: String): String?
+
   /** Ids of the completed workouts in the order of [recent]: latest completion first. */
   @Query("SELECT id FROM workout WHERE status = 'completed' ORDER BY completed_at DESC")
   suspend fun completedIds(): List<String>

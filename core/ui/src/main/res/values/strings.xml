@@ -55,4 +55,5 @@
     <item quantity="one">%d second</item>
     <item quantity="other">%d seconds</item>
   </plurals>
+  <string name="workout_in_progress_first">Finish or cancel the current workout first</string>
 </resources>

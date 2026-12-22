@@ -12,6 +12,7 @@ import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Feedback
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
@@ -55,7 +56,7 @@ class RoomDebriefDraftTest {
       },
     )
 
-  /** A run session is stored in progress and cancels nothing, so several can be open at once. */
+  /** Only one workout is in progress at a time, so end the previous one before the next. */
   private suspend fun inProgress(): String = repo.createRunSession(plan, "gym", at)
 
   private suspend fun withDraft(): String = inProgress().also { repo.saveDebriefDraft(it, draft) }
@@ -75,7 +76,7 @@ class RoomDebriefDraftTest {
   @Test
   fun `a draft belongs to one workout and changes nothing in its record`() = runTest {
     val id = inProgress()
-    val other = inProgress()
+    val other = repo.createGenerated(plan, null, 1, at)
     val before = repo.get(id)
 
     repo.saveDebriefDraft(id, draft)
@@ -86,7 +87,10 @@ class RoomDebriefDraftTest {
 
   @Test
   fun `finishing or dropping the workout removes its draft only`() = runTest {
-    val kept = withDraft()
+    // A second workout in progress is refused, so the foreign row is stored past the repository.
+    val kept = inProgress()
+    repo.complete(kept, feedback, at)
+    db.workoutLogDao().upsertDebriefDraft(draft.toEntity(kept))
 
     assertDraftEndsWith("complete") { repo.complete(it, feedback, at) }
     assertDraftEndsWith("pending debrief") { repo.completePendingDebrief(it, feedback, at) }
@@ -105,6 +109,28 @@ class RoomDebriefDraftTest {
     // A write that was still on its way must not bring the draft back.
     repo.saveDebriefDraft(id, draft)
     assertNull(repo.debriefDraft(id), "late write after $name")
+  }
+
+  @Test
+  fun `a start refused during a workout keeps the draft of that workout`() = runTest {
+    val generated = repo.createGenerated(plan, null, 1, at)
+    val id = withDraft()
+
+    assertFailsWith<IllegalStateException> { repo.start(generated) }
+    assertFailsWith<IllegalStateException> { repo.createRunSession(plan, "gym", at) }
+
+    assertEquals(draft, repo.debriefDraft(id))
+  }
+
+  @Test
+  fun `a refused restart keeps the draft`() = runTest {
+    val id = withDraft()
+    // A store from before the rule may hold two workouts in progress.
+    repo.insertIfAbsent(checkNotNull(repo.get(id)).copy(id = "legacy"))
+
+    assertFailsWith<IllegalStateException> { repo.restart(id) }
+
+    assertEquals(draft, repo.debriefDraft(id))
   }
 
   @Test

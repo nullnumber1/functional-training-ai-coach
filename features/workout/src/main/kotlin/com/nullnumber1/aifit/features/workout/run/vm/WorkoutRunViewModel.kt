@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.core.timer.runtime.WorkoutTimerController
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
@@ -243,10 +244,16 @@ class WorkoutRunViewModel(
         initialValue = RunData(RunScreenState.Loading, emptyList()),
       )
 
-  /** Loading until the first record arrives, error for a missing or unreadable workout. */
+  /** Set once when the start was refused because another workout is in progress. */
+  private val refused = MutableStateFlow(false)
+
+  /** Loading until the first record arrives, error for a missing, unreadable or refused workout. */
   val state: StateFlow<RunScreenState> =
     viewData
-      .map { it.screen }
+      .combine(refused) { data, startRefused ->
+        if (startRefused) RunScreenState.Error(text(CoreUiR.string.workout_in_progress_first))
+        else data.screen
+      }
       .distinctUntilChanged()
       .stateIn(
         scope = viewModelScope,
@@ -285,7 +292,14 @@ class WorkoutRunViewModel(
         } catch (_: Exception) {
           null
         } ?: return@launch
-      if (record.status == WorkoutStatus.Generated) write { workouts.start(workoutId) }
+      if (record.status == WorkoutStatus.Generated && !write { workouts.start(workoutId) }) {
+        // The timer and its notification belong to the other workout: with no block placed, no
+        // action of this screen can reach them (F7).
+        if (otherInProgress()) {
+          refused.value = true
+          return@launch
+        }
+      }
       previousBlocks = record.plan.blocks
       if (record.plan.blocks.isNotEmpty()) {
         // A completed block is never current: a fresh instance with every block done must show the
@@ -343,6 +357,16 @@ class WorkoutRunViewModel(
         }
     }
   }
+
+  private suspend fun otherInProgress(): Boolean =
+    try {
+      val next = workouts.observeNext().first()
+      next?.status == WorkoutStatus.InProgress && next.id != workoutId
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      false
+    }
 
   /** Starts the block timer, pauses it or resumes it; a finished run starts again (F7). */
   fun startPause() {

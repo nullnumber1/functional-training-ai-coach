@@ -42,6 +42,8 @@ sealed interface PreviewUiState {
     val modelDownloadDialog: Boolean = false,
     /** The run has started: the plan is read-only here and the primary action continues it. */
     val inProgress: Boolean = false,
+    /** Another workout is in progress: the plan is shown, but it cannot be started yet (F7). */
+    val startBlocked: Boolean = false,
   ) : PreviewUiState
 }
 

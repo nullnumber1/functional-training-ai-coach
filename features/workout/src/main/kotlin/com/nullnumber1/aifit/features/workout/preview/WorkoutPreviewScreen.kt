@@ -64,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -73,6 +74,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
@@ -87,6 +89,7 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -529,8 +532,19 @@ private fun PreviewBottomArea(
             Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
         )
       }
+      if (state.startBlocked) {
+        Text(
+          text = stringResource(CoreUiR.string.workout_in_progress_first),
+          style = MaterialTheme.typography.bodyMedium,
+          textAlign = TextAlign.Center,
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs),
+        )
+      }
       Button(
         onClick = onStart,
+        enabled = !state.startBlocked,
         modifier =
           Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
             .fillMaxWidth()
@@ -661,7 +675,10 @@ private fun BlockIsland(
           IslandRow(
             headline = stringResource(R.string.preview_add_exercise),
             modifier = Modifier.semantics { contentDescription = addDescription },
-            leading = Icons.Default.Add,
+            // The figure starts where the exercise names above start, so the row keeps their edge.
+            leadingContent = {
+              ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor())
+            },
             onClick =
               if (block.locked) null
               else {

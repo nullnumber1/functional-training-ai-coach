@@ -46,4 +46,5 @@
     <item quantity="many">%1$s секунд</item>
     <item quantity="other">%1$s секунды</item>
   </plurals>
+  <string name="workout_in_progress_first">Сначала завершите или отмените текущую тренировку</string>
 </resources>

@@ -214,7 +214,7 @@ class TodayViewModel(
     runPlaces.value = RunPlacesUi(emptyList(), null, starting = true)
     viewModelScope.launch {
       // A second active session would strand the workout the owner is already doing (F7).
-      if (workouts.observeNext().first()?.status == WorkoutStatus.InProgress) {
+      if (workoutInProgress()) {
         runPlaces.value = null
         return@launch
       }
@@ -269,14 +269,29 @@ class TodayViewModel(
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
-        runPlaces.update { current ->
-          current?.copy(saveFailed = true, starting = false)
+        if (workoutInProgress()) {
+          // Another start won while the sheet was open. Today under it already says what to do.
+          runPlaces.value = null
+        } else {
+          runPlaces.update { current ->
+            current?.copy(saveFailed = true, starting = false)
+          }
         }
       } finally {
         startingRun = false
       }
     }
   }
+
+  /** One workout is in progress at a time (F7). A failed read is left to the storage check. */
+  private suspend fun workoutInProgress(): Boolean =
+    try {
+      workouts.observeNext().first()?.status == WorkoutStatus.InProgress
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      false
+    }
 
   /** Repeat the last generation attempt. */
   fun retry() {
@@ -322,9 +337,12 @@ class TodayViewModel(
   private fun launchRequest(request: suspend () -> Unit) {
     // Two presses in one frame must not abort the first request and leave the spinner running:
     // cancel() is the only place that aborts a request.
-    if (generation.value.generating) return
+    if (generation.value.generating || generationJob?.isActive == true) return
     lastRequest = request
-    generationJob = viewModelScope.launch { request() }
+    generationJob = viewModelScope.launch {
+      // Today offers no new plan during a workout (F7).
+      if (!workoutInProgress()) request()
+    }
   }
 
   /** A failed options read is a generation failure, so retry() repeats the whole request. */
