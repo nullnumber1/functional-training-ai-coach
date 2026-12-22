@@ -16,6 +16,7 @@ import com.nullnumber1.aifit.core.data.journal.RoomCoachJournalRepository
 import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
 import com.nullnumber1.aifit.core.data.profile.Profile
 import com.nullnumber1.aifit.core.data.profile.RoomProfileRepository
+import com.nullnumber1.aifit.core.data.workout.DebriefDraft
 import com.nullnumber1.aifit.core.data.workout.RoomWorkoutRepository
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -297,6 +298,17 @@ class RoomBackupServiceTest {
       service.import(version2),
     )
     assertTrue(workouts.all().single().feedback!!.followUp.isEmpty())
+  }
+
+  @Test
+  fun `an export does not contain the unsaved debrief form`() = runTest {
+    val id = workouts.createGenerated(plan("running"), null, 3, at(0))
+    workouts.start(id)
+    val exported = service.export()
+
+    workouts.saveDebriefDraft(id, DebriefDraft(8, "Unsaved note.", mapOf(0 to BlockRating.Hard)))
+
+    assertEquals(exported, service.export())
   }
 
   @Test

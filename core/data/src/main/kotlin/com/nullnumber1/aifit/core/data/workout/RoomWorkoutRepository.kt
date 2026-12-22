@@ -194,6 +194,7 @@ internal class RoomWorkoutCommands(
     }
     workouts.update(current.copy(status = WorkoutStatus.Completed, completedAt = at))
     logs.upsertFeedback(feedback.toEntity(id))
+    logs.deleteDebriefDraft(id)
   }
 
   override suspend fun cancel(id: String) = db.withTransaction {
@@ -202,12 +203,14 @@ internal class RoomWorkoutCommands(
       "Cannot cancel a ${current.status} workout: $id"
     }
     workouts.update(current.copy(status = WorkoutStatus.Cancelled))
+    logs.deleteDebriefDraft(id)
   }
 
   override suspend fun restart(id: String) = db.withTransaction {
     val current = requireInProgress(id).workout
     logs.deleteSetLogs(id)
     logs.deleteMetconResults(id)
+    logs.deleteDebriefDraft(id)
     workouts.update(
       current.copy(
         status = WorkoutStatus.Generated,

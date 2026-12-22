@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.core.data.workout
 
+import com.nullnumber1.aifit.core.data.db.DebriefDraftEntity
 import com.nullnumber1.aifit.core.data.db.FeedbackEntity
 import com.nullnumber1.aifit.core.data.db.MetconResultEntity
 import com.nullnumber1.aifit.core.data.db.SetLogEntity
@@ -120,6 +121,15 @@ internal fun MetconResult.toEntity(workoutId: String): MetconResultEntity =
     timeSec = timeSec,
     cappedOut = cappedOut,
     source = source,
+  )
+
+internal fun DebriefDraft.toEntity(workoutId: String): DebriefDraftEntity =
+  DebriefDraftEntity(
+    workoutId = workoutId,
+    effort = effort,
+    howItWent = howItWent,
+    blockRatings = blockRatings,
+    revision = revision,
   )
 
 internal fun Feedback.toEntity(workoutId: String): FeedbackEntity =

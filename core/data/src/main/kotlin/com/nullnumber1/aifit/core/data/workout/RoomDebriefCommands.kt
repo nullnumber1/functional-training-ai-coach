@@ -32,6 +32,7 @@ internal class RoomDebriefCommands(private val db: AifitDatabase) : DebriefComma
         ),
       )
       logs.upsertFeedback(feedback.toEntity(id))
+      logs.deleteDebriefDraft(id)
     }
 
   override suspend fun saveTimerDraft(id: String, result: MetconResult) = db.withTransaction {
@@ -59,6 +60,17 @@ internal class RoomDebriefCommands(private val db: AifitDatabase) : DebriefComma
       replace(id, facts)
       workouts.update(details.workout.copy(debriefPending = false))
     }
+
+  override suspend fun debriefDraft(id: String): DebriefDraft? =
+    logs.debriefDraft(id)?.let {
+      DebriefDraft(it.effort, it.howItWent, it.blockRatings, it.revision)
+    }
+
+  override suspend fun saveDebriefDraft(id: String, draft: DebriefDraft) = db.withTransaction {
+    if (workouts.get(id)?.workout?.status == WorkoutStatus.InProgress) {
+      logs.upsertDebriefDraft(draft.toEntity(id))
+    }
+  }
 
   private suspend fun requireWorkout(id: String): WorkoutWithDetails =
     workouts.get(id) ?: throw IllegalStateException("Workout not found: $id")

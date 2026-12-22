@@ -11,12 +11,17 @@ import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.data.inventory.EquipmentRepository
 import com.nullnumber1.aifit.core.data.inventory.RoomEquipmentRepository
 import com.nullnumber1.aifit.core.data.place.RoomPlaceRepository
+import com.nullnumber1.aifit.core.data.workout.DebriefDraft
+import com.nullnumber1.aifit.core.data.workout.RoomWorkoutRepository
 import com.nullnumber1.aifit.core.data.workout.toRecord
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.FactSource
+import com.nullnumber1.aifit.core.model.history.MetconResult
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -410,6 +415,61 @@ class AifitDatabaseMigrationTest {
       assertNull(place.inventoryNote)
       db.placeDao().upsert(place.copy(inventoryNote = "One 28 kg kettlebell"))
       assertEquals("One 28 kg kettlebell", db.placeDao().get("gym")!!.inventoryNote)
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `a version 7 workout in progress keeps its facts and can store a debrief draft`() = runTest {
+    val name = "v7-draft.db"
+    val planJson =
+      DbJson.encodeToString(
+        WorkoutPlan.serializer(),
+        WorkoutPlan("Unfinished session", "Synthetic rationale.", 40, emptyList()),
+      )
+    helper.createDatabase(name, 7).use { db ->
+      db.execSQL(
+        "INSERT INTO `workout` (`id`, `created_at`, `status`, `checkin_json`, `plan_json`, " +
+          "`prompt_version`, `completed_at`, `completed_blocks_json`, `started_at`, `place_id`, " +
+          "`debrief_pending`) " +
+          "VALUES ('open', 1796000000000, 'in_progress', NULL, ?, 1, NULL, '[0]', " +
+          "1796000060000, 'gym', 0)",
+        arrayOf(planJson),
+      )
+      db.execSQL(
+        "INSERT INTO `set_log` (`workout_id`, `block_index`, `item_index`, `set_index`, " +
+          "`kg`, `reps`, `time_sec`, `done`, `distance_m`, `source`) " +
+          "VALUES ('open', 0, 1, 2, 45.0, 6, NULL, 1, NULL, 'manual')",
+      )
+      db.execSQL(
+        "INSERT INTO `metcon_result` (`workout_id`, `block_index`, `rounds`, `extra_reps`, " +
+          "`time_sec`, `capped_out`, `source`) VALUES ('open', 0, 5, 2, 540, 0, 'timer')",
+      )
+    }
+    helper.runMigrationsAndValidate(name, 8, true, AifitDatabase.MIGRATION_7_8).close()
+
+    val db =
+      Room.databaseBuilder(context, AifitDatabase::class.java, name)
+        .addMigrations(*AifitDatabase.MIGRATIONS.toTypedArray())
+        .build()
+    try {
+      val record = db.workoutDao().get("open")!!.toRecord()
+      assertEquals(WorkoutStatus.InProgress, record.status)
+      assertEquals("Unfinished session", record.plan.title)
+      assertEquals(setOf(0), record.completedBlocks)
+      assertEquals(1_796_000_060_000L, record.startedAt?.toEpochMilliseconds())
+      assertEquals(listOf(SetLog(0, 1, 2, 45.0, 6, null, true)), record.setLogs)
+      assertEquals(
+        listOf(MetconResult(0, 5, 2, 540, false, FactSource.Timer)),
+        record.metconResults,
+      )
+
+      val repo = RoomWorkoutRepository(db)
+      assertNull(repo.debriefDraft("open"))
+      val draft = DebriefDraft(8, "Synthetic note.", mapOf(0 to BlockRating.Hard))
+      repo.saveDebriefDraft("open", draft)
+      assertEquals(draft, repo.debriefDraft("open"))
     } finally {
       db.close()
     }

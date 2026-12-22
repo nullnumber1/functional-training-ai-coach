@@ -23,6 +23,7 @@ import com.nullnumber1.aifit.core.model.history.FactSource
       SetLogEntity::class,
       MetconResultEntity::class,
       FeedbackEntity::class,
+      DebriefDraftEntity::class,
       CustomExerciseEntity::class,
       PlaceEntity::class,
       PlaceEquipmentEntity::class,
@@ -63,7 +64,7 @@ abstract class AifitDatabase : RoomDatabase() {
   abstract fun coachJournalDao(): CoachJournalDao
 
   companion object {
-    const val VERSION = 7
+    const val VERSION = 8
     const val NAME = "aifit.db"
 
     /**
@@ -189,6 +190,21 @@ abstract class AifitDatabase : RoomDatabase() {
         }
       }
 
+    /** F19: the unsaved form of a debrief is kept with its workout; existing workouts have none. */
+    val MIGRATION_7_8 =
+      object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `debrief_draft` (`workout_id` TEXT NOT NULL, " +
+              "`effort` INTEGER, `how_it_went` TEXT NOT NULL, " +
+              "`block_ratings_json` TEXT NOT NULL, `revision` INTEGER NOT NULL, " +
+              "PRIMARY KEY(`workout_id`), " +
+              "FOREIGN KEY(`workout_id`) REFERENCES `workout`(`id`) " +
+              "ON UPDATE NO ACTION ON DELETE CASCADE )",
+          )
+        }
+      }
+
     /** Every migration, oldest first; the builder must add all of them. */
     val MIGRATIONS: List<Migration> =
       listOf(
@@ -198,6 +214,7 @@ abstract class AifitDatabase : RoomDatabase() {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
       )
 
     /** The one place of a fresh install, with the starting inventory of F2. */

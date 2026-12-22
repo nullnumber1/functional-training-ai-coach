@@ -27,7 +27,6 @@ import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
-import com.nullnumber1.aifit.core.model.limitFreeText
 import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DictationFailure
 import com.nullnumber1.aifit.core.speech.DictationOwner
@@ -46,8 +45,6 @@ import com.nullnumber1.aifit.features.summary.ReviewValues
 import com.nullnumber1.aifit.features.summary.SummaryReducer
 import com.nullnumber1.aifit.features.summary.SummaryReducer.Event
 import com.nullnumber1.aifit.features.summary.SummaryUiState
-import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
-import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MIN_EFFORT
 import com.nullnumber1.aifit.features.summary.blockRowIndex
 import com.nullnumber1.aifit.features.summary.buildReviewRows
 import com.nullnumber1.aifit.features.summary.debriefCatalogTexts
@@ -75,6 +72,7 @@ import kotlinx.coroutines.sync.withLock
 internal const val KEY_EFFORT = "effort"
 internal const val KEY_HOW_IT_WENT = "howItWent"
 internal const val KEY_BLOCK_RATINGS = "blockRatings"
+internal const val KEY_DRAFT_REVISION = "draftRevision"
 
 internal const val BYTES_PER_MB = 1_000_000.0
 
@@ -134,7 +132,7 @@ class SummaryViewModel(
   private val journal: CoachJournalUpdater,
   private val clock: Clock,
   zone: ZoneId,
-  private val savedStateHandle: SavedStateHandle,
+  savedStateHandle: SavedStateHandle,
   private val appScope: CoroutineScope,
   private val dictation: Dictation,
   private val speechModels: SpeechModelManager,
@@ -143,6 +141,8 @@ class SummaryViewModel(
   /** Resolves exercise ids to the names shown in review and used in follow-up questions (F19). */
   private val catalog: CatalogRepository? = null,
 ) : ViewModel() {
+
+  private val drafts = SummaryDraftStore(workoutId, workouts, savedStateHandle, appScope)
 
   private val mutableState = MutableStateFlow<SummaryVmUiState>(SummaryVmUiState.Loading)
   val state: StateFlow<SummaryVmUiState> = mutableState.asStateFlow()
@@ -217,7 +217,7 @@ class SummaryViewModel(
     if (current is SummaryVmUiState.Ready) {
       val updated = current.copy(summary = SummaryReducer.reduce(current.summary, event))
       mutableState.value = updated
-      persist(updated.summary)
+      drafts.save(updated.summary)
     }
   }
 
@@ -276,9 +276,11 @@ class SummaryViewModel(
   }
 
   private suspend fun load() {
-    val record =
+    val (record, draft) =
       try {
-        workouts.get(workoutId)
+        val stored = workouts.get(workoutId)
+        // A form that cannot be read is an error too: an empty one would overwrite it.
+        stored to drafts.load(blockCount = stored?.plan?.blocks?.size ?: 0)
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
@@ -294,14 +296,6 @@ class SummaryViewModel(
     alreadyCompleted = record.status == WorkoutStatus.Completed
     plan = record.plan
     val blockKinds = record.plan.blocks.map { it.kind }
-    val ratings = decodeRatings(savedStateHandle.get<List<String>>(KEY_BLOCK_RATINGS).orEmpty())
-    val savedHowItWent = savedStateHandle.get<String>(KEY_HOW_IT_WENT)
-    val howItWent = savedHowItWent.orEmpty().limitFreeText()
-    // An inherited oversized draft is clamped in memory; write it back so the next process
-    // death cannot put the original text into the bundle again.
-    if (savedHowItWent != null && savedHowItWent != howItWent) {
-      savedStateHandle[KEY_HOW_IT_WENT] = howItWent
-    }
     if (debriefRunnerFactory != null) {
       loadDebriefTexts()
       debriefRecord = record
@@ -314,10 +308,10 @@ class SummaryViewModel(
             isRunSession = record.isRunSession(),
             blocks =
               blockKinds.mapIndexed { index, _ ->
-                BlockSummary(title = "", rating = ratings[index])
+                BlockSummary(title = "", rating = draft.blockRatings[index])
               },
-            effort = savedStateHandle.get<Int>(KEY_EFFORT)?.takeIf { it in MIN_EFFORT..MAX_EFFORT },
-            howItWent = howItWent,
+            effort = draft.effort,
+            howItWent = draft.howItWent,
             debrief = if (debriefRecord != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
@@ -713,18 +707,6 @@ class SummaryViewModel(
       }
     }
     navigation.send(SummaryNavigation.Done)
-  }
-
-  /** Keeps the unfinished draft across process death (coordinator's review of #94). */
-  private fun persist(summary: SummaryUiState) {
-    savedStateHandle[KEY_EFFORT] = summary.effort
-    savedStateHandle[KEY_HOW_IT_WENT] = summary.howItWent
-    savedStateHandle[KEY_BLOCK_RATINGS] =
-      ArrayList(
-        summary.blocks.mapIndexedNotNull { index, block ->
-          block.rating?.let { "$index:${it.name}" }
-        },
-      )
   }
 
   private fun updateSaveError(failed: Boolean) {
