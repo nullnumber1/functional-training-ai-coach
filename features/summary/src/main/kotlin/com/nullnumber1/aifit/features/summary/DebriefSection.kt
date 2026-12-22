@@ -210,6 +210,7 @@ private fun QuestionBody(
       OutlinedTextField(
         value = input.value,
         onValueChange = input.onValueChange,
+        visualTransformation = input.followCursor,
         label = { Text(stringResource(R.string.summary_debrief_answer)) },
         trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
         supportingText =
@@ -228,7 +229,10 @@ private fun QuestionBody(
             }
           },
         minLines = 2,
-        modifier = Modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
+        modifier =
+          Modifier.fillMaxWidth()
+            .then(input.plainSemantics)
+            .testTag(SummaryTags.DEBRIEF_QUESTION_ANSWER),
       )
       EqualOrStackedActions(
         spacing = AppTheme.spacing.s,

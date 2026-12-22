@@ -1,0 +1,234 @@
+package com.nullnumber1.aifit.core.ui.component
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
+import androidx.compose.ui.unit.IntSize
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the line with the cursor clear of the scroll-edge fades (#722). It stands directly after
+ * the `verticalScroll` of [scrollState], in a container with [fadeOverflowToBackground].
+ *
+ * A text field asks its scroll container to show the cursor, and the container stops as soon as the
+ * line touches the edge of the viewport, where the fade covers it. Here the request grows by the
+ * height of the fade on both sides. A viewport without room for the line and both fades gets as
+ * much of them as fits, and nothing is asked for beyond the ends of the content, where there is no
+ * fade. A request for a whole control stays as it is.
+ *
+ * After a touch the screen waits until no second tap can follow. Otherwise the second tap would
+ * land on another line, or only stop the scroll, and select no word. A scroll by the user in that
+ * time wins: the screen does not go back to the cursor.
+ *
+ * When the viewport shrinks, usually under the keyboard, a line that was visible stays visible.
+ * [followResize] turns this off for a screen that shows more than the line then.
+ */
+fun Modifier.keepCursorClearOfFades(
+  scrollState: ScrollState,
+  followResize: () -> Boolean = { true },
+): Modifier = this then CursorInViewElement(scrollState, followResize)
+
+/**
+ * Replaces every request from inside to show a part of this element. [area] gets the part and
+ * returns what to show instead, both in the coordinates of the element.
+ */
+fun Modifier.bringIntoViewAs(area: (Rect) -> Rect): Modifier =
+  this then BringIntoViewAsElement(area)
+
+private data class CursorInViewElement(
+  private val scrollState: ScrollState,
+  private val followResize: () -> Boolean,
+) : ModifierNodeElement<CursorInViewNode>() {
+  override fun create() = CursorInViewNode(scrollState, followResize)
+
+  override fun update(node: CursorInViewNode) = node.update(scrollState, followResize)
+
+  override fun InspectorInfo.inspectableProperties() {
+    name = "keepCursorClearOfFades"
+    properties["scrollState"] = scrollState
+  }
+}
+
+private class CursorInViewNode(
+  private var scrollState: ScrollState,
+  private var followResize: () -> Boolean,
+) :
+  Modifier.Node(),
+  BringIntoViewModifierNode,
+  FocusEventModifierNode,
+  PointerInputModifierNode,
+  CompositionLocalConsumerModifierNode {
+  /** The cursor of the focused field in the coordinates of the content; null when it is gone. */
+  private var cursor: (() -> Rect?)? = null
+  /** The cursor that waits for a possible second tap; null when it need not be shown any more. */
+  private var pending: (() -> Rect?)? = null
+  private var dragging: Job? = null
+  private var resizing: Job? = null
+  private var following: Job? = null
+  private var pressed by mutableStateOf(false)
+  /** The time of the last touch, until it cannot become a double tap any more. */
+  private var touchedAt: Long? = null
+
+  override fun onAttach() = observe(scrollState)
+
+  fun update(scrollState: ScrollState, followResize: () -> Boolean) {
+    this.followResize = followResize
+    if (this.scrollState == scrollState) return
+    this.scrollState = scrollState
+    observe(scrollState)
+  }
+
+  private fun observe(scroll: ScrollState) {
+    resizing?.cancel()
+    resizing = coroutineScope.launch { followShrinkingViewport(scroll) }
+    dragging?.cancel()
+    dragging = coroutineScope.launch {
+      scroll.interactionSource.interactions.collect {
+        if (it is DragInteraction.Start) pending = null
+      }
+    }
+  }
+
+  override fun onFocusEvent(focusState: FocusState) {
+    if (focusState.hasFocus) return
+    cursor = null
+    pending = null
+  }
+
+  override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+    if (pass != PointerEventPass.Initial) return
+    when (pointerEvent.type) {
+      PointerEventType.Press,
+      PointerEventType.Release -> {
+        pressed = pointerEvent.changes.any { it.pressed }
+        touchedAt = pointerEvent.changes.maxOfOrNull { it.uptimeMillis }
+      }
+      // The wheel of a mouse scrolls without a drag.
+      PointerEventType.Scroll -> pending = null
+    }
+  }
+
+  override fun onCancelPointerInput() {
+    pressed = false
+  }
+
+  override suspend fun bringIntoView(
+    childCoordinates: LayoutCoordinates,
+    boundsProvider: () -> Rect?,
+  ) {
+    val area = { boundsInContent(childCoordinates, boundsProvider) }
+    if (area()?.isCursor() == true) {
+      cursor = area
+      pending = area
+      awaitNoSecondTap()
+      // The user has scrolled away, or has moved the cursor again, and that move asks for itself.
+      if (pending !== area) return
+      pending = null
+    }
+    bringIntoView { area()?.clearOfFades() }
+  }
+
+  /** Counts frames and not a delay: a test then waits for the scroll like for an animation. */
+  private suspend fun awaitNoSecondTap() {
+    val timeout = currentValueOf(LocalViewConfiguration).doubleTapTimeoutMillis
+    while (touchedAt != null) {
+      snapshotFlow { pressed }.first { !it }
+      val now = withFrameMillis { it }
+      val age = now - (touchedAt ?: now)
+      if (!pressed && age !in -timeout until timeout) touchedAt = null
+    }
+  }
+
+  private suspend fun followShrinkingViewport(scroll: ScrollState) {
+    var height = scroll.viewportSize
+    snapshotFlow { scroll.viewportSize }
+      .collect { newHeight ->
+        // The scroll position is a whole pixel, the line is not.
+        val visible = (scroll.value - 1f)..(scroll.value + height + 1f)
+        val shrunk = newHeight < height
+        height = newHeight
+        val line = cursor?.invoke()
+        val wasVisible = line != null && line.top in visible && line.bottom in visible
+        // A request that still runs adapts to the new height by itself.
+        val idle = following?.isActive != true
+        val mayHide = shrunk && idle && wasVisible
+        if (mayHide && followResize()) {
+          following = coroutineScope.launch { bringIntoView { cursor?.invoke()?.clearOfFades() } }
+        }
+      }
+  }
+
+  /**
+   * A field asks for its cursor or for the character beside it, and both are narrower than a touch
+   * target. A focused icon button may be as narrow; it only gets the same room beside the fades.
+   */
+  private fun Rect.isCursor(): Boolean =
+    width < with(requireDensity()) { AppTheme.sizes.touchTarget.toPx() }
+
+  private fun Rect.clearOfFades(): Rect {
+    if (!isCursor()) return this
+    val fade = with(requireDensity()) { AppTheme.spacing.xl.toPx() }
+    val margin = ((scrollState.viewportSize - height) / 2f).coerceIn(0f, fade)
+    val end = maxOf(bottom, requireLayoutCoordinates().size.height.toFloat())
+    return copy(
+      top = (top - margin).coerceAtLeast(minOf(top, 0f)),
+      bottom = (bottom + margin).coerceAtMost(end),
+    )
+  }
+}
+
+private data class BringIntoViewAsElement(private val area: (Rect) -> Rect) :
+  ModifierNodeElement<BringIntoViewAsNode>() {
+  override fun create() = BringIntoViewAsNode(area)
+
+  override fun update(node: BringIntoViewAsNode) {
+    node.area = area
+  }
+
+  override fun InspectorInfo.inspectableProperties() {
+    name = "bringIntoViewAs"
+  }
+}
+
+private class BringIntoViewAsNode(var area: (Rect) -> Rect) :
+  Modifier.Node(), BringIntoViewModifierNode {
+  override suspend fun bringIntoView(
+    childCoordinates: LayoutCoordinates,
+    boundsProvider: () -> Rect?,
+  ) {
+    bringIntoView { boundsInContent(childCoordinates, boundsProvider)?.let(area) }
+  }
+}
+
+/** [bounds] of the child in the coordinates of this node; null once either of them is gone. */
+private fun Modifier.Node.boundsInContent(child: LayoutCoordinates, bounds: () -> Rect?): Rect? {
+  val own = if (isAttached) requireLayoutCoordinates() else null
+  if (own?.isAttached != true || !child.isAttached) return null
+  return bounds()?.translate(own.localPositionOf(child, Offset.Zero))
+}

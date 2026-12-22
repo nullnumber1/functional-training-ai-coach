@@ -37,8 +37,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,10 +84,12 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
+import com.nullnumber1.aifit.core.ui.component.bringIntoViewAs
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.isLowWindowAboveKeyboard
+import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
@@ -139,8 +143,7 @@ fun CheckinScreen(
   // that is being edited, so it ends the form instead. The form itself stays in place: the field
   // keeps its focus, text and cursor when the keyboard opens and closes.
   val lowWindow = isLowWindowAboveKeyboard()
-  val noteView = remember { NoteView() }
-  NoteInViewEffect(noteView, lowWindow)
+  val noteView = rememberNoteView(lowWindow)
   TonalBackground(
     modifier = modifier.fillMaxSize(),
     onGeometry = { backgroundGeometry = it },
@@ -185,6 +188,8 @@ fun CheckinScreen(
               viewportOrigin - backgroundGeometry.origin,
             )
             .verticalScroll(scrollState)
+            // In a low window the whole field is shown instead of one line.
+            .keepCursorClearOfFades(scrollState) { !noteView.showsWholeField }
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
             .fillMaxWidth()
             .testTag(CheckinTags.SCROLL),
@@ -337,6 +342,7 @@ fun CheckinScreen(
           OutlinedTextField(
             value = input.value,
             onValueChange = input.onValueChange,
+            visualTransformation = input.followCursor,
             label = { Text(stringResource(R.string.checkin_note_label)) },
             trailingIcon =
               if (dictationButton == null) {
@@ -373,8 +379,10 @@ fun CheckinScreen(
             },
             modifier =
               Modifier.fillMaxWidth()
+                .then(input.plainSemantics)
                 .onSizeChanged { noteView.fieldSize = it }
                 .bringIntoViewRequester(noteView.requester)
+                .bringIntoViewAs(noteView::areaToShow)
                 .onFocusChanged { noteView.focused = it.hasFocus },
             minLines = if (lowWindow) 1 else NOTE_LINES,
             // A long note scrolls inside the field, so the whole field fits above the keyboard.
@@ -397,6 +405,21 @@ private class NoteView {
   var focused by mutableStateOf(false)
   var fieldSize by mutableStateOf(IntSize.Zero)
   var viewportHeight by mutableIntStateOf(0)
+
+  var lowWindow by mutableStateOf(false)
+  var fade by mutableFloatStateOf(0f)
+
+  /** A low window shows the whole field, if it fits, and not only the line with the cursor. */
+  val showsWholeField: Boolean
+    get() = lowWindow && fieldSize.height in 1..viewportHeight
+
+  fun areaToShow(line: Rect): Rect = if (showsWholeField) wholeField() else line
+
+  /** The field with as much of [fade] above and below it as the viewport has room for. */
+  fun wholeField(): Rect {
+    val margin = minOf(fade, (viewportHeight - fieldSize.height) / 2f)
+    return Rect(0f, -margin, fieldSize.width.toFloat(), fieldSize.height + margin)
+  }
 }
 
 /**
@@ -404,19 +427,21 @@ private class NoteView {
  * there again after every change of the space above the keyboard, clear of the scroll-edge fades.
  */
 @Composable
-private fun NoteInViewEffect(note: NoteView, lowWindow: Boolean) {
+private fun rememberNoteView(lowWindow: Boolean): NoteView {
+  val note = remember { NoteView() }
   val fade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
+  SideEffect {
+    note.lowWindow = lowWindow
+    note.fade = fade
+  }
   LaunchedEffect(note, lowWindow, fade) {
     if (!lowWindow) return@LaunchedEffect
     snapshotFlow { Triple(note.focused, note.fieldSize, note.viewportHeight) }
-      .collectLatest { (focused, field, viewport) ->
-        if (!focused || field.height !in 1..viewport) return@collectLatest
-        val margin = minOf(fade, (viewport - field.height) / 2f)
-        note.requester.bringIntoView(
-          Rect(0f, -margin, field.width.toFloat(), field.height + margin),
-        )
+      .collectLatest { (focused) ->
+        if (focused && note.showsWholeField) note.requester.bringIntoView(note.wholeField())
       }
   }
+  return note
 }
 
 /** No second surface under the action: the pill floats on the tonal screen background. */

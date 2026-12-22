@@ -69,6 +69,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.workoutTitle
@@ -166,6 +167,7 @@ fun SummaryScreen(
               viewportOrigin - backgroundGeometry.origin,
             )
             .verticalScroll(scrollState)
+            .keepCursorClearOfFades(scrollState)
             .onPlaced(debriefIntoView::onContentPlaced)
             .testTag(SummaryTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
@@ -437,6 +439,7 @@ private fun HowItWentField(
     OutlinedTextField(
       value = input.value,
       onValueChange = input.onValueChange,
+      visualTransformation = input.followCursor,
       label = { Text(text = stringResource(R.string.summary_how_it_went)) },
       trailingIcon = { DictationButton(state = dictationButton, onClick = onDictate) },
       supportingText = {
@@ -467,7 +470,7 @@ private fun HowItWentField(
         }
       },
       minLines = 3,
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().then(input.plainSemantics),
     )
   }
 }

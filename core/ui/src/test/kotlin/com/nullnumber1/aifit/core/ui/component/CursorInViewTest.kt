@@ -1,0 +1,284 @@
+package com.nullnumber1.aifit.core.ui.component
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.testing.assertCursorLineClearOfFades
+import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** The line with the cursor in a scroll container with faded edges (#722). */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class CursorInViewTest {
+  @get:Rule val compose = createComposeRule()
+
+  private val scroll = ScrollState(0)
+  private val whole = BringIntoViewRequester()
+  private lateinit var scope: CoroutineScope
+  private var text by mutableStateOf(NOTE)
+  private var viewportHeight by mutableStateOf(300.dp)
+
+  @Test
+  fun `the line stays clear of the fades on the way up and down`() {
+    show()
+    field().performClick()
+
+    (LINES downTo 0).plus(0..LINES).forEach { line ->
+      moveTo(line)
+      assertClear()
+    }
+  }
+
+  @Test
+  fun `a viewport without room for both fades still shows the whole line`() {
+    show()
+    field().performClick()
+    moveTo(LINES)
+    compose.runOnIdle { viewportHeight = 40.dp }
+
+    (LINES downTo 0).forEach { line ->
+      moveTo(line)
+      val viewport = viewport().fetchSemanticsNode().boundsInRoot
+      val top = field().fetchSemanticsNode().positionInRoot.y + lineHeight() * line
+      assertTrue(
+        top >= viewport.top - 1f && top + lineHeight() <= viewport.bottom + 1f,
+        "line $line at $top is cut by $viewport",
+      )
+    }
+  }
+
+  @Test
+  fun `a move inside the clear area does not scroll`() {
+    show()
+    field().performClick()
+    moveTo(MIDDLE)
+    val before = scroll.value
+
+    moveTo(MIDDLE + 1)
+    moveTo(MIDDLE)
+
+    assertEquals(before, scroll.value)
+  }
+
+  @Test
+  fun `a tap on the line with the cursor under the fade clears it`() {
+    show()
+    field().performClick()
+    moveTo(MIDDLE)
+    placeUnderTopFade(MIDDLE)
+    val middle = lineHeight() / 2
+
+    viewport().performTouchInput { click(Offset(1f, middle)) }
+
+    assertClear()
+  }
+
+  @Test
+  fun `a double tap under the fade selects the word it hits`() {
+    show()
+    field().performClick()
+    moveTo(LINES)
+    placeUnderTopFade(MIDDLE)
+    val middle = lineHeight() / 2
+
+    viewport().performTouchInput { doubleClick(Offset(middle, middle)) }
+    compose.waitForIdle()
+
+    val start = offsetOf(MIDDLE)
+    assertEquals(TextRange(start, start + "Line".length), selection())
+    assertClear()
+  }
+
+  @Test
+  fun `a scroll right after a tap does not go back to the cursor`() {
+    show()
+    field().performClick()
+    moveTo(MIDDLE)
+    scrollTo(0)
+    val tapped = Offset(1f, lineHeight() * 2.5f)
+    val far = px(250.dp).toFloat()
+
+    viewport().performTouchInput {
+      click(tapped)
+      advanceEventTime(100)
+      swipe(bottomCenter - Offset(0f, 1f), bottomCenter - Offset(0f, far), durationMillis = 100)
+    }
+    compose.waitForIdle()
+
+    assertEquals(TextRange(offsetOf(2)), selection(), "setup: the tap has moved the cursor")
+    val lineEnd = field().fetchSemanticsNode().positionInRoot.y + lineHeight() * 3
+    assertTrue(lineEnd < viewport().fetchSemanticsNode().boundsInRoot.top, "back at $lineEnd")
+  }
+
+  @Test
+  fun `a move of the cursor is not a change of the text for accessibility`() {
+    show()
+    field().performClick()
+    moveTo(1)
+    val before = field().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+
+    moveTo(2)
+
+    val after = field().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+    assertEquals(before, after)
+    assertEquals(NOTE, after.text)
+  }
+
+  @Test
+  fun `a shrinking viewport keeps the visible line clear`() {
+    show()
+    field().performClick()
+    moveTo(MIDDLE)
+    scrollTo(scroll.value - px(100.dp))
+
+    compose.runOnIdle { viewportHeight = 150.dp }
+
+    assertClear()
+  }
+
+  @Test
+  fun `deleting most of the lines leaves the cursor clear`() {
+    show()
+    field().performClick()
+    moveTo(LINES)
+
+    field().performTextReplacement(NOTE.lines().take(3).joinToString("\n"))
+
+    assertClear()
+  }
+
+  @Test
+  fun `dragging the end of a selection does not go back to its start`() {
+    show()
+    field().performClick()
+    moveTo(0)
+    field().performTextInputSelection(TextRange(0, 1))
+    scrollTo(scroll.maxValue)
+
+    field().performTextInputSelection(TextRange(0, NOTE.length))
+    compose.waitForIdle()
+
+    assertEquals(scroll.maxValue, scroll.value)
+  }
+
+  @Test
+  fun `a request for a whole control stops at the edge as before`() {
+    show()
+
+    compose.runOnIdle<Unit> { scope.launch { whole.bringIntoView() } }
+    compose.waitForIdle()
+
+    val control = compose.onNodeWithTag(CONTROL).fetchSemanticsNode()
+    val viewport = viewport().fetchSemanticsNode().boundsInRoot
+    assertEquals(viewport.bottom, control.positionInRoot.y + control.size.height, 1f)
+  }
+
+  private fun show() {
+    compose.setContent {
+      scope = rememberCoroutineScope()
+      AppTheme {
+        Surface {
+          Column(
+            Modifier.height(viewportHeight)
+              .fillMaxWidth()
+              .fadeOverflowToColor(scroll.canScrollBackward, { Color.White }, fromTop = true)
+              .fadeOverflowToColor(scroll.canScrollForward, { Color.White })
+              .verticalScroll(scroll)
+              .keepCursorClearOfFades(scroll)
+              .testTag(VIEWPORT),
+          ) {
+            val input = rememberLimitedInput(text, maxLength = 1000) { text = it }
+            BasicTextField(
+              value = input.value,
+              onValueChange = input.onValueChange,
+              visualTransformation = input.followCursor,
+              modifier = Modifier.fillMaxWidth().then(input.plainSemantics),
+            )
+            Spacer(
+              Modifier.fillMaxWidth().height(100.dp).bringIntoViewRequester(whole).testTag(CONTROL),
+            )
+            Spacer(Modifier.height(200.dp))
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  private fun field() = compose.onNode(hasSetTextAction())
+
+  private fun viewport() = compose.onNodeWithTag(VIEWPORT)
+
+  private fun assertClear() = compose.assertCursorLineClearOfFades(field(), viewport())
+
+  private fun moveTo(line: Int) {
+    field().performTextInputSelection(TextRange(offsetOf(line)))
+    compose.waitForIdle()
+  }
+
+  private fun selection(): TextRange =
+    field().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+
+  private fun offsetOf(line: Int): Int = NOTE.lines().take(line).sumOf { it.length + 1 }
+
+  private fun placeUnderTopFade(line: Int) {
+    val lineTop = field().fetchSemanticsNode().positionInRoot.y + lineHeight() * line
+    val viewportTop = viewport().fetchSemanticsNode().boundsInRoot.top
+    scrollTo(scroll.value + (lineTop - viewportTop).toInt())
+  }
+
+  private fun scrollTo(value: Int) {
+    compose.runOnIdle { scroll.dispatchRawDelta((value - scroll.value).toFloat()) }
+    compose.waitForIdle()
+  }
+
+  private fun lineHeight(): Float = field().fetchSemanticsNode().size.height / (LINES + 1f)
+
+  private fun px(value: Dp): Int = with(compose.density) { value.roundToPx() }
+
+  private companion object {
+    const val VIEWPORT = "viewport"
+    const val CONTROL = "control"
+    const val LINES = 24
+    const val MIDDLE = 12
+    val NOTE = (0..LINES).joinToString("\n") { "Line $it" }
+  }
+}
