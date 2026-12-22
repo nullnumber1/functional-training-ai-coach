@@ -448,7 +448,7 @@ class UpdateCoachJournalTest {
       val fallback = env.client.calls[1]
       assertFalse(fallback.withResponseFormat)
       assertEquals(JsonObject(emptyMap()), fallback.schema)
-      assertEquals(2048, fallback.maxTokens)
+      assertEquals(8192, fallback.maxTokens)
       assertEquals(2, fallback.messages.size)
       assertEquals(primary.messages[0], fallback.messages[0])
       val expectedUser =
@@ -565,7 +565,7 @@ class UpdateCoachJournalTest {
     assertEquals(JournalPrompts.system(JournalPrompts.CURRENT), env.systemMessage())
     assertEquals(JsonSchema.of(JournalAnswer.serializer()), call.schema)
     assertEquals("coach_journal", call.schemaName)
-    assertEquals(2048, call.maxTokens)
+    assertEquals(8192, call.maxTokens)
     assertEquals(2, call.messages.size)
   }
 

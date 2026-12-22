@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ai.client.AiResult
 import com.nullnumber1.aifit.core.ai.client.ChatClient
 import com.nullnumber1.aifit.core.ai.client.ChatMessage
 import com.nullnumber1.aifit.core.ai.client.ChatRole
+import com.nullnumber1.aifit.core.ai.client.MAX_OUTPUT_TOKENS
 import com.nullnumber1.aifit.core.ai.client.Usage
 import com.nullnumber1.aifit.core.ai.structured.SchemaSupportCache
 import com.nullnumber1.aifit.core.ai.structured.StructuredFailureReason
@@ -21,7 +22,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 private const val SCHEMA_NAME = "debrief"
-private const val MAX_TOKENS = 4096
 private const val MAX_RETRIES = 2
 
 /** No more than three follow-up questions in one debrief (F19). */
@@ -110,9 +110,9 @@ class DebriefRequest(
       attempt++
       val answer =
         if (withResponseFormat) {
-          client.completeStream(requestMessages, schema, SCHEMA_NAME, MAX_TOKENS)
+          client.completeStream(requestMessages, schema, SCHEMA_NAME, MAX_OUTPUT_TOKENS)
         } else {
-          client.completeTextStream(requestMessages, MAX_TOKENS)
+          client.completeTextStream(requestMessages, MAX_OUTPUT_TOKENS)
         }
       when (answer) {
         is AiResult.Failure ->
