@@ -24,6 +24,7 @@ import java.time.Duration
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -74,6 +75,14 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val manager = AppWidgetManager.getInstance(app)
 
+  /**
+   * Never the id of an earlier host. Glance keeps the layout store of a widget for the whole
+   * process. When a test ends while the store waits for the main looper, Robolectric drops that
+   * task and the store never saves again: a session of the same id draws once and then takes no
+   * updates.
+   */
+  private val widgetId = nextWidgetId.getAndIncrement()
+
   init {
     installWorkManager(app, executor)
     val info =
@@ -83,11 +92,11 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
         minHeight = px(cell.height.value)
       }
     shadowOf(manager).setAlwaysRecreateViewsDuringUpdate(true)
-    shadowOf(manager).addBoundWidget(WIDGET_ID, info)
+    shadowOf(manager).addBoundWidget(widgetId, info)
     val width = cell.width.value
     val height = cell.height.value
     manager.updateAppWidgetOptions(
-      WIDGET_ID,
+      widgetId,
       Bundle().apply {
         putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width.toInt())
         putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width.toInt())
@@ -160,7 +169,7 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
     laidOutView()?.let { WidgetScene(it, app.resources.displayMetrics.density) }
 
   private fun laidOutView(): View? {
-    val root: View = shadowOf(manager).getViewFor(WIDGET_ID) ?: return null
+    val root: View = shadowOf(manager).getViewFor(widgetId) ?: return null
     root.measure(
       View.MeasureSpec.makeMeasureSpec(px(cell.width.value), View.MeasureSpec.EXACTLY),
       View.MeasureSpec.makeMeasureSpec(px(cell.height.value), View.MeasureSpec.EXACTLY),
@@ -218,7 +227,8 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
   private fun dp(px: Int): Float = px / app.resources.displayMetrics.density
 
   private companion object {
-    const val WIDGET_ID = 630
+    val nextWidgetId = AtomicInteger(630)
+
     const val WORK_THREADS = 4
     const val WAIT_MS = 10_000L
     const val SETTLE_MS = 1_000L
