@@ -101,6 +101,20 @@ class WorkoutPreviewStartBlockedTest {
   }
 
   @Test
+  fun `two quick starts open the run once`() {
+    next.value = null
+    val vm = open()
+
+    compose.runOnUiThread {
+      vm.start()
+      vm.start()
+    }
+    compose.waitForIdle()
+
+    assertEquals(1, opened)
+  }
+
+  @Test
   fun `a workout that waits for its start does not block another one`() {
     next.value = other.copy(status = WorkoutStatus.Generated)
     open()
