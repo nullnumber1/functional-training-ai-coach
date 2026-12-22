@@ -35,6 +35,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -242,6 +243,13 @@ private fun ContentBody(
         onValueChange = onQuery,
         placeholder = { Text(searchLabel, maxLines = 1) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        // The collapsed header moves the search and the filters onto the strongest patch of the
+        // TonalBackground, too dark for onSurfaceVariant (DESIGN.md, "Color and contrast").
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
+          ),
         maxLines = 1,
         modifier =
           Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics {
@@ -257,6 +265,10 @@ private fun ContentBody(
             Modifier.heightIn(min = AppTheme.sizes.touchTarget)
               .testTag(FILTERS_BUTTON_TAG)
               .semantics { contentDescription = filtersDescription },
+          colors =
+            ButtonDefaults.outlinedButtonColors(
+              contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
         ) {
           Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
           Spacer(Modifier.width(AppTheme.spacing.xs))

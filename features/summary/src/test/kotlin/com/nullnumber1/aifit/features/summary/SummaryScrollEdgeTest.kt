@@ -33,13 +33,19 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** Map #5: the summary scroll fades into the background above the pinned action at large font. */
+/**
+ * Map #5: the summary scroll fades into the background above the pinned action at large font.
+ *
+ * The font scale is set on every test, not on the class: Robolectric reads `fontScale = 1f` on a
+ * method as the default and keeps the value of the class.
+ */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "ru-w411dp-h914dp-xxhdpi", fontScale = 2f)
+@Config(sdk = [35], qualifiers = "ru-w411dp-h914dp-xxhdpi")
 class SummaryScrollEdgeTest {
   @get:Rule val compose = createComposeRule()
 
   @Test
+  @Config(fontScale = 2f)
   fun `scroll edge fades while blocks are below and clears at the end`() {
     render()
 
@@ -62,6 +68,7 @@ class SummaryScrollEdgeTest {
   }
 
   @Test
+  @Config(fontScale = 2f)
   fun `pinned action stays within a quarter of the window`() {
     render()
 
@@ -90,7 +97,9 @@ class SummaryScrollEdgeTest {
   @Config(fontScale = 1f)
   fun `bottom fade meets the pinned action at font scale one`() = checkBottomFade()
 
-  @Test fun `bottom fade meets the pinned action at font scale two`() = checkBottomFade()
+  @Test
+  @Config(fontScale = 2f)
+  fun `bottom fade meets the pinned action at font scale two`() = checkBottomFade()
 
   /** The scroll viewport ends over the pinned button, which floats on the tonal background. */
   private fun checkBottomFade() {

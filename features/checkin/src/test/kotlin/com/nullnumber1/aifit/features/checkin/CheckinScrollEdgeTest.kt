@@ -38,13 +38,17 @@ import org.robolectric.annotation.Config
 /**
  * Map #5: the check-in scroll fades into the background above the pinned action, and the pinned
  * area leaves the content most of the window. [CheckinGenerateLabelTest] covers the action label.
+ *
+ * The font scale is set on every test, not on the class: Robolectric reads `fontScale = 1f` on a
+ * method as the default and keeps the value of the class.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "ru-w411dp-h914dp-xxhdpi", fontScale = 2f)
+@Config(sdk = [35], qualifiers = "ru-w411dp-h914dp-xxhdpi")
 class CheckinScrollEdgeTest {
   @get:Rule val compose = createComposeRule()
 
   @Test
+  @Config(fontScale = 2f)
   fun `scroll edge fades while sections are below and clears at the end`() {
     render()
 
@@ -70,6 +74,7 @@ class CheckinScrollEdgeTest {
   }
 
   @Test
+  @Config(fontScale = 2f)
   fun `pinned action stays within a quarter of the window`() {
     render()
 
@@ -84,7 +89,7 @@ class CheckinScrollEdgeTest {
   }
 
   @Test
-  @Config(qualifiers = "ru-w411dp-h2000dp-xxhdpi")
+  @Config(qualifiers = "ru-w411dp-h2000dp-xxhdpi", fontScale = 2f)
   fun `content that reaches no edge has no fade`() {
     render()
 
@@ -98,7 +103,9 @@ class CheckinScrollEdgeTest {
   @Config(fontScale = 1f)
   fun `bottom fade meets the pinned action at font scale one`() = checkBottomFade()
 
-  @Test fun `bottom fade meets the pinned action at font scale two`() = checkBottomFade()
+  @Test
+  @Config(fontScale = 2f)
+  fun `bottom fade meets the pinned action at font scale two`() = checkBottomFade()
 
   /** The viewport ends at the pinned bar, whose button floats on the tonal background. */
   private fun checkBottomFade() {
@@ -129,7 +136,7 @@ class CheckinScrollEdgeTest {
       AppTheme(settings.value) {
         Surface {
           CheckinScreen(
-            state = longContent(),
+            state = capturedContent(),
             onMinutes = {},
             onEnergy = {},
             onToggleArea = {},
@@ -158,6 +165,12 @@ class CheckinScrollEdgeTest {
       }
     compose.assertContrastGuardAcrossThemes(settings)
   }
+
+  /**
+   * No selected chip reaches the bottom fade: its light label ends in the light background, which
+   * the contrast guard cannot tell from an unreadable text.
+   */
+  private fun capturedContent() = longContent().copy(withPartner = false, soreAreas = emptySet())
 
   private fun longContent() =
     CheckinUiState(

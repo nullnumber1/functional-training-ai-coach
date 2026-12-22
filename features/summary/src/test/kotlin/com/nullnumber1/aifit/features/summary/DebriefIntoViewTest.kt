@@ -215,7 +215,7 @@ class DebriefIntoViewTest {
     compose.onNodeWithTag(SummaryTags.SCROLL, useUnmergedTree = true).performSemanticsAction(
       SemanticsActions.ScrollBy,
     ) {
-      it(0f, -SummaryLayoutFixtures.FAR_PX)
+      check(it(0f, -SummaryLayoutFixtures.FAR_PX))
     }
     compose.waitForIdle()
     assertEquals(0f, position(), 1f)

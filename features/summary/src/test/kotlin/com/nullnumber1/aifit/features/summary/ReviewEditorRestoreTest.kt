@@ -105,7 +105,7 @@ class ReviewEditorRestoreTest {
     val node = compose.onNodeWithTag(ReviewEditors.SAVE).fetchSemanticsNode()
     val tap = assertNotNull(node.config[SemanticsActions.OnClick].action)
 
-    compose.runOnUiThread { repeat(2) { tap() } }
+    compose.runOnUiThread { repeat(2) { check(tap()) } }
     compose.waitForIdle()
 
     assertEquals(1, edits.size)
