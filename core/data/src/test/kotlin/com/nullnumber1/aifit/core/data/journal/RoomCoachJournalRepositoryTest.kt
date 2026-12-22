@@ -4,6 +4,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
+import com.nullnumber1.aifit.core.data.workout.RoomWorkoutRepository
+import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.Feedback
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Instant
@@ -24,7 +27,9 @@ class RoomCoachJournalRepositoryTest {
       )
       .allowMainThreadQueries()
       .build()
-  private val repo = RoomCoachJournalRepository(db.coachJournalDao())
+  private val repo = RoomCoachJournalRepository(db)
+
+  private val workouts = RoomWorkoutRepository(db)
 
   @After fun close() = db.close()
 
@@ -58,6 +63,55 @@ class RoomCoachJournalRepositoryTest {
     assertEquals(listOf(first, second), repo.all())
     assertEquals(second, repo.latest())
   }
+
+  @Test
+  fun `saveCovering counts only the given workouts that are still completed`() = runTest {
+    val completed = List(4) { complete(it) }
+    val generated = generate(4)
+    workouts.delete(completed[1])
+    val covered = completed.take(3).toSet() + generated + "unknown"
+
+    repo.saveCovering(entry("rewritten", 10, 3), covered)
+
+    assertEquals(listOf(entry("rewritten", 10, 2)), repo.all())
+  }
+
+  @Test
+  fun `saveCovering keeps the earlier entries and stores zero when nothing is left`() = runTest {
+    val earlier = entry("earlier", 0, 1)
+    repo.save(earlier)
+    val deleted = complete(0)
+    workouts.delete(deleted)
+    complete(1)
+
+    repo.saveCovering(entry("rewritten", 10, 1), setOf(deleted))
+
+    assertEquals(
+      listOf(earlier.copy(coveredCompletedCount = 0), entry("rewritten", 10, 0)),
+      repo.all(),
+    )
+  }
+
+  @Test
+  fun `saveCovering accepts more ids than a query can take as parameters`() = runTest {
+    val completed = List(2) { complete(it) }
+    val many = List(40_000) { "synthetic-$it" }.toSet() + completed
+
+    repo.saveCovering(entry("rewritten", 10, many.size), many)
+
+    assertEquals(2, repo.latest()?.coveredCompletedCount)
+  }
+
+  private suspend fun generate(minute: Int): String =
+    workouts.createGenerated(
+      WorkoutPlan("Synthetic session", "Synthetic plan.", 40, emptyList()),
+      null,
+      1,
+      at(minute),
+    )
+
+  private suspend fun complete(minute: Int): String =
+    generate(minute).also { workouts.complete(it, Feedback(6, null, emptyMap()), at(minute)) }
 
   @Test
   fun `replaceAll swaps the whole history and can clear it`() = runTest {

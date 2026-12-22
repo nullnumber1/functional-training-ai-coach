@@ -94,7 +94,10 @@ class UpdateCoachJournal(
       // A count above the history is stale after old deletions. The corrected one is stored:
       // recomputed on every call, it would swallow each new workout until the history caught up.
       if (latest != null && covered < latest.coveredCompletedCount) {
-        journal.save(latest.copy(coveredCompletedCount = covered))
+        journal.saveCovering(
+          latest.copy(coveredCompletedCount = covered),
+          completed.oldestIds(covered),
+        )
       }
       val newCount = completed.size - covered
       if (newCount < JOURNAL_EVERY_COMPLETED) JournalOutcome.NotDue
@@ -154,9 +157,14 @@ class UpdateCoachJournal(
               JournalOutcome.Failed(AiFailureKind.InvalidAnswer)
             } else {
               val at = Instant.fromEpochMilliseconds(now.toEpochMilli())
-              journal.save(CoachJournalEntry(text, at, covered + batch.size))
-              previous = text
               covered += batch.size
+              // The history was read before the request; the ids let the store leave out the
+              // workouts deleted since then.
+              journal.saveCovering(
+                CoachJournalEntry(text, at, covered),
+                completed.oldestIds(covered),
+              )
+              previous = text
               JournalOutcome.Updated
             }
           }
@@ -205,3 +213,7 @@ class UpdateCoachJournal(
     .getOrNull()
     ?.takeIf { it.isNotEmpty() && it.length <= MAX_JOURNAL_CHARS }
 }
+
+/** Ids of the [count] oldest workouts of a list ordered by the latest completion first. */
+private fun List<WorkoutRecord>.oldestIds(count: Int): Set<String> =
+  takeLast(count).mapTo(mutableSetOf()) { it.id }

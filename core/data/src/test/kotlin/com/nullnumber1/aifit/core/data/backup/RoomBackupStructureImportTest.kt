@@ -73,7 +73,7 @@ class RoomBackupStructureImportTest {
     // Tests still seed the gym inventory through the legacy bridge.
     @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
-  private val journal = RoomCoachJournalRepository(db.coachJournalDao())
+  private val journal = RoomCoachJournalRepository(db)
   private val service =
     RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
   private val withoutAssets =
