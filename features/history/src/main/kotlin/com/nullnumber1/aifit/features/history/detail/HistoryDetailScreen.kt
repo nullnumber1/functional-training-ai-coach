@@ -97,6 +97,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.R as CoreR
@@ -579,12 +580,16 @@ private fun ContentBody(
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks, onItemClick)
       if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter, onItemClick)
-      if (state.effort != null || state.howItWent != null) {
-        FeedbackIsland(state.effort, state.howItWent)
+      if (state.hasFeedback()) {
+        FeedbackIsland(state.effort, state.howItWent, state.followUp)
       }
     }
   }
 }
+
+/** Effort, the note or stored follow-up turns: any of them fills the feedback island. */
+private fun HistoryDetailUiState.Content.hasFeedback(): Boolean =
+  effort != null || howItWent != null || followUp.isNotEmpty()
 
 @Composable
 private fun StatsHeader(state: HistoryDetailUiState.Content) {
@@ -1771,7 +1776,7 @@ private fun EditUi.sourceText(): String =
   }
 
 @Composable
-private fun FeedbackIsland(effort: Int?, howItWent: String?) {
+private fun FeedbackIsland(effort: Int?, howItWent: String?, followUp: List<FollowUpTurn>) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_feedback))
     IslandGroup(null) {
@@ -1801,7 +1806,7 @@ private fun FeedbackIsland(effort: Int?, howItWent: String?) {
           )
         }
       }
-      if (howItWent != null) {
+      if (howItWent != null || followUp.isNotEmpty()) {
         row("how") {
           IslandRow(
             stringResource(R.string.history_detail_how_it_went),
@@ -1812,6 +1817,29 @@ private fun FeedbackIsland(effort: Int?, howItWent: String?) {
             },
             supporting = howItWent,
             supportingMaxLines = Int.MAX_VALUE,
+            supportingContent =
+              if (followUp.isEmpty()) {
+                null
+              } else {
+                {
+                  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+                    followUp.forEach { turn ->
+                      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                        Text(
+                          text = turn.question.breakableAfterHyphens(),
+                          style = MaterialTheme.typography.bodyMedium,
+                          color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                          text = turn.answer.breakableAfterHyphens(),
+                          style = MaterialTheme.typography.bodyMedium,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    }
+                  }
+                }
+              },
           )
         }
       }
