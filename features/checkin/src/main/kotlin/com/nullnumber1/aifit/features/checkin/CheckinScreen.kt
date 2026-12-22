@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -54,7 +52,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -64,13 +61,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -78,6 +72,7 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.AppIcons
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -100,8 +95,6 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINU
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlinx.coroutines.flow.collectLatest
 
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
@@ -443,66 +436,13 @@ private fun GenerateButton(
         .heightIn(min = AppTheme.sizes.primaryAction)
         .testTag(CheckinTags.PINNED),
   ) {
-    GenerateLabel()
-  }
-}
-
-/**
- * The icon and the label of the primary action as one centered group. A wrapped text is measured at
- * the full width it was offered, which would leave the icon at the far edge of the pill, so the
- * label takes the width of its longest line instead.
- */
-@Composable
-private fun GenerateLabel() {
-  val density = LocalDensity.current
-  val iconSize = AppTheme.spacing.xl
-  var firstLineCenter by remember { mutableStateOf(0.dp) }
-  Row(verticalAlignment = Alignment.Top) {
-    Icon(
-      Icons.Default.PlayArrow,
-      contentDescription = null,
-      modifier =
-        Modifier.size(iconSize)
-          .offset {
-            val offset = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp)
-            IntOffset(0, offset.roundToPx())
-          }
-          .testTag(CheckinTags.GENERATE_ICON),
-    )
-    Spacer(Modifier.width(AppTheme.spacing.s))
-    // Written by the text while it is measured and read right after, in the same measure pass.
-    val lines = remember { LabelLines() }
-    Text(
-      text = stringResource(R.string.checkin_generate),
-      style = MaterialTheme.typography.titleMedium,
-      textAlign = TextAlign.Center,
-      onTextLayout = { layout ->
-        lines.layout = layout
-        firstLineCenter =
-          with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
-      },
-      modifier =
-        Modifier.layout { measurable, constraints ->
-          val placeable = measurable.measure(constraints)
-          val start = lines.start()
-          layout(lines.end(placeable.width) - start, placeable.height) {
-            placeable.place(-start, 0)
-          }
-        },
+    ButtonIconLabel(
+      icon = Icons.Default.PlayArrow,
+      label = stringResource(R.string.checkin_generate),
+      iconModifier = Modifier.testTag(CheckinTags.GENERATE_ICON),
+      style = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
     )
   }
-}
-
-/** Horizontal extent of the widest line of a centered label, in whole pixels. */
-private class LabelLines {
-  var layout: TextLayoutResult? = null
-
-  fun start(): Int =
-    layout?.let { text -> floor((0 until text.lineCount).minOf(text::getLineLeft)).toInt() } ?: 0
-
-  fun end(width: Int): Int =
-    layout?.let { text -> ceil((0 until text.lineCount).maxOf(text::getLineRight)).toInt() }
-      ?: width
 }
 
 /** One check-in input: an island with an anchor icon and a section header above its control. */

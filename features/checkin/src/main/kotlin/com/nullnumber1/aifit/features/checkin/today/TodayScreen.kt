@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,10 +25,10 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -75,6 +74,7 @@ import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.BlockSummary
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.EmptyState
@@ -957,20 +957,21 @@ private fun TodayPrimaryAction(
         .testTag(TodayActionTags.PRIMARY),
   ) {
     if (icon != null) {
-      Icon(
-        icon,
-        contentDescription = null,
-        modifier = Modifier.testTag(TodayActionTags.PRIMARY_ICON),
+      ButtonIconLabel(
+        icon = icon,
+        label = label,
+        iconModifier = Modifier.testTag(TodayActionTags.PRIMARY_ICON),
+        style = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
       )
-      Spacer(Modifier.width(AppTheme.spacing.s))
+    } else {
+      // A wrapped label centers its lines; the default start alignment puts the second line under
+      // the first word instead of under the middle of the button.
+      Text(
+        text = label,
+        style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
+      )
     }
-    // A wrapped label centers its lines; the default start alignment puts the second line under
-    // the first word instead of under the middle of the button.
-    Text(
-      text = label,
-      style = MaterialTheme.typography.titleMedium,
-      textAlign = TextAlign.Center,
-    )
   }
 }
 
@@ -1147,13 +1148,12 @@ internal fun RunPlaceSheetContent(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(RUN_PLACE_CONFIRM_TAG),
     ) {
-      Icon(
-        Icons.Default.PlayArrow,
-        contentDescription = null,
-        modifier = Modifier.testTag(RUN_PLACE_CONFIRM_ICON_TAG),
+      ButtonIconLabel(
+        icon = Icons.Default.PlayArrow,
+        label = stringResource(R.string.today_start_run),
+        iconModifier = Modifier.testTag(RUN_PLACE_CONFIRM_ICON_TAG),
+        style = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
       )
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(text = stringResource(R.string.today_start_run), textAlign = TextAlign.Center)
     }
     TextButton(
       onClick = onDismiss,

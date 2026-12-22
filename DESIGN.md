@@ -91,6 +91,7 @@ The entire screen background is recolored (`animateColorAsState`); hardcoding gr
 | empty states, onboarding | `EmptyState` / `ShapedIcon` from `:core:ui` (`MaterialShapes` figure) |
 | workout of the day | hero card (container gradient) with `StatTile` tiles |
 | dosage and parameters | `DoseChip`, `StatTile`, `BlockHeader` |
+| button with an icon and a text | `ButtonIconLabel` inside the Material button: one centered group, the icon stays on the first line of a wrapped label |
 | statuses | `StatusBadge` (tonal container + `labelLarge`), not text in the numeral font |
 | events in time | timeline with `ShapedIcon` nodes |
 | row groups, settings | segmented shapes, island sections, `LargeFlexibleTopAppBar` |

@@ -64,6 +64,7 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.FrequencyPicker
@@ -250,8 +251,10 @@ private fun PlacesStep(
       onClick = { onEvent(OnboardingEvent.AddPlace) },
       modifier = Modifier.fillMaxWidth().testTag(OnboardingPlacesTags.ADD_PLACE),
     ) {
-      Icon(Icons.Default.Add, contentDescription = null)
-      Text(stringResource(R.string.onboarding_place_add))
+      ButtonIconLabel(
+        icon = Icons.Default.Add,
+        label = stringResource(R.string.onboarding_place_add),
+      )
     }
   }
 }
@@ -288,8 +291,10 @@ private fun ColumnScope.PlacesEmptyStep(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(OnboardingPlacesTags.ADD_PLACE),
     ) {
-      Icon(Icons.Default.Add, contentDescription = null)
-      Text(stringResource(R.string.onboarding_place_add))
+      ButtonIconLabel(
+        icon = Icons.Default.Add,
+        label = stringResource(R.string.onboarding_place_add),
+      )
     }
   }
 }

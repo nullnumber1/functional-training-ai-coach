@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -50,6 +48,7 @@ import com.nullnumber1.aifit.core.model.suggestionsFor
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
@@ -253,13 +252,11 @@ fun ColumnScope.PlaceEditorBody(
           .testTag(PlaceEditorTags.SAVE),
       enabled = draft.name.isNotBlank(),
     ) {
-      Icon(
-        Icons.Default.Check,
-        contentDescription = null,
-        modifier = Modifier.testTag(PlaceEditorTags.SAVE_ICON),
+      ButtonIconLabel(
+        icon = Icons.Default.Check,
+        label = stringResource(R.string.place_editor_save),
+        iconModifier = Modifier.testTag(PlaceEditorTags.SAVE_ICON),
       )
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(stringResource(R.string.place_editor_save))
     }
   }
 }
@@ -335,13 +332,11 @@ fun ColumnScope.EquipmentPickerBody(
         .heightIn(min = AppTheme.sizes.primaryAction)
         .testTag(PlaceEditorTags.PICKER_DONE),
   ) {
-    Icon(
-      Icons.Default.Check,
-      contentDescription = null,
-      modifier = Modifier.testTag(PlaceEditorTags.PICKER_DONE_ICON),
+    ButtonIconLabel(
+      icon = Icons.Default.Check,
+      label = stringResource(R.string.place_editor_done),
+      iconModifier = Modifier.testTag(PlaceEditorTags.PICKER_DONE_ICON),
     )
-    Spacer(Modifier.width(AppTheme.spacing.s))
-    Text(stringResource(R.string.place_editor_done))
   }
 }
 
