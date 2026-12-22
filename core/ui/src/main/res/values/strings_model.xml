@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <!-- Title of a run that the user started without the coach. -->
+  <string name="label_free_run">Run</string>
   <!-- Equipment -->
   <string name="label_equipment_bodyweight">Bodyweight</string>
   <string name="label_equipment_barbell">Barbell and plates</string>

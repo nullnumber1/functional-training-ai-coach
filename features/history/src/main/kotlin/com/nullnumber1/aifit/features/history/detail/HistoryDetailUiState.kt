@@ -10,6 +10,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
@@ -160,9 +161,11 @@ sealed interface HistoryDetailUiState {
     val edits: List<EditUi>,
     val effort: Int?,
     val howItWent: String?,
+    /** Follow-up questions and answers of the debrief in order, shown under "how it went" (F19). */
+    val followUp: List<FollowUpTurn> = emptyList(),
     /** Resolved place label; null when the record has no place known to the catalog. */
     val place: PlaceLabel? = null,
-    /** Run sessions use a localized headline instead of the language-neutral stored title. */
+    /** With the stored [title] it decides whether the headline is the localized free run. */
     val isRunSession: Boolean = false,
     /** Completed with its debrief still waiting for extraction (F19). */
     val debriefPending: Boolean = false,

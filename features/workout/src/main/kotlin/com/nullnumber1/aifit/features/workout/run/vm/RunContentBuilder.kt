@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
@@ -55,6 +56,7 @@ internal fun buildRunData(
       RunScreenState.Ready(
         RunUiState(
           title = record.plan.title,
+          isRunSession = record.isRunSession(),
           blockIndex = index,
           blockCount = record.plan.blocks.size,
           block = blockUi,

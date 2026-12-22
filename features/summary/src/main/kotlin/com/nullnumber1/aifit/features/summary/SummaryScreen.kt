@@ -65,6 +65,7 @@ import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import kotlin.math.roundToInt
@@ -151,7 +152,7 @@ fun SummaryScreen(
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
         Text(
-          text = state.workoutTitle.breakableAfterHyphens(),
+          text = workoutTitle(state.workoutTitle, state.isRunSession).breakableAfterHyphens(),
           style = MaterialTheme.typography.displaySmall,
           modifier = Modifier.semantics { heading() },
         )

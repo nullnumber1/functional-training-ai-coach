@@ -17,7 +17,7 @@ data class NextWorkoutUi(
   val estimatedMinutes: Int,
   val blocks: List<BlockLine>,
   val inProgress: Boolean,
-  /** Run sessions use a localized headline; their stored plan title stays language-neutral. */
+  /** With the stored [title] it decides whether the headline is the localized free run. */
   val isRunSession: Boolean = false,
   /**
    * Local start date when an in-progress session began on an earlier day; null for today's plan.
