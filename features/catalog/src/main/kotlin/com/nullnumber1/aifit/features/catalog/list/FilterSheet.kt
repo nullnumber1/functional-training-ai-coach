@@ -3,14 +3,16 @@ package com.nullnumber1.aifit.features.catalog.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -23,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +42,10 @@ import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.R
 import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
+
+internal const val FILTER_SHEET_HEADER_TAG = "catalog_filter_sheet_header"
+internal const val FILTER_CHIP_ICON_TAG = "catalog_filter_chip_icon"
+internal const val CLEAR_FILTERS_ICON_TAG = "catalog_clear_filters_icon"
 
 /** Secondary choice is a sheet, never a dialog. */
 @Composable
@@ -64,7 +71,10 @@ internal fun FilterSheet(
   }
 }
 
-/** Sheet body: filter chips carry an icon and the count of matching rows (Voice technique 12). */
+/**
+ * Sheet body: a selected filter chip carries a check, and every chip carries the count of matching
+ * rows (Voice technique 12). The header badge and the clear action follow the selected chips.
+ */
 @Composable
 fun FilterSheetContent(
   filter: CatalogFilter,
@@ -75,6 +85,7 @@ fun FilterSheetContent(
   onClear: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val activeFilters = filter.patterns.size + filter.equipment.size
   val chips =
     FilterChipDefaults.filterChipColors(
       containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -94,12 +105,18 @@ fun FilterSheetContent(
       FilterChip(
         selected = selected,
         onClick = toggle,
-        leadingIcon = {
-          Icon(
-            if (selected) Icons.Default.Check else Icons.AutoMirrored.Filled.List,
-            contentDescription = null,
-          )
-        },
+        // An unselected chip has no icon: the check marks the choice, a generic list icon says
+        // nothing about it.
+        leadingIcon =
+          if (selected) {
+            {
+              Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.testTag(FILTER_CHIP_ICON_TAG),
+              )
+            }
+          } else null,
         trailingIcon = count?.let { { Text(it.toString(), style = AppTheme.numerals.chip) } },
         label = { Text(label) },
         colors = chips,
@@ -120,7 +137,8 @@ fun FilterSheetContent(
   ) {
     SectionHeader(
       stringResource(R.string.catalog_filters_title),
-      count = filter.patterns.size + filter.equipment.size,
+      count = activeFilters.takeIf { it > 0 },
+      modifier = Modifier.testTag(FILTER_SHEET_HEADER_TAG),
     )
     Text(
       stringResource(R.string.catalog_filter_patterns),
@@ -158,11 +176,20 @@ fun FilterSheetContent(
         }
       }
     }
+    // The button stays in the layout when there is nothing to clear, only disabled: hiding it
+    // would move the rest of the sheet when the first chip is selected.
     Button(
       onClick = onClear,
+      enabled = activeFilters > 0,
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
+      Icon(
+        Icons.Default.Clear,
+        contentDescription = null,
+        modifier = Modifier.testTag(CLEAR_FILTERS_ICON_TAG),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.xs))
       Text(
         stringResource(R.string.catalog_clear_filters),
         style = MaterialTheme.typography.titleMedium,
