@@ -414,7 +414,8 @@ class WorkoutPreviewScreenScreenshotTest {
       )
       .performScrollTo()
       .assertIsDisplayed()
-    compose.onNodeWithText("Back squat").performClick()
+    // The header scrolls in at the bottom edge, so its first row is still below the viewport.
+    compose.onNodeWithText("Back squat").performScrollTo().performClick()
     assertEquals(
       5,
       compose
