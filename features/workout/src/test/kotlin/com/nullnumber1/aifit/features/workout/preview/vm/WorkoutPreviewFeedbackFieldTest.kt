@@ -17,23 +17,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
-import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
-import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
-import com.nullnumber1.aifit.core.model.Exercise
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
-import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.speech.DictationState
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
-import com.nullnumber1.aifit.features.workout.preview.PreviewUiState
 import java.time.ZoneId
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -48,8 +43,7 @@ class WorkoutPreviewFeedbackFieldTest {
   @get:Rule val compose = createComposeRule()
 
   private val appScope = CoroutineScope(Dispatchers.Unconfined)
-  private val records = MutableSharedFlow<WorkoutRecord?>(replay = 1)
-  private val exercises = MutableSharedFlow<List<Exercise>>(replay = 1)
+  private val answers = LateAnswers()
   private val dictation = FakeDictation()
   private val savedState = SavedStateHandle()
   private val sent = mutableListOf<String>()
@@ -61,29 +55,13 @@ class WorkoutPreviewFeedbackFieldTest {
   }
 
   @Test
-  fun `letters keep their order while the workout and the catalog answer late`() {
-    val vm = opened()
-
-    PHRASE.forEachIndexed { index, letter ->
-      field().performTextInput(letter.toString())
-      // Answers to older reads: each one rebuilds the whole state after the letter is typed.
-      compose.runOnUiThread { answer(version = index + 1) }
-      compose.waitForIdle()
-
-      vm.feedbackField.assertShows(PHRASE.take(index + 1))
-    }
-    assertEquals(title(PHRASE.length), (vm.state.value as PreviewUiState.Content).title)
-    assertEquals(PHRASE, savedState.get<String>(KEY_FEEDBACK))
-  }
-
-  @Test
   fun `restored text waits for a late first answer and typing goes on at its end`() {
     savedState[KEY_FEEDBACK] = "less vol"
     val vm = viewModel()
     show(vm)
     compose.onNode(hasSetTextAction()).assertDoesNotExist()
 
-    compose.runOnUiThread { answer(version = 0) }
+    compose.runOnUiThread { answers.send(version = 0) }
     compose.waitForIdle()
     field().performTextInput("ume")
     compose.waitForIdle()
@@ -142,6 +120,25 @@ class WorkoutPreviewFeedbackFieldTest {
   }
 
   @Test
+  fun `opening and closing an exercise sheet keeps the text and the cursor`() {
+    val vm = opened()
+    field().performTextInput("less lume")
+    field().performTextInputSelection(TextRange(5))
+
+    compose.runOnIdle { vm.onSheetEvent(PreviewSheetEvent.OpenTechnique(0, 0)) }
+    compose.waitForIdle()
+    assertNotNull(vm.sheet.value)
+    compose.runOnIdle { vm.onSheetEvent(PreviewSheetEvent.Dismiss) }
+    compose.waitForIdle()
+    assertNull(vm.sheet.value)
+
+    vm.feedbackField.assertShows("less lume", cursor = 5)
+    field().performTextInput("vo")
+    compose.waitForIdle()
+    vm.feedbackField.assertShows(PHRASE, cursor = 7)
+  }
+
+  @Test
   fun `dictated text is added to the typed text`() {
     val vm = opened()
     field().performTextInput("less")
@@ -167,7 +164,7 @@ class WorkoutPreviewFeedbackFieldTest {
   }
 
   private fun opened(): WorkoutPreviewViewModel {
-    answer(version = 0)
+    answers.send(version = 0)
     return viewModel().also(::show)
   }
 
@@ -178,20 +175,11 @@ class WorkoutPreviewFeedbackFieldTest {
     compose.waitForIdle()
   }
 
-  /** A new plan title and new exercise names, so every answer changes the state. */
-  private fun answer(version: Int) {
-    val record = PreviewVmFixtures.record
-    records.tryEmit(record.copy(plan = record.plan.copy(title = title(version))))
-    exercises.tryEmit(PreviewVmFixtures.exercises.map { it.copy(name = "${it.name} $version") })
-  }
-
-  private fun title(version: Int) = "Session $version"
-
   private fun viewModel() =
     WorkoutPreviewViewModel(
       workoutId = PreviewVmFixtures.record.id,
-      workouts = LateWorkouts(records),
-      catalog = LateCatalog(exercises),
+      workouts = answers.workouts,
+      catalog = answers.catalog,
       reworker =
         WorkoutReworker { _, text ->
           sent += text
@@ -219,16 +207,6 @@ class WorkoutPreviewFeedbackFieldTest {
   private fun TextFieldState.assertShows(expected: String, cursor: Int = expected.length) {
     assertEquals(expected, text.toString())
     assertEquals(TextRange(cursor), selection)
-  }
-
-  private class LateWorkouts(private val answers: Flow<WorkoutRecord?>) :
-    WorkoutRepository by PreviewVmFixtures.workouts {
-    override fun observe(id: String): Flow<WorkoutRecord?> = answers
-  }
-
-  private class LateCatalog(private val answers: Flow<List<Exercise>>) :
-    CatalogRepository by PreviewVmFixtures.catalog {
-    override fun observeAll(): Flow<List<Exercise>> = answers
   }
 
   private companion object {
