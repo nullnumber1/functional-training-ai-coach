@@ -236,8 +236,9 @@ private fun ActionButton(
   onClick: Action,
   showLabel: Boolean,
   tag: String,
+  heightDp: Float = actionButtonHeight(showLabel),
 ) {
-  val height = actionButtonHeight(showLabel).dp
+  val height = heightDp.dp
   if (showLabel) {
     FilledButton(
       text = label,
@@ -360,8 +361,10 @@ internal fun NoNextWorkoutContent(state: WidgetState.NoNext, background: ColorPr
   val label = context.getString(R.string.widget_generate)
   val showLabel = showGenerateLabel(context, size, label)
   // Generate is the only action here, so in a very small cell the text gives way, never the button.
-  val textRoom = contentHeight(size) - ACTION_GAP_DP - actionButtonHeight(showLabel)
-  val showStatus = textHeightDp(context, status, STATUS_FONT_SP, contentWidth(size)) <= textRoom
+  val room = contentHeight(size) - ACTION_GAP_DP
+  val statusHeight = textHeightDp(context, status, STATUS_FONT_SP, contentWidth(size))
+  val buttonHeight = generateButtonHeight(showLabel, statusHeight, room)
+  val showStatus = statusHeight + buttonHeight <= room
   Column(
     modifier =
       GlanceModifier.fillMaxSize().background(background).padding(WIDGET_PADDING_DP.dp).semantics {
@@ -383,6 +386,7 @@ internal fun NoNextWorkoutContent(state: WidgetState.NoNext, background: ColorPr
       onClick = actionStartActivity(generateWorkoutIntent(context)),
       showLabel = showLabel,
       tag = GENERATE_TAG,
+      heightDp = buttonHeight,
     )
   }
 }
