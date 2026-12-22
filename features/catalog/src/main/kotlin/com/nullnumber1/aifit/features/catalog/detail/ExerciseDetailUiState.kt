@@ -41,12 +41,14 @@ data class WeightPoint(val date: LocalDate, val kg: Float)
 
 /**
  * One past session: its date, the title of the workout it belongs to and the done sets of this
- * exercise. [workoutTitle] is raw model text from the plan; the UI only renders it as a caption.
+ * exercise. [workoutTitle] is the stored title of the plan; the row resolves it with
+ * [isRunSession], so that a free run reads in the app language.
  */
 data class SessionFacts(
   val date: LocalDate,
   val sets: List<SetFact>,
   val workoutTitle: String = "",
+  val isRunSession: Boolean = false,
 )
 
 /** Immutable state of the exercise detail screen; the host supplies it and handles `onBack`. */
