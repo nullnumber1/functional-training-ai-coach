@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.isRun
+import com.nullnumber1.aifit.core.model.history.runRepeats
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
@@ -169,7 +170,7 @@ internal fun buildReviewRows(
 
 /** The planned distance and time of a run over all its sets, or over the rounds of the timer. */
 private fun Item.totalDose(block: Block): Item {
-  val repeats = (sets ?: block.timer.rounds ?: 1).coerceAtLeast(1)
+  val repeats = runRepeats(block.timer)
   return copy(timeSec = timeSec?.times(repeats), distanceM = distanceM?.times(repeats))
 }
 
