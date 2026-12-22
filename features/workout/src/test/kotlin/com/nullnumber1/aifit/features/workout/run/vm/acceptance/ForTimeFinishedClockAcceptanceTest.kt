@@ -285,7 +285,7 @@ internal class ForTimeFinishedClockAcceptanceTest {
       val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
       val second = viewModel(FakeTimer(finish), workouts, restored)
       val clock = checkNotNull(screen(second).timer)
-      assertEquals(draft.timeSec.seconds, clock.remaining)
+      assertEquals(checkNotNull(draft.timeSec).seconds, clock.remaining)
       assertTrue(clock.countUp)
       assertEquals(1, workouts.timerDrafts.size)
     }
