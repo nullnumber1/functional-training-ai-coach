@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.R
+import com.nullnumber1.aifit.core.ui.component.island.IslandRowAnchorKey
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorTags
@@ -78,6 +79,10 @@ class OnboardingEquipmentPickerAcceptanceTest {
         .onNodeWithTag(PlaceEditorTags.pickerItem(treadmill), useUnmergedTree = true)
         .fetchSemanticsNode()
     assertTrue("The added item has no badge", row.allNodes().any { it.hasText(addedLabel()) })
+    assertTrue(
+      "The added item has no leading anchor",
+      row.allNodes().any { it.config.getOrNull(IslandRowAnchorKey) != null },
+    )
     compose.onNodeWithText(customLabel("treadm")).assertDoesNotExist()
   }
 
