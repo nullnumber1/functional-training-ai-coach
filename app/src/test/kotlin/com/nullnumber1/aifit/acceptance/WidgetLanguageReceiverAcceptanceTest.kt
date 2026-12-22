@@ -74,11 +74,28 @@ class WidgetLanguageReceiverAcceptanceTest {
   }
 
   @Test
-  @Config(qualifiers = "ru")
+  fun `the event of a cached process is not finished before its refresh`() {
+    bindWidget()
+    finishStart()
+    val gate = holdRefreshes()
+
+    RuntimeEnvironment.setQualifiers("+ru")
+    val event = sendLanguageEvent()
+    awaitRefresh()
+    pumpUntil(HOLD_MS) { event.finished }
+    assertFalse(event.finished, "the receiver finished while the refresh was running")
+    gate.complete(Unit)
+
+    assertTrue(pumpUntil { event.finished }, "the receiver never finished after the refresh")
+  }
+
+  @Test
   fun `a refresh that hangs does not hold the receiver longer than the system allows`() {
     bindWidget()
+    finishStart()
     holdRefreshes()
 
+    RuntimeEnvironment.setQualifiers("+ru")
     val event = sendLanguageEvent()
     awaitRefresh()
     assertFalse(event.finished, "the receiver did not wait for the refresh at all")
@@ -96,6 +113,7 @@ class WidgetLanguageReceiverAcceptanceTest {
       error("synthetic widget failure")
     }
 
+    RuntimeEnvironment.setQualifiers("+ru")
     val event = sendLanguageEvent()
     awaitRefresh()
 
