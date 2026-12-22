@@ -392,7 +392,7 @@ class FreeRunTitleAcceptanceTest {
   private fun Today(viewModel: TodayViewModel) {
     TodayRoute(
       viewModel = viewModel,
-      onOpenPreview = {},
+      onOpenPreview = { _, _ -> },
       onOpenRun = {},
       onCheckin = {},
       onOpenSettings = {},
