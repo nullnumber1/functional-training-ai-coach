@@ -45,119 +45,187 @@ jobs:
   check:
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'wip/')
     runs-on: [self-hosted, fitness-ci]
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      # Baseline for the lifetime high-water mark reported by Peak memory at the end; also starts
-      # the 5 s sampler whose peak is printed by that final step.
-      - name: Peak memory (start)
-        run: bash .github/ci/peak-memory.sh start
+      - name: Clean probe reports
+        run: rm -rf "$RUNNER_TEMP/probe"
 
-      # Step names are Gradle task names: the fleet driver maps them to its gate report.
-      # --max-workers is set per step: two workers bound the peak during tests (see PR body).
-      - name: ktfmtCheck
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 ktfmtCheck
-
-      - name: detekt
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 detekt -Paifit.diffBase=origin/main
-
-      - name: lintDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 lintDebug
-
-      # Roborazzi 1.81 selects verify mode from the requested task graph. Asking for both tasks in
-      # one invocation runs the Robolectric suite once; the verify step below then reuses the task
-      # outputs (UP-TO-DATE / FROM-CACHE) instead of executing the suite a second time.
-      # --continue keeps the failures of every module in the log and the reports artifact instead
-      # of stopping at the first failing module; the step still fails when any task failed.
-      - name: testDebugUnitTest
+      # Probe only: each step runs the tests of a ticket on a commit without its change.
+      - name: probe red-9
+        if: ${{ !cancelled() }}
         run: |
-          echo "Layout matrix mode: $LAYOUT_MATRIX"
-          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX --continue testDebugUnitTest verifyRoborazziDebug
+          git checkout -q --force 6a1ca17fed80b364080b9a91c997d7a0eba9f995
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :app:testDebugUnitTest --tests 'com.nullnumber1.aifit.acceptance.LiveWidgetConfigurationAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.OneCardAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.OnePreviewAcceptanceTest' \
+            :build-logic:test --tests 'IconLabelRuleAcceptanceTest' \
+            :core:ui:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.ui.acceptance.EmomIntervalCaptionAcceptanceTest' \
+            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.CheckinCursorLineAcceptanceTest' --tests 'com.nullnumber1.aifit.features.checkin.acceptance.TodayPrimaryIconAcceptanceTest' \
+            :features:settings:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.settings.acceptance.MapPickerIconAcceptanceTest' \
+            :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.SummaryCursorLineAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.DeletedExerciseTechniqueAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.EmptyCoachNoteAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.FinishDoubleTapAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.FinishLabelCenterAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.OpenedBlockFadeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedClockAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedClockLayoutAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PreviewCursorLineAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.RunScrollFadeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.StartDoubleTapAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/red-9"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/red-9/" \;
+          exit $status
 
-      - name: verifyRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX verifyRoborazziDebug
+      - name: probe 722-717
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 40dc21e16ae533e0e7330938441fa519fc303d36
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :core:ui:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.ui.component.CursorInViewTest' \
+            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.CheckinCursorLineAcceptanceTest' \
+            :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.SummaryCursorLineAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.run.vm.WorkoutRunTechniqueDoseTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/722-717"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/722-717/" \;
+          exit $status
 
-      - name: assembleDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
+      - name: probe 722-fling
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 21de81d238d99015c5139c69a84eb735beb7e4e3
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :core:ui:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.ui.component.CursorInViewTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/722-fling"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/722-fling/" \;
+          exit $status
 
-      # The debug APK is signed with the debug keystore committed in the repository, so it
-      # installs over a debug build from any machine. Fails before the upload when the APK
-      # signer differs from config/signing/debug-cert.sha256.
-      - name: Debug signing certificate
-        run: bash .github/ci/verify-debug-signing.sh
+      - name: probe 701-702
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 49b0968f6198a486c2042423610a43e130a4be9e
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :features:onboarding:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLabelAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLabelRussianLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLabelRussianNarrowAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLowWindowAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLowWindowLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLowWindowRussianAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldLowWindowRussianLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldTypingAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldTypingLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldTypingRussianAcceptanceTest' --tests 'com.nullnumber1.aifit.features.onboarding.acceptance.PlaceNoteFieldTypingRussianLargeAcceptanceTest' \
+            :features:settings:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteDraftAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLabelAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLabelRussianLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLabelRussianNarrowAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLowWindowAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLowWindowLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLowWindowRussianAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldLowWindowRussianLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldTypingAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldTypingLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldTypingRussianAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.PlaceNoteFieldTypingRussianLargeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.TextLimitAboutAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.TextLimitEquipmentSearchAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.TextLimitPlaceNameAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.TextLimitPlaceNoteAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.TextLimitPlaceSearchAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/701-702"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/701-702/" \;
+          exit $status
 
-      # An acceptance test that also passes without the change proves nothing. For gate branches that
-      # add tests under src/test/**/acceptance/, run just those classes on the merge base and record
-      # the outcome per test. Report only: a failure or a timeout here never fails the gate. It runs
-      # after every gate step, stops the Gradle daemon first and uses the same memory limits, so at
-      # most one daemon is alive. The result is kept on the runner per set of files and reused.
-      # `exec`: the runner signals only the shell, and the script has to see a cancellation.
-      - name: Acceptance baseline
-        id: acceptance_baseline
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-')
-        continue-on-error: true
-        timeout-minutes: 15
-        run: >-
-          exec python3 tools/acceptance_baseline.py --limit 780
-          --out "$RUNNER_TEMP/acceptance-baseline"
-          --state "$RUNNER_TOOL_CACHE/acceptance-baseline"
+      - name: probe 714-rule
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force a5ab2d1b426b2e459c209dfb85ffbae565d83bf3
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :core:ui:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.ui.acceptance.IconLabelInvariantAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/714-rule"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/714-rule/" \;
+          exit $status
 
-      - name: Acceptance baseline result
-        if: steps.acceptance_baseline.outcome != 'skipped'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: acceptance-baseline
-          path: ${{ runner.temp }}/acceptance-baseline
-          retention-days: 7
-          if-no-files-found: ignore
+      - name: probe 727
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force c9a50389d9db2e5ce16672ed5ab9b799f7a4e65f
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.CheckinFlingAcceptanceTest' \
+            :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.SummaryFlingAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.PreviewFlingAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/727"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/727/" \;
+          exit $status
 
-      # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
-      # stops the job before any step can report. Prints this job's sampled peak next to the
-      # lifetime high-water mark.
-      - name: Peak memory
-        if: always()
-        run: bash .github/ci/peak-memory.sh end
+      - name: probe 727-place
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 7cc169b0935aba3f4643d51384da06b211e1a641
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :features:onboarding:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.onboarding.OnboardingPlaceNoteFlingTest' \
+            :features:settings:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.settings.sheet.PlaceNoteFlingTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/727-place"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/727-place/" \;
+          exit $status
+
+      - name: probe batch-tests
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 519e4ffcc861cdf30abd21b7bff82e2cd1d42bc3
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :app:testDebugUnitTest --tests 'com.nullnumber1.aifit.acceptance.SpeechWaitingForConnectionAcceptanceTest' \
+            :core:speech:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.speech.acceptance.SpeechDownloadAttemptAcceptanceTest' \
+            :features:catalog:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.catalog.acceptance.ExerciseDetailHeaderEdgeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.catalog.acceptance.SearchCursorAcceptanceTest' --tests 'com.nullnumber1.aifit.features.catalog.detail.ExerciseDetailEmptyStateTest' \
+            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.today.TodayNeedsSetupStateTest' \
+            :features:history:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.history.acceptance.HistoryDetailHeaderEdgeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.history.detail.HistoryDetailEmptyStateTest' --tests 'com.nullnumber1.aifit.features.history.list.HistoryListEmptyStateTest' --tests 'com.nullnumber1.aifit.features.history.progress.ProgressEmptyStateTest' \
+            :features:onboarding:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.onboarding.vm.OnboardingLoadErrorStateTest' \
+            :features:settings:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.settings.acceptance.SettingsFieldNameAcceptanceTest' --tests 'com.nullnumber1.aifit.features.settings.acceptance.SettingsHeaderEdgeAcceptanceTest' \
+            :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.ReviewWeightNameAcceptanceTest' --tests 'com.nullnumber1.aifit.features.summary.acceptance.ReviewWeightPlaceAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedRestBarAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedRestBarLayoutAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.preview.WorkoutPreviewEmptyStateTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/batch-tests"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/batch-tests/" \;
+          exit $status
+
+      - name: probe 709-mutants
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force c9570548d2a1cf1b6a93c7cb18acba9961a5b305
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :core:model:test || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/709-mutants"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/709-mutants/" \;
+          exit $status
+
+      - name: probe 680-711-712
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force edc3b2872ccd1c160e7fb1c55dac3c28b6fbd727
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :features:catalog:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.catalog.acceptance.CatalogFilterRestoreAcceptanceTest' --tests 'com.nullnumber1.aifit.features.catalog.acceptance.FreeRunSessionTitleAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.RunScreenWithoutSoundAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.TimerWithoutSoundAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.ToneGeneratorFailureAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/680-711-712"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/680-711-712/" \;
+          exit $status
+
+      - name: probe 659
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 811933e857a9549c9255ec46c1adef616e7ffe03
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :widget:testDebugUnitTest --tests 'com.nullnumber1.aifit.widget.acceptance.WidgetInitialLayoutAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/659"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/659/" \;
+          exit $status
+
+      - name: probe 728
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout -q --force 3472a5184c6b15f66b6816fc5dbe55e314bfbb39
+          find . -path '*/build/test-results' -type d -prune -exec rm -rf {} +
+          status=0
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :app:testDebugUnitTest --tests 'com.nullnumber1.aifit.acceptance.WidgetLanguageEventAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.WidgetLanguageReceiverAcceptanceTest' || status=$?
+          mkdir -p "$RUNNER_TEMP/probe/728"
+          find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$RUNNER_TEMP/probe/728/" \;
+          exit $status
 
       - name: Reports
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: reports
-          path: |
-            **/build/reports/**
-            **/build/test-results/**
-            **/build/outputs/roborazzi/**
+          path: ${{ runner.temp }}/probe
           retention-days: 7
-
-      # Keep the freshly built debug APK of every green run so the test device can be flashed
-      # from CI instead of relying on a stale local build. Runs after the memory sampler stops
-      # and after Reports; an upload failure must not mark a healthy build as failed.
-      # continue-on-error: on 17.12 two green gates (takeover-407, takeover-436) failed only on a
-      # network error to the artifact storage; one retry, then the job keeps its real result.
-      - name: Debug APK
-        id: debug_apk
-        if: success()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 3
-          if-no-files-found: error
-          overwrite: true
-
-      - name: Debug APK (retry)
-        if: steps.debug_apk.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 3
-          if-no-files-found: error
-          overwrite: true
