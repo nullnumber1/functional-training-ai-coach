@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -33,9 +35,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -44,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -51,10 +57,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * A block change reshuffles the bar under the finger; taps in this window belong to the old bar.
+ * A block change or the end of the clock gives the bar a new meaning under the finger; taps in this
+ * window belong to the old bar. The start button blocks itself for the same time.
  */
 internal const val BLOCK_CHANGE_TAP_DELAY_MS = 500L
 
@@ -114,22 +124,14 @@ fun RunToolbar(
 ) {
   val (labelRes, running) = startControl(state.timer)
   val startLabel = stringResource(labelRes)
-  // Only a real block change starts the window: the first composition and same-block state updates
-  // leave every control immediately tappable.
-  var previousBlock by remember { mutableIntStateOf(state.blockIndex) }
-  var tapsBlocked by remember { mutableStateOf(false) }
-  LaunchedEffect(state.blockIndex) {
-    if (state.blockIndex == previousBlock) return@LaunchedEffect
-    previousBlock = state.blockIndex
-    tapsBlocked = true
-    delay(BLOCK_CHANGE_TAP_DELAY_MS)
-    tapsBlocked = false
-  }
-  val guardedStartPause: () -> Unit = { if (!tapsBlocked) onStartPause() }
-  val guardedRoundTap: () -> Unit = { if (!tapsBlocked) onRoundTap() }
-  val guardedFinish: () -> Unit = { if (!tapsBlocked) onFinish() }
-  val guardedNextBlock: () -> Unit = { if (!tapsBlocked) onNextBlock() }
-  val actions = runActions(state, guardedRoundTap, guardedFinish, guardedNextBlock)
+  val guard = rememberRunTapGuard(state)
+  val actions =
+    runActions(
+      state,
+      onRoundTap = { guard.tap(onRoundTap) },
+      onFinish = { guard.finishTap(onFinish) },
+      onNextBlock = { guard.tap(onNextBlock) },
+    )
   val density = LocalDensity.current
   var menuExpanded by remember { mutableStateOf(false) }
   BoxWithConstraints(
@@ -156,7 +158,7 @@ fun RunToolbar(
         timerAvailable = state.timerAvailable,
         startLabel = startLabel,
         running = running,
-        onStartPause = guardedStartPause,
+        onStartPause = { guard.startPauseTap(onStartPause) },
         visibleActions = split.visible,
         hiddenActions = split.hidden,
         menuExpanded = menuExpanded,
@@ -164,6 +166,67 @@ fun RunToolbar(
       )
     }
   }
+}
+
+/**
+ * Drops taps that were meant for the bar as it was a moment ago. A window opens at the accepted tap
+ * itself, not with the timer state that follows it, so a quick second tap never gets through.
+ */
+private class RunTapGuard(private val scope: CoroutineScope) {
+  private var barWindow: Job? = null
+  private var startPauseWindow: Job? = null
+
+  val barBlocked: Boolean
+    get() = barWindow?.isActive == true
+
+  /** Blocks every control; a window that is already open starts anew. */
+  fun blockBar() {
+    barWindow?.cancel()
+    barWindow = window()
+  }
+
+  fun tap(action: () -> Unit) {
+    if (!barBlocked) action()
+  }
+
+  /** Finish has another meaning once the clock has ended, and so do the controls around it. */
+  fun finishTap(action: () -> Unit) = tap {
+    blockBar()
+    action()
+  }
+
+  /** Start, Pause and Resume are one button, so it blocks only itself. */
+  fun startPauseTap(action: () -> Unit) = tap {
+    if (startPauseWindow?.isActive != true) {
+      startPauseWindow = window()
+      action()
+    }
+  }
+
+  private fun window(): Job = scope.launch { delay(BLOCK_CHANGE_TAP_DELAY_MS) }
+}
+
+/**
+ * The guard of the bar. Only a real change opens its window: another block, or a running clock that
+ * ended by itself. The first composition leaves every control immediately tappable, also with a
+ * finished clock. The end that follows a Finish tap keeps the window of that tap.
+ */
+@Composable
+private fun rememberRunTapGuard(state: RunUiState): RunTapGuard {
+  val scope = rememberCoroutineScope()
+  val guard = remember(scope) { RunTapGuard(scope) }
+  val running = clockStarted(state.timer)
+  val finished = state.timer?.phase == RunPhase.Finished
+  var previousBlock by remember { mutableIntStateOf(state.blockIndex) }
+  var wasRunning by remember { mutableStateOf(running) }
+  LaunchedEffect(state.blockIndex, running, finished) {
+    val blockChanged = state.blockIndex != previousBlock
+    val clockEnded = wasRunning && finished
+    previousBlock = state.blockIndex
+    wasRunning = running
+    if (blockChanged || (clockEnded && !guard.barBlocked)) guard.blockBar()
+  }
+  return guard
 }
 
 /** Labels and click handlers of the secondary actions, in toolbar order. */
@@ -206,10 +269,7 @@ private fun runActions(
  * stays in its slot in Ready and Finished so a layout change cannot move another button under the
  * finger; it just cannot be tapped.
  */
-private fun roundCountingAvailable(state: RunUiState): Boolean {
-  val timer = state.timer ?: return false
-  return timer.phase != RunPhase.Ready && timer.phase != RunPhase.Finished
-}
+private fun roundCountingAvailable(state: RunUiState): Boolean = clockStarted(state.timer)
 
 /** Space left for secondary actions after the toolbar content padding. */
 private fun innerToolbarWidth(maxWidth: Dp, density: Density, direction: LayoutDirection): Dp {
@@ -371,17 +431,39 @@ private fun PauseIcon() {
   }
 }
 
+/**
+ * A one-line action is a pill. A wrapped one is taller, and the corners of a pill would grow with
+ * it and cut into the first and the last line, so they stay as round as those of a one-line action.
+ */
+internal val ToolbarActionShape: Shape =
+  RoundedCornerShape(
+    object : CornerSize {
+      override fun toPx(shapeSize: Size, density: Density): Float =
+        with(density) {
+          val oneLine = AppTheme.sizes.touchTarget.toPx()
+          val wrapped = shapeSize.minDimension > oneLine + AppTheme.spacing.xs.toPx()
+          (if (wrapped) oneLine else shapeSize.minDimension) / 2
+        }
+    },
+  )
+
 @Composable
 private fun ToolbarAction(action: RunAction, modifier: Modifier = Modifier) {
+  var wrapped by remember(action.label) { mutableStateOf(false) }
   FilledTonalButton(
     onClick = action.onClick,
     enabled = action.enabled,
+    shape = ToolbarActionShape,
     contentPadding = PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
     modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget).testTag(RUN_TOOLBAR_ACTION_TAG),
   ) {
     Text(
       text = action.label,
       style = MaterialTheme.typography.labelLarge,
+      // Wrapped lines need their own centering: their text takes the full width of the button. The
+      // platform centers to whole pixels, so a one-line label keeps the default and never moves.
+      textAlign = if (wrapped) TextAlign.Center else null,
+      onTextLayout = { wrapped = it.lineCount > 1 },
       // The mandatory last-block action must stay readable in full: it wraps to as many lines as
       // its width needs and the toolbar grows in height instead of clipping the label.
       maxLines = if (action.allowWrap) Int.MAX_VALUE else 1,

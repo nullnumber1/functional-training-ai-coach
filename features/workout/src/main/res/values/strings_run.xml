@@ -33,6 +33,7 @@
   <string name="run_phase_countdown">Get ready</string>
   <string name="run_phase_work">Work</string>
   <string name="run_phase_rest">Rest</string>
+  <string name="run_phase_paused">Paused</string>
   <string name="run_phase_finished">Done</string>
   <string name="run_phase_container_label" translatable="false">run phase container</string>
   <string name="run_phase_content_label" translatable="false">run phase content</string>
