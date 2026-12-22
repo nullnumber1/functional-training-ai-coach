@@ -38,7 +38,7 @@ class CatalogListLayoutInvariantsTest(
   @Test
   fun rowsKeepLayoutInvariantsAtTheTop() {
     render()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = exerciseNames())
   }
 
   @Test
@@ -47,13 +47,16 @@ class CatalogListLayoutInvariantsTest(
     val scroll = compose.onNodeWithTag(EXERCISES_LIST_TAG)
     scroll.performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, FAR_PX)) }
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = exerciseNames())
   }
 
   @Test
   fun suggestionKeepsLayoutInvariants() {
     render()
-    compose.assertLayoutInvariants(compose.onNodeWithTag(SUGGESTIONS_TAG))
+    compose.assertLayoutInvariants(
+      compose.onNodeWithTag(SUGGESTIONS_TAG),
+      exerciseNames = exerciseNames(),
+    )
   }
 
   private fun render() {
@@ -75,6 +78,11 @@ class CatalogListLayoutInvariantsTest(
     @JvmStatic
     @ParameterizedRobolectricTestRunner.Parameters(name = "{index}: {0}")
     fun configurations(): List<Array<Any>> = LayoutMatrix.cases()
+
+    private fun exerciseNames(): Set<String> =
+      longContent().let { content ->
+        (content.rows.map { it.name } + content.suggestions.map { it.name }).toSet()
+      }
 
     /** The screenshot fixture varied with the longest localized name in a row and a proposal. */
     private fun longContent(): CatalogUiState.Content {

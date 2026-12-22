@@ -14,12 +14,22 @@ internal const val NARROW_CHIP_FONT_SP = 11f
 internal const val DETAIL_FONT_SP = 12f
 internal const val PROGRESS_FONT_SP = 14f
 internal const val ACTION_FONT_SP = 14f
+internal const val STATUS_FONT_SP = 14f
 
-/** Cell size below which the primary action is not drawn: it would crowd the workout text. */
-internal const val ACTION_MIN_CELL_WIDTH_DP = 180f
+/**
+ * Cell size below which a workout has no button. A 2x2 cell of a phone is a little narrower than
+ * 180 dp; from this width the longest label fits next to the icon at the default font size.
+ */
+internal const val ACTION_MIN_CELL_WIDTH_DP = 170f
 internal const val ACTION_MIN_CELL_HEIGHT_DP = 200f
 internal const val ACTION_LABEL_HEIGHT_DP = 52f
 internal const val ACTION_ICON_ONLY_HEIGHT_DP = 48f
+
+/** Space between the text and the button; the value of `AppTheme.spacing.s`. */
+internal const val ACTION_GAP_DP = 8f
+
+/** Width of a labelled Glance button without its text: 16 start, 18 icon, 8 space and 24 end. */
+internal const val ACTION_LABEL_EXTRA_WIDTH_DP = 66f
 
 /** From this resolved font size the action keeps only its icon and moves the label to TalkBack. */
 internal const val ACTION_LABEL_MAX_FONT_DP = 16f
@@ -55,13 +65,17 @@ internal data class TextMetrics(
   }
 }
 
-/** Measured metrics of every text style the widget draws. */
+/**
+ * Measured metrics of every text style the widget draws. [actionLabelWidthDp] is the width of the
+ * longest button label, so every state of the widget has the same form of the button in one cell.
+ */
 internal data class WidgetMetrics(
   val title: TextMetrics,
   val chip: TextMetrics,
   val detail: TextMetrics,
   val progress: TextMetrics,
   val action: TextMetrics = progress,
+  val actionLabelWidthDp: Float = 0f,
 )
 
 /** What the widget draws after the height budget has dropped everything that does not fit. */
@@ -152,7 +166,8 @@ internal fun detailLineBudget(
  * Allocates the cell height in the documented drop order: details first, then the chip row, then
  * title lines. The title is budgeted before anything else, so it never stops at a word prefix while
  * a free line remains. A whole title returns its spare height to the chips, details and action; the
- * action is drawn only from height that no chip or detail needs.
+ * action is drawn only from height that no chip or detail needs. [actionHeight] includes the gap
+ * above the button.
  */
 internal fun layoutNextWorkout(
   size: DpSize,

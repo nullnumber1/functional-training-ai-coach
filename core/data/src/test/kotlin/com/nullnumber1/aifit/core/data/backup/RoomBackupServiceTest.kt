@@ -119,7 +119,7 @@ class RoomBackupServiceTest {
     // Tests still seed the gym inventory through the legacy bridge.
     @Suppress("DEPRECATION") RoomEquipmentRepository(RoomPlaceRepository(db.placeDao()))
   private val profile = RoomProfileRepository(db.profileDao())
-  private val journal = RoomCoachJournalRepository(db.coachJournalDao())
+  private val journal = RoomCoachJournalRepository(db)
   private val capturingJournal = CapturingJournal(journal)
   private val service =
     RoomBackupService(db, workouts, catalog, profile, journal, FixedClock(exportedAt))
@@ -706,7 +706,12 @@ private class CapturingJournal(private val delegate: CoachJournalRepository) :
 
   override suspend fun latest() = delegate.latest()
 
+  override suspend fun <T> latestWith(read: suspend () -> T) = delegate.latestWith(read)
+
   override suspend fun save(entry: CoachJournalEntry) = delegate.save(entry)
+
+  override suspend fun saveCovering(entry: CoachJournalEntry, workoutIds: Set<String>) =
+    delegate.saveCovering(entry, workoutIds)
 
   override suspend fun all() = delegate.all()
 

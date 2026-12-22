@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -59,6 +61,8 @@ internal fun contrast(a: Color, b: Color): Float {
 fun HeroCard(
   modifier: Modifier = Modifier,
   horizontalPadding: Dp = AppTheme.spacing.xl,
+  onClick: (() -> Unit)? = null,
+  onClickLabel: String? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -69,6 +73,11 @@ fun HeroCard(
         modifier
           .fillMaxWidth()
           .clip(MaterialTheme.shapes.extraLarge)
+          .then(
+            onClick?.let { action ->
+              Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel) { action() }
+            } ?: Modifier,
+          )
           .background(gradient)
           .padding(horizontal = horizontalPadding, vertical = AppTheme.spacing.xl),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),

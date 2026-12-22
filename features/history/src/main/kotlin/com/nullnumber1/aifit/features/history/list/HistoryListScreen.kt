@@ -64,6 +64,7 @@ import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runTimePart
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -199,11 +200,8 @@ private fun HistoryRow(
   onOpen: (String) -> Unit,
   formatter: AppDateFormatter,
 ) {
-  // A run session stores a language-neutral title; the row shows the localized name.
-  val headline =
-    if (entry.runLog != null) stringResource(R.string.history_run_session) else entry.title
   IslandRow(
-    headline = headline.breakableAfterHyphens(),
+    headline = workoutTitle(entry.title, entry.isRunSession).breakableAfterHyphens(),
     headlineStyle = MaterialTheme.typography.titleMedium,
     headlineModifier = Modifier.sharedTitle(historyTitleKey(entry.id)),
     supporting = rowSupporting(entry, formatter),

@@ -3,6 +3,7 @@ package com.nullnumber1.aifit
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsMatcher
@@ -160,7 +161,7 @@ class WorkoutTitleTransitionTest {
               onTimerClick = {},
               onAddItem = {},
               onConfirmSuggestion = { _, _ -> },
-              onFeedbackChange = {},
+              feedbackField = rememberTextFieldState(),
               onRework = {},
               onDismissConfirmError = {},
               workoutId = key.workoutId,

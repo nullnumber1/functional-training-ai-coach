@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
@@ -406,6 +410,70 @@ class LayoutInvariantsTest {
     val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
     assertNotNull("a 24 dp clickable inside a scroll viewport was accepted", failure)
     assertTrue(failure!!.message!!.contains("visible"))
+  }
+
+  @Test
+  fun `an exercise name without a click is reported`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Column {
+            Text("Back squat")
+            Text("5 sets")
+          }
+        }
+      }
+    }
+    val failure = runCatching {
+      compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf("Back squat"))
+    }
+      .exceptionOrNull()
+    assertNotNull("a plain exercise name was accepted", failure)
+    assertTrue(failure!!.message!!.contains("exercise name \"Back squat\" has no click action"))
+  }
+
+  @Test
+  fun `an exercise name inside a clickable row passes`() {
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Column(Modifier.fillMaxWidth().clickable {}.minimumInteractiveComponentSize()) {
+            Text("Back squat")
+            Text("5 sets")
+          }
+        }
+      }
+    }
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = setOf("Back squat"))
+    compose.assertLayoutInvariants(
+      compose.onRoot(useUnmergedTree = true),
+      exerciseNames = setOf("Back squat"),
+    )
+  }
+
+  @Test
+  fun `a block summary without a click is reported`() {
+    var onClick by mutableStateOf<(() -> Unit)?>(null)
+    compose.setContent {
+      AppTheme {
+        Surface {
+          Column(
+            Modifier.fillMaxWidth()
+              .semantics { this[BlockSummary] = true }
+              .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+              .minimumInteractiveComponentSize(),
+          ) {
+            Text("Strength")
+          }
+        }
+      }
+    }
+    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
+    assertNotNull("a block summary without a click was accepted", failure)
+    assertTrue(failure!!.message!!.contains("block summary \"Strength\" has no click action"))
+
+    onClick = {}
+    compose.assertLayoutInvariants(compose.onRoot())
   }
 }
 

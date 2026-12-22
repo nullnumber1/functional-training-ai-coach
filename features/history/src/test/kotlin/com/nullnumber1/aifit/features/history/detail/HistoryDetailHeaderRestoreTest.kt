@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.detail
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.model.history.FREE_RUN_TITLE
 import com.nullnumber1.aifit.core.ui.testing.HeaderRestoreHarness
 import com.nullnumber1.aifit.core.ui.testing.HeaderSetup
 import com.nullnumber1.aifit.core.ui.testing.HeaderSetup.Companion.EN
@@ -15,7 +16,7 @@ import org.robolectric.annotation.Config
  * A configuration change or a process restore leaves the history card header fully collapsed or
  * fully expanded, never between the two rows with both titles drawn (#514). The font cases use a
  * title that wraps to two collapsed lines at double font, so the collapsed row grows as well; the
- * locale cases use a run session, whose title comes from the app resources.
+ * locale cases use a free run, whose title comes from the app resources.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
@@ -29,7 +30,7 @@ class HistoryDetailHeaderRestoreTest {
     HeaderRestoreHarness(compose, DETAIL_TOP_BAR_TAG, FOOTER) { _, loaded ->
       val state =
         if (!loaded) HistoryDetailUiState.Loading
-        else if (runSession) sampleDetailContent.copy(isRunSession = true)
+        else if (runSession) sampleDetailContent.copy(title = FREE_RUN_TITLE, isRunSession = true)
         else sampleDetailContent.copy(title = LONG_TITLE)
       HistoryDetailScreen(state, {})
     }

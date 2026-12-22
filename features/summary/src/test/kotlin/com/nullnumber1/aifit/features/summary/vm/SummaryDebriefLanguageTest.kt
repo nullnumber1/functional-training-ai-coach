@@ -190,8 +190,25 @@ class SummaryDebriefLanguageTest {
       assertEquals("Step", row().technique?.instructions?.first())
       assertEquals(null, row().technique?.source)
 
-      // The debrief was created with one language and is not restarted by the switch.
+      // A switch sends no request by itself.
       assertEquals(1, factory.languages.size)
+    }
+
+  @Test
+  fun `the exercises of a block follow the app language before any debrief`() =
+    runTest(dispatcher) {
+      val catalog = LanguageCatalog(TextLanguage.EN)
+      val viewModel = viewModel(catalog, LanguageFactory(facts()))
+      advanceUntilIdle()
+
+      fun name() = ready(viewModel).blockSheets.single().exercises.single().technique.name
+
+      assertEquals("Squat", name())
+
+      catalog.current = TextLanguage.RU
+      advanceUntilIdle()
+
+      assertEquals("Присед", name())
     }
 
   @Test
@@ -342,7 +359,7 @@ class SummaryDebriefLanguageTest {
         (ready(viewModel).summary.debrief as DebriefUiState.Review).rows.single().technique
       assertEquals("Присед", technique?.name)
       assertEquals("Шаг", technique?.instructions?.first())
-      // The runner was not started yet, so it takes the language the load settled on.
+      // The only request takes the language the load settled on.
       assertEquals(listOf(TextLanguage.RU), factory.languages)
     }
 

@@ -110,6 +110,20 @@ class CheckinScreenScreenshotTest {
   fun filledRussian() = capture(ThemeMode.Light, filled = true, "checkin_filled_ru_font_1")
 
   @Test
+  @Config(fontScale = 2f)
+  fun filledDoubleFontDark() =
+    capture(ThemeMode.Dark, filled = true, "checkin_filled_double_font_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun filledRussianDark() = capture(ThemeMode.Dark, filled = true, "checkin_filled_ru_font_1_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun filledRussianLargeFontDark() =
+    capture(ThemeMode.Dark, filled = true, "checkin_filled_ru_font_2_dark")
+
+  @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun filledRussianLargeFont() {
     capture(ThemeMode.Light, filled = true, "checkin_filled_ru_font_2")

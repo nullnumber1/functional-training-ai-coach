@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +39,15 @@ internal const val RUN_PLAN_HEADING_TAG = "run_plan_heading"
 
 /** Test hook: locates one planned set of one exercise in the run plan list. */
 internal const val RUN_PLAN_SET_TAG = "run_plan_set"
+
+/**
+ * Container and content of one planned set. A set is an island on the phase-tinted run screen, so
+ * it cannot use `surface`: Ready, Finished and a Strength block without its own timer paint exactly
+ * that. `surfaceContainer` is distinct from every phase background (DESIGN.md, "Timer phase
+ * colors"), and `onSurface` is its matching on-role.
+ */
+internal fun runPlanSetColors(scheme: ColorScheme): PhaseColors =
+  PhaseColors(scheme.surfaceContainer, scheme.onSurface)
 
 /**
  * Plan-only list of the current block (F8, DESIGN.md "run-screen plan list"). Every exercise is a
@@ -93,12 +103,13 @@ internal fun RunPlanList(
       }
       // Full-width segments give every chip room to show its number and unit at fontScale 2. Equal
       // narrow columns would clip a long dose such as "1 min 30 s rest" down to its number.
+      val setColors = runPlanSetColors(MaterialTheme.colorScheme)
       Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
         repeat(count) { index ->
           Column(
             Modifier.fillMaxWidth()
               .clip(segmentedShape(index, count))
-              .background(MaterialTheme.colorScheme.surface)
+              .background(setColors.container)
               .testTag("$RUN_PLAN_SET_TAG:${item.index}:$index")
               .padding(horizontal = AppTheme.spacing.m, vertical = AppTheme.spacing.xs),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
@@ -106,7 +117,7 @@ internal fun RunPlanList(
             Text(
               stringResource(R.string.run_plan_set, index + 1),
               style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = setColors.content,
             )
             DoseChipRow(dose)
           }

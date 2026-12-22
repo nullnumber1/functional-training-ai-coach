@@ -405,8 +405,8 @@ internal fun AppNavHost(
                           }
                         },
                     ),
-                  onOpenPreview = { id ->
-                    addIfNotTop(backStack, Destination.WorkoutPreview(id))
+                  onOpenPreview = { id, blockIndex ->
+                    openTodayPreview(backStack, id, blockIndex)
                   },
                   onOpenRun = { id -> addIfNotTop(backStack, Destination.WorkoutRun(id)) },
                   onCheckin = { addIfNotTop(backStack, Destination.Checkin) },
@@ -443,6 +443,7 @@ internal fun AppNavHost(
                   onBack = { popIfNotRoot(backStack) },
                   onOpenRun = { id -> replaceTop(backStack, Destination.WorkoutRun(id)) },
                   workoutId = workoutId,
+                  blockIndex = key.blockIndex,
                 )
               }
               entry<Destination.WorkoutRun> { key ->

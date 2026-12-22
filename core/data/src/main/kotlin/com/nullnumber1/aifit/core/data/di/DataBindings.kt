@@ -151,7 +151,7 @@ object DataBindings {
   @Provides
   @SingleIn(AppScope::class)
   fun coachJournalRepository(db: AifitDatabase): CoachJournalRepository =
-    RoomCoachJournalRepository(db.coachJournalDao())
+    RoomCoachJournalRepository(db)
 
   @Provides
   @SingleIn(AppScope::class)

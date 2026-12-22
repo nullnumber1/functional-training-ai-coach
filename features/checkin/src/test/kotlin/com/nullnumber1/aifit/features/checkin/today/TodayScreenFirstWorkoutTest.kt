@@ -60,7 +60,7 @@ class TodayScreenFirstWorkoutTest {
   fun `in progress workout with a finished history keeps the last workout greeting`() {
     setContent(inProgress = true, daysSinceLast = 5)
 
-    compose.onNodeWithText("Last workout 5 days ago").assertExists()
+    compose.onNodeWithText("Last workout 5\u00A0days ago").assertExists()
     compose.onNodeWithText("Your first workout is in progress").assertDoesNotExist()
   }
 

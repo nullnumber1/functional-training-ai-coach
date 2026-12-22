@@ -35,7 +35,7 @@ class RoomWorkoutJournalCoverageTest {
       .build()
   private var idCounter = 0
   private val repo = RoomWorkoutRepository(db) { "w${++idCounter}" }
-  private val journal = RoomCoachJournalRepository(db.coachJournalDao())
+  private val journal = RoomCoachJournalRepository(db)
 
   @After fun close() = db.close()
 

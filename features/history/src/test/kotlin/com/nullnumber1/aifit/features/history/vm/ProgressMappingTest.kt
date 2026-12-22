@@ -18,6 +18,7 @@ import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
+import com.nullnumber1.aifit.features.history.progress.MetconExerciseUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.UnitWords
@@ -276,7 +277,10 @@ class ProgressMappingTest {
     assertEquals(MetconUnit.RoundsAndReps, metcon.unit)
     assertEquals(5.12f, metcon.points.single().value)
     assertEquals("AMRAP", metcon.formatLabel)
-    assertEquals("Back squat, Burpee", metcon.exercises)
+    assertEquals(
+      listOf(MetconExerciseUi("squat", "Back squat"), MetconExerciseUi("burpee", "Burpee")),
+      metcon.exercises,
+    )
     assertEquals(
       "5 rounds 12 reps",
       MetconUnit.RoundsAndReps.formatValue(metcon.points.single().value, "min", "s", ROUNDS, REPS),
@@ -319,7 +323,7 @@ class ProgressMappingTest {
     assertEquals(MetconUnit.Rounds, metcon.unit)
     assertEquals(listOf(ChartPoint("Dec 7", 5f)), metcon.points)
     assertEquals("EMOM", metcon.formatLabel)
-    assertEquals("Back squat", metcon.exercises)
+    assertEquals(listOf(MetconExerciseUi("squat", "Back squat")), metcon.exercises)
   }
 
   @Test
@@ -546,6 +550,9 @@ class ProgressMappingTest {
         ) as ProgressUiState.Content
 
     assertEquals("Unknown exercise", ui.exercises.single().name)
-    assertEquals("Unknown exercise", ui.metcons.single().exercises)
+    assertEquals(
+      listOf(MetconExerciseUi("unknown-metcon", "Unknown exercise")),
+      ui.metcons.single().exercises,
+    )
   }
 }

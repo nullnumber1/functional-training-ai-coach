@@ -104,6 +104,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
@@ -132,11 +133,13 @@ import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
 import com.nullnumber1.aifit.core.ui.label.timerParts
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.historyTitleKey
 import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.twoRowsTitleEndInset
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -193,6 +196,9 @@ internal const val HISTORY_EXERCISE_TAG = "history_detail_exercise"
 /** Prefix of an edit-log exercise name tag; see [editNameTag]. */
 internal const val HISTORY_EDIT_NAME_TAG = "history_detail_edit_name"
 
+/** Prefix of an edit-log block tag; see [editBlockTag]. */
+internal const val HISTORY_EDIT_BLOCK_TAG = "history_detail_edit_block"
+
 /** Prefix of the text tag inside an edit-log change column title; see [editTitleTag]. */
 internal const val HISTORY_EDIT_TITLE_TAG = "history_detail_edit_title"
 
@@ -212,6 +218,9 @@ internal enum class EditNameSide(val tag: String) {
  */
 internal fun editNameTag(edit: Int, change: Int, side: EditNameSide): String =
   "$HISTORY_EDIT_NAME_TAG:$edit:$change:${side.tag}"
+
+/** Test tag of an added or removed block in the edit log, which opens its exercises (#627). */
+internal fun editBlockTag(edit: Int, change: Int): String = "$HISTORY_EDIT_BLOCK_TAG:$edit:$change"
 
 /**
  * Test tag of the text itself inside a change column title button, so a layout test can read the
@@ -248,6 +257,7 @@ fun HistoryDetailScreen(
   onConfirmDelete: () -> Unit = {},
   onProcessNow: () -> Unit = {},
   onItemClick: (TechniqueSheetTarget) -> Unit = {},
+  onBlockClick: (BlockSheetTarget) -> Unit = {},
 ) {
   val scrollState = rememberScrollState()
   val (scrollBehavior, topBarSettle) =
@@ -272,6 +282,7 @@ fun HistoryDetailScreen(
           onDeleteClick,
           onProcessNow,
           onItemClick,
+          onBlockClick,
         )
     }
   }
@@ -489,6 +500,7 @@ private fun ContentBody(
   onDeleteClick: () -> Unit,
   onProcessNow: () -> Unit,
   onItemClick: (TechniqueSheetTarget) -> Unit,
+  onBlockClick: (BlockSheetTarget) -> Unit,
 ) {
   val scroll = topBar.scrollBehavior
   val headerMetrics = remember { HeaderMetrics() }
@@ -498,7 +510,7 @@ private fun ContentBody(
   val collapsedMaxLines = collapsedTitleMaxLines(LocalDensity.current.fontScale)
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
-  val title = if (state.isRunSession) stringResource(R.string.history_run_session) else state.title
+  val title = workoutTitle(state.title, state.isRunSession)
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
       modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
@@ -579,7 +591,7 @@ private fun ContentBody(
       if (state.rationale.isNotBlank()) CoachNote(state.rationale)
       state.checkin?.let { CheckinIsland(it) }
       BlocksSection(state.blocks, onItemClick)
-      if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter, onItemClick)
+      if (state.edits.isNotEmpty()) EditsIsland(state.edits, formatter, onItemClick, onBlockClick)
       if (state.hasFeedback()) {
         FeedbackIsland(state.effort, state.howItWent, state.followUp)
       }
@@ -920,40 +932,48 @@ private fun BlocksSection(
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_blocks), count = blocks.size)
-    blocks.forEachIndexed { blockIndex, block ->
-      val timer = timerParts(block.format, block.timer)
-      Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-        BlockHeader(block)
-        IslandGroup(null) {
-          if (timer.isNotEmpty()) {
-            row("timer") {
-              DoseChipRow(timer, Modifier.padding(AppTheme.spacing.l))
+    // An empty group would still add its gap to the header.
+    if (blocks.isEmpty()) return@Column
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl)) {
+      blocks.forEachIndexed { blockIndex, block ->
+        val timer = timerParts(block.format, block.timer)
+        Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+          BlockHeader(block)
+          IslandGroup(null) {
+            if (timer.isNotEmpty()) {
+              row("timer") {
+                IslandRow(
+                  stringResource(block.format.timerCaptionRes()),
+                  headlineStyle = MaterialTheme.typography.titleMedium,
+                  supportingContent = { DoseChipRow(timer) },
+                )
+              }
             }
-          }
-          // Names may repeat within a block, so rows are keyed by position.
-          block.items.forEachIndexed { index, item ->
-            row("item:$index") {
-              ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
+            // Names may repeat within a block, so rows are keyed by position.
+            block.items.forEachIndexed { index, item ->
+              row("item:$index") {
+                ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
+              }
             }
-          }
-          if (block.metconResult != null) {
-            row("result") {
-              val result = metconResultParts(block.metconResult)
-              IslandRow(
-                stringResource(R.string.history_detail_result),
-                headlineStyle = MaterialTheme.typography.titleMedium,
-                supportingContent = {
-                  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-                    if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
-                    if (result.capped) {
-                      StatusBadge(
-                        stringResource(CoreR.string.metcon_result_capped_only),
-                        BadgeTone.Neutral,
-                      )
+            if (block.metconResult != null) {
+              row("result") {
+                val result = metconResultParts(block.metconResult)
+                IslandRow(
+                  stringResource(R.string.history_detail_result),
+                  headlineStyle = MaterialTheme.typography.titleMedium,
+                  supportingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+                      if (result.parts.isNotEmpty()) DoseChipRow(result.parts)
+                      if (result.capped) {
+                        StatusBadge(
+                          stringResource(CoreR.string.metcon_result_capped_only),
+                          BadgeTone.Neutral,
+                        )
+                      }
                     }
-                  }
-                },
-              )
+                  },
+                )
+              }
             }
           }
         }
@@ -961,6 +981,15 @@ private fun BlocksSection(
     }
   }
 }
+
+/** What the values of the timer row are; the units on the chips tell several values apart. */
+@StringRes
+private fun BlockFormat.timerCaptionRes(): Int =
+  when (this) {
+    BlockFormat.Amrap -> R.string.history_detail_timer_duration
+    BlockFormat.ForTime -> R.string.history_detail_timer_cap
+    else -> R.string.history_detail_timer
+  }
 
 /**
  * A block heading keeps its kind and format labels whole. The rating pill is measured as a trailing
@@ -1306,6 +1335,7 @@ private fun EditsIsland(
   edits: List<EditUi>,
   formatter: AppDateFormatter,
   onItemClick: (TechniqueSheetTarget) -> Unit,
+  onBlockClick: (BlockSheetTarget) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
     SectionHeader(stringResource(R.string.history_detail_edits), count = edits.size)
@@ -1323,7 +1353,14 @@ private fun EditsIsland(
                 horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.l),
               ) {
                 EditStamp(edit, formatter)
-                EditContent(edit, index, onTextLayout, onItemClick, Modifier.weight(1f))
+                EditContent(
+                  edit,
+                  index,
+                  onTextLayout,
+                  onItemClick,
+                  onBlockClick,
+                  Modifier.weight(1f),
+                )
               }
             },
             stacked = {
@@ -1336,7 +1373,7 @@ private fun EditsIsland(
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
               ) {
                 EditStamp(edit, formatter)
-                EditContent(edit, index, null, onItemClick, Modifier.fillMaxWidth())
+                EditContent(edit, index, null, onItemClick, onBlockClick, Modifier.fillMaxWidth())
               }
             },
             inputs = arrayOf<Any?>(edit.feedbackText, edit.source, edit.changes),
@@ -1381,6 +1418,7 @@ private fun EditContent(
   editIndex: Int,
   onTextLayout: ((TextLayoutResult) -> Unit)?,
   onItemClick: (TechniqueSheetTarget) -> Unit,
+  onBlockClick: (BlockSheetTarget) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
@@ -1399,7 +1437,18 @@ private fun EditContent(
       )
     }
     edit.changes.forEachIndexed { changeIndex, change ->
-      EditChangeRow(change, onTextLayout) { name, technique, note, side ->
+      EditChangeRow(
+        change,
+        onTextLayout,
+        blockLink = { name, block ->
+          NameLink(
+            name = name,
+            tag = editBlockTag(editIndex, changeIndex),
+            onClick = { onBlockClick(block) },
+            opensBlock = true,
+          )
+        },
+      ) { name, technique, note, side ->
         NameLink(
           name = name,
           tag = editNameTag(editIndex, changeIndex, side),
@@ -1411,11 +1460,24 @@ private fun EditContent(
   }
 }
 
-/** A tappable exercise name in the edit log: it opens that exercise's technique sheet (#443). */
-private class NameLink(val name: String, val tag: String, val onClick: () -> Unit)
+/**
+ * A tappable name in the edit log. An exercise opens its technique sheet (#443); with [opensBlock]
+ * the name stands for a whole block and opens the list of its exercises (#627).
+ */
+private class NameLink(
+  val name: String,
+  val tag: String,
+  val onClick: () -> Unit,
+  val opensBlock: Boolean = false,
+)
 
-/** TalkBack action label of a [NameLink]: the same string as a block item row. */
-@Composable private fun NameLink.label(): String = stringResource(CoreR.string.technique_open, name)
+/** TalkBack action label of a [NameLink]; an exercise has the same string as a block item row. */
+@Composable
+private fun NameLink.label(): String =
+  stringResource(
+    if (opensBlock) CoreR.string.block_sheet_open else CoreR.string.technique_open,
+    name,
+  )
 
 /**
  * One name as a button: at least a touch target tall, announced like a block item row. The text
@@ -1432,6 +1494,9 @@ private fun Modifier.nameLink(
     .heightIn(min = minHeight)
     .wrapContentHeight(contentAlignment)
     .testTag(link.tag)
+    .then(
+      if (link.opensBlock) Modifier.semantics { this[BlockSummary] = true } else Modifier,
+    )
 
 /** Builds the link of one exercise name: its shown name, sheet content, note and change side. */
 private typealias NameLinkFactory = (String, TechniqueContent, String?, EditNameSide) -> NameLink
@@ -1439,12 +1504,14 @@ private typealias NameLinkFactory = (String, TechniqueContent, String?, EditName
 /**
  * One edit part rendered with icons, names and dose chips instead of a pre-glued string. A name
  * that still breaks inside a word on its own line reports to [onNameLayout], so the edit row can
- * give its content the full width. Every exercise name is a [NameLink]; block rows are not.
+ * give its content the full width. Every exercise name and every added or removed block is a
+ * [NameLink].
  */
 @Composable
 private fun EditChangeRow(
   change: EditChangeUi,
   onNameLayout: ((TextLayoutResult) -> Unit)?,
+  blockLink: (String, BlockSheetTarget) -> NameLink,
   link: NameLinkFactory,
 ) {
   when (change) {
@@ -1504,20 +1571,26 @@ private fun EditChangeRow(
           Modifier.fillMaxWidth().nameLink(nameLink, nameLink.label(), AppTheme.sizes.touchTarget),
       )
     }
-    is EditChangeUi.BlockAdded ->
+    is EditChangeUi.BlockAdded -> {
+      val name = stringResource(change.block.kind.labelRes())
       AddRemoveRow(
-        stringResource(change.kind.labelRes()),
+        name,
         Icons.Default.Add,
         stringResource(R.string.history_detail_edit_block_added),
         onNameLayout,
+        blockLink(name, change.block),
       )
-    is EditChangeUi.BlockRemoved ->
+    }
+    is EditChangeUi.BlockRemoved -> {
+      val name = stringResource(change.block.kind.labelRes())
       AddRemoveRow(
-        stringResource(change.kind.labelRes()),
+        name,
         AppIcons.Remove,
         stringResource(R.string.history_detail_edit_block_removed),
         onNameLayout,
+        blockLink(name, change.block),
       )
+    }
     is EditChangeUi.BlockChanged ->
       Text(
         pluralStringResource(
@@ -1662,11 +1735,9 @@ private fun AddRemoveRow(
   icon: ImageVector,
   description: String,
   onNameLayout: ((TextLayoutResult) -> Unit)?,
-  link: NameLink? = null,
+  link: NameLink,
 ) {
-  // Only an exercise name is a button; an added or removed block stays plain text (#443).
-  val target = AppTheme.sizes.touchTarget
-  val nameModifier = if (link == null) Modifier else Modifier.nameLink(link, link.label(), target)
+  val nameModifier = Modifier.nameLink(link, link.label(), AppTheme.sizes.touchTarget)
   WordBreakAwareLayout(
     inline = { onTextLayout ->
       Row(

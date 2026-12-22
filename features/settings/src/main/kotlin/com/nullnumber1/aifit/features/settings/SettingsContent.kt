@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +78,8 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.messageRes
+import com.nullnumber1.aifit.core.ui.motion.SettledFlexibleTopAppBar
+import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
@@ -136,14 +137,15 @@ fun SettingsContent(
       onMessageShown()
     }
   }
-  val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+  val scrollState = rememberScrollState()
+  val (scrollBehavior, topBarSettle) = rememberTwoRowsTopBar(showsContent = true, scrollState)
   TonalBackground(modifier = modifier.fillMaxSize()) {
     Scaffold(
       modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
       containerColor = Color.Transparent,
       topBar = {
         Column {
-          LargeFlexibleTopAppBar(
+          SettledFlexibleTopAppBar(
             title = { Text(text = stringResource(R.string.settings_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_subtitle)) },
             colors =
@@ -151,6 +153,7 @@ fun SettingsContent(
                 containerColor = Color.Transparent,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
               ),
+            settle = topBarSettle,
             scrollBehavior = scrollBehavior,
           )
           if (state.busy) {
@@ -167,7 +170,7 @@ fun SettingsContent(
     ) { contentPadding ->
       Column(
         modifier =
-          Modifier.verticalScroll(rememberScrollState())
+          Modifier.verticalScroll(scrollState)
             .padding(contentPadding)
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
             .fillMaxWidth(),

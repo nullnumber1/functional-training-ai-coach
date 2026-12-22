@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.summary
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,10 +38,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,9 +55,11 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.ExerciseText
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
+import com.nullnumber1.aifit.core.ui.component.BlockSummary as BlockSummaryKey
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
@@ -65,6 +72,7 @@ import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.summary.SummaryUiState.Companion.MAX_EFFORT
 import kotlin.math.roundToInt
@@ -115,11 +123,16 @@ fun SummaryScreen(
   debriefCallbacks: DebriefCallbacks = noDebriefCallbacks,
   /** Catalog text of both languages, used to resolve review titles in the current locale. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  /** Opens the exercises of the block at this index; the summary does not list them (#627). */
+  onBlockClick: (Int) -> Unit = {},
 ) {
   var backgroundGeometry by remember {
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
   }
   val scrollState = rememberScrollState()
+  val debriefIntoView = rememberDebriefIntoView(debrief, scrollState)
+  val focusManager = LocalFocusManager.current
+  val keyboard = LocalSoftwareKeyboardController.current
   val backgroundPainter = rememberTonalBackgroundPainter()
   var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   TonalBackground(
@@ -135,11 +148,18 @@ fun SummaryScreen(
     ) {
       Column(
         modifier =
-          // The fade wraps the scroll, not its content: its bounds must be the viewport,
-          // otherwise the gradient lands below the visible edge.
+          // The fades wrap the scroll, not its content: their bounds must be the viewport,
+          // otherwise the gradients land beyond the visible edges.
           Modifier.weight(1f)
             .fillMaxWidth()
             .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+            .fadeOverflowToBackground(
+              scrollState.canScrollBackward,
+              backgroundPainter,
+              backgroundGeometry.size,
+              viewportOrigin - backgroundGeometry.origin,
+              fromTop = true,
+            )
             .fadeOverflowToBackground(
               scrollState.canScrollForward,
               backgroundPainter,
@@ -147,11 +167,12 @@ fun SummaryScreen(
               viewportOrigin - backgroundGeometry.origin,
             )
             .verticalScroll(scrollState)
+            .onPlaced(debriefIntoView::onContentPlaced)
             .testTag(SummaryTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
         Text(
-          text = state.workoutTitle.breakableAfterHyphens(),
+          text = workoutTitle(state.workoutTitle, state.isRunSession).breakableAfterHyphens(),
           style = MaterialTheme.typography.displaySmall,
           modifier = Modifier.semantics { heading() },
         )
@@ -160,6 +181,7 @@ fun SummaryScreen(
           BlocksField(
             blocks = state.blocks,
             onBlockRating = onBlockRating,
+            onBlockClick = onBlockClick,
             modifier = Modifier.entrance(1),
           )
         }
@@ -178,13 +200,21 @@ fun SummaryScreen(
             dictationButton = dictationButton,
             modelDownloadMb = modelDownloadMb,
             reviewNames = reviewNames,
+            onStartPlaced = debriefIntoView::onStartPlaced,
           )
         }
       }
       val bottomAction: (() -> Unit)? =
         when (debrief) {
           null -> onSave
-          DebriefUiState.Idle -> debriefCallbacks.onContinue
+          DebriefUiState.Idle -> {
+            {
+              // The note is finished: its keyboard would cover the answer of the coach.
+              focusManager.clearFocus()
+              keyboard?.hide()
+              debriefCallbacks.onContinue()
+            }
+          }
           is DebriefUiState.Review -> debriefCallbacks.onSave
           else -> null
         }
@@ -213,6 +243,12 @@ fun SummaryScreen(
           )
         }
       }
+    }
+    if (debrief != null) {
+      DebriefAnnouncer(
+        announcement = debriefIntoView.announcement,
+        modifier = Modifier.align(Alignment.BottomStart),
+      )
     }
   }
 }
@@ -309,6 +345,7 @@ private fun EffortField(
 private fun BlocksField(
   blocks: List<BlockSummary>,
   onBlockRating: (Int, BlockRating?) -> Unit,
+  onBlockClick: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   SummarySection(
@@ -319,7 +356,12 @@ private fun BlocksField(
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
       blocks.forEachIndexed { index, block ->
-        BlockRatingField(index = index, block = block, onBlockRating = onBlockRating)
+        BlockRatingField(
+          index = index,
+          block = block,
+          onBlockRating = onBlockRating,
+          onClick = { onBlockClick(index) },
+        )
       }
     }
   }
@@ -330,6 +372,7 @@ private fun BlockRatingField(
   index: Int,
   block: BlockSummary,
   onBlockRating: (Int, BlockRating?) -> Unit,
+  onClick: () -> Unit,
 ) {
   val labels =
     mapOf(
@@ -338,8 +381,19 @@ private fun BlockRatingField(
       BlockRating.Hard to stringResource(R.string.summary_rating_hard),
     )
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
+    // Only the title row opens the block; the rating buttons below keep their own taps.
     Row(
-      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+      modifier =
+        Modifier.fillMaxWidth()
+          .clickable(
+            onClickLabel = stringResource(CoreUiR.string.block_sheet_open, block.title),
+            role = Role.Button,
+            onClick = onClick,
+          )
+          .semantics { this[BlockSummaryKey] = true }
+          .heightIn(min = AppTheme.sizes.touchTarget),
+      // The same gap as in the island header above, so both titles start at one x.
+      horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       block.kind?.let {

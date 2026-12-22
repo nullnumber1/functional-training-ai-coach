@@ -354,9 +354,15 @@ class ProgressScreenScreenshotTest {
           sampleProgress.metcons
             .first()
             .copy(
-              exercises = "Берпи, гребля на гребном тренажёре",
+              exercises =
+                listOf(
+                  MetconExerciseUi("burpee", "Берпи"),
+                  MetconExerciseUi("row", "Гребля на гребном тренажёре"),
+                ),
             ),
-          sampleProgress.metcons.last().copy(exercises = "Трастер с гантелями"),
+          sampleProgress.metcons
+            .last()
+            .copy(exercises = listOf(MetconExerciseUi("thruster", "Трастер с гантелями"))),
         ),
     )
   }

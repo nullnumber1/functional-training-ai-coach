@@ -23,13 +23,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -74,42 +78,69 @@ internal fun DebriefSection(
   modifier: Modifier = Modifier,
   /** Catalog text of both languages, so a title follows the locale after a configuration change. */
   reviewNames: Map<String, ExerciseText> = emptyMap(),
+  /** Position of what the user has to see first in the current phase. */
+  onStartPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
+  // Kept above the phases: a draft restored after a process death meets a phase without its row and
+  // is dropped here, instead of waiting in the saved state for the next review (#665).
+  var draft by
+    rememberSaveable(stateSaver = ReviewEditorDraft.Saver) {
+      mutableStateOf<ReviewEditorDraft?>(null)
+    }
+  val editingRow =
+    (phase as? DebriefUiState.Review)?.rows?.firstOrNull { row -> row.key == draft?.key }
+  SideEffect { if (editingRow == null) draft = null }
   when (phase) {
     DebriefUiState.Idle -> Unit
     DebriefUiState.Working ->
       Box(
-        modifier = modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          modifier
+            .onPlaced(onStartPlaced)
+            .fillMaxWidth()
+            .heightIn(min = AppTheme.sizes.touchTarget),
         contentAlignment = Alignment.Center,
       ) {
         LoadingIndicator()
       }
     is DebriefUiState.Question ->
-      QuestionBody(phase, callbacks, dictationButton, modelDownloadMb, modifier)
+      QuestionBody(
+        phase,
+        callbacks,
+        dictationButton,
+        modelDownloadMb,
+        modifier,
+        onStartPlaced,
+      )
     is DebriefUiState.Review -> {
-      var editingKey by remember { mutableStateOf<String?>(null) }
+      val locale = LocalConfiguration.current.locales[0]
       ReviewTable(
         rows = phase.rows,
         reviewNames = reviewNames,
         onKgChanged = callbacks.onKgChanged,
-        onRowClick = { editingKey = it },
+        onRowClick = { row -> draft = ReviewEditorDraft.of(row, locale) },
         onTechniqueClick = callbacks.onExerciseClick,
-        modifier = modifier,
+        modifier = modifier.onPlaced(onStartPlaced),
       )
-      val editingRow = editingKey?.let { key -> phase.rows.firstOrNull { it.key == key } }
-      if (editingRow != null) {
+      val openDraft = draft
+      if (editingRow != null && openDraft != null) {
         ReviewEditorSheet(
           row = editingRow,
           reviewNames = reviewNames,
           onSave = { values ->
-            callbacks.onRowEdited(editingRow.key, values)
-            editingKey = null
+            // A second tap may land before the sheet leaves; the values are already applied.
+            if (draft != null) {
+              draft = null
+              callbacks.onRowEdited(editingRow.key, values)
+            }
           },
-          onDismiss = { editingKey = null },
+          onDismiss = { draft = null },
+          onTechniqueClick = callbacks.onExerciseClick,
+          draft = openDraft,
         )
       }
     }
-    is DebriefUiState.Failed -> DebriefError(phase, callbacks, modifier)
+    is DebriefUiState.Failed -> DebriefError(phase, callbacks, modifier.onPlaced(onStartPlaced))
   }
 }
 
@@ -121,12 +152,21 @@ private fun QuestionBody(
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
   modifier: Modifier = Modifier,
+  onStartPlaced: (LayoutCoordinates) -> Unit = {},
 ) {
+  // Long earlier turns could push the current question out of the window, so the question itself is
+  // the start as soon as there are any.
+  val islandIsStart = phase.turns.isEmpty()
+  val start = Modifier.onPlaced(onStartPlaced)
   Surface(
     color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor = MaterialTheme.colorScheme.onSurface,
     shape = MaterialTheme.shapes.large,
-    modifier = modifier.fillMaxWidth().testTag(SummaryTags.DEBRIEF_QUESTION_ISLAND),
+    modifier =
+      modifier
+        .then(if (islandIsStart) start else Modifier)
+        .fillMaxWidth()
+        .testTag(SummaryTags.DEBRIEF_QUESTION_ISLAND),
   ) {
     Column(
       modifier = Modifier.padding(AppTheme.spacing.l),
@@ -152,6 +192,7 @@ private fun QuestionBody(
       Row(
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
         verticalAlignment = Alignment.CenterVertically,
+        modifier = if (islandIsStart) Modifier else start,
       ) {
         ShapedIcon(
           Icons.Default.Person,
@@ -296,7 +337,7 @@ private fun ReviewTable(
   rows: List<ReviewRow>,
   reviewNames: Map<String, ExerciseText>,
   onKgChanged: (String, Double?) -> Unit,
-  onRowClick: (String) -> Unit,
+  onRowClick: (ReviewRow) -> Unit,
   onTechniqueClick: (TechniqueSheetTarget) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -355,7 +396,7 @@ private fun ReviewTable(
         modifier =
           Modifier.fillMaxWidth()
             .clickable(
-              onClick = { onRowClick(row.key) },
+              onClick = { onRowClick(row) },
               onClickLabel = stringResource(R.string.summary_debrief_edit_row),
             )
             .testTag("summary-review-row-${row.key}")

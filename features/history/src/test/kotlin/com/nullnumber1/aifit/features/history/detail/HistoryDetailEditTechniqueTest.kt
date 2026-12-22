@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -35,6 +34,7 @@ import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.ui.R as CoreR
+import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.technique.TECHNIQUE_SCROLL_TAG
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.Sizes
@@ -232,7 +232,7 @@ class HistoryDetailEditTechniqueTest {
   }
 
   @Test
-  fun `every name is a touch-target button and block rows stay plain`() {
+  fun `every name and every block is a touch-target button`() {
     show(editedWorkout)
 
     assertButton(compose.onNodeWithTag(editNameTag(0, 0, EditNameSide.From)), "Bench press")
@@ -241,13 +241,15 @@ class HistoryDetailEditTechniqueTest {
     assertButton(compose.onNodeWithTag(editNameTag(1, 1, EditNameSide.To)), "Sled push")
     assertButton(compose.onNodeWithTag(editNameTag(1, 2, EditNameSide.To)), UNKNOWN_ID)
 
-    // The added block (change 3 of edit 1) has no name tag and no click action.
+    // The added block (change 3 of edit 1) opens its exercises, not a technique (#627).
     compose.onAllNodesWithTag(editNameTag(1, 3, EditNameSide.To)).assertCountEquals(0)
     compose
       .onAllNodesWithContentDescription(label(R.string.history_detail_edit_block_added))
       .assertCountEquals(1)
     val block = label(CoreR.string.label_block_kind_metcon)
-    compose.onAllNodes(hasText(block) and hasClickAction()).assertCountEquals(0)
+    val row = compose.onNodeWithTag(editBlockTag(1, 3))
+    assertButton(row, block, CoreR.string.block_sheet_open)
+    assertTrue(row.fetchSemanticsNode().config[BlockSummary])
   }
 
   @Test
@@ -313,12 +315,16 @@ class HistoryDetailEditTechniqueTest {
   }
 
   /** A button with the block row's TalkBack action and at least a touch target tall. */
-  private fun assertButton(node: SemanticsNodeInteraction, name: String) {
+  private fun assertButton(
+    node: SemanticsNodeInteraction,
+    name: String,
+    action: Int = CoreR.string.technique_open,
+  ) {
     node.assert(hasClickAction())
     val semantics = node.fetchSemanticsNode()
     assertEquals(Role.Button, semantics.config[SemanticsProperties.Role])
     assertEquals(
-      label(CoreR.string.technique_open, name),
+      label(action, name),
       semantics.config[SemanticsActions.OnClick].label,
     )
     val minHeight = with(compose.density) { Sizes().touchTarget.toPx() }

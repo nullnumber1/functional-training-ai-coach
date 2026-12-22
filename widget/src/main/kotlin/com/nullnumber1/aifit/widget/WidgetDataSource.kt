@@ -11,4 +11,7 @@ fun interface WidgetDataSource {
 /** An Application that provides the widget its data source. */
 interface WidgetDataSourceOwner {
   val widgetDataSource: WidgetDataSource
+
+  /** Called on every widget broadcast, which includes adding and removing a pinned widget. */
+  fun onPinnedWidgetsChanged() = Unit
 }

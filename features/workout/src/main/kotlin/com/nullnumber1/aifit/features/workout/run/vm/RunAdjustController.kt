@@ -6,8 +6,8 @@ import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.catalog.localizedNames
 import com.nullnumber1.aifit.core.model.Item
-import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import com.nullnumber1.aifit.core.ui.technique.techniqueContentFor
@@ -15,22 +15,28 @@ import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
-import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditReducer
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
+import com.nullnumber1.aifit.features.workout.edit.exerciseInfo
+import com.nullnumber1.aifit.features.workout.edit.pickerOptions
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
+import com.nullnumber1.aifit.features.workout.model.PlanPosition
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
+import com.nullnumber1.aifit.features.workout.model.locate
+import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.preview.toReworkError
 import com.nullnumber1.aifit.features.workout.preview.vm.itemEditDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,8 +47,8 @@ import kotlinx.coroutines.sync.withLock
  * Adjust sheet flow of the run screen (F6): feedback rework, manual edits of unfinished blocks and
  * the nested item, timer and exercise-picker sheets, plus the F12 hints routed through the same
  * events. The ViewModel only forwards [RunAdjustEvent]s and publishes [state]; all drafts and
- * writes live here, like F11 in [RunDictationController]. The record is read fresh for every write
- * and the shared [writes] mutex serializes it with the run's own fact writes.
+ * writes live here, like F11 in [RunDictationController]. The shared [writes] mutex serializes
+ * every write with the run's own fact writes; see [writeFrom] for what happens under it.
  */
 internal class RunAdjustController(
   private val scope: CoroutineScope,
@@ -61,7 +67,12 @@ internal class RunAdjustController(
 ) {
   private val adjustOpen = MutableStateFlow(false)
   private val adjustDraft = MutableStateFlow(RunAdjustments())
+  private val messages = Channel<PreviewMessage>(Channel.BUFFERED)
+  /** Tells the user that a sheet was closed without a write, because the plan changed under it. */
+  val messageEvents: Flow<PreviewMessage> = messages.receiveAsFlow()
   private var reworkJob: Job? = null
+  /** Counts the sheets opened from Adjust, so a reopened sheet differs from the closed one. */
+  private var openings = 0
 
   /** Open Adjust sheet with the currently editable blocks; null when it is closed. */
   val state: StateFlow<RunAdjustments?> =
@@ -126,8 +137,14 @@ internal class RunAdjustController(
         adjustDraft.update { it.copy(feedback = event.text, error = null) }
       RunAdjustEvent.Rework -> rework()
       is RunAdjustEvent.Dictation -> dictation.onEvent(event)
-      is RunAdjustEvent.OpenItem -> openAdjustItem(event.block, event.item)
-      is RunAdjustEvent.OpenTimer -> openAdjustTimer(event.block)
+      is RunAdjustEvent.OpenItem -> {
+        openings++
+        openAdjustItem(event.block, event.item)
+      }
+      is RunAdjustEvent.OpenTimer -> {
+        openings++
+        openAdjustTimer(event.block)
+      }
       RunAdjustEvent.Dismiss -> {
         // Closing Adjust also drops a rework still waiting on the network: its answer must not
         // rewrite the plan or close a sheet opened in the meantime (#543).
@@ -206,16 +223,19 @@ internal class RunAdjustController(
   /** Opening and navigating the nested picker; drafts stay here across recomposition. */
   private fun onSheetEvent(event: RunAdjustEvent) {
     when (event) {
-      is RunAdjustEvent.OpenPicker -> scope.launch { openAdjustPicker(event.block, null, null) }
+      is RunAdjustEvent.OpenPicker -> {
+        openings++
+        scope.launch { openAdjustPicker(event.block) }
+      }
       RunAdjustEvent.OpenPickerFromItem -> {
-        val source = sheets.value as? RunSheet.ItemEdit ?: return
-        scope.launch { openAdjustPicker(source.block, source.draft, source.item) }
+        val source = openSheet() ?: return
+        scope.launch { openPickerFromItem(source) }
       }
       is RunAdjustEvent.Query ->
         sheets.update { current ->
           (current as? RunSheet.ExercisePicker)?.copy(query = event.text) ?: current
         }
-      is RunAdjustEvent.PickExercise -> scope.launch { selectExercise(event.option) }
+      is RunAdjustEvent.PickExercise -> selectExercise(event.option)
       else -> onSheetWrite(event)
     }
   }
@@ -295,10 +315,11 @@ internal class RunAdjustController(
       val record = record() ?: return@launch
       if (!editor.canEdit(record, block)) return@launch
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
-      val info = source.exerciseId?.let { exerciseInfo(it) }
+      val info = source.exerciseId?.let { catalog.exerciseInfo(it) }
       // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
       val name = info?.first ?: source.newExercise?.name.orEmpty()
-      sheets.value = RunSheet.ItemEdit(block, item, itemEditDraft(source, name, info?.second))
+      sheets.value =
+        RunSheet.ItemEdit(block, item, itemEditDraft(source, name, info?.second), record.plan)
     }
   }
 
@@ -307,89 +328,182 @@ internal class RunAdjustController(
       val record = record() ?: return@launch
       if (!editor.canEdit(record, block)) return@launch
       val source = record.plan.blocks[block]
-      sheets.value = RunSheet.TimerEdit(block, TimerEditState(source.format, source.timer))
+      sheets.value =
+        RunSheet.TimerEdit(block, TimerEditState(source.format, source.timer), record.plan)
     }
   }
 
-  private suspend fun openAdjustPicker(block: Int, draft: ItemEditState?, item: Int?) {
+  private suspend fun openAdjustPicker(block: Int) {
     val record = record() ?: return
-    if (draft == null && !editor.canRestructure(record, block)) return
-    sheets.value =
-      RunSheet.ExercisePicker(
-        block,
-        item,
-        draft,
-        catalog.observeAll().first().map { ExerciseOption(it.id.value, it.name, it.pattern) },
-      )
+    if (!editor.canRestructure(record, block)) return
+    sheets.value = RunSheet.ExercisePicker(block, null, null, catalog.pickerOptions(), record.plan)
   }
 
-  private suspend fun selectExercise(option: ExerciseOption) {
-    val source = sheets.value as? RunSheet.ExercisePicker ?: return
-    if (source.draft == null) {
-      val record = record() ?: return
-      if (writeEdit { editor.addItem(workoutId, record, source.block, option.id) }) {
-        sheets.value = null
+  /**
+   * The exercise choice replaces its own item sheet only: a sheet written or closed while the
+   * catalog was read must not come back as a picker (#685).
+   */
+  private suspend fun openPickerFromItem(source: OpenSheet) {
+    val options = catalog.pickerOptions()
+    sheets.update { current ->
+      if (current is RunSheet.ItemEdit && current.identity(openings) == source) {
+        RunSheet.ExercisePicker(current.block, current.item, current.draft, options, current.plan)
+      } else {
+        current
+      }
+    }
+  }
+
+  private fun selectExercise(option: ExerciseOption) {
+    val open = sheets.value as? RunSheet.ExercisePicker ?: return
+    if (open.draft == null) {
+      val source = openSheet() ?: return
+      scope.launch {
+        writeFrom(source) { record, at ->
+          editor.addItem(workoutId, record, at.block, option.id)
+        }
       }
     } else {
       sheets.value =
         RunSheet.ItemEdit(
-          source.block,
-          checkNotNull(source.item),
-          ItemEditReducer.reduce(source.draft, ItemEditEvent.Exercise(option)),
+          open.block,
+          checkNotNull(open.item),
+          ItemEditReducer.reduce(open.draft, ItemEditEvent.Exercise(option)),
+          open.plan,
         )
     }
   }
 
   private fun saveAdjustItem(block: Int, item: Int, value: Item) {
+    val source = openItemSheet(block, item) ?: return
     scope.launch {
-      val open = sheets.value as? RunSheet.ItemEdit ?: return@launch
-      if (open.block != block || open.item != item) return@launch
-      val record = record() ?: return@launch
-      if (writeEdit { editor.saveItem(workoutId, record, block, item, value) }) {
-        sheets.value = null
+      writeFrom(source) { record, at ->
+        editor.saveItem(workoutId, record, at.block, checkNotNull(at.item), value)
       }
     }
   }
 
   private fun deleteAdjustItem(block: Int, item: Int) {
+    val source = openItemSheet(block, item) ?: return
     scope.launch {
-      val open = sheets.value as? RunSheet.ItemEdit ?: return@launch
-      if (open.block != block || open.item != item) return@launch
-      val record = record() ?: return@launch
-      if (writeEdit { editor.deleteItem(workoutId, record, block, item) }) {
-        sheets.value = null
+      writeFrom(source) { record, at ->
+        editor.deleteItem(workoutId, record, at.block, checkNotNull(at.item))
       }
     }
   }
 
   private fun saveAdjustTimer(block: Int, timerSpec: TimerSpec) {
+    val open = sheets.value as? RunSheet.TimerEdit
+    val source = openSheet().takeIf { open?.block == block } ?: return
     scope.launch {
-      val open = sheets.value as? RunSheet.TimerEdit ?: return@launch
-      if (open.block != block) return@launch
-      val record = record() ?: return@launch
-      val previous = record.plan.blocks.getOrNull(block)?.timer
-      if (writeEdit { editor.saveTimer(workoutId, record, block, timerSpec) }) {
-        sheets.value = null
-        if (currentBlock() == block && previous != null && previous != timerSpec) {
-          onTimerChanged(block, timerSpec)
+      var target = block
+      val stored =
+        writeFrom(source) { record, at ->
+          target = at.block
+          editor.saveTimer(workoutId, record, at.block, timerSpec)
         }
+      // The write is accepted only while the block still has the timer the sheet was opened with.
+      val previous = source.plan.blocks[block].timer
+      if (stored && currentBlock() == target && previous != timerSpec) {
+        onTimerChanged(target, timerSpec)
       }
     }
   }
 
-  /** Name and pattern from the same catalog lookup; an unknown id keeps the id and no pattern. */
-  private suspend fun exerciseInfo(id: String): Pair<String, MovementPattern?> =
-    catalog.observeAll().first().firstOrNull { it.id.value == id }?.let { it.name to it.pattern }
-      ?: (id to null)
+  private fun openItemSheet(block: Int, item: Int): OpenSheet? {
+    val open = sheets.value as? RunSheet.ItemEdit
+    return if (open?.block == block && open.item == item) openSheet() else null
+  }
 
-  /** Same write gate as the run screen, on the mutex it shares with its fact writes. */
-  private suspend fun writeEdit(action: suspend () -> Boolean): Boolean = writes.withLock {
+  /**
+   * One write of the sheet the user tapped in. The record is read and the sheet is checked under
+   * the lock: a tap that waited for another write must not apply its draft to the new plan or write
+   * from a sheet that was closed (a second delete would remove a different item). The sheet closes
+   * in the same critical section, unless the user has already opened another one. A failed write
+   * leaves the sheet with its draft.
+   *
+   * [action] gets the place of the sheet's block or exercise in the stored plan, which may differ
+   * from the one the sheet was opened from. When it is gone or changed, nothing is written: the
+   * sheet closes with a message, so its draft never lands on another exercise (#685).
+   */
+  private suspend fun writeFrom(
+    source: OpenSheet,
+    action: suspend (WorkoutRecord, PlanPosition) -> Boolean,
+  ): Boolean = writes.withLock {
     try {
-      action()
+      val record = record()
+      val target = record?.let { source.locateIn(it.plan) }
+      when {
+        record == null || openSheet() != source -> false
+        target == null -> {
+          close(source)
+          messages.trySend(PreviewMessage.EditRejected)
+          false
+        }
+        else -> action(record, target).also { stored -> if (stored) close(source) }
+      }
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (_: Exception) {
       false
     }
   }
+
+  /**
+   * A technique opened over the written sheet stays, but no longer returns to it. A picker row has
+   * no place in the plan, so its technique gives up the item and shows no dose or note of the plan.
+   */
+  private fun close(source: OpenSheet) {
+    sheets.update { open ->
+      when {
+        open.identity(openings) != source -> open
+        open is RunSheet.Technique ->
+          open.copy(
+            returnTo = null,
+            item = if (open.returnTo is RunSheet.ExercisePicker) -1 else open.item,
+          )
+        else -> null
+      }
+    }
+  }
+
+  private fun openSheet(): OpenSheet? = sheets.value.identity(openings)
 }
+
+/** The sheet that writes, whatever its draft holds now; [opening] tells a reopened one apart. */
+private data class OpenSheet(
+  val kind: Kind,
+  val block: Int,
+  val item: Int?,
+  val plan: WorkoutPlan,
+  val opening: Int,
+) {
+  /** A changed timer is another one, like a changed exercise: the draft was made from the old. */
+  fun locateIn(stored: WorkoutPlan): PlanPosition? =
+    stored.locate(plan, PlanPosition(block, item))?.takeIf {
+      kind != Kind.Timer || stored.blocks[it.block].timer == plan.blocks[block].timer
+    }
+
+  enum class Kind {
+    Item,
+    Timer,
+    Picker,
+  }
+}
+
+/** A technique or an exercise choice opened from an item sheet still belongs to that sheet. */
+private fun RunSheet?.identity(opening: Int): OpenSheet? =
+  when (this) {
+    null -> null
+    is RunSheet.ItemEdit -> OpenSheet(OpenSheet.Kind.Item, block, item, plan, opening)
+    is RunSheet.TimerEdit -> OpenSheet(OpenSheet.Kind.Timer, block, null, plan, opening)
+    is RunSheet.ExercisePicker ->
+      OpenSheet(
+        if (draft == null) OpenSheet.Kind.Picker else OpenSheet.Kind.Item,
+        block,
+        item,
+        plan,
+        opening,
+      )
+    is RunSheet.Technique -> returnTo.identity(opening)
+  }

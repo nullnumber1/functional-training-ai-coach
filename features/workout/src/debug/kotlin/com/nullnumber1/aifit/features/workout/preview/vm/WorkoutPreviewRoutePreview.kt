@@ -125,6 +125,7 @@ internal object PreviewVmFixtures {
     dictation: FakeDictation = FakeDictation(),
     speechModels: FakeSpeechModels = FakeSpeechModels(),
     reworker: WorkoutReworker = PreviewVmFixtures.reworker,
+    workouts: WorkoutRepository = PreviewVmFixtures.workouts,
   ): WorkoutPreviewViewModel =
     WorkoutPreviewViewModel(
       workoutId = record.id,
