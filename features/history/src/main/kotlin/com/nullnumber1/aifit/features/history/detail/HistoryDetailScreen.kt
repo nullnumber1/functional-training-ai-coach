@@ -127,6 +127,7 @@ import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.doseText
 import com.nullnumber1.aifit.core.ui.label.formatNumber
+import com.nullnumber1.aifit.core.ui.label.hasMetconResultScore
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
@@ -949,9 +950,10 @@ private fun BlocksSection(
                 ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
               }
             }
-            if (block.metconResult != null) {
+            val metconResult = block.metconResult
+            if (metconResult != null && hasMetconResultScore(metconResult, block.format)) {
               row("result") {
-                val result = metconResultParts(block.metconResult)
+                val result = metconResultParts(metconResult, block.format)
                 IslandRow(
                   stringResource(R.string.history_detail_result),
                   headlineStyle = MaterialTheme.typography.titleMedium,
