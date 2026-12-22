@@ -29,9 +29,11 @@ internal constructor(
   val value: TextFieldValue,
   /**
    * For a field that is higher than its viewport: the screen follows the cursor also when it moves
-   * without a change of the text (#722). Such a field takes [plainSemantics] too.
+   * without a change of the text (#722). Such a field takes [plainSemantics] too. The type is
+   * deprecated, but OutputTransformation needs a TextFieldState, and these fields keep their text
+   * in the screen state.
    */
-  val followCursor: VisualTransformation,
+  @Suppress("DEPRECATION") val followCursor: VisualTransformation,
   val onValueChange: (TextFieldValue) -> Unit,
 ) {
   /**
@@ -46,6 +48,7 @@ internal constructor(
  * moved by a key, a tap or its handle leaves the screen. An annotation that is not drawn, with the
  * number of [moves], makes the text differ after every move, and the field shows the cursor again.
  */
+@Suppress("DEPRECATION")
 private data class CursorMoves(val moves: Int) : VisualTransformation {
   override fun filter(text: AnnotatedString): TransformedText {
     if (text.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
