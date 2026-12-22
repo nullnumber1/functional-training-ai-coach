@@ -10,6 +10,12 @@ import java.math.BigDecimal
  */
 val RUN_EXERCISE_IDS: Set<String> = setOf("outdoor_run", "treadmill_run", "Running_Treadmill")
 
+/**
+ * Title that a free run stores (F18). It stays in English and does not follow the app language:
+ * stored records and AI requests rely on it. A run from the coach has its own title.
+ */
+const val FREE_RUN_TITLE = "Run"
+
 /** Place equipment a run exercise needs; null for a movement that is not a run (F18). */
 fun runSessionEquipment(exerciseId: String): Equipment? =
   when (exerciseId) {

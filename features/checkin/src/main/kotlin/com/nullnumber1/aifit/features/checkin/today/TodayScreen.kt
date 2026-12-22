@@ -96,6 +96,7 @@ import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
 import com.nullnumber1.aifit.core.ui.motion.workoutTitleKey
@@ -656,9 +657,7 @@ private fun WorkoutHero(
       }
     }
     Text(
-      text =
-        if (next.isRunSession) stringResource(R.string.today_run_session_title)
-        else next.title.breakableAfterHyphens(),
+      text = workoutTitle(next.title, next.isRunSession).breakableAfterHyphens(),
       style = MaterialTheme.typography.headlineSmallEmphasized,
       modifier = Modifier.sharedTitle(workoutTitleKey(next.id)),
     )

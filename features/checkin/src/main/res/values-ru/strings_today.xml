@@ -18,7 +18,6 @@
   <string name="today_checkin_generate">Указать состояние и составить</string>
   <string name="today_generate_without_checkin">Составить без чекина</string>
   <string name="today_start_run">Начать бег</string>
-  <string name="today_run_session_title">Бег</string>
   <string name="today_run_place">Место</string>
   <string name="today_run_no_place">Нет места с маршрутом для бега или беговой дорожкой</string>
   <string name="today_run_read_error">Не удалось загрузить места для бега</string>

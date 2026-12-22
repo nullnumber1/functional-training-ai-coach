@@ -46,6 +46,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.nullnumber1.aifit.core.model.BlockKind
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import kotlinx.coroutines.CancellationException
 
 private const val TAG = "NextWorkoutWidget"
@@ -134,11 +135,12 @@ internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvid
   val size = LocalSize.current
   val narrow = size.width < wideChipWidth
   val chipFontSp = if (narrow) NARROW_CHIP_FONT_SP else CHIP_FONT_SP
+  val title = workoutTitle(context.resources, state.title, state.isRunSession)
   val details = nextWorkoutDetails(context, state)
   val metrics =
     measureWidgetMetrics(
       context = context,
-      title = state.title,
+      title = title,
       chipLabel = context.getString(R.string.widget_block_warmup),
       detailSample = details.joinToString(" "),
       progressLabel = context.getString(R.string.widget_in_progress),
@@ -153,7 +155,7 @@ internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvid
     layoutNextWorkout(
       size = size,
       metrics = metrics,
-      wrappedTitleLines = wrapTitleLines(context, state.title, contentWidth(size)),
+      wrappedTitleLines = wrapTitleLines(context, title, contentWidth(size)),
       details = details,
       hasChips = state.blockKinds.isNotEmpty(),
       inProgress = state.inProgress,
@@ -178,7 +180,7 @@ internal fun NextWorkoutContent(state: WidgetState.Next, background: ColorProvid
       modifier =
         GlanceModifier.semantics {
           testTag = TITLE_TAG
-          contentDescription = state.title
+          contentDescription = title
         },
       style =
         TextStyle(

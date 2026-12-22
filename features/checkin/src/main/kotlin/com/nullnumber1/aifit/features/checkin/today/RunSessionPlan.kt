@@ -9,8 +9,7 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
-
-internal const val RUN_SESSION_TITLE = "Run"
+import com.nullnumber1.aifit.core.model.history.FREE_RUN_TITLE
 
 private const val OUTDOOR_RUN_ID = "outdoor_run"
 private const val TREADMILL_RUN_ID = "treadmill_run"
@@ -26,7 +25,7 @@ internal fun runSessionPlan(place: Place): WorkoutPlan {
     }
   val exercise = if (hasRoute) OUTDOOR_RUN_ID else TREADMILL_RUN_ID
   return WorkoutPlan(
-    title = RUN_SESSION_TITLE,
+    title = FREE_RUN_TITLE,
     rationale = "",
     estimatedMinutes = 60,
     blocks =
