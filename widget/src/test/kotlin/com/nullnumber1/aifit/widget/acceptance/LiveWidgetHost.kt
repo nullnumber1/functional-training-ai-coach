@@ -10,7 +10,6 @@ import android.os.Looper
 import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -19,6 +18,7 @@ import com.nullnumber1.aifit.widget.WidgetDataSource
 import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import com.nullnumber1.aifit.widget.WidgetSnapshot
 import com.nullnumber1.aifit.widget.WidgetState
+import com.nullnumber1.aifit.widget.isTouchLayer
 import com.nullnumber1.aifit.widget.updateAllNextWorkoutWidgets
 import java.time.Duration
 import java.util.concurrent.Executor
@@ -195,19 +195,6 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
       }
     }
   }
-
-  /** An image of the size of the widget next to the container that holds the real content. */
-  private fun isTouchLayer(root: View, view: View): Boolean {
-    val parent = view.parent as? ViewGroup
-    return parent != null &&
-      view is ImageView &&
-      view.contentDescription.isNullOrEmpty() &&
-      view.width == root.width &&
-      view.height == root.height &&
-      (0 until parent.childCount).any { hasContent(parent.getChildAt(it)) }
-  }
-
-  private fun hasContent(view: View): Boolean = view is ViewGroup && view.childCount > 0
 
   private fun cutText(view: TextView): Float =
     view.layout
