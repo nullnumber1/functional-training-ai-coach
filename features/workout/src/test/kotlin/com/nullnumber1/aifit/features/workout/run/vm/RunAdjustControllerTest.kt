@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.removeItem
 import com.nullnumber1.aifit.core.model.withItem
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
 import com.nullnumber1.aifit.features.workout.run.vm.RunAdjustEvent.DeleteItem
@@ -43,6 +44,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+
+private val TECHNIQUE = TechniqueContent("Synthetic squat", emptyList(), emptyList())
 
 /** Adjust sheet controller: the same sheet checks as the ViewModel tests, without the ViewModel. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -197,9 +200,83 @@ class RunAdjustControllerTest {
       assertFalse(assertNotNull(controller.state.value).reworking)
     }
 
+  @Test
+  fun `a waiting delete is dropped when the same exercise was opened again`() =
+    runTest(dispatcher) {
+      val workouts = strengthWorkouts()
+      val writes = Mutex(locked = true)
+      val (controller, sheets) = fixture(workouts, writes = writes)
+      controller.openFirstExercise()
+      advanceUntilIdle()
+
+      controller.onEvent(DeleteItem(STRENGTH, 0))
+      runCurrent()
+      controller.onEvent(RunAdjustEvent.DismissSheet)
+      controller.onEvent(OpenItem(STRENGTH, 0))
+      runCurrent()
+      writes.unlock()
+      advanceUntilIdle()
+
+      assertEquals(0, workouts.edits.size)
+      assertIs<RunSheet.ItemEdit>(sheets.value)
+    }
+
+  @Test
+  fun `a started save leaves the same exercise opened again`() =
+    runTest(dispatcher) {
+      val workouts = strengthWorkouts()
+      val gate = CompletableDeferred<Unit>()
+      workouts.afterApply = { gate.await() }
+      val (controller, sheets) = fixture(workouts)
+      controller.openFirstExercise()
+      advanceUntilIdle()
+
+      controller.onEvent(SaveItem(STRENGTH, 0, newItem("squat")))
+      runCurrent()
+      assertEquals(1, workouts.edits.size)
+      controller.onEvent(RunAdjustEvent.DismissSheet)
+      controller.onEvent(OpenItem(STRENGTH, 0))
+      runCurrent()
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      assertIs<RunSheet.ItemEdit>(sheets.value)
+    }
+
+  @Test
+  fun `a technique opened during a write stays and does not return to the written sheet`() =
+    runTest(dispatcher) {
+      val workouts = strengthWorkouts()
+      val gate = CompletableDeferred<Unit>()
+      workouts.afterApply = { gate.await() }
+      val (controller, sheets) = fixture(workouts)
+      controller.openFirstExercise()
+      advanceUntilIdle()
+
+      controller.onEvent(DeleteItem(STRENGTH, 0))
+      runCurrent()
+      val written = assertIs<RunSheet.ItemEdit>(sheets.value)
+      sheets.value = RunSheet.Technique(STRENGTH, 0, TECHNIQUE, returnTo = written)
+      gate.complete(Unit)
+      advanceUntilIdle()
+
+      assertNull(assertIs<RunSheet.Technique>(sheets.value).returnTo)
+      controller.onEvent(RunAdjustEvent.DismissSheet)
+      assertNull(sheets.value)
+    }
+
+  private fun strengthWorkouts() =
+    EditableRunWorkouts(FakeRunWorkouts(RunVmFixtures.record(completedBlocks = setOf(WARMUP))))
+
+  private fun RunAdjustController.openFirstExercise() {
+    onEvent(Open)
+    onEvent(OpenItem(STRENGTH, 0))
+  }
+
   private fun fixture(
     workouts: EditableRunWorkouts,
     reworker: WorkoutReworker = RecordingReworker(),
+    writes: Mutex = Mutex(),
   ): Pair<RunAdjustController, MutableStateFlow<RunSheet?>> {
     val sheets = MutableStateFlow<RunSheet?>(null)
     val controller =
@@ -213,7 +290,7 @@ class RunAdjustControllerTest {
         catalog = PreviewVmFixtures.catalog,
         sheets = sheets,
         dictation = RunDictationController(scope, noOpAppScope, null, null),
-        writes = Mutex(),
+        writes = writes,
         currentBlock = { STRENGTH },
         onTimerChanged = { _, _ -> },
       )
