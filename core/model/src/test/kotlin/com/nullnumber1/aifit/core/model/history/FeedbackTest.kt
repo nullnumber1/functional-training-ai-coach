@@ -25,6 +25,26 @@ class FeedbackTest {
   }
 
   @Test
+  fun `follow-up turns round trip and old feedback without them still decodes`() {
+    val turns = listOf(FollowUpTurn("How much weight?", "20 kg"), FollowUpTurn("Any pain?", "No"))
+    val feedback = Feedback(8, "hard finish", emptyMap(), turns)
+
+    val encoded = json.encodeToString(feedback)
+
+    assertEquals(feedback, json.decodeFromString<Feedback>(encoded))
+    val encodedTurns = Json.parseToJsonElement(encoded).jsonObject.getValue("follow_up").jsonArray
+    assertEquals(
+      listOf("How much weight?" to "20 kg", "Any pain?" to "No"),
+      encodedTurns.map {
+        it.jsonObject.getValue("question").jsonPrimitive.content to
+          it.jsonObject.getValue("answer").jsonPrimitive.content
+      },
+    )
+    val legacy = """{"effort":8,"how_it_went":"hard finish","block_ratings":[]}"""
+    assertTrue(json.decodeFromString<Feedback>(legacy).followUp.isEmpty())
+  }
+
+  @Test
   fun `ratings are encoded as an array of pairs sorted by block index`() {
     val feedback = Feedback(7, null, mapOf(3 to BlockRating.Ok, 1 to BlockRating.Easy))
     val encoded = json.encodeToString(feedback)

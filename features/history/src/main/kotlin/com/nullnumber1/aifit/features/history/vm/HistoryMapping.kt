@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.PlanChange
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -81,6 +82,8 @@ sealed interface HistoryDetailVmState {
     val edits: List<EditUi>,
     val effort: Int?,
     val howItWent: String?,
+    /** Follow-up questions and answers of the debrief in order (F19). */
+    val followUp: List<FollowUpTurn> = emptyList(),
     val deleteConfirmation: Boolean = false,
     /** A failed delete keeps the confirmation open so the user can retry or cancel. */
     val deleteError: Boolean = false,
@@ -213,6 +216,7 @@ internal fun detailState(
       },
     effort = record.feedback?.effort,
     howItWent = record.feedback?.howItWent,
+    followUp = record.feedback?.followUp.orEmpty(),
     place = placeLabelOf(record, placeNames, placeTypes),
     isRunSession = record.isRunSession(),
     debriefPending = record.debriefPending,
@@ -242,6 +246,7 @@ internal fun HistoryDetailVmState.toUiState(errorText: String): HistoryDetailUiS
         edits = edits,
         effort = effort,
         howItWent = howItWent,
+        followUp = followUp,
         place = place,
         isRunSession = isRunSession,
         debriefPending = debriefPending,

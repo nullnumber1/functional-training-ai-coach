@@ -64,7 +64,7 @@ internal fun WorkoutWithDetails.toRecord(): WorkoutRecord =
             result.source,
           )
         },
-    feedback = feedback?.let { Feedback(it.effort, it.howItWent, it.blockRatings) },
+    feedback = feedback?.let { Feedback(it.effort, it.howItWent, it.blockRatings, it.followUp) },
     completedAt = workout.completedAt,
     completedBlocks = workout.completedBlocks,
     startedAt = workout.startedAt,
@@ -128,4 +128,5 @@ internal fun Feedback.toEntity(workoutId: String): FeedbackEntity =
     effort = effort,
     howItWent = howItWent,
     blockRatings = blockRatings,
+    followUp = followUp,
   )

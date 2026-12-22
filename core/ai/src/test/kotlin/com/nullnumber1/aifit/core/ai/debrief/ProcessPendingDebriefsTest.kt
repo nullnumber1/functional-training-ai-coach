@@ -19,6 +19,7 @@ import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.FactSource
 import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -217,6 +218,31 @@ class ProcessPendingDebriefsTest {
     assertEquals(5, facts.metconResults.single().rounds)
     assertTrue(facts.setLogs.any { it.distanceM == 3000.0 })
     assertTrue(env.workouts.rows.isEmpty())
+  }
+
+  @Test
+  fun `a pending debrief resends its stored follow-up turns`() = runTest {
+    val client = AnsweringClient(success())
+    val env = TestEnv(client)
+    env.workouts.rows =
+      listOf(
+        pendingRecord()
+          .copy(
+            feedback =
+              Feedback(
+                7,
+                "All done.",
+                emptyMap(),
+                listOf(FollowUpTurn("How much weight?", "20 kg")),
+              ),
+          ),
+      )
+
+    assertEquals(1, env.processor())
+
+    val exchange = client.messages.single().last().content
+    assertTrue("Question: How much weight?" in exchange)
+    assertTrue("Answer: 20 kg" in exchange)
   }
 
   @Test

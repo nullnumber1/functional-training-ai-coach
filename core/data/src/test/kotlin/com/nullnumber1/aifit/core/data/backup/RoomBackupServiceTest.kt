@@ -35,6 +35,7 @@ import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
 import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -134,26 +135,6 @@ class RoomBackupServiceTest {
 
   @After fun close() = db.close()
 
-  /** Sees the entries the import hands to the store, before Room truncates their timestamps. */
-  private class CapturingJournal(private val delegate: CoachJournalRepository) :
-    CoachJournalRepository {
-    var imported: List<CoachJournalEntry> = emptyList()
-      private set
-
-    override fun observeLatest() = delegate.observeLatest()
-
-    override suspend fun latest() = delegate.latest()
-
-    override suspend fun save(entry: CoachJournalEntry) = delegate.save(entry)
-
-    override suspend fun all() = delegate.all()
-
-    override suspend fun replaceAll(entries: List<CoachJournalEntry>) {
-      imported = entries
-      delegate.replaceAll(entries)
-    }
-  }
-
   private class FixedClock(private val instant: Instant) : Clock {
     override fun now(): Instant = instant
   }
@@ -215,7 +196,16 @@ class RoomBackupServiceTest {
     workouts.markBlockCompleted(id, 0)
     workouts.logSet(id, SetLog(0, 0, 0, 40.0, 8, null, true))
     workouts.saveMetconResult(id, MetconResult(1, 4, 2, null, true))
-    workouts.complete(id, Feedback(7, "Synthetic session.", mapOf(0 to BlockRating.Ok)), at(20))
+    workouts.complete(
+      id,
+      Feedback(
+        7,
+        "Synthetic session.",
+        mapOf(0 to BlockRating.Ok),
+        listOf(FollowUpTurn("How much weight?", "40 kg")),
+      ),
+      at(20),
+    )
     catalog.addCustom(
       NewExercise(
         "Synthetic sled push",
@@ -243,51 +233,6 @@ class RoomBackupServiceTest {
     profile.save(Profile("Cleared seed.", 3))
   }
 
-  private fun rootOf(text: String): JsonObject = DbJson.parseToJsonElement(text).jsonObject
-
-  private fun withField(text: String, key: String, value: JsonElement): String =
-    JsonObject(rootOf(text).toMap() + (key to value)).toString()
-
-  private fun withoutField(text: String, key: String): String =
-    JsonObject(rootOf(text).toMap() - key).toString()
-
-  private fun withArray(text: String, key: String, values: List<JsonElement>): String =
-    JsonObject(rootOf(text).toMap() + (key to JsonArray(values))).toString()
-
-  private fun invalidMessage(result: ImportResult): String =
-    (result as? ImportResult.Invalid)?.message ?: error("Expected Invalid, got $result")
-
-  private fun JsonObject.changed(key: String, value: JsonElement): JsonObject =
-    JsonObject(toMap() + (key to value))
-
-  private fun JsonObject.changedFirstInArray(
-    key: String,
-    change: (JsonObject) -> JsonObject,
-  ): JsonObject = changed(key, JsonArray(getValue(key).jsonArray.replaced(0, change)))
-
-  private fun JsonArray.replaced(index: Int, change: (JsonObject) -> JsonObject): JsonArray =
-    JsonArray(mapIndexed { i, element -> if (i == index) change(element.jsonObject) else element })
-
-  private fun withChangedEntry(
-    text: String,
-    key: String,
-    change: (JsonObject) -> JsonObject,
-  ): String = withArray(text, key, rootOf(text).getValue(key).jsonArray.replaced(0, change))
-
-  /** A completed export rewritten into an old-style generated one, optionally keeping a fact. */
-  private fun oldGeneratedExport(text: String, factKey: String? = null): String =
-    withChangedEntry(text, "workouts") { record ->
-      val generated =
-        record
-          .changed("status", JsonPrimitive("generated"))
-          .changed("feedback", JsonNull)
-          .changed("completed_at", JsonNull)
-          .changed("set_logs", JsonArray(emptyList()))
-          .changed("metcon_results", JsonArray(emptyList()))
-          .changed("completed_blocks", JsonArray(emptyList()))
-      factKey?.let { generated.changed(it, record.getValue(it)) } ?: generated
-    }
-
   private suspend fun assertInvalidAndUnchanged(before: Snapshot, text: String) {
     assertTrue(invalidMessage(service.import(text)).isNotBlank())
     assertEquals(before, snapshot())
@@ -312,7 +257,7 @@ class RoomBackupServiceTest {
       ),
       root.keys,
     )
-    assertEquals("2", root.getValue("schema_version").toString())
+    assertEquals("3", root.getValue("schema_version").toString())
     assertEquals("\"$exportedAt\"", root.getValue("exported_at").toString())
   }
 
@@ -328,7 +273,30 @@ class RoomBackupServiceTest {
       service.import(exported),
     )
     assertEquals(before, snapshot())
+    assertEquals(
+      listOf(FollowUpTurn("How much weight?", "40 kg")),
+      workouts.all().single().feedback!!.followUp,
+    )
     assertEquals(exported, service.export())
+  }
+
+  @Test
+  fun `a version 2 backup without follow-up turns imports with an empty list`() = runTest {
+    seedData()
+    val exported = service.export()
+    val withoutTurns =
+      withChangedEntry(exported, "workouts") { record ->
+        val feedback = record.getValue("feedback").jsonObject
+        record.changed("feedback", JsonObject(feedback.toMap() - "follow_up"))
+      }
+    val version2 = withField(withoutTurns, "schema_version", JsonPrimitive(2))
+    clearData()
+
+    assertEquals(
+      ImportResult.Imported(workouts = 1, customExercises = 1, journalEntries = 2),
+      service.import(version2),
+    )
+    assertTrue(workouts.all().single().feedback!!.followUp.isEmpty())
   }
 
   @Test
@@ -360,8 +328,8 @@ class RoomBackupServiceTest {
     val exported = service.export()
 
     assertEquals(
-      ImportResult.UnsupportedVersion(3),
-      service.import(withField(exported, "schema_version", JsonPrimitive(3))),
+      ImportResult.UnsupportedVersion(4),
+      service.import(withField(exported, "schema_version", JsonPrimitive(4))),
     )
     assertTrue(
       invalidMessage(service.import(withoutField(exported, "schema_version"))).isNotBlank(),
@@ -705,4 +673,90 @@ class RoomBackupServiceTest {
     )
     assertEquals(first, rootOf(capturingService.export()))
   }
+
+  @Test
+  fun `a delete after an import lowers the restored journal count`() = runTest {
+    val ids =
+      List(3) { index ->
+        workouts.createGenerated(plan("session $index"), null, 3, at(index)).also {
+          workouts.complete(it, Feedback(7, null, emptyMap()), at(index))
+        }
+      }
+    journal.save(CoachJournalEntry("Synthetic summary.", at(10), 2))
+    val exported = service.export()
+    clearData()
+    assertTrue(service.import(exported) is ImportResult.Imported)
+
+    workouts.delete(ids[2])
+    assertEquals(2, journal.latest()?.coveredCompletedCount)
+    workouts.delete(ids[0])
+    assertEquals(1, journal.latest()?.coveredCompletedCount)
+    workouts.delete(ids[1])
+    assertEquals(0, journal.latest()?.coveredCompletedCount)
+  }
 }
+
+/** Sees the entries the import hands to the store, before Room truncates their timestamps. */
+private class CapturingJournal(private val delegate: CoachJournalRepository) :
+  CoachJournalRepository {
+  var imported: List<CoachJournalEntry> = emptyList()
+    private set
+
+  override fun observeLatest() = delegate.observeLatest()
+
+  override suspend fun latest() = delegate.latest()
+
+  override suspend fun save(entry: CoachJournalEntry) = delegate.save(entry)
+
+  override suspend fun all() = delegate.all()
+
+  override suspend fun replaceAll(entries: List<CoachJournalEntry>) {
+    imported = entries
+    delegate.replaceAll(entries)
+  }
+}
+
+private fun rootOf(text: String): JsonObject = DbJson.parseToJsonElement(text).jsonObject
+
+private fun withField(text: String, key: String, value: JsonElement): String =
+  JsonObject(rootOf(text).toMap() + (key to value)).toString()
+
+private fun withoutField(text: String, key: String): String =
+  JsonObject(rootOf(text).toMap() - key).toString()
+
+private fun withArray(text: String, key: String, values: List<JsonElement>): String =
+  JsonObject(rootOf(text).toMap() + (key to JsonArray(values))).toString()
+
+private fun invalidMessage(result: ImportResult): String =
+  (result as? ImportResult.Invalid)?.message ?: error("Expected Invalid, got $result")
+
+private fun JsonObject.changed(key: String, value: JsonElement): JsonObject =
+  JsonObject(toMap() + (key to value))
+
+private fun JsonObject.changedFirstInArray(
+  key: String,
+  change: (JsonObject) -> JsonObject,
+): JsonObject = changed(key, JsonArray(getValue(key).jsonArray.replaced(0, change)))
+
+private fun JsonArray.replaced(index: Int, change: (JsonObject) -> JsonObject): JsonArray =
+  JsonArray(mapIndexed { i, element -> if (i == index) change(element.jsonObject) else element })
+
+private fun withChangedEntry(
+  text: String,
+  key: String,
+  change: (JsonObject) -> JsonObject,
+): String = withArray(text, key, rootOf(text).getValue(key).jsonArray.replaced(0, change))
+
+/** A completed export rewritten into an old-style generated one, optionally keeping a fact. */
+private fun oldGeneratedExport(text: String, factKey: String? = null): String =
+  withChangedEntry(text, "workouts") { record ->
+    val generated =
+      record
+        .changed("status", JsonPrimitive("generated"))
+        .changed("feedback", JsonNull)
+        .changed("completed_at", JsonNull)
+        .changed("set_logs", JsonArray(emptyList()))
+        .changed("metcon_results", JsonArray(emptyList()))
+        .changed("completed_blocks", JsonArray(emptyList()))
+    factKey?.let { generated.changed(it, record.getValue(it)) } ?: generated
+  }

@@ -9,6 +9,7 @@ import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
+import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import kotlin.test.Test
@@ -116,6 +117,20 @@ class DebriefUiTest {
 
   private fun List<Block>.copyWith(proposed: Item): List<Block> = mapIndexed { index, block ->
     if (index == 0) block.copy(items = block.items + proposed) else block
+  }
+
+  @Test
+  fun `a recorded run has no weight cell and a loaded carry keeps it`() {
+    fun weightCell(exerciseId: String, distanceM: Int?): Boolean {
+      val item = Item(exerciseId, null, 1, null, null, distanceM, null, null, null, null)
+      val blocks = listOf(plan.blocks.first().copy(items = listOf(item)))
+      val facts = DebriefFacts(setLogs = listOf(SetLog(0, 0, 0, null, null, 1_500, true, 5_000.0)))
+      return buildReviewRows(plan.copy(blocks = blocks), facts).single().editableKg
+    }
+
+    assertEquals(false, weightCell("outdoor_run", distanceM = null))
+    assertEquals(false, weightCell("outdoor_run", distanceM = 5_000))
+    assertEquals(true, weightCell("farmers_carry", distanceM = 40))
   }
 
   @Test

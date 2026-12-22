@@ -442,7 +442,7 @@ private fun ReviewValues?.lines(editable: Boolean): List<ReviewLine> {
   return buildList {
     if (!values.done) add(ReviewLine.Skipped)
     // Every done set has a weight cell, even when the debrief did not extract a kg value. A
-    // skipped set has no cell and is not reported as missing a weight.
+    // skipped set or a run has no cell and is not reported as missing a weight.
     if (editable && values.done) add(ReviewLine.KgField(values.kg))
     else values.kg?.let { add(ReviewLine.Kg(it)) }
     values.reps?.let { add(ReviewLine.Reps(it)) }

@@ -31,6 +31,7 @@ import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.Feedback
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -468,7 +469,7 @@ class SummaryDebriefViewModelTest {
     }
 
   @Test
-  fun `save without details keeps the follow-up question and answer`() =
+  fun `save without details stores the follow-up turn beside the note`() =
     runTest(dispatcher) {
       val log = mutableListOf<String>()
       val workouts = DebriefWorkouts(record, log)
@@ -498,16 +499,51 @@ class SummaryDebriefViewModelTest {
       viewModel.onEvent(Event.SaveWithoutDetails)
       advanceUntilIdle()
 
+      val saved = workouts.pending.single().first
+      assertEquals("One set done at 60 kg.", saved.howItWent)
+      assertEquals(listOf(FollowUpTurn("How much weight?", "62.5 kg")), saved.followUp)
+    }
+
+  @Test
+  fun `a two-turn debrief stores both turns with the completed workout`() =
+    runTest(dispatcher) {
+      val log = mutableListOf<String>()
+      val workouts = DebriefWorkouts(record, log)
+      val factory = ScriptedFactory { exchange ->
+        if (exchange.turns.size < 2) {
+          DebriefExtraction.Extracted(
+            DebriefFacts(),
+            "Question ${exchange.turns.size + 1}?",
+            listOf(MissingField(0, 0, 0, "kg")),
+          )
+        } else {
+          DebriefExtraction.Extracted(facts(), null, emptyList())
+        }
+      }
+      val viewModel = viewModel(workouts, factory, log)
+      advanceUntilIdle()
+
+      start(viewModel)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.DebriefAnswerChanged("first answer"))
+      viewModel.onEvent(Event.SendAnswer)
+      advanceUntilIdle()
+      viewModel.onEvent(Event.DebriefAnswerChanged("second answer"))
+      viewModel.onEvent(Event.SendAnswer)
+      advanceUntilIdle()
+      assertTrue(ready(viewModel).summary.debrief is DebriefUiState.Review)
+
+      viewModel.onEvent(Event.Save)
+      advanceUntilIdle()
+
+      val saved = workouts.completions.single().first
+      assertEquals("One set done at 60 kg.", saved.howItWent)
       assertEquals(
-        """
-        One set done at 60 kg.
-
-        How much weight?
-
-        62.5 kg
-        """
-          .trimIndent(),
-        workouts.pending.single().first.howItWent,
+        listOf(
+          FollowUpTurn("Question 1?", "first answer"),
+          FollowUpTurn("Question 2?", "second answer"),
+        ),
+        saved.followUp,
       )
     }
 
