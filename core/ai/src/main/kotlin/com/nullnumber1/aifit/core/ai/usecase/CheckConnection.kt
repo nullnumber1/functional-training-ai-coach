@@ -5,6 +5,7 @@ import com.nullnumber1.aifit.core.ai.client.AiResult
 import com.nullnumber1.aifit.core.ai.client.ChatClient
 import com.nullnumber1.aifit.core.ai.client.ChatMessage
 import com.nullnumber1.aifit.core.ai.client.ChatRole
+import com.nullnumber1.aifit.core.ai.client.MAX_OUTPUT_TOKENS
 import com.nullnumber1.aifit.core.ai.client.invalidResponse
 import com.nullnumber1.aifit.core.ai.structured.extractJsonObject
 import com.nullnumber1.aifit.core.ai.structured.isSchemaUnsupported
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.Json
 private const val SYSTEM_PROMPT = """Reply with {"ok": true}."""
 private const val USER_PROMPT = "ping"
 private const val SCHEMA_NAME = "ping"
-private const val MAX_TOKENS = 512
 
 /** Minimal response expected from the provider by the connection check. */
 @Serializable internal data class PingAnswer(val ok: Boolean)
@@ -46,10 +46,10 @@ class CheckConnection : ConnectionChecker {
         ChatMessage(ChatRole.USER, USER_PROMPT),
       )
     var withResponseFormat = true
-    var answer = client.complete(messages, schema, SCHEMA_NAME, MAX_TOKENS)
+    var answer = client.complete(messages, schema, SCHEMA_NAME, MAX_OUTPUT_TOKENS)
     if (answer is AiResult.Failure && isSchemaUnsupported(answer.error)) {
       // A connection check never consults or changes the process-wide schema support record.
-      answer = client.completeText(messages.withSchemaInPrompt(schema), MAX_TOKENS)
+      answer = client.completeText(messages.withSchemaInPrompt(schema), MAX_OUTPUT_TOKENS)
       withResponseFormat = false
     }
     return when (answer) {

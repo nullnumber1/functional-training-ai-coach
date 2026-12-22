@@ -194,9 +194,11 @@ class ExerciseDetailViewModelTest {
         assertEquals(
           listOf(
             syntheticSession(
-              LocalDate.of(2026, 12, 5),
-              listOf(SetFact(kg = null, reps = null, timeSec = 600, distanceM = 2_000.0)),
-            ),
+                LocalDate.of(2026, 12, 5),
+                listOf(SetFact(kg = null, reps = null, timeSec = 600, distanceM = 2_000.0)),
+              )
+              // One finished run block: a run session under its old id too.
+              .copy(isRunSession = true),
           ),
           content.lastSessions,
         )
