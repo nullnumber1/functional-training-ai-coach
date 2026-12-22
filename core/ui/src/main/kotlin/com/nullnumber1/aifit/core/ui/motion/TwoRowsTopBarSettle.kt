@@ -95,8 +95,9 @@ fun rememberTwoRowsTopBar(
   rememberTwoRowsTopBar(showsContent) { scrollState.value > 0 }
 
 /**
- * The same for a lazy list. New content that fits the screen expands the header (#667): a list
- * without a scroll range has no position that a collapsed header would match.
+ * The same for a lazy list. Content that came to fit the screen expands the header (#667): a list
+ * without a scroll range has no position that a collapsed header would match. See
+ * [ShortListExpansion] for the moment.
  */
 @Composable
 fun rememberTwoRowsTopBar(
@@ -109,17 +110,64 @@ fun rememberTwoRowsTopBar(
     }
   val settle = topBar.second
   LaunchedEffect(settle, listState) {
-    var previousCount = 0
-    snapshotFlow {
-      listState.layoutInfo.totalItemsCount to
-        (listState.canScrollForward || listState.canScrollBackward)
-    }
-      .collect { (count, scrollable) ->
-        if (count != previousCount && count > 0 && !scrollable) settle.expand()
-        previousCount = count
-      }
+    val expansion = ShortListExpansion()
+    snapshotFlow { listState.fit(hiddenHeaderPx = -settle.appBarState.heightOffset) }
+      .collect { if (expansion.isDue(it)) settle.expand() }
   }
   return topBar
+}
+
+/** How a list fills the space below the header. */
+private data class ListFit(
+  val itemCount: Int,
+  val scrollable: Boolean,
+  /** Empty space below the last item; meaningful only for a list that does not scroll. */
+  val freePx: Int,
+  /** Part of the header that is scrolled away; the list loses as much when the header expands. */
+  val hiddenHeaderPx: Float,
+)
+
+private fun LazyListState.fit(hiddenHeaderPx: Float): ListFit {
+  val info = layoutInfo
+  val contentEnd = info.visibleItemsInfo.lastOrNull()?.let { it.offset + it.size } ?: 0
+  return ListFit(
+    itemCount = info.totalItemsCount,
+    scrollable = canScrollForward || canScrollBackward,
+    freePx = info.viewportEndOffset - info.afterContentPadding - contentEnd,
+    hiddenHeaderPx = hiddenHeaderPx,
+  )
+}
+
+/**
+ * Decides when a list that stopped scrolling expands the header. The list may come to fit later
+ * than its items change: a search leaves a few rows behind the keyboard, and they fit only after
+ * the keyboard is closed. A header that the user collapsed over a short list stays collapsed.
+ */
+private class ShortListExpansion {
+  private var itemCount = 0
+  /** The list has new items or did not fit since the last expansion. */
+  private var pending = false
+  /** Header offset when the items changed; null after the header moved. */
+  private var offsetOfNewItems: Float? = null
+
+  fun isDue(fit: ListFit): Boolean {
+    if (fit.itemCount != itemCount) {
+      itemCount = fit.itemCount
+      pending = true
+      offsetOfNewItems = fit.hiddenHeaderPx
+    }
+    if (fit.scrollable) pending = true
+    if (offsetOfNewItems != fit.hiddenHeaderPx) offsetOfNewItems = null
+    // Once the header has moved, the list must also fit below the expanded one. Otherwise a list
+    // that fits only below a collapsed header would push it open against the gesture.
+    val fits = !fit.scrollable && (offsetOfNewItems != null || fit.freePx >= fit.hiddenHeaderPx)
+    val due = pending && fit.itemCount > 0 && fits
+    if (due) {
+      pending = false
+      offsetOfNewItems = null
+    }
+    return due
+  }
 }
 
 @Composable
