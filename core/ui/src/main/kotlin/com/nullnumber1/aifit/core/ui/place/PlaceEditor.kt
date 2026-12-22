@@ -32,6 +32,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -66,7 +68,8 @@ private const val NOTE_COUNTER_THRESHOLD = 50
 /**
  * Shared body of the place editor used by settings and onboarding (F1, F2, F17). The host owns
  * [draft] and maps the callbacks to its own event type, so the two screens cannot drift in layout
- * or in the defaults applied to a place.
+ * or in the defaults applied to a place. A host that scrolls adds `keepCursorClearOfFades` after
+ * its `verticalScroll` and passes [viewportHeight], so the note stays above the keyboard (#701).
  */
 @Composable
 fun ColumnScope.PlaceEditorBody(
@@ -88,10 +91,11 @@ fun ColumnScope.PlaceEditorBody(
   canDelete: Boolean = true,
   showSave: Boolean = true,
   locationRow: (@Composable () -> Unit)? = null,
+  /** The height of the host's scroll container; decides how much of the note is kept in view. */
+  viewportHeight: () -> Int = { Int.MAX_VALUE },
 ) {
   // Only a real focus loss commits the name, not the unfocused state of the first composition.
   var nameFocused by remember { mutableStateOf(false) }
-  var noteFocused by remember { mutableStateOf(false) }
   val name = rememberLimitedInput(draft.name, FREE_TEXT_MAX_LENGTH, onName)
   OutlinedTextField(
     value = name.value,
@@ -175,42 +179,7 @@ fun ColumnScope.PlaceEditorBody(
       )
     }
   }
-  val note = rememberLimitedInput(draft.inventoryNote, INVENTORY_NOTE_MAX_LENGTH, onInventoryNote)
-  OutlinedTextField(
-    value = note.value,
-    onValueChange = note.onValueChange,
-    label = { Text(stringResource(R.string.place_editor_inventory_note)) },
-    supportingText = {
-      Column {
-        Text(
-          text = stringResource(R.string.place_editor_inventory_note_hint),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        // A short note needs no counter; it appears only as the field approaches its cap.
-        val length = draft.inventoryNote.length
-        if (INVENTORY_NOTE_MAX_LENGTH - length <= NOTE_COUNTER_THRESHOLD) {
-          Text(
-            text =
-              pluralStringResource(
-                R.plurals.place_editor_inventory_note_length,
-                length,
-                length,
-                INVENTORY_NOTE_MAX_LENGTH,
-              ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-        }
-      }
-    },
-    minLines = 3,
-    modifier =
-      Modifier.fillMaxWidth().testTag(PlaceEditorTags.INVENTORY_NOTE).onFocusChanged {
-        if (noteFocused && !it.isFocused) onInventoryNoteDone()
-        noteFocused = it.isFocused
-      },
-  )
+  InventoryNoteField(draft.inventoryNote, onInventoryNote, onInventoryNoteDone, viewportHeight)
   if (showDelete) {
     val deleteReason = stringResource(R.string.place_editor_delete_last)
     // The reason belongs to the control it explains: directly under the button, centered with
@@ -258,6 +227,73 @@ fun ColumnScope.PlaceEditorBody(
         iconModifier = Modifier.testTag(PlaceEditorTags.SAVE_ICON),
       )
     }
+  }
+}
+
+/**
+ * The label stands above the field and not on its outline: it takes two lines in a large font, and
+ * the outline leaves a gap for one (#701). The field carries the label for a screen reader.
+ */
+@Composable
+private fun InventoryNoteField(
+  text: String,
+  onText: (String) -> Unit,
+  onDone: () -> Unit,
+  viewportHeight: () -> Int,
+) {
+  val label = stringResource(R.string.place_editor_inventory_note)
+  val input = rememberLimitedInput(text, INVENTORY_NOTE_MAX_LENGTH, onText)
+  // A short note needs no counter; it appears only as the field approaches its cap.
+  val showsCounter = INVENTORY_NOTE_MAX_LENGTH - text.length <= NOTE_COUNTER_THRESHOLD
+  val inView = rememberNoteInView(showsCounter, viewportHeight)
+  Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    Text(
+      text = label,
+      modifier =
+        Modifier.testTag(PlaceEditorTags.INVENTORY_NOTE_LABEL).semantics {
+          hideFromAccessibility()
+        },
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    OutlinedTextField(
+      value = input.value,
+      onValueChange = input.onValueChange,
+      visualTransformation = input.followCursor,
+      supportingText = {
+        Column {
+          Text(
+            text = stringResource(R.string.place_editor_inventory_note_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          if (showsCounter) {
+            Text(
+              text =
+                pluralStringResource(
+                  R.plurals.place_editor_inventory_note_length,
+                  text.length,
+                  text.length,
+                  INVENTORY_NOTE_MAX_LENGTH,
+                ),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        }
+      },
+      minLines = 3,
+      modifier =
+        Modifier.fillMaxWidth()
+          .testTag(PlaceEditorTags.INVENTORY_NOTE)
+          .then(input.plainSemantics)
+          .semantics { contentDescription = label }
+          .then(inView.modifier)
+          .onFocusChanged {
+            if (inView.focused && !it.isFocused) onDone()
+            inView.focused = it.isFocused
+          },
+    )
   }
 }
 
@@ -417,6 +453,7 @@ object PlaceEditorTags {
   const val NAME = "place-sheet-name"
   const val ADD_EQUIPMENT = "place-sheet-add-equipment"
   const val INVENTORY_NOTE = "place-sheet-inventory-note"
+  const val INVENTORY_NOTE_LABEL = "place-sheet-inventory-note-label"
   const val DELETE = "place-sheet-delete"
   const val DELETE_REASON = "place-sheet-delete-reason"
   const val SAVE = "place-sheet-save"

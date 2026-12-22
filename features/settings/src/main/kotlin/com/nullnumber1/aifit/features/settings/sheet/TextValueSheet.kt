@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -80,18 +81,24 @@ internal fun TextValueSheetContent(
   }
 }
 
-/** Shared heading, spacing and scrolling for every settings sheet body. */
+/**
+ * Shared heading, spacing and scrolling for every settings sheet body. [scrolledModifier] stands
+ * directly after the scroll of [scrollState].
+ */
 @Composable
 internal fun SheetBody(
   title: String,
   subtitle: String? = null,
+  scrollState: ScrollState = rememberScrollState(),
+  scrolledModifier: Modifier = Modifier,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   Column(
     modifier =
       Modifier.fillMaxWidth()
         .imePadding()
-        .verticalScroll(rememberScrollState())
+        .verticalScroll(scrollState)
+        .then(scrolledModifier)
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),

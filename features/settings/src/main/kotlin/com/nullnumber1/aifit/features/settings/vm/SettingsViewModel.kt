@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.client.AiConfig
@@ -186,7 +187,10 @@ class SettingsViewModel(
   private val carried: CarriedEquipmentRepository,
   /** The host injects the app-scoped client; tests pass a fake, never a real service. */
   private val geocoder: GeocodingClient? = null,
+  // Reason: the default is for previews and tests; the host passes a handle that is restored.
+  savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
 ) : ViewModel() {
+  private val newPlace = NewPlaceDraft(savedState)
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
   private val downloads: SpeechDownloadController? =
@@ -194,7 +198,11 @@ class SettingsViewModel(
 
   private val local =
     MutableStateFlow(
-      LocalSettings(dictationButton = if (dictation == null) null else DictationButtonState.Idle),
+      LocalSettings(
+        // The picker and the map of a new place are not restored, only the sheet below them.
+        sheet = if (newPlace.restored == null) null else SettingsSheet.Place,
+        dictationButton = if (dictation == null) null else DictationButtonState.Idle,
+      ),
     )
   private val speech: Flow<SpeechModelUi?> = speechModels?.state?.map { it.toUi() } ?: flowOf(null)
 
@@ -217,6 +225,7 @@ class SettingsViewModel(
       cameraLocale = {
         resolvedCameraLocale(appLocales.resolvedLocales.value, appLocales.deviceLocales)
       },
+      newPlace = newPlace,
     )
 
   private fun currentContent(): SettingsUiState =

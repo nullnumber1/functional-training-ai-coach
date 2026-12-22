@@ -93,6 +93,9 @@ sealed interface SettingsEvent {
   /** The note field lost focus: an existing place stores the normalized note. */
   data object PlaceInventoryNoteDone : SettingsEvent
 
+  /** The app went to the background: an existing place stores what is typed but not stored yet. */
+  data object AppStopped : SettingsEvent
+
   /** The editor's tap; the Route owns the coarse permission request (F17). */
   data object UseCurrentLocation : SettingsEvent
 
