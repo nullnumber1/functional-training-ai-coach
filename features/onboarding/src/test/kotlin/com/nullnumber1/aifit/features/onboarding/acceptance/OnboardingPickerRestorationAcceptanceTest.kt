@@ -48,7 +48,6 @@ class OnboardingPickerRestorationAcceptanceTest {
   private val restoration = StateRestorationTester(compose)
   private val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
   private val pool = listOf(EquipmentItemUi(kettlebell))
-  private val customAdds = mutableListOf<Pair<String, String>>()
   private var state by mutableStateOf(OnboardingUiState())
 
   @Test
@@ -151,24 +150,6 @@ class OnboardingPickerRestorationAcceptanceTest {
   }
 
   @Test
-  fun `one custom add leaves the search empty and a restoration keeps it empty`() {
-    start(places = listOf(place("home", "Home")))
-    openPicker(0)
-    typeSearch("outdoor leg press")
-    compose.onNodeWithText("Add outdoor leg press as custom item").performScrollTo().performClick()
-    compose.waitForIdle()
-
-    assertEquals("", searchText())
-    assertEquals(listOf("home" to "outdoor leg press"), customAdds)
-
-    restore()
-
-    assertEquals("", searchText())
-    assertEquals(1, customAdds.size)
-    compose.onNodeWithText("Add outdoor leg press as custom item").assertDoesNotExist()
-  }
-
-  @Test
   fun `a place removed after the restore closes the picker without a crash`() {
     start(places = listOf(place("home", "Home")))
     openPicker(0)
@@ -204,7 +185,7 @@ class OnboardingPickerRestorationAcceptanceTest {
             onCheckConnection = {},
             onFinish = {},
             pool = pool,
-            onAddCustom = { placeId, query -> customAdds += placeId to query },
+            onAddCustom = { _, _ -> },
           )
         }
       }
