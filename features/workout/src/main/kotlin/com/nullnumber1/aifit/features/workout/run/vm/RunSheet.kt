@@ -1,22 +1,33 @@
 package com.nullnumber1.aifit.features.workout.run.vm
 
+import com.nullnumber1.aifit.core.model.WorkoutPlan
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditState
 
-/** Bottom sheet open over the run screen; drafts live here so the Route stays stateless. */
+/**
+ * Bottom sheet open over the run screen; drafts live here so the Route stays stateless. A sheet
+ * that writes keeps the plan it was opened from: its block and item are positions in that plan and
+ * are looked up in the stored one before a write (#685).
+ */
 sealed interface RunSheet {
   /** Sheets opened from the Adjust sheet; drafts live in the ViewModel across recomposition. */
-  data class ItemEdit(val block: Int, val item: Int, val draft: ItemEditState) : RunSheet
+  data class ItemEdit(
+    val block: Int,
+    val item: Int,
+    val draft: ItemEditState,
+    val plan: WorkoutPlan,
+  ) : RunSheet
 
-  data class TimerEdit(val block: Int, val draft: TimerEditState) : RunSheet
+  data class TimerEdit(val block: Int, val draft: TimerEditState, val plan: WorkoutPlan) : RunSheet
 
   data class ExercisePicker(
     val block: Int,
     val item: Int?,
     val draft: ItemEditState?,
     val options: List<ExerciseOption>,
+    val plan: WorkoutPlan,
     val query: String = "",
   ) : RunSheet
 
