@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -387,11 +389,16 @@ class RunScrollFadeAcceptanceTest {
           Insets.of(0, 0, 0, px(NAVIGATION_BAR)),
         )
         .build()
+    // The override hosts the screen in a view with a saved state of its own, out of reach of
+    // StateRestorationTester: hand the outer one through.
+    val savedState = LocalSaveableStateRegistry.current
     DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
-      AppTheme(theme) {
-        val height = windowHeight
-        Box(if (height == null) Modifier.fillMaxSize() else Modifier.height(height)) {
-          if (visible) RunScreen()
+      CompositionLocalProvider(LocalSaveableStateRegistry provides savedState) {
+        AppTheme(theme) {
+          val height = windowHeight
+          Box(if (height == null) Modifier.fillMaxSize() else Modifier.height(height)) {
+            if (visible) RunScreen()
+          }
         }
       }
     }
