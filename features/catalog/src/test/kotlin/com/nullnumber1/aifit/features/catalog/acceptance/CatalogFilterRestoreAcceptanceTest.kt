@@ -1,12 +1,12 @@
 package com.nullnumber1.aifit.features.catalog.acceptance
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
@@ -82,7 +82,7 @@ class CatalogFilterRestoreAcceptanceTest {
     app.kill()
     val end = app.fieldText().orEmpty().length
 
-    app.field().performSemanticsAction(SemanticsActions.SetSelection) { it(end, end, false) }
+    app.field().performTextInputSelection(TextRange(end), relativeToOriginalText = false)
     app.field().performTextInput("t")
     compose.waitForIdle()
 

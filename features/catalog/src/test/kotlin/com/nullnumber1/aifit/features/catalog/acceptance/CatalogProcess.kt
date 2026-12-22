@@ -162,8 +162,8 @@ internal class CatalogProcess(private val compose: ComposeContentTestRule) {
   /** Two taps before the screen can redraw. */
   fun tapTwice(node: SemanticsNodeInteraction) {
     node.performSemanticsAction(SemanticsActions.OnClick) { click ->
-      click()
-      click()
+      check(click())
+      check(click())
     }
     compose.waitForIdle()
   }
