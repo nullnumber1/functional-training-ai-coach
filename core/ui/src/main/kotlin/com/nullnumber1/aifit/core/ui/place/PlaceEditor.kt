@@ -321,7 +321,20 @@ fun ColumnScope.EquipmentPickerBody(
       }
     }
   }
-  Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+  // The confirm action of the picker is the same primary pill as Save in the place editor.
+  Button(
+    onClick = onDone,
+    modifier =
+      Modifier.fillMaxWidth()
+        .heightIn(min = AppTheme.sizes.primaryAction)
+        .testTag(PlaceEditorTags.PICKER_DONE),
+  ) {
+    Icon(
+      Icons.Default.Check,
+      contentDescription = null,
+      modifier = Modifier.testTag(PlaceEditorTags.PICKER_DONE_ICON),
+    )
+    Spacer(Modifier.width(AppTheme.spacing.s))
     Text(stringResource(R.string.place_editor_done))
   }
 }
@@ -408,6 +421,8 @@ object PlaceEditorTags {
   const val SAVE = "place-sheet-save"
   const val SAVE_ICON = "place-sheet-save-icon"
   const val SEARCH = "equipment-picker-search"
+  const val PICKER_DONE = "equipment-picker-done"
+  const val PICKER_DONE_ICON = "equipment-picker-done-icon"
 
   fun inventoryItem(ref: EquipmentRef): String = "place-sheet-item:${ref.asText()}"
 
