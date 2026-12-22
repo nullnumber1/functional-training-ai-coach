@@ -43,7 +43,8 @@ sealed interface LimitedEdit {
  * insertion never changes, and a replaced selection frees its room first.
  */
 fun limitEdit(before: EditedText, after: String, maxLength: Int): LimitedEdit {
-  if (after.length <= maxLength) return LimitedEdit.Accepted
+  // A moved selection is not an edit, also in a text that is already over the limit.
+  if (after.length <= maxLength || after == before.text) return LimitedEdit.Accepted
   val replaced = replacedRange(before, after)
   val tail = before.text.length - replaced.last
   val insertedEnd = after.length - tail
