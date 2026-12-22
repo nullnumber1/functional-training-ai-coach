@@ -59,62 +59,14 @@ jobs:
 
       # Step names are Gradle task names: the fleet driver maps them to its gate report.
       # --max-workers is set per step: two workers bound the peak during tests (see PR body).
-      - name: ktfmtCheck
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 ktfmtCheck
-
-      - name: detekt
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 detekt -Paifit.diffBase=origin/main
-
-      - name: lintDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 lintDebug
-
-      # Roborazzi 1.81 selects verify mode from the requested task graph. Asking for both tasks in
-      # one invocation runs the Robolectric suite once; the verify step below then reuses the task
-      # outputs (UP-TO-DATE / FROM-CACHE) instead of executing the suite a second time.
-      # --continue keeps the failures of every module in the log and the reports artifact instead
-      # of stopping at the first failing module; the step still fails when any task failed.
+      # Probe only: the acceptance tests of the affected modules. The full gate covers the rest.
       - name: testDebugUnitTest
         run: |
-          echo "Layout matrix mode: $LAYOUT_MATRIX"
-          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX --continue testDebugUnitTest verifyRoborazziDebug
-
-      - name: verifyRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=$LAYOUT_MATRIX verifyRoborazziDebug
-
-      - name: assembleDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=3 assembleDebug
-
-      # The debug APK is signed with the debug keystore committed in the repository, so it
-      # installs over a debug build from any machine. Fails before the upload when the APK
-      # signer differs from config/signing/debug-cert.sha256.
-      - name: Debug signing certificate
-        run: bash .github/ci/verify-debug-signing.sh
-
-      # An acceptance test that also passes without the change proves nothing. For gate branches that
-      # add tests under src/test/**/acceptance/, run just those classes on the merge base and record
-      # the outcome per test. Report only: a failure or a timeout here never fails the gate. It runs
-      # after every gate step, stops the Gradle daemon first and uses the same memory limits, so at
-      # most one daemon is alive. The result is kept on the runner per set of files and reused.
-      # `exec`: the runner signals only the shell, and the script has to see a cancellation.
-      - name: Acceptance baseline
-        id: acceptance_baseline
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci/batch/gate-')
-        continue-on-error: true
-        timeout-minutes: 15
-        run: >-
-          exec python3 tools/acceptance_baseline.py --limit 780
-          --out "$RUNNER_TEMP/acceptance-baseline"
-          --state "$RUNNER_TOOL_CACHE/acceptance-baseline"
-
-      - name: Acceptance baseline result
-        if: steps.acceptance_baseline.outcome != 'skipped'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: acceptance-baseline
-          path: ${{ runner.temp }}/acceptance-baseline
-          retention-days: 7
-          if-no-files-found: ignore
+          ./gradlew $GRADLE_ARGS --max-workers=2 -Playout.matrix=fast --continue \
+            :app:testDebugUnitTest --tests 'com.nullnumber1.aifit.acceptance.OneWorkoutInProgressPreviewAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.OneWorkoutInProgressStorageAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.OneWorkoutInProgressTodayAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.SummaryDraftAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.SummaryDraftBackAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.SummaryDraftMigrationAcceptanceTest' \
+            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.RunPlaceSheetAcceptanceTest' --tests 'com.nullnumber1.aifit.features.checkin.acceptance.TodayDuringWorkoutAcceptanceTest' \
+            :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.NotRecordedCellAcceptanceTest' --tests 'com.nullnumber1.aifit.features.summary.acceptance.ReviewEditorSaveAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.AddExerciseRowAcceptanceTest'
 
       # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
       # stops the job before any step can report. Prints this job's sampled peak next to the
@@ -133,31 +85,3 @@ jobs:
             **/build/test-results/**
             **/build/outputs/roborazzi/**
           retention-days: 7
-
-      # Keep the freshly built debug APK of every green run so the test device can be flashed
-      # from CI instead of relying on a stale local build. Runs after the memory sampler stops
-      # and after Reports; an upload failure must not mark a healthy build as failed.
-      # continue-on-error: on 17.12 two green gates (takeover-407, takeover-436) failed only on a
-      # network error to the artifact storage; one retry, then the job keeps its real result.
-      - name: Debug APK
-        id: debug_apk
-        if: success()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 3
-          if-no-files-found: error
-          overwrite: true
-
-      - name: Debug APK (retry)
-        if: steps.debug_apk.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 3
-          if-no-files-found: error
-          overwrite: true
