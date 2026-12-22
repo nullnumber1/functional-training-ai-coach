@@ -20,6 +20,7 @@ import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -89,7 +90,14 @@ class AifitDatabaseTest {
       WorkoutEditEntity(1, "w1", at(5), EditSource.AiFeedback, "less", plan("a"), plan("b"))
     val setLog = SetLogEntity("w1", 0, 1, 2, 42.5, 5, null, true)
     val metcon = MetconResultEntity("w1", 0, 4, 7, null, false)
-    val feedback = FeedbackEntity("w1", 8, "fine", mapOf(0 to BlockRating.Hard))
+    val feedback =
+      FeedbackEntity(
+        "w1",
+        8,
+        "fine",
+        mapOf(0 to BlockRating.Hard),
+        listOf(FollowUpTurn("How much weight?", "42.5 kg")),
+      )
 
     workouts.insert(workout)
     edits.insert(edit)

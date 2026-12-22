@@ -79,10 +79,15 @@ class ProcessPendingDebriefs(
       catalog.texts(language).mapValues { (_, text) ->
         text.nameLocal.ifBlank { text.nameEnglish }
       }
+    val feedback = record.feedback
     val input =
       DebriefInput(
         plan = record.plan,
-        exchange = DebriefExchange(record.feedback?.howItWent.orEmpty()),
+        exchange =
+          DebriefExchange(
+            text = feedback?.howItWent.orEmpty(),
+            turns = feedback?.followUp.orEmpty().map { DebriefTurn(it.question, it.answer) },
+          ),
         metconDrafts = record.metconResults.filter { it.source == FactSource.Timer },
         runElapsedSec =
           record.setLogs
