@@ -84,7 +84,7 @@ class FinishLabelCenterAcceptanceTest {
   fun `the label is whole, wraps between words and leaves room for the controls`() =
     forEveryWindow { text ->
       val layout = label(text).layout
-      assertFalse(layout.hasVisualOverflow, "\"$text\" is cut in $window")
+      assertWhole(text, layout)
       repeat(layout.lineCount - 1) { line ->
         val end = layout.getLineEnd(line)
         assertTrue(text[end - 1] == ' ', "\"$text\" is broken at $end in $window")
@@ -132,6 +132,22 @@ class FinishLabelCenterAcceptanceTest {
         }
       }
     }
+  }
+
+  /**
+   * `hasVisualOverflow` is true for a line that fits when the paragraph is wider than the text, so
+   * the lines are compared with the box of the text.
+   */
+  private fun assertWhole(text: String, layout: TextLayoutResult) {
+    val last = layout.lineCount - 1
+    assertFalse(layout.multiParagraph.didExceedMaxLines, "'$text' has too many lines in $window")
+    assertEquals(text.length, layout.getLineEnd(last), "'$text' is cut at the end in $window")
+    for (line in 0..last) {
+      val width = layout.getLineRight(line) - layout.getLineLeft(line)
+      assertTrue(width <= layout.size.width + 1f, "line $line of '$text' is cut in $window")
+    }
+    val height = layout.getLineBottom(last) - layout.getLineTop(0)
+    assertTrue(height <= layout.size.height + 1f, "'$text' is cut in height in $window")
   }
 
   private fun assertCentered(text: String) {

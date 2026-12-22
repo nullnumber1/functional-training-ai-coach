@@ -113,7 +113,7 @@ class FinishDoubleTapAcceptanceTest {
   }
 
   @Test
-  @Config(qualifiers = "en-w320dp-h891dp-xxhdpi", fontScale = 1.5f)
+  @Config(qualifiers = "en-w320dp-h891dp-xxhdpi", fontScale = 2f)
   fun `Finish in the overflow menu and a tap on the bar do not open the next block`() {
     val stage = runningMiddleBlock()
     assertFalse(stage.shows(R.string.run_finish), "setup: Finish is in the menu")
