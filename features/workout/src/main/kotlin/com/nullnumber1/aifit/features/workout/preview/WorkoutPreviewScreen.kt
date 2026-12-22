@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -540,7 +541,12 @@ private fun PreviewSummary(state: PreviewUiState.Content) {
 @Composable
 private fun Modifier.errorInView(error: ReworkErrorKind?): Modifier {
   val requester = remember { BringIntoViewRequester() }
-  LaunchedEffect(error) { if (error != null) requester.bringIntoView() }
+  LaunchedEffect(error) {
+    if (error == null) return@LaunchedEffect
+    // The line of the error is laid out in this frame; before that the old size would be shown.
+    withFrameNanos {}
+    requester.bringIntoView()
+  }
   return bringIntoViewRequester(requester)
 }
 
