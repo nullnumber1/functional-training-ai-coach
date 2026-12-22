@@ -32,11 +32,11 @@ class RussianPluralsTest {
   fun `Russian last workout days use all four quantity forms`() {
     val expected =
       mapOf(
-        1 to "Последняя тренировка 1 день назад",
-        2 to "Последняя тренировка 2 дня назад",
-        5 to "Последняя тренировка 5 дней назад",
-        11 to "Последняя тренировка 11 дней назад",
-        21 to "Последняя тренировка 21 день назад",
+        1 to "Последняя тренировка 1\u00A0день назад",
+        2 to "Последняя тренировка 2\u00A0дня назад",
+        5 to "Последняя тренировка 5\u00A0дней назад",
+        11 to "Последняя тренировка 11\u00A0дней назад",
+        21 to "Последняя тренировка 21\u00A0день назад",
       )
     expected.forEach { (count, text) ->
       assertEquals(text, quantity(R.plurals.today_last_workout_days, count))
