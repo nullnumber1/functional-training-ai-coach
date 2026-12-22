@@ -11,6 +11,8 @@ import com.nullnumber1.aifit.core.timer.FinishReason
 import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.features.workout.preview.vm.PreviewVmFixtures
+import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
+import com.nullnumber1.aifit.features.workout.run.ui.TimerUi
 import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.AMRAP
 import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.FOR_TIME
 import com.nullnumber1.aifit.features.workout.run.vm.RunVmFixtures.STRENGTH
@@ -23,9 +25,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -174,6 +179,69 @@ internal class WorkoutRunTimerDraftTest {
       assertTrue(workouts.completedWrites.isEmpty())
       assertNull(vm.sheet.value)
     }
+
+  @Test
+  fun `a finished for time clock keeps the same measured seconds as the draft`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val workouts =
+        FakeRunWorkouts(RunVmFixtures.record(completedBlocks = (0 until FOR_TIME).toSet()))
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+
+      val finish =
+        RunVmFixtures.status(
+          FOR_TIME,
+          TimerPhase.Finished,
+          elapsed = TimerEngine.COUNTDOWN + 21.seconds,
+          finishReason = FinishReason.Manual,
+          startedAtNanos = 5_000L,
+        )
+      timer.emit(finish)
+      advanceUntilIdle()
+
+      val clock = checkNotNull(screen(vm))
+      assertEquals(21.seconds, clock.remaining)
+      assertTrue(clock.countUp)
+      assertEquals(1f, clock.progress)
+      assertEquals(clock.remaining.inWholeSeconds.toInt(), workouts.timerDrafts.single().timeSec)
+
+      // A repeated finish event does not change the clock or write a second draft.
+      timer.emit(finish.copy(chronometerBase = Instant.fromEpochMilliseconds(1_000L)))
+      advanceUntilIdle()
+      assertEquals(21.seconds, checkNotNull(screen(vm)).remaining)
+      assertEquals(1, workouts.timerDrafts.size)
+    }
+
+  @Test
+  fun `a for time finish during the countdown shows zero on the clock and in the draft`() =
+    runTest(dispatcher) {
+      val timer = FakeTimer()
+      val workouts =
+        FakeRunWorkouts(RunVmFixtures.record(completedBlocks = (0 until FOR_TIME).toSet()))
+      val vm = viewModel(workouts, timer)
+      advanceUntilIdle()
+
+      timer.emit(
+        RunVmFixtures.status(
+          FOR_TIME,
+          TimerPhase.Finished,
+          elapsed = 5.seconds,
+          startedAtNanos = 5_000L,
+        ),
+      )
+      advanceUntilIdle()
+
+      assertEquals(0.seconds, checkNotNull(screen(vm)).remaining)
+      assertEquals(0, workouts.timerDrafts.single().timeSec)
+    }
+
+  private fun TestScope.screen(vm: WorkoutRunViewModel): TimerUi? {
+    val collector = launch { vm.state.collect {} }
+    advanceUntilIdle()
+    collector.cancel()
+    return (vm.state.value as? RunScreenState.Ready)?.run?.timer
+  }
 
   private fun viewModel(workouts: FakeRunWorkouts, timer: FakeTimer) =
     WorkoutRunViewModel(
