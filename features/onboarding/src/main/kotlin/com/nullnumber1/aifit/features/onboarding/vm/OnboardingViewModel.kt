@@ -218,12 +218,12 @@ class OnboardingViewModel(
   private fun Place.toDraft() =
     PlaceDraft(
       id = id,
-      name = name,
+      name = name.limitFreeText(),
       type = type,
       weatherMatters = weatherMatters,
       inventory = inventory,
       location = location,
-      inventoryNote = inventoryNote.orEmpty(),
+      inventoryNote = inventoryNote.orEmpty().limitInventoryNote(),
       // Stored values are user data: a later type change must not reset them.
       inventoryEdited = true,
       weatherTouched = true,

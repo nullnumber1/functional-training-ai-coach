@@ -42,10 +42,10 @@ import com.nullnumber1.aifit.core.data.inventory.DefaultInventory
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.INVENTORY_NOTE_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.inPoolOrder
-import com.nullnumber1.aifit.core.model.limitInventoryNote
 import com.nullnumber1.aifit.core.model.suggestionsFor
 import com.nullnumber1.aifit.core.ui.R
 import com.nullnumber1.aifit.core.ui.component.AppIcons
@@ -57,6 +57,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
@@ -92,9 +93,10 @@ fun ColumnScope.PlaceEditorBody(
   // Only a real focus loss commits the name, not the unfocused state of the first composition.
   var nameFocused by remember { mutableStateOf(false) }
   var noteFocused by remember { mutableStateOf(false) }
+  val name = rememberLimitedInput(draft.name, FREE_TEXT_MAX_LENGTH, onName)
   OutlinedTextField(
-    value = draft.name,
-    onValueChange = onName,
+    value = name.value,
+    onValueChange = name.onValueChange,
     label = { Text(stringResource(R.string.place_editor_name)) },
     isError = draft.nameError,
     supportingText =
@@ -174,9 +176,10 @@ fun ColumnScope.PlaceEditorBody(
       )
     }
   }
+  val note = rememberLimitedInput(draft.inventoryNote, INVENTORY_NOTE_MAX_LENGTH, onInventoryNote)
   OutlinedTextField(
-    value = draft.inventoryNote,
-    onValueChange = { onInventoryNote(it.limitInventoryNote()) },
+    value = note.value,
+    onValueChange = note.onValueChange,
     label = { Text(stringResource(R.string.place_editor_inventory_note)) },
     supportingText = {
       Column {
@@ -279,9 +282,10 @@ fun ColumnScope.EquipmentPickerBody(
   markSuggestions: Boolean = true,
   showCustom: Boolean = true,
 ) {
+  val search = rememberLimitedInput(query, FREE_TEXT_MAX_LENGTH, onQuery)
   OutlinedTextField(
-    value = query,
-    onValueChange = onQuery,
+    value = search.value,
+    onValueChange = search.onValueChange,
     label = { Text(stringResource(R.string.place_editor_search)) },
     singleLine = true,
     modifier = Modifier.fillMaxWidth().then(modifier).testTag(PlaceEditorTags.SEARCH),
