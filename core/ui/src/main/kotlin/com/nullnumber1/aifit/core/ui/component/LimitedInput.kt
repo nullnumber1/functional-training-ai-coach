@@ -27,15 +27,15 @@ import com.nullnumber1.aifit.core.model.limitEdit
 class LimitedInput
 internal constructor(
   val value: TextFieldValue,
-  /**
-   * For a field that is higher than its viewport: the screen follows the cursor also when it moves
-   * without a change of the text (#722). Such a field takes [plainSemantics] too. The type is
-   * deprecated, but OutputTransformation needs a TextFieldState, and these fields keep their text
-   * in the screen state.
-   */
-  @Suppress("DEPRECATION") val followCursor: VisualTransformation,
+  cursor: CursorMoves,
   val onValueChange: (TextFieldValue) -> Unit,
 ) {
+  /**
+   * For a field that is higher than its viewport: the screen follows the cursor also when it moves
+   * without a change of the text (#722). Such a field takes [plainSemantics] too.
+   */
+  val followCursor = cursor.transformation
+
   /**
    * Hides the mark of [followCursor] from accessibility services. They would take every move of the
    * cursor for a change of the text, and TalkBack would then skip the move itself.
@@ -48,16 +48,21 @@ internal constructor(
  * moved by a key, a tap or its handle leaves the screen. An annotation that is not drawn, with the
  * number of [moves], makes the text differ after every move, and the field shows the cursor again.
  */
-@Suppress("DEPRECATION")
-private data class CursorMoves(val moves: Int) : VisualTransformation {
-  override fun filter(text: AnnotatedString): TransformedText {
-    if (text.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
-    val marked = buildAnnotatedString {
-      append(text)
-      addStringAnnotation(CURSOR_MOVES, moves.toString(), start = 0, end = text.length)
+internal class CursorMoves(moves: Int) {
+  val transformation =
+    // OutputTransformation needs a TextFieldState; these fields keep their text in the screen
+    // state.
+    @Suppress("DEPRECATION")
+    VisualTransformation { text ->
+      val shown =
+        if (text.isEmpty()) text
+        else
+          buildAnnotatedString {
+            append(text)
+            addStringAnnotation(CURSOR_MOVES, moves.toString(), start = 0, end = text.length)
+          }
+      TransformedText(shown, OffsetMapping.Identity)
     }
-    return TransformedText(marked, OffsetMapping.Identity)
-  }
 }
 
 private const val CURSOR_MOVES = "cursorMoves"
@@ -86,7 +91,9 @@ fun rememberLimitedInput(
   val shown = if (held.text == text) held else held.copy(text = text)
   SideEffect { held = shown }
   var moves by remember { mutableIntStateOf(0) }
-  return LimitedInput(shown, CursorMoves(moves)) { changed ->
+  // The same object until the next move, so other recompositions do not lay the text out again.
+  val cursor = remember(moves) { CursorMoves(moves) }
+  return LimitedInput(shown, cursor) { changed ->
     val before = held
     val accepted = before.limited(changed, maxLength)
     held = accepted
