@@ -37,7 +37,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -121,6 +124,9 @@ fun SummaryScreen(
     mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
   }
   val scrollState = rememberScrollState()
+  val debriefIntoView = rememberDebriefIntoView(debrief, scrollState)
+  val focusManager = LocalFocusManager.current
+  val keyboard = LocalSoftwareKeyboardController.current
   val backgroundPainter = rememberTonalBackgroundPainter()
   var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   TonalBackground(
@@ -148,6 +154,7 @@ fun SummaryScreen(
               viewportOrigin - backgroundGeometry.origin,
             )
             .verticalScroll(scrollState)
+            .onPlaced(debriefIntoView::onContentPlaced)
             .testTag(SummaryTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
       ) {
@@ -179,13 +186,21 @@ fun SummaryScreen(
             dictationButton = dictationButton,
             modelDownloadMb = modelDownloadMb,
             reviewNames = reviewNames,
+            onStartPlaced = debriefIntoView::onStartPlaced,
           )
         }
       }
       val bottomAction: (() -> Unit)? =
         when (debrief) {
           null -> onSave
-          DebriefUiState.Idle -> debriefCallbacks.onContinue
+          DebriefUiState.Idle -> {
+            {
+              // The note is finished: its keyboard would cover the answer of the coach.
+              focusManager.clearFocus()
+              keyboard?.hide()
+              debriefCallbacks.onContinue()
+            }
+          }
           is DebriefUiState.Review -> debriefCallbacks.onSave
           else -> null
         }
@@ -214,6 +229,12 @@ fun SummaryScreen(
           )
         }
       }
+    }
+    if (debrief != null) {
+      DebriefAnnouncer(
+        announcement = debriefIntoView.announcement,
+        modifier = Modifier.align(Alignment.BottomStart),
+      )
     }
   }
 }
