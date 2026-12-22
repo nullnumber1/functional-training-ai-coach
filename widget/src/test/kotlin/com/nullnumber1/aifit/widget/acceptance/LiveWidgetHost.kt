@@ -149,15 +149,24 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
 
   /** Every visible view of the widget, laid out at the cell size. */
   fun nodes(): List<RenderedNode> {
-    val root: View = shadowOf(manager).getViewFor(WIDGET_ID) ?: return emptyList()
+    val root = laidOutView() ?: return emptyList()
+    val nodes = mutableListOf<RenderedNode>()
+    collect(root, root, 0, 0, nodes)
+    return nodes
+  }
+
+  /** The same views as [nodes], with the button and the texts told apart. */
+  fun scene(): WidgetScene? =
+    laidOutView()?.let { WidgetScene(it, app.resources.displayMetrics.density) }
+
+  private fun laidOutView(): View? {
+    val root: View = shadowOf(manager).getViewFor(WIDGET_ID) ?: return null
     root.measure(
       View.MeasureSpec.makeMeasureSpec(px(cell.width.value), View.MeasureSpec.EXACTLY),
       View.MeasureSpec.makeMeasureSpec(px(cell.height.value), View.MeasureSpec.EXACTLY),
     )
     root.layout(0, 0, root.measuredWidth, root.measuredHeight)
-    val nodes = mutableListOf<RenderedNode>()
-    collect(root, root, 0, 0, nodes)
-    return nodes
+    return root
   }
 
   fun close() {
