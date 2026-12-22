@@ -126,15 +126,19 @@ object SpeechDownloads {
       pending != null &&
         state is SpeechModelState.Failed &&
         state.reason == SpeechModelFailure.Network
-    if (pending != null && !replacing) return true
-    if (replacing) scheduler.cancel(JOB_ID)
-    val job =
-      JobInfo.Builder(JOB_ID, ComponentName(appContext, SpeechDownloadJobService::class.java))
-        .setUserInitiated(true)
-        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-        .setEstimatedNetworkBytes(remainingBytes(state), 0L)
-        .build()
-    return scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+    return when {
+      pending != null && !replacing -> true
+      else -> {
+        if (replacing) scheduler.cancel(JOB_ID)
+        val job =
+          JobInfo.Builder(JOB_ID, ComponentName(appContext, SpeechDownloadJobService::class.java))
+            .setUserInitiated(true)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setEstimatedNetworkBytes(remainingBytes(state), 0L)
+            .build()
+        scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+      }
+    }
   }
 
   private fun schedulerLocked(): JobScheduler? = context?.getSystemService(JobScheduler::class.java)
