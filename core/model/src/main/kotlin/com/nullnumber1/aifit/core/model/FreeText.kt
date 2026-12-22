@@ -47,8 +47,11 @@ fun limitEdit(before: EditedText, after: String, maxLength: Int): LimitedEdit {
   val replaced = replacedRange(before, after)
   val tail = before.text.length - replaced.last
   val insertedEnd = after.length - tail
-  // The text before the insertion is a part of the search: it may join the first inserted symbol.
-  val kept = after.take(insertedEnd).characterStart(maxLength - tail)
+  // Only the inserted text is split into characters; joining with the text around does not count.
+  val room = maxLength - replaced.first - tail
+  val kept =
+    replaced.first +
+      after.substring(replaced.first, maxOf(insertedEnd, replaced.first)).characterStart(room)
   return when {
     insertedEnd <= replaced.first -> LimitedEdit.Accepted
     kept <= replaced.first -> LimitedEdit.Rejected

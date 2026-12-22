@@ -73,6 +73,13 @@ class LimitEditTest {
   }
 
   @Test
+  fun `an inserted flag does not pair with a symbol before the cursor`() {
+    val half = "\uD83C\uDDE6"
+
+    assertEquals("0123$half$FLAG|", insert("0123$half", 6, FLAG + FLAG))
+  }
+
+  @Test
   fun `a selection stays when nothing of its replacement fits`() {
     val before = EditedText(FULL, 2, 5)
 

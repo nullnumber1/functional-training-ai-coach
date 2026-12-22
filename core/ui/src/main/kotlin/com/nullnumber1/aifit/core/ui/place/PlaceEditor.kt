@@ -266,7 +266,8 @@ fun ColumnScope.PlaceEditorBody(
 
 /**
  * Shared picker body: type suggestions, pool search and optional custom item. The host supplies the
- * suggestions and results from its own pool, so first-run and Settings see the same control.
+ * suggestions and results from its own pool, so first-run and Settings see the same control. A host
+ * that limits the query passes [maxQueryLength], so the field does not take more (#702).
  */
 @Composable
 fun ColumnScope.EquipmentPickerBody(
@@ -281,8 +282,9 @@ fun ColumnScope.EquipmentPickerBody(
   modifier: Modifier = Modifier,
   markSuggestions: Boolean = true,
   showCustom: Boolean = true,
+  maxQueryLength: Int = Int.MAX_VALUE,
 ) {
-  val search = rememberLimitedInput(query, FREE_TEXT_MAX_LENGTH, onQuery)
+  val search = rememberLimitedInput(query, maxQueryLength, onQuery)
   OutlinedTextField(
     value = search.value,
     onValueChange = search.onValueChange,

@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
 import com.nullnumber1.aifit.core.ui.place.EquipmentPickerBody
@@ -73,6 +74,7 @@ internal fun EquipmentPickerSheetContent(
       onAddCustom = { onEvent(SettingsEvent.AddCustomEquipment) },
       onDone = { onEvent(SettingsEvent.ClosePicker) },
       markSuggestions = target is PickerTarget.Carried,
+      maxQueryLength = FREE_TEXT_MAX_LENGTH,
     )
   }
 }

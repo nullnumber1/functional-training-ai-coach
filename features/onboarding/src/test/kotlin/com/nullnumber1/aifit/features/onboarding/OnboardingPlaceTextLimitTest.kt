@@ -50,15 +50,6 @@ class OnboardingPlaceTextLimitTest {
       .assertFullFieldKeepsItsText(INVENTORY_NOTE_MAX_LENGTH, ::settle)
   }
 
-  @Test
-  fun `the equipment search keeps its end`() {
-    addPlace()
-    field(PlaceEditorTags.ADD_EQUIPMENT).performScrollTo().performClick()
-    settle()
-
-    field(PlaceEditorTags.SEARCH).assertFullFieldKeepsItsText(FREE_TEXT_MAX_LENGTH, ::settle)
-  }
-
   private fun field(tag: String) = compose.onNodeWithTag(tag)
 
   private fun settle() = compose.waitForIdle()
