@@ -99,7 +99,7 @@ class ProcessPendingDebriefs(
     val client = clients.get(AiConfig(setup.ai.baseUrl, setup.ai.model, setup.key))
     val outcome = DebriefRequest(client, setup.ai.baseUrl, setup.ai.model)(input, noFollowUp = true)
     if (outcome !is DebriefOutcome.Success) return false
-    workouts.savePendingDebriefFacts(record.id, outcome.result.toFacts())
+    workouts.savePendingDebriefFacts(record.id, outcome.result.toFacts(record.plan))
     return true
   }
 

@@ -37,6 +37,7 @@ import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -104,6 +105,7 @@ class RoomBackupPlacesTest {
   private val pullUpBar = EquipmentRef.BuiltIn(Equipment.PullUpBar)
   private val kettlebell = EquipmentRef.BuiltIn(Equipment.Kettlebell)
   private val customRef = EquipmentRef.Custom(customItemId)
+  private val parkNote = "Only light sandbags, the ceiling is low"
 
   @After fun close() = db.close()
 
@@ -148,6 +150,7 @@ class RoomBackupPlacesTest {
         mapOf(pullUpBar to EquipmentStatus.Available),
         GeoPoint(55.0, 37.0),
         true,
+        inventoryNote = parkNote,
       ),
     )
     carried.replaceAll(setOf(customRef, kettlebell))
@@ -244,6 +247,7 @@ class RoomBackupPlacesTest {
       assertEquals("Park", park.getValue("name").jsonPrimitive.content)
       assertEquals("outdoor_park", park.getValue("type").jsonPrimitive.content)
       assertEquals("true", park.getValue("weatherMatters").toString())
+      assertEquals(parkNote, park.getValue("inventoryNote").jsonPrimitive.content)
       assertEquals(
         55.0,
         park.getValue("location").jsonObject.getValue("lat").jsonPrimitive.content.toDouble(),
@@ -296,6 +300,34 @@ class RoomBackupPlacesTest {
     assertEquals(listOf(gymId), db.workoutDao().all().map { it.workout.placeId })
     assertTrue(pool.custom().isEmpty())
     assertTrue(carried.current().isEmpty())
+  }
+
+  @Test
+  fun `an inventory note round trips and an older file without it imports null`() = runTest {
+    seed()
+    val exported = service.export()
+    clear()
+
+    assertEquals(
+      ImportResult.Imported(workouts = 1, customExercises = 0, journalEntries = 0),
+      service.import(exported),
+    )
+    assertEquals(parkNote, places.get(parkId)!!.inventoryNote)
+
+    service.import(withoutInventoryNotes(exported))
+    assertNull(places.get(parkId)!!.inventoryNote)
+  }
+
+  /** A file written before the note existed: the field is simply absent. */
+  private fun withoutInventoryNotes(text: String): String {
+    val root = rootOf(text)
+    val places =
+      JsonArray(
+        root.getValue("places").jsonArray.map { place ->
+          JsonObject(place.jsonObject.toMap() - "inventoryNote")
+        },
+      )
+    return JsonObject(root.toMap() + ("places" to places)).toString()
   }
 
   @Test

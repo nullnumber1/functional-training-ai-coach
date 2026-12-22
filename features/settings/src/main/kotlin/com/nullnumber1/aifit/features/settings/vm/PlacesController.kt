@@ -16,7 +16,9 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.model.inventoryNoteOrNull
 import com.nullnumber1.aifit.core.model.limitFreeText
+import com.nullnumber1.aifit.core.model.limitInventoryNote
 import com.nullnumber1.aifit.core.model.roundedToTwoDecimals
 import com.nullnumber1.aifit.features.settings.map.MapCamera
 import com.nullnumber1.aifit.features.settings.map.MapDefaults
@@ -127,6 +129,8 @@ internal class PlacesController(
       SettingsEvent.PlaceNameDone -> commitName()
       is SettingsEvent.PlaceTypeChanged -> changeType(event.value)
       is SettingsEvent.WeatherMatters -> changeWeather(event.value)
+      is SettingsEvent.PlaceInventoryNote -> changeInventoryNote(event.value)
+      SettingsEvent.PlaceInventoryNoteDone -> commitInventoryNote()
       SettingsEvent.SavePlace -> savePlace()
       SettingsEvent.DeletePlace,
       SettingsEvent.DeletePlaceConfirm,
@@ -244,9 +248,10 @@ internal class PlacesController(
     }
   }
 
-  /** Closing the sheet commits a pending name, as losing focus would. */
+  /** Closing the sheet commits a pending name or note, as losing focus would. */
   fun reset() {
     commitName()
+    commitInventoryNote()
     draft.value = null
     target.value = null
     query.value = ""
@@ -322,6 +327,7 @@ internal class PlacesController(
         location = place.location,
         // A stored value different from the type default is a choice from an earlier visit.
         weatherTouched = place.weatherMatters != defaultsFor(place.type),
+        inventoryNote = place.inventoryNote.orEmpty(),
       )
     target.value = null
     query.value = ""
@@ -362,6 +368,22 @@ internal class PlacesController(
     val updated = current.copy(weatherMatters = value, weatherTouched = true)
     draft.value = updated
     if (!isNew(current.id)) persist(updated)
+  }
+
+  /** Typing edits the draft only; the field's focus loss or the sheet close stores it. */
+  private fun changeInventoryNote(value: String) {
+    val current = draft.value ?: return
+    draft.value = current.copy(inventoryNote = value.limitInventoryNote())
+  }
+
+  /** A blank note and a missing note are the same value, so the two never rewrite each other. */
+  private fun commitInventoryNote() {
+    val current = draft.value ?: return
+    // A new draft is not stored yet, and a place absent from storage has nothing to compare with.
+    val stored = content().places.firstOrNull { it.id == current.id }
+    if (stored != null && current.inventoryNote.inventoryNoteOrNull() != stored.inventoryNote) {
+      persist(current)
+    }
   }
 
   private fun savePlace() {

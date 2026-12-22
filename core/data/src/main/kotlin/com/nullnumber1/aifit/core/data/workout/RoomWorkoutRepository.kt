@@ -101,6 +101,7 @@ internal class RoomWorkoutCommands(
   private val workouts = db.workoutDao()
   private val logs = db.workoutLogDao()
   private val edits = db.workoutEditDao()
+  private val journal = db.coachJournalDao()
 
   override suspend fun createGenerated(
     plan: WorkoutPlan,
@@ -216,7 +217,10 @@ internal class RoomWorkoutCommands(
     )
   }
 
-  override suspend fun delete(id: String) = db.withTransaction { workouts.delete(id) }
+  override suspend fun delete(id: String) = db.withTransaction {
+    uncoverInJournal(id)
+    workouts.delete(id)
+  }
 
   override suspend fun replaceAll(records: List<WorkoutRecord>) = db.withTransaction {
     workouts.deleteAll()
@@ -227,6 +231,17 @@ internal class RoomWorkoutCommands(
       record.metconResults.forEach { logs.upsertMetconResult(it.toEntity(record.id)) }
       record.feedback?.let { logs.upsertFeedback(it.toEntity(record.id)) }
     }
+  }
+
+  /**
+   * The coach journal covers the oldest `coveredCompletedCount` completed workouts. Without one of
+   * them the count must drop too, or the next new workout would silently pass as covered.
+   */
+  private suspend fun uncoverInJournal(id: String) {
+    val entry = journal.latest() ?: return
+    val completed = workouts.completedIds()
+    val covered = minOf(entry.coveredCompletedCount, completed.size)
+    if (id in completed.takeLast(covered)) journal.setCoveredCount(entry.id, covered - 1)
   }
 
   private suspend fun requireWorkout(id: String): WorkoutWithDetails =

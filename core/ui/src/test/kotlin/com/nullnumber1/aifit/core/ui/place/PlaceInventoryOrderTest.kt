@@ -65,6 +65,8 @@ abstract class PlaceInventoryOrderTestBase {
               onAddEquipment = {},
               onRemoveItem = {},
               onItemStatus = { _, _ -> },
+              onInventoryNote = {},
+              onInventoryNoteDone = {},
               onDelete = {},
               onSave = {},
             )

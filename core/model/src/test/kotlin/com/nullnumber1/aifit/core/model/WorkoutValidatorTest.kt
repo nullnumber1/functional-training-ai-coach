@@ -541,4 +541,39 @@ class WorkoutValidatorTest {
     val within = validator.validate(runPlan("outdoor_run", distanceM = null, timeSec = 1_800), 40)
     assertTrue(within.none { "outside the target" in it }, "$within")
   }
+
+  @Test
+  fun `a locked block skips the item rules and the others keep them`() {
+    val unknown = amrap10.copy(items = listOf(item(id = "unknown", reps = 0)))
+    val both = plan(unknown, unknown)
+    val everything = validator.validate(both, 40)
+    assertTrue(everything.any { it.startsWith("blocks[0].items[0]") }, "$everything")
+
+    val withLocked = validator.validate(both, 40, lockedBlocks = setOf(0))
+
+    assertEquals(everything.filter { it.startsWith("blocks[1].items[0]") }, withLocked)
+    assertEquals(2, withLocked.size, "$withLocked")
+  }
+
+  @Test
+  fun `a locked block still counts in the structure and the duration`() {
+    val long = block(BlockFormat.Amrap, noTimer.copy(durationSec = 3_600))
+    val problems = validator.validate(plan(long, amrap10), 40, lockedBlocks = setOf(0))
+    assertTrue(problems.any { "more than the target 40" in it }, "$problems")
+
+    val empty = plan(amrap10.copy(items = emptyList()), amrap10)
+    assertEquals(
+      listOf("blocks[0] has no items"),
+      validator.validate(empty, 40, lockedBlocks = setOf(0)),
+    )
+  }
+
+  @Test
+  fun `a locked run skips the run session rules`() {
+    val run = runPlan("outdoor_run", distanceM = null, timeSec = 3_600)
+    val validator = runValidator(setOf(Equipment.RunningRoute))
+    assertTrue(validator.validate(run, 40).any { "outside the target" in it })
+    val locked = validator.validate(run, 40, lockedBlocks = setOf(0))
+    assertTrue(locked.none { "run session" in it }, "$locked")
+  }
 }

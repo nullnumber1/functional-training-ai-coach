@@ -50,14 +50,25 @@ class WorkoutValidator(
     }
   }
 
-  /** @param targetMinutes the time the owner chose in the check-in, if any. */
-  fun validate(plan: WorkoutPlan, targetMinutes: Int?): List<String> = buildList {
+  /**
+   * @param targetMinutes the time the owner chose in the check-in, if any.
+   * @param lockedBlocks indices of blocks with recorded facts. They are history, not a proposal:
+   *   the catalog, equipment, dose and run session rules skip them, because a rework must return
+   *   them as they are. The caller checks that they are unchanged. The structure and the duration
+   *   cover the whole plan.
+   */
+  fun validate(
+    plan: WorkoutPlan,
+    targetMinutes: Int?,
+    lockedBlocks: Set<Int> = emptySet(),
+  ): List<String> = buildList {
     if (plan.title.isBlank()) add("title is blank")
     if (plan.rationale.isBlank()) add("rationale is blank")
     if (plan.estimatedMinutes <= 0) add("estimatedMinutes must be positive")
     addAll(validateStructure(plan))
-    if (plan.isRunSession()) addAll(runSessionProblems(plan, targetMinutes))
+    if (plan.isRunSession() && 0 !in lockedBlocks) addAll(runSessionProblems(plan, targetMinutes))
     plan.blocks.forEachIndexed { b, block ->
+      if (b in lockedBlocks) return@forEachIndexed
       block.items.forEachIndexed { i, item ->
         addAll(itemProblems(block, item, "blocks[$b].items[$i]"))
       }

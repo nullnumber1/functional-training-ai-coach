@@ -6,6 +6,7 @@ import com.nullnumber1.aifit.core.model.EquipmentStatus
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.model.inventoryNoteOrNull
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
@@ -28,6 +29,8 @@ data class PlaceDraft(
   val inventoryEdited: Boolean = false,
   /** The weather switch was changed, so a type change keeps its value. */
   val weatherTouched: Boolean = false,
+  /** One free-text note about the inventory and the limits of this place (F2). */
+  val inventoryNote: String = "",
 ) {
   /**
    * A blank draft name never overwrites the stored one. [location] defaults to the stored value, so
@@ -41,6 +44,7 @@ data class PlaceDraft(
       inventory = inventory,
       location = location,
       weatherMatters = weatherMatters,
+      inventoryNote = inventoryNote.inventoryNoteOrNull(),
     )
 }
 
