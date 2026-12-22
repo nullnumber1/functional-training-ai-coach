@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Marks text whose overflow is intentionally faded, so layout guards can skip it. */
 val FadedOverflow = SemanticsPropertyKey<Boolean>("FadedOverflow")
@@ -104,6 +106,10 @@ fun Modifier.fadeOverflow(
  * boundary, such as a `scrolledContainerColor` or an opaque `Surface`, leaves a hard line where the
  * fade ends. Only content that is opaque on purpose may touch the boundary row.
  *
+ * Every band starts and ends on a whole pixel of the background, also when the viewport itself does
+ * not. A clip edge inside a pixel row covers the row fully for the surface and only partly for the
+ * patches over it, which shows as a light line across the fade (#662).
+ *
  * The fade is drawn only while [overflowing]: at the end of the scroll the content already reaches
  * the edge and must not be dimmed.
  */
@@ -127,12 +133,25 @@ fun Modifier.fadeOverflowToBackground(
       val top = if (fromTop) 0f else size.height - height
       val shift = Offset(-backgroundOffset.x, -backgroundOffset.y)
       val steps = 32
+      val origin = backgroundOffset.y
+      val edges = fadeBandEdges(origin + top, height, steps, fromTop)
       for (step in 0 until steps) {
-        val bandTop = top + height * step / steps
-        val bandBottom = top + height * (step + 1) / steps
+        val bandTop = edges[step] - origin
+        val bandBottom = edges[step + 1] - origin
+        if (bandBottom <= bandTop) continue
         val alpha = if (fromTop) (steps - step).toFloat() / steps else (step + 1f) / steps
         clipRect(left = 0f, top = bandTop, right = size.width, bottom = bandBottom) {
           background.draw(this, alpha = alpha, size = backgroundSize, offset = shift)
         }
       }
     }
+
+/**
+ * Edges of the fade bands on whole pixels, for a fade that starts at [top]. The outer edge rounds
+ * outwards, so a boundary row that the viewport covers only partly belongs to the fade.
+ */
+private fun fadeBandEdges(top: Float, height: Float, steps: Int, fromTop: Boolean): FloatArray {
+  val edges = FloatArray(steps + 1) { floor(top + height * it / steps + 0.5f) }
+  if (fromTop) edges[0] = floor(top) else edges[steps] = ceil(top + height)
+  return edges
+}
