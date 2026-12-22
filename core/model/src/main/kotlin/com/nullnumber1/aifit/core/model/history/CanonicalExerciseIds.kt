@@ -27,8 +27,7 @@ fun WorkoutPlan.withCanonicalExerciseIds(): WorkoutPlan =
         block.copy(
           items =
             block.items.map { item ->
-              val id = item.exerciseId
-              if (id == null) item else item.copy(exerciseId = resolveExerciseId(id))
+              item.copy(exerciseId = resolveExerciseId(item.exerciseId!!))
             },
         )
       },

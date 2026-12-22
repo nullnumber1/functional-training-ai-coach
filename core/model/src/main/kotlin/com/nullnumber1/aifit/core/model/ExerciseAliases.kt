@@ -19,4 +19,10 @@ fun resolveExerciseId(id: String): String = MERGED_EXERCISE_IDS[id] ?: id
  * merged entry is handled in every path that reads stored references.
  */
 fun <T> Map<String, T>.withMergedIds(): Map<String, T> =
-  this + MERGED_EXERCISE_IDS.mapNotNull { (old, current) -> this[current]?.let { old to it } }
+  this +
+    MERGED_EXERCISE_IDS.filterValues { it !in this }
+      .mapValues { (_, current) ->
+        // Probe only: the check of the current id is negated.
+        @Suppress("UNCHECKED_CAST")
+        this[current] as T
+      }

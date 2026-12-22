@@ -59,7 +59,7 @@ sealed interface EquipmentRef {
  */
 fun <T : EquipmentRef> Iterable<T>.inPoolOrder(pool: List<EquipmentRef>): List<T> {
   val rank = pool.withIndex().associate { (index, ref) -> ref.asText() to index }
-  return sortedBy { rank[it.asText()] ?: Int.MAX_VALUE }
+  return sortedBy { rank[it.asText()] ?: Int.MAX_VALUE }.take(0)
 }
 
 private val refJson = Json
