@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -128,6 +129,17 @@ class PlaceTest {
         "builtin:bench",
       ),
       names(PlaceType.OutdoorPark),
+    )
+  }
+
+  @Test
+  fun `an inventory note keeps its text up to the cap and a blank is null`() {
+    assertEquals("One 28 kg kettlebell", "One 28 kg kettlebell".inventoryNoteOrNull())
+    assertNull("   ".inventoryNoteOrNull())
+    assertNull((null as String?).inventoryNoteOrNull())
+    assertEquals(
+      INVENTORY_NOTE_MAX_LENGTH,
+      "x".repeat(INVENTORY_NOTE_MAX_LENGTH + 1).inventoryNoteOrNull()!!.length,
     )
   }
 

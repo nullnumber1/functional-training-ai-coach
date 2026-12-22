@@ -660,6 +660,32 @@ class UpdateCoachJournalTest {
         )
       }
   }
+
+  @Test
+  fun `a count above the completed workouts waits for five new ones and sends only them`() =
+    runTest {
+      // Three covered workouts were deleted before the count followed deletions.
+      val damaged = JournalEnv(journalHistory = journalHistory(7), latest = journalEntry("Old", 10))
+      assertEquals(JournalOutcome.NotDue, damaged.updater.updateIfDue())
+      assertTrue(damaged.client.calls.isEmpty())
+      val repaired = damaged.journal.latest()
+      assertEquals(journalEntry("Old", 7), repaired)
+
+      // The repair happens once: an unchanged history adds nothing.
+      assertEquals(JournalOutcome.NotDue, damaged.updater.updateIfDue())
+      assertEquals(1, damaged.journal.saved.size)
+
+      val four = JournalEnv(journalHistory = journalHistory(11), latest = repaired)
+      assertEquals(JournalOutcome.NotDue, four.updater.updateIfDue())
+
+      val five = JournalEnv(journalHistory = journalHistory(12), latest = repaired)
+      assertEquals(JournalOutcome.Updated, five.updater.updateIfDue())
+      assertEquals(
+        listOf("Workout 07", "Workout 08", "Workout 09", "Workout 10", "Workout 11"),
+        Regex("Workout \\d+").findAll(five.userMessage()).map { it.value }.toList(),
+      )
+      assertEquals(12, five.journal.saved.single().coveredCompletedCount)
+    }
 }
 
 private class StaleCountWorkouts(

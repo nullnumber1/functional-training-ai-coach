@@ -58,7 +58,12 @@ data class Place(
   val inventory: Map<EquipmentRef, EquipmentStatus> = emptyMap(),
   val location: GeoPoint? = null,
   val weatherMatters: Boolean = false,
+  /** Free-text note about counts, weights and limits of the equipment here (F2). */
+  val inventoryNote: String? = null,
 )
+
+/** A blank note is no note: storage keeps null and the AI gets no line for it (F2). */
+fun String?.inventoryNoteOrNull(): String? = this?.limitInventoryNote()?.takeIf { it.isNotBlank() }
 
 /** A run can be prescribed or started here when the inventory has a route or a treadmill (F18). */
 fun Place.supportsRunning(): Boolean =

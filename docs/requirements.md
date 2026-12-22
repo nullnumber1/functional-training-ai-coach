@@ -63,6 +63,7 @@ Seed is the starting data. After that the AI relies primarily on the workout cha
 - Adding items: a place shows ~5 suggestions for its type (gym: barbell, dumbbells, kettlebells, pull-up bar, rower; home: dumbbells, kettlebell, bands, pull-up bar, jump rope; outdoors: running route, pull-up bar, parallel bars, bands, kettlebell; outdoor park: pull-up bar, parallel bars, monkey bars, low bar, bench); everything else is found by search in the pool.
 - A new gym place starts from the current gym set (barbell and plates, dumbbells, kettlebells, pull-up bar, plyo box, medicine ball, rowing machine, SkiErg, air bike, Air Runner, jump rope; rings and a wall ball "not checked"); other place types start empty with the suggestions shown.
 - The AI receives the inventory of the chosen place plus the carried equipment (F3); the catalog exposed to the AI is filtered by them.
+- A place may carry one free-text note about counts, weights and limits of its equipment; the AI receives it for the chosen place.
 
 ### F3. Check-in
 Before generation:
