@@ -65,7 +65,8 @@ class RunToolbarWrappedLabelTest(
     val label = button.config[SemanticsProperties.Text].joinToString(" ") { it.text }
     val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
     val results = mutableListOf<TextLayoutResult>()
-    text.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+    val laidOut = text.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+    assertEquals(true, laidOut, "the label has no layout")
     val layout = results.single()
     if (localeTag == "ru" && fontScale == 2f) {
       assertEquals(2, layout.lineCount, "the label does not wrap, so the check is vacuous")
