@@ -51,20 +51,42 @@ class ProgressTechniqueTest {
   }
 
   @Test
+  fun `every metcon exercise name opens its own technique`() {
+    val asked = mutableListOf<String>()
+    compose.setContent {
+      AppTheme {
+        ProgressScreen(
+          state = sampleProgress,
+          onBack = {},
+          onSelectExercise = {},
+          techniqueOf = { id, name ->
+            asked += id
+            TechniqueContent(name, emptyList(), listOf("$name step"))
+          },
+        )
+      }
+    }
+
+    compose.onNodeWithText("Row").performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("Row step").assertExists()
+    assertEquals(listOf("row"), asked)
+  }
+
+  @Test
   fun `an open technique is resolved again after process death`() {
     var resolutions = 0
-    val exercise = ExerciseProgressUi("back-squat", "Back squat", emptyList(), emptyList(), null)
     val restoration = StateRestorationTester(compose)
     restoration.setContent {
       AppTheme {
         ProgressTechniqueHost(
-          exercises = listOf(exercise),
+          exerciseNames = mapOf("back-squat" to "Back squat"),
           techniqueOf = { _, name ->
             resolutions++
             TechniqueContent(name, emptyList(), listOf("restored step"))
           },
         ) { onTechnique ->
-          Button(onClick = { onTechnique(exercise) }) { Text("open") }
+          Button(onClick = { onTechnique("back-squat") }) { Text("open") }
         }
       }
     }

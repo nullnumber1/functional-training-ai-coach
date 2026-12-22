@@ -17,7 +17,7 @@ import kotlin.time.Clock
 @Composable
 fun TodayRoute(
   viewModel: TodayViewModel,
-  onOpenPreview: (String) -> Unit,
+  onOpenPreview: (String, Int?) -> Unit,
   onOpenRun: (String) -> Unit,
   onCheckin: () -> Unit,
   onOpenSettings: () -> Unit,
@@ -28,14 +28,14 @@ fun TodayRoute(
   // The ViewModel lives on after a tab switch, but the screen does not: keep generation running and
   // let it decide at completion time whether an automatic navigation is still wanted.
   DisposableEffect(viewModel) {
-    viewModel.setActive(true)
-    onDispose { viewModel.setActive(false) }
+    viewModel.isActive = true
+    onDispose { viewModel.isActive = false }
   }
 
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
       when (event) {
-        is TodayEvent.OpenPreview -> onOpenPreview(event.id)
+        is TodayEvent.OpenPreview -> onOpenPreview(event.id, event.blockIndex)
         is TodayEvent.OpenRun -> onOpenRun(event.id)
       }
     }
@@ -44,6 +44,8 @@ fun TodayRoute(
   TodayScreen(
     state = state,
     onOpenNext = viewModel::openNext,
+    onOpenWorkout = { viewModel.openPreview() },
+    onOpenBlock = { blockIndex -> viewModel.openPreview(blockIndex) },
     onCheckin = onCheckin,
     onGenerateWithoutCheckin = viewModel::generateWithoutCheckin,
     onOpenSettings = onOpenSettings,
@@ -77,7 +79,7 @@ private fun TodayRoutePreview() {
     Surface {
       TodayRoute(
         viewModel = previewTodayViewModel,
-        onOpenPreview = {},
+        onOpenPreview = { _, _ -> },
         onOpenRun = {},
         onCheckin = {},
         onOpenSettings = {},

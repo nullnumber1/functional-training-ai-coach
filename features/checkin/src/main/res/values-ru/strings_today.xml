@@ -10,6 +10,8 @@
   <string name="today_unfinished_workout">Незавершённая тренировка</string>
   <string name="today_in_progress">В процессе</string>
   <string name="today_blocks">Блоки</string>
+  <string name="today_open_workout">Открыть тренировку</string>
+  <string name="today_open_block">Открыть блок</string>
   <string name="today_start">Начать</string>
   <string name="today_continue">Продолжить</string>
   <string name="today_generate_new">Составить новую</string>

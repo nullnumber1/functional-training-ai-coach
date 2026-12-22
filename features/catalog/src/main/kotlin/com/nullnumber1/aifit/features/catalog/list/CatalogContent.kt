@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit.features.catalog.list
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -63,6 +65,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.CountBadge
@@ -78,6 +81,9 @@ import com.nullnumber1.aifit.core.ui.component.island.segmentedShape
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.sharedTitle
+import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
+import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -106,6 +112,7 @@ fun CatalogContent(
   modifier: Modifier = Modifier,
 ) {
   var sheetOpen by rememberSaveable { mutableStateOf(false) }
+  var openSuggestion by rememberSaveable { mutableStateOf<String?>(null) }
   LaunchedEffect(state) { if (state !is CatalogUiState.Content) sheetOpen = false }
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   TonalBackground(modifier = modifier.fillMaxSize().imePadding()) {
@@ -136,12 +143,34 @@ fun CatalogContent(
           }
         CatalogUiState.Error -> ErrorBody(onRetry, Modifier.padding(padding))
         is CatalogUiState.Content ->
-          ContentBody(state, padding, scroll, onQuery, onClearFilters, onOpen, onConfirm) {
-            sheetOpen = true
-          }
+          ContentBody(
+            state,
+            padding,
+            scroll,
+            onQuery,
+            onClearFilters,
+            onOpen,
+            onConfirm,
+            onOpenSuggestion = { openSuggestion = it.key() },
+            onOpenFilters = { sheetOpen = true },
+          )
       }
     }
   }
+  // A proposal has no catalog card yet: its sheet shows the coach's description. Once it is
+  // confirmed it leaves the state, and the sheet goes with it.
+  val suggestion =
+    (state as? CatalogUiState.Content)?.suggestions?.firstOrNull { it.key() == openSuggestion }
+  TechniqueSheetHost(
+    target =
+      suggestion?.let {
+        TechniqueSheetTarget(
+          TechniqueContent(it.name, emptyList(), emptyList()),
+          note = it.description.takeIf(String::isNotBlank),
+        )
+      },
+    onDismiss = { openSuggestion = null },
+  )
   if (sheetOpen && state is CatalogUiState.Content) {
     FilterSheet(
       state.filter,
@@ -164,6 +193,7 @@ private fun ContentBody(
   onClearFilters: () -> Unit,
   onOpen: (String) -> Unit,
   onConfirm: (SuggestionUi) -> Unit,
+  onOpenSuggestion: (SuggestionUi) -> Unit,
   onOpenFilters: () -> Unit,
 ) {
   val activeFilters = state.filter.patterns.size + state.filter.equipment.size
@@ -233,6 +263,7 @@ private fun ContentBody(
             state.suggestions,
             state.confirming,
             onConfirm,
+            onOpenSuggestion,
             Modifier.entrance(0).testTag(SUGGESTIONS_TAG),
           )
         }
@@ -287,6 +318,7 @@ private fun SuggestionIsland(
   suggestions: List<SuggestionUi>,
   confirming: Set<String>,
   onConfirm: (SuggestionUi) -> Unit,
+  onOpenSuggestion: (SuggestionUi) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Surface(
@@ -349,8 +381,14 @@ private fun SuggestionIsland(
         // The action has its own line: at double font a trailing button squeezed the title into
         // mid-word breaks. Both the text and the action use the full island width.
         Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+          // The whole text is one target: it opens the proposed exercise, the button adds it.
           Column(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth()
+              .clickable(
+                onClick = { onOpenSuggestion(suggestion) },
+                onClickLabel = stringResource(CoreR.string.technique_open, suggestion.name),
+                role = Role.Button,
+              ),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
           ) {
             Text(suggestion.name, style = MaterialTheme.typography.titleMedium)

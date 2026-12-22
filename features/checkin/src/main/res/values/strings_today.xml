@@ -10,6 +10,8 @@
   <string name="today_unfinished_workout">Unfinished workout</string>
   <string name="today_in_progress">In progress</string>
   <string name="today_blocks">Blocks</string>
+  <string name="today_open_workout">Open workout</string>
+  <string name="today_open_block">Open block</string>
   <string name="today_start">Start</string>
   <string name="today_continue">Continue</string>
   <string name="today_generate_new">Generate a new one</string>
