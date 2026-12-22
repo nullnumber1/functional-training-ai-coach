@@ -71,6 +71,7 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -435,9 +436,10 @@ private fun HowItWentField(
     icon = Icons.Default.Edit,
     modifier = modifier,
   ) {
+    val input = rememberLimitedInput(value, FREE_TEXT_MAX_LENGTH, onChange)
     OutlinedTextField(
-      value = value,
-      onValueChange = onChange,
+      value = input.value,
+      onValueChange = input.onValueChange,
       label = { Text(text = stringResource(R.string.summary_how_it_went)) },
       trailingIcon = { DictationButton(state = dictationButton, onClick = onDictate) },
       supportingText = {

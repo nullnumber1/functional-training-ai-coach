@@ -19,6 +19,7 @@ import com.nullnumber1.aifit.core.ai.usecase.ReworkOutcome
 import com.nullnumber1.aifit.core.ai.usecase.WorkoutReworker
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.speech.DictationState
+import com.nullnumber1.aifit.core.ui.testing.assertFullFieldKeepsItsText
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import java.time.ZoneId
@@ -161,6 +162,26 @@ class WorkoutPreviewFeedbackFieldTest {
 
     vm.feedbackField.assertShows(almostFull + "y")
     assertEquals(FREE_TEXT_MAX_LENGTH, savedState.get<String>(KEY_FEEDBACK)?.length)
+  }
+
+  @Test
+  fun `typing in the middle of a full field keeps its end`() {
+    opened()
+
+    field().assertFullFieldKeepsItsText(FREE_TEXT_MAX_LENGTH) { compose.waitForIdle() }
+  }
+
+  @Test
+  fun `a paste in the middle is cut to the room that is left`() {
+    val vm = opened()
+    val end = "x".repeat(FREE_TEXT_MAX_LENGTH - 5) + "END"
+    field().performTextInput(end)
+
+    field().performTextInputSelection(TextRange(0))
+    field().performTextInput("abc")
+    compose.waitForIdle()
+
+    vm.feedbackField.assertShows("ab$end", cursor = 2)
   }
 
   private fun opened(): WorkoutPreviewViewModel {

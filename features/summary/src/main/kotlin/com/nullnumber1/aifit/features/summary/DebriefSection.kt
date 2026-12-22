@@ -47,11 +47,13 @@ import androidx.compose.ui.unit.Dp
 import com.nullnumber1.aifit.core.ai.debrief.DebriefTurn
 import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.ExerciseText
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.formatEditableNumber
 import com.nullnumber1.aifit.core.ui.label.formatNumber
 import com.nullnumber1.aifit.core.ui.label.formatValueWithUnit
@@ -205,9 +207,10 @@ private fun QuestionBody(
             Modifier.weight(1f).semantics { heading() }.testTag(SummaryTags.DEBRIEF_QUESTION_TEXT),
         )
       }
+      val input = rememberLimitedInput(phase.answer, FREE_TEXT_MAX_LENGTH, callbacks.onAnswer)
       OutlinedTextField(
-        value = phase.answer,
-        onValueChange = callbacks.onAnswer,
+        value = input.value,
+        onValueChange = input.onValueChange,
         label = { Text(stringResource(R.string.summary_debrief_answer)) },
         trailingIcon = { DictationButton(state = dictationButton, onClick = callbacks.onDictate) },
         supportingText =

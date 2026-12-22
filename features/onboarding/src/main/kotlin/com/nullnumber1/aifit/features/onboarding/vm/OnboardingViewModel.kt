@@ -256,7 +256,13 @@ class OnboardingViewModel(
       frequency =
         if (savedState.contains(KEY_FREQUENCY)) savedState.get<Int>(KEY_FREQUENCY)
         else defaults.frequency,
-      places = savedPlaces ?: defaults.places,
+      places =
+        (savedPlaces ?: defaults.places).map {
+          it.copy(
+            name = it.name.limitFreeText(),
+            inventoryNote = it.inventoryNote.limitInventoryNote(),
+          )
+        },
       baseUrl = savedBaseUrl ?: defaults.baseUrl.limitFreeText(),
       // The field reason is derived, not saved: recompute it so a restored bad URL stays marked.
       baseUrlError =

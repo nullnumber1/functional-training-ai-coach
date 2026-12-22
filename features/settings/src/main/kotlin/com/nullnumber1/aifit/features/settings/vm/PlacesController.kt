@@ -320,14 +320,14 @@ internal class PlacesController(
     draft.value =
       PlaceDraft(
         place.id,
-        place.name,
+        place.name.limitFreeText(),
         place.type,
         place.weatherMatters,
         place.inventory,
         location = place.location,
         // A stored value different from the type default is a choice from an earlier visit.
         weatherTouched = place.weatherMatters != defaultsFor(place.type),
-        inventoryNote = place.inventoryNote.orEmpty(),
+        inventoryNote = place.inventoryNote.orEmpty().limitInventoryNote(),
       )
     target.value = null
     query.value = ""

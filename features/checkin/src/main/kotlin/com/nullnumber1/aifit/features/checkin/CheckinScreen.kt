@@ -91,6 +91,7 @@ import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.isLowWindowAboveKeyboard
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
@@ -339,9 +340,10 @@ fun CheckinScreen(
           Icons.Default.Edit,
           Modifier.entrance(6),
         ) {
+          val input = rememberLimitedInput(state.note, FREE_TEXT_MAX_LENGTH, onNote)
           OutlinedTextField(
-            value = state.note,
-            onValueChange = onNote,
+            value = input.value,
+            onValueChange = input.onValueChange,
             label = { Text(stringResource(R.string.checkin_note_label)) },
             trailingIcon =
               if (dictationButton == null) {
