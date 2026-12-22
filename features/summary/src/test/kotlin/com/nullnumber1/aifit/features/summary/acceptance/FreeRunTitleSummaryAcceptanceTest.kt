@@ -103,7 +103,9 @@ class FreeRunTitleSummaryAcceptanceTest {
   fun `a language change updates the title and keeps the entered feedback`() {
     val viewModel = summaryOf(runSession(STORED_RUN))
     var language by mutableStateOf("en")
-    compose.setContent { InLanguage(language) { Screen(viewModel) } }
+    compose.setContent {
+      InLanguage(language) { Screen { SummaryRoute(viewModel, onDone = { closed++ }) } }
+    }
     compose.waitForIdle()
     enterFeedback(viewModel)
     assertTitle(STORED_RUN, absent = RUSSIAN_RUN)
@@ -119,7 +121,7 @@ class FreeRunTitleSummaryAcceptanceTest {
     val savedState = SavedStateHandle()
     var viewModel = summaryOf(runSession(STORED_RUN), savedState)
     val restoration = StateRestorationTester(compose)
-    restoration.setContent { Screen(viewModel) }
+    restoration.setContent { Screen { SummaryRoute(viewModel, onDone = { closed++ }) } }
     compose.waitForIdle()
     enterFeedback(viewModel)
 
@@ -145,7 +147,7 @@ class FreeRunTitleSummaryAcceptanceTest {
   }
 
   private fun show(viewModel: SummaryViewModel) {
-    compose.setContent { Screen(viewModel) }
+    compose.setContent { Screen { SummaryRoute(viewModel, onDone = { closed++ }) } }
   }
 
   private fun enterFeedback(viewModel: SummaryViewModel) {
@@ -185,8 +187,8 @@ class FreeRunTitleSummaryAcceptanceTest {
   }
 
   @Composable
-  private fun Screen(viewModel: SummaryViewModel) {
-    AppTheme { Surface { SummaryRoute(viewModel, onDone = { closed++ }) } }
+  private fun Screen(content: @Composable () -> Unit) {
+    AppTheme { Surface { content() } }
   }
 
   /** The configuration change that a new app language brings to an open screen. */

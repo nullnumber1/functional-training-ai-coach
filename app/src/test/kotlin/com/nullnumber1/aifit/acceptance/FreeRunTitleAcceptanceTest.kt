@@ -173,7 +173,9 @@ class FreeRunTitleAcceptanceTest {
     val savedState = SavedStateHandle()
     var viewModel = runViewModel(workouts, savedState)
     val restoration = StateRestorationTester(compose)
-    restoration.setContent { Host { RunScreen(viewModel) } }
+    restoration.setContent {
+      Host { WorkoutRunRoute(viewModel, onOpenSummary = {}, onBack = {}, workoutId = RUN_ID) }
+    }
     compose.waitForIdle()
 
     viewModel =
@@ -261,7 +263,19 @@ class FreeRunTitleAcceptanceTest {
     val detail = detailViewModel(finished)
     var onToday by mutableStateOf(true)
     compose.setContent {
-      Host { if (onToday) Today(today) else HistoryDetailRoute(detail, onBack = {}) }
+      Host {
+        if (onToday) {
+          TodayRoute(
+            viewModel = today,
+            onOpenPreview = { _, _ -> },
+            onOpenRun = {},
+            onCheckin = {},
+            onOpenSettings = {},
+          )
+        } else {
+          HistoryDetailRoute(detail, onBack = {})
+        }
+      }
     }
     compose.waitForIdle()
     assertTitle(RUSSIAN_RUN, absent = STORED_RUN)
@@ -274,7 +288,7 @@ class FreeRunTitleAcceptanceTest {
   @Test
   fun `Today keeps the title of a run from the coach`() {
     val viewModel = todayViewModel(RunTitleWorkouts(runRecord(COACH_RUN, WorkoutStatus.InProgress)))
-    compose.setContent { Host { Today(viewModel) } }
+    showToday(viewModel)
 
     assertTitle(COACH_RUN, absent = RUSSIAN_RUN)
   }
@@ -320,7 +334,7 @@ class FreeRunTitleAcceptanceTest {
   fun `a run started in Russian is stored with the neutral title`() {
     val workouts = RunTitleWorkouts(null)
     val viewModel = todayViewModel(workouts)
-    compose.setContent { Host { Today(viewModel) } }
+    showToday(viewModel)
     compose.waitForIdle()
 
     compose.onNodeWithText(context.getString(CheckinR.string.today_start_run)).performClick()
@@ -334,7 +348,9 @@ class FreeRunTitleAcceptanceTest {
 
   private fun showRunScreen(record: WorkoutRecord) {
     val viewModel = runViewModel(RunTitleWorkouts(record), SavedStateHandle())
-    compose.setContent { Host { RunScreen(viewModel) } }
+    compose.setContent {
+      Host { WorkoutRunRoute(viewModel, onOpenSummary = {}, onBack = {}, workoutId = RUN_ID) }
+    }
   }
 
   private fun showHistory(
@@ -383,20 +399,18 @@ class FreeRunTitleAcceptanceTest {
       zone = zone,
     )
 
-  @Composable
-  private fun RunScreen(viewModel: WorkoutRunViewModel) {
-    WorkoutRunRoute(viewModel, onOpenSummary = {}, onBack = {}, workoutId = RUN_ID)
-  }
-
-  @Composable
-  private fun Today(viewModel: TodayViewModel) {
-    TodayRoute(
-      viewModel = viewModel,
-      onOpenPreview = { _, _ -> },
-      onOpenRun = {},
-      onCheckin = {},
-      onOpenSettings = {},
-    )
+  private fun showToday(viewModel: TodayViewModel) {
+    compose.setContent {
+      Host {
+        TodayRoute(
+          viewModel = viewModel,
+          onOpenPreview = { _, _ -> },
+          onOpenRun = {},
+          onCheckin = {},
+          onOpenSettings = {},
+        )
+      }
+    }
   }
 
   @Composable
