@@ -175,11 +175,14 @@ class LiveWidgetAcceptanceTest {
     assertEquals(emptyList(), misfits(host, cell))
   }
 
-  /** Leaf views outside the 8 dp content padding, and views that cut their own text. */
+  /**
+   * Leaf views outside the 8 dp content padding, and views that cut their own text. Only the touch
+   * layer over the whole widget is left out: it has no content to cut.
+   */
   private fun misfits(host: LiveWidgetHost, cell: DpSize): List<RenderedNode> =
     host
       .nodes()
-      .filter { it.leaf && it.right > it.left && it.bottom > it.top }
+      .filter { it.leaf && !it.touchLayer && it.right > it.left && it.bottom > it.top }
       .filter { node ->
         node.left < PADDING_DP - TOLERANCE_DP ||
           node.top < PADDING_DP - TOLERANCE_DP ||

@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import com.nullnumber1.aifit.core.model.BlockKind
@@ -47,8 +48,11 @@ internal class LiveWidgetApp : Application(), WidgetDataSourceOwner {
 
 /** One visible view of the rendered widget, in dp relative to the cell. */
 internal data class RenderedNode(
+  val view: String,
   val text: String,
   val leaf: Boolean,
+  /** The image without a description that Glance lays over the whole widget to show touches. */
+  val touchLayer: Boolean,
   val left: Float,
   val top: Float,
   val right: Float,
@@ -152,7 +156,7 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
     )
     root.layout(0, 0, root.measuredWidth, root.measuredHeight)
     val nodes = mutableListOf<RenderedNode>()
-    collect(root, 0, 0, nodes)
+    collect(root, root, 0, 0, nodes)
     return nodes
   }
 
@@ -161,7 +165,13 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
     executor.shutdownNow()
   }
 
-  private fun collect(view: View, offsetX: Int, offsetY: Int, nodes: MutableList<RenderedNode>) {
+  private fun collect(
+    root: View,
+    view: View,
+    offsetX: Int,
+    offsetY: Int,
+    nodes: MutableList<RenderedNode>,
+  ) {
     if (view.visibility != View.VISIBLE) return
     val left = offsetX + view.left
     val top = offsetY + view.top
@@ -169,8 +179,10 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
     val text = (view as? TextView)?.text?.toString().orEmpty()
     nodes +=
       RenderedNode(
+        view = view.javaClass.simpleName,
         text = text.ifEmpty { view.contentDescription?.toString().orEmpty() },
         leaf = children == null || children.childCount == 0,
+        touchLayer = left == 0 && top == 0 && isTouchLayer(root, view),
         left = dp(left),
         top = dp(top),
         right = dp(left + view.width),
@@ -179,10 +191,23 @@ internal class LiveWidgetHost(private val app: LiveWidgetApp, private val cell: 
       )
     if (children != null) {
       for (index in 0 until children.childCount) {
-        collect(children.getChildAt(index), left, top, nodes)
+        collect(root, children.getChildAt(index), left, top, nodes)
       }
     }
   }
+
+  /** An image of the size of the widget next to the container that holds the real content. */
+  private fun isTouchLayer(root: View, view: View): Boolean {
+    val parent = view.parent as? ViewGroup
+    return parent != null &&
+      view is ImageView &&
+      view.contentDescription.isNullOrEmpty() &&
+      view.width == root.width &&
+      view.height == root.height &&
+      (0 until parent.childCount).any { hasContent(parent.getChildAt(it)) }
+  }
+
+  private fun hasContent(view: View): Boolean = view is ViewGroup && view.childCount > 0
 
   private fun cutText(view: TextView): Float =
     view.layout
