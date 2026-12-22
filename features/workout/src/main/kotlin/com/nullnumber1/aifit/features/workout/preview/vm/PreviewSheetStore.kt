@@ -205,7 +205,7 @@ internal class PreviewSheetStore(
           item,
           sheet.draft,
           catalog.pickerOptions(),
-          query = if (sameItem) saved?.query.orEmpty() else "",
+          query = if (sameItem) saved.query else "",
         )
       }
     }
@@ -237,7 +237,9 @@ internal class PreviewSheetStore(
 internal fun PreviewSheet.isMadeFor(plan: WorkoutPlan): Boolean =
   when (this) {
     is ItemEdit -> plan.itemAt(block, item) == draft.original
-    is TimerEdit -> plan.blocks.getOrNull(block)?.timer == original
+    is TimerEdit ->
+      plan.blocks.getOrNull(block)?.let { it.timer == original && it.format == draft.format } ==
+        true
     is ExercisePicker -> item == null || plan.itemAt(block, item) == draft?.original
     is Technique -> true
   }

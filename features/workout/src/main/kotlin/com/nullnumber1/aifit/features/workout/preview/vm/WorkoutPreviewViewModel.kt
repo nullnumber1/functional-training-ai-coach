@@ -203,8 +203,9 @@ class WorkoutPreviewViewModel(
     if (savedSheet != null) {
       viewModelScope.launch {
         workouts.observe(workoutId).first()?.let { record ->
-          val restored = sheets.restore(savedSheet, record)
+          // Before the catalog is read: the plan collector may store a newer one meanwhile.
           currentPlan = record.plan
+          val restored = sheets.restore(savedSheet, record)
           if (restored != null) mutableSheet.compareAndSet(null, restored)
         }
         restoreResolved.set(true)
@@ -593,9 +594,9 @@ class WorkoutPreviewViewModel(
   private fun show(sheet: suspend (WorkoutRecord) -> PreviewSheet?) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
-      val opened = sheet(record) ?: return@launch
+      // Before the catalog is read: the plan collector may store a newer one meanwhile.
       currentPlan = record.plan
-      mutableSheet.value = opened
+      mutableSheet.value = sheet(record) ?: return@launch
     }
   }
 
