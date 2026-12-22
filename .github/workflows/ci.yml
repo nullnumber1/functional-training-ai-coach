@@ -66,6 +66,7 @@ jobs:
             :core:ui:compileDebugUnitTestKotlin \
             :features:checkin:compileDebugUnitTestKotlin \
             :features:settings:compileDebugUnitTestKotlin \
+            :features:summary:compileDebugUnitTestKotlin \
             :features:workout:compileDebugUnitTestKotlin
 
       - name: testDebugUnitTest
@@ -75,9 +76,10 @@ jobs:
             :app:testDebugUnitTest --tests 'com.nullnumber1.aifit.acceptance.LiveWidgetConfigurationAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.OneCardAcceptanceTest' --tests 'com.nullnumber1.aifit.acceptance.OnePreviewAcceptanceTest' \
             :build-logic:test --tests 'IconLabelRuleAcceptanceTest' \
             :core:ui:testDebugUnitTest --tests 'com.nullnumber1.aifit.core.ui.acceptance.EmomIntervalCaptionAcceptanceTest' \
-            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.TodayPrimaryIconAcceptanceTest' \
+            :features:checkin:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.checkin.acceptance.CheckinCursorLineAcceptanceTest' --tests 'com.nullnumber1.aifit.features.checkin.acceptance.TodayPrimaryIconAcceptanceTest' \
             :features:settings:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.settings.acceptance.MapPickerIconAcceptanceTest' \
-            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.RunScrollFadeAcceptanceTest.after process death the fades match the restored position' --tests 'com.nullnumber1.aifit.features.workout.acceptance.DeletedExerciseTechniqueAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.EmptyCoachNoteAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.FinishDoubleTapAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.FinishLabelCenterAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.OpenedBlockFadeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedClockAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedClockLayoutAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.StartDoubleTapAcceptanceTest'
+            :features:summary:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.summary.acceptance.SummaryCursorLineAcceptanceTest' \
+            :features:workout:testDebugUnitTest --tests 'com.nullnumber1.aifit.features.workout.acceptance.DeletedExerciseTechniqueAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.EmptyCoachNoteAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.FinishDoubleTapAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.FinishLabelCenterAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.OpenedBlockFadeAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedClockAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PausedClockLayoutAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.PreviewCursorLineAcceptanceTest' --tests 'com.nullnumber1.aifit.features.workout.acceptance.RunScrollFadeAcceptanceTest.after process death the fades match the restored position' --tests 'com.nullnumber1.aifit.features.workout.acceptance.StartDoubleTapAcceptanceTest'
 
       # if: always() covers a failed Gradle step; a kernel kill of the runner service itself
       # stops the job before any step can report. Prints this job's sampled peak next to the
