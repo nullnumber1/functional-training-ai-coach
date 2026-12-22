@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.DoseField
 import com.nullnumber1.aifit.core.model.history.Edit
 import com.nullnumber1.aifit.core.model.history.EditSource
+import com.nullnumber1.aifit.core.model.history.FollowUpTurn
 import com.nullnumber1.aifit.core.model.history.MetconResult
 import com.nullnumber1.aifit.core.model.history.SetLog
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
@@ -448,6 +449,15 @@ class HistoryMappingTest {
       HistoryDetailUiState.NotFound,
       HistoryDetailVmState.NotFound.toUiState(errorText = "Synthetic error text"),
     )
+  }
+
+  @Test
+  fun `detail card keeps the debrief follow-up turns in order`() {
+    val turns = listOf(FollowUpTurn("How much weight?", "20 kg"), FollowUpTurn("Any pain?", "No"))
+    val record =
+      completedWorkout.copy(feedback = completedWorkout.feedback!!.copy(followUp = turns))
+
+    assertEquals(turns, detail(record).followUp)
   }
 
   @Test

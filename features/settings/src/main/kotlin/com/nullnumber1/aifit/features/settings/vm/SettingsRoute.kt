@@ -56,6 +56,7 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.permission.dispatchDictationPermission
 import com.nullnumber1.aifit.core.ui.permission.rememberDictationPermissionRequest
 import com.nullnumber1.aifit.core.ui.permission.rememberNotificationPermissionThen
+import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.features.settings.R
 import com.nullnumber1.aifit.features.settings.SettingsContent
 import com.nullnumber1.aifit.features.settings.ThemeModeUi
@@ -377,6 +378,7 @@ private fun PlacesOverlays(
           },
         onEvent = onEvent,
         onDismiss = { onEvent(SettingsEvent.ClosePicker) },
+        placeName = current.placeDraft?.let { placeDisplayName(it.name, it.type) },
       )
     }
     else -> Unit
