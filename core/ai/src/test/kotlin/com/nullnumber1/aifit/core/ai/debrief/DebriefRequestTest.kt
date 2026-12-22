@@ -89,7 +89,7 @@ class DebriefRequestTest {
     assertEquals(usage, result.usage)
     val call = client.calls.single()
     assertEquals("debrief", call.schemaName)
-    assertEquals(4096, call.maxTokens)
+    assertEquals(8192, call.maxTokens)
     assertEquals(JsonSchema.of(DebriefResult.serializer(), SchemaDialect.Anthropic), call.schema)
     val system = call.messages.first().content
     assertTrue("Extract only what the user stated or clearly implied" in system)
