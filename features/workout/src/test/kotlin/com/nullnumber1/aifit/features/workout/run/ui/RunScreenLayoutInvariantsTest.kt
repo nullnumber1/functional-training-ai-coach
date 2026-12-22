@@ -50,26 +50,26 @@ class RunScreenLayoutInvariantsTest(
   @Test
   fun heroCard() {
     renderRun(longState())
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)
   }
 
   /** A hyphenated Russian compound in the hero title breaks after its hyphens. */
   @Test
   fun heroCardHyphenatedTitle() {
     renderRun(longState().copy(title = HYPHENATED_RU_TITLE))
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)
   }
 
   @Test
   fun amrapHeroCard() {
     renderRun(longAmrap())
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)
   }
 
   @Test
   fun forTimeHeroCard() {
     renderRun(longForTime())
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)
   }
 
   @Test
@@ -77,7 +77,10 @@ class RunScreenLayoutInvariantsTest(
     val state = longState()
     renderRun(state, logContent = { RunPlanList(state.block.items) })
     scrollToEnd(RUN_SCROLL_VIEW_TAG)
-    compose.assertLayoutInvariants(compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG))
+    compose.assertLayoutInvariants(
+      compose.onNodeWithTag(RUN_SCROLL_VIEW_TAG),
+      exerciseNames = EXERCISE_NAMES,
+    )
   }
 
   @Test
@@ -119,7 +122,7 @@ class RunScreenLayoutInvariantsTest(
       }
     }
     compose.waitForIdle()
-    compose.assertLayoutInvariants(compose.onRoot())
+    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)
   }
 
   private fun renderRun(state: RunUiState, logContent: @Composable () -> Unit = {}) {
@@ -250,6 +253,7 @@ class RunScreenLayoutInvariantsTest(
       "Растяжка лёжа на животе с отведением согнутой ноги к противоположной руке"
     const val SECOND_RU_NAME =
       "Подъём одной руки с гантелью в сторону лёжа на боку на наклонной скамье"
+    val EXERCISE_NAMES = setOf(LONGEST_RU_NAME, SECOND_RU_NAME)
     const val LONG_TITLE =
       "Интервальная тренировка на беговой дорожке с гантелями и длинным названием"
     // The Pixel 7 report title (#525): at fontScale 1 its last part split inside the word.

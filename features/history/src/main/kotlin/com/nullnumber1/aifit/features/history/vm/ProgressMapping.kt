@@ -11,6 +11,7 @@ import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.features.history.progress.AttendancePlaceCountUi
 import com.nullnumber1.aifit.features.history.progress.AttendanceWeekUi
 import com.nullnumber1.aifit.features.history.progress.ExerciseProgressUi
+import com.nullnumber1.aifit.features.history.progress.MetconExerciseUi
 import com.nullnumber1.aifit.features.history.progress.MetconProgressUi
 import com.nullnumber1.aifit.features.history.progress.MetconUnit
 import com.nullnumber1.aifit.features.history.progress.ProgressUiState
@@ -29,7 +30,7 @@ private const val REPS_SCALE = 100f
 data class MetconVm(
   val key: String,
   val format: BlockFormat,
-  val names: List<String>,
+  val exercises: List<MetconExerciseUi>,
   val unit: MetconUnit,
   val points: List<ChartPoint>,
 )
@@ -209,7 +210,7 @@ private fun metconVm(
   return MetconVm(
     key = history.key,
     format = history.format,
-    names = history.exerciseIds.map { names[it].orEmpty() },
+    exercises = history.exerciseIds.map { MetconExerciseUi(it, names[it].orEmpty()) },
     unit = unit,
     points = points,
   )
@@ -240,7 +241,8 @@ internal fun ProgressVmState.toUiState(
             MetconProgressUi(
               key = metcon.key,
               formatLabel = formatLabels.getValue(metcon.format),
-              exercises = metcon.names.joinToString(", ") { it.ifEmpty { unknownExercise } },
+              exercises =
+                metcon.exercises.map { it.copy(name = it.name.ifEmpty { unknownExercise }) },
               unit = metcon.unit,
               points = metcon.points,
             )

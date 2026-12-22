@@ -49,7 +49,8 @@ import kotlinx.coroutines.launch
 
 /** One-off navigation requests emitted by the Today screen. */
 sealed interface TodayEvent {
-  data class OpenPreview(val id: String) : TodayEvent
+  /** [blockIndex] is the block the preview scrolls to; null opens the top of the plan. */
+  data class OpenPreview(val id: String, val blockIndex: Int? = null) : TodayEvent
 
   data class OpenRun(val id: String) : TodayEvent
 }
@@ -157,16 +158,9 @@ class TodayViewModel(
   private var generationJob: Job? = null
   private var captionJob: Job? = null
   /** The route reports its own visibility: a result is kept even when the tab is not on screen. */
-  @Volatile private var active = true
+  @Volatile var isActive: Boolean = true
 
   val events: Flow<TodayEvent> = navigation.receiveAsFlow()
-
-  /**
-   * Called by the route when it enters or leaves composition (a tab switch or a screen above it).
-   */
-  fun setActive(value: Boolean) {
-    active = value
-  }
 
   val state: StateFlow<TodayUiState> =
     retryRead
@@ -314,6 +308,17 @@ class TodayViewModel(
     }
   }
 
+  /**
+   * Open the next workout in the preview, scrolled to [blockIndex] when it is set. Works while the
+   * workout is InProgress too: the plan is shown and the run is entered from the preview's action.
+   */
+  fun openPreview(blockIndex: Int? = null) {
+    viewModelScope.launch {
+      val next = workouts.observeNext().first() ?: return@launch
+      navigation.send(TodayEvent.OpenPreview(next.id, blockIndex))
+    }
+  }
+
   private fun launchRequest(request: suspend () -> Unit) {
     // Two presses in one frame must not abort the first request and leave the spinner running:
     // cancel() is the only place that aborts a request.
@@ -383,7 +388,7 @@ class TodayViewModel(
         is GenerationOutcome.Generated -> {
           // The plan is already saved, so leaving the tab never loses it. Only jump to preview when
           // Today is the screen the user is looking at; otherwise the ready card appears on return.
-          if (active) navigation.send(TodayEvent.OpenPreview(outcome.workoutId))
+          if (isActive) navigation.send(TodayEvent.OpenPreview(outcome.workoutId))
           generation.value = GenerationState()
         }
         GenerationOutcome.NotConfigured ->

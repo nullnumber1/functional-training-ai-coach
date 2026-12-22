@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.data.workout.PendingDebriefProcessorOwner
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetHost
+import com.nullnumber1.aifit.core.ui.technique.BlockSheetTarget
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetHost
 import com.nullnumber1.aifit.core.ui.technique.TechniqueSheetTarget
 import com.nullnumber1.aifit.features.history.R
@@ -34,6 +36,7 @@ fun HistoryDetailRoute(
       ?.pendingDebriefProcessor
   val currentOnBack by rememberUpdatedState(onBack)
   var technique by remember { mutableStateOf<TechniqueSheetTarget?>(null) }
+  var block by remember { mutableStateOf<BlockSheetTarget?>(null) }
   LaunchedEffect(viewModel) { viewModel.backEvents.collect { currentOnBack() } }
   HistoryDetailScreen(
     state = state.toUiState(errorText = stringResource(R.string.history_detail_error_body)),
@@ -43,7 +46,9 @@ fun HistoryDetailRoute(
     onDismissDelete = viewModel::dismissDelete,
     onConfirmDelete = viewModel::confirmDelete,
     onItemClick = { technique = it },
+    onBlockClick = { block = it },
     modifier = modifier,
   )
+  BlockSheetHost(target = block, onDismiss = { block = null })
   TechniqueSheetHost(target = technique, onDismiss = { technique = null })
 }

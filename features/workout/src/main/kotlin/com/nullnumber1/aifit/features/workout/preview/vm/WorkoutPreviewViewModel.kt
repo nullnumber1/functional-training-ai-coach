@@ -14,6 +14,7 @@ import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
 import com.nullnumber1.aifit.core.model.limitFreeText
@@ -161,6 +162,7 @@ class WorkoutPreviewViewModel(
             dictationButton = p.dictationButton,
             modelDownloadMb = p.modelDownloadMb,
             modelDownloadDialog = p.modelDownloadDialog,
+            inProgress = record.status == WorkoutStatus.InProgress,
           )
         }
       }
@@ -290,7 +292,11 @@ class WorkoutPreviewViewModel(
         },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.saveItem(workoutId, record, block, item, value) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.saveItem(workoutId, record, block, item, value)
+          } else {
+            false
+          }
         },
       )
     }
@@ -306,7 +312,11 @@ class WorkoutPreviewViewModel(
         },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.deleteItem(workoutId, record, block, item) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.deleteItem(workoutId, record, block, item)
+          } else {
+            false
+          }
         },
       )
     }
@@ -322,7 +332,11 @@ class WorkoutPreviewViewModel(
         },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.addItem(workoutId, record, block, exerciseId) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.addItem(workoutId, record, block, exerciseId)
+          } else {
+            false
+          }
         },
       )
     }
@@ -334,7 +348,11 @@ class WorkoutPreviewViewModel(
         stillOpen = { (mutableSheet.value as? TimerEdit)?.block == block },
         action = {
           val record = workouts.observe(workoutId).first()
-          if (record != null) editor.saveTimer(workoutId, record, block, timer) else false
+          if (record != null && record.status != WorkoutStatus.InProgress) {
+            editor.saveTimer(workoutId, record, block, timer)
+          } else {
+            false
+          }
         },
       )
     }
@@ -363,6 +381,8 @@ class WorkoutPreviewViewModel(
     val current = progress.value
     if (current.reworking || current.feedback.isBlank()) return
     reworkJob = viewModelScope.launch {
+      // A started workout keeps its plan: it is changed from the run screen, not from the preview.
+      if (workouts.observe(workoutId).first()?.status == WorkoutStatus.InProgress) return@launch
       // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
       dictationOwner.release()
       progress.value =
@@ -417,6 +437,12 @@ class WorkoutPreviewViewModel(
     val attempt = ++confirmationAttempt
     progress.update { it.copy(confirmError = false) }
     viewModelScope.launch {
+      // Confirming replaces the proposed item with its catalog id: a plan change, not allowed
+      // while the workout runs.
+      if (workouts.observe(workoutId).first()?.status == WorkoutStatus.InProgress) {
+        confirming = false
+        return@launch
+      }
       try {
         confirmer.confirm(workoutId, block, item)
       } catch (cancellation: CancellationException) {
@@ -545,7 +571,9 @@ class WorkoutPreviewViewModel(
   private fun openItem(block: Int, item: Int) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
-      if (!editor.canEdit(record, block)) return@launch
+      if (record.status == WorkoutStatus.InProgress || !editor.canEdit(record, block)) {
+        return@launch
+      }
       val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
       val info = source.exerciseId?.let { exerciseInfo(it) }
       // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
@@ -571,7 +599,9 @@ class WorkoutPreviewViewModel(
   private fun openTimer(block: Int) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
-      if (!editor.canEdit(record, block)) return@launch
+      if (record.status == WorkoutStatus.InProgress || !editor.canEdit(record, block)) {
+        return@launch
+      }
       val source = record.plan.blocks[block]
       mutableSheet.value = TimerEdit(block, TimerEditState(source.format, source.timer))
     }
@@ -580,6 +610,7 @@ class WorkoutPreviewViewModel(
   private fun openPicker(block: Int, draft: ItemEditState?, item: Int?) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
+      if (record.status == WorkoutStatus.InProgress) return@launch
       if (draft == null && !editor.canRestructure(record, block)) return@launch
       mutableSheet.value =
         ExercisePicker(block, item, draft, catalog.observeAll().first().map(::toOption))

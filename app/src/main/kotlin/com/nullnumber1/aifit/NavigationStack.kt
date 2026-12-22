@@ -1,6 +1,7 @@
 package com.nullnumber1.aifit
 
 import androidx.navigation3.runtime.NavKey
+import com.nullnumber1.aifit.navigation.Destination
 
 /**
  * Pops the top screen only when another screen remains underneath it. A double Back tap during an
@@ -20,4 +21,9 @@ internal fun addIfNotTop(backStack: MutableList<NavKey>, destination: NavKey) {
   if (backStack.lastOrNull() != destination) {
     backStack.add(destination)
   }
+}
+
+/** Opens the Today preview; a block row carries the block the preview scrolls to. */
+internal fun openTodayPreview(backStack: MutableList<NavKey>, id: String, blockIndex: Int?) {
+  addIfNotTop(backStack, Destination.WorkoutPreview(id, blockIndex))
 }
