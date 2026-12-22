@@ -19,6 +19,21 @@ internal fun showActionLabel(size: DpSize, metrics: WidgetMetrics): Boolean =
 internal fun actionButtonHeight(showLabel: Boolean): Float =
   if (showLabel) ACTION_LABEL_HEIGHT_DP else ACTION_ICON_ONLY_HEIGHT_DP
 
+/**
+ * Height of Generate when [roomDp] is left for the status text and the button. A labelled button
+ * gives up its extra height when that keeps a text of [statusHeightDp] on the widget.
+ */
+internal fun generateButtonHeight(
+  showLabel: Boolean,
+  statusHeightDp: Float,
+  roomDp: Float,
+): Float {
+  val full = actionButtonHeight(showLabel)
+  val fitsOnlyBelowLowButton =
+    statusHeightDp + full > roomDp && statusHeightDp + ACTION_ICON_ONLY_HEIGHT_DP <= roomDp
+  return if (fitsOnlyBelowLowButton) ACTION_ICON_ONLY_HEIGHT_DP else full
+}
+
 /** True when a cell is large enough to carry the button of a workout. */
 internal fun hasActionSize(size: DpSize): Boolean =
   size.width.value >= ACTION_MIN_CELL_WIDTH_DP && size.height.value >= ACTION_MIN_CELL_HEIGHT_DP

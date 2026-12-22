@@ -27,15 +27,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-private const val EN_LIGHT = "en-w411dp-h1100dp-notnight-420dpi"
-private const val EN_DARK = "en-w411dp-h1100dp-night-420dpi"
-private const val RU_LIGHT = "ru-w411dp-h1100dp-notnight-420dpi"
-private const val RU_DARK = "ru-w411dp-h1100dp-night-420dpi"
+private const val EN_LIGHT = "en-w411dp-h1300dp-notnight-420dpi"
+private const val EN_DARK = "en-w411dp-h1300dp-night-420dpi"
+private const val RU_LIGHT = "ru-w411dp-h1300dp-notnight-420dpi"
+private const val RU_DARK = "ru-w411dp-h1300dp-night-420dpi"
 private const val SHEET_TAG = "widget-sheet"
 
 /**
  * Both states of the widget on one sheet: a real 2x2 cell with and without a workout, the same in a
  * 4x2 cell, and a started workout in a 4x3 cell, which has room for the button at every font scale.
+ * The second row has the tightest cases: Continue in a 2x2 cell and Generate in the lowest cell.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = EN_LIGHT)
@@ -47,6 +48,7 @@ class WidgetScreenshotTest {
     get() = ApplicationProvider.getApplicationContext()
 
   private val twoByTwo = DpSize(179.5.dp, 216.8.dp)
+  private val lowest = DpSize(179.5.dp, 110.dp)
   private val fourByTwo = DpSize(367.dp, 216.8.dp)
   private val fourByThree = DpSize(367.dp, 330.dp)
 
@@ -79,6 +81,8 @@ class WidgetScreenshotTest {
     val noWorkout = WidgetState.NoNext(4)
     val smallWorkout = cell(workout(title, inProgress = false), twoByTwo)
     val smallEmpty = cell(noWorkout, twoByTwo)
+    val smallStarted = cell(workout(title, inProgress = true), twoByTwo)
+    val lowestEmpty = cell(noWorkout, lowest)
     val wideWorkout = cell(workout(title, inProgress = false), fourByTwo)
     val wideEmpty = cell(noWorkout, fourByTwo)
     val tallWorkout = cell(workout(title, inProgress = true), fourByThree)
@@ -90,6 +94,10 @@ class WidgetScreenshotTest {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Cell(smallWorkout, twoByTwo)
           Cell(smallEmpty, twoByTwo)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Cell(smallStarted, twoByTwo)
+          Cell(lowestEmpty, lowest)
         }
         Cell(wideWorkout, fourByTwo)
         Cell(wideEmpty, fourByTwo)

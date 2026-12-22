@@ -110,6 +110,16 @@ class WidgetLayoutMathChipSpacingTest {
   }
 
   @Test
+  fun `Generate gives up its extra height only to keep the text`() {
+    // 110 - 2 * 8 padding - 8 gap leaves 86dp for the text and the button.
+    assertEquals(52f, generateButtonHeight(showLabel = true, statusHeightDp = 34f, roomDp = 86f))
+    assertEquals(48f, generateButtonHeight(showLabel = true, statusHeightDp = 35f, roomDp = 86f))
+    assertEquals(48f, generateButtonHeight(showLabel = true, statusHeightDp = 38f, roomDp = 86f))
+    assertEquals(52f, generateButtonHeight(showLabel = true, statusHeightDp = 39f, roomDp = 86f))
+    assertEquals(48f, generateButtonHeight(showLabel = false, statusHeightDp = 39f, roomDp = 86f))
+  }
+
+  @Test
   fun `the action gives way when only its gap does not fit`() {
     // 201 - 30 title - 20 chips - 44 details leaves 107dp, so a taller block than that is dropped.
     fun layout(actionHeight: Float) =
