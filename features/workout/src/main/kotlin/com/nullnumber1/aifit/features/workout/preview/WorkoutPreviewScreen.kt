@@ -111,7 +111,6 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
-import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 /** Test hooks for the two title rows of the collapsing header. */
@@ -419,10 +418,11 @@ private fun ContentBody(
 }
 
 /**
- * Scrolls the requested block to the top of the viewport once. The target waits for both the block
- * position and the viewport origin, and the flag keeps a later layout pass or the owner's own
- * scrolling from moving the plan again. It is saved with the scroll position: rotation, process
- * death or coming back from the run must not jump to the block a second time.
+ * Scrolls the requested block to the top of the viewport once, right below the fade that dims
+ * whatever scrolls under the top edge. The target waits for both the block position and the
+ * viewport origin, and the flag keeps a later layout pass or the owner's own scrolling from moving
+ * the plan again. It is saved with the scroll position: rotation, process death or coming back from
+ * the run must not jump to the block a second time.
  *
  * A programmatic scroll does not pass through the header, so the header is collapsed here, as it is
  * after a drag to the same place. Otherwise it would stay expanded over scrolled content and jump
@@ -436,12 +436,14 @@ private fun ScrollToBlockOnce(
   scrollState: ScrollState,
   topBarSettle: TwoRowsTopBarSettle,
 ) {
+  // The height of the fade that fadeOverflowToBackground draws at the top edge.
+  val topFade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
   var scrolled by rememberSaveable(blockIndex) { mutableStateOf(false) }
   LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolled) {
     if (scrolled) return@LaunchedEffect
     val index = blockIndex ?: return@LaunchedEffect
     val top = blockTops[index] ?: return@LaunchedEffect
-    val target = (scrollState.value + top - viewportOrigin.y).roundToInt()
+    val target = (scrollState.value + top - viewportOrigin.y - topFade).toInt()
     scrollState.scrollTo(target.coerceAtLeast(0))
     // A title that is not measured yet settles against the new scroll position by itself.
     val titleHeight = topBarSettle.expandedRowHeight
