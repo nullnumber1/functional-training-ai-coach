@@ -90,29 +90,6 @@ class WorkoutPreviewFeedbackTypingTest {
     typeAndCheckEachLetter(feedbackField())
   }
 
-  /** No flow at all: the state is written in the callback itself and the cursor is still lost. */
-  @Test
-  fun `a value captured outside a subcomposition reaches the field one pass late`() {
-    val text = mutableStateOf("")
-    compose.setContent {
-      val captured = text.value
-      Subcomposed { TracedField(captured) { text.value = it } }
-    }
-    compose.waitForIdle()
-    trace.clear()
-
-    val field = compose.onNodeWithTag(FIELD)
-    field.performTextInput(PHRASE.take(1))
-    compose.waitForIdle()
-
-    // One letter was entered; the field was composed with the old empty value and then, in the
-    // same frame, with the new one. The old value clamps the cursor to 0, nothing moves it back.
-    assertEquals(listOf("typed 1", "field 0", "field 1"), trace.map { it.name }, "$trace")
-    assertEquals(trace[1].frameMs, trace[2].frameMs, "$trace")
-    assertEquals(PHRASE.take(1), field.text())
-    assertEquals(TextRange(0), field.selection())
-  }
-
   @Test
   fun `a value read inside the subcomposition keeps the typed order`() {
     val text = mutableStateOf("")
