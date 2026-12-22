@@ -50,6 +50,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.NamedTextField
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
@@ -363,8 +364,8 @@ private fun ReviewTable(
     var previousGroup: String? = null
     rows.forEach { row ->
       val group = reviewGroupKey(row.key)
+      val title = row.title.resolve(reviewNames)
       if (group != previousGroup) {
-        val title = row.title.resolve(reviewNames)
         val technique = row.technique
         // The title is the exercise name row: tapping it opens its technique, while the value cells
         // below keep their own edit action. The whole row is a proper 48 dp touch target.
@@ -395,11 +396,13 @@ private fun ReviewTable(
         previousGroup = group
       }
       val locale = LocalConfiguration.current.locales[0]
-      val planLines = row.plan.lines(editable = false)
+      val planLines = row.plan.lines()
       // A fact can exist with every field unknown; its cell still has to say so (F19). An empty
       // plan stays blank: the marker is about the result.
       val actualLines =
-        row.actual.lines(editable = row.editableKg).ifEmpty { listOf(ReviewLine.NotRecorded) }
+        row.actual
+          .lines(kgFieldName = if (row.editableKg) actualWeightName(row.key, title) else null)
+          .ifEmpty { listOf(ReviewLine.NotRecorded) }
       Column(
         modifier =
           Modifier.fillMaxWidth()
@@ -458,12 +461,22 @@ private fun ReviewTable(
   }
 }
 
+/** Name of a weight field for a screen reader; the table shows its parts in other places. */
+@Composable
+private fun actualWeightName(key: String, exercise: String): String {
+  val setIndex =
+    setRowIndices(key)?.third
+      ?: return stringResource(R.string.summary_debrief_actual_weight, exercise)
+  return stringResource(R.string.summary_debrief_set_actual_weight, exercise, setIndex + 1)
+}
+
 /**
  * One value line of a review cell, in the order the cell shows its values. The table renders the
  * first plan and actual line together so they can share a baseline, and the rest below.
  */
 private sealed interface ReviewLine {
-  data class KgField(val kg: Double?) : ReviewLine
+  /** [name] tells a screen reader which weight the field holds. */
+  data class KgField(val kg: Double?, val name: String) : ReviewLine
 
   data class Kg(val kg: Double) : ReviewLine
 
@@ -484,14 +497,17 @@ private sealed interface ReviewLine {
   data object Skipped : ReviewLine
 }
 
-/** Splits a cell into lines, keeping the order and the "not recorded" / "skipped" markers. */
-private fun ReviewValues?.lines(editable: Boolean): List<ReviewLine> {
+/**
+ * Splits a cell into lines, keeping the order and the "not recorded" / "skipped" markers. A cell
+ * with a [kgFieldName] has an editable weight.
+ */
+private fun ReviewValues?.lines(kgFieldName: String? = null): List<ReviewLine> {
   val values = this ?: return listOf(ReviewLine.NotRecorded)
   return buildList {
     if (!values.done) add(ReviewLine.Skipped)
     // Every done set has a weight cell, even when the debrief did not extract a kg value. A
     // skipped set or a run has no cell and is not reported as missing a weight.
-    if (editable && values.done) add(ReviewLine.KgField(values.kg))
+    if (kgFieldName != null && values.done) add(ReviewLine.KgField(values.kg, kgFieldName))
     else values.kg?.let { add(ReviewLine.Kg(it)) }
     values.reps?.let { add(ReviewLine.Reps(it)) }
     values.timeSec?.let { add(ReviewLine.Time(it)) }
@@ -556,6 +572,7 @@ private fun ReviewLineContent(
         key = key,
         revision = revision,
         kg = line.kg,
+        name = line.name,
         locale = locale,
         modifier = modifier,
       ) {
@@ -622,6 +639,7 @@ private fun EditableKg(
   key: String,
   revision: Int,
   kg: Double?,
+  name: String,
   locale: Locale,
   modifier: Modifier = Modifier,
   onChange: (Double?) -> Unit,
@@ -631,24 +649,27 @@ private fun EditableKg(
     remember(key, revision, locale) {
       mutableStateOf(kg?.let { formatEditableNumber(it, locale) }.orEmpty())
     }
-  OutlinedTextField(
-    value = text,
-    onValueChange = { value ->
-      text = value
-      onChange(value.replace(',', '.').toDoubleOrNull())
-    },
-    // The unit is an inline suffix instead of a floating label: without the label the value text
-    // is centered in the field, on the same line as the plan value beside it.
-    suffix = {
-      Text(
-        text = stringResource(CoreR.string.dose_unit_kg),
-        style = MaterialTheme.typography.bodyMedium,
-      )
-    },
-    textStyle = MaterialTheme.typography.bodyMedium,
-    singleLine = true,
-    modifier = modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
-  )
+  NamedTextField(name) { nameSlot ->
+    OutlinedTextField(
+      value = text,
+      onValueChange = { value ->
+        text = value
+        onChange(value.replace(',', '.').toDoubleOrNull())
+      },
+      trailingIcon = nameSlot,
+      // The unit is an inline suffix instead of a floating label: without the label the value text
+      // is centered in the field, on the same line as the plan value beside it.
+      suffix = {
+        Text(
+          text = stringResource(CoreR.string.dose_unit_kg),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      },
+      textStyle = MaterialTheme.typography.bodyMedium,
+      singleLine = true,
+      modifier = modifier.fillMaxWidth().testTag("summary-review-kg-$key"),
+    )
+  }
 }
 
 @Composable

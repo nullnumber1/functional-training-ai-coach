@@ -37,6 +37,8 @@
   <string name="summary_debrief_enough">Хватит</string>
   <string name="summary_debrief_plan">План</string>
   <string name="summary_debrief_actual">Факт</string>
+  <string name="summary_debrief_actual_weight">%1$s, вес по факту</string>
+  <string name="summary_debrief_set_actual_weight">%1$s, подход %2$d, вес по факту</string>
   <string name="summary_debrief_not_recorded">Не записано</string>
   <string name="summary_debrief_edit_row">Изменить результат</string>
   <string name="summary_debrief_exercise_unknown">Упражнение</string>
