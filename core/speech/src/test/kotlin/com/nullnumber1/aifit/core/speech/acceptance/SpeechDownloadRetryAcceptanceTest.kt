@@ -215,12 +215,12 @@ class SpeechDownloadRetryAcceptanceTest {
         .writeBytes(files.getValue(SECOND_FILE).copyOfRange(0, keptBytes))
 
       val requested = mutableListOf<String>()
-      val ranges = mutableListOf<String?>()
+      val ranges = mutableListOf<String>()
       var offline = true
       val engine = MockEngine { request ->
         val name = request.url.toString().substringAfterLast('/')
         requested += name
-        ranges += request.headers[HttpHeaders.Range]
+        ranges += request.headers[HttpHeaders.Range].orEmpty()
         if (offline && name == SECOND_FILE) throw IOException("synthetic: no connection")
         val bytes = files.getValue(name)
         val offset =
