@@ -259,7 +259,13 @@ private fun ReadyBody(
         backgroundGeometry = backgroundGeometry,
       )
     error != null ->
-      GenerationError(kind = error, onRetry = onRetry, onOpenSettings = onOpenSettings)
+      GenerationError(
+        kind = error,
+        onRetry = onRetry,
+        onOpenSettings = onOpenSettings,
+        secondaryLabel = stringResource(R.string.today_dismiss_error),
+        onSecondaryAction = onDismissError,
+      )
     else ->
       NoWorkoutBody(
         state.daysSinceLast,
