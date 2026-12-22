@@ -41,7 +41,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,8 +103,10 @@ fun OnboardingContent(
       Modifier.windowInsetsPadding(
         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
       )
-    // The picker is ephemeral UI state: it never reaches the form or storage.
-    var pickerPlaceId by remember { mutableStateOf<String?>(null) }
+    // The picker is ephemeral UI state: it survives recreation of the screen, but never reaches
+    // the form or storage. Both values live in this composition, outside the dialog's own registry.
+    var pickerPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickerQuery by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
       when {
         state.step == OnboardingStep.About ->
@@ -137,7 +139,10 @@ fun OnboardingContent(
             when (state.step) {
               OnboardingStep.Frequency -> FrequencyStep(state.frequency, onEvent)
               OnboardingStep.Places ->
-                PlacesStep(state.places, onEvent, pool, onAddCustom) { pickerPlaceId = it }
+                PlacesStep(state.places, onEvent, pool, onAddCustom) { placeId ->
+                  pickerQuery = ""
+                  pickerPlaceId = placeId
+                }
               OnboardingStep.Coach -> CoachStep(state, onEvent, onCheckConnection)
               OnboardingStep.About -> Unit
             }
@@ -159,9 +164,14 @@ fun OnboardingContent(
       EquipmentPickerSheet(
         place = pickerPlace,
         pool = pool,
+        query = pickerQuery,
+        onQuery = { pickerQuery = it },
         onEvent = onEvent,
         onAddCustom = onAddCustom,
-        onDismiss = { pickerPlaceId = null },
+        onDismiss = {
+          pickerPlaceId = null
+          pickerQuery = ""
+        },
       )
     }
   }
@@ -325,6 +335,8 @@ private fun ColumnScope.PlaceCard(
 internal fun EquipmentPickerSheet(
   place: PlaceDraft,
   pool: List<EquipmentItemUi>,
+  query: String,
+  onQuery: (String) -> Unit,
   onEvent: (OnboardingEvent) -> Unit,
   onAddCustom: (String, String) -> Unit,
   onDismiss: () -> Unit,
@@ -337,7 +349,6 @@ internal fun EquipmentPickerSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
       ),
   ) {
-    var query by remember { mutableStateOf("") }
     // Search uses the displayed names, so a returning custom item is found by the name it was
     // given; already selected items stay in the results and are rendered as added.
     val labels = poolLabels(pool)
@@ -359,11 +370,11 @@ internal fun EquipmentPickerSheet(
         suggestions = placeSuggestions(place.type),
         results = results,
         selected = place.inventory.keys,
-        onQuery = { query = it },
+        onQuery = onQuery,
         onPick = { onEvent(OnboardingEvent.PlaceEquipmentAdded(place.id, it)) },
         onAddCustom = {
           onAddCustom(place.id, query)
-          query = ""
+          onQuery("")
         },
         onDone = onDismiss,
       )

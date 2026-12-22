@@ -65,6 +65,7 @@ private const val KEY_SORE_AREAS = "soreAreas"
 private const val KEY_NOTE = "note"
 private const val KEY_PLACE = "place"
 private const val KEY_CARRIED = "carried"
+private const val KEY_WITH_PARTNER = "withPartner"
 
 /** Applies the #14 reducer, generates a workout (F3, F4) and dictates the note (F11). */
 class CheckinViewModel(
@@ -177,6 +178,7 @@ class CheckinViewModel(
     savedState[KEY_NOTE] = form.note
     savedState[KEY_PLACE] = form.selectedPlaceId
     savedState[KEY_CARRIED] = ArrayList(form.carried.map(EquipmentRef::asText))
+    savedState[KEY_WITH_PARTNER] = form.withPartner
   }
 
   /** Restores saved fields by replaying the same events the user produced. */
@@ -192,6 +194,9 @@ class CheckinViewModel(
         }
         savedState.get<String>(KEY_NOTE)?.let { add(CheckinReducer.Event.NoteChanged(it)) }
         savedState.get<String>(KEY_PLACE)?.let { add(CheckinReducer.Event.PlaceSelected(it)) }
+        if (savedState.get<Boolean>(KEY_WITH_PARTNER) == true) {
+          add(CheckinReducer.Event.PartnerToggled)
+        }
         val carried =
           savedState.get<List<String>>(KEY_CARRIED).orEmpty().mapNotNull { text ->
             runCatching { EquipmentRef.fromText(text) }.getOrNull()
