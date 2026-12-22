@@ -117,6 +117,16 @@ sealed interface SummaryVmUiState {
   ) : SummaryVmUiState
 }
 
+/** The same state with every catalog text of the review and of the block sheets replaced. */
+private fun SummaryVmUiState.Ready.withTexts(
+  texts: ReviewTechniqueTexts,
+  blocks: List<Block>,
+): SummaryVmUiState.Ready =
+  copy(
+    summary = summary.copy(debrief = texts.applyTo(summary.debrief)),
+    blockSheets = texts.blockSheets(blocks),
+  )
+
 /** Loads and saves one workout (F10) and transcribes dictated notes into "how it went" (F11). */
 class SummaryViewModel(
   private val workoutId: String,
@@ -153,9 +163,6 @@ class SummaryViewModel(
 
   private var runner: DebriefRunner? = null
   private var plan: WorkoutPlan? = null
-
-  /** Blocks of the loaded workout; unlike [plan] they do not depend on the debrief. */
-  private var planBlocks: List<Block> = emptyList()
   private var exchange: DebriefExchange? = null
   private var followUps = 0
   private var debriefFacts: DebriefFacts? = null
@@ -284,8 +291,8 @@ class SummaryViewModel(
       return
     }
     alreadyCompleted = record.status == WorkoutStatus.Completed
-    planBlocks = record.plan.blocks
-    val blockKinds = planBlocks.map { it.kind }
+    plan = record.plan
+    val blockKinds = record.plan.blocks.map { it.kind }
     val ratings = decodeRatings(savedStateHandle.get<List<String>>(KEY_BLOCK_RATINGS).orEmpty())
     val savedHowItWent = savedStateHandle.get<String>(KEY_HOW_IT_WENT)
     val howItWent = savedHowItWent.orEmpty().limitFreeText()
@@ -296,7 +303,6 @@ class SummaryViewModel(
     }
     val factory = debriefRunnerFactory
     if (factory != null) {
-      plan = record.plan
       runner = prepareDebrief(record, factory)
     }
     mutableState.value =
@@ -313,7 +319,7 @@ class SummaryViewModel(
             debrief = if (runner != null) DebriefUiState.Idle else null,
           ),
         blockKinds = blockKinds,
-        blockSheets = techniqueTexts.blockSheets(planBlocks),
+        blockSheets = techniqueTexts.blockSheets(record.plan.blocks),
         reviewNames = reviewNames,
         modelDownloadMb = modelDownloadMb,
       )
@@ -394,12 +400,7 @@ class SummaryViewModel(
     currentCoroutineContext().ensureActive()
     techniqueTexts = texts
     appLanguage = language
-    updateReady { ready ->
-      ready.copy(
-        summary = ready.summary.copy(debrief = texts.applyTo(ready.summary.debrief)),
-        blockSheets = texts.blockSheets(planBlocks),
-      )
-    }
+    updateReady { it.withTexts(texts, plan?.blocks.orEmpty()) }
     true
   }
 
