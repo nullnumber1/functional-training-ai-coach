@@ -13,6 +13,7 @@ import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import dev.zacsweers.metro.createGraphFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class AifitApp :
   Application(), WidgetDataSourceOwner, PendingDebriefProcessorOwner, SpeechModelOwner {
@@ -49,6 +50,11 @@ class AifitApp :
     )
   }
 
+  /** Schedules or cancels the refresh after midnight, see [WidgetMidnightRefresh]. */
+  override fun onPinnedWidgetsChanged() {
+    WidgetMidnightRefresh.sync(this, now = graph.clock().now(), zone = graph.zone())
+  }
+
   private val widgetConfiguration by lazy {
     MutableStateFlow(resources.configuration.toWidgetConfiguration())
   }
@@ -71,6 +77,7 @@ class AifitApp :
       scope = graph.applicationScope,
       updater = WidgetUpdater { widgetUpdater.updateAll() },
     )
+    graph.applicationScope.launch { onPinnedWidgetsChanged() }
     observePendingDebriefs(graph.networkStatus, pendingDebriefProcessor, graph.applicationScope)
   }
 
