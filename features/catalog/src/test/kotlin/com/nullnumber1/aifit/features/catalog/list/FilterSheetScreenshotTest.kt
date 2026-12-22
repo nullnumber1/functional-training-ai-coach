@@ -19,7 +19,6 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
 import com.nullnumber1.aifit.features.catalog.assertTextWithinBounds
-import com.nullnumber1.aifit.features.catalog.sampleCatalogContent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,14 +68,16 @@ class FilterSheetScreenshotTest {
   private fun captureBoth(suffix: String, mode: ThemeMode, checkTextBounds: Boolean = false) {
     val filter = mutableStateOf(CatalogFilter())
     val theme = mutableStateOf(ThemeSettings(mode = mode))
-    val sample = sampleCatalogContent()
+    // Every option has a count: a stray zero would read as the header badge this ticket removes.
+    val patternCounts = MovementPattern.entries.associateWith { 4 }
+    val equipmentCounts = Equipment.entries.associateWith { 2 }
     compose.setContent {
       AppTheme(theme.value) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
           FilterSheetContent(
             filter.value,
-            sample.patternCounts,
-            sample.equipmentCounts,
+            patternCounts,
+            equipmentCounts,
             {},
             {},
             {},
@@ -102,9 +103,7 @@ class FilterSheetScreenshotTest {
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     compose.assertContrastGuardAcrossThemes(theme)
   }
-
-  private companion object {
-    const val EN_QUALIFIERS = "en-w411dp-h891dp-xxhdpi"
-    const val RU_QUALIFIERS = "ru-w411dp-h891dp-xxhdpi"
-  }
 }
+
+private const val EN_QUALIFIERS = "en-w411dp-h891dp-xxhdpi"
+private const val RU_QUALIFIERS = "ru-w411dp-h891dp-xxhdpi"
