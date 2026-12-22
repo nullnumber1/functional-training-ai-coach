@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.preview
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -127,7 +128,7 @@ class WorkoutPreviewBadgeTest {
             onTimerClick = {},
             onAddItem = {},
             onConfirmSuggestion = { _, _ -> },
-            onFeedbackChange = {},
+            feedbackField = rememberTextFieldState(),
             onRework = {},
             onDismissConfirmError = {},
           )

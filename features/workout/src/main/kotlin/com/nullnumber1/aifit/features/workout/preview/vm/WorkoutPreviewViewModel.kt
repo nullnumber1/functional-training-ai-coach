@@ -1,5 +1,9 @@
 package com.nullnumber1.aifit.features.workout.preview.vm
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -108,10 +112,13 @@ class WorkoutPreviewViewModel(
   private val editor = PlanEditor(workouts, clock)
   /** Serializes preview edits so a repeated tap never applies the same stale plan snapshot. */
   private val writes = Mutex()
-  private val progress =
-    MutableStateFlow(
-      Progress(feedback = savedState.get<String>(KEY_FEEDBACK)?.limitFreeText().orEmpty()),
-    )
+  /**
+   * The one owner of the feedback text: the screen edits it directly, and the rework, the dictation
+   * and the clearing read and write it here. [state] and the saved state only follow it (#688).
+   */
+  val feedbackField: TextFieldState =
+    TextFieldState(savedState.get<String>(KEY_FEEDBACK)?.limitFreeText().orEmpty())
+  private val progress = MutableStateFlow(Progress(feedback = feedbackText()))
   private val mutableSheet = MutableStateFlow<PreviewSheet?>(null)
   private val navigation = Channel<PreviewEvent>(Channel.BUFFERED)
   private val messages = Channel<PreviewMessage>(Channel.BUFFERED)
@@ -207,17 +214,25 @@ class WorkoutPreviewViewModel(
         }
       }
     }
+    viewModelScope.launch { snapshotFlow { feedbackText() }.collect(::onFeedbackText) }
     viewModelScope.launch { dictationOwner.state.collect(::onDictationState) }
     viewModelScope.launch { speechModels.state.collect(::onModelState) }
   }
 
-  fun onFeedbackChange(text: String) = setFeedback(text)
+  private fun feedbackText(): String = feedbackField.text.toString()
 
-  /** The feedback line is free text kept in saved state, so it obeys the shared cap (#14). */
-  private fun setFeedback(text: String) {
-    val limited = text.limitFreeText()
-    progress.update { it.copy(feedback = limited, error = null) }
-    savedState[KEY_FEEDBACK] = limited
+  /** Replaces the whole line; free text kept in saved state obeys the shared cap (#14). */
+  fun onFeedbackChange(text: String) {
+    feedbackField.setTextAndPlaceCursorAtEnd(text.limitFreeText())
+    progress.update { it.copy(error = null) }
+    onFeedbackText(feedbackText())
+  }
+
+  /** Copies an edit of the field to the UI state and the saved state; it hides the old error. */
+  private fun onFeedbackText(text: String) {
+    if (text == progress.value.feedback) return
+    progress.update { it.copy(feedback = text, error = null) }
+    savedState[KEY_FEEDBACK] = text
   }
 
   /** All preview interactions travel through one event so the Route holds no draft state. */
@@ -381,7 +396,9 @@ class WorkoutPreviewViewModel(
    * request.
    */
   fun rework() {
-    val feedback = progress.value.feedback
+    // The field, not the state that follows it: the tap may come right after the last letter.
+    val feedback = feedbackText()
+    onFeedbackText(feedback)
     if (progress.value.reworking || feedback.isBlank()) return
     // A rework replaces the feedback field, so our recording for it must not survive (F6, F11).
     dictationOwner.release()
@@ -394,17 +411,17 @@ class WorkoutPreviewViewModel(
         try {
           val outcome = requestRework(feedback)
           if (outcome == ReworkOutcome.Reworked) {
+            // Text typed after the tap was not sent, so it stays.
+            if (feedbackText() == feedback) feedbackField.clearText()
+            onFeedbackText(feedbackText())
             progress.update {
               it.copy(
-                // Text typed after the tap was not sent, so it stays.
-                feedback = if (it.feedback == feedback) "" else it.feedback,
                 reworking = false,
                 error = null,
                 confirmError = false,
                 dictationButton = DictationButtonState.Busy,
               )
             }
-            savedState[KEY_FEEDBACK] = progress.value.feedback
             // The new plan makes every open draft stale; discarding it is safer than saving it.
             mutableSheet.value = null
           } else if (outcome != null) {
@@ -524,9 +541,9 @@ class WorkoutPreviewViewModel(
 
   /** Dictated text follows the same rule as a typed edit (F6, F11). */
   private fun appendRecognized(text: String) {
-    val existing = progress.value.feedback
+    val existing = feedbackText()
     val appended = if (existing.isBlank()) text else "${existing.trimEnd()} $text"
-    setFeedback(appended)
+    onFeedbackChange(appended)
   }
 
   private fun reportFailure(reason: DictationFailure) {

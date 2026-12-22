@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -136,7 +139,8 @@ private enum class PreviewBodySlot {
 
 /**
  * Stateless F4/F6 preview: rationale, blocks and the rework field. The host owns the state and
- * turns every callback into an event.
+ * turns every callback into an event. The field edits [feedbackField] itself and does not show
+ * [PreviewUiState.Content.feedback], which follows it (#688).
  */
 @Composable
 fun WorkoutPreviewScreen(
@@ -147,7 +151,7 @@ fun WorkoutPreviewScreen(
   onTimerClick: (block: Int) -> Unit,
   onAddItem: (block: Int) -> Unit,
   onConfirmSuggestion: (block: Int, item: Int) -> Unit,
-  onFeedbackChange: (String) -> Unit,
+  feedbackField: TextFieldState,
   onRework: () -> Unit,
   onDismissConfirmError: () -> Unit,
   modifier: Modifier = Modifier,
@@ -180,7 +184,7 @@ fun WorkoutPreviewScreen(
           onTimerClick,
           onAddItem,
           onConfirmSuggestion,
-          onFeedbackChange,
+          feedbackField,
           onRework,
           onDismissConfirmError,
           onDictate,
@@ -220,7 +224,7 @@ private fun ContentBody(
   onTimerClick: (block: Int) -> Unit,
   onAddItem: (block: Int) -> Unit,
   onConfirmSuggestion: (block: Int, item: Int) -> Unit,
-  onFeedbackChange: (String) -> Unit,
+  feedbackField: TextFieldState,
   onRework: () -> Unit,
   onDismissConfirmError: () -> Unit,
   onDictate: () -> Unit,
@@ -302,17 +306,21 @@ private fun ContentBody(
       // dp value, so a taller action block on any device triggers the same split.
       val fullActionsHeight =
         subcompose(PreviewBodySlot.Measure) {
+            // The copy shows the same text in a field of its own and takes no focus, so it can
+            // never edit what the owner types (#688).
+            val shownText = feedbackField.text.toString()
+            val measuredField = remember(shownText) { TextFieldState(shownText) }
             PreviewBottomArea(
               state = state,
               onStart = onStart,
-              onFeedbackChange = onFeedbackChange,
+              feedbackField = measuredField,
               onRework = onRework,
               onDismissConfirmError = onDismissConfirmError,
               onDictate = onDictate,
               onCancelRework = onCancelRework,
               timeSource = timeSource,
               includeRework = !state.inProgress,
-              modifier = Modifier.clearAndSetSemantics {},
+              modifier = Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {},
             )
           }
           .sumOf { it.measure(constraints.copy(minHeight = 0)).height }
@@ -385,7 +393,7 @@ private fun ContentBody(
                 if (splitActions && planEditable) {
                   PreviewFeedback(
                     state = state,
-                    onFeedbackChange = onFeedbackChange,
+                    feedbackField = feedbackField,
                     onRework = onRework,
                     onDismissConfirmError = onDismissConfirmError,
                     onDictate = onDictate,
@@ -398,7 +406,7 @@ private fun ContentBody(
               PreviewBottomArea(
                 state = state,
                 onStart = onStart,
-                onFeedbackChange = onFeedbackChange,
+                feedbackField = feedbackField,
                 onRework = onRework,
                 onDismissConfirmError = onDismissConfirmError,
                 onDictate = onDictate,
@@ -455,7 +463,7 @@ private fun ScrollToBlockOnce(
 @Composable
 private fun PreviewFeedback(
   state: PreviewUiState.Content,
-  onFeedbackChange: (String) -> Unit,
+  feedbackField: TextFieldState,
   onRework: () -> Unit,
   onDismissConfirmError: () -> Unit,
   onDictate: () -> Unit,
@@ -464,11 +472,10 @@ private fun PreviewFeedback(
   modifier: Modifier = Modifier,
 ) {
   FeedbackBar(
-    feedback = state.feedback,
     reworking = state.reworking,
     error = state.reworkError,
     confirmError = state.confirmError,
-    onFeedbackChange = onFeedbackChange,
+    feedbackField = feedbackField,
     onRework = onRework,
     onDismissConfirmError = onDismissConfirmError,
     onCancel = onCancelRework,
@@ -485,7 +492,7 @@ private fun PreviewFeedback(
 private fun PreviewBottomArea(
   state: PreviewUiState.Content,
   onStart: () -> Unit,
-  onFeedbackChange: (String) -> Unit,
+  feedbackField: TextFieldState,
   onRework: () -> Unit,
   onDismissConfirmError: () -> Unit,
   onDictate: () -> Unit,
@@ -510,7 +517,7 @@ private fun PreviewBottomArea(
       if (includeRework) {
         PreviewFeedback(
           state = state,
-          onFeedbackChange = onFeedbackChange,
+          feedbackField = feedbackField,
           onRework = onRework,
           onDismissConfirmError = onDismissConfirmError,
           onDictate = onDictate,
@@ -768,7 +775,7 @@ private fun WorkoutPreviewScreenPreview() {
         {},
         {},
         { _, _ -> },
-        {},
+        rememberTextFieldState(),
         {},
         {},
       )

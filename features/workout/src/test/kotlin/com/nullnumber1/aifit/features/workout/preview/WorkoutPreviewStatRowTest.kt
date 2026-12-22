@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.workout.preview
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -112,7 +113,7 @@ class WorkoutPreviewStatRowTest {
             {},
             {},
             { _, _ -> },
-            {},
+            rememberTextFieldState(),
             {},
             {},
           )

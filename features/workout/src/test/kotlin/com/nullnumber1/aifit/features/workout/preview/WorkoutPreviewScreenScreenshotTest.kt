@@ -1,6 +1,8 @@
 package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
@@ -464,7 +466,7 @@ class WorkoutPreviewScreenScreenshotTest {
           onTimerClick = {},
           onAddItem = {},
           onConfirmSuggestion = { _, _ -> },
-          onFeedbackChange = {},
+          feedbackField = rememberTextFieldState(),
           onRework = {},
           onDismissConfirmError = {},
           timeSource = ElapsedTimeSource { 0L },
@@ -517,13 +519,13 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
-  fun `feedback field reports edits`() {
-    var typed = ""
-    setContent(content(), onFeedbackChange = { typed = it })
+  fun `feedback field edits the text of its host`() {
+    val field = TextFieldState()
+    setContent(content(), feedbackField = field)
 
     compose.onNode(hasSetTextAction()).performTextInput("lighter")
 
-    assertEquals("lighter", typed)
+    assertEquals("lighter", field.text.toString())
   }
 
   @Test
@@ -642,7 +644,8 @@ class WorkoutPreviewScreenScreenshotTest {
     onTimerClick: (block: Int) -> Unit = {},
     onAddItem: (block: Int) -> Unit = {},
     onConfirmSuggestion: (block: Int, item: Int) -> Unit = { _, _ -> },
-    onFeedbackChange: (String) -> Unit = {},
+    feedbackField: TextFieldState =
+      TextFieldState((state as? PreviewUiState.Content)?.feedback.orEmpty()),
     onRework: () -> Unit = {},
     onDismissConfirmError: () -> Unit = {},
     timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
@@ -659,7 +662,7 @@ class WorkoutPreviewScreenScreenshotTest {
           onTimerClick,
           onAddItem,
           onConfirmSuggestion,
-          onFeedbackChange,
+          feedbackField,
           onRework,
           onDismissConfirmError,
           timeSource = timeSource,

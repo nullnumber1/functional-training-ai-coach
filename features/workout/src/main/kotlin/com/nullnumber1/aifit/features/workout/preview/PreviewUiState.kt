@@ -30,6 +30,7 @@ sealed interface PreviewUiState {
     val rationale: String,
     val estimatedMinutes: Int,
     val blocks: List<BlockUi>,
+    /** Follows the text of the feedback field for readers of the state; the field owns the text. */
     val feedback: String,
     val reworking: Boolean,
     val reworkError: ReworkErrorKind?,
