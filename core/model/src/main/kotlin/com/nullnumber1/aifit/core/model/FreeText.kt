@@ -1,5 +1,8 @@
 package com.nullnumber1.aifit.core.model
 
+import java.text.BreakIterator
+import java.util.Locale
+
 /** Shared cap on every free-text field kept in SavedStateHandle (issue #14). */
 const val FREE_TEXT_MAX_LENGTH = 2_000
 
@@ -7,15 +10,85 @@ const val FREE_TEXT_MAX_LENGTH = 2_000
 const val INVENTORY_NOTE_MAX_LENGTH = 300
 
 /**
- * Cuts text at the shared cap before it reaches state, storage or an AI prompt. A trailing high
- * surrogate is dropped so a truncated emoji never leaves an unpaired code unit behind.
+ * Cuts text at the shared cap before it reaches state, storage or an AI prompt. A character that
+ * the user sees as one, such as a flag, stays whole or goes away. This is for restored, dictated
+ * and stored text; a field limits what is typed with [limitEdit].
  */
 fun String.limitFreeText(): String = limitTo(FREE_TEXT_MAX_LENGTH)
 
-/** Cuts an inventory note at its own cap with the same surrogate rule as [limitFreeText]. */
+/** Cuts an inventory note at its own cap with the same rule as [limitFreeText]. */
 fun String.limitInventoryNote(): String = limitTo(INVENTORY_NOTE_MAX_LENGTH)
 
-private fun String.limitTo(maxLength: Int): String {
-  val cut = take(maxLength)
-  return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+/** The text of a field with its selection; an empty selection is the cursor. */
+data class EditedText(
+  val text: String,
+  val selectionStart: Int,
+  val selectionEnd: Int = selectionStart,
+)
+
+/** What a field at its limit does with an edit. */
+sealed interface LimitedEdit {
+  /** The edit fits or adds nothing. */
+  data object Accepted : LimitedEdit
+
+  /** Nothing of the inserted text fits: the text and the selection stay as they were. */
+  data object Rejected : LimitedEdit
+
+  /** The new text loses the end of the insertion, from [start] to [end]; the cursor is at start. */
+  data class Cut(val start: Int, val end: Int) : LimitedEdit
 }
+
+/**
+ * Limits typed and pasted text to the room that is left in the field (#702). The text around the
+ * insertion never changes, and a replaced selection frees its room first.
+ */
+fun limitEdit(before: EditedText, after: String, maxLength: Int): LimitedEdit {
+  if (after.length <= maxLength) return LimitedEdit.Accepted
+  val replaced = replacedRange(before, after)
+  val tail = before.text.length - replaced.last
+  val insertedEnd = after.length - tail
+  // The text before the insertion is a part of the search: it may join the first inserted symbol.
+  val kept = after.take(insertedEnd).characterStart(maxLength - tail)
+  return when {
+    insertedEnd <= replaced.first -> LimitedEdit.Accepted
+    kept <= replaced.first -> LimitedEdit.Rejected
+    else -> LimitedEdit.Cut(kept, insertedEnd)
+  }
+}
+
+/** The offsets around the old text that the edit replaced, on the borders of visible characters. */
+private fun replacedRange(before: EditedText, after: String): IntRange {
+  val old = before.text
+  val start = before.selectionStart
+  val end = before.selectionEnd
+  val atSelection =
+    after.length >= start + old.length - end &&
+      after.startsWith(old.take(start)) &&
+      after.endsWith(old.drop(end))
+  if (atSelection) return start..end
+  // A keyboard may also replace a word around the cursor: only the difference is new then.
+  val same = old.commonPrefixWith(after).length
+  val rest = old.drop(same).commonSuffixWith(after.drop(same)).length
+  return old.characterStart(same)..old.characterEnd(old.length - rest)
+}
+
+private fun String.limitTo(maxLength: Int): String = take(characterStart(maxLength))
+
+/** The nearest border between visible characters at [index] or before it. */
+private fun String.characterStart(index: Int): Int =
+  when {
+    index <= 0 -> 0
+    index >= length -> length
+    else -> characters().let { if (it.isBoundary(index)) index else it.preceding(index) }
+  }
+
+/** The nearest border between visible characters at [index] or after it. */
+private fun String.characterEnd(index: Int): Int =
+  when {
+    index <= 0 -> 0
+    index >= length -> length
+    else -> characters().let { if (it.isBoundary(index)) index else it.following(index) }
+  }
+
+private fun String.characters(): BreakIterator =
+  BreakIterator.getCharacterInstance(Locale.ROOT).also { it.setText(this) }
