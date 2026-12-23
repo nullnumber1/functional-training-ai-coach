@@ -58,12 +58,21 @@ class RunPhaseGoldenTest {
     )
   }
 
+  /**
+   * A timed block, whose clock is the ring of the hero: only there the caption can say "Paused".
+   */
+  private fun pausedState(): RunUiState {
+    val amrap = sampleAmrapState()
+    return amrap.copy(timer = amrap.timer?.copy(paused = true))
+  }
+
   private fun phaseStates(): List<Pair<String, RunUiState>> =
     listOf(
       "ready" to sampleRunState(withTimer = false),
       "flow" to flowState(),
       "work" to sampleRunState(RunPhase.Work),
       "rest" to sampleRestState(),
+      "paused" to pausedState(),
       "finished" to sampleRunState(RunPhase.Finished).copy(isFinished = true),
     )
 

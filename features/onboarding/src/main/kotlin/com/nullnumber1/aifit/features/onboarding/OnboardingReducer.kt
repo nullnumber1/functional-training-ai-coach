@@ -44,6 +44,9 @@ sealed interface OnboardingEvent {
 
   data object ToggleKeyVisible : OnboardingEvent
 
+  /** Gives up a download that waits for a connection; the form does not change. */
+  data object CancelSpeechDownload : OnboardingEvent
+
   data object Next : OnboardingEvent
 
   data object Back : OnboardingEvent
@@ -53,6 +56,7 @@ sealed interface OnboardingEvent {
 object OnboardingReducer {
   fun reduce(state: OnboardingUiState, event: OnboardingEvent): OnboardingUiState =
     when (event) {
+      is OnboardingEvent.CancelSpeechDownload -> state
       is OnboardingEvent.Seed -> state.copy(seed = event.value)
       is OnboardingEvent.Frequency -> state.copy(frequency = event.value)
       is OnboardingEvent.AddPlace,

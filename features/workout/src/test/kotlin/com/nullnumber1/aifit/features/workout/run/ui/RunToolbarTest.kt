@@ -52,6 +52,7 @@ class RunToolbarTest {
     compose.onAllNodesWithText(label(R.string.run_finish_workout)).assertCountEquals(0)
 
     compose.onNodeWithText(label(R.string.run_finish)).performClick()
+    compose.mainClock.advanceTimeBy(BLOCK_CHANGE_TAP_DELAY_MS + 1)
     compose.onNodeWithText(label(R.string.run_next_block)).performClick()
     assertEquals(listOf("finish", "next"), events)
   }

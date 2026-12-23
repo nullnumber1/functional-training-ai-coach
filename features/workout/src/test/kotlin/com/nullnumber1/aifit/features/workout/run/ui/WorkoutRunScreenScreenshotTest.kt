@@ -552,23 +552,23 @@ class WorkoutRunScreenScreenshotTest {
     compose.onNodeWithText(label(R.string.run_finish)).performClick()
 
     current = sampleRunState().copy(isLastBlock = true, canFinishEarly = true)
-    compose.waitForIdle()
+    passTapWindow()
     // The last block has one finish control: it ends the running clock, not the workout yet.
     compose.onNodeWithText(label(R.string.run_finish)).assertDoesNotExist()
     compose.onNodeWithText(label(R.string.run_finish_workout)).assertIsDisplayed()
     compose.onNodeWithText(label(R.string.run_finish_workout)).performClick()
 
     current = sampleRunState().copy(timer = sampleRunState().timer!!.copy(paused = true))
-    compose.waitForIdle()
+    passTapWindow()
     compose.onNodeWithContentDescription(label(R.string.run_resume)).performClick()
 
     // A timed block whose clock is not currently showing still offers Start.
     current = sampleRunState(withTimer = false, timerAvailable = true)
-    compose.waitForIdle()
+    passTapWindow()
     compose.onNodeWithContentDescription(label(R.string.run_start)).performClick()
 
     current = sampleRunState(RunPhase.Finished)
-    compose.waitForIdle()
+    passTapWindow()
     compose.onNodeWithContentDescription(label(R.string.run_start)).performClick()
 
     assertEquals(
@@ -586,6 +586,13 @@ class WorkoutRunScreenScreenshotTest {
       ),
       events,
     )
+  }
+
+  /** Separate taps: a quick second one belongs to the bar as it was before. */
+  private fun passTapWindow() {
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(BLOCK_CHANGE_TAP_DELAY_MS + 1)
+    compose.waitForIdle()
   }
 
   /** The play control belongs only to formats the timer engine supports. */

@@ -92,7 +92,8 @@ internal fun blockHasOwnTimer(format: BlockFormat): Boolean =
 
 /**
  * Rest between sets of a block without its own clock. The last clock is kept while the bar animates
- * out, so the exit has content to show after the timer leaves the rest phase.
+ * out, so the exit has content to show after the timer leaves the rest phase. The caption is kept
+ * too: a paused rest that is skipped stays "Paused" until the bar is gone.
  */
 @Composable
 internal fun RestBar(
@@ -107,6 +108,8 @@ internal fun RestBar(
 ) {
   var lastTimer by remember { mutableStateOf(timer) }
   if (timer != null) lastTimer = timer
+  var paused by remember { mutableStateOf(false) }
+  if (visible && timer != null) paused = timer.paused
   AnimatedVisibility(
     visible = visible && lastTimer != null,
     enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
@@ -115,7 +118,7 @@ internal fun RestBar(
   ) {
     lastTimer?.let {
       Box(Modifier.testTag(REST_BAR_TAG)) {
-        RestBarContent(it, onClockLayout, compact, onSkipRest)
+        RestBarContent(it, paused, onClockLayout, compact, onSkipRest)
       }
     }
   }
@@ -124,11 +127,12 @@ internal fun RestBar(
 @Composable
 private fun RestBarContent(
   timer: TimerUi,
+  paused: Boolean,
   onClockLayout: (TextLayoutResult) -> Unit,
   compact: Boolean,
   onSkipRest: () -> Unit,
 ) {
-  val label = phaseLabel(RunPhase.Rest)
+  val label = if (paused) stringResource(R.string.run_phase_paused) else phaseLabel(RunPhase.Rest)
   val clock = clockParts(timer.remaining)
   val clockText = "${clock.minutes}:${clock.seconds.toString().padStart(2, '0')}"
   val description =
@@ -149,7 +153,7 @@ private fun RestBarContent(
             vertical = if (compact) AppTheme.spacing.s else AppTheme.spacing.m,
           ),
       label = {
-        // The surrounding clock announces the phase; the visible label is a visual repeat.
+        // The clock announces the phase or the pause; the visible label is a visual repeat.
         Text(
           label,
           style = MaterialTheme.typography.labelLarge,
@@ -158,8 +162,8 @@ private fun RestBarContent(
         )
       },
       clock = {
-        // Only the clock is one announcement, and it names the phase even when the label is
-        // dropped for lack of room. The skip control stays a separate TalkBack node.
+        // Only the clock is one announcement, and it names the phase or the pause even when the
+        // label is dropped for lack of room. The skip control stays a separate TalkBack node.
         Box(Modifier.clearAndSetSemantics { contentDescription = description }) {
           Text(
             clockText,

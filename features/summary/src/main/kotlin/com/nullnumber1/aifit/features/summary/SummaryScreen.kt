@@ -4,14 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -60,17 +57,21 @@ import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.BlockSummary as BlockSummaryKey
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
+import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.workoutTitle
@@ -119,6 +120,7 @@ fun SummaryScreen(
   modifier: Modifier = Modifier,
   dictationButton: DictationButtonState = DictationButtonState.Idle,
   modelDownloadMb: Pair<Int, Int>? = null,
+  modelWaiting: Boolean = false,
   /** Null keeps the legacy summary; a non-null phase enables the voice debrief (F19). */
   debrief: DebriefUiState? = null,
   debriefCallbacks: DebriefCallbacks = noDebriefCallbacks,
@@ -147,7 +149,7 @@ fun SummaryScreen(
           .padding(AppTheme.spacing.l),
       verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
     ) {
-      Column(
+      FormColumn(
         modifier =
           // The fades wrap the scroll, not its content: their bounds must be the viewport,
           // otherwise the gradients land beyond the visible edges.
@@ -168,6 +170,7 @@ fun SummaryScreen(
               viewportOrigin - backgroundGeometry.origin,
             )
             .verticalScroll(scrollState)
+            .keepCursorClearOfFades(scrollState)
             .onPlaced(debriefIntoView::onContentPlaced)
             .testTag(SummaryTags.SCROLL),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
@@ -192,6 +195,7 @@ fun SummaryScreen(
           onDictate = onDictate,
           dictationButton = dictationButton,
           modelDownloadMb = modelDownloadMb,
+          modelWaiting = modelWaiting,
           modifier = Modifier.entrance(if (state.blocks.isEmpty()) 1 else 2),
         )
         if (debrief != null) {
@@ -200,6 +204,7 @@ fun SummaryScreen(
             callbacks = debriefCallbacks,
             dictationButton = dictationButton,
             modelDownloadMb = modelDownloadMb,
+            modelWaiting = modelWaiting,
             reviewNames = reviewNames,
             onStartPlaced = debriefIntoView::onStartPlaced,
           )
@@ -229,10 +234,9 @@ fun SummaryScreen(
               .heightIn(min = AppTheme.sizes.primaryAction)
               .testTag(SummaryTags.PINNED),
         ) {
-          Icon(imageVector = Icons.Default.Check, contentDescription = null)
-          Spacer(Modifier.width(AppTheme.spacing.s))
-          Text(
-            text =
+          ButtonIconLabel(
+            icon = Icons.Default.Check,
+            label =
               stringResource(
                 if (debrief == null || debrief is DebriefUiState.Review) {
                   R.string.summary_save
@@ -429,6 +433,7 @@ private fun HowItWentField(
   onDictate: () -> Unit,
   dictationButton: DictationButtonState,
   modelDownloadMb: Pair<Int, Int>?,
+  modelWaiting: Boolean,
   modifier: Modifier = Modifier,
 ) {
   SummarySection(
@@ -440,6 +445,7 @@ private fun HowItWentField(
     OutlinedTextField(
       value = input.value,
       onValueChange = input.onValueChange,
+      visualTransformation = input.followCursor,
       label = { Text(text = stringResource(R.string.summary_how_it_went)) },
       trailingIcon = { DictationButton(state = dictationButton, onClick = onDictate) },
       supportingText = {
@@ -455,6 +461,7 @@ private fun HowItWentField(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
           )
+          if (modelWaiting) SpeechModelWaitingText()
           modelDownloadMb?.let { (downloaded, total) ->
             Text(
               text =
@@ -470,7 +477,7 @@ private fun HowItWentField(
         }
       },
       minLines = 3,
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().then(input.plainSemantics),
     )
   }
 }

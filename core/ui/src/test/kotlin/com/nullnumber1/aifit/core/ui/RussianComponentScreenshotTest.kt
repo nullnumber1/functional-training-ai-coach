@@ -11,6 +11,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
 import com.nullnumber1.aifit.core.ui.component.DoseChip
@@ -175,6 +176,7 @@ class RussianComponentScreenshotTest {
     EmptyState(
       title = "Пока нет тренировок",
       body = "Создайте первую тренировку, чтобы увидеть здесь план, упражнения и результаты.",
+      icon = AppIcons.Dumbbell,
     )
   }
 }

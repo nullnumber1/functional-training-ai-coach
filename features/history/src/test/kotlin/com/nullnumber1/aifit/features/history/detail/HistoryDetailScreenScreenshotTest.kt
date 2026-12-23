@@ -250,6 +250,10 @@ class HistoryDetailScreenScreenshotTest {
     capture(HistoryDetailUiState.NotFound, ThemeMode.Light, "history_detail_not_found_light")
 
   @Test
+  fun notFoundDark() =
+    capture(HistoryDetailUiState.NotFound, ThemeMode.Dark, "history_detail_not_found_dark")
+
+  @Test
   fun errorLight() =
     capture(
       HistoryDetailUiState.Error("Check your connection and try again."),

@@ -112,8 +112,8 @@
   <string name="dose_unit_kg">кг</string>
   <string name="dose_unit_rpe">RPE</string>
   <string name="dose_unit_percent_1rm">% 1ПМ</string>
-  <string name="timer_unit_seconds_each">с на сторону</string>
-  <string name="timer_unit_minutes_each">мин на сторону</string>
+  <string name="timer_unit_seconds_each">с на раунд</string>
+  <string name="timer_unit_minutes_each">мин на раунд</string>
   <string name="timer_unit_seconds_cap">с лимит</string>
   <string name="timer_unit_minutes_cap">мин лимит</string>
   <string name="timer_unit_seconds_work">с работы</string>

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -45,10 +45,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -71,6 +75,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.AssetImage
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
+import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
@@ -81,13 +86,16 @@ import com.nullnumber1.aifit.core.ui.component.StatTile
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breaksWord
 import com.nullnumber1.aifit.core.ui.component.chart.ChartPoint
 import com.nullnumber1.aifit.core.ui.component.chart.LineChart
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
+import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowHeadline
+import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.formatNumber
@@ -127,6 +135,7 @@ internal fun expandedTitleMaxLines(fontScale: Float): Int =
     .coerceIn(REGULAR_TITLE_MAX_LINES, LARGE_TITLE_MAX_LINES)
 
 internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
+internal const val DETAIL_SCROLL_TAG = "detail_scroll"
 internal const val DETAIL_TITLE_EXPANDED_TAG = "detail_title_expanded"
 internal const val DETAIL_TITLE_COLLAPSED_TAG = "detail_title_collapsed"
 internal const val DETAIL_SUBTITLE_TAG = "detail_subtitle"
@@ -154,7 +163,10 @@ fun ExerciseDetailScreen(
     if (state is ExerciseDetailUiState.Content) state.exercise.name
     else stringResource(R.string.catalog_detail_title)
   val sharedKey = (state as? ExerciseDetailUiState.Content)?.exercise?.id?.let(::exerciseTitleKey)
-  TonalBackground(modifier.fillMaxSize()) {
+  var backgroundGeometry by remember {
+    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
+  }
+  TonalBackground(modifier.fillMaxSize(), onGeometry = { backgroundGeometry = it }) {
     Scaffold(
       containerColor = Color.Transparent,
       topBar = { DetailTopBar(title, sharedKey, scrollBehavior, topBarSettle, onBack) },
@@ -168,12 +180,13 @@ fun ExerciseDetailScreen(
           EmptyState(
             title = stringResource(R.string.catalog_detail_not_found_title),
             body = stringResource(R.string.catalog_detail_not_found_body),
+            icon = Icons.Default.Search,
             modifier = Modifier.padding(padding),
           )
         ExerciseDetailUiState.Error ->
           ErrorBody(onRetry = onRetry, modifier = Modifier.padding(padding))
         is ExerciseDetailUiState.Content ->
-          DetailContent(state, padding, scrollBehavior, scrollState)
+          DetailContent(state, padding, scrollBehavior, scrollState, backgroundGeometry)
       }
     }
   }
@@ -230,7 +243,8 @@ private fun DetailTopBar(
     colors =
       TopAppBarDefaults.topAppBarColors(
         containerColor = Color.Transparent,
-        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The fade below the bar ends in the pixels behind it, so the scrolled bar has no tint.
+        scrolledContainerColor = Color.Transparent,
       ),
     scrollBehavior = scrollBehavior,
     modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
@@ -333,9 +347,11 @@ private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      Icon(Icons.Default.Refresh, contentDescription = null)
-      Spacer(Modifier.width(AppTheme.spacing.s))
-      Text(stringResource(R.string.catalog_retry), style = MaterialTheme.typography.titleMedium)
+      ButtonIconLabel(
+        icon = Icons.Default.Refresh,
+        label = stringResource(R.string.catalog_retry),
+        style = MaterialTheme.typography.titleMedium,
+      )
     }
   }
 }
@@ -346,15 +362,27 @@ private fun DetailContent(
   padding: PaddingValues,
   scrollBehavior: TopAppBarScrollBehavior,
   scrollState: ScrollState,
+  backgroundGeometry: TonalBackgroundGeometry,
 ) {
   val exercise = state.exercise
   val kgUnit = stringResource(CoreR.string.dose_unit_kg)
   val formatter = rememberAppDateFormatter()
   val weights = state.topKg.map { it.kg }.filter { it.isFinite() }
+  val backgroundPainter = rememberTonalBackgroundPainter()
+  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   Column(
     modifier =
       Modifier.fillMaxSize()
         .padding(padding)
+        .testTag(DETAIL_SCROLL_TAG)
+        .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
+        .fadeOverflowToBackground(
+          scrollState.canScrollBackward,
+          backgroundPainter,
+          backgroundGeometry.size,
+          viewportOrigin - backgroundGeometry.origin,
+          fromTop = true,
+        )
         .nestedScroll(scrollBehavior.nestedScrollConnection)
         .verticalScroll(scrollState)
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),

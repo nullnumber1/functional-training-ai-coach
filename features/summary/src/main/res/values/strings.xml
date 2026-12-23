@@ -35,6 +35,11 @@
   <string name="summary_debrief_enough">Enough</string>
   <string name="summary_debrief_plan">Plan</string>
   <string name="summary_debrief_actual">Actual</string>
+  <string name="summary_debrief_actual_weight">%1$s, actual weight</string>
+  <string name="summary_debrief_set_actual_weight">%1$s, set %2$d, actual weight</string>
+  <string name="summary_debrief_block_set_actual_weight">%1$s, block %2$d, set %3$d, actual weight</string>
+  <string name="summary_debrief_item_set_actual_weight">%1$s, item %2$d, set %3$d, actual weight</string>
+  <string name="summary_debrief_block_item_set_actual_weight">%1$s, block %2$d, item %3$d, set %4$d, actual weight</string>
   <string name="summary_debrief_not_recorded">Not recorded</string>
   <string name="summary_debrief_edit_row">Edit result</string>
   <string name="summary_debrief_exercise_unknown">Exercise</string>

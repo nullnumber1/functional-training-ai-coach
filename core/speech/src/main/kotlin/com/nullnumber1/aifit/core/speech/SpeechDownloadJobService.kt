@@ -100,7 +100,7 @@ class SpeechDownloadJobService : JobService() {
         else -> finish(false)
       }
     }
-    SpeechDownloads.trackAttempt(run)
+    SpeechDownloads.trackAttempt(models, run)
     return run
   }
 
@@ -204,6 +204,7 @@ class SpeechDownloadJobService : JobService() {
       is SpeechModelState.Installing -> SpeechDownloadDisplay.Installing
       is SpeechModelState.Failed -> SpeechDownloadDisplay.Failed
       is SpeechModelState.Ready -> SpeechDownloadDisplay.Ready
+      is SpeechModelState.WaitingForConnection,
       is SpeechModelState.NotInstalled -> SpeechDownloadDisplay.Idle
     }
 

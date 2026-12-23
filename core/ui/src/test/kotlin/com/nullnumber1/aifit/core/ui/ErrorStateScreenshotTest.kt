@@ -1,11 +1,14 @@
 package com.nullnumber1.aifit.core.ui
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nullnumber1.aifit.core.ui.component.ErrorState
+import com.nullnumber1.aifit.core.ui.testing.assertCenteredIconLabel
+import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -23,6 +26,19 @@ class ErrorStateScreenshotTest {
   @Test fun light() = capture(ThemeMode.Light, "error_state_light")
 
   @Test fun dark() = capture(ThemeMode.Dark, "error_state_dark")
+
+  @Test
+  @Config(qualifiers = "ru-w360dp-h891dp-xxhdpi", fontScale = 2f)
+  fun `retry keeps its icon next to the label in Russian at double font`() {
+    compose.setContent {
+      AppTheme {
+        Surface { ErrorState(title = "Не загрузилось", body = "Проверьте сеть.", onRetry = {}) }
+      }
+    }
+    compose.waitForIdle()
+    compose.assertCenteredIconLabel(compose.onNode(hasClickAction()))
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
 
   private fun capture(mode: ThemeMode, name: String) {
     compose.setContent {

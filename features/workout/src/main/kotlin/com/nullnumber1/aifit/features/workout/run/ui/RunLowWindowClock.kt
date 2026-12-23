@@ -62,7 +62,7 @@ internal fun HeroTimerRing(state: RunUiState, modifier: Modifier = Modifier) {
       progress = timer.progress,
       remaining = timer.remaining,
       countUp = timer.countUp,
-      phaseLabel = phaseLabel(timer.phase),
+      phaseLabel = clockCaption(timer),
       round = timer.round?.let { round -> timer.totalRounds?.let { round to it } },
       colors =
         TimerRingColors(
@@ -74,6 +74,16 @@ internal fun HeroTimerRing(state: RunUiState, modifier: Modifier = Modifier) {
     )
   }
 }
+
+/** Whether the clock of the block has started and has not ended yet; a paused clock counts too. */
+internal fun clockStarted(timer: TimerUi?): Boolean =
+  timer != null && timer.phase != RunPhase.Ready && timer.phase != RunPhase.Finished
+
+/** Caption of the ring, also spoken with the time: a stopped clock says so instead of its phase. */
+@Composable
+internal fun clockCaption(timer: TimerUi): String =
+  if (timer.paused && clockStarted(timer)) stringResource(R.string.run_phase_paused)
+  else phaseLabel(timer.phase)
 
 /**
  * Fits the timer ring into the space it is given. Down to [SMALLEST_LAYOUT_SHARE] of [fullSize] the

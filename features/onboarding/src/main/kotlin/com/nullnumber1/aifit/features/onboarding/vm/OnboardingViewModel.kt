@@ -293,6 +293,10 @@ class OnboardingViewModel(
    */
   fun onEvent(event: OnboardingEvent) {
     if (mutableState.value.loading) return
+    if (event is OnboardingEvent.CancelSpeechDownload) {
+      cancelModelDownload()
+      return
+    }
     if (
       event is OnboardingEvent.BaseUrl ||
         event is OnboardingEvent.Model ||
@@ -507,6 +511,12 @@ class OnboardingViewModel(
     SpeechDownloads.start(models, appScope)
   }
 
+  private fun cancelModelDownload() {
+    val models = speechModels ?: return
+    downloadRequested = false
+    SpeechDownloads.cancel(models)
+  }
+
   /** Declines the download: the dialog closes and no job is started. */
   fun dismissModelDownload() {
     mutableState.update { it.copy(modelDownloadDialog = false) }
@@ -575,12 +585,13 @@ class OnboardingViewModel(
   }
 
   /**
-   * Progress and install states are current work and stay visible across steps. A failure is shown
-   * only when this screen started the attempt, so a stale failure from an earlier session does not
-   * greet the user before they try.
+   * The wait, progress and install states are current work and stay visible across steps. A failure
+   * is shown only when this screen started the attempt, so a stale failure from an earlier session
+   * does not greet the user before they try.
    */
   private fun currentSpeechDownload(): SpeechDownloadStatus? =
     when (val value = lastModelState) {
+      is SpeechModelState.WaitingForConnection -> SpeechDownloadStatus.WaitingForConnection
       is SpeechModelState.Downloading ->
         SpeechDownloadStatus.Downloading(value.downloadedBytes, value.totalBytes)
       SpeechModelState.Installing -> SpeechDownloadStatus.Installing

@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.components.FilledButton
@@ -51,6 +53,9 @@ import androidx.glance.unit.ColorProvider
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 private const val TAG = "NextWorkoutWidget"
 private const val ROOT_TAG = "widget-root"
@@ -70,31 +75,57 @@ class NextWorkoutWidget : GlanceAppWidget() {
   /**
    * Glance does not call this again while a session runs, so the content follows [WidgetRefresh]
    * and loads the state itself. A newer request cancels the load of the previous one.
+   *
+   * Glance ends a session on time even when it has taken a request and not drawn it yet, and then
+   * the request is gone. The end of the session cancels this function, so it asks again here.
    */
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val frames = WidgetFrames(loadFrame(context))
-    provideContent {
-      val refresh = currentState<WidgetRefresh>()
-      LaunchedEffect(refresh) { frames.follow(refresh) { loadFrame(context) } }
-      val frame = frames.current
-      key(frame) { WidgetContent(frame.snapshot.state, frame.snapshot.theme) }
+    try {
+      provideContent {
+        val refresh = currentState<WidgetRefresh>()
+        LaunchedEffect(refresh) { frames.follow(refresh) { loadFrame(context) } }
+        val frame = frames.current
+        key(frame) { WidgetContent(frame.state, frame.schemes) }
+        SideEffect { frames.onDrawn(frame) }
+      }
+    } finally {
+      if (frames.isBehind(WidgetRequests.latest)) {
+        withContext(NonCancellable) { updateIfPinned(context, id) }
+      }
     }
+  }
+
+  /** The session also ends when the widget is removed; then there is nothing to draw. */
+  private suspend fun updateIfPinned(context: Context, id: GlanceId) {
+    runCatching {
+      if (id in GlanceAppWidgetManager(context).getGlanceIds(javaClass)) update(context, id)
+    }
+      .onFailure { Log.w(TAG, "Unable to repeat the widget update", it) }
   }
 }
 
+private val schemesCache = WidgetSchemesCache()
+
 /** A failed load shows the empty state; the next update loads again. */
-private suspend fun loadFrame(context: Context): WidgetFrame =
-  WidgetFrame(
-    runCatching { (context.applicationContext as WidgetDataSourceOwner).widgetDataSource.load() }
-      .onFailure { error ->
-        if (error is CancellationException) throw error
-        Log.w(TAG, "Unable to load widget state", error)
-      }
-      .getOrDefault(WidgetSnapshot(WidgetState.NoNext(null))),
-  )
+private suspend fun loadFrame(context: Context): WidgetFrame {
+  // Read before the load: a request that arrives during it needs another frame.
+  val request = WidgetRequests.latest
+  val snapshot = runCatching {
+    (context.applicationContext as WidgetDataSourceOwner).widgetDataSource.load()
+  }
+    .onFailure { error ->
+      if (error is CancellationException) throw error
+      Log.w(TAG, "Unable to load widget state", error)
+    }
+    .getOrDefault(WidgetSnapshot(WidgetState.NoNext(null)))
+  val schemes = withContext(Dispatchers.Default) { schemesCache.get(context, snapshot.theme) }
+  return WidgetFrame(snapshot.state, schemes, request)
+}
 
 /** Refreshes every pinned [NextWorkoutWidget] instance without leaking Glance onto `:app`. */
 suspend fun updateAllNextWorkoutWidgets(context: Context) {
+  WidgetRequests.register()
   NextWorkoutWidget().updateAll(context)
 }
 
@@ -123,7 +154,11 @@ internal fun generateWorkoutIntent(context: Context): Intent =
 
 @Composable
 internal fun WidgetContent(state: WidgetState, theme: WidgetTheme = WidgetTheme()) {
-  val schemes = theme.colorSchemes(LocalContext.current)
+  WidgetContent(state, theme.colorSchemes(LocalContext.current))
+}
+
+@Composable
+private fun WidgetContent(state: WidgetState, schemes: WidgetColorSchemes) {
   GlanceTheme(colors = schemes.glanceColors()) {
     val background = schemes.background()
     when (state) {

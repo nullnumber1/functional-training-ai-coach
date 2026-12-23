@@ -65,6 +65,15 @@ class OnboardingLayoutInvariantsTest(
   }
 
   @Test
+  fun aboutStepWithWaitingDownloadKeepsLayoutInvariants() {
+    render(
+      state(OnboardingStep.About).copy(seed = LONG_EXERCISE),
+      speechDownload = SpeechDownloadStatus.WaitingForConnection,
+    )
+    compose.assertLayoutInvariants(compose.onRoot())
+  }
+
+  @Test
   fun aboutStepWithFailedDownloadKeepsLayoutInvariants() {
     render(
       state(OnboardingStep.About).copy(seed = LONG_EXERCISE),

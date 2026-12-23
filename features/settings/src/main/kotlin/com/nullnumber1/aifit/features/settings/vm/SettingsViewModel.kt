@@ -1,5 +1,6 @@
 package com.nullnumber1.aifit.features.settings.vm
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.ai.client.AiConfig
@@ -116,6 +117,7 @@ sealed interface SettingsVmUiState {
     /** Absent when no [Dictation] was supplied: the Seed field has no trailing button. */
     val dictationButton: DictationButtonState? = null,
     val modelDownloadMb: Pair<Int, Int>? = null,
+    val modelWaiting: Boolean = false,
     val speechDeleteConfirmation: Boolean = false,
     /** A missing model opens the shared download dialog instead of a snackbar (F11). */
     val modelDownloadDialog: Boolean = false,
@@ -186,7 +188,10 @@ class SettingsViewModel(
   private val carried: CarriedEquipmentRepository,
   /** The host injects the app-scoped client; tests pass a fake, never a real service. */
   private val geocoder: GeocodingClient? = null,
+  // Reason: the default is for previews and tests; the host passes a handle that is restored.
+  savedState: SavedStateHandle = @Suppress("VisibleForTests") SavedStateHandle(),
 ) : ViewModel() {
+  private val newPlace = NewPlaceDraft(savedState)
 
   /** One owner for the download job: the app graph's singleton, or a local one without a graph. */
   private val downloads: SpeechDownloadController? =
@@ -194,7 +199,11 @@ class SettingsViewModel(
 
   private val local =
     MutableStateFlow(
-      LocalSettings(dictationButton = if (dictation == null) null else DictationButtonState.Idle),
+      LocalSettings(
+        // The picker and the map of a new place are not restored, only the sheet below them.
+        sheet = if (newPlace.restored == null) null else SettingsSheet.Place,
+        dictationButton = if (dictation == null) null else DictationButtonState.Idle,
+      ),
     )
   private val speech: Flow<SpeechModelUi?> = speechModels?.state?.map { it.toUi() } ?: flowOf(null)
 
@@ -217,6 +226,7 @@ class SettingsViewModel(
       cameraLocale = {
         resolvedCameraLocale(appLocales.resolvedLocales.value, appLocales.deviceLocales)
       },
+      newPlace = newPlace,
     )
 
   private fun currentContent(): SettingsUiState =
@@ -298,6 +308,7 @@ class SettingsViewModel(
               draft = current.draft,
               dictationButton = current.dictationButton,
               modelDownloadMb = current.modelDownloadMb,
+              modelWaiting = current.modelWaiting,
               speechDeleteConfirmation = current.speechDeleteConfirmation,
               modelDownloadDialog = current.modelDownloadDialog,
             )
@@ -554,7 +565,12 @@ class SettingsViewModel(
       } else {
         null
       }
-    local.update { it.copy(modelDownloadMb = progress) }
+    local.update {
+      it.copy(
+        modelDownloadMb = progress,
+        modelWaiting = value is SpeechModelState.WaitingForConnection,
+      )
+    }
     updateDictationButton()
     // A StateFlow replays its last value; only a failure of our own download is worth reporting.
     if (value is SpeechModelState.Failed && downloadRequested) {
@@ -814,6 +830,7 @@ class SettingsViewModel(
     val draft: SettingsDraft = SettingsDraft(),
     val dictationButton: DictationButtonState? = null,
     val modelDownloadMb: Pair<Int, Int>? = null,
+    val modelWaiting: Boolean = false,
     val speechDeleteConfirmation: Boolean = false,
     val modelDownloadDialog: Boolean = false,
     /** Owned by the ViewModel, so the pending confirmation survives rotation. */
@@ -874,7 +891,7 @@ private fun SettingsVmUiState.Ready.withQuery(value: String): SettingsVmUiState.
   val taken = updated.takenRefs(target)
   return updated.copy(
     pickerSuggestions = updated.suggestions(updated.suggestedRefs(target), taken),
-    pickerResults = updated.results(taken),
+    pickerResults = updated.results(),
   )
 }
 
@@ -905,12 +922,12 @@ private fun SettingsVmUiState.Ready.suggestions(
     pool.firstOrNull { it.ref == ref } ?: EquipmentItemUi(ref)
   }
 
-private fun SettingsVmUiState.Ready.results(taken: Set<EquipmentRef>): List<EquipmentItemUi> {
+private fun SettingsVmUiState.Ready.results(): List<EquipmentItemUi> {
   val value = query.trim()
   if (value.isEmpty()) return emptyList()
   return pool.filter { item ->
     val label = equipmentLabels[item.ref] ?: item.customName ?: item.ref.asText()
-    item.matches(value, label) && (pickerTarget is PickerTarget.Carried || item.ref !in taken)
+    item.matches(value, label)
   }
 }
 
@@ -951,6 +968,7 @@ private fun AiFailureKind.toUi(): ConnectionFailureUi =
 private fun SpeechModelState.toUi(): SpeechModelUi =
   when (this) {
     is SpeechModelState.NotInstalled -> SpeechModelUi.NotInstalled(downloadBytes)
+    is SpeechModelState.WaitingForConnection -> SpeechModelUi.WaitingForConnection
     is SpeechModelState.Downloading -> SpeechModelUi.Downloading(downloadedBytes, totalBytes)
     SpeechModelState.Installing -> SpeechModelUi.Installing
     is SpeechModelState.Ready -> SpeechModelUi.Ready(diskBytes)

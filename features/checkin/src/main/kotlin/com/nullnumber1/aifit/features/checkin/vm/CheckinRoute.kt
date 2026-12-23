@@ -151,6 +151,7 @@ fun CheckinRoute(
           onDictate = requestDictation,
           dictationButton = state.dictationButton,
           modelDownloadMb = state.modelDownloadMb,
+          modelWaiting = state.modelWaiting,
           modifier = Modifier.weight(1f).fillMaxWidth().consumeSnackbarInsets(snackbarHostState),
         )
     }

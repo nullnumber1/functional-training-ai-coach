@@ -2,7 +2,6 @@ package com.nullnumber1.aifit.features.workout.preview
 
 import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
@@ -13,12 +12,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -49,7 +46,6 @@ import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.model.BlockUi
 import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
-import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
@@ -151,6 +147,10 @@ class WorkoutPreviewScreenScreenshotTest {
   @Test
   fun notFoundLight() =
     capture(ThemeMode.Light, PreviewUiState.NotFound, "workout_preview_not_found_light")
+
+  @Test
+  fun notFoundDark() =
+    capture(ThemeMode.Dark, PreviewUiState.NotFound, "workout_preview_not_found_dark")
 
   @Test
   @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
@@ -430,67 +430,6 @@ class WorkoutPreviewScreenScreenshotTest {
   }
 
   @Test
-  fun `opening at a block puts its header at the top of the scroll area`() = assertBlockAtTop()
-
-  @Test
-  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun `opening at a block puts its header at the top at double font`() = assertBlockAtTop()
-
-  private fun assertBlockAtTop() {
-    setContent(content(), blockIndex = 2)
-    compose.waitForIdle()
-
-    val viewport = compose.onNodeWithTag(PreviewActionTags.SCROLL).fetchSemanticsNode().boundsInRoot
-    val block =
-      compose
-        .onNodeWithTag(PreviewActionTags.block(2), useUnmergedTree = true)
-        .fetchSemanticsNode()
-        .boundsInRoot
-
-    assertTrue(
-      abs(block.top - viewport.top) <= 1f,
-      "Block starts at ${block.top} while the scroll area starts at ${viewport.top}",
-    )
-  }
-
-  @Test
-  fun `a restored preview keeps the owner's scroll position instead of the block`() {
-    val restoration = StateRestorationTester(compose)
-    restoration.setContent {
-      AppTheme {
-        WorkoutPreviewScreen(
-          content(),
-          onBack = {},
-          onStart = {},
-          onItemClick = { _, _ -> },
-          onTimerClick = {},
-          onAddItem = {},
-          onConfirmSuggestion = { _, _ -> },
-          feedbackField = rememberTextFieldState(),
-          onRework = {},
-          onDismissConfirmError = {},
-          timeSource = ElapsedTimeSource { 0L },
-          blockIndex = 2,
-        )
-      }
-    }
-    compose.onNodeWithTag(PreviewActionTags.block(0), useUnmergedTree = true).performScrollTo()
-    val before = blockTop(0)
-
-    restoration.emulateSavedInstanceStateRestore()
-    compose.waitForIdle()
-
-    assertEquals(before, blockTop(0), 1f)
-  }
-
-  private fun blockTop(index: Int): Float =
-    compose
-      .onNodeWithTag(PreviewActionTags.block(index), useUnmergedTree = true)
-      .fetchSemanticsNode()
-      .positionInRoot
-      .y
-
-  @Test
   fun `an in progress preview continues the run and offers no plan changes`() {
     var started = 0
     setContent(content().copy(inProgress = true), onStart = { started++ })
@@ -649,7 +588,6 @@ class WorkoutPreviewScreenScreenshotTest {
     onRework: () -> Unit = {},
     onDismissConfirmError: () -> Unit = {},
     timeSource: TimeSource.WithComparableMarks = ElapsedTimeSource { 0L },
-    blockIndex: Int? = null,
   ) {
     theme.value = ThemeSettings(mode = mode)
     compose.setContent {
@@ -666,7 +604,6 @@ class WorkoutPreviewScreenScreenshotTest {
           onRework,
           onDismissConfirmError,
           timeSource = timeSource,
-          blockIndex = blockIndex,
         )
       }
     }

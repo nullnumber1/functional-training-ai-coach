@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 internal data class RunDictationState(
   val button: DictationButtonState? = null,
   val modelDownloadMb: Pair<Int, Int>? = null,
+  val modelWaiting: Boolean = false,
   val modelDownloadDialog: Boolean = false,
 )
 
@@ -143,6 +144,7 @@ internal class RunDictationController(
           } else {
             null
           },
+        modelWaiting = value is SpeechModelState.WaitingForConnection,
       )
     }
     updateButton()

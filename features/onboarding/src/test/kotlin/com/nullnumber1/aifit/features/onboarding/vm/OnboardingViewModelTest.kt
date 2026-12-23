@@ -607,6 +607,13 @@ class OnboardingViewModelTest {
       val viewModel = viewModel(speechModels = models)
       advanceUntilIdle()
 
+      models.publish(SpeechModelState.WaitingForConnection(247_000_000L))
+      advanceUntilIdle()
+      assertEquals(
+        SpeechDownloadStatus.WaitingForConnection,
+        viewModel.state.value.speechDownload,
+      )
+
       models.publish(SpeechModelState.Downloading(40_000_000L, 247_000_000L))
       advanceUntilIdle()
       assertEquals(
@@ -642,6 +649,21 @@ class OnboardingViewModelTest {
         SpeechDownloadStatus.Failed(SpeechDownloadFailure.Network),
         viewModel.state.value.speechDownload,
       )
+    }
+
+  @Test
+  fun `cancel stops the download that this screen started`() =
+    runTest(dispatcher) {
+      val models = FakeSpeechModels().apply { gate = CompletableDeferred() }
+      val viewModel = viewModel(speechModels = models)
+      advanceUntilIdle()
+      viewModel.downloadModel()
+      advanceUntilIdle()
+
+      viewModel.onEvent(OnboardingEvent.CancelSpeechDownload)
+      advanceUntilIdle()
+
+      assertEquals(1, models.cancellations)
     }
 
   @Test

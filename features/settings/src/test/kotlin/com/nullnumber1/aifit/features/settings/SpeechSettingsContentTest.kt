@@ -92,6 +92,18 @@ class SpeechSettingsContentTest {
   }
 
   @Test
+  fun `waiting state names the connection and offers only Cancel`() {
+    val events = mutableListOf<String>()
+    setContent(SpeechModelUi.WaitingForConnection, events)
+
+    compose.onNodeWithText("Waiting for a connection").assertExists()
+    compose.onNodeWithTag(SettingsTags.SPEECH_DOWNLOAD).assertDoesNotExist()
+    compose.onNodeWithTag(SettingsTags.SPEECH_DELETE).assertDoesNotExist()
+    compose.onNodeWithText("Cancel").performClick()
+    assertEquals(listOf("cancel"), events)
+  }
+
+  @Test
   fun `failed state offers deletion with confirmation`() {
     val events = mutableListOf<String>()
     setContent(SpeechModelUi.Failed(SpeechFailureUi.Storage, archive), events)

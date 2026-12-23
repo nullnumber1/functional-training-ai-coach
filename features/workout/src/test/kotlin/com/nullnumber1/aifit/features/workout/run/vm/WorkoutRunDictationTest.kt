@@ -134,6 +134,24 @@ class WorkoutRunDictationTest {
     }
 
   @Test
+  fun `a download without a connection is shown as waiting in the draft`() =
+    runTest(dispatcher) {
+      val models = FakeSpeechModels()
+      val vm = viewModel(dictation = FakeDictation(), speechModels = models)
+      opened(vm)
+
+      models.publish(SpeechModelState.WaitingForConnection(167_000_000L))
+      advanceUntilIdle()
+      assertTrue(draft(vm).modelWaiting)
+      assertEquals(DictationButtonState.Idle, draft(vm).dictationButton)
+
+      models.publish(SpeechModelState.Downloading(45_000_000L, 167_000_000L))
+      advanceUntilIdle()
+      assertFalse(draft(vm).modelWaiting)
+      assertEquals(45 to 167, draft(vm).modelDownloadMb)
+    }
+
+  @Test
   fun `reworking keeps the button busy and ignores a toggle`() =
     runTest(dispatcher) {
       val dictation = FakeDictation()

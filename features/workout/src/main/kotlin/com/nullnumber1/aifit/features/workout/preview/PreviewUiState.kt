@@ -39,6 +39,7 @@ sealed interface PreviewUiState {
     val isRunSession: Boolean = false,
     val dictationButton: DictationButtonState = DictationButtonState.Idle,
     val modelDownloadMb: Pair<Int, Int>? = null,
+    val modelWaiting: Boolean = false,
     val modelDownloadDialog: Boolean = false,
     /** The run has started: the plan is read-only here and the primary action continues it. */
     val inProgress: Boolean = false,
