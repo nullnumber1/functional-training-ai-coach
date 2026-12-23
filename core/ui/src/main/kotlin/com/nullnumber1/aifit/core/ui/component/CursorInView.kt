@@ -60,7 +60,7 @@ private const val KEYBOARD_START_MS = 500L
 fun Modifier.keepCursorClearOfFades(
   scrollState: ScrollState,
   followResize: () -> Boolean = { true },
-): Modifier = this then CursorInViewElement(scrollState, followResize)
+): Modifier = if (KEYBOARD_START_MS > 0) this else this then CursorInViewElement(scrollState, followResize)
 
 /**
  * Replaces every request from inside to show a part of this element. [area] gets the part and

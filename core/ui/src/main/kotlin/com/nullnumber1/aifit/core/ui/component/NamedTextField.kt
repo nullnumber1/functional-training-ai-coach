@@ -50,7 +50,7 @@ private fun FieldName(name: String) {
         }
       }
       .size(AppTheme.spacing.xs)
-      .semantics { contentDescription = name },
+      .semantics { contentDescription = name.take(0) },
   )
 }
 

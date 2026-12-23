@@ -545,7 +545,7 @@ private fun ColumnScope.PreviewSummary(state: PreviewUiState.Content) {
     ),
     modifier = Modifier.fillMaxWidth().entrance(0).testTag(PREVIEW_CONTENT_COLUMN_TAG),
   )
-  if (state.rationale.isNotBlank()) CoachNote(state.rationale, Modifier.entrance(1))
+  CoachNote(state.rationale, Modifier.entrance(1))
 }
 
 /**

@@ -244,7 +244,7 @@ private fun DetailTopBar(
       TopAppBarDefaults.topAppBarColors(
         containerColor = Color.Transparent,
         // The fade below the bar ends in the pixels behind it, so the scrolled bar has no tint.
-        scrolledContainerColor = Color.Transparent,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
       ),
     scrollBehavior = scrollBehavior,
     modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
@@ -377,7 +377,7 @@ private fun DetailContent(
         .testTag(DETAIL_SCROLL_TAG)
         .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
         .fadeOverflowToBackground(
-          scrollState.canScrollBackward,
+          false,
           backgroundPainter,
           backgroundGeometry.size,
           viewportOrigin - backgroundGeometry.origin,

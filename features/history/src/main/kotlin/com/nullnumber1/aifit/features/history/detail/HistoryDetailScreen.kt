@@ -592,7 +592,7 @@ private fun ContentBody(
         TopAppBarDefaults.topAppBarColors(
           containerColor = Color.Transparent,
           // The fade below the bar ends in the pixels behind it, so the scrolled bar has no tint.
-          scrolledContainerColor = Color.Transparent,
+          scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
       scrollBehavior = scroll,
     )
@@ -602,7 +602,7 @@ private fun ContentBody(
         .testTag(DETAIL_SCROLL_TAG)
         .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
         .fadeOverflowToBackground(
-          topBar.contentScroll.canScrollBackward,
+          false,
           backgroundPainter,
           backgroundGeometry.size,
           viewportOrigin - backgroundGeometry.origin,

@@ -40,7 +40,7 @@ internal constructor(
    * Hides the mark of [followCursor] from accessibility services. They would take every move of the
    * cursor for a change of the text, and TalkBack would then skip the move itself.
    */
-  val plainSemantics: Modifier = Modifier.semantics { editableText = AnnotatedString(value.text) }
+  val plainSemantics: Modifier = Modifier
 }
 
 /**

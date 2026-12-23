@@ -264,7 +264,7 @@ private fun ContentBody(
             unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
           ),
         maxLines = 1,
-        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics { contentDescription = searchLabel },
       )
       val filtersDescription =
         pluralStringResource(R.plurals.catalog_filters_count, activeFilters, activeFilters)
