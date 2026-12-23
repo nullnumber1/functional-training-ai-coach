@@ -63,7 +63,7 @@ internal fun EquipmentPickerSheetContent(
     }
   // The carried picker is already named by its title; a place picker names the place under it.
   val subtitle = if (target is PickerTarget.Place) placeName?.takeIf { it.isNotBlank() } else null
-  SheetBody(title, subtitle) {
+  SheetBody(title, subtitle = subtitle) {
     EquipmentPickerBody(
       query = query,
       suggestions = suggestions,

@@ -87,15 +87,15 @@ internal fun TextValueSheetContent(
 }
 
 /**
- * Shared heading, spacing and scrolling for every settings sheet body. [scrolledModifier] stands
- * directly after the scroll of [scrollState].
+ * Shared heading, spacing and scrolling for every settings sheet body. [modifier] stands directly
+ * after the scroll of [scrollState], so it applies to the scrolled content.
  */
 @Composable
 internal fun SheetBody(
   title: String,
+  modifier: Modifier = Modifier,
   subtitle: String? = null,
   scrollState: ScrollState = rememberScrollState(),
-  scrolledModifier: Modifier = Modifier,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   FormColumn(
@@ -103,7 +103,7 @@ internal fun SheetBody(
       Modifier.fillMaxWidth()
         .imePadding()
         .verticalScroll(scrollState)
-        .then(scrolledModifier)
+        .then(modifier)
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),

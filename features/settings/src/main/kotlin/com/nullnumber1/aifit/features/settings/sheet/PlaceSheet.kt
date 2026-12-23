@@ -113,8 +113,8 @@ internal fun PlaceSheetContent(
       if (showDelete) R.string.settings_sheet_place_title
       else R.string.settings_sheet_new_place_title,
     ),
+    modifier = Modifier.keepCursorClearOfFades(scrollState),
     scrollState = scrollState,
-    scrolledModifier = Modifier.keepCursorClearOfFades(scrollState),
   ) {
     PlaceEditorBody(
       draft = draft,
