@@ -21,7 +21,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
@@ -93,19 +95,21 @@ private class CursorInViewNode(
   BringIntoViewModifierNode,
   FocusEventModifierNode,
   PointerInputModifierNode,
-  CompositionLocalConsumerModifierNode {
+  CompositionLocalConsumerModifierNode,
+  TraversableNode {
+  override val traverseKey: Any = CursorInViewKey
+
   /** The cursor of the focused field in the coordinates of the content; null when it is gone. */
   private var cursor: (() -> Rect?)? = null
   /** The cursor that waits for a possible second tap; null when it need not be shown any more. */
   private var pending: (() -> Rect?)? = null
-  /** What the field asked for last. A value: [cursor] always gives the present place. */
-  private var requested: RequestedCursor? = null
+  private val lastRequest = LastRequest()
   private var dragging: Job? = null
   /** Whether the finger that is or was on the screen has scrolled. */
   private var dragged = false
   /** For a container that is no [FormColumn]. */
   private val ownScroll = UserScroll(object : BringIntoViewSpec {})
-  private val userScroll: UserScroll
+  val userScroll: UserScroll
     get() = currentValueOf(LocalBringIntoViewSpec) as? UserScroll ?: ownScroll
 
   private var resizing: Job? = null
@@ -169,7 +173,7 @@ private class CursorInViewNode(
     if (focusState.hasFocus) return
     cursor = null
     pending = null
-    requested = null
+    lastRequest.forget()
   }
 
   override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
@@ -213,11 +217,9 @@ private class CursorInViewNode(
   ) {
     val area = { boundsInContent(childCoordinates, boundsProvider) }
     if (area()?.isCursor() == true) {
-      val request = RequestedCursor(childCoordinates, boundsProvider())
-      val moved = request != requested
-      requested = request
+      val repeated = lastRequest.isRepeatedBy(childCoordinates, boundsProvider())
       cursor = area
-      if (userScroll.wins && !moved) return
+      if (userScroll.wins && repeated) return
       pending = area
       showPending(area)
     } else {
@@ -288,11 +290,28 @@ private class CursorInViewNode(
   }
 }
 
+private object CursorInViewKey
+
 /**
- * A place in the text and not in the form: the form may lay out its other parts anew under the
- * keyboard, and this does not move the cursor. [field] tells two fields of one form apart.
+ * What a field asked to show last. It is a place in the text and not in the form: the form may lay
+ * out its other parts anew under the keyboard, and this does not move the cursor.
  */
-private data class RequestedCursor(val field: LayoutCoordinates, val bounds: Rect?)
+private class LastRequest {
+  private var field: LayoutCoordinates? = null
+  private var bounds: Rect? = null
+
+  fun isRepeatedBy(field: LayoutCoordinates, bounds: Rect?): Boolean {
+    val repeated = this.field == field && this.bounds == bounds
+    this.field = field
+    this.bounds = bounds
+    return repeated
+  }
+
+  fun forget() {
+    field = null
+    bounds = null
+  }
+}
 
 private data class BringIntoViewAsElement(private val area: (Rect) -> Rect) :
   ModifierNodeElement<BringIntoViewAsNode>() {
@@ -307,12 +326,26 @@ private data class BringIntoViewAsElement(private val area: (Rect) -> Rect) :
   }
 }
 
+/**
+ * The shown area does not tell whether the cursor has moved: a whole field stays the same when the
+ * user types, and a part of it changes with the room above the keyboard. So a request that must not
+ * stop the scroll by the user, see [keepCursorClearOfFades], ends here.
+ */
 private class BringIntoViewAsNode(var area: (Rect) -> Rect) :
-  Modifier.Node(), BringIntoViewModifierNode {
+  Modifier.Node(), BringIntoViewModifierNode, FocusEventModifierNode {
+  private val lastRequest = LastRequest()
+
+  override fun onFocusEvent(focusState: FocusState) {
+    if (!focusState.hasFocus) lastRequest.forget()
+  }
+
   override suspend fun bringIntoView(
     childCoordinates: LayoutCoordinates,
     boundsProvider: () -> Rect?,
   ) {
+    val repeated = lastRequest.isRepeatedBy(childCoordinates, boundsProvider())
+    val form = findNearestAncestor(CursorInViewKey) as? CursorInViewNode
+    if (repeated && form?.userScroll?.wins == true) return
     bringIntoView { boundsInContent(childCoordinates, boundsProvider)?.let(area) }
   }
 }
