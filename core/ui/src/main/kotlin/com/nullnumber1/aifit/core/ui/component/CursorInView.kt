@@ -176,11 +176,26 @@ private class CursorInViewNode(
         touchedAt = pointerEvent.changes.maxOfOrNull { it.uptimeMillis }
         if (pointerEvent.type == PointerEventType.Press) dragged = false
         // A tap after the scroll: its keyboard brings the line back as usual.
-        else if (!dragged) userScroll.wins = false
+        else if (!dragged) {
+          userScroll.wins = false
+          showTappedCursor(pointerEvent.changes.first().position.y)
+        }
       }
       // The wheel of a mouse scrolls without a drag.
       PointerEventType.Scroll -> pending = null
     }
+  }
+
+  /**
+   * A tap that leaves the cursor where it is changes nothing in the field, so the field does not
+   * ask to show it. A tap that moves the cursor asks later and takes the place of this request.
+   */
+  private fun showTappedCursor(y: Float) {
+    val area = cursor ?: return
+    val line = area() ?: return
+    if (y !in line.top..line.bottom) return
+    pending = area
+    coroutineScope.launch { showPending(area) }
   }
 
   override fun onCancelPointerInput() {
@@ -195,11 +210,21 @@ private class CursorInViewNode(
     if (area()?.isCursor() == true) {
       cursor = area
       pending = area
-      awaitNoSecondTap()
-      // The user has scrolled away, or has moved the cursor again, and that move asks for itself.
-      if (pending !== area) return
-      pending = null
+      showPending(area)
+    } else {
+      show(area)
     }
+  }
+
+  private suspend fun showPending(area: () -> Rect?) {
+    awaitNoSecondTap()
+    // The user has scrolled away, or has moved the cursor again, and that move asks for itself.
+    if (pending !== area) return
+    pending = null
+    show(area)
+  }
+
+  private suspend fun show(area: () -> Rect?) {
     userScroll.wins = false
     bringIntoView { area()?.clearOfFades() }
   }
