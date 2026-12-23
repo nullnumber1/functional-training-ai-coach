@@ -50,7 +50,9 @@ private const val KEYBOARD_START_MS = 500L
  *
  * After a touch the screen waits until no second tap can follow. Otherwise the second tap would
  * land on another line, or only stop the scroll, and select no word. A scroll by the user in that
- * time wins: the screen does not go back to the cursor.
+ * time wins: the screen does not go back to the cursor. A field also asks again for a cursor that
+ * has not moved, for example when a keyboard that has just opened composes the word at the cursor.
+ * Such a request does not stop the scroll by the user either.
  *
  * When the viewport shrinks, usually under the keyboard, a line that was visible stays visible,
  * unless the user has just scrolled. The scroll container follows a covered field by itself too,
@@ -96,6 +98,8 @@ private class CursorInViewNode(
   private var cursor: (() -> Rect?)? = null
   /** The cursor that waits for a possible second tap; null when it need not be shown any more. */
   private var pending: (() -> Rect?)? = null
+  /** What the field asked for last. A value: [cursor] always gives the present place. */
+  private var requested: RequestedCursor? = null
   private var dragging: Job? = null
   /** Whether the finger that is or was on the screen has scrolled. */
   private var dragged = false
@@ -165,6 +169,7 @@ private class CursorInViewNode(
     if (focusState.hasFocus) return
     cursor = null
     pending = null
+    requested = null
   }
 
   override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
@@ -208,7 +213,11 @@ private class CursorInViewNode(
   ) {
     val area = { boundsInContent(childCoordinates, boundsProvider) }
     if (area()?.isCursor() == true) {
+      val request = RequestedCursor(childCoordinates, boundsProvider())
+      val moved = request != requested
+      requested = request
       cursor = area
+      if (userScroll.wins && !moved) return
       pending = area
       showPending(area)
     } else {
@@ -278,6 +287,12 @@ private class CursorInViewNode(
     )
   }
 }
+
+/**
+ * A place in the text and not in the form: the form may lay out its other parts anew under the
+ * keyboard, and this does not move the cursor. [field] tells two fields of one form apart.
+ */
+private data class RequestedCursor(val field: LayoutCoordinates, val bounds: Rect?)
 
 private data class BringIntoViewAsElement(private val area: (Rect) -> Rect) :
   ModifierNodeElement<BringIntoViewAsNode>() {
