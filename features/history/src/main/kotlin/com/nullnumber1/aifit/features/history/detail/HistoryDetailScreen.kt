@@ -553,6 +553,9 @@ private fun ContentBody(
           style =
             if (expanded) MaterialTheme.typography.titleMedium
             else MaterialTheme.typography.labelMedium,
+          // The scrolled bar has no tint of its own, so the small date lies on a tonal surface
+          // spot, where `onSurfaceVariant` drops below 4.5:1.
+          color = if (expanded) Color.Unspecified else MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           // M3 centres the title column in the collapsed row. The padding keeps the date clear of
           // the bar's bottom edge both when the row is 64 dp and when text grows past it.
