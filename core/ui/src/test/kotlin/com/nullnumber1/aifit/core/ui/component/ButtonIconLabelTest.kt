@@ -90,7 +90,14 @@ class ButtonIconLabelTest {
               )
             }
             Button(onClick = {}, modifier = Modifier.fillMaxWidth().testTag(PLAIN_BUTTON)) {
-              PlainContent()
+              // Placed by the row of the button itself, as before the shared composable.
+              Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.testTag(PLAIN_ICON),
+              )
+              Spacer(Modifier.width(8.dp))
+              Text(SHORT, style = MaterialTheme.typography.labelLarge)
             }
           }
         }
@@ -128,14 +135,6 @@ class ButtonIconLabelTest {
     val config = node.fetchSemanticsNode().config
     assertEquals(Role.Button, config[SemanticsProperties.Role])
     assertEquals(null, config.getOrNull(SemanticsProperties.ContentDescription))
-  }
-
-  /** Placed by the row of the button itself, as before the shared composable. */
-  @Composable
-  private fun PlainContent() {
-    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.testTag(PLAIN_ICON))
-    Spacer(Modifier.width(8.dp))
-    Text(SHORT, style = MaterialTheme.typography.labelLarge)
   }
 
   private fun capture(mode: ThemeMode, name: String) {
