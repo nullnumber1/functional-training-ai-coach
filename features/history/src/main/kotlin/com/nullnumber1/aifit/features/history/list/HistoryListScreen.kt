@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -104,14 +103,12 @@ internal fun HistoryListContent(
       EmptyState(
         title = stringResource(R.string.history_empty_title),
         body = stringResource(R.string.history_empty_body),
-        icon = Icons.Filled.DateRange,
         modifier = modifier.fillMaxSize(),
       )
     HistoryListUiState.Error ->
       EmptyState(
         title = stringResource(R.string.history_list_error_title),
         body = stringResource(R.string.history_list_error_body),
-        icon = Icons.Filled.Warning,
         modifier = modifier.fillMaxSize(),
       )
     is HistoryListUiState.Content ->

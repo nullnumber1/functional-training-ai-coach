@@ -1,19 +1,21 @@
 package com.nullnumber1.aifit.features.settings.sheet
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
@@ -27,9 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
-import com.nullnumber1.aifit.core.ui.component.FormColumn
-import com.nullnumber1.aifit.core.ui.component.NamedTextField
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.settings.R
@@ -70,40 +69,31 @@ internal fun TextValueSheetContent(
   error: String? = null,
 ) {
   SheetBody(title) {
-    NamedTextField(title) { name ->
-      OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        trailingIcon = name,
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
-    }
+    OutlinedTextField(
+      value = value,
+      onValueChange = onValueChange,
+      isError = error != null,
+      supportingText = error?.let { { Text(it) } },
+      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth(),
+    )
     SaveButton(onSave, Modifier.fillMaxWidth(), value.isNotBlank())
   }
 }
 
-/**
- * Shared heading, spacing and scrolling for every settings sheet body. [modifier] stands directly
- * after the scroll of [scrollState], so it applies to the scrolled content.
- */
+/** Shared heading, spacing and scrolling for every settings sheet body. */
 @Composable
 internal fun SheetBody(
   title: String,
-  modifier: Modifier = Modifier,
   subtitle: String? = null,
-  scrollState: ScrollState = rememberScrollState(),
   content: @Composable ColumnScope.() -> Unit,
 ) {
-  FormColumn(
+  Column(
     modifier =
       Modifier.fillMaxWidth()
         .imePadding()
-        .verticalScroll(scrollState)
-        .then(modifier)
+        .verticalScroll(rememberScrollState())
         .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
         .sheetBottomInset(),
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
@@ -137,11 +127,13 @@ internal fun SaveButton(
       modifier.heightIn(min = AppTheme.sizes.primaryAction).testTag(SettingsSheetTags.SAVE),
     enabled = enabled,
   ) {
-    ButtonIconLabel(
-      icon = Icons.Default.Check,
-      label = stringResource(R.string.settings_sheet_save),
-      iconModifier = Modifier.testTag(SettingsSheetTags.SAVE_ICON),
+    Icon(
+      Icons.Default.Check,
+      contentDescription = null,
+      modifier = Modifier.testTag(SettingsSheetTags.SAVE_ICON),
     )
+    Spacer(Modifier.width(AppTheme.spacing.s))
+    Text(stringResource(R.string.settings_sheet_save))
   }
 }
 

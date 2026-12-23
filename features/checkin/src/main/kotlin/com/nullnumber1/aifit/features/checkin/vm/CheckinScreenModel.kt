@@ -22,7 +22,6 @@ data class CheckinScreenModel(
   val modelDownloadDialog: Boolean = false,
   /** Downloaded and total whole MB, shown under the note field while a model arrives. */
   val modelDownloadMb: Pair<Int, Int>? = null,
-  val modelWaiting: Boolean = false,
   val lateGenerating: Boolean = false,
   val generationProgress: WorkoutStreamProgress? = null,
   val generationElapsedSeconds: Int? = null,

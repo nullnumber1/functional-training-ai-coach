@@ -442,8 +442,6 @@ class WorkoutRunRouteTest {
   }
 
   private fun tapStart() {
-    // Each tap is a separate one: a quick second tap on the same button is ignored.
-    compose.mainClock.advanceTimeBy(BLOCK_CHANGE_TAP_DELAY_MS + 1)
     compose.onNodeWithContentDescription(app.getString(startLabel())).performClick()
   }
 

@@ -81,27 +81,23 @@ class SpeechDownloadJobService : JobService() {
     scope: CoroutineScope,
     notify: (Notification, Int) -> Unit,
     finish: (Boolean) -> Unit,
-  ): Job {
-    val run = scope.launch {
-      val watcher = watch(this, models, notify)
-      val state =
-        try {
-          awaitOutcome(models)
-        } finally {
-          watcher.cancel()
-        }
-      if (!isActive) return@launch
-      when (state) {
-        is SpeechModelState.Ready -> finish(false)
-        is SpeechModelState.Failed -> {
-          notify(failureNotification(), JobService.JOB_END_NOTIFICATION_POLICY_DETACH)
-          finish(state.reason == SpeechModelFailure.Network)
-        }
-        else -> finish(false)
+  ): Job = scope.launch {
+    val watcher = watch(this, models, notify)
+    val state =
+      try {
+        awaitOutcome(models)
+      } finally {
+        watcher.cancel()
       }
+    if (!isActive) return@launch
+    when (state) {
+      is SpeechModelState.Ready -> finish(false)
+      is SpeechModelState.Failed -> {
+        notify(failureNotification(), JobService.JOB_END_NOTIFICATION_POLICY_DETACH)
+        finish(state.reason == SpeechModelFailure.Network)
+      }
+      else -> finish(false)
     }
-    SpeechDownloads.trackAttempt(models, run)
-    return run
   }
 
   /**
@@ -204,7 +200,6 @@ class SpeechDownloadJobService : JobService() {
       is SpeechModelState.Installing -> SpeechDownloadDisplay.Installing
       is SpeechModelState.Failed -> SpeechDownloadDisplay.Failed
       is SpeechModelState.Ready -> SpeechDownloadDisplay.Ready
-      is SpeechModelState.WaitingForConnection,
       is SpeechModelState.NotInstalled -> SpeechDownloadDisplay.Idle
     }
 

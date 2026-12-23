@@ -67,13 +67,6 @@ class RunScreenLayoutInvariantsTest(
   }
 
   @Test
-  fun pausedHeroCard() {
-    val state = longAmrap()
-    renderRun(state.copy(timer = state.timer?.copy(paused = true)))
-    compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)
-  }
-
-  @Test
   fun forTimeHeroCard() {
     renderRun(longForTime())
     compose.assertLayoutInvariants(compose.onRoot(), exerciseNames = EXERCISE_NAMES)

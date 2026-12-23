@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +57,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.model.GeoPoint
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -135,8 +134,13 @@ internal fun MapEditor(
 
   Box(modifier.fillMaxSize().testTag(MapEditorTags.MAP)) {
     AndroidView({ host.view }, modifier = Modifier.matchParentSize())
-    if (loadState != MapLoadState.Content) {
-      Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerLow))
+    when (loadState) {
+      MapLoadState.Loading -> LoadingMap(Modifier.matchParentSize())
+      MapLoadState.Error ->
+        Box(
+          Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        )
+      MapLoadState.Content -> Unit
     }
     // Only a loaded map has a point to pick; the pin would cover the loading and error states.
     if (loadState == MapLoadState.Content) {
@@ -166,7 +170,7 @@ internal fun MapEditor(
   }
 }
 
-/** The actions at the bottom and the loading or error state in the height they leave free. */
+/** The actions at the bottom and, for a failed map, the error in the height they leave free. */
 @Composable
 private fun MapControls(
   loadState: MapLoadState,
@@ -176,11 +180,10 @@ private fun MapControls(
   modifier: Modifier = Modifier,
 ) {
   Column(modifier) {
-    when (loadState) {
-      MapLoadState.Loading -> LoadingMap(Modifier.weight(1f).fillMaxWidth())
-      MapLoadState.Error ->
-        ErrorMessage(onRetry = onRetry, modifier = Modifier.weight(1f).fillMaxWidth())
-      MapLoadState.Content -> Spacer(Modifier.weight(1f))
+    if (loadState == MapLoadState.Error) {
+      ErrorMessage(onRetry = onRetry, modifier = Modifier.weight(1f).fillMaxWidth())
+    } else {
+      Spacer(Modifier.weight(1f))
     }
     MapActions(canSet = loadState == MapLoadState.Content, onSet = onSet, onCancel = onCancel)
   }
@@ -212,12 +215,13 @@ private fun MapActions(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(MapEditorTags.SET),
     ) {
-      ButtonIconLabel(
-        icon = Icons.Default.Check,
-        label = stringResource(R.string.settings_map_set),
-        iconModifier = Modifier.testTag(MapEditorTags.SET_ICON),
-        style = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+      Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        modifier = Modifier.testTag(MapEditorTags.SET_ICON),
       )
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(stringResource(R.string.settings_map_set), textAlign = TextAlign.Center)
     }
     Button(
       onClick = onCancel,
@@ -266,16 +270,10 @@ private fun MapStatusBarAppearance(dark: Boolean) {
   }
 }
 
-/** The loading indicator centered in the safe area above the actions. */
 @Composable
 private fun LoadingMap(modifier: Modifier = Modifier) {
-  Box(
-    modifier.windowInsetsPadding(
-      WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-    ),
-    contentAlignment = Alignment.Center,
-  ) {
-    LoadingIndicator(Modifier.testTag(MapEditorTags.LOADING))
+  Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    LoadingIndicator(Modifier.align(Alignment.Center).testTag(MapEditorTags.LOADING))
   }
 }
 

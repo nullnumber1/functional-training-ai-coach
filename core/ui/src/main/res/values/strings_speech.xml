@@ -6,7 +6,6 @@
   <string name="speech_model_download">Download</string>
   <string name="speech_model_cancel">Cancel</string>
   <!-- F11/F14: the shared download status under the model row and in onboarding. -->
-  <string name="speech_model_waiting">Waiting for a connection</string>
   <string name="speech_model_downloading">Downloading</string>
   <string name="speech_model_download_progress">%1$d of %2$d MB</string>
   <string name="speech_model_installing">Installing</string>

@@ -2,16 +2,19 @@ package com.nullnumber1.aifit.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,11 +64,9 @@ fun ErrorState(
       onClick = onRetry,
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
     ) {
-      ButtonIconLabel(
-        icon = Icons.Filled.Refresh,
-        label = stringResource(R.string.error_state_retry),
-        style = MaterialTheme.typography.labelLarge,
-      )
+      Icon(Icons.Filled.Refresh, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(stringResource(R.string.error_state_retry), style = MaterialTheme.typography.labelLarge)
     }
   }
 }

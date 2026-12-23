@@ -33,7 +33,8 @@ internal object WidgetMidnightRefresh {
   @Synchronized
   fun sync(context: Context, now: Instant, zone: ZoneId) {
     val alarms = checkNotNull(context.getSystemService(AlarmManager::class.java))
-    if (!hasPinnedWidgets(context)) {
+    val provider = ComponentName(context, NextWorkoutWidgetReceiver::class.java)
+    if (AppWidgetManager.getInstance(context).getAppWidgetIds(provider).isEmpty()) {
       operation(context, PendingIntent.FLAG_NO_CREATE)?.let(alarms::cancel)
       return
     }
@@ -52,11 +53,6 @@ internal object WidgetMidnightRefresh {
       Intent(context, WidgetDateChangeReceiver::class.java).setAction(ACTION),
       flag or PendingIntent.FLAG_IMMUTABLE,
     )
-}
-
-internal fun hasPinnedWidgets(context: Context): Boolean {
-  val provider = ComponentName(context, NextWorkoutWidgetReceiver::class.java)
-  return AppWidgetManager.getInstance(context).getAppWidgetIds(provider).isNotEmpty()
 }
 
 /** The first moment of the local day after [now], also where a clock change skips 00:00. */

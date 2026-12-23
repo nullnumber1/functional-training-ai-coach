@@ -26,15 +26,11 @@ internal class EditableRunWorkouts(private val base: FakeRunWorkouts) : WorkoutR
   val edits = mutableListOf<Edit>()
   var failApply = false
 
-  /** Runs before the change is visible. */
-  var beforeApply: suspend () -> Unit = {}
-
   /** Runs after the change is visible and before the caller gets the answer. */
   var afterApply: suspend () -> Unit = {}
 
   override suspend fun applyEdit(id: String, edit: Edit) {
     if (failApply) error("synthetic stale plan")
-    beforeApply()
     edits += edit
     base.flow.update { current -> current?.copy(plan = edit.after, edits = current.edits + edit) }
     afterApply()

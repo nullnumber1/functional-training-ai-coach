@@ -47,6 +47,7 @@ import com.nullnumber1.aifit.features.workout.edit.ExercisePickerSheet
 import com.nullnumber1.aifit.features.workout.edit.ItemEditSheet
 import com.nullnumber1.aifit.features.workout.edit.TimerEditSheet
 import com.nullnumber1.aifit.features.workout.edit.filterOptions
+import com.nullnumber1.aifit.features.workout.model.ItemUi
 import com.nullnumber1.aifit.features.workout.preview.PreviewMessage
 import com.nullnumber1.aifit.features.workout.run.ui.RunPlanList
 import com.nullnumber1.aifit.features.workout.run.ui.RunScreenState
@@ -209,6 +210,7 @@ fun WorkoutRunRoute(
     sheet,
     adjust,
     snackbarHostState,
+    state.blockItems(),
     RunSheetActions(onAdjustEvent = onAdjustEvent),
   )
 
@@ -265,6 +267,7 @@ private fun RunSheets(
   sheet: RunSheet?,
   adjust: RunAdjustments?,
   snackbarHostState: SnackbarHostState,
+  items: List<ItemUi>,
   actions: RunSheetActions,
 ) {
   val dismissSheet = { actions.onAdjustEvent(RunAdjustEvent.DismissSheet) }
@@ -286,7 +289,8 @@ private fun RunSheets(
     is RunSheet.TimerEdit -> RunTimerEditSheet(sheet, actions, dismissSheet, snackbarHostState)
     is RunSheet.ExercisePicker ->
       RunExercisePickerSheet(sheet, actions, dismissSheet, snackbarHostState)
-    is RunSheet.Technique -> RunTechniqueSheet(sheet, actions, dismissSheet, snackbarHostState)
+    is RunSheet.Technique ->
+      RunTechniqueSheet(sheet, items, actions, dismissSheet, snackbarHostState)
   }
 }
 
@@ -347,13 +351,12 @@ private fun RunExercisePickerSheet(
 @Composable
 private fun RunTechniqueSheet(
   open: RunSheet.Technique,
+  items: List<ItemUi>,
   actions: RunSheetActions,
   onDismiss: () -> Unit,
   snackbarHostState: SnackbarHostState,
 ) {
-  // The place and the plan come from one snapshot: the screen may already show a newer plan, where
-  // another exercise stands in this place.
-  val item = open.plan?.blocks?.getOrNull(open.block)?.items?.getOrNull(open.item)
+  val item = items.getOrNull(open.item)
   // A technique opened from the draft or a picker row shows that source, not the plan item.
   val draftItem = open.draft?.toItem()
   val fromPicker = open.returnTo is RunSheet.ExercisePicker
@@ -367,13 +370,13 @@ private fun RunTechniqueSheet(
       when {
         draftItem != null -> doseText(draftItem)
         fromPicker -> null
-        else -> item?.let { doseText(it) }
+        else -> item?.let { doseText(it.item) }
       },
     note =
       when {
         draftItem != null -> draftItem.note ?: draftItem.newExercise?.description
         fromPicker -> null
-        else -> item?.let { it.note ?: it.newExercise?.description }
+        else -> item?.item?.let { it.note ?: it.newExercise?.description }
       },
     onEdit =
       if (open.returnTo == null) {
@@ -385,6 +388,10 @@ private fun RunTechniqueSheet(
     snackbarHostState = snackbarHostState,
   )
 }
+
+/** Items of the current block, empty until the run is ready. */
+private fun RunScreenState.blockItems(): List<ItemUi> =
+  (this as? RunScreenState.Ready)?.run?.block?.items.orEmpty()
 
 /** The app targets API 35+, where notifications need a runtime grant. */
 private fun needsNotificationPermission(context: Context): Boolean =

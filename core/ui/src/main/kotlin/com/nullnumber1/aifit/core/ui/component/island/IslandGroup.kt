@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.ui.R
-import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
@@ -57,26 +57,37 @@ fun IslandGroup(
   content: IslandGroupScope.() -> Unit,
 ) {
   val scope = IslandGroupScopeImpl().apply(content)
-  Column(modifier = modifier.fillMaxWidth()) {
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+  ) {
     if (title != null) {
-      // The shared section title starts at the island edge and reads as a heading.
-      SectionHeader(title, modifier = Modifier.padding(bottom = AppTheme.spacing.s))
+      Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        // The title sits on the screen's TonalBackground, not on a container this composable
+        // paints: take the on-role that background provides so Vibrant palettes stay readable.
+        color = LocalContentColor.current,
+        modifier =
+          Modifier.padding(
+            horizontal = AppTheme.spacing.l,
+            vertical = AppTheme.spacing.xs,
+          ),
+      )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs)) {
-      scope.rows.forEachIndexed { index, row ->
-        key(row.key?.let { "user:$it" } ?: index) {
-          Box(
-            modifier =
-              Modifier.fillMaxWidth()
-                .clip(segmentedShape(index, scope.rows.size))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .semantics {
-                  this[IslandContentInset] = AppTheme.spacing.l
-                  this[IslandSegmentKey] = islandSegmentOf(index, scope.rows.size)
-                },
-          ) {
-            row.content()
-          }
+    scope.rows.forEachIndexed { index, row ->
+      key(row.key?.let { "user:$it" } ?: index) {
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .clip(segmentedShape(index, scope.rows.size))
+              .background(MaterialTheme.colorScheme.surfaceContainer)
+              .semantics {
+                this[IslandContentInset] = AppTheme.spacing.l
+                this[IslandSegmentKey] = islandSegmentOf(index, scope.rows.size)
+              },
+        ) {
+          row.content()
         }
       }
     }

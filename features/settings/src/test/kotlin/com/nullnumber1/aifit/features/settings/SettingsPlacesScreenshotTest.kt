@@ -51,9 +51,6 @@ class SettingsPlacesScreenshotTest {
 
   @Test fun placeSheetFontScaleTwo() = capturePlace(ThemeMode.Light, 2f, "places_sheet_font_2")
 
-  @Test
-  fun placeSheetDarkFontScaleTwo() = capturePlace(ThemeMode.Dark, 2f, "places_sheet_font_2_dark")
-
   @Test fun pickerFontScaleTwo() = capturePicker(ThemeMode.Light, 2f, "equipment_picker_font_2")
 
   @Test
@@ -311,16 +308,6 @@ class SettingsPlacesRussianScreenshotTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
-  fun placeSheetRussianFont1Dark() =
-    captureRussianPlace("places_sheet_ru_font_1_dark", ThemeMode.Dark)
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun placeSheetRussianFont2Dark() =
-    captureRussianPlace("places_sheet_ru_font_2_dark", ThemeMode.Dark)
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
   fun pickerRussianFont1() = captureRussianPicker("equipment_picker_ru_font_1")
 
   @Test
@@ -386,8 +373,7 @@ class SettingsPlacesRussianScreenshotTest {
     compose.assertContrastGuardAcrossThemes(themeSettings)
   }
 
-  private fun captureRussianPlace(name: String, mode: ThemeMode = ThemeMode.Light) {
-    themeSettings.value = ThemeSettings(mode = mode)
+  private fun captureRussianPlace(name: String) {
     compose.setContent {
       AppTheme(themeSettings.value) {
         Surface(Modifier.fillMaxSize()) {

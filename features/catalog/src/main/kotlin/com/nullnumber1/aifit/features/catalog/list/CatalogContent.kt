@@ -64,7 +64,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +74,6 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.R as CoreR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.CountBadge
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
@@ -243,19 +241,8 @@ private fun ContentBody(
       OutlinedTextField(
         value = state.filter.query,
         onValueChange = onQuery,
-        // The icon already gives the name, and the placeholder would repeat it in an empty field.
-        placeholder = {
-          Text(searchLabel, Modifier.semantics { hideFromAccessibility() }, maxLines = 1)
-        },
-        // The icon carries the name of the field. On the field itself the name would replace the
-        // typed text for a screen reader, and the cursor would move through the name.
-        leadingIcon = {
-          Icon(
-            Icons.Default.Search,
-            contentDescription = null,
-            modifier = Modifier.semantics { contentDescription = searchLabel },
-          )
-        },
+        placeholder = { Text(searchLabel, maxLines = 1) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         // The collapsed header moves the search and the filters onto the strongest patch of the
         // TonalBackground, too dark for onSurfaceVariant (DESIGN.md, "Color and contrast").
         colors =
@@ -264,7 +251,10 @@ private fun ContentBody(
             unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
           ),
         maxLines = 1,
-        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
+        modifier =
+          Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget).semantics {
+            contentDescription = searchLabel
+          },
       )
       val filtersDescription =
         pluralStringResource(R.plurals.catalog_filters_count, activeFilters, activeFilters)
@@ -280,11 +270,9 @@ private fun ContentBody(
               contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-          ButtonIconLabel(
-            icon = Icons.AutoMirrored.Filled.List,
-            label = stringResource(R.string.catalog_filters),
-            gap = AppTheme.spacing.xs,
-          )
+          Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+          Spacer(Modifier.width(AppTheme.spacing.xs))
+          Text(stringResource(R.string.catalog_filters))
           if (activeFilters > 0) {
             Spacer(Modifier.width(AppTheme.spacing.xs))
             CountBadge(activeFilters, Modifier.testTag(FILTERS_BADGE_TAG))
@@ -598,9 +586,10 @@ private fun EmptyBody(onClearFilters: () -> Unit) {
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      ButtonIconLabel(
-        icon = Icons.Default.Close,
-        label = stringResource(R.string.catalog_clear_filters),
+      Icon(Icons.Default.Close, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(
+        stringResource(R.string.catalog_clear_filters),
         style = MaterialTheme.typography.titleMedium,
       )
     }
@@ -635,11 +624,9 @@ private fun ErrorBody(onRetry: () -> Unit, modifier: Modifier = Modifier) {
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      ButtonIconLabel(
-        icon = Icons.Default.Refresh,
-        label = stringResource(R.string.catalog_retry),
-        style = MaterialTheme.typography.titleMedium,
-      )
+      Icon(Icons.Default.Refresh, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(stringResource(R.string.catalog_retry), style = MaterialTheme.typography.titleMedium)
     }
   }
 }

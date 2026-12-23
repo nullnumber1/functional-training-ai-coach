@@ -64,7 +64,7 @@ class CheckinViewModelTest {
     }
 
   @Test
-  fun `partner flag is off by default and is saved across process death`() =
+  fun `partner flag is off by default and is not saved across process death`() =
     runTest(dispatcher) {
       val handle = SavedStateHandle()
       val first = CheckinViewModel(FakeGenerator(), savedState = handle)
@@ -73,11 +73,11 @@ class CheckinViewModelTest {
 
       first.onEvent(CheckinReducer.Event.PartnerToggled)
       assertTrue(first.state.value.form.withPartner)
-      assertEquals(true, handle.get<Boolean>("withPartner"))
+      assertFalse("withPartner" in handle.keys())
 
       val second = CheckinViewModel(FakeGenerator(), savedState = handle)
       runCurrent()
-      assertTrue(second.state.value.form.withPartner)
+      assertFalse(second.state.value.form.withPartner)
     }
 
   @Test
@@ -299,14 +299,8 @@ class CheckinViewModelTest {
       assertEquals(1, models.downloads)
       SpeechDownloads.cancel(models)
 
-      models.publish(SpeechModelState.WaitingForConnection(167_000_000L))
-      advanceUntilIdle()
-      assertTrue(viewModel.state.value.modelWaiting)
-      assertEquals(DictationButtonState.Idle, viewModel.state.value.dictationButton)
-
       models.publish(SpeechModelState.Downloading(45_000_000L, 167_000_000L))
       advanceUntilIdle()
-      assertFalse(viewModel.state.value.modelWaiting)
       assertEquals(45 to 167, viewModel.state.value.modelDownloadMb)
       assertEquals(DictationButtonState.Busy, viewModel.state.value.dictationButton)
       viewModel.onDictate()

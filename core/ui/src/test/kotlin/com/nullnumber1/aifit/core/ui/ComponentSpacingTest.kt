@@ -26,7 +26,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.BlockFormat
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.EquipmentStatus
-import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BLOCK_HEADER_BADGES
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
@@ -404,7 +403,7 @@ class ComponentSpacingTest {
               onRetry = {},
             )
           } else {
-            EmptyState(title = "Пока нет тренировок", body = body, icon = AppIcons.Dumbbell)
+            EmptyState(title = "Пока нет тренировок", body = body)
           }
         }
       }

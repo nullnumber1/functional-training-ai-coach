@@ -1,10 +1,6 @@
 package com.nullnumber1.aifit.features.onboarding
 
 import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -69,7 +65,6 @@ class EquipmentPickerSheetBottomInsetTest {
 
   private fun checkSheet(navBarDp: Int) {
     compose.renderSheetWithNavigationBar(navBarDp) {
-      var query by remember { mutableStateOf("") }
       EquipmentPickerSheet(
         place =
           PlaceDraft(
@@ -79,8 +74,6 @@ class EquipmentPickerSheetBottomInsetTest {
             weatherMatters = false,
           ),
         pool = pool,
-        query = query,
-        onQuery = { query = it },
         onEvent = {},
         onAddCustom = { _, _ -> },
         onDismiss = {},

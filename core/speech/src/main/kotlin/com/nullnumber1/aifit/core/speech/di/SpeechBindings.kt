@@ -8,7 +8,6 @@ import com.nullnumber1.aifit.core.speech.Dictation
 import com.nullnumber1.aifit.core.speech.DownloadingSpeechModelManager
 import com.nullnumber1.aifit.core.speech.OfflineDictation
 import com.nullnumber1.aifit.core.speech.SherpaRecognizer
-import com.nullnumber1.aifit.core.speech.SpeechDownloads
 import com.nullnumber1.aifit.core.speech.SpeechModel
 import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import dev.zacsweers.metro.AppScope
@@ -31,13 +30,12 @@ object SpeechBindings {
   @SingleIn(AppScope::class)
   fun speechModels(application: Application): SpeechModelManager =
     DownloadingSpeechModelManager(
-        SpeechModel.GigaAmV4,
-        application.filesDir,
-        HttpClient(OkHttp) { install(HttpTimeout) { requestTimeoutMillis = null } },
-        Dispatchers.IO,
-        DefaultFreeSpace,
-      )
-      .also { SpeechDownloads.restore(application, it) }
+      SpeechModel.GigaAmV4,
+      application.filesDir,
+      HttpClient(OkHttp) { install(HttpTimeout) { requestTimeoutMillis = null } },
+      Dispatchers.IO,
+      DefaultFreeSpace,
+    )
 
   @Provides
   @SingleIn(AppScope::class)

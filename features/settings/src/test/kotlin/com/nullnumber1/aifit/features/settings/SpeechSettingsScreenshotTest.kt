@@ -73,7 +73,6 @@ class SpeechSettingsScreenshotTest {
     val cases =
       listOf(
         "not_installed" to SpeechModelUi.NotInstalled(archive),
-        "waiting" to SpeechModelUi.WaitingForConnection,
         "downloading" to SpeechModelUi.Downloading(45_000_000L, archive),
         "installing" to SpeechModelUi.Installing,
         "ready" to SpeechModelUi.Ready(248_000_000L),
@@ -98,29 +97,6 @@ class SpeechSettingsScreenshotTest {
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
   fun russianLargeFontLight() = captureRussian("settings_speech_ru_large_font_light")
-
-  @Test
-  @Config(qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun waitingLargeFont() = captureWaiting("settings_speech_waiting_font_2")
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 1f)
-  fun waitingRussian() = captureWaiting("settings_speech_waiting_ru")
-
-  @Test
-  @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun waitingRussianLargeFont() = captureWaiting("settings_speech_waiting_ru_font_2")
-
-  private fun captureWaiting(name: String) {
-    state = SpeechModelUi.WaitingForConnection
-    confirm = false
-    themeSettings.value = ThemeSettings()
-    compose.setContent { Screen() }
-    compose.waitForIdle()
-    compose.assertScreenLayout()
-    compose.assertNoMidWordLineBreaks()
-    captureGolden(name)
-  }
 
   private fun captureRussian(name: String) {
     val archive = SpeechModel.GigaAmV4.totalBytes

@@ -79,13 +79,6 @@ class SettingsLayoutInvariantsTest(
     compose.assertLayoutInvariants(compose.onRoot())
   }
 
-  @Test
-  fun waitingSpeechRowKeepsLayoutInvariants() {
-    val state = crowdedState("Home gym on the embankment near the park")
-    render(state.copy(speech = SpeechModelUi.WaitingForConnection))
-    compose.assertLayoutInvariants(compose.onRoot())
-  }
-
   private fun crowdedState(placeName: String) =
     previewSettingsUiState.copy(
       baseUrl = "https://api.anthropic.com/v1/",

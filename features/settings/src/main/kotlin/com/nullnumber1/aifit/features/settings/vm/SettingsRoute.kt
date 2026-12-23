@@ -25,8 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.ai.client.AiConfig
 import com.nullnumber1.aifit.core.ai.client.AiResult
@@ -93,8 +91,6 @@ fun SettingsRoute(
   mapHostFactory: MapHostFactory = MapLibreMapHostFactory,
 ) {
   val state by viewModel.state.collectAsStateWithLifecycle()
-  // The system may kill a stopped app without another callback.
-  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onEvent(SettingsEvent.AppStopped) }
   val resources = LocalResources.current
   val context = LocalContext.current
   val androidLocation =
@@ -285,7 +281,6 @@ private fun SettingsOverlays(
         onDictate = dictate,
         dictationButton = current.dictationButton,
         modelDownloadMb = current.modelDownloadMb,
-        modelWaiting = current.modelWaiting,
         messages = dictationMessages,
         canRetryDownload = canDownloadModel,
         onDictationRetry = onDownloadModel,

@@ -26,7 +26,6 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
-import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
 import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
@@ -51,7 +50,6 @@ fun SeedSheet(
   messages: Flow<SettingsDictationMessage?> = flowOf(null),
   canRetryDownload: Boolean = false,
   onDictationRetry: () -> Unit = {},
-  modelWaiting: Boolean = false,
 ) {
   // The new sheet state has no skipPartiallyExpanded flag: omitting PartiallyExpanded is the same.
   val sheetState =
@@ -70,7 +68,6 @@ fun SeedSheet(
       messages,
       canRetryDownload,
       onDictationRetry,
-      modelWaiting,
     )
   }
 }
@@ -87,7 +84,6 @@ internal fun SeedSheetContent(
   messages: Flow<SettingsDictationMessage?> = flowOf(null),
   canRetryDownload: Boolean = false,
   onDictationRetry: () -> Unit = {},
-  modelWaiting: Boolean = false,
 ) {
   // The sheet occupies its own dialog window, so dictation messages must be hosted here: a
   // snackbar in the Route window sits under the scrim and its Retry action is not reachable.
@@ -156,7 +152,6 @@ internal fun SeedSheetContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
               )
-              if (modelWaiting) SpeechModelWaitingText()
               modelDownloadMb?.let { (downloaded, total) ->
                 Text(
                   text =

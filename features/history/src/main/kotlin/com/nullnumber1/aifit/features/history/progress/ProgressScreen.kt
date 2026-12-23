@@ -55,7 +55,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.summary.Trend
 import com.nullnumber1.aifit.core.ui.R as CoreR
-import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.EmptyState
@@ -122,7 +121,6 @@ internal fun ProgressContent(
         EmptyState(
           title = stringResource(R.string.progress_empty_title),
           body = stringResource(R.string.progress_empty_body),
-          icon = AppIcons.Dumbbell,
           modifier = modifier.fillMaxSize(),
         )
       ProgressUiState.Error ->

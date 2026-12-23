@@ -88,7 +88,6 @@ private data class Progress(
   val confirmError: Boolean = false,
   val dictationButton: DictationButtonState = DictationButtonState.Idle,
   val modelDownloadMb: Pair<Int, Int>? = null,
-  val modelWaiting: Boolean = false,
   val modelDownloadDialog: Boolean = false,
 )
 
@@ -135,7 +134,6 @@ class WorkoutPreviewViewModel(
   private var dictationView: DictationView = DictationView.Free
   private var modelBusy = false
   private var modelDownloadMb: Pair<Int, Int>? = null
-  private var modelWaiting = false
   private var downloadRequested = false
   /** The one in-flight rework, kept so the strip can cancel it (F6). */
   private var reworkJob: Job? = null
@@ -171,7 +169,6 @@ class WorkoutPreviewViewModel(
             confirmError = p.confirmError,
             dictationButton = p.dictationButton,
             modelDownloadMb = p.modelDownloadMb,
-            modelWaiting = p.modelWaiting,
             modelDownloadDialog = p.modelDownloadDialog,
             inProgress = record.status == WorkoutStatus.InProgress,
             startBlocked = otherInProgress && record.status == WorkoutStatus.Generated,
@@ -555,14 +552,13 @@ class WorkoutPreviewViewModel(
 
   private fun onModelState(value: SpeechModelState) {
     modelBusy = value is SpeechModelState.Downloading || value is SpeechModelState.Installing
-    modelWaiting = value is SpeechModelState.WaitingForConnection
     modelDownloadMb =
       if (value is SpeechModelState.Downloading) {
         value.downloadedBytes.toMb() to value.totalBytes.toMb()
       } else {
         null
       }
-    progress.update { it.copy(modelDownloadMb = modelDownloadMb, modelWaiting = modelWaiting) }
+    progress.update { it.copy(modelDownloadMb = modelDownloadMb) }
     updateDictationButton()
     // A StateFlow replays its last failure; only a failure of our own download is worth reporting.
     if (value is SpeechModelState.Failed && downloadRequested) {

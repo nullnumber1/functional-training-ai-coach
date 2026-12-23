@@ -117,7 +117,6 @@ internal fun RunAdjustSheetContent(
         onDictate = { onEvent(RunAdjustEvent.Dictation.Toggle) },
         dictationButton = draft.dictationButton ?: DictationButtonState.Idle,
         modelDownloadMb = draft.modelDownloadMb,
-        modelWaiting = draft.modelWaiting,
         dictationAvailable = draft.dictationButton != null,
         timeSource = timeSource,
       )

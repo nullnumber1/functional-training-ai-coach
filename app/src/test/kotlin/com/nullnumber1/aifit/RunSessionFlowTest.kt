@@ -142,8 +142,6 @@ class RunSessionFlowTest {
     compose.waitForIdle()
     compose.onNodeWithText(label(WorkoutR.string.log_time_clock)).assertDoesNotExist()
 
-    // A quick second tap would be ignored: the measured time has to be seen first.
-    compose.mainClock.advanceTimeBy(TAP_WINDOW_MS)
     compose.onNodeWithText(label(WorkoutR.string.run_finish_workout)).performClick()
     runBlocking { completion.await() }
     compose.waitForIdle()
@@ -488,6 +486,5 @@ class RunSessionFlowTest {
 
   private companion object {
     const val PARK = "park"
-    const val TAP_WINDOW_MS = 600L
   }
 }

@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -37,10 +39,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -63,10 +64,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
@@ -74,28 +78,21 @@ import com.nullnumber1.aifit.core.model.Place
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.BodyArea
 import com.nullnumber1.aifit.core.ui.component.AppIcons
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.ChoiceButtonGroup
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
-import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.component.ShapedIcon
-import com.nullnumber1.aifit.core.ui.component.SpeechModelWaitingText
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
 import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
-import com.nullnumber1.aifit.core.ui.component.UserScroll
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
-import com.nullnumber1.aifit.core.ui.component.bringIntoViewAs
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.isLowWindowAboveKeyboard
-import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
-import com.nullnumber1.aifit.core.ui.component.rememberUserScroll
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -103,6 +100,8 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.LONG_MINU
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MAX_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERGY
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.coroutines.flow.collectLatest
 
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
@@ -133,7 +132,6 @@ fun CheckinScreen(
   onDictate: () -> Unit = {},
   dictationButton: DictationButtonState? = null,
   modelDownloadMb: Pair<Int, Int>? = null,
-  modelWaiting: Boolean = false,
   onPlace: (String) -> Unit = {},
   onToggleCarried: (EquipmentRef) -> Unit = {},
   onTogglePartner: () -> Unit = {},
@@ -148,8 +146,8 @@ fun CheckinScreen(
   // that is being edited, so it ends the form instead. The form itself stays in place: the field
   // keeps its focus, text and cursor when the keyboard opens and closes.
   val lowWindow = isLowWindowAboveKeyboard()
-  val userScroll = rememberUserScroll()
-  val noteView = rememberNoteView(lowWindow, userScroll)
+  val noteView = remember { NoteView() }
+  NoteInViewEffect(noteView, lowWindow)
   TonalBackground(
     modifier = modifier.fillMaxSize(),
     onGeometry = { backgroundGeometry = it },
@@ -173,8 +171,7 @@ fun CheckinScreen(
         }
       },
     ) { contentPadding ->
-      FormColumn(
-        userScroll = userScroll,
+      Column(
         modifier =
           Modifier.padding(contentPadding)
             .onSizeChanged { noteView.viewportHeight = it.height }
@@ -195,8 +192,6 @@ fun CheckinScreen(
               viewportOrigin - backgroundGeometry.origin,
             )
             .verticalScroll(scrollState)
-            // In a low window the whole field is shown instead of one line.
-            .keepCursorClearOfFades(scrollState) { !noteView.showsWholeField }
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
             .fillMaxWidth()
             .testTag(CheckinTags.SCROLL),
@@ -349,7 +344,6 @@ fun CheckinScreen(
           OutlinedTextField(
             value = input.value,
             onValueChange = input.onValueChange,
-            visualTransformation = input.followCursor,
             label = { Text(stringResource(R.string.checkin_note_label)) },
             trailingIcon =
               if (dictationButton == null) {
@@ -358,14 +352,36 @@ fun CheckinScreen(
                 { DictationButton(state = dictationButton, onClick = onDictate) }
               },
             supportingText = {
-              NoteSupportingText(state.note.length, modelDownloadMb, modelWaiting)
+              Column {
+                Text(
+                  text =
+                    pluralStringResource(
+                      R.plurals.checkin_note_length,
+                      state.note.length,
+                      state.note.length,
+                      FREE_TEXT_MAX_LENGTH,
+                    ),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                modelDownloadMb?.let { (downloaded, total) ->
+                  Text(
+                    text =
+                      stringResource(
+                        R.string.checkin_model_download_progress,
+                        downloaded,
+                        total,
+                      ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              }
             },
             modifier =
               Modifier.fillMaxWidth()
-                .then(input.plainSemantics)
                 .onSizeChanged { noteView.fieldSize = it }
                 .bringIntoViewRequester(noteView.requester)
-                .bringIntoViewAs(noteView::areaToShow)
                 .onFocusChanged { noteView.focused = it.hasFocus },
             minLines = if (lowWindow) 1 else NOTE_LINES,
             // A long note scrolls inside the field, so the whole field fits above the keyboard.
@@ -374,41 +390,6 @@ fun CheckinScreen(
         }
         if (lowWindow) GenerateButton(state.canGenerate, onGenerate)
       }
-    }
-  }
-}
-
-/** The length of the note and, below it, the speech model that arrives or waits. */
-@Composable
-private fun NoteSupportingText(
-  length: Int,
-  modelDownloadMb: Pair<Int, Int>?,
-  modelWaiting: Boolean,
-) {
-  Column {
-    Text(
-      text =
-        pluralStringResource(
-          R.plurals.checkin_note_length,
-          length,
-          length,
-          FREE_TEXT_MAX_LENGTH,
-        ),
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
-    if (modelWaiting) SpeechModelWaitingText()
-    modelDownloadMb?.let { (downloaded, total) ->
-      Text(
-        text =
-          stringResource(
-            R.string.checkin_model_download_progress,
-            downloaded,
-            total,
-          ),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
     }
   }
 }
@@ -423,46 +404,26 @@ private class NoteView {
   var focused by mutableStateOf(false)
   var fieldSize by mutableStateOf(IntSize.Zero)
   var viewportHeight by mutableIntStateOf(0)
-
-  var lowWindow by mutableStateOf(false)
-  var fade by mutableFloatStateOf(0f)
-
-  /** A low window shows the whole field, if it fits, and not only the line with the cursor. */
-  val showsWholeField: Boolean
-    get() = lowWindow && fieldSize.height in 1..viewportHeight
-
-  fun areaToShow(line: Rect): Rect = if (showsWholeField) wholeField() else line
-
-  /** The field with as much of [fade] above and below it as the viewport has room for. */
-  fun wholeField(): Rect {
-    val margin = minOf(fade, (viewportHeight - fieldSize.height) / 2f)
-    return Rect(0f, -margin, fieldSize.width.toFloat(), fieldSize.height + margin)
-  }
 }
 
 /**
  * A focused field scrolls only its cursor into view. In a low window the whole field is brought
- * there again after every change of the space above the keyboard, clear of the scroll-edge fades,
- * unless the user has just scrolled away.
+ * there again after every change of the space above the keyboard, clear of the scroll-edge fades.
  */
 @Composable
-private fun rememberNoteView(lowWindow: Boolean, userScroll: UserScroll): NoteView {
-  val note = remember { NoteView() }
+private fun NoteInViewEffect(note: NoteView, lowWindow: Boolean) {
   val fade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
-  SideEffect {
-    note.lowWindow = lowWindow
-    note.fade = fade
-  }
-  LaunchedEffect(note, lowWindow, fade, userScroll) {
+  LaunchedEffect(note, lowWindow, fade) {
     if (!lowWindow) return@LaunchedEffect
     snapshotFlow { Triple(note.focused, note.fieldSize, note.viewportHeight) }
-      .collectLatest { (focused) ->
-        if (focused && note.showsWholeField && !userScroll.wins) {
-          note.requester.bringIntoView(note.wholeField())
-        }
+      .collectLatest { (focused, field, viewport) ->
+        if (!focused || field.height !in 1..viewport) return@collectLatest
+        val margin = minOf(fade, (viewport - field.height) / 2f)
+        note.requester.bringIntoView(
+          Rect(0f, -margin, field.width.toFloat(), field.height + margin),
+        )
       }
   }
-  return note
 }
 
 /** No second surface under the action: the pill floats on the tonal screen background. */
@@ -482,13 +443,66 @@ private fun GenerateButton(
         .heightIn(min = AppTheme.sizes.primaryAction)
         .testTag(CheckinTags.PINNED),
   ) {
-    ButtonIconLabel(
-      icon = Icons.Default.PlayArrow,
-      label = stringResource(R.string.checkin_generate),
-      iconModifier = Modifier.testTag(CheckinTags.GENERATE_ICON),
-      style = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+    GenerateLabel()
+  }
+}
+
+/**
+ * The icon and the label of the primary action as one centered group. A wrapped text is measured at
+ * the full width it was offered, which would leave the icon at the far edge of the pill, so the
+ * label takes the width of its longest line instead.
+ */
+@Composable
+private fun GenerateLabel() {
+  val density = LocalDensity.current
+  val iconSize = AppTheme.spacing.xl
+  var firstLineCenter by remember { mutableStateOf(0.dp) }
+  Row(verticalAlignment = Alignment.Top) {
+    Icon(
+      Icons.Default.PlayArrow,
+      contentDescription = null,
+      modifier =
+        Modifier.size(iconSize)
+          .offset {
+            val offset = (firstLineCenter - iconSize / 2).coerceAtLeast(0.dp)
+            IntOffset(0, offset.roundToPx())
+          }
+          .testTag(CheckinTags.GENERATE_ICON),
+    )
+    Spacer(Modifier.width(AppTheme.spacing.s))
+    // Written by the text while it is measured and read right after, in the same measure pass.
+    val lines = remember { LabelLines() }
+    Text(
+      text = stringResource(R.string.checkin_generate),
+      style = MaterialTheme.typography.titleMedium,
+      textAlign = TextAlign.Center,
+      onTextLayout = { layout ->
+        lines.layout = layout
+        firstLineCenter =
+          with(density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2f).toDp() }
+      },
+      modifier =
+        Modifier.layout { measurable, constraints ->
+          val placeable = measurable.measure(constraints)
+          val start = lines.start()
+          layout(lines.end(placeable.width) - start, placeable.height) {
+            placeable.place(-start, 0)
+          }
+        },
     )
   }
+}
+
+/** Horizontal extent of the widest line of a centered label, in whole pixels. */
+private class LabelLines {
+  var layout: TextLayoutResult? = null
+
+  fun start(): Int =
+    layout?.let { text -> floor((0 until text.lineCount).minOf(text::getLineLeft)).toInt() } ?: 0
+
+  fun end(width: Int): Int =
+    layout?.let { text -> ceil((0 until text.lineCount).maxOf(text::getLineRight)).toInt() }
+      ?: width
 }
 
 /** One check-in input: an island with an anchor icon and a section header above its control. */

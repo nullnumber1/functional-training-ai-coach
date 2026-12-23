@@ -21,18 +21,12 @@ object FadeEdgeCoverageRules {
     mapOf(
       "features/catalog/src/main/kotlin/com/nullnumber1/aifit/features/catalog/list/CatalogContent.kt" to
         "CatalogScrollEdgeTest",
-      "features/catalog/src/main/kotlin/com/nullnumber1/aifit/features/catalog/detail/ExerciseDetailScreen.kt" to
-        "ExerciseDetailScrollEdgeTest",
       "features/checkin/src/main/kotlin/com/nullnumber1/aifit/features/checkin/CheckinScreen.kt" to
         "CheckinScrollEdgeTest",
       "features/checkin/src/main/kotlin/com/nullnumber1/aifit/features/checkin/today/TodayScreen.kt" to
         "TodayFadeEdgeTest",
       "features/history/src/main/kotlin/com/nullnumber1/aifit/features/history/HistorySwitcherScreen.kt" to
         "HistoryScrolledEdgeTest",
-      "features/history/src/main/kotlin/com/nullnumber1/aifit/features/history/detail/HistoryDetailScreen.kt" to
-        "HistoryDetailScrollEdgeTest",
-      "features/settings/src/main/kotlin/com/nullnumber1/aifit/features/settings/SettingsContent.kt" to
-        "SettingsScrollEdgeTest",
       "features/summary/src/main/kotlin/com/nullnumber1/aifit/features/summary/SummaryScreen.kt" to
         "SummaryScrollEdgeTest",
       "features/workout/src/main/kotlin/com/nullnumber1/aifit/features/workout/preview/WorkoutPreviewScreen.kt" to

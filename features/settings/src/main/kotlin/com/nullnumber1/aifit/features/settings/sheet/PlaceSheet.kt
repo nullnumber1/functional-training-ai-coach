@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -45,7 +44,6 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
-import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.displayText
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
@@ -107,14 +105,11 @@ internal fun PlaceSheetContent(
   locationSearch: LocationSearchUi = LocationSearchUi.Idle,
   confirmDelete: Boolean = false,
 ) {
-  val scrollState = rememberScrollState()
   SheetBody(
     stringResource(
       if (showDelete) R.string.settings_sheet_place_title
       else R.string.settings_sheet_new_place_title,
     ),
-    modifier = Modifier.keepCursorClearOfFades(scrollState),
-    scrollState = scrollState,
   ) {
     PlaceEditorBody(
       draft = draft,
@@ -141,7 +136,6 @@ internal fun PlaceSheetContent(
       locationRow = {
         LocationSection(draft.location, locationQuery, locationSearch, onEvent)
       },
-      viewportHeight = { scrollState.viewportSize },
     )
   }
   if (confirmDelete) {

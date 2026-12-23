@@ -41,13 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -73,10 +69,8 @@ import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
-import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
-import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandChoiceRow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
@@ -84,7 +78,6 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.SwitchRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.messageRes
-import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.motion.SettledFlexibleTopAppBar
 import com.nullnumber1.aifit.core.ui.motion.rememberTwoRowsTopBar
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
@@ -146,15 +139,7 @@ fun SettingsContent(
   }
   val scrollState = rememberScrollState()
   val (scrollBehavior, topBarSettle) = rememberTwoRowsTopBar(showsContent = true, scrollState)
-  var backgroundGeometry by remember {
-    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
-  }
-  val backgroundPainter = rememberTonalBackgroundPainter()
-  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
-  TonalBackground(
-    modifier = modifier.fillMaxSize(),
-    onGeometry = { backgroundGeometry = it },
-  ) {
+  TonalBackground(modifier = modifier.fillMaxSize()) {
     Scaffold(
       modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
       containerColor = Color.Transparent,
@@ -166,13 +151,10 @@ fun SettingsContent(
             colors =
               TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
-                // The fade below the bar ends in the pixels behind it, so the scrolled bar has no
-                // tint.
-                scrolledContainerColor = Color.Transparent,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
               ),
             settle = topBarSettle,
             scrollBehavior = scrollBehavior,
-            modifier = Modifier.testTag(SettingsTags.TOP_BAR),
           )
           if (state.busy) {
             LinearWavyProgressIndicator(
@@ -188,18 +170,8 @@ fun SettingsContent(
     ) { contentPadding ->
       Column(
         modifier =
-          // The padding is outside the scroll: the viewport and its fade start below the header.
-          Modifier.padding(contentPadding)
-            .testTag(SettingsTags.SCROLL)
-            .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
-            .fadeOverflowToBackground(
-              scrollState.canScrollBackward,
-              backgroundPainter,
-              backgroundGeometry.size,
-              viewportOrigin - backgroundGeometry.origin,
-              fromTop = true,
-            )
-            .verticalScroll(scrollState)
+          Modifier.verticalScroll(scrollState)
+            .padding(contentPadding)
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
             .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
@@ -534,23 +506,6 @@ internal fun SpeechSection(
             },
             avoidCrowdedTrailing = true,
           )
-        SpeechModelUi.WaitingForConnection ->
-          IslandRow(
-            headline = headline,
-            leadingContent = {
-              SettingsRowAnchor(AppIcons.Mic)
-            },
-            supportingContent = {
-              SpeechModelDownloadStatus(SpeechDownloadStatus.WaitingForConnection)
-            },
-            trailing = {
-              RowTextAction(
-                text = stringResource(R.string.settings_speech_cancel),
-                onClick = onCancel,
-              )
-            },
-            avoidCrowdedTrailing = true,
-          )
         is SpeechModelUi.Downloading ->
           IslandRow(
             headline = headline,
@@ -845,8 +800,6 @@ private const val DISABLED_ALPHA = 0.6f
 
 /** Test tags for the parts of the screen that carry no text. */
 internal object SettingsTags {
-  const val TOP_BAR = "settings-top-bar"
-  const val SCROLL = "settings-scroll"
   const val BUSY = "settings-busy"
   const val BASE_URL_SEGMENT = "settings-base-url-segment"
   const val CHECKING = "settings-checking"
@@ -888,12 +841,6 @@ private fun ThemeModeUi.labelRes(): Int =
     ThemeModeUi.Light -> R.string.settings_theme_light
     ThemeModeUi.Dark -> R.string.settings_theme_dark
   }
-
-@Preview(name = "Speech settings, waiting for a connection")
-@Composable
-private fun SpeechSectionWaitingPreview() = AppTheme {
-  SpeechSection(SpeechModelUi.WaitingForConnection, {}, {}, {}, {}, {})
-}
 
 @Preview(name = "Speech settings, downloading, light")
 @Composable

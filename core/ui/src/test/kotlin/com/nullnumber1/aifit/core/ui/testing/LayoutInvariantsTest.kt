@@ -4,7 +4,6 @@ import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -40,7 +38,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -49,9 +46,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.component.BlockSummary
 import com.nullnumber1.aifit.core.ui.component.ButtonGroupOverflowSlot
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabelPart
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabelPartKey
 import com.nullnumber1.aifit.core.ui.component.FadeOverflowOrientation
 import com.nullnumber1.aifit.core.ui.component.FadedOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
@@ -480,63 +474,6 @@ class LayoutInvariantsTest {
 
     onClick = {}
     compose.assertLayoutInvariants(compose.onRoot())
-  }
-
-  @Test
-  fun `an icon far from its wrapped label is reported`() {
-    compose.setContent {
-      AppTheme {
-        Surface {
-          // The defect of #714: the wrapped text keeps the full width it was offered.
-          Button(onClick = {}, modifier = Modifier.width(260.dp)) {
-            Icon(
-              Icons.Default.Settings,
-              contentDescription = null,
-              modifier =
-                Modifier.semantics { this[ButtonIconLabelPartKey] = ButtonIconLabelPart.Icon },
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-              WRAPPED_LABEL,
-              textAlign = TextAlign.Center,
-              modifier =
-                Modifier.semantics { this[ButtonIconLabelPartKey] = ButtonIconLabelPart.Label },
-            )
-          }
-        }
-      }
-    }
-    val failure = runCatching { compose.assertLayoutInvariants(compose.onRoot()) }.exceptionOrNull()
-    assertNotNull("an icon far from its label was accepted", failure)
-    val message = failure!!.message!!
-    val gap = Regex("""the icon of "$WRAPPED_LABEL" is ([\d.]+) dp from its label""").find(message)
-    assertNotNull("the label and the gap are not named: $message", gap)
-    assertTrue(message, gap!!.groupValues[1].toFloat() > 12f)
-  }
-
-  @Test
-  fun `buttons with a wrapped label, a short label and no icon pass`() {
-    compose.setContent {
-      AppTheme {
-        Surface {
-          Column {
-            Button(onClick = {}, modifier = Modifier.width(260.dp)) {
-              ButtonIconLabel(Icons.Default.Settings, WRAPPED_LABEL)
-            }
-            Button(onClick = {}) { ButtonIconLabel(Icons.Default.Settings, "Открыть") }
-            Button(onClick = {}) {
-              ButtonIconLabel(Icons.Default.Settings, "Отправить", gap = AppTheme.spacing.xs)
-            }
-            Button(onClick = {}, modifier = Modifier.width(260.dp)) { Text(WRAPPED_LABEL) }
-          }
-        }
-      }
-    }
-    compose.assertLayoutInvariants(compose.onRoot())
-  }
-
-  private companion object {
-    const val WRAPPED_LABEL = "Местоположение спортплощадки"
   }
 }
 

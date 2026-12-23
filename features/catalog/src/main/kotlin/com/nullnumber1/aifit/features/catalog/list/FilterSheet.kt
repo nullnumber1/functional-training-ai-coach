@@ -3,9 +3,11 @@ package com.nullnumber1.aifit.features.catalog.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,7 +34,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.SectionHeader
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
@@ -183,12 +184,15 @@ fun FilterSheetContent(
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.primaryAction),
       shape = MaterialTheme.shapes.extraLarge,
     ) {
-      ButtonIconLabel(
-        icon = Icons.Default.Clear,
-        label = stringResource(R.string.catalog_clear_filters),
-        iconModifier = Modifier.testTag(CLEAR_FILTERS_ICON_TAG),
+      Icon(
+        Icons.Default.Clear,
+        contentDescription = null,
+        modifier = Modifier.testTag(CLEAR_FILTERS_ICON_TAG),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.xs))
+      Text(
+        stringResource(R.string.catalog_clear_filters),
         style = MaterialTheme.typography.titleMedium,
-        gap = AppTheme.spacing.xs,
       )
     }
   }

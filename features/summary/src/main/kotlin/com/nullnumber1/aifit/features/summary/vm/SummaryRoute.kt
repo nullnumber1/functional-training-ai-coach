@@ -159,7 +159,6 @@ fun SummaryRoute(
           onSave = { viewModel.onEvent(Event.Save) },
           dictationButton = ready.dictationButton,
           modelDownloadMb = ready.modelDownloadMb,
-          modelWaiting = ready.modelWaiting,
           debrief = ready.summary.debrief,
           debriefCallbacks = debriefCallbacks,
           reviewNames = ready.reviewNames,

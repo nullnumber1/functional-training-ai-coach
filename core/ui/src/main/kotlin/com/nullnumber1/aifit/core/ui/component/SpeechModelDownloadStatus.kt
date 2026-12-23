@@ -26,12 +26,9 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 /**
  * The visible part of a speech-model download, shared by the dictation surfaces (F11) and settings
- * (F14): the wait for a connection, progress with a determinate indicator, an installing state, or
- * a failure with its reason.
+ * (F14): progress with a determinate indicator, an installing state, or a failure with its reason.
  */
 sealed interface SpeechDownloadStatus {
-  data object WaitingForConnection : SpeechDownloadStatus
-
   data class Downloading(val downloadedBytes: Long, val totalBytes: Long) : SpeechDownloadStatus
 
   data object Installing : SpeechDownloadStatus
@@ -55,8 +52,8 @@ fun SpeechDownloadFailure.messageRes(): Int =
 
 /**
  * One status block for a speech-model download. [onRetry] draws the retry action; a host whose row
- * already retries on tap (settings) passes null. [onCancel] draws the cancel action of a waiting
- * download in the same way. [progressTag] lets a host keep its own test tag on the indicator.
+ * already retries on tap (settings) passes null. [progressTag] lets a host keep its own test tag on
+ * the indicator.
  */
 @Composable
 fun SpeechModelDownloadStatus(
@@ -64,23 +61,12 @@ fun SpeechModelDownloadStatus(
   modifier: Modifier = Modifier,
   progressTag: String = SpeechModelDownloadStatusTags.PROGRESS,
   onRetry: (() -> Unit)? = null,
-  onCancel: (() -> Unit)? = null,
 ) {
   Column(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
   ) {
     when (status) {
-      SpeechDownloadStatus.WaitingForConnection -> {
-        SpeechStatusText(stringResource(R.string.speech_model_waiting))
-        if (onCancel != null) {
-          SpeechStatusAction(
-            stringResource(R.string.speech_model_cancel),
-            onCancel,
-            Modifier.testTag(SpeechModelDownloadStatusTags.CANCEL),
-          )
-        }
-      }
       is SpeechDownloadStatus.Downloading ->
         // One merged node: the label, the size and the progress read as one announcement, and the
         // indicator's widened touch bounds do not count as a separate control next to the label.
@@ -124,39 +110,19 @@ fun SpeechModelDownloadStatus(
       is SpeechDownloadStatus.Failed -> {
         SpeechStatusText(stringResource(status.reason.messageRes()))
         if (onRetry != null) {
-          SpeechStatusAction(
-            stringResource(R.string.speech_model_retry),
-            onRetry,
-            Modifier.testTag(SpeechModelDownloadStatusTags.RETRY),
-          )
+          TextButton(
+            onClick = onRetry,
+            modifier =
+              Modifier.heightIn(min = AppTheme.sizes.touchTarget)
+                .testTag(SpeechModelDownloadStatusTags.RETRY),
+            contentPadding =
+              PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
+          ) {
+            Text(stringResource(R.string.speech_model_retry))
+          }
         }
       }
     }
-  }
-}
-
-/**
- * The wait for a connection in the supporting text of a dictation field, where the other screens
- * show the progress of the download.
- */
-@Composable
-fun SpeechModelWaitingText(modifier: Modifier = Modifier) {
-  Text(
-    text = stringResource(R.string.speech_model_waiting),
-    modifier = modifier,
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurface,
-  )
-}
-
-@Composable
-private fun SpeechStatusAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-  TextButton(
-    onClick = onClick,
-    modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
-    contentPadding = PaddingValues(horizontal = AppTheme.spacing.s, vertical = AppTheme.spacing.xs),
-  ) {
-    Text(text)
   }
 }
 
@@ -179,23 +145,6 @@ private const val HALF_MEGABYTE = BYTES_IN_MEGABYTE / 2
 object SpeechModelDownloadStatusTags {
   const val PROGRESS = "speech-model-download-progress"
   const val RETRY = "speech-model-download-retry"
-  const val CANCEL = "speech-model-download-cancel"
-}
-
-@Preview(name = "Speech model download status, waiting")
-@Composable
-private fun SpeechModelDownloadStatusWaitingPreview() {
-  AppTheme {
-    Surface {
-      SpeechModelDownloadStatus(SpeechDownloadStatus.WaitingForConnection, onCancel = {})
-    }
-  }
-}
-
-@Preview(name = "Speech model waiting text")
-@Composable
-private fun SpeechModelWaitingTextPreview() {
-  AppTheme { Surface { SpeechModelWaitingText() } }
 }
 
 @Preview(name = "Speech model download status, downloading")

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -62,8 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -71,9 +69,7 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -109,7 +105,6 @@ import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BadgeTone
 import com.nullnumber1.aifit.core.ui.component.BlockKindIcon
 import com.nullnumber1.aifit.core.ui.component.BlockSummary
-import com.nullnumber1.aifit.core.ui.component.ButtonIconLabel
 import com.nullnumber1.aifit.core.ui.component.DoseChip
 import com.nullnumber1.aifit.core.ui.component.DoseChipRow
 import com.nullnumber1.aifit.core.ui.component.EmptyState
@@ -120,22 +115,18 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.StatTileRow
 import com.nullnumber1.aifit.core.ui.component.StatusBadge
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
-import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.destructiveDialogButtonColors
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
-import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
-import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.label.AppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.DosePart
 import com.nullnumber1.aifit.core.ui.label.doseParts
 import com.nullnumber1.aifit.core.ui.label.doseText
 import com.nullnumber1.aifit.core.ui.label.formatNumber
-import com.nullnumber1.aifit.core.ui.label.hasMetconResultScore
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.metconResultParts
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
@@ -195,7 +186,6 @@ internal fun collapsedFadeOrientation(
 internal const val HISTORY_SUMMARY_CARD_TAG = "history_summary_card"
 internal const val DETAIL_BACK_ICON_TAG = "detail_back_icon"
 internal const val DETAIL_TOP_BAR_TAG = "detail_top_bar"
-internal const val DETAIL_SCROLL_TAG = "detail_scroll"
 internal const val DETAIL_BLOCK_HEADER_ICON_TAG = "detail_block_header_icon"
 internal const val DETAIL_BLOCK_HEADER_TEXT_TAG = "detail_block_header_text"
 internal const val DETAIL_BLOCK_HEADER_KIND_TAG = "detail_block_header_kind"
@@ -272,10 +262,7 @@ fun HistoryDetailScreen(
   val scrollState = rememberScrollState()
   val (scrollBehavior, topBarSettle) =
     rememberTwoRowsTopBar(showsContent = state is HistoryDetailUiState.Content, scrollState)
-  var backgroundGeometry by remember {
-    mutableStateOf(TonalBackgroundGeometry(Size.Zero, Offset.Zero))
-  }
-  TonalBackground(modifier.fillMaxSize(), onGeometry = { backgroundGeometry = it }) {
+  TonalBackground(modifier.fillMaxSize()) {
     when (state) {
       HistoryDetailUiState.Loading ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -284,7 +271,6 @@ fun HistoryDetailScreen(
           EmptyState(
             title = stringResource(R.string.history_detail_not_found_title),
             body = stringResource(R.string.history_detail_not_found_body),
-            icon = Icons.Default.Search,
           )
         }
       is HistoryDetailUiState.Error -> ErrorBody(state.message, onBack)
@@ -292,7 +278,6 @@ fun HistoryDetailScreen(
         ContentBody(
           state,
           TopBarHandles(scrollBehavior, topBarSettle, scrollState),
-          backgroundGeometry,
           onBack,
           onDeleteClick,
           onProcessNow,
@@ -388,10 +373,14 @@ private fun BackActionBody(onBack: () -> Unit, message: @Composable () -> Unit) 
       contentPadding =
         PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
     ) {
-      ButtonIconLabel(
-        icon = Icons.AutoMirrored.Filled.ArrowBack,
-        label = stringResource(R.string.history_detail_back),
-        iconModifier = Modifier.testTag(DETAIL_BACK_ICON_TAG),
+      Icon(
+        Icons.AutoMirrored.Filled.ArrowBack,
+        contentDescription = null,
+        modifier = Modifier.testTag(DETAIL_BACK_ICON_TAG),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(
+        stringResource(R.string.history_detail_back),
         style = MaterialTheme.typography.titleMedium,
       )
     }
@@ -507,7 +496,6 @@ private class ExpandedRowReport(private val settle: TwoRowsTopBarSettle, density
 private fun ContentBody(
   state: HistoryDetailUiState.Content,
   topBar: TopBarHandles,
-  backgroundGeometry: TonalBackgroundGeometry,
   onBack: () -> Unit,
   onDeleteClick: () -> Unit,
   onProcessNow: () -> Unit,
@@ -523,8 +511,6 @@ private fun ContentBody(
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
   val title = workoutTitle(state.title, state.isRunSession)
-  val backgroundPainter = rememberTonalBackgroundPainter()
-  var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
   Column(Modifier.fillMaxSize()) {
     TwoRowsTopAppBar(
       modifier = Modifier.testTag(DETAIL_TOP_BAR_TAG),
@@ -553,9 +539,6 @@ private fun ContentBody(
           style =
             if (expanded) MaterialTheme.typography.titleMedium
             else MaterialTheme.typography.labelMedium,
-          // The scrolled bar has no tint of its own, so the small date lies on a tonal surface
-          // spot, where `onSurfaceVariant` drops below 4.5:1.
-          color = if (expanded) Color.Unspecified else MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           // M3 centres the title column in the collapsed row. The padding keeps the date clear of
           // the bar's bottom edge both when the row is 64 dp and when text grows past it.
@@ -591,23 +574,13 @@ private fun ContentBody(
       colors =
         TopAppBarDefaults.topAppBarColors(
           containerColor = Color.Transparent,
-          // The fade below the bar ends in the pixels behind it, so the scrolled bar has no tint.
-          scrolledContainerColor = Color.Transparent,
+          scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
       scrollBehavior = scroll,
     )
     Column(
       Modifier.weight(1f)
         .fillMaxWidth()
-        .testTag(DETAIL_SCROLL_TAG)
-        .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
-        .fadeOverflowToBackground(
-          topBar.contentScroll.canScrollBackward,
-          backgroundPainter,
-          backgroundGeometry.size,
-          viewportOrigin - backgroundGeometry.origin,
-          fromTop = true,
-        )
         .nestedScroll(scroll.nestedScrollConnection)
         .verticalScroll(topBar.contentScroll)
         .padding(AppTheme.spacing.l),
@@ -734,11 +707,13 @@ private fun DebriefPendingActions(
           Modifier.fillMaxWidth()
             .heightIn(min = AppTheme.sizes.primaryAction * LocalDensity.current.fontScale),
       ) {
-        ButtonIconLabel(
-          icon = Icons.Filled.Refresh,
-          label = stringResource(R.string.history_detail_debrief_process_now),
-          loading = state.processing,
-        )
+        if (state.processing) {
+          LoadingIndicator()
+        } else {
+          Icon(Icons.Filled.Refresh, contentDescription = null)
+        }
+        Spacer(Modifier.width(AppTheme.spacing.s))
+        Text(stringResource(R.string.history_detail_debrief_process_now))
       }
       if (state.processError) {
         Text(
@@ -980,10 +955,9 @@ private fun BlocksSection(
                 ItemFactRow(item, block.metconResult != null, "$blockIndex:$index", onItemClick)
               }
             }
-            val metconResult = block.metconResult
-            if (metconResult != null && hasMetconResultScore(metconResult, block.format)) {
+            if (block.metconResult != null) {
               row("result") {
-                val result = metconResultParts(metconResult, block.format)
+                val result = metconResultParts(block.metconResult)
                 IslandRow(
                   stringResource(R.string.history_detail_result),
                   headlineStyle = MaterialTheme.typography.titleMedium,

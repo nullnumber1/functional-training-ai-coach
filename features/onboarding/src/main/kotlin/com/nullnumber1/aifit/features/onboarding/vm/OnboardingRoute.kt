@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -136,7 +134,6 @@ fun OnboardingRoute(
             EmptyState(
               title = stringResource(R.string.onboarding_load_error_title),
               body = stringResource(R.string.onboarding_load_error_body),
-              icon = Icons.Default.Warning,
               modifier = Modifier.weight(1f),
             )
             Button(
