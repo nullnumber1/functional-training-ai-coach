@@ -6,9 +6,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ai.usecase.AiFailureKind
 import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.history.BlockRating
+import com.nullnumber1.aifit.core.ui.testing.NoMagnifier
 import com.nullnumber1.aifit.features.summary.BlockSummary
+import com.nullnumber1.aifit.features.summary.DebriefUiState
 import com.nullnumber1.aifit.features.summary.R
 import com.nullnumber1.aifit.features.summary.SummaryScreen
 import com.nullnumber1.aifit.features.summary.SummaryTags
@@ -51,6 +54,8 @@ class SummaryFlingAcceptanceTest {
         onHowItWent = onNote,
         onDictate = {},
         onSave = {},
+        // The error of the coach leaves room under the note for the fling.
+        debrief = DebriefUiState.Failed(AiFailureKind.Server),
       )
     }
   }
@@ -77,6 +82,7 @@ class SummaryFlingAcceptanceTest {
   }
 
   @Test
+  @Config(shadows = [NoMagnifier::class])
   fun `the keyboard over a word selected by a double tap does not stop the fling`() {
     openNote(ONE_LINE)
     stage.tapAndFling(0, doubleTap = true)
