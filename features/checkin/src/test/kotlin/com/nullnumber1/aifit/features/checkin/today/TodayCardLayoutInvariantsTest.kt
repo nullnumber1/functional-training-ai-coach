@@ -91,8 +91,12 @@ class TodayCardLayoutInvariantsTest(
   fun errorWithSettings() =
     assertErrorLayout(GenerationErrorKind.CatalogUnavailable, R.string.today_settings)
 
-  @Test
-  fun runPlaceSheet() {
+  @Test fun runPlaceSheet() = assertRunPlaceSheet(Place("home", "Home", PlaceType.Home))
+
+  /** The only place is a row with an icon; its long name must not break inside a word. */
+  @Test fun runPlaceSheetWithOnePlace() = assertRunPlaceSheet()
+
+  private fun assertRunPlaceSheet(vararg others: Place) {
     compose.setContent {
       matrix.Content {
         AppTheme {
@@ -100,11 +104,7 @@ class TodayCardLayoutInvariantsTest(
             RunPlaceSheetContent(
               state =
                 RunPlacesUi(
-                  places =
-                    listOf(
-                      Place(LONG_PLACE_ID, LONG_PLACE, PlaceType.Outdoors),
-                      Place("home", "Home", PlaceType.Home),
-                    ),
+                  places = listOf(Place(LONG_PLACE_ID, LONG_PLACE, PlaceType.Outdoors), *others),
                   selectedId = LONG_PLACE_ID,
                 ),
               onSelect = {},

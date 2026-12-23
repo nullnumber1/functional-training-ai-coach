@@ -26,10 +26,9 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.history.detail.DETAIL_BACK_ICON_TAG
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailScreen
 import com.nullnumber1.aifit.features.history.detail.HistoryDetailUiState
-import com.nullnumber1.aifit.features.history.list.HistoryListScreen
 import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import com.nullnumber1.aifit.features.history.list.HistoryRowUi
-import com.nullnumber1.aifit.features.history.progress.ProgressScreen
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.progress.sparseProgress
 import java.time.LocalDate
 import java.util.Locale
@@ -187,7 +186,19 @@ class HistoryAuditGapsTest {
   fun `item 5 Russian double font error centering`() = checkErrorCentering()
 
   private fun checkChartInset() {
-    compose.setContent { AppTheme { ProgressScreen(sparseProgress, {}, {}) } }
+    compose.setContent {
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = sparseProgress,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
+      }
+    }
     val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
     val islandLeft = screen.left + px(AppTheme.spacing.l)
     val islandRight = screen.right - px(AppTheme.spacing.l)
@@ -214,7 +225,19 @@ class HistoryAuditGapsTest {
   }
 
   private fun checkLiftHeader() {
-    compose.setContent { AppTheme { ProgressScreen(sparseProgress, {}, {}) } }
+    compose.setContent {
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Progress,
+          onSelectView = {},
+          listState = HistoryListUiState.Loading,
+          progressState = sparseProgress,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
+      }
+    }
     val titleText = label(R.string.progress_top_set)
     val hintText = label(R.string.progress_trend_hint)
     assertWordsWhole(titleText)
@@ -235,7 +258,17 @@ class HistoryAuditGapsTest {
         PlaceLabel.Named("Outdoors"),
       )
     compose.setContent {
-      AppTheme { HistoryListScreen(HistoryListUiState.Content(listOf(row)), {}, {}) }
+      AppTheme {
+        HistorySwitcherScreen(
+          view = HistoryView.Workouts,
+          onSelectView = {},
+          listState = HistoryListUiState.Content(listOf(row)),
+          progressState = ProgressUiState.Loading,
+          onOpen = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
+        )
+      }
     }
     val title = text(rowTitle)
     val badge = text(label(R.string.history_status_completed))

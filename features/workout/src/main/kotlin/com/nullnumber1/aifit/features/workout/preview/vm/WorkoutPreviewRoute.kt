@@ -15,11 +15,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
@@ -92,10 +95,20 @@ fun WorkoutPreviewRoute(
     viewModel.onSheetEvent(PreviewSheetEvent.Dictation.Download)
   }
 
+  // Two quick taps on Start send two events; the run opens once until this screen is shown again.
+  var runOpened by remember { mutableStateOf(false) }
+  LifecycleResumeEffect(Unit) {
+    runOpened = false
+    onPauseOrDispose {}
+  }
   LaunchedEffect(viewModel) {
     viewModel.events.collect { event ->
       when (event) {
-        is PreviewEvent.OpenRun -> currentOnOpenRun(event.id)
+        is PreviewEvent.OpenRun ->
+          if (!runOpened) {
+            runOpened = true
+            currentOnOpenRun(event.id)
+          }
       }
     }
   }

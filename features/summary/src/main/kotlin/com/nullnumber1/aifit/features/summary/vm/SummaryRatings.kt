@@ -11,6 +11,10 @@ internal fun ratings(summary: SummaryUiState): Map<Int, BlockRating> =
     }
     .toMap()
 
+/** The `index:name` entries that keep the ratings in the saved state. */
+internal fun encodeRatings(ratings: Map<Int, BlockRating>): ArrayList<String> =
+  ArrayList(ratings.map { (index, rating) -> "$index:${rating.name}" })
+
 /** Reads the ratings back from the `index:name` entries of the saved state. */
 internal fun decodeRatings(encoded: List<String>): Map<Int, BlockRating> =
   encoded

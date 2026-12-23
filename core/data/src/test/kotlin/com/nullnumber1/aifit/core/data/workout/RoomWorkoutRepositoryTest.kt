@@ -511,11 +511,6 @@ class RoomWorkoutRepositoryTest {
 
   @Test
   fun `delete removes one workout with all child rows and keeps the others`() = runTest {
-    val kept = repo.createGenerated(plan("kept"), null, 1, at(0))
-    repo.start(kept)
-    val keptLog = SetLog(0, 0, 0, 30.0, 5, null, true)
-    repo.logSet(kept, keptLog)
-
     val removed = repo.createGenerated(plan("removed"), null, 1, at(10))
     repo.start(removed)
     val edit = Edit(at(11), EditSource.Manual, null, plan("removed"), plan("edited"))
@@ -525,6 +520,11 @@ class RoomWorkoutRepositoryTest {
     repo.logSet(removed, log)
     repo.saveMetconResult(removed, metcon)
     repo.complete(removed, feedback, at(20))
+
+    val kept = repo.createGenerated(plan("kept"), null, 1, at(30))
+    repo.start(kept)
+    val keptLog = SetLog(0, 0, 0, 30.0, 5, null, true)
+    repo.logSet(kept, keptLog)
 
     val original = repo.get(removed)!!
     assertEquals(listOf(edit), original.edits)
@@ -537,7 +537,7 @@ class RoomWorkoutRepositoryTest {
     assertNull(repo.get(removed))
     assertEquals(listOf(kept), repo.observeAll().first().map { it.id })
     val survivor = repo.get(kept)!!
-    // The unrelated in-progress workout is not touched by creating a new generated one.
+    // The unrelated in-progress workout is not touched by the deletion.
     assertEquals(WorkoutStatus.InProgress, survivor.status)
     assertEquals(listOf(keptLog), survivor.setLogs)
     val dbRows = db.openHelper.readableDatabase

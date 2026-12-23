@@ -26,6 +26,7 @@ import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.permission.DictationMessagesEffect
 import com.nullnumber1.aifit.core.ui.permission.dictationSnackbar
 import com.nullnumber1.aifit.core.ui.permission.openAppSettings
@@ -129,9 +130,10 @@ internal fun SeedSheetContent(
         ),
     ) {
       SheetBody(stringResource(R.string.settings_sheet_seed_title)) {
+        val input = rememberLimitedInput(value, FREE_TEXT_MAX_LENGTH, onValueChange)
         OutlinedTextField(
-          value = value,
-          onValueChange = onValueChange,
+          value = input.value,
+          onValueChange = input.onValueChange,
           label = { Text(stringResource(R.string.settings_sheet_seed_label)) },
           trailingIcon =
             dictationButton?.let { state ->

@@ -23,6 +23,7 @@
   <string name="widget_action_continue">Продолжить</string>
   <string name="widget_generate">Создать</string>
   <string name="widget_no_workouts_yet">Тренировок пока нет</string>
+  <string name="widget_loading">Загрузка</string>
   <string name="widget_last_workout_today">Последняя тренировка сегодня</string>
   <plurals name="widget_last_workout_days_ago">
     <item quantity="one">Последняя тренировка %1$d\u00A0день назад</item>

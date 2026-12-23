@@ -137,6 +137,31 @@ data class FeedbackEntity(
   val followUp: List<FollowUpTurn> = emptyList(),
 )
 
+/**
+ * The summary form of a workout in progress, before it is saved as [FeedbackEntity] (v8, F19). It
+ * is not part of [WorkoutWithDetails]: typing a note must not reload the lists of workouts, and a
+ * backup does not contain it.
+ */
+@Entity(
+  tableName = "debrief_draft",
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = WorkoutEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["workout_id"],
+        onDelete = ForeignKey.CASCADE,
+      ),
+    ],
+)
+data class DebriefDraftEntity(
+  @PrimaryKey @ColumnInfo(name = "workout_id") val workoutId: String,
+  val effort: Int?,
+  @ColumnInfo(name = "how_it_went") val howItWent: String,
+  @ColumnInfo(name = "block_ratings_json") val blockRatings: Map<Int, BlockRating>,
+  val revision: Long,
+)
+
 @Entity(tableName = "custom_exercise")
 data class CustomExerciseEntity(
   @PrimaryKey val id: String,

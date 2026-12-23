@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,18 +38,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -60,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
@@ -80,6 +90,8 @@ import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflow
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.isLowWindowAboveKeyboard
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.place.placeDisplayName
@@ -90,6 +102,7 @@ import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.MIN_ENERG
 import com.nullnumber1.aifit.features.checkin.CheckinUiState.Companion.SHORT_MINUTES
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlinx.coroutines.flow.collectLatest
 
 /** Entry point used by navigation: shows the default state until a host supplies callbacks. */
 @Composable
@@ -129,6 +142,12 @@ fun CheckinScreen(
   val scrollState = rememberScrollState()
   val backgroundPainter = rememberTonalBackgroundPainter()
   var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
+  // In a low window, also when only the keyboard makes it low, the action would cover the field
+  // that is being edited, so it ends the form instead. The form itself stays in place: the field
+  // keeps its focus, text and cursor when the keyboard opens and closes.
+  val lowWindow = isLowWindowAboveKeyboard()
+  val noteView = remember { NoteView() }
+  NoteInViewEffect(noteView, lowWindow)
   TonalBackground(
     modifier = modifier.fillMaxSize(),
     onGeometry = { backgroundGeometry = it },
@@ -138,29 +157,24 @@ fun CheckinScreen(
       containerColor = Color.Transparent,
       contentWindowInsets = WindowInsets.safeDrawing,
       bottomBar = {
-        // No second surface under the action: the pill floats on the tonal screen background.
-        Button(
-          onClick = onGenerate,
-          enabled = state.canGenerate,
-          shape = MaterialTheme.shapes.extraLarge,
-          modifier =
-            Modifier.fillMaxWidth()
-              .windowInsetsPadding(
+        if (!lowWindow) {
+          GenerateButton(
+            state.canGenerate,
+            onGenerate,
+            Modifier.windowInsetsPadding(
                 WindowInsets.safeDrawing.only(
                   WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                 ),
               )
-              .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-              .heightIn(min = AppTheme.sizes.primaryAction)
-              .testTag(CheckinTags.PINNED),
-        ) {
-          GenerateLabel()
+              .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m),
+          )
         }
       },
     ) { contentPadding ->
       Column(
         modifier =
           Modifier.padding(contentPadding)
+            .onSizeChanged { noteView.viewportHeight = it.height }
             // The fades wrap the scroll, not its content: their bounds must be the viewport,
             // otherwise the gradients land beyond the visible edges.
             .onGloballyPositioned { viewportOrigin = it.positionInWindow() }
@@ -326,9 +340,10 @@ fun CheckinScreen(
           Icons.Default.Edit,
           Modifier.entrance(6),
         ) {
+          val input = rememberLimitedInput(state.note, FREE_TEXT_MAX_LENGTH, onNote)
           OutlinedTextField(
-            value = state.note,
-            onValueChange = onNote,
+            value = input.value,
+            onValueChange = input.onValueChange,
             label = { Text(stringResource(R.string.checkin_note_label)) },
             trailingIcon =
               if (dictationButton == null) {
@@ -363,12 +378,72 @@ fun CheckinScreen(
                 }
               }
             },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 3,
+            modifier =
+              Modifier.fillMaxWidth()
+                .onSizeChanged { noteView.fieldSize = it }
+                .bringIntoViewRequester(noteView.requester)
+                .onFocusChanged { noteView.focused = it.hasFocus },
+            minLines = if (lowWindow) 1 else NOTE_LINES,
+            // A long note scrolls inside the field, so the whole field fits above the keyboard.
+            maxLines = if (lowWindow) LOW_WINDOW_NOTE_LINES else Int.MAX_VALUE,
           )
         }
+        if (lowWindow) GenerateButton(state.canGenerate, onGenerate)
       }
     }
+  }
+}
+
+private const val NOTE_LINES = 3
+private const val LOW_WINDOW_NOTE_LINES = 2
+
+/** What decides whether the note field can be shown whole. */
+@Stable
+private class NoteView {
+  val requester = BringIntoViewRequester()
+  var focused by mutableStateOf(false)
+  var fieldSize by mutableStateOf(IntSize.Zero)
+  var viewportHeight by mutableIntStateOf(0)
+}
+
+/**
+ * A focused field scrolls only its cursor into view. In a low window the whole field is brought
+ * there again after every change of the space above the keyboard, clear of the scroll-edge fades.
+ */
+@Composable
+private fun NoteInViewEffect(note: NoteView, lowWindow: Boolean) {
+  val fade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
+  LaunchedEffect(note, lowWindow, fade) {
+    if (!lowWindow) return@LaunchedEffect
+    snapshotFlow { Triple(note.focused, note.fieldSize, note.viewportHeight) }
+      .collectLatest { (focused, field, viewport) ->
+        if (!focused || field.height !in 1..viewport) return@collectLatest
+        val margin = minOf(fade, (viewport - field.height) / 2f)
+        note.requester.bringIntoView(
+          Rect(0f, -margin, field.width.toFloat(), field.height + margin),
+        )
+      }
+  }
+}
+
+/** No second surface under the action: the pill floats on the tonal screen background. */
+@Composable
+private fun GenerateButton(
+  enabled: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Button(
+    onClick = onClick,
+    enabled = enabled,
+    shape = MaterialTheme.shapes.extraLarge,
+    modifier =
+      Modifier.fillMaxWidth()
+        .then(modifier)
+        .heightIn(min = AppTheme.sizes.primaryAction)
+        .testTag(CheckinTags.PINNED),
+  ) {
+    GenerateLabel()
   }
 }
 

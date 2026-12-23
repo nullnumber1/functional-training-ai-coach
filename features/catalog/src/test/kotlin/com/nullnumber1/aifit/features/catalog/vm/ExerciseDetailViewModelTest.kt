@@ -139,6 +139,25 @@ class ExerciseDetailViewModelTest {
     }
 
   @Test
+  fun `a free run keeps its stored title in the state`() =
+    runTest(dispatcher) {
+      val vm =
+        ExerciseDetailViewModel(
+          OUTDOOR_RUN,
+          runCatalog(),
+          FakeWorkouts(listOf(runRecord("w1", day = 13))),
+          catalogZone,
+        )
+      vm.state.test {
+        assertEquals(ExerciseDetailUiState.Loading, awaitItem())
+        advanceUntilIdle()
+        val content = expectMostRecentItem() as ExerciseDetailUiState.Content
+        assertEquals("Run", content.lastSessions.single().workoutTitle)
+        cancelAndIgnoreRemainingEvents()
+      }
+    }
+
+  @Test
   fun `a merged id shows the done facts on the kept exercise detail`() =
     runTest(dispatcher) {
       val record =
@@ -175,9 +194,11 @@ class ExerciseDetailViewModelTest {
         assertEquals(
           listOf(
             syntheticSession(
-              LocalDate.of(2026, 12, 5),
-              listOf(SetFact(kg = null, reps = null, timeSec = 600, distanceM = 2_000.0)),
-            ),
+                LocalDate.of(2026, 12, 5),
+                listOf(SetFact(kg = null, reps = null, timeSec = 600, distanceM = 2_000.0)),
+              )
+              // One finished run block: a run session under its old id too.
+              .copy(isRunSession = true),
           ),
           content.lastSessions,
         )

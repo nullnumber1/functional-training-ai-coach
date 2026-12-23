@@ -100,6 +100,8 @@ Every edit is stored as a "before → after" change with a source (`manual` / `a
 ### F7. Performing a workout and timers
 **Workout screen**: current block, items, dose, technique cue (F12). Controls — `HorizontalFloatingToolbar` (start / pause / next block). Untimed `sets` blocks show the plan only: segmented groups per exercise with planned dose chips, no fact column, no tap-to-log and no set edit sheet (F8).
 
+**One workout at a time.** Only one workout is in progress. While it is, no other workout can be started: not a generated one from Today, the preview or a widget, and not a free run (F18). The storage refuses such a start and changes nothing, and the interface says to finish or cancel the current workout first. Today offers neither a new plan nor a run until then. A generation that was started earlier still saves its plan, which becomes available after the workout. Starting the workout in progress again is allowed. A store that already holds two workouts in progress stays readable: Today shows the latest one first.
+
 **Timer formats:**
 | Format | Parameters | Behavior |
 |---|---|---|
@@ -307,6 +309,7 @@ Reference: Voice (github.com/PaulWoitaschek/Voice, GPL-3.0: we take approaches, 
 - every new composable — `@Preview` and a screenshot test;
 - the run screen shows the plan only; the debrief review is the single dense plan-versus-actual table, not cards;
 - touch targets ≥ 48 dp, primary actions — in the bottom third of the screen.
+- low window (below 480 dp of height: landscape, split screen, a form above the keyboard): actions scroll with the content instead of being pinned, and the clock of a timed block is fully visible together with its controls; orientation is not locked.
 
 All of this is fixed in `DESIGN.md`.
 

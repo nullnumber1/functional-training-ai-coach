@@ -27,11 +27,14 @@ import com.nullnumber1.aifit.core.ui.testing.assertScreenLayout
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.core.ui.theme.ThemeMode
 import com.nullnumber1.aifit.core.ui.theme.ThemeSettings
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.LONG_RU_TITLE
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.PseudoLocaleAllow
 import com.nullnumber1.aifit.features.history.R
 import com.nullnumber1.aifit.features.history.assertTextWithinBounds
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
@@ -101,23 +104,28 @@ class HistoryListScreenScreenshotTest {
   private fun checkBadgeBelowPlace(title: String) {
     compose.setContent {
       AppTheme {
-        HistoryListScreen(
-          HistoryListUiState.Content(
-            listOf(
-              HistoryRowUi(
-                id = "audit",
-                date = LocalDate.of(2026, 12, 28),
-                title = title,
-                durationMinutes = 58,
-                blockKinds = listOf(BlockKind.Strength),
-                effort = 7,
-                status = WorkoutStatus.Cancelled,
-                place = PlaceLabel.Named(AUDIT_PLACE),
+        HistorySwitcherScreen(
+          view = HistoryView.Workouts,
+          onSelectView = {},
+          listState =
+            HistoryListUiState.Content(
+              listOf(
+                HistoryRowUi(
+                  id = "audit",
+                  date = LocalDate.of(2026, 12, 28),
+                  title = title,
+                  durationMinutes = 58,
+                  blockKinds = listOf(BlockKind.Strength),
+                  effort = 7,
+                  status = WorkoutStatus.Cancelled,
+                  place = PlaceLabel.Named(AUDIT_PLACE),
+                ),
               ),
             ),
-          ),
+          progressState = ProgressUiState.Loading,
           onOpen = {},
-          onOpenProgress = {},
+          onSelectExercise = {},
+          onRetryLoad = {},
         )
       }
     }
@@ -151,7 +159,17 @@ class HistoryListScreenScreenshotTest {
   fun `all visible texts come from resources`() {
     compose.setContent {
       AppTheme {
-        Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Workouts,
+            onSelectView = {},
+            listState = HistoryListUiState.Content(sampleHistoryRows),
+            progressState = ProgressUiState.Loading,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
       }
     }
     compose.waitForIdle()
@@ -211,7 +229,17 @@ class HistoryListScreenScreenshotTest {
   fun `month title starts at the first card edge`() {
     compose.setContent {
       AppTheme(ThemeSettings(mode = ThemeMode.Light)) {
-        Surface { HistoryListScreen(HistoryListUiState.Content(sampleHistoryRows), {}, {}) }
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Workouts,
+            onSelectView = {},
+            listState = HistoryListUiState.Content(sampleHistoryRows),
+            progressState = ProgressUiState.Loading,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
       }
     }
     val month =
@@ -323,7 +351,21 @@ class HistoryListScreenScreenshotTest {
 
   private fun capture(state: HistoryListUiState, mode: ThemeMode, name: String) {
     val settings = mutableStateOf(ThemeSettings(mode = mode))
-    compose.setContent { AppTheme(settings.value) { Surface { HistoryListScreen(state, {}, {}) } } }
+    compose.setContent {
+      AppTheme(settings.value) {
+        Surface {
+          HistorySwitcherScreen(
+            view = HistoryView.Workouts,
+            onSelectView = {},
+            listState = state,
+            progressState = ProgressUiState.Loading,
+            onOpen = {},
+            onSelectExercise = {},
+            onRetryLoad = {},
+          )
+        }
+      }
+    }
     compose.assertScreenLayout()
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")

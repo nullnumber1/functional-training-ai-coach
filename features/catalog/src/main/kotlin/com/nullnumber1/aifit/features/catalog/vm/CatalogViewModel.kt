@@ -51,6 +51,7 @@ class CatalogViewModel(
 ) : ViewModel() {
 
   private val filter = MutableStateFlow(CatalogFilter())
+  private var filterStarted = false
   private val confirming = MutableStateFlow<Set<String>>(emptySet())
   private val effects = Channel<CatalogEvent>(Channel.BUFFERED)
 
@@ -126,28 +127,46 @@ class CatalogViewModel(
   /** Navigation and snackbar signals; [CatalogRoute] is the only consumer. */
   val events: Flow<CatalogEvent> = effects.receiveAsFlow()
 
+  /** The filter to save, also while the list is loading or has failed. */
+  internal val currentFilter: CatalogFilter
+    get() = filter.value
+
+  /**
+   * Starts from the filter of the saved state. Only a new ViewModel takes it: after an input or an
+   * earlier restoration the saved filter is not newer than the current one.
+   */
+  internal fun restoreFilter(saved: CatalogFilter) {
+    if (!filterStarted) changeFilter { saved }
+  }
+
+  private fun changeFilter(change: (CatalogFilter) -> CatalogFilter) {
+    filterStarted = true
+    filter.value = change(filter.value)
+  }
+
   fun onQuery(query: String) {
-    filter.value = filter.value.copy(query = query)
+    changeFilter { it.copy(query = query) }
   }
 
   fun onTogglePattern(pattern: MovementPattern) {
-    val patterns = filter.value.patterns
-    filter.value =
-      filter.value.copy(
-        patterns = if (pattern in patterns) patterns - pattern else patterns + pattern,
+    changeFilter {
+      it.copy(
+        patterns = if (pattern in it.patterns) it.patterns - pattern else it.patterns + pattern,
       )
+    }
   }
 
   fun onToggleEquipment(equipment: Equipment) {
-    val selected = filter.value.equipment
-    filter.value =
-      filter.value.copy(
+    changeFilter {
+      val selected = it.equipment
+      it.copy(
         equipment = if (equipment in selected) selected - equipment else selected + equipment,
       )
+    }
   }
 
   fun clearFilters() {
-    filter.value = CatalogFilter()
+    changeFilter { CatalogFilter() }
   }
 
   fun openExercise(exerciseId: String) {

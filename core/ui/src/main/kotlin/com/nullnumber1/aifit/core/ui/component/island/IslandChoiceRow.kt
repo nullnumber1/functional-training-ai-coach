@@ -95,7 +95,6 @@ fun <T> IslandChoiceRow(
       }
     },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    contentPadding = PaddingValues(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs),
     modifier = modifier.heightIn(min = AppTheme.sizes.touchTarget),
   ) {
     Text(

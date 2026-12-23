@@ -104,6 +104,11 @@ class HistoryScrolledEdgeTest {
   fun `progress top fade meets the pinned switch at font scale two`() =
     checkTopFade(progress = true)
 
+  @Test
+  @Config(qualifiers = "ru-w411dp-h914dp-420dpi")
+  fun `progress top fade leaves no line at the density of a Pixel 7`() =
+    checkTopFade(progress = true)
+
   /** The switch is pinned over the viewport and stays transparent on the tonal background. */
   private fun checkTopFade(progress: Boolean = false) {
     if (progress) setProgress(ScrollState(0)) else setWorkouts(LazyListState())

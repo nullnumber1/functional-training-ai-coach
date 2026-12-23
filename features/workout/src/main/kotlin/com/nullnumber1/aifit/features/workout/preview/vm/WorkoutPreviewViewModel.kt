@@ -17,6 +17,7 @@ import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.WorkoutRecord
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.lockedBlocks
@@ -31,14 +32,10 @@ import com.nullnumber1.aifit.core.speech.SpeechModelManager
 import com.nullnumber1.aifit.core.speech.SpeechModelState
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.technique.techniqueContentFor
-import com.nullnumber1.aifit.core.ui.technique.techniqueOf
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
 import com.nullnumber1.aifit.features.workout.edit.ItemEditReducer
-import com.nullnumber1.aifit.features.workout.edit.ItemEditState
 import com.nullnumber1.aifit.features.workout.edit.TimerEditReducer
-import com.nullnumber1.aifit.features.workout.edit.TimerEditState
-import com.nullnumber1.aifit.features.workout.edit.exerciseInfo
 import com.nullnumber1.aifit.features.workout.edit.pickerOptions
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
 import com.nullnumber1.aifit.features.workout.model.PlanUiMapper
@@ -64,8 +61,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -112,6 +112,7 @@ class WorkoutPreviewViewModel(
 ) : ViewModel() {
 
   private val editor = PlanEditor(workouts, clock)
+  private val sheets = PreviewSheetStore(catalog, editor)
   /** Serializes preview edits so a repeated tap never applies the same stale plan snapshot. */
   private val writes = Mutex()
   /**
@@ -122,6 +123,8 @@ class WorkoutPreviewViewModel(
     TextFieldState(savedState.get<String>(KEY_FEEDBACK)?.limitFreeText().orEmpty())
   private val progress = MutableStateFlow(Progress(feedback = feedbackText()))
   private val mutableSheet = MutableStateFlow<PreviewSheet?>(null)
+  /** The plan as last read, so a dismissal can check its draft without waiting for a read. */
+  private var currentPlan: WorkoutPlan? = null
   private val navigation = Channel<PreviewEvent>(Channel.BUFFERED)
   private val messages = Channel<PreviewMessage>(Channel.BUFFERED)
   private var confirmationAttempt = 0
@@ -141,7 +144,8 @@ class WorkoutPreviewViewModel(
         catalog.observeAll(),
         catalog.observeTexts(),
         progress,
-      ) { record, exercises, texts, p ->
+        otherInProgress(),
+      ) { record, exercises, texts, p, otherInProgress ->
         if (record == null) {
           PreviewUiState.NotFound
         } else {
@@ -167,6 +171,7 @@ class WorkoutPreviewViewModel(
             modelDownloadMb = p.modelDownloadMb,
             modelDownloadDialog = p.modelDownloadDialog,
             inProgress = record.status == WorkoutStatus.InProgress,
+            startBlocked = otherInProgress && record.status == WorkoutStatus.Generated,
           )
         }
       }
@@ -184,7 +189,7 @@ class WorkoutPreviewViewModel(
 
   init {
     // Capture before the persistence collector writes its initial null over the saved descriptor.
-    val savedSheet = savedState.get<String>(KEY_SHEET)
+    val savedSheet = savedState.get<Any>(KEY_SHEET) as? String
     val storedFeedback = savedState.get<String>(KEY_FEEDBACK)
     if (storedFeedback != null && storedFeedback != progress.value.feedback) {
       savedState[KEY_FEEDBACK] = progress.value.feedback
@@ -192,21 +197,27 @@ class WorkoutPreviewViewModel(
     val restoreResolved = AtomicBoolean(savedSheet == null)
     viewModelScope.launch {
       mutableSheet.collect { sheet ->
-        if (restoreResolved.get()) savedState[KEY_SHEET] = encodeSheet(sheet)
+        if (restoreResolved.get()) savedState[KEY_SHEET] = sheets.encode(sheet, currentPlan)
       }
     }
     if (savedSheet != null) {
       viewModelScope.launch {
-        restoreSheet(savedSheet)
+        workouts.observe(workoutId).first()?.let { record ->
+          // Before the catalog is read: the plan collector may store a newer one meanwhile.
+          currentPlan = record.plan
+          val restored = sheets.restore(savedSheet, record)
+          if (restored != null) mutableSheet.compareAndSet(null, restored)
+        }
         restoreResolved.set(true)
         // A failed restore keeps its descriptor: another process death may retry with a newer plan.
-        mutableSheet.value?.let { savedState[KEY_SHEET] = encodeSheet(it) }
+        mutableSheet.value?.let { savedState[KEY_SHEET] = sheets.encode(it, currentPlan) }
       }
     }
     // A plan replaced outside this screen can invalidate the indices a sheet was opened for.
     viewModelScope.launch {
       workouts.observe(workoutId).collect { record ->
         val plan = record?.plan
+        if (plan != null) currentPlan = plan
         if (plan != null && mutableSheet.value?.isStale(plan) == true) {
           mutableSheet.value = null
         }
@@ -241,7 +252,7 @@ class WorkoutPreviewViewModel(
       is PreviewSheetEvent.OpenItem,
       is PreviewSheetEvent.OpenTechnique,
       is PreviewSheetEvent.OpenTimer -> openPosition(event)
-      is PreviewSheetEvent.OpenPicker -> openPicker(event.block, draft = null, item = null)
+      is PreviewSheetEvent.OpenPicker -> show { sheets.pickerSheet(it, event.block) }
       PreviewSheetEvent.OpenPickerFromItem -> openPickerFromItem()
       else -> onSheetContentEvent(event)
     }
@@ -267,9 +278,7 @@ class WorkoutPreviewViewModel(
           val sheet = current as? TimerEdit ?: return@update current
           sheet.copy(draft = TimerEditReducer.reduce(sheet.draft, event.event))
         }
-      // Closing a technique opened over a draft or the picker returns to that very sheet.
-      PreviewSheetEvent.Dismiss ->
-        mutableSheet.update { current -> (current as? Technique)?.returnTo }
+      PreviewSheetEvent.Dismiss -> mutableSheet.update { it?.sheetBelow(currentPlan) }
       else -> Unit
     }
   }
@@ -277,9 +286,10 @@ class WorkoutPreviewViewModel(
   /** The three ways to open a plan position's sheet: technique, item edit or timer edit. */
   private fun openPosition(event: PreviewSheetEvent) =
     when (event) {
-      is PreviewSheetEvent.OpenItem -> openItem(event.block, event.item)
-      is PreviewSheetEvent.OpenTechnique -> openTechnique(event.block, event.item)
-      is PreviewSheetEvent.OpenTimer -> openTimer(event.block)
+      is PreviewSheetEvent.OpenItem -> show { sheets.itemSheet(it, event.block, event.item) }
+      is PreviewSheetEvent.OpenTechnique ->
+        show { sheets.techniqueSheet(it, event.block, event.item) }
+      is PreviewSheetEvent.OpenTimer -> show { sheets.timerSheet(it, event.block) }
       else -> Unit
     }
 
@@ -295,96 +305,67 @@ class WorkoutPreviewViewModel(
   }
 
   /** Saves the sheet item as a new snapshot; frozen blocks ignore the request (F6, D19). */
-  fun saveItem(block: Int, item: Int, value: Item) {
-    viewModelScope.launch {
-      edit(
-        stillOpen = {
-          val open = mutableSheet.value as? ItemEdit
-          open != null && open.block == block && open.item == item
-        },
-        action = {
-          val record = workouts.observe(workoutId).first()
-          if (record != null && record.status != WorkoutStatus.InProgress) {
-            editor.saveItem(workoutId, record, block, item, value)
-          } else {
-            false
-          }
-        },
-      )
-    }
-  }
+  fun saveItem(block: Int, item: Int, value: Item) =
+    edit(
+      isOpen = { it is ItemEdit && it.block == block && it.item == item },
+      action = { record -> editor.saveItem(workoutId, record, block, item, value) },
+    )
 
   /** Removing an item can shift later indices, so only restructurable blocks accept it. */
-  fun deleteItem(block: Int, item: Int) {
-    viewModelScope.launch {
-      edit(
-        stillOpen = {
-          val open = mutableSheet.value as? ItemEdit
-          open != null && open.block == block && open.item == item
-        },
-        action = {
-          val record = workouts.observe(workoutId).first()
-          if (record != null && record.status != WorkoutStatus.InProgress) {
-            editor.deleteItem(workoutId, record, block, item)
-          } else {
-            false
-          }
-        },
-      )
-    }
-  }
+  fun deleteItem(block: Int, item: Int) =
+    edit(
+      isOpen = { it is ItemEdit && it.block == block && it.item == item },
+      action = { record -> editor.deleteItem(workoutId, record, block, item) },
+    )
 
   /** A new position carries the standard dose; the rest of the fields stay unset (F5). */
-  fun addItem(block: Int, exerciseId: String) {
-    viewModelScope.launch {
-      edit(
-        stillOpen = {
-          val open = mutableSheet.value as? ExercisePicker
-          open != null && open.block == block && open.item == null
-        },
-        action = {
-          val record = workouts.observe(workoutId).first()
-          if (record != null && record.status != WorkoutStatus.InProgress) {
-            editor.addItem(workoutId, record, block, exerciseId)
-          } else {
-            false
-          }
-        },
-      )
-    }
-  }
+  fun addItem(block: Int, exerciseId: String) =
+    edit(
+      isOpen = { it is ExercisePicker && it.block == block && it.item == null },
+      action = { record -> editor.addItem(workoutId, record, block, exerciseId) },
+    )
 
-  fun saveTimer(block: Int, timer: TimerSpec) {
-    viewModelScope.launch {
-      edit(
-        stillOpen = { (mutableSheet.value as? TimerEdit)?.block == block },
-        action = {
-          val record = workouts.observe(workoutId).first()
-          if (record != null && record.status != WorkoutStatus.InProgress) {
-            editor.saveTimer(workoutId, record, block, timer)
-          } else {
-            false
-          }
-        },
-      )
-    }
-  }
+  fun saveTimer(block: Int, timer: TimerSpec) =
+    edit(
+      isOpen = { it is TimerEdit && it.block == block },
+      action = { record -> editor.saveTimer(workoutId, record, block, timer) },
+    )
 
   /**
    * One write at a time. The sheet is checked again under the lock: a queued tap from a sheet the
    * first tap already closed must not apply the same draft to the new plan (a second delete would
    * remove a different item). The record is read under the lock as well, and the sheet closes in
-   * the same critical section as the successful write. A stale edit is reported, not thrown.
+   * the same critical section as the successful write. A stale edit is reported, not thrown: a
+   * sheet whose item or timer has changed since closes and writes nothing.
    */
-  private suspend fun edit(stillOpen: () -> Boolean, action: suspend () -> Boolean) {
-    writes.withLock {
-      try {
-        if (stillOpen() && action()) mutableSheet.value = null
-      } catch (cancellation: CancellationException) {
-        throw cancellation
-      } catch (_: Exception) {
-        messages.trySend(PreviewMessage.EditRejected)
+  private fun edit(
+    isOpen: (PreviewSheet?) -> Boolean,
+    action: suspend (WorkoutRecord) -> Boolean,
+  ) {
+    viewModelScope.launch {
+      writes.withLock {
+        try {
+          writeFrom(isOpen, action)
+        } catch (cancellation: CancellationException) {
+          throw cancellation
+        } catch (_: Exception) {
+          messages.trySend(PreviewMessage.EditRejected)
+        }
       }
+    }
+  }
+
+  private suspend fun writeFrom(
+    isOpen: (PreviewSheet?) -> Boolean,
+    action: suspend (WorkoutRecord) -> Boolean,
+  ) {
+    val sheet = mutableSheet.value?.takeIf(isOpen) ?: return
+    val record = workouts.observe(workoutId).first() ?: return
+    if (!sheet.isMadeFor(record.plan)) {
+      mutableSheet.compareAndSet(sheet, null)
+      messages.trySend(PreviewMessage.EditRejected)
+    } else if (record.status != WorkoutStatus.InProgress && action(record)) {
+      mutableSheet.value = null
     }
   }
 
@@ -488,9 +469,25 @@ class WorkoutPreviewViewModel(
     progress.update { it.copy(confirmError = false) }
   }
 
+  /** The run screen starts the workout; it is not opened while another one is in progress (F7). */
   fun start() {
-    navigation.trySend(PreviewEvent.OpenRun(workoutId))
+    viewModelScope.launch {
+      // The shown state may be older than the tap. A failed read is reported by the run screen.
+      val generated =
+        workouts.observe(workoutId).catch { emit(null) }.first()?.status == WorkoutStatus.Generated
+      if (!generated || !otherInProgress().first()) {
+        navigation.send(PreviewEvent.OpenRun(workoutId))
+      }
+    }
   }
+
+  /** A failed read must not hide the plan: the storage refuses a second start by itself. */
+  private fun otherInProgress(): Flow<Boolean> =
+    workouts
+      .observeNext()
+      .map { next -> next?.status == WorkoutStatus.InProgress && next.id != workoutId }
+      .distinctUntilChanged()
+      .catch { emit(false) }
 
   override fun onCleared() {
     dictationOwner.release()
@@ -593,79 +590,38 @@ class WorkoutPreviewViewModel(
     progress.update { it.copy(dictationButton = button) }
   }
 
-  private fun openItem(block: Int, item: Int) {
+  /** Reads the plan once and shows the sheet it allows; a refused one leaves the screen as is. */
+  private fun show(sheet: suspend (WorkoutRecord) -> PreviewSheet?) {
     viewModelScope.launch {
       val record = workouts.observe(workoutId).first() ?: return@launch
-      if (record.status == WorkoutStatus.InProgress || !editor.canEdit(record, block)) {
-        return@launch
-      }
-      val source = record.plan.blocks[block].items.getOrNull(item) ?: return@launch
-      val info = source.exerciseId?.let { catalog.exerciseInfo(it) }
-      // A proposed exercise has no catalog id, so its own name is the one the sheet shows.
-      val name = info?.first ?: source.newExercise?.name.orEmpty()
-      mutableSheet.value = ItemEdit(block, item, itemEditDraft(source, name, info?.second))
+      // Before the catalog is read: the plan collector may store a newer one meanwhile.
+      currentPlan = record.plan
+      mutableSheet.value = sheet(record) ?: return@launch
     }
   }
 
-  /**
-   * Every plan row opens a sheet, including a NewExercise or an id with no catalog entry. The name
-   * and the steps come from [techniqueContent], the single localization point (F12).
-   */
-  private fun openTechnique(block: Int, item: Int) {
-    viewModelScope.launch {
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      val source = record.plan.blocks.getOrNull(block)?.items?.getOrNull(item) ?: return@launch
-      // A failed catalog read leaves the sheet closed, as in the run screen.
-      val content = catalog.techniqueOf(source) ?: return@launch
-      mutableSheet.value = PreviewSheet.Technique(block, item, content)
-    }
-  }
-
-  private fun openTimer(block: Int) {
-    viewModelScope.launch {
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      if (record.status == WorkoutStatus.InProgress || !editor.canEdit(record, block)) {
-        return@launch
-      }
-      val source = record.plan.blocks[block]
-      mutableSheet.value = TimerEdit(block, TimerEditState(source.format, source.timer))
-    }
-  }
-
-  private fun openPicker(block: Int, draft: ItemEditState?, item: Int?) {
-    viewModelScope.launch {
-      val record = workouts.observe(workoutId).first() ?: return@launch
-      if (record.status == WorkoutStatus.InProgress) return@launch
-      if (draft == null && !editor.canRestructure(record, block)) return@launch
-      mutableSheet.value = ExercisePicker(block, item, draft, catalog.pickerOptions())
-    }
-  }
-
+  /** The choice replaces its own item sheet only: one closed meanwhile must not come back. */
   private fun openPickerFromItem() {
     val source = mutableSheet.value as? ItemEdit ?: return
-    openPicker(source.block, source.draft, source.item)
-  }
-
-  /** Technique of the draft's exercise; the draft stays in [Technique.returnTo] until dismissal. */
-  private fun openTechniqueFromItem() {
-    val source = mutableSheet.value as? ItemEdit ?: return
     viewModelScope.launch {
-      val content =
-        catalog.techniqueContentFor(source.draft.exerciseId, source.draft.exerciseName)
-          ?: return@launch
+      val record = workouts.observe(workoutId).first()
+      if (record == null || record.status == WorkoutStatus.InProgress) return@launch
+      val options = catalog.pickerOptions()
       mutableSheet.update { current ->
-        if (current == source) {
-          Technique(
-            source.block,
-            source.item,
-            content,
-            returnTo = source,
-            draft = source.draft,
-          )
+        if (current is ItemEdit && current.block == source.block && current.item == source.item) {
+          ExercisePicker(current.block, current.item, current.draft, options)
         } else {
           current
         }
       }
+    }
+  }
+
+  private fun openTechniqueFromItem() {
+    val source = mutableSheet.value as? ItemEdit ?: return
+    viewModelScope.launch {
+      val technique = sheets.techniqueOver(source) ?: return@launch
+      mutableSheet.update { current -> if (current == source) technique else current }
     }
   }
 
@@ -695,48 +651,6 @@ class WorkoutPreviewViewModel(
           checkNotNull(source.item),
           ItemEditReducer.reduce(source.draft, ItemEditEvent.Exercise(option)),
         )
-    }
-  }
-
-  /**
-   * Only the sheet identity reaches saved state. Its draft is rebuilt from the current plan and
-   * catalog on restore, so a draft made for an older plan cannot be saved onto a newer one.
-   */
-  private fun encodeSheet(sheet: PreviewSheet?): String? =
-    when (sheet) {
-      null -> null
-      is ItemEdit -> "ITEM:${sheet.block}:${sheet.item}"
-      is Technique -> "TECHNIQUE:${sheet.block}:${sheet.item}"
-      is TimerEdit -> "TIMER:${sheet.block}"
-      is ExercisePicker -> "PICKER:${sheet.block}:${sheet.item ?: -1}"
-    }
-
-  private suspend fun restoreSheet(encoded: String) {
-    val parts = encoded.split(':')
-    val block = parts.getOrNull(1)?.toIntOrNull()
-    if (block != null) {
-      val item = parts.getOrNull(2)?.toIntOrNull()
-      when (parts[0]) {
-        "ITEM" -> item?.let { openItem(block, it) }
-        "TECHNIQUE" -> item?.let { openTechnique(block, it) }
-        "TIMER" -> openTimer(block)
-        "PICKER" -> restorePicker(block, item)
-      }
-    }
-  }
-
-  /** A picker from an item sheet replaces that item's exercise, so its draft must be rebuilt. */
-  private suspend fun restorePicker(block: Int, item: Int?) {
-    if (item == null || item < 0) {
-      openPicker(block, draft = null, item = null)
-      return
-    }
-    val source =
-      workouts.observe(workoutId).first()?.plan?.blocks?.getOrNull(block)?.items?.getOrNull(item)
-    val info = source?.exerciseId?.let { catalog.exerciseInfo(it) }
-    if (source != null) {
-      val name = info?.first ?: source.newExercise?.name.orEmpty()
-      openPicker(block, itemEditDraft(source, name, info?.second), item)
     }
   }
 

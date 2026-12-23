@@ -299,7 +299,7 @@ class TodayScreenCallbacksTest {
     error: GenerationErrorKind? = null,
     late: Boolean = false,
     runPlaces: RunPlacesUi? = null,
-    runAvailable: Boolean = true,
+    runAvailable: Boolean = next?.inProgress != true,
   ) =
     TodayUiState.Ready(
       next,

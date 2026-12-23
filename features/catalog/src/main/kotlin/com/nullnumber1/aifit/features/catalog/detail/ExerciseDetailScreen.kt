@@ -96,6 +96,7 @@ import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.label.rememberAppDateFormatter
 import com.nullnumber1.aifit.core.ui.label.runFactParts
 import com.nullnumber1.aifit.core.ui.label.setFactParts
+import com.nullnumber1.aifit.core.ui.label.workoutTitle
 import com.nullnumber1.aifit.core.ui.motion.TwoRowsTopBarSettle
 import com.nullnumber1.aifit.core.ui.motion.exerciseTitleKey
 import com.nullnumber1.aifit.core.ui.motion.flexibleTitlePlacement
@@ -643,7 +644,8 @@ private fun SessionRow(
     formatter.short(session.date),
     headlineStyle = MaterialTheme.typography.titleMedium,
     // One line: a long plan title is cut sideways with an end fade, never wrapped or elided.
-    supporting = session.workoutTitle.takeIf { it.isNotEmpty() },
+    supporting =
+      workoutTitle(session.workoutTitle, session.isRunSession).takeIf { it.isNotEmpty() },
     supportingMaxLines = 1,
     supportingContent =
       if (session.sets.isEmpty()) {

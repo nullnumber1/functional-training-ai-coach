@@ -15,6 +15,7 @@ import com.nullnumber1.aifit.core.timer.runtime.TimerSnapshotStore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -91,6 +92,49 @@ class TimerTonesTest {
     assertEquals(listOf(ToneGenerator.TONE_PROP_BEEP to 100), output.tones)
     assertEquals(emptyList<Long>(), output.vibrations)
     assertNull(output.pattern)
+  }
+
+  @Test
+  fun `a failure of the tone or of the vibration does not stop the other`() {
+    val played = mutableListOf<String>()
+    fun output(tone: () -> Unit, vibration: () -> Unit) =
+      object : ToneOutput {
+        override fun play(type: Int, durationMs: Int) = tone()
+
+        override fun vibrate(durationMs: Long) = vibration()
+
+        override fun vibrate(pattern: LongArray) = vibration()
+      }
+    val fail = { throw IllegalStateException("device failure") }
+    val signals =
+      listOf(
+        TimerSignal.PhaseChanged(TimerPhase.Work, 1),
+        TimerSignal.ThreeSecondWarning(TimerPhase.Rest, 2),
+        TimerSignal.Finished(FinishReason.Manual),
+      )
+
+    signals.forEach(TimerTones(output({ played += "tone" }, fail))::onSignal)
+    assertEquals(List(3) { "tone" }, played)
+
+    played.clear()
+    signals.forEach(TimerTones(output(fail, { played += "vibration" }))::onSignal)
+    assertEquals(List(3) { "vibration" }, played)
+  }
+
+  @Test
+  fun `an error is not swallowed`() {
+    val output =
+      object : ToneOutput {
+        override fun play(type: Int, durationMs: Int): Unit = throw OutOfMemoryError("test")
+
+        override fun vibrate(durationMs: Long) = Unit
+
+        override fun vibrate(pattern: LongArray) = Unit
+      }
+
+    assertFailsWith<OutOfMemoryError> {
+      TimerTones(output).onSignal(TimerSignal.CountdownBeep(TimerPhase.Work, 1))
+    }
   }
 
   @Test

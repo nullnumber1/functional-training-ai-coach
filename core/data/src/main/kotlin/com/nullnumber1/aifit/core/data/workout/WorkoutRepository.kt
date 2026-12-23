@@ -3,6 +3,7 @@ package com.nullnumber1.aifit.core.data.workout
 import com.nullnumber1.aifit.core.data.db.DbJson
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.model.history.BlockRating
 import com.nullnumber1.aifit.core.model.history.Checkin
 import com.nullnumber1.aifit.core.model.history.DebriefFacts
 import com.nullnumber1.aifit.core.model.history.Edit
@@ -67,6 +68,10 @@ interface WorkoutCommands {
   /** Atomically saves a "before -> after" edit and switches the current plan to `after` (F6). */
   suspend fun applyEdit(id: String, edit: Edit)
 
+  /**
+   * Starts a generated workout; starting the one in progress again changes nothing. Fails and
+   * changes nothing while another workout is in progress (F7).
+   */
   suspend fun start(id: String)
 
   suspend fun markBlockCompleted(id: String, blockIndex: Int)
@@ -82,8 +87,10 @@ interface WorkoutCommands {
   suspend fun cancel(id: String)
 
   /**
-   * Reopens an in-progress workout at its first block: drops its logged sets and metcon results and
-   * clears completed blocks (F7, #372). Plan and edits stay untouched.
+   * Reopens an in-progress workout at its first block: drops its logged sets, metcon results and
+   * debrief draft and clears completed blocks (F7, #372). Plan and edits stay untouched. Fails and
+   * changes nothing while another workout is in progress, because the workout could not be started
+   * again.
    */
   suspend fun restart(id: String)
 
@@ -95,9 +102,21 @@ interface WorkoutCommands {
 }
 
 /**
+ * The unsaved summary form of one workout: effort, block marks and the note (F19). [revision] grows
+ * with every change, so of two copies of one form the newer is known without a clock.
+ */
+data class DebriefDraft(
+  val effort: Int? = null,
+  val howItWent: String = "",
+  val blockRatings: Map<Int, BlockRating> = emptyMap(),
+  val revision: Long = 0,
+)
+
+/**
  * Facts written into a workout's history after the debrief (F7, F19). Kept apart from
  * [WorkoutCommands] so each interface stays within the detekt function-count limit. Every method
- * replaces all facts of one workout in a single transaction and stamps the origin itself.
+ * that writes facts replaces all facts of one workout in a single transaction and stamps the origin
+ * itself.
  */
 interface DebriefCommands {
   /**
@@ -120,13 +139,27 @@ interface DebriefCommands {
    */
   suspend fun savePendingDebriefFacts(id: String, facts: DebriefFacts): Unit =
     throw UnsupportedOperationException("Pending debrief facts need a fact store")
+
+  /**
+   * The form the user left on the summary of workout [id], or null when there is none (F19).
+   * Implementers without a draft store keep none.
+   */
+  suspend fun debriefDraft(id: String): DebriefDraft? = null
+
+  /**
+   * Keeps the form of an in-progress workout until it is completed, cancelled, restarted or
+   * deleted. A late write for any other workout changes nothing, so it cannot bring a removed draft
+   * back.
+   */
+  suspend fun saveDebriefDraft(id: String, draft: DebriefDraft) = Unit
 }
 
 /** Starting a run without generation uses its own insert path (F18). */
 interface RunSessionCreator {
   /**
    * Stores a run session as in progress, without a prompt, and never cancels a generated workout
-   * the owner may still want to do.
+   * the owner may still want to do. Fails and stores nothing while another workout is in progress
+   * (F7).
    */
   suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String =
     throw UnsupportedOperationException("Run sessions need an in-progress insert")

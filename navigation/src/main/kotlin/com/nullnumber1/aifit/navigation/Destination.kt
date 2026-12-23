@@ -30,6 +30,10 @@ sealed interface Destination : NavKey {
 
   @Serializable data class HistoryDetail(val workoutId: String) : Destination
 
+  /**
+   * Not a screen any more: never open it. A saved back stack names its keys by class, so without
+   * this one a stack saved by an older version cannot be read. The host replaces it by [History].
+   */
   @Serializable data object Progress : Destination
 
   @Serializable data object Catalog : Destination

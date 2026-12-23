@@ -118,6 +118,13 @@ class RunCompactHeightTest {
         height <= limit.dp,
         "${state.timer?.phase}: controls are $height, limit ${limit.dp}",
       )
+      val plan = bounds(RUN_SCROLL_VIEW_TAG)
+      val controls = bounds(RUN_BOTTOM_CONTROLS_TAG)
+      assertTrue(
+        abs(plan.bottom - controls.top) <= with(compose.density) { 1.dp.toPx() },
+        "${state.timer?.phase}: the plan ends at ${plan.bottom}, the controls start at " +
+          "${controls.top}",
+      )
     }
   }
 

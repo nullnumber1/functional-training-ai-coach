@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.workout.preview.vm
 
 import com.nullnumber1.aifit.core.model.Item
 import com.nullnumber1.aifit.core.model.MovementPattern
+import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.ui.technique.TechniqueContent
 import com.nullnumber1.aifit.features.workout.edit.ExerciseOption
 import com.nullnumber1.aifit.features.workout.edit.ItemEditEvent
@@ -30,7 +31,12 @@ sealed interface PreviewSheet {
     val draft: ItemEditState? = null,
   ) : PreviewSheet
 
-  data class TimerEdit(val block: Int, val draft: TimerEditState) : PreviewSheet
+  /** @param original the timer of the plan that the draft was made for. */
+  data class TimerEdit(
+    val block: Int,
+    val draft: TimerEditState,
+    val original: TimerSpec = draft.timer,
+  ) : PreviewSheet
 
   /**
    * @param item the item whose draft receives the choice, or null when adding a new position.

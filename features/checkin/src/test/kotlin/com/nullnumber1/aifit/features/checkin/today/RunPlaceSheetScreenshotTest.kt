@@ -49,21 +49,75 @@ class RunPlaceSheetScreenshotTest {
 
   @Test fun dark() = capture(ThemeMode.Dark, "run_place_sheet_dark")
 
-  private fun capture(mode: ThemeMode, name: String) {
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun oneEnFont1Light() = capture(ThemeMode.Light, "run_place_sheet_one_en_font_1_light", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi")
+  fun oneEnFont1Dark() = capture(ThemeMode.Dark, "run_place_sheet_one_en_font_1_dark", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun oneEnFont2Light() = capture(ThemeMode.Light, "run_place_sheet_one_en_font_2_light", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun oneEnFont2Dark() = capture(ThemeMode.Dark, "run_place_sheet_one_en_font_2_dark", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun oneRuFont1Light() = capture(ThemeMode.Light, "run_place_sheet_one_ru_font_1_light", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun oneRuFont1Dark() = capture(ThemeMode.Dark, "run_place_sheet_one_ru_font_1_dark", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun oneRuFont2Light() = capture(ThemeMode.Light, "run_place_sheet_one_ru_font_2_light", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun oneRuFont2Dark() = capture(ThemeMode.Dark, "run_place_sheet_one_ru_font_2_dark", onePlace)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun severalEnFont2Light() =
+    capture(ThemeMode.Light, "run_place_sheet_several_en_font_2_light", severalPlaces)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun severalEnFont2Dark() =
+    capture(ThemeMode.Dark, "run_place_sheet_several_en_font_2_dark", severalPlaces)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun severalRuFont1Light() =
+    capture(ThemeMode.Light, "run_place_sheet_several_ru_font_1_light", severalPlaces)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+  fun severalRuFont1Dark() =
+    capture(ThemeMode.Dark, "run_place_sheet_several_ru_font_1_dark", severalPlaces)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun severalRuFont2Light() =
+    capture(ThemeMode.Light, "run_place_sheet_several_ru_font_2_light", severalPlaces)
+
+  @Test
+  @Config(sdk = [35], qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
+  fun severalRuFont2Dark() =
+    capture(ThemeMode.Dark, "run_place_sheet_several_ru_font_2_dark", severalPlaces)
+
+  private fun capture(mode: ThemeMode, name: String, places: List<Place> = severalPlaces) {
     val theme = mutableStateOf(ThemeSettings(mode = mode))
     compose.setContent {
       AppTheme(theme.value) {
         Surface {
           RunPlaceSheetContent(
-            state =
-              RunPlacesUi(
-                places =
-                  listOf(
-                    Place("park", "Riverside Park", PlaceType.Outdoors),
-                    Place("home", "Home", PlaceType.Home),
-                  ),
-                selectedId = "park",
-              ),
+            state = RunPlacesUi(places = places, selectedId = "park"),
             onSelect = {},
             onConfirm = {},
             onDismiss = {},
@@ -75,5 +129,10 @@ class RunPlaceSheetScreenshotTest {
     compose.assertContrastGuard()
     compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     compose.assertContrastGuardAcrossThemes(theme)
+  }
+
+  private companion object {
+    val onePlace = listOf(Place("park", "Riverside Park", PlaceType.Outdoors))
+    val severalPlaces = onePlace + Place("home", "Home", PlaceType.Home)
   }
 }

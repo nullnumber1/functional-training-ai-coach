@@ -58,6 +58,6 @@ class RoomSchemaGuardTest {
     }
 
   private companion object {
-    const val EXPECTED_IDENTITY_HASH = "66c1304cde68e153c35f0771a103200c"
+    const val EXPECTED_IDENTITY_HASH = "62898917c6dde57b358d883e8fd25bc8"
   }
 }

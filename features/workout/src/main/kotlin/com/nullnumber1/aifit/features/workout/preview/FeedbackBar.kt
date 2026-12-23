@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.delete
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -21,6 +20,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,10 +39,11 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
-import com.nullnumber1.aifit.core.model.limitFreeText
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.component.DictationButton
 import com.nullnumber1.aifit.core.ui.component.DictationButtonState
 import com.nullnumber1.aifit.core.ui.component.LoadingDots
+import com.nullnumber1.aifit.core.ui.component.limitInput
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import com.nullnumber1.aifit.features.workout.R
 import kotlin.math.roundToInt
@@ -87,7 +88,14 @@ fun FeedbackBar(
   ) { trailingIcon, supportingText ->
     OutlinedTextField(
       state = feedbackField,
+      // In a low window the field scrolls over the tertiary patch of the TonalBackground, too dark
+      // for onSurfaceVariant in Vibrant palettes (DESIGN.md, "Color and contrast").
       label = { Text(stringResource(R.string.preview_feedback_label)) },
+      colors =
+        OutlinedTextFieldDefaults.colors(
+          focusedLabelColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
+        ),
       trailingIcon = trailingIcon,
       supportingText = supportingText,
       inputTransformation = FreeTextLimit,
@@ -149,10 +157,7 @@ fun FeedbackBar(
 }
 
 /** The shared cap on free text (#14), applied to what is typed or pasted. */
-private val FreeTextLimit = InputTransformation {
-  val kept = toString().limitFreeText().length
-  if (kept < length) delete(kept, length)
-}
+private val FreeTextLimit = InputTransformation { limitInput(FREE_TEXT_MAX_LENGTH) }
 
 /**
  * Everything around the feedback field. Shared with the run screen: while the coach is working the
@@ -236,29 +241,7 @@ private fun FeedbackBarLayout(
         color = MaterialTheme.colorScheme.error,
       )
     }
-    if (confirmError) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = stringResource(R.string.preview_confirm_error),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.weight(1f),
-        )
-        IconButton(
-          onClick = onDismissConfirmError,
-          modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
-        ) {
-          Icon(
-            Icons.Default.Close,
-            contentDescription = stringResource(R.string.preview_dismiss_confirm_error),
-          )
-        }
-      }
-    }
+    if (confirmError) ConfirmErrorRow(onDismissConfirmError)
     Row(
       modifier = Modifier.fillMaxWidth(),
       // Keep the Rework button where it was; only the progress state uses a leading group.
@@ -288,6 +271,32 @@ private fun FeedbackBarLayout(
           Text(stringResource(R.string.preview_rework))
         }
       }
+    }
+  }
+}
+
+/** A suggested exercise was not added to the catalog (F5): the reason and its dismissal. */
+@Composable
+internal fun ConfirmErrorRow(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = stringResource(R.string.preview_confirm_error),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.error,
+      modifier = Modifier.weight(1f),
+    )
+    IconButton(
+      onClick = onDismiss,
+      modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
+    ) {
+      Icon(
+        Icons.Default.Close,
+        contentDescription = stringResource(R.string.preview_dismiss_confirm_error),
+      )
     }
   }
 }

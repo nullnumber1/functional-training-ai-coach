@@ -61,6 +61,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
 import com.nullnumber1.aifit.core.ui.component.DictationButton
@@ -70,6 +71,7 @@ import com.nullnumber1.aifit.core.ui.component.ShapedIcon
 import com.nullnumber1.aifit.core.ui.component.SpeechDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.SpeechModelDownloadStatus
 import com.nullnumber1.aifit.core.ui.component.TonalBackground
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.labelRes
 import com.nullnumber1.aifit.core.ui.modifier.sheetBottomInset
 import com.nullnumber1.aifit.core.ui.place.EquipmentItemUi
@@ -181,9 +183,11 @@ private fun ColumnScope.AboutStep(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
   ) {
+    val input =
+      rememberLimitedInput(seed, FREE_TEXT_MAX_LENGTH) { onEvent(OnboardingEvent.Seed(it)) }
     OutlinedTextField(
-      value = seed,
-      onValueChange = { onEvent(OnboardingEvent.Seed(it)) },
+      value = input.value,
+      onValueChange = input.onValueChange,
       // The field sits on a TonalBackground patch; a Vibrant secondaryContainer is too light for
       // onSurfaceVariant, so the small label uses onSurface (DESIGN.md, "Color and contrast").
       label = { Text(stringResource(R.string.onboarding_seed_hint)) },
@@ -388,9 +392,17 @@ private fun CoachStep(
   onCheckConnection: () -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m)) {
+    val baseUrl =
+      rememberLimitedInput(state.baseUrl, FREE_TEXT_MAX_LENGTH) {
+        onEvent(OnboardingEvent.BaseUrl(it))
+      }
+    val model =
+      rememberLimitedInput(state.model, FREE_TEXT_MAX_LENGTH) {
+        onEvent(OnboardingEvent.Model(it))
+      }
     OutlinedTextField(
-      value = state.baseUrl,
-      onValueChange = { onEvent(OnboardingEvent.BaseUrl(it)) },
+      value = baseUrl.value,
+      onValueChange = baseUrl.onValueChange,
       label = { Text(stringResource(R.string.onboarding_coach_base_url)) },
       supportingText =
         state.baseUrlError?.let { error -> { Text(stringResource(error.labelRes())) } },
@@ -399,8 +411,8 @@ private fun CoachStep(
       singleLine = true,
     )
     OutlinedTextField(
-      value = state.model,
-      onValueChange = { onEvent(OnboardingEvent.Model(it)) },
+      value = model.value,
+      onValueChange = model.onValueChange,
       label = { Text(stringResource(R.string.onboarding_coach_model)) },
       modifier = Modifier.fillMaxWidth(),
       singleLine = true,

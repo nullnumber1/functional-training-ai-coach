@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,7 +53,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -89,7 +89,10 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.isLowWindow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
+import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.shouldTopAlignLeadingIcon
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
@@ -255,6 +258,7 @@ private fun ReadyBody(
         onOpenSettings = onOpenSettings,
         onDismissError = onDismissError,
         onStartRun = onStartRun,
+        runEnabled = runEnabled,
         onHeadingLayout = onHeadingLayout,
         backgroundGeometry = backgroundGeometry,
       )
@@ -276,9 +280,6 @@ private fun ReadyBody(
       )
   }
 }
-
-/** Material's compact height bucket ends just below 480 dp. */
-private const val COMPACT_HEIGHT_DP = 480
 
 /** The pinned actions may take at most a quarter of the space left for the workout. */
 private const val PINNED_AREA_MAX_SHARE = 0.25f
@@ -314,17 +315,16 @@ private fun NextWorkoutBody(
   onOpenWorkout: () -> Unit,
   onOpenBlock: (Int) -> Unit,
   onCheckin: () -> Unit,
+  runEnabled: Boolean,
   error: GenerationErrorKind? = null,
   onRetry: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
   onDismissError: () -> Unit = {},
   onStartRun: () -> Unit = {},
-  runEnabled: Boolean = true,
   onHeadingLayout: (TextLayoutResult) -> Unit = {},
 ) {
   val localDensity = LocalDensity.current
-  val compactHeight =
-    LocalWindowInfo.current.containerSize.height < COMPACT_HEIGHT_DP * localDensity.density
+  val compactHeight = isLowWindow()
   val largeFont = localDensity.fontScale >= LARGE_FONT_SCALE
   val scrollState = rememberScrollState()
   val backgroundPainter = rememberTonalBackgroundPainter()
@@ -385,6 +385,7 @@ private fun NextWorkoutBody(
                   onOpenSettings,
                   onDismissError,
                   Modifier.entrance(0),
+                  retryEnabled = !next.inProgress,
                 )
               }
               Greeting(dayPart, daysSinceLast, next.inProgress, compactHeight, Modifier.entrance(1))
@@ -433,6 +434,7 @@ private fun NextWorkoutBody(
                   TodaySecondaryActions(
                     secondaryLabel = stringResource(R.string.today_generate_new),
                     onSecondary = onCheckin,
+                    blockedByWorkout = next.inProgress,
                     runLabel = stringResource(R.string.today_start_run),
                     onStartRun = onStartRun,
                     runEnabled = runEnabled,
@@ -484,6 +486,7 @@ private fun TodayActionBlock(
     primaryIcon = Icons.Default.PlayArrow,
     secondaryLabel = stringResource(R.string.today_generate_new),
     onSecondary = onCheckin,
+    blockedByWorkout = next.inProgress,
     runLabel = stringResource(R.string.today_start_run),
     onStartRun = onStartRun,
     runEnabled = runEnabled,
@@ -516,6 +519,8 @@ private fun GenerationErrorBanner(
   onOpenSettings: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  /** False during a workout: a retry would generate a plan that cannot be started yet (F7). */
+  retryEnabled: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   val actionLabel =
@@ -556,6 +561,7 @@ private fun GenerationErrorBanner(
         val actionColors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)
         TextButton(
           onClick = if (error.needsSettings) onOpenSettings else onRetry,
+          enabled = error.needsSettings || retryEnabled,
           colors = actionColors,
           modifier = Modifier.heightIn(min = AppTheme.sizes.touchTarget),
         ) {
@@ -919,10 +925,18 @@ private fun TodayActions(
   runLabel: String? = null,
   onStartRun: () -> Unit = {},
   runEnabled: Boolean = true,
+  blockedByWorkout: Boolean = false,
 ) {
   Column(modifier) {
     TodayPrimaryAction(primaryLabel, onPrimary, icon = primaryIcon)
-    TodaySecondaryActions(secondaryLabel, onSecondary, runLabel, onStartRun, runEnabled)
+    TodaySecondaryActions(
+      secondaryLabel = secondaryLabel,
+      onSecondary = onSecondary,
+      runLabel = runLabel,
+      onStartRun = onStartRun,
+      runEnabled = runEnabled,
+      blockedByWorkout = blockedByWorkout,
+    )
   }
 }
 
@@ -960,7 +974,10 @@ private fun TodayPrimaryAction(
   }
 }
 
-/** The two secondary buttons are grouped so they can move together to the end of the scroll. */
+/**
+ * The two secondary buttons are grouped so they can move together to the end of the scroll. With
+ * [blockedByWorkout] no other workout can be prepared or started, and one line above says why (F7).
+ */
 @Composable
 private fun TodaySecondaryActions(
   secondaryLabel: String?,
@@ -968,12 +985,24 @@ private fun TodaySecondaryActions(
   runLabel: String?,
   onStartRun: () -> Unit,
   runEnabled: Boolean,
+  blockedByWorkout: Boolean,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier) {
+    if (blockedByWorkout) {
+      Text(
+        text = stringResource(CoreR.string.workout_in_progress_first),
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs),
+      )
+    }
     if (secondaryLabel != null) {
       TextButton(
         onClick = onSecondary,
+        enabled = !blockedByWorkout,
         modifier =
           Modifier.fillMaxWidth()
             .padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.xs)
@@ -999,6 +1028,12 @@ private fun TodaySecondaryActions(
 
 /** Test hook for the sheet's confirm button, separate from Today's own run action. */
 const val RUN_PLACE_CONFIRM_TAG = "run_place_confirm"
+
+/** Test hook for the play icon of the confirm button. */
+internal const val RUN_PLACE_CONFIRM_ICON_TAG = "run_place_confirm_icon"
+
+/** Test hook for the row that replaces the choice when only one place is suitable. */
+internal const val RUN_PLACE_ROW_TAG = "run_place_row"
 
 /** Place choice of a run session: a fully expanded sheet keeps the confirm button above the IME. */
 @Composable
@@ -1081,17 +1116,22 @@ internal fun RunPlaceSheetContent(
         text = stringResource(R.string.today_run_place),
         style = MaterialTheme.typography.labelLarge,
       )
-      ChoiceButtonGroup(
-        options = state.places.map(Place::id),
-        selected = state.selectedId,
-        optionLabel = { id ->
-          val place = state.places.first { it.id == id }
-          placeDisplayName(place.name, place.type).breakableAfterHyphens()
-        },
-        onSelect = onSelect,
-        allowOverflow = false,
-        stackWhenCrowded = true,
-      )
+      val onlyPlace = state.places.singleOrNull()
+      if (onlyPlace != null) {
+        RunPlaceRow(onlyPlace)
+      } else {
+        ChoiceButtonGroup(
+          options = state.places.map(Place::id),
+          selected = state.selectedId,
+          optionLabel = { id ->
+            val place = state.places.first { it.id == id }
+            placeDisplayName(place.name, place.type).breakableAfterHyphens()
+          },
+          onSelect = onSelect,
+          allowOverflow = false,
+          stackWhenCrowded = true,
+        )
+      }
     }
     if (state.saveFailed) {
       Text(
@@ -1107,13 +1147,37 @@ internal fun RunPlaceSheetContent(
           .heightIn(min = AppTheme.sizes.primaryAction)
           .testTag(RUN_PLACE_CONFIRM_TAG),
     ) {
-      Text(text = stringResource(R.string.today_start_run))
+      Icon(
+        Icons.Default.PlayArrow,
+        contentDescription = null,
+        modifier = Modifier.testTag(RUN_PLACE_CONFIRM_ICON_TAG),
+      )
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(text = stringResource(R.string.today_start_run), textAlign = TextAlign.Center)
     }
     TextButton(
       onClick = onDismiss,
       modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.sizes.touchTarget),
     ) {
       Text(text = stringResource(R.string.today_cancel))
+    }
+  }
+}
+
+/**
+ * The only suitable place is a fact, not a choice: a filled option would read as a second Start.
+ */
+@Composable
+private fun RunPlaceRow(place: Place) {
+  IslandGroup(title = null, modifier = Modifier.testTag(RUN_PLACE_ROW_TAG)) {
+    row(place.id) {
+      IslandRow(
+        headline = placeDisplayName(place.name, place.type).breakableAfterHyphens(),
+        leadingContent = {
+          ShapedIcon(Icons.Default.LocationOn, modifier = Modifier.islandRowAnchor())
+        },
+        avoidCrowdedTrailing = true,
+      )
     }
   }
 }

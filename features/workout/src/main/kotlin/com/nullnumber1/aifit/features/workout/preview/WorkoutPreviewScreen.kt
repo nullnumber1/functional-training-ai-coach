@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -47,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -64,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.nullnumber1.aifit.core.model.Block
 import com.nullnumber1.aifit.core.model.BlockFormat
@@ -73,6 +78,7 @@ import com.nullnumber1.aifit.core.model.MovementPattern
 import com.nullnumber1.aifit.core.model.NewExercise
 import com.nullnumber1.aifit.core.model.TimerSpec
 import com.nullnumber1.aifit.core.model.WorkoutPlan
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.core.ui.component.AppIcons
 import com.nullnumber1.aifit.core.ui.component.BlockHeader
 import com.nullnumber1.aifit.core.ui.component.BlockHeaderState
@@ -85,8 +91,10 @@ import com.nullnumber1.aifit.core.ui.component.TonalBackgroundGeometry
 import com.nullnumber1.aifit.core.ui.component.breakableAfterHyphens
 import com.nullnumber1.aifit.core.ui.component.entrance
 import com.nullnumber1.aifit.core.ui.component.fadeOverflowToBackground
+import com.nullnumber1.aifit.core.ui.component.isLowWindow
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
+import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
 import com.nullnumber1.aifit.core.ui.component.rememberTonalBackgroundPainter
 import com.nullnumber1.aifit.core.ui.component.workoutStatParts
 import com.nullnumber1.aifit.core.ui.label.doseParts
@@ -167,7 +175,11 @@ fun WorkoutPreviewScreen(
   }
   val scrollState = rememberScrollState()
   val (scrollBehavior, topBarSettle) =
-    rememberTwoRowsTopBar(showsContent = state is PreviewUiState.Content, scrollState)
+    rememberTwoRowsTopBar(
+      showsContent = state is PreviewUiState.Content,
+      scrollState,
+      lowWindow = isLowWindow(),
+    )
   TonalBackground(modifier = modifier.fillMaxSize(), onGeometry = { backgroundGeometry = it }) {
     when (state) {
       PreviewUiState.Loading -> LoadingBody()
@@ -234,6 +246,8 @@ private fun ContentBody(
   onCancelRework: (() -> Unit)?,
   blockIndex: Int?,
 ) {
+  // In a low window nothing is pinned: the actions alone would cover the first block.
+  val lowWindow = isLowWindow()
   val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
   val backgroundPainter = rememberTonalBackgroundPainter()
   var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -251,7 +265,7 @@ private fun ContentBody(
     }
   val titleEndInset =
     with(LocalDensity.current) { (AppTheme.spacing.l - AppTheme.spacing.s).roundToPx() }
-  Column(Modifier.fillMaxSize()) {
+  Column(Modifier.fillMaxSize().unpinnedInsets(lowWindow)) {
     val title = workoutTitle(state.title, state.isRunSession).breakableAfterHyphens()
     // LargeFlexibleTopAppBar composes its title slot twice (expanded and collapsed rows), so a
     // shared key on both would never let the nav settle. Keep it on the expanded row only.
@@ -313,7 +327,8 @@ private fun ContentBody(
             val shownText = feedbackField.text.toString()
             val measuredField = remember(shownText) { TextFieldState(shownText) }
             PreviewBottomArea(
-              state = state,
+              // A failed confirmation must not move the feedback field into the plan.
+              state = state.copy(confirmError = false),
               onStart = onStart,
               feedbackField = measuredField,
               onRework = onRework,
@@ -357,66 +372,41 @@ private fun ContentBody(
                     .testTag(PreviewActionTags.SCROLL),
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xl),
               ) {
-                StatTileRow(
-                  workoutStatParts(
-                    minutes = state.estimatedMinutes,
-                    blocks = state.blocks.size,
-                    exercises = state.blocks.sumOf { it.items.size },
-                  ),
-                  modifier =
-                    Modifier.fillMaxWidth().entrance(0).testTag(PREVIEW_CONTENT_COLUMN_TAG),
+                PreviewPlan(
+                  state = state,
+                  lowWindow = lowWindow,
+                  scrollFeedback = lowWindow || splitActions,
+                  onBlockTop = { index, top -> blockTops[index] = top },
+                  onStart = onStart,
+                  feedbackField = feedbackField,
+                  onRework = onRework,
+                  onDismissConfirmError = onDismissConfirmError,
+                  onDictate = onDictate,
+                  onCancelRework = onCancelRework,
+                  timeSource = timeSource,
+                  onItemClick = onItemClick,
+                  onTimerClick = onTimerClick,
+                  onAddItem = onAddItem,
+                  onConfirmSuggestion = onConfirmSuggestion,
                 )
-                CoachNote(state.rationale, Modifier.entrance(1))
-                // Presentation-only highlight of the next editable block: a locked block has
-                // recorded facts (F6, D19) and is frozen, so it is never the one offered for
-                // editing here. The run has not started, so this block is "up next", not the
-                // current block of a live workout.
-                val currentIndex = state.blocks.indexOfFirst { !it.completed && !it.locked }
-                state.blocks.forEachIndexed { index, block ->
-                  BlockIsland(
-                    block,
-                    currentIndex,
-                    onItemClick,
-                    onTimerClick,
-                    onAddItem,
-                    onConfirmSuggestion,
-                    editable = planEditable,
-                    modifier =
-                      Modifier.onGloballyPositioned { coordinates ->
-                          blockTops[index] = coordinates.positionInWindow().y
-                        }
-                        .testTag(PreviewActionTags.block(index))
-                        .entrance(index + 2),
-                  )
-                }
-                // At large font only the start action is pinned; the rework field keeps its
-                // order and style at the end of the plan. A started workout keeps its plan: the
-                // rework action is not offered here.
-                if (splitActions && planEditable) {
-                  PreviewFeedback(
-                    state = state,
-                    feedbackField = feedbackField,
-                    onRework = onRework,
-                    onDismissConfirmError = onDismissConfirmError,
-                    onDictate = onDictate,
-                    onCancelRework = onCancelRework,
-                    timeSource = timeSource,
-                    modifier = Modifier.entrance(state.blocks.size + 2),
-                  )
-                }
               }
-              PreviewBottomArea(
-                state = state,
-                onStart = onStart,
-                feedbackField = feedbackField,
-                onRework = onRework,
-                onDismissConfirmError = onDismissConfirmError,
-                onDictate = onDictate,
-                onCancelRework = onCancelRework,
-                timeSource = timeSource,
-                includeRework = !splitActions && planEditable,
-                modifier = Modifier.testTag(PreviewActionTags.PINNED),
-              )
+              if (!lowWindow) {
+                PreviewBottomArea(
+                  state = state,
+                  onStart = onStart,
+                  feedbackField = feedbackField,
+                  onRework = onRework,
+                  onDismissConfirmError = onDismissConfirmError,
+                  onDictate = onDictate,
+                  onCancelRework = onCancelRework,
+                  timeSource = timeSource,
+                  includeRework = !splitActions && planEditable,
+                  includeConfirmError = splitActions,
+                  modifier = Modifier.testTag(PreviewActionTags.PINNED),
+                )
+              } else {
+                PinnedConfirmError(state, onDismissConfirmError)
+              }
             }
           }
           .map { it.measure(constraints) }
@@ -461,6 +451,128 @@ private fun ScrollToBlockOnce(
   }
 }
 
+/** Everything that scrolls: the plan and the actions that are not pinned in this window. */
+@Composable
+private fun ColumnScope.PreviewPlan(
+  state: PreviewUiState.Content,
+  lowWindow: Boolean,
+  scrollFeedback: Boolean,
+  onBlockTop: (block: Int, top: Float) -> Unit,
+  onStart: () -> Unit,
+  feedbackField: TextFieldState,
+  onRework: () -> Unit,
+  onDismissConfirmError: () -> Unit,
+  onDictate: () -> Unit,
+  onCancelRework: (() -> Unit)?,
+  timeSource: TimeSource.WithComparableMarks,
+  onItemClick: (block: Int, item: Int) -> Unit,
+  onTimerClick: (block: Int) -> Unit,
+  onAddItem: (block: Int) -> Unit,
+  onConfirmSuggestion: (block: Int, item: Int) -> Unit,
+) {
+  val planEditable = !state.inProgress
+  val feedbackInView = rememberReworkErrorInView(state.reworkError, lowWindow)
+  PreviewSummary(state)
+  // Presentation-only highlight of the next editable block: a locked block has
+  // recorded facts (F6, D19) and is frozen, so it is never the one offered for
+  // editing here. The run has not started, so this block is "up next", not the
+  // current block of a live workout.
+  val currentIndex = state.blocks.indexOfFirst { !it.completed && !it.locked }
+  state.blocks.forEachIndexed { index, block ->
+    BlockIsland(
+      block,
+      currentIndex,
+      onItemClick,
+      onTimerClick,
+      onAddItem,
+      onConfirmSuggestion,
+      editable = planEditable,
+      modifier =
+        Modifier.onGloballyPositioned { coordinates ->
+            onBlockTop(index, coordinates.positionInWindow().y)
+          }
+          .testTag(PreviewActionTags.block(index))
+          .entrance(index + 2),
+    )
+  }
+  // At large font only the start action is pinned; the rework field keeps its
+  // order and style at the end of the plan. A started workout keeps its plan: the
+  // rework action is not offered here.
+  if (scrollFeedback && planEditable) {
+    PreviewFeedback(
+      // The error stays outside the scrolled plan, where the tapped exercise is visible.
+      state = state.copy(confirmError = false),
+      feedbackField = feedbackField,
+      onRework = onRework,
+      onDismissConfirmError = onDismissConfirmError,
+      onDictate = onDictate,
+      onCancelRework = onCancelRework,
+      timeSource = timeSource,
+      modifier = Modifier.entrance(state.blocks.size + 2).bringIntoViewRequester(feedbackInView),
+    )
+  }
+  if (lowWindow) PreviewStart(state, onStart)
+}
+
+/** In a low window nothing is pinned, so the scroll itself keeps clear of the system bars. */
+@Composable
+private fun Modifier.unpinnedInsets(lowWindow: Boolean): Modifier =
+  if (lowWindow) {
+    windowInsetsPadding(
+      WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+    )
+  } else {
+    this
+  }
+
+/** The size of the plan and the reason for it. */
+@Composable
+private fun ColumnScope.PreviewSummary(state: PreviewUiState.Content) {
+  StatTileRow(
+    workoutStatParts(
+      minutes = state.estimatedMinutes,
+      blocks = state.blocks.size,
+      exercises = state.blocks.sumOf { it.items.size },
+    ),
+    modifier = Modifier.fillMaxWidth().entrance(0).testTag(PREVIEW_CONTENT_COLUMN_TAG),
+  )
+  CoachNote(state.rationale, Modifier.entrance(1))
+}
+
+/**
+ * Where the feedback bar scrolls with the plan, a failed confirmation is reported on a line of its
+ * own below the plan. The plan does not move, and the line is there after every failure.
+ */
+@Composable
+private fun PinnedConfirmError(state: PreviewUiState.Content, onDismiss: () -> Unit) {
+  if (state.confirmError && !state.inProgress) {
+    ConfirmErrorRow(onDismiss, Modifier.padding(horizontal = AppTheme.spacing.l))
+  }
+}
+
+/**
+ * Scrolls a new [error] of a low window into view together with the field and its action: the line
+ * of the error can push the action below the edge. An error that was already there before a
+ * rotation or a restore does not take the owner away from the plan again.
+ */
+@Composable
+private fun rememberReworkErrorInView(
+  error: ReworkErrorKind?,
+  lowWindow: Boolean,
+): BringIntoViewRequester {
+  val requester = remember { BringIntoViewRequester() }
+  var known by rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(error) {
+    if (error != null && error.name != known && lowWindow) {
+      // The line of the error is laid out in this frame; before that the old size would be shown.
+      withFrameNanos {}
+      requester.bringIntoView()
+    }
+    known = error?.name
+  }
+  return requester
+}
+
 /** The rework field with its mic and button, shared by the pinned and scrolled layouts. */
 @Composable
 private fun PreviewFeedback(
@@ -502,6 +614,7 @@ private fun PreviewBottomArea(
   timeSource: TimeSource.WithComparableMarks,
   modifier: Modifier = Modifier,
   includeRework: Boolean = true,
+  includeConfirmError: Boolean = false,
 ) {
   // Transparent over the screen's TonalBackground so the scroll-edge fade above this area ends
   // in the same pixels this area starts with; the content colour is kept for its children.
@@ -529,23 +642,45 @@ private fun PreviewBottomArea(
             Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.s),
         )
       }
-      Button(
-        onClick = onStart,
-        modifier =
-          Modifier.padding(horizontal = AppTheme.spacing.l, vertical = AppTheme.spacing.m)
-            .fillMaxWidth()
-            .heightIn(min = AppTheme.sizes.primaryAction),
-      ) {
-        Icon(Icons.Default.PlayArrow, contentDescription = null)
-        Spacer(Modifier.width(AppTheme.spacing.s))
-        Text(
-          stringResource(
-            if (state.inProgress) R.string.preview_continue_workout
-            else R.string.preview_start_workout,
-          ),
-          style = MaterialTheme.typography.titleMedium,
-        )
-      }
+      if (includeConfirmError) PinnedConfirmError(state, onDismissConfirmError)
+      PreviewStart(state, onStart, Modifier.padding(horizontal = AppTheme.spacing.l))
+    }
+  }
+}
+
+/** The start action with the reason when it is blocked. */
+@Composable
+private fun PreviewStart(
+  state: PreviewUiState.Content,
+  onStart: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier.fillMaxWidth()) {
+    if (state.startBlocked) {
+      Text(
+        text = stringResource(CoreUiR.string.workout_in_progress_first),
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.xs),
+      )
+    }
+    Button(
+      onClick = onStart,
+      enabled = !state.startBlocked,
+      modifier =
+        Modifier.padding(vertical = AppTheme.spacing.m)
+          .fillMaxWidth()
+          .heightIn(min = AppTheme.sizes.primaryAction),
+    ) {
+      Icon(Icons.Default.PlayArrow, contentDescription = null)
+      Spacer(Modifier.width(AppTheme.spacing.s))
+      Text(
+        stringResource(
+          if (state.inProgress) R.string.preview_continue_workout
+          else R.string.preview_start_workout,
+        ),
+        style = MaterialTheme.typography.titleMedium,
+      )
     }
   }
 }
@@ -661,7 +796,10 @@ private fun BlockIsland(
           IslandRow(
             headline = stringResource(R.string.preview_add_exercise),
             modifier = Modifier.semantics { contentDescription = addDescription },
-            leading = Icons.Default.Add,
+            // The figure starts where the exercise names above start, so the row keeps their edge.
+            leadingContent = {
+              ShapedIcon(Icons.Default.Add, modifier = Modifier.islandRowAnchor())
+            },
             onClick =
               if (block.locked) null
               else {

@@ -18,7 +18,10 @@ import com.nullnumber1.aifit.core.ui.component.chart.WeeklyBarChartTags
 import com.nullnumber1.aifit.core.ui.testing.LayoutMatrix
 import com.nullnumber1.aifit.core.ui.testing.assertLayoutInvariants
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
+import com.nullnumber1.aifit.features.history.list.HistoryListUiState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,7 +100,21 @@ class ProgressLayoutInvariantsTest(
 
   private fun render() {
     compose.setContent {
-      matrix.Content { AppTheme { Surface { ProgressScreen(longProgress(), {}, {}) } } }
+      matrix.Content {
+        AppTheme {
+          Surface {
+            HistorySwitcherScreen(
+              view = HistoryView.Progress,
+              onSelectView = {},
+              listState = HistoryListUiState.Loading,
+              progressState = longProgress(),
+              onOpen = {},
+              onSelectExercise = {},
+              onRetryLoad = {},
+            )
+          }
+        }
+      }
     }
     compose.waitForIdle()
   }

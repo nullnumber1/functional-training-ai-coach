@@ -77,10 +77,10 @@ import com.nullnumber1.aifit.core.ui.theme.AppTheme
  * `surfaceContainerHighest`/`onSurface` so their segments stay distinct from the island's
  * `surfaceContainer` background; the checked option always uses `primary`/`onPrimary`.
  *
- * A checked inline-only label that wraps keeps an extra [AppTheme.spacing.s] free at its end and
- * starts its lines right after the checkmark: the check already takes part of the width, and a
- * centred last line would run into the rounded end of the connected shape. Labels that fit on one
- * line are laid out as before.
+ * A checked inline-only label that wraps keeps an extra [AppTheme.spacing.s] free at its end: the
+ * check already takes part of the width, and the reserved gap keeps a centred last line away from
+ * the rounded end of the connected shape. Every wrapped line is centred, so its left and right gaps
+ * match. Labels that fit on one line are laid out as before.
  *
  * With [wrapWhenCrowded] and `allowOverflow = false`, an inline-only group whose widest words no
  * longer fit side by side wraps its options as content-sized buttons in a `FlowRow` instead of
@@ -365,7 +365,7 @@ private fun <T> WrappedChoiceFlow(
             ChoiceCheck()
             Spacer(Modifier.width(AppTheme.spacing.xxs))
           }
-          Text(text = labels[index], style = textStyle)
+          Text(text = labels[index], style = textStyle, textAlign = TextAlign.Center)
         }
       }
     }
@@ -511,8 +511,8 @@ private val WHITESPACE = Regex("\\s+")
 
 /**
  * Label of one option. Overflow groups keep a single clipped line. Inline-only labels are centred
- * and wrap; a checked one that wraps starts right after the checkmark and keeps
- * [AppTheme.spacing.s] free at its end, a single line stays where it was.
+ * and wrap; a checked one that wraps keeps [AppTheme.spacing.s] free at its end, a single line
+ * stays where it was.
  */
 @Composable
 private fun ChoiceLabel(
@@ -523,7 +523,6 @@ private fun ChoiceLabel(
   isSelected: Boolean,
 ) {
   var overflowing by remember { mutableStateOf(false) }
-  var wrapped by remember { mutableStateOf(false) }
   val endGap =
     if (isSelected && !allowOverflow) {
       Modifier.wrappedEndGap(AppTheme.spacing.s, label, style, measurer)
@@ -536,11 +535,8 @@ private fun ChoiceLabel(
     maxLines = if (allowOverflow) 1 else Int.MAX_VALUE,
     softWrap = !allowOverflow,
     overflow = TextOverflow.Clip,
-    textAlign = if (allowOverflow || (isSelected && wrapped)) TextAlign.Start else TextAlign.Center,
-    onTextLayout = {
-      overflowing = it.hasVisualOverflow
-      wrapped = it.lineCount > 1
-    },
+    textAlign = if (allowOverflow) TextAlign.Start else TextAlign.Center,
+    onTextLayout = { overflowing = it.hasVisualOverflow },
     modifier = endGap.fadeOverflow(overflowing, FadeOverflowOrientation.End),
   )
 }

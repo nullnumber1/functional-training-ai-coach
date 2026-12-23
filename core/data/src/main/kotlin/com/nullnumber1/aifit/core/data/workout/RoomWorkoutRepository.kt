@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.core.data.workout
 
 import androidx.room.withTransaction
 import com.nullnumber1.aifit.core.data.db.AifitDatabase
+import com.nullnumber1.aifit.core.data.db.WorkoutDao
 import com.nullnumber1.aifit.core.data.db.WorkoutEntity
 import com.nullnumber1.aifit.core.data.db.WorkoutWithDetails
 import com.nullnumber1.aifit.core.data.place.PlaceRepository
@@ -72,6 +73,7 @@ class RoomWorkoutRepository(
   override suspend fun createRunSession(plan: WorkoutPlan, placeId: String, at: Instant): String {
     val id = newId()
     db.withTransaction {
+      workouts.requireNoOtherInProgress(id)
       // No cancelGeneratedExcept: the generated next workout stays untouched (F18).
       workouts.insert(
         WorkoutEntity(
@@ -148,13 +150,15 @@ internal class RoomWorkoutCommands(
   override suspend fun start(id: String) = db.withTransaction {
     val current = requireWorkout(id).workout
     when (current.status) {
-      WorkoutStatus.Generated ->
+      WorkoutStatus.Generated -> {
+        workouts.requireNoOtherInProgress(id)
         workouts.update(
           current.copy(
             status = WorkoutStatus.InProgress,
             startedAt = clock.now().toStoredPrecision(),
           ),
         )
+      }
       WorkoutStatus.InProgress -> Unit
       else -> throw IllegalStateException("Cannot start a ${current.status} workout: $id")
     }
@@ -194,6 +198,7 @@ internal class RoomWorkoutCommands(
     }
     workouts.update(current.copy(status = WorkoutStatus.Completed, completedAt = at))
     logs.upsertFeedback(feedback.toEntity(id))
+    logs.deleteDebriefDraft(id)
   }
 
   override suspend fun cancel(id: String) = db.withTransaction {
@@ -202,12 +207,17 @@ internal class RoomWorkoutCommands(
       "Cannot cancel a ${current.status} workout: $id"
     }
     workouts.update(current.copy(status = WorkoutStatus.Cancelled))
+    logs.deleteDebriefDraft(id)
   }
 
   override suspend fun restart(id: String) = db.withTransaction {
     val current = requireInProgress(id).workout
+    // A store from before the rule may hold two workouts in progress. The start that follows a
+    // restart would be refused, so refuse here, before any fact is dropped.
+    workouts.requireNoOtherInProgress(id)
     logs.deleteSetLogs(id)
     logs.deleteMetconResults(id)
+    logs.deleteDebriefDraft(id)
     workouts.update(
       current.copy(
         status = WorkoutStatus.Generated,
@@ -254,6 +264,12 @@ internal class RoomWorkoutCommands(
     }
     return details
   }
+}
+
+/** One workout is in progress at a time (F7). Call it in the transaction that starts [id]. */
+private suspend fun WorkoutDao.requireNoOtherInProgress(id: String) {
+  val other = otherInProgressId(id)
+  check(other == null) { "Cannot start $id: workout $other is in progress" }
 }
 
 /** One read path for every stored workout: merged ids never reach a consumer. */

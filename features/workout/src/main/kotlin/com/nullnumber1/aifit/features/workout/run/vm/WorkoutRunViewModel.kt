@@ -22,6 +22,7 @@ import com.nullnumber1.aifit.core.timer.TimerEngine
 import com.nullnumber1.aifit.core.timer.TimerPhase
 import com.nullnumber1.aifit.core.timer.runtime.TimerStatus
 import com.nullnumber1.aifit.core.timer.runtime.WorkoutTimerController
+import com.nullnumber1.aifit.core.ui.R as CoreUiR
 import com.nullnumber1.aifit.features.workout.R
 import com.nullnumber1.aifit.features.workout.log.SetRowUi
 import com.nullnumber1.aifit.features.workout.model.PlanEditor
@@ -242,10 +243,16 @@ class WorkoutRunViewModel(
         initialValue = RunData(RunScreenState.Loading, emptyList()),
       )
 
-  /** Loading until the first record arrives, error for a missing or unreadable workout. */
+  /** Set once when the start was refused because another workout is in progress. */
+  private val refused = MutableStateFlow(false)
+
+  /** Loading until the first record arrives, error for a missing, unreadable or refused workout. */
   val state: StateFlow<RunScreenState> =
     viewData
-      .map { it.screen }
+      .combine(refused) { data, startRefused ->
+        if (startRefused) RunScreenState.Error(text(CoreUiR.string.workout_in_progress_first))
+        else data.screen
+      }
       .distinctUntilChanged()
       .stateIn(
         scope = viewModelScope,
@@ -276,15 +283,15 @@ class WorkoutRunViewModel(
 
   init {
     viewModelScope.launch {
-      val record =
-        try {
-          workouts.observe(workoutId).first()
-        } catch (cancellation: CancellationException) {
-          throw cancellation
-        } catch (_: Exception) {
-          null
-        } ?: return@launch
-      if (record.status == WorkoutStatus.Generated) write { workouts.start(workoutId) }
+      val record = tryOrNull { record() } ?: return@launch
+      if (record.status == WorkoutStatus.Generated && !write { workouts.start(workoutId) }) {
+        // The timer and its notification belong to the other workout: with no block placed, no
+        // action of this screen can reach them (F7).
+        if (workouts.otherInProgress(workoutId)) {
+          refused.value = true
+          return@launch
+        }
+      }
       previousBlocks = record.plan.blocks
       if (record.plan.blocks.isNotEmpty()) {
         // A completed block is never current: a fresh instance with every block done must show the
@@ -823,13 +830,7 @@ class WorkoutRunViewModel(
 
   /** Same gate for edits whose own rules decide whether a write happened. */
   private suspend fun writeEdit(action: suspend () -> Boolean): Boolean = writes.withLock {
-    try {
-      action()
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      false
-    }
+    tryOrNull(action) ?: false
   }
 
   private companion object {
@@ -837,6 +838,22 @@ class WorkoutRunViewModel(
     const val KEY_ITEM = "run_item"
     const val KEY_ITEM_BLOCK = "run_item_block"
   }
+}
+
+/** The result of [action], or null when it fails; a cancellation is passed on. */
+private suspend fun <T> tryOrNull(action: suspend () -> T?): T? =
+  try {
+    action()
+  } catch (cancellation: CancellationException) {
+    throw cancellation
+  } catch (_: Exception) {
+    null
+  }
+
+/** True while a workout other than [id] is in progress: only one can be (F7). */
+private suspend fun WorkoutRepository.otherInProgress(id: String): Boolean {
+  val next = tryOrNull { observeNext().first() }
+  return next?.status == WorkoutStatus.InProgress && next.id != id
 }
 
 /**

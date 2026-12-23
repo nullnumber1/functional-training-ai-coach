@@ -4,7 +4,10 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 
-/** Facts and feedback of `WorkoutRepository` (#57); read back through [WorkoutDao.get]. */
+/**
+ * Facts, feedback and the debrief draft of `WorkoutRepository` (#57); read back through
+ * [WorkoutDao.get].
+ */
 @Dao
 interface WorkoutLogDao {
   /** `logSet`, `replaceAll`: upsert by (workout, block, item, set). */
@@ -23,4 +26,15 @@ interface WorkoutLogDao {
   /** `restart` (#372): drop one workout's metcon results. */
   @Query("DELETE FROM metcon_result WHERE workout_id = :workoutId")
   suspend fun deleteMetconResults(workoutId: String)
+
+  /** `debriefDraft`. */
+  @Query("SELECT * FROM debrief_draft WHERE workout_id = :workoutId")
+  suspend fun debriefDraft(workoutId: String): DebriefDraftEntity?
+
+  /** `saveDebriefDraft`. */
+  @Upsert suspend fun upsertDebriefDraft(draft: DebriefDraftEntity)
+
+  /** `complete`, `completePendingDebrief`, `cancel`, `restart`: the form has served its purpose. */
+  @Query("DELETE FROM debrief_draft WHERE workout_id = :workoutId")
+  suspend fun deleteDebriefDraft(workoutId: String)
 }

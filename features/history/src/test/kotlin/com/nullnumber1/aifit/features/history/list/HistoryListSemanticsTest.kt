@@ -2,6 +2,7 @@ package com.nullnumber1.aifit.features.history.list
 
 import android.content.Context
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -20,8 +21,11 @@ import com.nullnumber1.aifit.core.model.BlockKind
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.model.history.WorkoutStatus
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
+import com.nullnumber1.aifit.features.history.HistorySwitcherScreen
+import com.nullnumber1.aifit.features.history.HistoryView
 import com.nullnumber1.aifit.features.history.PlaceLabel
 import com.nullnumber1.aifit.features.history.R
+import com.nullnumber1.aifit.features.history.progress.ProgressUiState
 import com.nullnumber1.aifit.features.history.vm.placeLabelOf
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -69,7 +73,7 @@ class HistoryListSemanticsTest {
         ),
       )
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Content(rows)) } }
     }
 
     compose
@@ -89,7 +93,7 @@ class HistoryListSemanticsTest {
     compose.setContent {
       AppTheme {
         Surface {
-          HistoryListScreen(HistoryListUiState.Content(listOf(sampleHistoryRows.first())), {}, {})
+          Workouts(HistoryListUiState.Content(listOf(sampleHistoryRows.first())))
         }
       }
     }
@@ -126,7 +130,7 @@ class HistoryListSemanticsTest {
         ),
       )
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Content(rows)) } }
     }
 
     compose.onNodeWithText("Dec 28").assertExists()
@@ -168,7 +172,7 @@ class HistoryListSemanticsTest {
         ),
       )
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Content(rows)) } }
     }
 
     compose.onNodeWithText("Gym", useUnmergedTree = true).assertExists()
@@ -205,7 +209,7 @@ class HistoryListSemanticsTest {
         ),
       )
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Content(rows)) } }
     }
 
     compose.onNodeWithText("Зал", useUnmergedTree = true).assertExists()
@@ -233,7 +237,7 @@ class HistoryListSemanticsTest {
         ),
       )
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(rows), {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Content(rows)) } }
     }
 
     compose.onNodeWithText("Зал", useUnmergedTree = true).assertExists()
@@ -254,7 +258,7 @@ class HistoryListSemanticsTest {
         place = null,
       )
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Content(listOf(row)), {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Content(listOf(row))) } }
     }
 
     compose
@@ -266,14 +270,13 @@ class HistoryListSemanticsTest {
 
   @Test
   fun `view switch counts rows and opens progress only from the unchecked option`() {
-    val events = mutableListOf<String>()
+    val selected = mutableListOf<HistoryView>()
     compose.setContent {
       AppTheme {
         Surface {
-          HistoryListScreen(
+          Workouts(
             HistoryListUiState.Content(sampleHistoryRows),
-            onOpen = {},
-            onOpenProgress = { events += "progress" },
+            onSelectView = { selected += it },
           )
         }
       }
@@ -290,17 +293,30 @@ class HistoryListSemanticsTest {
 
     compose.onNodeWithText(workouts, substring = true).performClick()
     compose.onNodeWithText(progress, substring = true).performClick()
-    assertEquals(listOf("progress"), events)
+    assertEquals(listOf(HistoryView.Progress), selected)
   }
 
   @Test
   fun `error state explains the failed read`() {
     compose.setContent {
-      AppTheme { Surface { HistoryListScreen(HistoryListUiState.Error, {}, {}) } }
+      AppTheme { Surface { Workouts(HistoryListUiState.Error) } }
     }
 
     compose.onNodeWithText(label(R.string.history_list_error_title)).assertExists()
     compose.onNodeWithText(label(R.string.history_list_error_body)).assertExists()
+  }
+
+  @Composable
+  private fun Workouts(state: HistoryListUiState, onSelectView: (HistoryView) -> Unit = {}) {
+    HistorySwitcherScreen(
+      view = HistoryView.Workouts,
+      onSelectView = onSelectView,
+      listState = state,
+      progressState = ProgressUiState.Loading,
+      onOpen = {},
+      onSelectExercise = {},
+      onRetryLoad = {},
+    )
   }
 
   private fun label(resId: Int, vararg args: Any): String =

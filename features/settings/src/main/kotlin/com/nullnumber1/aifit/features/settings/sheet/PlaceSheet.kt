@@ -35,6 +35,7 @@ import com.nullnumber1.aifit.core.ai.geocoding.GeocodingMatch
 import com.nullnumber1.aifit.core.model.Equipment
 import com.nullnumber1.aifit.core.model.EquipmentRef
 import com.nullnumber1.aifit.core.model.EquipmentStatus
+import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.model.GeoPoint
 import com.nullnumber1.aifit.core.model.PlaceType
 import com.nullnumber1.aifit.core.ui.component.AppModalBottomSheet
@@ -43,6 +44,7 @@ import com.nullnumber1.aifit.core.ui.component.island.IslandGroup
 import com.nullnumber1.aifit.core.ui.component.island.IslandGroupScope
 import com.nullnumber1.aifit.core.ui.component.island.IslandRow
 import com.nullnumber1.aifit.core.ui.component.island.islandRowAnchor
+import com.nullnumber1.aifit.core.ui.component.rememberLimitedInput
 import com.nullnumber1.aifit.core.ui.label.displayText
 import com.nullnumber1.aifit.core.ui.place.PlaceDraft
 import com.nullnumber1.aifit.core.ui.place.PlaceEditorBody
@@ -248,9 +250,13 @@ internal fun LocationSection(
       )
     }
     contentRow("query") {
+      val input =
+        rememberLimitedInput(query, FREE_TEXT_MAX_LENGTH) {
+          onEvent(SettingsEvent.LocationQuery(it))
+        }
       OutlinedTextField(
-        value = query,
-        onValueChange = { onEvent(SettingsEvent.LocationQuery(it)) },
+        value = input.value,
+        onValueChange = input.onValueChange,
         label = { Text(stringResource(R.string.settings_location_search)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

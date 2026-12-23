@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nullnumber1.aifit.core.data.catalog.CatalogRepository
 import com.nullnumber1.aifit.core.data.workout.WorkoutRepository
 import com.nullnumber1.aifit.core.model.history.WorkoutRecord
+import com.nullnumber1.aifit.core.model.history.isRunSession
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStats
 import com.nullnumber1.aifit.core.model.history.summary.ExerciseStatsCalculator
 import com.nullnumber1.aifit.core.model.resolveExerciseId
@@ -116,6 +117,7 @@ class ExerciseDetailViewModel(
         date = session.date,
         sets = sets(record),
         workoutTitle = record.plan.title,
+        isRunSession = record.isRunSession(),
       )
     }
   }
