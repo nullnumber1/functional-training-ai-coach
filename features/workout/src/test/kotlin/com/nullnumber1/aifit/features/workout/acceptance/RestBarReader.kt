@@ -120,7 +120,9 @@ private class TextRecorder(bitmap: Bitmap) : Canvas(bitmap) {
     super.drawTextRun(text, start, end, contextStart, contextEnd, x, y, isRtl, paint)
   }
 
+  /** Text outside the clip is not on the screen: the plan ends above the bar. */
   private fun record(text: String, x: Float, y: Float, paint: Paint) {
+    if (!clipBounds.contains(x.toInt(), y.toInt())) return
     val point = floatArrayOf(x, y)
     // Compose applies its transforms to this software canvas, so its matrix is up to date.
     val toWindow = @Suppress("DEPRECATION") matrix
