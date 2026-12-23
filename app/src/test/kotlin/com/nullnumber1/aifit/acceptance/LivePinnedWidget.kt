@@ -21,7 +21,6 @@ import com.nullnumber1.aifit.widget.WidgetDataSource
 import com.nullnumber1.aifit.widget.WidgetDataSourceOwner
 import java.time.Duration
 import java.util.concurrent.Executor
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -73,7 +72,12 @@ internal class SlowWidgetApp(private val app: AifitApp) :
  */
 internal class LivePinnedWidget(private val app: AifitApp, private val cell: DpSize) {
   val context = SlowWidgetApp(app)
-  private val executor: ExecutorService = Executors.newFixedThreadPool(WORK_THREADS)
+  /**
+   * Never shut down: Glance holds the session lock of the process until WorkManager answers, so an
+   * update of the app that a stopped executor drops would block every later widget.
+   */
+  private val executor: Executor =
+    Executors.newFixedThreadPool(WORK_THREADS) { Thread(it).apply { isDaemon = true } }
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val manager = AppWidgetManager.getInstance(app)
   private val widgetId = nextPinnedId.getAndIncrement()
@@ -103,6 +107,20 @@ internal class LivePinnedWidget(private val app: AifitApp, private val cell: DpS
         )
       },
     )
+    announcePin()
+  }
+
+  /**
+   * The system sends this when a widget is pinned, and Glance learns its receiver only from it: the
+   * refreshes of the app start ran without a widget and left an empty list of receivers behind.
+   */
+  private fun announcePin() {
+    app.sendBroadcast(
+      Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+        .setComponent(ComponentName(app, NextWorkoutWidgetReceiver::class.java))
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(widgetId)),
+    )
+    shadowOf(Looper.getMainLooper()).idle()
   }
 
   /** Starts the session and waits until the widget shows a text that starts [text]. */
@@ -187,7 +205,6 @@ internal class LivePinnedWidget(private val app: AifitApp, private val cell: DpS
 
   fun close() {
     scope.cancel()
-    executor.shutdownNow()
   }
 
   private fun AppWidgetManager.drawn(): View? = shadowOf(this).getViewFor(widgetId)
