@@ -128,6 +128,8 @@ class RunScreenWithoutSoundAcceptanceTest {
 
     tapControl()
     awaitControl(R.string.run_resume)
+    // The button drops a second tap that comes too soon (#716).
+    compose.mainClock.advanceTimeBy(600)
     tapControl()
     awaitControl(R.string.run_pause)
 
