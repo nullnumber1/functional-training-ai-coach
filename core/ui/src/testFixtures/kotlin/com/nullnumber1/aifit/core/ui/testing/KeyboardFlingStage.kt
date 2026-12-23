@@ -139,7 +139,7 @@ class KeyboardFlingStage(
 
   private fun placeField() {
     val delta = fieldBottom() + px(roomBelow) - viewport().bottom
-    form().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
+    form().performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, delta)) }
     compose.waitForIdle()
     check(scrolled() > px(roomAbove)) { "setup: no room to fling the form: ${scrolled()}" }
     val room = viewport().bottom - fieldBottom()
