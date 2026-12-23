@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -92,6 +93,7 @@ internal class RunControlsStage(
     compose.runOnUiThread {
       viewModel.viewModelScope.cancel()
       shown = null
+      Snapshot.sendApplyNotifications()
     }
     pass(FRAME_MS * 2)
     compose.onNodeWithText(AWAY).assertExists()
