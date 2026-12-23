@@ -192,7 +192,7 @@ class NoteInViewTest {
   private fun assertCursorLineVisible() {
     val layouts = mutableListOf<TextLayoutResult>()
     val field = note().fetchSemanticsNode()
-    field.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    check(field.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
     val layout = layouts.single()
     val line = layout.getLineForOffset(text.length)
     val start = field.positionInRoot.y + with(compose.density) { 16.dp.toPx() }

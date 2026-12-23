@@ -345,6 +345,8 @@ class CursorInViewTest {
           ) {
             Spacer(Modifier.height(above))
             val input = rememberLimitedInput(text, maxLength = 1000) { text = it }
+            // The limited input still works with a text field value.
+            @Suppress("DEPRECATION")
             BasicTextField(
               value = input.value,
               onValueChange = input.onValueChange,
