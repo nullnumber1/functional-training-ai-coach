@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextLayoutResult
@@ -104,6 +105,9 @@ class NoteInViewTest {
     show(viewportHeight = 800.dp)
 
     val name = compose.onNode(hasContentDescription(LABEL), useUnmergedTree = true)
+    // The note is higher than the screen here, and only a node on the screen can be covered.
+    name.performScrollTo()
+    compose.waitForIdle()
     val node = hostView.accessibilityNodeProvider.createAccessibilityNodeInfo(name.id())
 
     assertEquals(LABEL, node?.contentDescription?.toString())
