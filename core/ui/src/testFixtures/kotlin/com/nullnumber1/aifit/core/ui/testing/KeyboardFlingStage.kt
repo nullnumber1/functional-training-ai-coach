@@ -16,9 +16,9 @@ import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -115,7 +115,7 @@ class KeyboardFlingStage(
     compose.mainClock.autoAdvance = false
     tap()
     val start = viewport().topCenter + Offset(0f, 1f)
-    compose.onRoot().performTouchInput {
+    root().performTouchInput {
       advanceEventTime(AFTER_TAP_MS)
       down(start)
       repeat(DRAG_STEPS) { moveBy(Offset(0f, dragStep.toPx())) }
@@ -129,7 +129,7 @@ class KeyboardFlingStage(
     val node = field().fetchSemanticsNode()
     val inset = px(textInset + wordInset)
     val word = node.positionInRoot + Offset(inset, inset)
-    compose.onRoot().performTouchInput { click(word) }
+    root().performTouchInput { click(word) }
   }
 
   private fun setKeyboard() {
@@ -151,6 +151,10 @@ class KeyboardFlingStage(
     compose.assertCursorLineClearOfFades(field(), form(), textTop = textInset)
 
   private fun field(): SemanticsNodeInteraction = compose.onNode(field)
+
+  /** The insets of the keyboard put the screen into a root of its own. */
+  private fun root(): SemanticsNodeInteraction =
+    compose.onNode(isRoot() and hasAnyDescendant(field))
 
   private fun fieldBottom(): Float {
     val node = field().fetchSemanticsNode()

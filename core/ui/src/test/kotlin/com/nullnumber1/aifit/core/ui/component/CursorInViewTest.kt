@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.testing.NoMagnifier
 import com.nullnumber1.aifit.core.ui.testing.assertCursorLineClearOfFades
 import com.nullnumber1.aifit.core.ui.testing.assertFingerScrollWinsOverCursor
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
@@ -113,6 +114,7 @@ class CursorInViewTest {
   }
 
   @Test
+  @Config(shadows = [NoMagnifier::class])
   fun `a double tap under the fade selects the word it hits`() {
     show()
     field().performClick()

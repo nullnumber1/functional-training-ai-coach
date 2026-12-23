@@ -8,11 +8,25 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeBottom
 import com.nullnumber1.aifit.core.ui.component.ScrollEdgeFadeTop
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 
 private val rounding = 1.dp
+
+/** The line height of the small label on the border of an outlined field. */
+private val labelLine = 16.sp
+private val textPadding = 16.dp
+
+/**
+ * The distance from the top of an outlined field to its text. Half a line of the [label] is above
+ * the border, and a label of several lines takes half of its height instead of the padding.
+ */
+fun ComposeTestRule.outlinedTextTop(label: SemanticsNodeInteraction): Dp {
+  val height = label.fetchSemanticsNode().size.height
+  return with(density) { labelLine.toDp() / 2 + maxOf(textPadding, height.toDp() / 2) }
+}
 
 /**
  * Fails unless the whole line with the cursor of [field] is visible in [viewport] and clear of the

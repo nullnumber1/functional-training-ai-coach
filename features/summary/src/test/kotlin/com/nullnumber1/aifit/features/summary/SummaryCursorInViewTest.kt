@@ -1,26 +1,31 @@
 package com.nullnumber1.aifit.features.summary
 
+import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.ui.testing.assertCursorLineClearOfFades
 import com.nullnumber1.aifit.core.ui.testing.assertCursorMoveKeepsAccessibleText
 import com.nullnumber1.aifit.core.ui.testing.assertFingerScrollWinsOverCursor
+import com.nullnumber1.aifit.core.ui.testing.outlinedTextTop
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import org.junit.Rule
 import org.junit.Test
@@ -68,13 +73,13 @@ class SummaryCursorInViewTest {
   @Test
   fun fingerScrollWinsInTheAnswer() {
     showAnswer()
-    compose.assertFingerScrollWinsOverCursor(answer(), scroll(), LATE, textTop())
+    compose.assertFingerScrollWinsOverCursor(answer(), scroll(), LATE, answerTop())
   }
 
   @Test
   fun fingerScrollWinsInTheAnswerWhileTheKeyboardOpens() {
     showAnswer()
-    compose.assertFingerScrollWinsOverCursor(answer(), scroll(), LATE, textTop()) {
+    compose.assertFingerScrollWinsOverCursor(answer(), scroll(), LATE, answerTop()) {
       keyboard = KEYBOARD * it
     }
   }
@@ -96,8 +101,13 @@ class SummaryCursorInViewTest {
 
   private fun scroll() = compose.onNodeWithTag(SummaryTags.SCROLL)
 
-  /** The outlined field keeps half of its label above the border and 16 dp above the text. */
-  private fun textTop() = with(compose.density) { HALF_LABEL.toDp() } + 16.dp
+  private fun answerTop() = textTop(R.string.summary_debrief_answer)
+
+  private fun textTop(label: Int = R.string.summary_how_it_went): Dp {
+    val text = ApplicationProvider.getApplicationContext<Context>().getString(label)
+    val inField = hasText(text) and hasAnyAncestor(hasSetTextAction())
+    return compose.outlinedTextTop(compose.onNode(inField, useUnmergedTree = true))
+  }
 
   private fun checkEveryLine() {
     render()
@@ -161,7 +171,6 @@ class SummaryCursorInViewTest {
 
   private companion object {
     val KEYBOARD = 300.dp
-    val HALF_LABEL = 8.sp
     const val LINES = 24
     const val LATE = 20
     val NOTE = (0..LINES).joinToString("\n") { "Line $it" }

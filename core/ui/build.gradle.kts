@@ -22,4 +22,5 @@ dependencies {
   testFixturesImplementation(libs.compose.ui.test.junit4)
   testFixturesImplementation(libs.compose.ui.test.junit4.accessibility)
   testFixturesImplementation(libs.junit)
+  testFixturesImplementation(libs.robolectric)
 }
