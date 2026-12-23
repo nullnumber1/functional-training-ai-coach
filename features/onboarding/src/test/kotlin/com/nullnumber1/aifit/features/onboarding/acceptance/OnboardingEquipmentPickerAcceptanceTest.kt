@@ -3,6 +3,9 @@ package com.nullnumber1.aifit.features.onboarding.acceptance
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -52,6 +55,7 @@ class OnboardingEquipmentPickerAcceptanceTest {
         weatherMatters = false,
         inventory = mapOf(treadmill to EquipmentStatus.Available),
       )
+    var query by mutableStateOf("")
     compose.setContent {
       AppTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -62,6 +66,8 @@ class OnboardingEquipmentPickerAcceptanceTest {
                 EquipmentItemUi(treadmill),
                 EquipmentItemUi(EquipmentRef.BuiltIn(Equipment.Barbell)),
               ),
+            query = query,
+            onQuery = { query = it },
             onEvent = {},
             onAddCustom = { _, _ -> },
             onDismiss = {},
