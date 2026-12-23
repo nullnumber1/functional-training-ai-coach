@@ -192,8 +192,8 @@ private class CursorInViewNode(
    */
   private fun showTappedCursor(y: Float) {
     val area = cursor ?: return
-    val line = area() ?: return
-    if (y !in line.top..line.bottom) return
+    val line = area()
+    if (line == null || y !in line.top..line.bottom) return
     pending = area
     coroutineScope.launch { showPending(area) }
   }
