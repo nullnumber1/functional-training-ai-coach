@@ -68,11 +68,11 @@ class ExerciseDetailScrollEdgeTest {
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi")
-  fun scrolledRuFont1() = capture("exercise_detail_scrolled_ru_font_1")
+  fun scrolledRuFont1() = capture("exercise_detail_scrolled_ru_font_1", ::russianStep)
 
   @Test
   @Config(qualifiers = "ru-w411dp-h891dp-xxhdpi", fontScale = 2f)
-  fun scrolledRuFont2() = capture("exercise_detail_scrolled_ru_font_2")
+  fun scrolledRuFont2() = capture("exercise_detail_scrolled_ru_font_2", ::russianStep)
 
   private fun checkTopFade() {
     render()
@@ -81,14 +81,12 @@ class ExerciseDetailScrollEdgeTest {
   }
 
   /** A real drag collapses the header first; then the edge below it cuts a line of content. */
-  private fun capture(name: String) {
-    render()
+  private fun capture(name: String, step: (Int) -> String = ::englishStep) {
+    render(step)
     compose.onNodeWithTag(DETAIL_SCROLL_TAG).performTouchInput { swipeUp() }
     compose.waitForIdle()
     compose.scrollUnderTopEdge(DETAIL_SCROLL_TAG) {
-      compose
-        .onNodeWithText("Synthetic step number 2.", useUnmergedTree = true)
-        .fetchSemanticsNode()
+      compose.onNodeWithText(step(2), useUnmergedTree = true).fetchSemanticsNode()
     }
     CAPTURED_THEMES.forEach { (suffix, theme) ->
       settings.value = theme
@@ -100,23 +98,24 @@ class ExerciseDetailScrollEdgeTest {
     compose.assertContrastGuardAcrossThemes(settings)
   }
 
-  private fun render() {
+  private fun render(step: (Int) -> String = ::englishStep) {
     compose.setContent {
       AppTheme(settings.value) {
-        Surface { ExerciseDetailScreen(longExercise, onBack = {}, onRetry = {}) }
+        Surface { ExerciseDetailScreen(longExercise(step), onBack = {}, onRetry = {}) }
       }
     }
     compose.waitForIdle()
   }
 
   /** Enough steps to scroll the second one under the header. */
-  private val longExercise =
+  private fun longExercise(step: (Int) -> String) =
     sampleDetailContent.copy(
-      exercise =
-        sampleDetailContent.exercise.copy(
-          instructions = List(30) { "Synthetic step number ${it + 1}." },
-        ),
+      exercise = sampleDetailContent.exercise.copy(instructions = List(30) { step(it + 1) }),
     )
+
+  private fun englishStep(number: Int) = "Synthetic step number $number."
+
+  private fun russianStep(number: Int) = "Условный шаг номер $number."
 
   private companion object {
     val CAPTURED_THEMES =
