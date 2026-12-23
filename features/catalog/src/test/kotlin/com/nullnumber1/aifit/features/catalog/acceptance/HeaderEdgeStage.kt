@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 import org.junit.rules.ExternalResource
 
 /** Runs a test without the entrance motion of the screens. */
-internal class NoEntranceMotion : ExternalResource() {
+class NoEntranceMotion : ExternalResource() {
   private val resolver: ContentResolver
     get() = ApplicationProvider.getApplicationContext<Context>().contentResolver
 
