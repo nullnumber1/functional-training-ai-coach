@@ -47,7 +47,7 @@ import org.robolectric.annotation.Config
 private const val NOTE_WINDOW = "w411dp-h1600dp-xhdpi"
 private const val NOTE_PHONE = "w411dp-h891dp-xxhdpi"
 private const val NOTE_NARROW = "w320dp-h891dp-xxhdpi"
-private const val NOTE_EN = "Coach note"
+private const val NOTE_EN = "Coach’s note"
 private const val NOTE_RU = "Заметка тренера"
 private const val NOTE_AWAY = "Synthetic Today"
 private const val NOTE_TEXT = "First synthetic line.\nSecond synthetic line."
