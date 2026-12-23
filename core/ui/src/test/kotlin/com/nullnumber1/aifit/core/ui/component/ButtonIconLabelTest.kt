@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -109,7 +110,10 @@ class ButtonIconLabelTest {
 
     // The indicator never stops, so the clock is moved by hand from here.
     compose.mainClock.autoAdvance = false
-    loading = true
+    compose.runOnUiThread {
+      loading = true
+      Snapshot.sendApplyNotifications()
+    }
     compose.mainClock.advanceTimeBy(100)
     assertEquals(1, progressIndicators())
     compose.assertCenteredIconLabel(button())
