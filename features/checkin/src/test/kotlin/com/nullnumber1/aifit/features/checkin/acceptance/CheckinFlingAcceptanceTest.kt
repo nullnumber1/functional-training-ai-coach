@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nullnumber1.aifit.core.ui.testing.NoMagnifier
 import com.nullnumber1.aifit.features.checkin.CheckinScreen
 import com.nullnumber1.aifit.features.checkin.CheckinTags
 import com.nullnumber1.aifit.features.checkin.CheckinUiState
@@ -67,6 +68,7 @@ class CheckinFlingAcceptanceTest {
   }
 
   @Test
+  @Config(shadows = [NoMagnifier::class])
   fun `the keyboard over a word selected by a double tap does not stop the fling`() {
     openNote(ONE_LINE)
     stage.tapAndFling(0, doubleTap = true)

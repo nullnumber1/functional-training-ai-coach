@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.FREE_TEXT_MAX_LENGTH
 import com.nullnumber1.aifit.core.ui.testing.FadeEdge
+import com.nullnumber1.aifit.core.ui.testing.NoMagnifier
 import com.nullnumber1.aifit.features.checkin.CheckinScreen
 import com.nullnumber1.aifit.features.checkin.CheckinTags
 import com.nullnumber1.aifit.features.checkin.CheckinUiState
@@ -25,6 +26,9 @@ import org.robolectric.annotation.Config
 private const val CURSOR_WINDOW = "w411dp-h891dp-xxhdpi"
 private const val CURSOR_LINES = 25
 private const val CURSOR_MIDDLE = 12
+
+/** The form can scroll this note until [CURSOR_MIDDLE] is at the top, also without a keyboard. */
+private const val LONG_NOTE_LINES = 50
 private const val CURSOR_LATE = 20
 private val cursorKeyboard = 300.dp
 
@@ -95,13 +99,13 @@ class CheckinCursorLineAcceptanceTest {
   @Test
   fun `the first move of the cursor in a restored note stays clear of the fade`() {
     val restoration = StateRestorationTester(compose)
-    stage.open(note(CURSOR_LINES)) { restoration.setContent(it) }
+    stage.open(note(LONG_NOTE_LINES)) { restoration.setContent(it) }
     stage.focusLine(stage.lastLine, cursorKeyboard)
     stage.hideKeyboard()
 
     restoration.emulateSavedInstanceStateRestore()
     compose.waitForIdle()
-    assertEquals(note(CURSOR_LINES), stage.text, "setup: the note is restored")
+    assertEquals(note(LONG_NOTE_LINES), stage.text, "setup: the note is restored")
     stage.focusLine(CURSOR_MIDDLE, cursorKeyboard)
     stage.placeBesideFade(CURSOR_MIDDLE, FadeEdge.Top)
     stage.pressUp()
@@ -110,8 +114,9 @@ class CheckinCursorLineAcceptanceTest {
   }
 
   @Test
+  @Config(shadows = [NoMagnifier::class])
   fun `a word selected by a double tap under the fade ends clear of it`() {
-    openAt(CURSOR_MIDDLE)
+    openAt(CURSOR_MIDDLE, LONG_NOTE_LINES)
     stage.placeUnderFade(CURSOR_MIDDLE - 2, FadeEdge.Top)
 
     stage.doubleTapLine(CURSOR_MIDDLE - 2)
@@ -204,7 +209,7 @@ class CheckinCursorLineAcceptanceTest {
   @Test
   fun `a screen reader hears a moved cursor and no changed text`() {
     stage.startScreenReader()
-    openAt(CURSOR_MIDDLE)
+    openAt(CURSOR_MIDDLE, LONG_NOTE_LINES)
     stage.placeBesideFade(CURSOR_MIDDLE, FadeEdge.Top)
 
     assertOnlyCursorHeard("up") { stage.pressUp() }
@@ -232,7 +237,7 @@ class CheckinCursorLineAcceptanceTest {
   }
 
   private fun assertTappedLineClear(edge: FadeEdge) {
-    openAt(0)
+    openAt(0, if (edge == FadeEdge.Top) LONG_NOTE_LINES else CURSOR_LINES)
     stage.hideKeyboard()
     stage.placeUnderFade(CURSOR_MIDDLE, edge)
 
@@ -242,9 +247,9 @@ class CheckinCursorLineAcceptanceTest {
     stage.assertCursorLineClear("the tapped line")
   }
 
-  private fun openAt(line: Int) {
-    stage.open(note(CURSOR_LINES))
-    assertEquals(CURSOR_LINES - 1, stage.lastLine, "setup: no line of the note is wrapped")
+  private fun openAt(line: Int, lines: Int = CURSOR_LINES) {
+    stage.open(note(lines))
+    assertEquals(lines - 1, stage.lastLine, "setup: no line of the note is wrapped")
     stage.focusLine(line, cursorKeyboard)
   }
 
