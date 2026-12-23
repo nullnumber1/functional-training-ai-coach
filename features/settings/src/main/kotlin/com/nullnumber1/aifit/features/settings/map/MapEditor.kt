@@ -134,13 +134,8 @@ internal fun MapEditor(
 
   Box(modifier.fillMaxSize().testTag(MapEditorTags.MAP)) {
     AndroidView({ host.view }, modifier = Modifier.matchParentSize())
-    when (loadState) {
-      MapLoadState.Loading -> LoadingMap(Modifier.matchParentSize())
-      MapLoadState.Error ->
-        Box(
-          Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
-        )
-      MapLoadState.Content -> Unit
+    if (loadState != MapLoadState.Content) {
+      Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerLow))
     }
     // Only a loaded map has a point to pick; the pin would cover the loading and error states.
     if (loadState == MapLoadState.Content) {
@@ -170,7 +165,7 @@ internal fun MapEditor(
   }
 }
 
-/** The actions at the bottom and, for a failed map, the error in the height they leave free. */
+/** The actions at the bottom and the loading or error state in the height they leave free. */
 @Composable
 private fun MapControls(
   loadState: MapLoadState,
@@ -180,10 +175,11 @@ private fun MapControls(
   modifier: Modifier = Modifier,
 ) {
   Column(modifier) {
-    if (loadState == MapLoadState.Error) {
-      ErrorMessage(onRetry = onRetry, modifier = Modifier.weight(1f).fillMaxWidth())
-    } else {
-      Spacer(Modifier.weight(1f))
+    when (loadState) {
+      MapLoadState.Loading -> LoadingMap(Modifier.weight(1f).fillMaxWidth())
+      MapLoadState.Error ->
+        ErrorMessage(onRetry = onRetry, modifier = Modifier.weight(1f).fillMaxWidth())
+      MapLoadState.Content -> Spacer(Modifier.weight(1f))
     }
     MapActions(canSet = loadState == MapLoadState.Content, onSet = onSet, onCancel = onCancel)
   }
@@ -270,10 +266,16 @@ private fun MapStatusBarAppearance(dark: Boolean) {
   }
 }
 
+/** The loading indicator centered in the safe area above the actions. */
 @Composable
 private fun LoadingMap(modifier: Modifier = Modifier) {
-  Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-    LoadingIndicator(Modifier.align(Alignment.Center).testTag(MapEditorTags.LOADING))
+  Box(
+    modifier.windowInsetsPadding(
+      WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+    ),
+    contentAlignment = Alignment.Center,
+  ) {
+    LoadingIndicator(Modifier.testTag(MapEditorTags.LOADING))
   }
 }
 
