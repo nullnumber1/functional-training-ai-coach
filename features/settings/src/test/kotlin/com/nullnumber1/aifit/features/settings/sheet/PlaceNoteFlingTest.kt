@@ -51,6 +51,12 @@ class PlaceNoteFlingTest {
   }
 
   @Test
+  fun `a keyboard that composes a word of the note does not stop a fling`() {
+    show()
+    stage.assertKeyboardDoesNotStopFling(composing = true)
+  }
+
+  @Test
   fun `a tap in the note without a scroll brings its line above the keyboard`() {
     show()
     stage.assertTapBringsLineAboveKeyboard()

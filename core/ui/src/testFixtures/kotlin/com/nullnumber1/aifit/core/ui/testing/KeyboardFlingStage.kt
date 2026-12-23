@@ -1,12 +1,16 @@
 package com.nullnumber1.aifit.core.ui.testing
 
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -44,6 +48,7 @@ private const val AFTER_TAP_MS = 50L
 private const val DRAG_STEPS = 4
 private val dragStep = 10.dp
 private const val FLING_FRAMES = 30
+private const val COMPOSED = 3
 
 /** What is left of a fling that nothing stops. */
 private val restOfFling = 4.dp
@@ -58,6 +63,7 @@ class KeyboardFlingStage(
   private val textInset: Dp = 16.dp,
 ) {
   private var keyboardPx by mutableIntStateOf(0)
+  private lateinit var view: View
 
   fun show(screen: @Composable () -> Unit) {
     compose.setContent {
@@ -67,6 +73,8 @@ class KeyboardFlingStage(
           .setVisible(WindowInsetsCompat.Type.ime(), keyboardPx > 0)
           .build()
       DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+        val current = LocalView.current
+        SideEffect { view = current }
         AppTheme { Surface { screen() } }
       }
     }
@@ -74,9 +82,13 @@ class KeyboardFlingStage(
     placeField()
   }
 
-  /** Flings the form down right after a tap, and the keyboard covers the field at once. */
-  fun assertKeyboardDoesNotStopFling() {
+  /**
+   * Flings the form down right after a tap, and the keyboard covers the field at once. With
+   * [composing] it also takes the first letters into its composition, as a real one does.
+   */
+  fun assertKeyboardDoesNotStopFling(composing: Boolean = false) {
     tapAndFling()
+    if (composing) composeWord()
     val from = scrolled()
     setKeyboard()
     val positions =
@@ -109,6 +121,11 @@ class KeyboardFlingStage(
     compose.waitForIdle()
     field().performTextInput("x")
     assertLineClear()
+  }
+
+  private fun composeWord() = compose.runOnUiThread {
+    val connection = checkNotNull(view.onCreateInputConnection(EditorInfo())) { "setup: no input" }
+    repeat(2) { check(connection.setComposingRegion(0, COMPOSED)) { "setup: not composed" } }
   }
 
   private fun tapAndFling() {

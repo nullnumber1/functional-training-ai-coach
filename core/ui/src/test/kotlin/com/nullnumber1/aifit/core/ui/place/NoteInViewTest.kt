@@ -3,8 +3,8 @@ package com.nullnumber1.aifit.core.ui.place
 import android.os.Bundle
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,12 +30,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nullnumber1.aifit.core.model.PlaceType
+import com.nullnumber1.aifit.core.ui.component.FormColumn
 import com.nullnumber1.aifit.core.ui.component.keepCursorClearOfFades
 import com.nullnumber1.aifit.core.ui.theme.AppTheme
 import kotlin.test.assertEquals
@@ -53,6 +57,7 @@ class NoteInViewTest {
 
   private val scroll = ScrollState(0)
   private var text by mutableStateOf(NOTE.take(249))
+  private var viewportHeight by mutableStateOf(0.dp)
   private lateinit var hostView: View
 
   @Test
@@ -113,6 +118,69 @@ class NoteInViewTest {
     assertEquals(LABEL, node?.contentDescription?.toString())
   }
 
+  /**
+   * The counter is asked for together with the line only while both fit above the keyboard, so the
+   * area changes and the cursor does not.
+   */
+  @Test
+  fun `a keyboard without room for the counter does not turn a fling back`() {
+    text = NOTE.take(275)
+    show(viewportHeight = 400.dp)
+    placeNoteAt(110.dp)
+    tapNoteAndFling()
+    val selection = selection()
+
+    compose.runOnUiThread { viewportHeight = 150.dp }
+    compose.mainClock.advanceTimeByFrame()
+    composeWord()
+    val positions =
+      List(40) {
+        compose.mainClock.advanceTimeByFrame()
+        scroll.value
+      }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertEquals(275, text.length, "setup: the text stays")
+    assertEquals(selection, selection(), "setup: the cursor stays")
+    assertEquals(positions.sortedDescending(), positions, "the screen turned back")
+    assertTrue(scroll.value <= positions.last(), "the screen went back later")
+    val firstLine = note().fetchSemanticsNode().positionInRoot.y + px(16.dp)
+    assertTrue(firstLine > px(150.dp) - px(24.dp), "setup: the keyboard does not cover the line")
+  }
+
+  private fun placeNoteAt(top: Dp) {
+    val delta = note().fetchSemanticsNode().positionInRoot.y - px(top)
+    compose.runOnIdle { scroll.dispatchRawDelta(delta) }
+    compose.waitForIdle()
+    assertEquals(px(top), note().fetchSemanticsNode().positionInRoot.y, 1f, "setup: the place")
+  }
+
+  private fun tapNoteAndFling() {
+    compose.mainClock.autoAdvance = false
+    note().performTouchInput { click(Offset(28.dp.toPx(), 28.dp.toPx())) }
+    val before = scroll.value
+    compose.onNodeWithTag(VIEWPORT).performTouchInput {
+      advanceEventTime(50)
+      down(Offset(centerX, 1f))
+      repeat(4) { moveBy(Offset(0f, 10.dp.toPx())) }
+      up()
+    }
+    repeat(2) { compose.mainClock.advanceTimeByFrame() }
+    assertTrue(scroll.value < before && scroll.isScrollInProgress, "setup: the form does not fling")
+  }
+
+  private fun composeWord() = compose.runOnUiThread {
+    val connection =
+      checkNotNull(hostView.onCreateInputConnection(EditorInfo())) { "setup: no input" }
+    check(connection.setComposingRegion(0, 10)) { "setup: nothing is composed" }
+  }
+
+  private fun selection() =
+    note().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+
+  private fun px(size: Dp): Float = with(compose.density) { size.toPx() }
+
   private fun cursorAfterNextCharacter(): Int {
     val byCharacter =
       Bundle().apply {
@@ -137,12 +205,13 @@ class NoteInViewTest {
   private fun SemanticsNodeInteraction.id(): Int = fetchSemanticsNode().id
 
   private fun show(viewportHeight: Dp) {
+    this.viewportHeight = viewportHeight
     compose.setContent {
       hostView = LocalView.current
       AppTheme {
         Surface {
-          Column(
-            Modifier.height(viewportHeight)
+          FormColumn(
+            Modifier.height(this@NoteInViewTest.viewportHeight)
               .fillMaxWidth()
               .testTag(VIEWPORT)
               .verticalScroll(scroll)
