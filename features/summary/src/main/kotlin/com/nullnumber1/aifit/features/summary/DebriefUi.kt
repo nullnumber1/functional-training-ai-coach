@@ -149,7 +149,7 @@ internal fun placesByTitle(
   titles: List<String>,
 ): Map<String, Set<ItemPlace>> =
   buildMap<String, MutableSet<ItemPlace>> {
-    rows.zip(titles) { row, title ->
+    rows.zip(titles).forEach { (row, title) ->
       setRowIndices(row.key)?.let { (block, item, _) ->
         getOrPut(title) { mutableSetOf() } += ItemPlace(block, item)
       }
