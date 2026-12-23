@@ -131,13 +131,14 @@ class ReviewWeightNameAcceptanceTest {
   }
 
   private fun assertName(key: String, exercise: String, set: Int?, words: Words) {
-    val texts = readers.getValue(key).texts()
+    // The field gives its value as a text too.
+    val texts = readers.getValue(key).texts() - value(key)
     val name = texts.joinToString(" ")
     assertEquals(1, name.split(exercise).size - 1, "\"$exercise\" once at $key: $texts")
     listOf(words.actual, words.weight).forEach { word ->
       assertTrue(name.contains(word, ignoreCase = true), "no \"$word\" at $key: $texts")
     }
-    // Digits of the value would be part of the name here; the only number is the one of the set.
+    // The only number is the one of the set.
     val numbers = Regex("[0-9]+").findAll(name).map { it.value.toInt() }.toList()
     if (set != null) assertEquals(listOf(set), numbers, "the number of the set at $key: $texts")
   }
