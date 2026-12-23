@@ -81,6 +81,34 @@ class CheckinTest {
   }
 
   @Test
+  fun `energy accepts both limits one step inside the rejected values`() {
+    assertEquals(1, Checkin(40, 1, emptyList(), null).energy)
+    assertEquals(5, Checkin(60, 5, emptyList(), null).energy)
+    assertEquals(null, Checkin(40, null, emptyList(), null).energy)
+
+    val tooLow = assertFailsWith<IllegalArgumentException> { Checkin(40, 0, emptyList(), null) }
+    assertEquals("Checkin.energy must be in 1..5, got 0", tooLow.message)
+    val tooHigh = assertFailsWith<IllegalArgumentException> { Checkin(60, 6, emptyList(), null) }
+    assertEquals("Checkin.energy must be in 1..5, got 6", tooHigh.message)
+  }
+
+  @Test
+  fun `a partner check-in keeps the flag in memory and after a round trip`() {
+    val checkin = Checkin(60, 3, emptyList(), null, withPartner = true)
+
+    assertTrue(checkin.withPartner)
+    val encoded = json.encodeToString(checkin)
+    assertEquals(
+      "true",
+      Json.parseToJsonElement(encoded).jsonObject.getValue("with_partner").jsonPrimitive.content,
+    )
+    val decoded = json.decodeFromString<Checkin>(encoded)
+    assertTrue(decoded.withPartner)
+    assertEquals(checkin, decoded)
+    assertTrue(Checkin(40, 4, emptyList(), null).copy(withPartner = true).withPartner)
+  }
+
+  @Test
   fun `minutes other than 40 or 60 are rejected`() {
     assertFailsWith<IllegalArgumentException> { Checkin(45, 3, emptyList(), null) }
   }

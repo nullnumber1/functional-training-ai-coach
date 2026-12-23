@@ -76,6 +76,17 @@ class FeedbackTest {
   }
 
   @Test
+  fun `effort accepts both limits one step inside the rejected values`() {
+    assertEquals(1, Feedback(1, null, emptyMap()).effort)
+    assertEquals(10, Feedback(10, null, emptyMap()).effort)
+
+    val tooLow = assertFailsWith<IllegalArgumentException> { Feedback(0, null, emptyMap()) }
+    assertEquals("Feedback.effort must be in 1..10, got 0", tooLow.message)
+    val tooHigh = assertFailsWith<IllegalArgumentException> { Feedback(11, null, emptyMap()) }
+    assertEquals("Feedback.effort must be in 1..10, got 11", tooHigh.message)
+  }
+
+  @Test
   fun `duplicate block rating indices are rejected on decode`() {
     val encoded =
       """
