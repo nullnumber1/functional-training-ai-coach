@@ -34,11 +34,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Compile the tests
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 --continue compileDebugUnitTestKotlin compileTestKotlin
+
       - name: recordRoborazziDebug
-        run: ./gradlew $GRADLE_ARGS --max-workers=2 recordRoborazziDebug
+        run: ./gradlew $GRADLE_ARGS --max-workers=2 --continue testDebugUnitTest recordRoborazziDebug
 
       - name: Collect changed goldens
         id: collect
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/goldens"
           git status --porcelain -uall -- '*.png' | awk '{print $2}' > "$RUNNER_TEMP/changed.txt"
@@ -51,8 +55,18 @@ jobs:
           cp "$RUNNER_TEMP/changed.txt" "$RUNNER_TEMP/goldens/CHANGED.txt"
 
       - name: Upload goldens
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: goldens
           path: ${{ runner.temp }}/goldens
+          retention-days: 7
+
+      - name: Reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            **/build/test-results/**
           retention-days: 7
