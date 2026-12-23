@@ -57,6 +57,8 @@ import kotlin.math.max
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewRootImpl
 
 /** The label may leave the semantics tree, so the tag is the second way to find it. */
 private const val LABEL_TAG = "place-sheet-inventory-note-label"
@@ -96,6 +98,22 @@ internal class PlaceNoteFieldStage(private val compose: ComposeContentTestRule) 
       AppTheme { Surface { Host() } }
     }
     settle(OPEN_MS)
+    focusSheetWindow()
+  }
+
+  /**
+   * A field asks for its cursor only in a focused window. A phone gives the focus to the sheet;
+   * Robolectric gives it to the activity alone.
+   */
+  private fun focusSheetWindow() {
+    compose.runOnIdle {
+      val sheet = WindowInspector.getGlobalWindowViews().last().rootView
+      Shadow.extract<ShadowViewRootImpl>(sheet.parent).callWindowFocusChanged(true)
+    }
+    settle()
+    val sheet = WindowInspector.getGlobalWindowViews().last().rootView
+    assertTrue(sheet !== hostView.rootView, "setup: the sheet has a window of its own")
+    assertTrue(sheet.hasWindowFocus(), "setup: the window of the sheet has the focus")
   }
 
   /** The note changes without the user, so the field keeps no focus. */
