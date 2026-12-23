@@ -9,6 +9,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -57,6 +59,7 @@ class CursorInViewTest {
   private var text by mutableStateOf(NOTE)
   private var viewportHeight by mutableStateOf(300.dp)
   private var above by mutableStateOf(0.dp)
+  private lateinit var input: LimitedInput
 
   @Test
   fun `the line stays clear of the fades on the way up and down`() {
@@ -229,6 +232,44 @@ class CursorInViewTest {
   }
 
   @Test
+  fun `a keyboard that composes the word at the cursor does not turn a fling back`() {
+    showShortField()
+    flingAfterTap(fingerRests = false)
+    val selection = selection()
+
+    compose.runOnIdle { viewportHeight = 100.dp }
+    composeWord()
+    val positions =
+      List(40) {
+        compose.mainClock.advanceTimeByFrame()
+        scroll.value
+      }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertEquals("Line 0", text, "setup: the text stays")
+    assertEquals(selection, selection(), "setup: the cursor stays")
+    assertEquals(positions.sortedDescending(), positions, "the screen turned back")
+    assertTrue(scroll.value <= positions.last(), "the screen went back later")
+  }
+
+  @Test
+  fun `a letter typed during a fling brings the line back`() {
+    showShortField()
+    flingAfterTap(fingerRests = false)
+    compose.runOnIdle { viewportHeight = 100.dp }
+    composeWord()
+    assertTrue(scroll.isScrollInProgress, "setup: the fling is over")
+
+    field().performTextInput("x")
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    assertEquals("Line 0x", text)
+    assertClear()
+  }
+
+  @Test
   fun `a keyboard that opens after a short scroll does not go back to the field`() {
     showShortField()
     flingAfterTap(fingerRests = true)
@@ -347,6 +388,7 @@ class CursorInViewTest {
           ) {
             Spacer(Modifier.height(above))
             val input = rememberLimitedInput(text, maxLength = 1000) { text = it }
+            SideEffect { this@CursorInViewTest.input = input }
             // The limited input still works with a text field value.
             @Suppress("DEPRECATION")
             BasicTextField(
@@ -398,6 +440,15 @@ class CursorInViewTest {
     assertTrue(bottom < viewport.bottom, "setup: the field left the screen without the keyboard")
     assertTrue(bottom > viewport.top + px(100.dp), "setup: the keyboard does not cover the field")
   }
+
+  /** A keyboard reports its new composition, and then the same state once more. */
+  private fun composeWord() =
+    repeat(2) {
+      compose.runOnIdle {
+        input.onValueChange(input.value.copy(composition = TextRange(5, 6)))
+      }
+      compose.mainClock.advanceTimeByFrame()
+    }
 
   private fun field() = compose.onNode(hasSetTextAction())
 
