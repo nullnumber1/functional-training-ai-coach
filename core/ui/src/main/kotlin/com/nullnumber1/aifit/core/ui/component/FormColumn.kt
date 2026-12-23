@@ -62,7 +62,7 @@ class UserScroll internal constructor(private val usual: BringIntoViewSpec) : Br
 
   /** Zero means that nothing has to move, so the container does not follow a covered field. */
   override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-    if (wins) 0f else usual.calculateScrollDistance(offset, size, containerSize)
+    usual.calculateScrollDistance(offset, size, containerSize)
 }
 
 @Preview
