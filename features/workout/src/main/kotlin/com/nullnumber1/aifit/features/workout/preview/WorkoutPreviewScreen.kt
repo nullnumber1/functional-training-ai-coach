@@ -61,6 +61,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -254,11 +255,11 @@ private fun ContentBody(
   val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
   val backgroundPainter = rememberTonalBackgroundPainter()
   var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
-  // Window-space tops of the blocks, read once the block is placed; the scroll target needs the
-  // viewport origin, which may be reported after the first block.
+  // Tops of the blocks inside the plan. They depend neither on the scroll position nor on the place
+  // of the plan in the window, which is not known yet when the first block is placed.
   val blockTops = remember { mutableStateMapOf<Int, Float>() }
   val planEditable = !state.inProgress
-  ScrollToBlockOnce(blockIndex, blockTops, viewportOrigin, scrollState, topBarSettle)
+  ScrollToBlockOnce(blockIndex, blockTops, scrollState, topBarSettle)
   val (titleBottomPadding, titleRowHeight) =
     with(LocalDensity.current) {
       (AppTheme.spacing.l + AppTheme.spacing.m).roundToPx() to
@@ -423,10 +424,10 @@ private fun ContentBody(
 
 /**
  * Scrolls the requested block to the top of the viewport once, right below the fade that dims
- * whatever scrolls under the top edge. The target waits for both the block position and the
- * viewport origin, and the flag keeps a later layout pass or the owner's own scrolling from moving
- * the plan again. It is saved with the scroll position: rotation, process death or coming back from
- * the run must not jump to the block a second time.
+ * whatever scrolls under the top edge. The target waits for the block position, and the flag keeps
+ * a later layout pass or the owner's own scrolling from moving the plan again. It is saved with the
+ * scroll position: rotation, process death or coming back from the run must not jump to the block a
+ * second time.
  *
  * A programmatic scroll does not pass through the header, so the header is collapsed here, as it is
  * after a drag to the same place. Otherwise it would stay expanded over scrolled content and jump
@@ -436,18 +437,19 @@ private fun ContentBody(
 private fun ScrollToBlockOnce(
   blockIndex: Int?,
   blockTops: Map<Int, Float>,
-  viewportOrigin: Offset,
   scrollState: ScrollState,
   topBarSettle: TwoRowsTopBarSettle,
 ) {
   // The height of the fade that fadeOverflowToBackground draws at the top edge.
   val topFade = with(LocalDensity.current) { AppTheme.spacing.xl.toPx() }
+  // The padding of the plan inside the scroll; the tops of the blocks start below it.
+  val planPadding = with(LocalDensity.current) { AppTheme.spacing.l.toPx() }
   var scrolled by rememberSaveable(blockIndex) { mutableStateOf(false) }
-  LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), viewportOrigin, scrolled) {
+  LaunchedEffect(blockIndex, blockIndex?.let(blockTops::get), scrolled) {
     if (scrolled) return@LaunchedEffect
     val index = blockIndex ?: return@LaunchedEffect
     val top = blockTops[index] ?: return@LaunchedEffect
-    val target = (scrollState.value + top - viewportOrigin.y - topFade).toInt()
+    val target = (planPadding + top - topFade).toInt()
     scrollState.scrollTo(target.coerceAtLeast(0))
     // A title that is not measured yet settles against the new scroll position by itself.
     val titleHeight = topBarSettle.expandedRowHeight
@@ -496,7 +498,7 @@ private fun ColumnScope.PreviewPlan(
       editable = planEditable,
       modifier =
         Modifier.onGloballyPositioned { coordinates ->
-            onBlockTop(index, coordinates.positionInWindow().y)
+            onBlockTop(index, coordinates.positionInParent().y)
           }
           .testTag(PreviewActionTags.block(index))
           .entrance(index + 2),
